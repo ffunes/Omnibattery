@@ -744,6 +744,7 @@ class ExternalLoads:
             if entity_id:
                 devices.append({"entity": entity_id, "active": active, "power_w": power})
         return devices
+
     def _managed_policies(self) -> list:
         manager = self.ev_manager
         return list(manager.policies.values()) if manager is not None else []
