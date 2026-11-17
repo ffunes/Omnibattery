@@ -20,6 +20,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from ..chargers.base import (
+    CHARGING_POWER_W,
     ChargerCapabilities,
     ChargerDriver,
     ChargerTelemetry,
@@ -97,6 +98,7 @@ class CycleInputs:
     planned_w: float = 0.0            # grid power the planner booked for now
     max_surplus: bool = False         # negative import price: take all you can
     safe_current_a: float | None = None  # D11, used when the meter is stale
+    battery_ac_w: float | None = None    # batteries at the AC bus, discharge +
 
 
 @dataclass
@@ -171,7 +173,12 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
             safe = caps.min_current_a if inp.safe_current_a is None else inp.safe_current_a
             ceiling, reason = min(ceiling, measured_a, safe), "grid_stale"
         else:
-            room = caps.w_to_amps(inp.site_cap_w - (inp.grid_w - tel.drawing_w))
+            # The house without car and batteries: the car gives way before
+            # the battery shaves the peak, and before its grid charge (§6.2).
+            base_w = inp.grid_w - tel.drawing_w
+            if inp.battery_ac_w is not None:
+                base_w += inp.battery_ac_w
+            room = caps.w_to_amps(inp.site_cap_w - base_w)
             if room < ceiling:
                 ceiling, reason = room, "import_limit"
     if inp.phase_headroom_a is not None and inp.phase_headroom_a < ceiling:
@@ -615,6 +622,17 @@ class EVChargingManager:
             total += ac
         return total
 
+    def _battery_ac_w(self) -> float | None:
+        """Σ battery AC power (+ discharge), no DC-PV correction: what the
+        grid meter sees of them."""
+        from .residual_load import _battery_ac_power_w
+
+        coordinators = list(getattr(self.controller, "coordinators", []) or [])
+        values = [_battery_ac_power_w(c) for c in coordinators]
+        if not values or any(v is None for v in values):
+            return None
+        return float(sum(values))
+
     def _grid_w(self) -> float | None:
         """Raw meter, import +; None when stale (never the PD's adjusted figure:
         that one already has this car's exclusion taken out)."""
@@ -678,7 +696,11 @@ class EVChargingManager:
             if snap.get("reading_a") is None:
                 room = min(caps.min_current_a, car_a)  # degraded: never raise
             else:
-                room = snap["limit_a"] - (snap["reading_a"] - car_a)
+                # base_a: the phase without its batteries, so the car is
+                # cut before a battery covers it.
+                base = snap.get("base_a")
+                base = snap["reading_a"] if base is None else base
+                room = snap["limit_a"] - (base - car_a)
             headroom = room if headroom is None else min(headroom, room)
         return headroom
 
@@ -710,6 +732,7 @@ class EVChargingManager:
         now = now or dt_util.utcnow()
         grid_w = self._grid_w()
         battery_w = self._battery_w()
+        battery_ac_w = self._battery_ac_w()
         soc = self._system_soc()
         hps_mgr = getattr(self.controller, "_high_price_discharge_mgr", None)
         hps = hps_mgr is not None and hps_mgr.get_status().get("state") == "active"
@@ -727,6 +750,9 @@ class EVChargingManager:
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
             plugged_now = tel.plugged and (previous is None or not previous.plugged)
+            if plugged_now:
+                # A new session runs on the charger's default: re-assert ours.
+                state.sent_a = state.sent_at = None
             wants_plan = mode == MODE_CHEAP or bool(cfg.get("guarantee_departure"))
             stale = state.planned_at is None or now - state.planned_at >= REPLAN_EVERY
             if plugged_now or (wants_plan and stale) or (key in self.plans and not wants_plan):
@@ -750,7 +776,9 @@ class EVChargingManager:
                 ) else 0.0,
                 max_surplus=self._negative_import_price(),
             )
-            inputs = replace(inputs, safe_current_a=cfg.get("safe_current_a"))
+            inputs = replace(
+                inputs, safe_current_a=cfg.get("safe_current_a"), battery_ac_w=battery_ac_w
+            )
             target, reason = decide(inputs, state)
             state.target_a, state.reason = target, reason
             policy_inputs = inputs
@@ -867,19 +895,23 @@ class EVChargingManager:
         """Another actor moved our limit: log it and re-assert after settling
         (not on every sample), by forgetting what we sent (§9)."""
         state = self.states[key]
-        if (
-            state.in_flight
-            or not state.sent_a
-            or tel.limit_a is None
-            or state.sent_at is None
-            or now - state.sent_at < timedelta(seconds=caps.latency_s)
-            or abs(tel.limit_a - state.sent_a) < caps.current_step_a
-        ):
+        if state.in_flight or state.sent_a is None or state.sent_at is None:
+            return
+        if now - state.sent_at < timedelta(seconds=caps.latency_s):
+            return
+        # Paused but drawing: our pause is not what rules the charger.
+        paused_but_drawing = state.sent_a == 0 and tel.drawing_w > CHARGING_POWER_W
+        moved = (
+            state.sent_a > 0
+            and tel.limit_a is not None
+            and abs(tel.limit_a - state.sent_a) >= caps.current_step_a
+        )
+        if not (paused_but_drawing or moved):
             return
         state.counts["drift"] = state.counts.get("drift", 0) + 1
         _LOGGER.warning(
             "Charger %s limit moved to %.0f A outside Omnibattery (sent %.0f A); re-asserting",
-            key, tel.limit_a, state.sent_a,
+            key, tel.limit_a if moved else tel.drawing_w, state.sent_a,
         )
         state.sent_a = None
 
@@ -890,7 +922,9 @@ class EVChargingManager:
         if target == state.sent_a:
             # Same order: only renew a running limit, so a bounded profile
             # (OCPP TxProfile) never lapses and a failed renewal is counted.
-            if not target or state.sent_at is None or now - state.sent_at < RENEW_EVERY:
+            # A pause (0 A) is renewed too: an expired OCPP profile would
+            # hand the car to the safe default and charge it from the grid.
+            if state.sent_at is None or now - state.sent_at < RENEW_EVERY:
                 return
         reduction = state.sent_a is not None and target < state.sent_a
         if not reduction:

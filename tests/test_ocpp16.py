@@ -148,9 +148,11 @@ async def test_boot_configures_meter_and_writes_the_safe_default_once(server):
     session, ws, cp, task = await _connect(server)
     result = await cp.call(call.BootNotification(charge_point_model="M", charge_point_vendor="V"))
     assert result.status == "Accepted"
-    await _until(lambda: len(cp.profiles) == 1)
+    await _until(lambda: len(cp.config) == 2 and len(cp.profiles) == 2)
     assert [k for k, _ in cp.config] == ["MeterValueSampleInterval", "MeterValuesSampledData"]
-    connector, profile = cp.profiles[0]
+    # Written on connection and again after the boot (a reboot may reset it).
+    assert {p["charging_profile_id"] for _, p in cp.profiles} == {ocpp16.DEFAULT_PROFILE_ID}
+    connector, profile = cp.profiles[-1]
     assert connector == 0
     assert profile["charging_profile_purpose"] == "TxDefaultProfile"
     assert profile["charging_profile_id"] == ocpp16.DEFAULT_PROFILE_ID
@@ -205,8 +207,10 @@ async def test_session_telemetry_and_own_tx_profile(server):
     assert (await driver.pause()).accepted
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 0
 
-    await driver.release()  # control switched off: both of our profiles go
-    assert [c["id"] for c in cp.cleared[-2:]] == [ocpp16.TX_PROFILE_ID, ocpp16.DEFAULT_PROFILE_ID]
+    await driver.release()  # control switched off: our TxProfile goes
+    assert cp.cleared[-1]["id"] == ocpp16.TX_PROFILE_ID
+    # The default was already cleared at connection (monitor mode): not resent.
+    assert server.state("WB1").default_profile is False
     assert driver.telemetry().limit_a is None and not server.controlled["WB1"]
 
     await driver.async_close()
@@ -330,4 +334,71 @@ async def test_silent_meter_reads_unknown_power_only_in_a_session(server):
     assert driver.telemetry().power_w == 2300
     server.state("WB1").connector(1).sampled_at -= timedelta(seconds=ocpp16.STALE_METER_S + 1)
     assert driver.telemetry().power_w is None
+    await _close(session, ws, task)
+
+
+async def test_reconnect_without_boot_syncs_the_default_once(server):
+    driver = server.driver(CFG)
+    server.controlled["WB1"] = True
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: cp.profiles)
+    assert cp.profiles[-1][1]["charging_profile_id"] == ocpp16.DEFAULT_PROFILE_ID
+    await _close(session, ws, task)
+    await _until(lambda: "WB1" not in server.stations)
+    session, ws, cp2, task = await _connect(server)   # HA kept running: state known
+    await _until(lambda: "WB1" in server.stations)
+    await asyncio.sleep(0.1)
+    assert cp2.profiles == []                         # unchanged: not rewritten
+    await driver.release()
+    await _until(lambda: cp2.cleared and cp2.cleared[-1]["id"] == ocpp16.DEFAULT_PROFILE_ID)
+    await _close(session, ws, task)
+
+
+async def test_a_new_session_gets_our_pause_again(server):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from custom_components.omnibattery.control import ev_charging as ev
+
+    driver = server.driver(CFG)
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+
+    async def plug(tx_meter):
+        await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                              status=ChargePointStatus.preparing))
+        started = await cp.call(call.StartTransaction(connector_id=1, id_tag="t", meter_start=tx_meter,
+                                                      timestamp="2026-11-17T10:00:00Z"))
+        await cp.call(call.MeterValues(connector_id=1, meter_value=[{
+            "timestamp": "2026-11-17T10:00:05Z",
+            "sampled_value": [{"value": "0", "measurand": "Power.Active.Import", "unit": "W"}]}]))
+        return started.transaction_id
+
+    first = await plug(0)
+    loop = asyncio.get_running_loop()
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None),
+                           async_create_task=lambda coro, *_: loop.create_task(coro))
+    entry = SimpleNamespace(data={"chargers": [{"charger_key": "k", "control_enabled": True,
+                                                "mode": "off", "priority": "car_first", **CFG}]})
+    manager = ev.EVChargingManager(hass, entry, SimpleNamespace(), {"k": driver})
+    manager._grid_w = lambda: 500.0
+    manager._battery_w = manager._battery_ac_w = lambda: 0.0
+    manager._system_soc = lambda: 50.0
+    manager._clear_repair = manager._raise_repair = lambda *_: None
+    now = datetime.now(timezone.utc)
+    manager.prepare_cycle(now)                         # take control
+    await _until(lambda: not manager._tasks)
+    manager.prepare_cycle(now)                         # pause
+    await _until(lambda: manager.states["k"].sent_a == 0)
+    assert cp.profiles[-1][1]["transaction_id"] == first
+
+    await cp.call(call.StopTransaction(meter_stop=10, timestamp="2026-11-17T11:00:00Z",
+                                       transaction_id=first))
+    await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                          status=ChargePointStatus.available))
+    manager.prepare_cycle(now)                         # unplugged
+    second = await plug(10)
+    manager.prepare_cycle(now)                         # plugged again: forget, re-pause
+    await _until(lambda: cp.profiles[-1][1].get("transaction_id") == second)
+    assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 0
     await _close(session, ws, task)

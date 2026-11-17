@@ -91,6 +91,9 @@ class StationState:
     boot: dict = field(default_factory=dict)
     last_heartbeat: datetime | None = None
     connectors: dict[int, ConnectorState] = field(default_factory=dict)
+    # Our TxDefault on the charger: the safe amps, False = cleared, None =
+    # unknown (new server or charger reboot).
+    default_profile: float | bool | None = None
 
     def connector(self, connector_id: int) -> ConnectorState:
         return self.connectors.setdefault(connector_id, ConnectorState())
@@ -160,11 +163,21 @@ class Ocpp16Station(ChargePoint):
             await self.call(call.TriggerMessage(requested_message=MessageTrigger.status_notification))
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: status trigger not accepted: %s", self.id, err)
+        self.state.default_profile = None  # a boot may have reset it
+        await self.sync_default()
+
+    async def sync_default(self) -> None:
+        """Our TxDefault as control wants it: written while controlled,
+        cleared in monitor mode; nothing sent when it already is."""
+        wanted = self.safe_current_a if self.controlled() else False
+        if self.state.default_profile == wanted:
+            return
         try:
-            if self.controlled():
-                await self.write_safe_default()
-            else:
+            if wanted is False:
                 await self.clear_profile(DEFAULT_PROFILE_ID, 0)
+            else:
+                await self.write_safe_default()
+            self.state.default_profile = wanted
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("%s: safe default profile not handled: %s", self.id, err)
 
@@ -388,7 +401,7 @@ class Ocpp16ChargerDriver(ChargerDriver):
     async def take_control(self) -> None:
         self.server.controlled[self.cp_id] = True
         if self.station is not None:
-            await self.station.write_safe_default()
+            await self.station.sync_default()
 
     async def release(self) -> None:
         """Give the charger back: drop our TxProfile and our safe default."""
@@ -398,7 +411,7 @@ class Ocpp16ChargerDriver(ChargerDriver):
         if station is not None:
             station.pending_limits.pop(self.connector_id, None)
             await station.clear_profile(TX_PROFILE_ID, self.connector_id)
-            await station.clear_profile(DEFAULT_PROFILE_ID, 0)
+            await station.sync_default()
 
     release_on_start = release
 

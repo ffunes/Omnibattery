@@ -135,6 +135,8 @@ class OcppServer:
         self.stations[cp_id] = station
         state.connected = True
         station._spawn(station.request_status())
+        # A reconnect without BootNotification: bring our default in line.
+        station._spawn(station.sync_default())
         _LOGGER.info("OCPP charge point connected")
         try:
             await station.start()
