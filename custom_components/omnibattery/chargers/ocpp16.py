@@ -55,7 +55,6 @@ TX_PROFILE_ID = 7301
 DEFAULT_PROFILE_ID = 7302
 STACK_LEVEL = 7
 PROFILE_VALIDITY = timedelta(minutes=15)
-RENEW_AFTER = timedelta(minutes=10)
 HEARTBEAT_S = 60
 METER_INTERVAL_S = 10
 MEASURANDS = "Power.Active.Import,Current.Import,Energy.Active.Import.Register"
@@ -111,10 +110,13 @@ def _to_wh(value: float, unit: str | None) -> float:
 class Ocpp16Station(ChargePoint):
     """One connected charge point. Handlers only update ``state``."""
 
-    def __init__(self, cp_id: str, connection, state: StationState, safe_current_a: float) -> None:
+    def __init__(self, cp_id: str, connection, state: StationState, safe_current_a: float,
+                 controlled=lambda: False) -> None:
         super().__init__(cp_id, connection, response_timeout=10)
         self.state = state
         self.safe_current_a = safe_current_a
+        # Monitor mode must leave the charger untouched: no safe default.
+        self.controlled = controlled
         self.pending_limits: dict[int, float] = {}
         self._tasks: set[asyncio.Task] = set()
 
@@ -137,7 +139,8 @@ class Ocpp16Station(ChargePoint):
         self._spawn(self.configure())
 
     async def configure(self) -> None:
-        """Meter cadence and the safe default, once per boot (D11)."""
+        """Meter cadence, and the safe default once per boot (D11) only while
+        Omnibattery controls the charger; otherwise our default is removed."""
         for key, value in (("MeterValueSampleInterval", str(METER_INTERVAL_S)),
                            ("MeterValuesSampledData", MEASURANDS)):
             try:
@@ -149,21 +152,27 @@ class Ocpp16Station(ChargePoint):
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: status trigger not accepted: %s", self.id, err)
         try:
-            await self.call(call.SetChargingProfile(
-                connector_id=0,
-                cs_charging_profiles=ChargingProfile(
-                    charging_profile_id=DEFAULT_PROFILE_ID,
-                    stack_level=STACK_LEVEL,
-                    charging_profile_purpose=ChargingProfilePurposeType.tx_default_profile,
-                    charging_profile_kind=ChargingProfileKindType.relative,
-                    charging_schedule=ChargingSchedule(
-                        charging_rate_unit=ChargingRateUnitType.amps,
-                        charging_schedule_period=[ChargingSchedulePeriod(0, self.safe_current_a)],
-                    ),
-                ),
-            ))
+            if self.controlled():
+                await self.write_safe_default()
+            else:
+                await self.clear_profile(DEFAULT_PROFILE_ID, 0)
         except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("%s: safe default profile not accepted: %s", self.id, err)
+            _LOGGER.warning("%s: safe default profile not handled: %s", self.id, err)
+
+    async def write_safe_default(self) -> None:
+        await self.call(call.SetChargingProfile(
+            connector_id=0,
+            cs_charging_profiles=ChargingProfile(
+                charging_profile_id=DEFAULT_PROFILE_ID,
+                stack_level=STACK_LEVEL,
+                charging_profile_purpose=ChargingProfilePurposeType.tx_default_profile,
+                charging_profile_kind=ChargingProfileKindType.relative,
+                charging_schedule=ChargingSchedule(
+                    charging_rate_unit=ChargingRateUnitType.amps,
+                    charging_schedule_period=[ChargingSchedulePeriod(0, self.safe_current_a)],
+                ),
+            ),
+        ))
 
     @on(Action.heartbeat)
     def on_heartbeat(self, **_):
@@ -262,8 +271,9 @@ class Ocpp16Station(ChargePoint):
         accepted = getattr(response, "status", None) == ChargingProfileStatus.accepted
         return ChargerCommandResult(accepted, str(getattr(response, "status", "")))
 
-    async def clear_own_profile(self, connector_id: int) -> None:
-        await self.call(call.ClearChargingProfile(id=TX_PROFILE_ID, connector_id=connector_id))
+    async def clear_profile(self, profile_id: int, connector_id: int) -> None:
+        """Clear one of Omnibattery's profiles by id, never anyone else's."""
+        await self.call(call.ClearChargingProfile(id=profile_id, connector_id=connector_id))
 
 
 class Ocpp16ChargerDriver(ChargerDriver):
@@ -275,7 +285,6 @@ class Ocpp16ChargerDriver(ChargerDriver):
         self.cp_id = str(cfg["charge_point_id"])
         self.connector_id = int(cfg.get("connector_id", 1))
         self.last_limit_a: float | None = None
-        self._renew: asyncio.TimerHandle | None = None
 
     @property
     def station(self) -> Ocpp16Station | None:
@@ -323,18 +332,7 @@ class Ocpp16ChargerDriver(ChargerDriver):
         result = await station.apply_limit(self.connector_id, amps)
         if result.accepted:
             self.last_limit_a = amps
-            self._schedule_renew(amps)
         return result
-
-    def _schedule_renew(self, amps: float) -> None:
-        """Renew the bounded profile before it lapses to the safe default."""
-        if self._renew is not None:
-            self._renew.cancel()
-        loop = asyncio.get_running_loop()
-        self._renew = loop.call_later(
-            RENEW_AFTER.total_seconds(),
-            lambda: loop.create_task(self.set_limit(amps)),
-        )
 
     async def pause(self) -> ChargerCommandResult:
         return await self.set_limit(0.0)
@@ -342,14 +340,29 @@ class Ocpp16ChargerDriver(ChargerDriver):
     async def resume(self) -> ChargerCommandResult:
         return ChargerCommandResult(True, "limit_resumes")
 
+    async def take_control(self) -> None:
+        self.server.controlled[self.cp_id] = True
+        if self.station is not None:
+            await self.station.write_safe_default()
+
+    async def release(self) -> None:
+        """Give the charger back: drop our TxProfile and our safe default."""
+        self.server.controlled[self.cp_id] = False
+        self.last_limit_a = None
+        station = self.station
+        if station is not None:
+            station.pending_limits.pop(self.connector_id, None)
+            await station.clear_profile(TX_PROFILE_ID, self.connector_id)
+            await station.clear_profile(DEFAULT_PROFILE_ID, 0)
+
+    release_on_start = release
+
     async def async_close(self) -> None:
-        if self._renew is not None:
-            self._renew.cancel()
         station = self.station
         if station is not None:
             try:
                 # Leaves the TxDefault safe current in charge (D11).
-                await asyncio.wait_for(station.clear_own_profile(self.connector_id), 5)
+                await asyncio.wait_for(station.clear_profile(TX_PROFILE_ID, self.connector_id), 5)
             except Exception:  # noqa: BLE001 - best effort on shutdown
                 pass
         await self.server.release(self)

@@ -143,3 +143,31 @@ def test_soc_target_needs_soc_and_capacity():
     cfg = {"soc_sensor": "sensor.car", "vehicle_capacity_kwh": 60, "target_soc": 80, "target_kwh": 5}
     assert manager.energy_needed_kwh(cfg, "k") == pytest.approx(24)
     assert manager.energy_needed_kwh({"target_kwh": 5}, "k") == 5
+
+
+def test_sale_windows_are_never_booked():
+    plan = _plan([0.1, 0.2, 0.3], 3.68, exclude=[(T0, T0 + Q)])
+    assert all(q.start != T0 for q in plan.quarters)
+
+
+def test_hourly_slot_is_as_roomy_as_its_tightest_quarter():
+    hour = [SimpleNamespace(start=T0, end=T0 + 4 * Q, price=0.1)]
+    plan = plan_ev_charge(hour, energy_kwh=5.0, max_power_w=7360, min_power_w=1380, now=T0,
+                          departure=T0 + 4 * Q, margin_w={T0: 7000, T0 + Q: 3000, T0 + 2 * Q: 5000})
+    assert plan.quarters[0].power_w == 3000
+
+
+def test_manager_feeds_sales_and_margin_to_the_planner():
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure})
+    rows = tuple((T0 + i * Q, T0 + (i + 1) * Q, 0.0, 0.5, 0.0) for i in range(4))  # 2 kW house
+    manager.controller.max_contracted_power = 4000
+    manager.controller._dp_eval_rows = rows
+    from collections import namedtuple
+
+    slot = namedtuple("Slot", "start end")
+    manager.controller._dp_plan_sales = {slot(T0, T0 + Q): 3000}
+    manager.replan("k", T0)
+    quarters = manager.plans["k"].quarters
+    assert quarters and all(q.start != T0 for q in quarters)   # the sale quarter is skipped
+    assert all(q.power_w <= 2000 for q in quarters)             # 4 kW cap − 2 kW house

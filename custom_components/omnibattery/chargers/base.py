@@ -92,5 +92,16 @@ class ChargerDriver(ABC):
     @abstractmethod
     async def resume(self) -> ChargerCommandResult: ...
 
+    async def take_control(self) -> None:
+        """Omnibattery control was switched on."""
+
+    async def release(self) -> None:
+        """Control switched off: remove Omnibattery's limit."""
+        await self.resume()
+        await self.set_limit(None)
+
+    async def release_on_start(self) -> None:
+        """Starting in monitor mode: nothing of ours to remove by default."""
+
     async def async_close(self) -> None:
         """Release backend resources (OCPP sessions, listeners)."""

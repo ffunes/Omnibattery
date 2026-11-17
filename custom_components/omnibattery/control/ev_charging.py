@@ -49,6 +49,7 @@ REASONS = (
     "grid_stale", "phase_limit", "fast", "negative_price", "planned",
     "waiting_cheap_slot", "solar", "solar_min", "telemetry_incomplete",
     "solar_deficit_hold", "waiting_surplus", "surplus_confirming", "guarantee_departure",
+    "settling",
 )
 
 # Starting constants (plan §3); tune with hardware evidence, not user options.
@@ -61,7 +62,8 @@ SOLAR_MARGIN_W = 100.0
 SOC_HYSTERESIS_PCT = 2.0  # same floor as battery charge hysteresis (#561)
 COMMAND_TIMEOUT_S = 10.0
 MAX_BACKOFF = timedelta(minutes=5)
-REPLAN_EVERY = timedelta(hours=1)  # also catches tomorrow's prices
+REPLAN_EVERY = timedelta(hours=1)
+RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity  # also catches tomorrow's prices
 REPAIR_AFTER_FAILURES = 5
 
 
@@ -115,6 +117,7 @@ class ChargerState:
     slot_id: str | None = None
     planned_at: datetime | None = None
     offline_since: datetime | None = None
+    controlled: bool | None = None     # None until the first cycle
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -208,11 +211,29 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
 
     if want >= ceiling:
         want, why = ceiling, reason or why
+    elif (
+        inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
+        and state.sent_a
+        and want < state.sent_a
+        and (
+            state.sent_a - caps.current_step_a <= want
+            or (state.settle_until is not None and now < state.settle_until)
+        )
+    ):
+        # Solar-only reductions: a one-step dead band, and none while the last
+        # raise settles. Meter noise and the battery's telemetry lag otherwise
+        # saw-tooth the car by 1-2 A. Limits above (import, phase, slot) and
+        # the stop hold still cut at once.
+        want = state.sent_a
     want = _floor_step(min(want, caps.max_current_a), caps.current_step_a)
     if want < caps.min_current_a:
         return 0.0, why
-    # Ramp: up at most MAX_STEP_UP_A per order; down at once.
+    # Ramp: up at most MAX_STEP_UP_A per order, and not again until the last
+    # raise has settled (the battery telemetry lags; raising on it hunts).
+    # Down at once.
     base = state.sent_a if state.sent_a and state.sent_a >= caps.min_current_a else caps.min_current_a
+    if state.sent_a and want > state.sent_a and state.settle_until and now < state.settle_until:
+        return state.sent_a, "settling"
     if want > base + MAX_STEP_UP_A:
         want = base + MAX_STEP_UP_A
     return want, why
@@ -432,6 +453,8 @@ class EVChargingManager:
             now=now,
             departure=departure,
             max_price=cfg.get("max_price"),
+            margin_w=self._import_margin_w(key),
+            exclude=self._sale_windows(),
         )
 
     def claimable_solar_kwh(self) -> float | None:
@@ -474,6 +497,38 @@ class EVChargingManager:
                 )
             out.append(item)
         return out
+
+    def _sale_windows(self) -> list[tuple[datetime, datetime]]:
+        """High-Price Sale windows (optimizer sales and the module's own plan):
+        the car never books grid there (plan §6.2)."""
+        ctrl = self.controller
+        windows = [(s.start, s.end) for s in (getattr(ctrl, "_dp_plan_sales", None) or ())]
+        hps = getattr(ctrl, "_high_price_discharge_mgr", None)
+        plan = getattr(hps, "plan", None)
+        windows += [(a.start, a.end) for a in getattr(plan, "allocations", ()) or ()]
+        return windows
+
+    def _import_margin_w(self, key: str) -> dict[datetime, float] | None:
+        """Per-quarter import room for the car: the cap minus the house's net
+        import the battery plan projects (its rows). This car's own booking is
+        added back, since the rows already carry it (D7-a)."""
+        ctrl = self.controller
+        cap = float(getattr(ctrl, "max_contracted_power", 0) or 0)
+        rows = getattr(ctrl, "_dp_eval_rows", None)
+        if cap <= 0 or not rows:
+            return None
+        own = self.plans.get(key)
+        margin = {}
+        for start, end, solar_kwh, load_kwh, *_ in rows:
+            hours = (end - start).total_seconds() / 3600
+            if hours <= 0:
+                continue
+            house_w = max(0.0, (load_kwh - solar_kwh) / hours * 1000)
+            booked = 0.0
+            if own is not None:
+                booked = next((q.power_w for q in own.quarters if q.start <= start < q.end), 0.0)
+            margin[start] = max(0.0, cap - house_w + booked)
+        return margin
 
     def plan_attributes(self, key: str) -> dict | None:
         plan = self.plans.get(key)
@@ -663,7 +718,10 @@ class EVChargingManager:
             policies[key] = managed_policy(
                 key, policy_inputs, state, battery_supply=supply, controlled=controlled
             )
-            if controlled:
+            if controlled != state.controlled:
+                self._hand_over(key, driver, controlled, first=state.controlled is None)
+                state.controlled = controlled
+            elif controlled:
                 self._check_drift(key, tel, caps, now)
                 self._maybe_send(key, driver, caps, target, now)
             state.slot_id, state.mode, state.priority = slot_id, mode, priority
@@ -696,6 +754,29 @@ class EVChargingManager:
         return price is not None and price < 0
 
     # -- orders ------------------------------------------------------------
+    def _hand_over(self, key, driver, controlled: bool, *, first: bool) -> None:
+        """Take or give back the charger when Omnibattery control toggles.
+
+        Giving back removes Omnibattery's limit (and its safe default), so a
+        charger left in monitor mode is never capped or paused by us.
+        """
+        state = self.states[key]
+        state.sent_a = state.sent_at = state.retry_at = None
+        state.failures = 0
+        if first and not controlled:
+            coro = driver.release_on_start()
+        else:
+            coro = driver.take_control() if controlled else driver.release()
+        task = self.hass.async_create_task(self._guarded(key, coro))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _guarded(self, key, coro) -> None:
+        try:
+            await asyncio.wait_for(coro, COMMAND_TIMEOUT_S)
+        except Exception as err:  # noqa: BLE001 - best effort, logged
+            _LOGGER.warning("Charger %s hand-over failed: %s", key, err)
+
     def _check_drift(self, key, tel: ChargerTelemetry, caps, now: datetime) -> None:
         """Another actor moved our limit: log it and re-assert after settling
         (not on every sample), by forgetting what we sent (§9)."""
@@ -718,8 +799,13 @@ class EVChargingManager:
 
     def _maybe_send(self, key, driver, caps, target: float, now: datetime) -> None:
         state = self.states[key]
-        if state.in_flight or target == state.sent_a:
+        if state.in_flight:
             return
+        if target == state.sent_a:
+            # Same order: only renew a running limit, so a bounded profile
+            # (OCPP TxProfile) never lapses and a failed renewal is counted.
+            if not target or state.sent_at is None or now - state.sent_at < RENEW_EVERY:
+                return
         reduction = state.sent_a is not None and target < state.sent_a
         if not reduction:
             if state.sent_at is not None and now - state.sent_at < MIN_COMMAND_INTERVAL:
@@ -744,6 +830,10 @@ class EVChargingManager:
         except asyncio.TimeoutError:
             result = None
             state.counts["timeout"] = state.counts.get("timeout", 0) + 1
+        except Exception as err:  # noqa: BLE001 - CallError, closed socket...: a rejection
+            result = None
+            state.counts["error"] = state.counts.get("error", 0) + 1
+            _LOGGER.warning("Charger %s order failed: %s", key, err)
         finally:
             state.in_flight = False
         if result is not None and result.accepted:
