@@ -656,3 +656,33 @@ def test_measured_car_energy_feeds_the_daily_chart():
     manager._record_energy("k", ChargerTelemetry(status=STATUS_CHARGING, power_w=None),
                            NOW + timedelta(minutes=31))
     assert len(recorded) == 2                                      # unknown power: nothing
+
+
+async def test_pauses_are_renewed_and_a_drawing_pause_is_reasserted():
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 0, NOW)
+    await _settle(manager)
+    manager._maybe_send("k", sim, CAPS, 0, NOW + ev.RENEW_EVERY)
+    await _settle(manager)
+    assert [o for o, _ in sim.orders] == ["pause", "pause"]   # the 0 A profile does not lapse
+    state = manager.states["k"]
+    drawing = ChargerTelemetry(status=STATUS_CHARGING, power_w=1380.0)
+    manager._check_drift("k", drawing, CAPS, state.sent_at + timedelta(seconds=CAPS.latency_s))
+    assert state.sent_a is None and state.counts["drift"] == 1
+
+
+def test_the_car_gives_way_before_the_battery_shaves_or_grid_charges():
+    """§6.2: the import room is the meter without the batteries. A battery
+    shaving the peak (discharge +) or charging from the grid at the cap
+    (charge −) must not leave the car its current."""
+    car = _tel(3680, STATUS_CHARGING)  # 16 A
+    # House 4 kW + car 3.7 kW, cap 6 kW, battery shaving 1.7 kW: meter at the cap.
+    shaving = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=1680)
+    assert decide(shaving, ChargerState(sent_a=16)) == (8, "import_limit")  # 2 kW of room
+    # Cheap quarter: house 1 kW, car 3.7 kW, battery charging 1.3 kW to the 6 kW cap.
+    charging = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=-1320)
+    assert decide(charging, ChargerState(sent_a=16))[0] == 16  # the car keeps its room
+    # Batteries unreadable: the meter as is.
+    blind = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=None)
+    assert decide(blind, ChargerState(sent_a=16))[0] == 16

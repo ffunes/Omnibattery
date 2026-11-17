@@ -1268,8 +1268,8 @@ class DailyOperationTimelineManager:
             return
         cell = self._cells[self._index_for_datetime(when)]
         cell.actual_ev_kwh = min(1_000_000.0, (cell.actual_ev_kwh or 0.0) + kwh)
-        self._dirty = True
         self._mark_public_change("activity")
+        self.request_save()  # debounced: the series survives a restart
 
     def ev_plan_changed(self) -> None:
         """The car's booked quarters moved: republish its planned series."""
