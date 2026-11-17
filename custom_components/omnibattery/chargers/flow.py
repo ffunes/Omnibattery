@@ -68,11 +68,15 @@ def _opt(name: str, current: dict):
     return vol.Optional(name, default=value) if value not in (None, "") else vol.Optional(name)
 
 
-def validate_charger(data: dict, three_phase: bool) -> dict[str, str]:
+def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]:
     errors: dict[str, str] = {}
     if data["backend"] == BACKEND_ENTITY:
         if not data.get("current_entity"):
             errors["current_entity"] = "charger_current_entity_required"
+        elif not data.get("switch_entity") and _number_min(hass, data["current_entity"]) > 0:
+            # It cannot pause: 0 A is below the number's minimum and there is
+            # no switch, so every pause would be rejected.
+            errors["switch_entity"] = "charger_needs_switch"
         if not data.get("power_sensor"):
             errors["power_sensor"] = "missing_power_sensor"
     elif not str(data.get("charge_point_id") or "").strip():
@@ -84,6 +88,14 @@ def validate_charger(data: dict, three_phase: bool) -> dict[str, str]:
     if three_phase and int(data["phases"]) == 1 and data.get("phase") not in PHASE_VALUES:
         errors["phase"] = "battery_phase_required"
     return errors
+
+
+def _number_min(hass, entity_id: str) -> float:
+    state = getattr(getattr(hass, "states", None), "get", lambda _e: None)(entity_id)
+    try:
+        return float(state.attributes.get("min", 0))
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
 
 
 class ChargerOptionsFlowMixin:
@@ -114,7 +126,7 @@ class ChargerOptionsFlowMixin:
             for key in ("min_current_a", "max_current_a", "safe_current_a",
                         "nominal_voltage_v"):
                 data[key] = float(data[key])
-            errors = validate_charger(data, three_phase)
+            errors = validate_charger(data, three_phase, self.hass)
             if not errors:
                 # charger_key is immutable: IDs, entities and history hang on it.
                 key = current.get("charger_key") or slugify(data["name"]) or "charger"

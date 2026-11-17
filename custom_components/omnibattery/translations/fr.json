@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} est aussi un appareil exclu",
-      "description": "La borne gérée utilise le même capteur de puissance ({sensor}) qu'un appareil exclu. Omnibattery ignore cet appareil pour ne pas compter la voiture deux fois ; retirez-le dans Options → Appareils exclus."
+      "description": "La borne gérée utilise le même capteur de puissance ({sensor}) qu'un appareil exclu. Omnibattery ignore cet appareil pour ne pas compter la voiture deux fois ; retirez-le dans Options → Appareils exclus.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} est aussi un appareil exclu",
+            "description": "Valider retire {sensor} des appareils exclus et recharge Omnibattery ; la borne gérée continue de compter la voiture."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1536,7 +1544,8 @@
       "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
       "charger_id_required": "Saisissez l'ID du point de charge.",
       "charger_limits_invalid": "Minimum ≤ sûr ≤ maximum.",
-      "charger_too_many_slots": "Trop de plages."
+      "charger_too_many_slots": "Trop de plages.",
+      "charger_needs_switch": "Sans interrupteur de charge, l'entité de courant doit accepter 0 A, sinon la borne ne peut pas se mettre en pause."
     }
   },
   "selector": {

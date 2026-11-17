@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} també és un dispositiu exclòs",
-      "description": "El carregador gestionat fa servir el mateix sensor de potència ({sensor}) que un dispositiu exclòs. Omnibattery ignora aquest exclòs per no comptar el cotxe dues vegades; treu-lo a Opcions → Dispositius exclosos."
+      "description": "El carregador gestionat fa servir el mateix sensor de potència ({sensor}) que un dispositiu exclòs. Omnibattery ignora aquest exclòs per no comptar el cotxe dues vegades; treu-lo a Opcions → Dispositius exclosos.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} també és un dispositiu exclòs",
+            "description": "En enviar es treu {sensor} dels dispositius exclosos i es recarrega Omnibattery; el carregador gestionat continua comptant el cotxe."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1536,7 +1544,8 @@
       "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
       "charger_id_required": "Escriu l'ID del punt de càrrega.",
       "charger_limits_invalid": "Mínim ≤ segur ≤ màxim.",
-      "charger_too_many_slots": "Massa franges."
+      "charger_too_many_slots": "Massa franges.",
+      "charger_needs_switch": "Sense interruptor de càrrega, l'entitat de corrent ha d'acceptar 0 A; si no, el carregador no pot pausar."
     }
   },
   "selector": {

@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} is ook een uitgesloten apparaat",
-      "description": "De beheerde lader gebruikt dezelfde vermogenssensor ({sensor}) als een uitgesloten apparaat. Omnibattery negeert dat apparaat zodat de auto niet dubbel telt; verwijder het via Opties → Uitgesloten apparaten."
+      "description": "De beheerde lader gebruikt dezelfde vermogenssensor ({sensor}) als een uitgesloten apparaat. Omnibattery negeert dat apparaat zodat de auto niet dubbel telt; verwijder het via Opties → Uitgesloten apparaten.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} is ook een uitgesloten apparaat",
+            "description": "Verzenden verwijdert {sensor} uit de uitgesloten apparaten en herlaadt Omnibattery; de beheerde lader blijft de auto tellen."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1536,7 +1544,8 @@
       "charger_current_entity_required": "Kies de stroomentiteit van de lader.",
       "charger_id_required": "Vul de laadpunt-ID in.",
       "charger_limits_invalid": "Minimum ≤ veilig ≤ maximum.",
-      "charger_too_many_slots": "Te veel tijdvakken."
+      "charger_too_many_slots": "Te veel tijdvakken.",
+      "charger_needs_switch": "Zonder laadschakelaar moet de stroomentiteit 0 A accepteren, anders kan de lader niet pauzeren."
     }
   },
   "selector": {

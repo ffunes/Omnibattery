@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} is also an excluded device",
-      "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices."
+      "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} is also an excluded device",
+            "description": "Submit removes {sensor} from the excluded devices and reloads Omnibattery; the managed charger keeps counting the car."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1526,7 +1534,8 @@
       "charger_current_entity_required": "Select the charger's current entity.",
       "charger_id_required": "Enter the charge point ID.",
       "charger_limits_invalid": "Minimum ≤ safe ≤ maximum current.",
-      "charger_too_many_slots": "Too many slots."
+      "charger_too_many_slots": "Too many slots.",
+      "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause."
     }
   },
   "selector": {

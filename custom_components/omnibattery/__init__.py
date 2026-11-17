@@ -382,7 +382,21 @@ def _excluded_devices_panel_config(data: dict, ent_reg) -> list[dict]:
                 "ev_charger_no_telemetry": device.get("ev_charger_no_telemetry", False),
             }
         )
-    return devices
+    # Managed chargers feed the diagram's EV node, kept apart from the other
+    # excluded loads; their excluded twin (D10) is dropped so the car counts once.
+    managed = []
+    for charger in data.get("chargers", []):
+        sensor = charger.get("power_sensor") or ent_reg.async_get_entity_id(
+            "sensor", DOMAIN, f"omnibattery_charger_{charger['charger_key']}_power"
+        )
+        if sensor:
+            managed.append({
+                "power_sensor": sensor, "included_in_consumption": True, "enabled": True,
+                "enabled_entity": None, "is_ev_charger": True, "activity_sensor": None,
+                "ev_charger_no_telemetry": False,
+            })
+    sensors = {m["power_sensor"] for m in managed}
+    return [d for d in devices if d["power_sensor"] not in sensors] + managed
 
 
 def _check_ev_charger_type_notice(hass: HomeAssistant, entry: ConfigEntry) -> None:

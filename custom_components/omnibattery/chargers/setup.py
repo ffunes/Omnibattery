@@ -31,7 +31,8 @@ def check_duplicate_excluded(hass, entry) -> None:
         sensor = cfg.get("power_sensor")
         if sensor and sensor in excluded:
             ir.async_create_issue(
-                hass, "omnibattery", issue_id, is_fixable=False,
+                hass, "omnibattery", issue_id, is_fixable=True,
+                data={"entry_id": entry.entry_id, "sensor": sensor},
                 severity=ir.IssueSeverity.WARNING,
                 translation_key="charger_duplicate_excluded",
                 translation_placeholders={"charger": cfg.get("name", cfg["charger_key"]),

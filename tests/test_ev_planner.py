@@ -11,6 +11,13 @@ import pytest
 from custom_components.omnibattery.control import ev_charging as ev
 from custom_components.omnibattery.pricing.ev_planner import plan_ev_charge
 
+@pytest.fixture(autouse=True)
+def _no_notifications(monkeypatch):
+    from homeassistant.components import persistent_notification
+
+    monkeypatch.setattr(persistent_notification, "async_create", lambda *a, **k: None)
+
+
 T0 = datetime(2026, 11, 17, 20, 0, tzinfo=timezone.utc)
 Q = timedelta(minutes=15)
 
@@ -171,3 +178,23 @@ def test_manager_feeds_sales_and_margin_to_the_planner():
     quarters = manager.plans["k"].quarters
     assert quarters and all(q.start != T0 for q in quarters)   # the sale quarter is skipped
     assert all(q.power_w <= 2000 for q in quarters)             # 4 kW cap − 2 kW house
+
+
+def test_plan_notification_only_when_the_plan_changes(monkeypatch):
+    from homeassistant.components import persistent_notification
+
+    sent = []
+    monkeypatch.setattr(persistent_notification, "async_create",
+                        lambda hass, message, title=None, notification_id=None: sent.append((title, message)))
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure, "name": "WB"})
+    manager.replan("k", T0)
+    manager.replan("k", T0)
+    assert len(sent) == 1 and sent[0][0] == "EV charging plan: WB" and "kWh" in sent[0][1]
+    manager.entry.data["chargers"][0]["target_kwh"] = 20
+    manager.replan("k", T0)
+    assert len(sent) == 2 and "Not reachable" in sent[1][1]
+    manager.controller.predictive_charging_notifications_enabled = False
+    manager.entry.data["chargers"][0]["target_kwh"] = 1
+    manager.replan("k", T0)
+    assert len(sent) == 2

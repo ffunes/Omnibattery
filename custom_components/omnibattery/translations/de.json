@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} ist auch ein ausgeschlossenes Gerät",
-      "description": "Das verwaltete Ladegerät nutzt denselben Leistungssensor ({sensor}) wie ein ausgeschlossenes Gerät. Omnibattery ignoriert dieses Gerät, damit das Auto nicht doppelt gezählt wird; unter Optionen → Ausgeschlossene Geräte entfernen."
+      "description": "Das verwaltete Ladegerät nutzt denselben Leistungssensor ({sensor}) wie ein ausgeschlossenes Gerät. Omnibattery ignoriert dieses Gerät, damit das Auto nicht doppelt gezählt wird; unter Optionen → Ausgeschlossene Geräte entfernen.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} ist auch ein ausgeschlossenes Gerät",
+            "description": "Absenden entfernt {sensor} aus den ausgeschlossenen Geräten und lädt Omnibattery neu; das verwaltete Ladegerät zählt das Auto weiter."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1536,7 +1544,8 @@
       "charger_current_entity_required": "Strom-Entität des Ladegeräts wählen.",
       "charger_id_required": "Ladepunkt-ID eingeben.",
       "charger_limits_invalid": "Minimum ≤ sicher ≤ Maximum.",
-      "charger_too_many_slots": "Zu viele Zeitfenster."
+      "charger_too_many_slots": "Zu viele Zeitfenster.",
+      "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren."
     }
   },
   "selector": {

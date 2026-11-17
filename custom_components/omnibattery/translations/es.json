@@ -76,7 +76,15 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} es también un dispositivo excluido",
-      "description": "El cargador gestionado usa el mismo sensor de potencia ({sensor}) que un dispositivo excluido. Omnibattery ignora ese excluido para no contar el coche dos veces; quítalo en Opciones → Dispositivos excluidos."
+      "description": "El cargador gestionado usa el mismo sensor de potencia ({sensor}) que un dispositivo excluido. Omnibattery ignora ese excluido para no contar el coche dos veces; quítalo en Opciones → Dispositivos excluidos.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} es también un dispositivo excluido",
+            "description": "Al enviar se quita {sensor} de los dispositivos excluidos y se recarga Omnibattery; el cargador gestionado sigue contando el coche."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1536,7 +1544,8 @@
       "charger_current_entity_required": "Elige la entidad de corriente del cargador.",
       "charger_id_required": "Escribe el ID del punto de carga.",
       "charger_limits_invalid": "Mínima ≤ segura ≤ máxima.",
-      "charger_too_many_slots": "Demasiadas franjas."
+      "charger_too_many_slots": "Demasiadas franjas.",
+      "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar."
     }
   },
   "selector": {

@@ -46,7 +46,34 @@ class DriverIssueRepairFlow(ConfirmRepairFlow):
         return await super().async_step_confirm(user_input)
 
 
+class ExcludedTwinRepairFlow(ConfirmRepairFlow):
+    """D10: drop the excluded device that duplicates the managed charger."""
+
+    def __init__(self, entry_id: str, sensor: str) -> None:
+        self._entry_id = entry_id
+        self._sensor = sensor
+
+    async def async_step_confirm(self, user_input: dict[str, str] | None = None):
+        if user_input is not None:
+            entry = self.hass.config_entries.async_get_entry(self._entry_id)
+            if entry is None:
+                return self.async_abort(reason="battery_unavailable")
+            devices = [
+                d for d in entry.data.get("excluded_devices", [])
+                if d.get("power_sensor") != self._sensor
+            ]
+            self.hass.config_entries.async_update_entry(
+                entry, data={**entry.data, "excluded_devices": devices}
+            )
+            # Excluded-device entities are built at setup: reload to drop them.
+            self.hass.async_create_task(self.hass.config_entries.async_reload(self._entry_id))
+        return await super().async_step_confirm(user_input)
+
+
 async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, str | int | float | None] | None
 ) -> RepairsFlow:
-    return DriverIssueRepairFlow(str((data or {}).get("device_key") or ""))
+    data = data or {}
+    if issue_id.startswith("charger_duplicate_excluded_"):
+        return ExcludedTwinRepairFlow(str(data.get("entry_id") or ""), str(data.get("sensor") or ""))
+    return DriverIssueRepairFlow(str(data.get("device_key") or ""))
