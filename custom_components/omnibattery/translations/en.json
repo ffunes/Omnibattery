@@ -2612,7 +2612,8 @@
           "solar_deficit_hold": "Holding minimum (short dip)",
           "waiting_surplus": "Waiting for surplus",
           "surplus_confirming": "Confirming surplus",
-          "guarantee_departure": "Guaranteeing departure"
+          "guarantee_departure": "Guaranteeing departure",
+          "settling": "Settling the last raise"
         }
       }
     },

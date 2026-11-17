@@ -2615,7 +2615,8 @@
           "solar_deficit_hold": "Manteniendo mínimo (bajón breve)",
           "waiting_surplus": "Esperando excedente",
           "surplus_confirming": "Confirmando excedente",
-          "guarantee_departure": "Garantizando salida"
+          "guarantee_departure": "Garantizando salida",
+          "settling": "Asentando la última subida"
         }
       }
     },

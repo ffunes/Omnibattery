@@ -2615,7 +2615,8 @@
           "solar_deficit_hold": "Minimum vastgehouden (korte dip)",
           "waiting_surplus": "Wacht op overschot",
           "surplus_confirming": "Overschot bevestigen",
-          "guarantee_departure": "Vertrek garanderen"
+          "guarantee_departure": "Vertrek garanderen",
+          "settling": "Laatste verhoging stabiliseert"
         }
       }
     },

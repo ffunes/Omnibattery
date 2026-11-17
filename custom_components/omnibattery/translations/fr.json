@@ -2615,7 +2615,8 @@
           "solar_deficit_hold": "Minimum maintenu (creux bref)",
           "waiting_surplus": "En attente de surplus",
           "surplus_confirming": "Confirmation du surplus",
-          "guarantee_departure": "Départ garanti"
+          "guarantee_departure": "Départ garanti",
+          "settling": "Stabilisation de la dernière hausse"
         }
       }
     },

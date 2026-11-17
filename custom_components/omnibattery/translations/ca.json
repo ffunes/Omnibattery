@@ -2615,7 +2615,8 @@
           "solar_deficit_hold": "Mantenint mínim (baixada breu)",
           "waiting_surplus": "Esperant excedent",
           "surplus_confirming": "Confirmant excedent",
-          "guarantee_departure": "Garantint la sortida"
+          "guarantee_departure": "Garantint la sortida",
+          "settling": "Assentant l'última pujada"
         }
       }
     },

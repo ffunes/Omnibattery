@@ -428,7 +428,7 @@ class _FlakyLink(SimCharger):
         return ChargerTelemetry(status=STATUS_UNAVAILABLE)
 
 
-def test_lost_link_keeps_the_car_in_the_pd_until_settled(monkeypatch):
+async def test_lost_link_keeps_the_car_in_the_pd_until_settled(monkeypatch):
     sim = _FlakyLink()
     manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
     monkeypatch.setattr(manager, "_grid_w", lambda: 3680.0)
@@ -441,3 +441,111 @@ def test_lost_link_keeps_the_car_in_the_pd_until_settled(monkeypatch):
     assert manager.policies["k"].measured_power_w == 3680  # held
     manager.prepare_cycle(NOW + timedelta(seconds=1 + CAPS.latency_s))
     assert manager.policies["k"].measured_power_w == 0
+
+
+async def test_any_backend_error_is_a_counted_rejection():
+    class Broken(SimCharger):
+        async def set_limit(self, current_a):
+            raise RuntimeError("CallError: NotSupported")
+
+    sim = Broken()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    state = manager.states["k"]
+    assert state.counts["error"] == 1 and state.failures == 1 and state.retry_at is not None
+    assert not state.in_flight
+
+
+async def test_running_limit_is_renewed():
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    manager._maybe_send("k", sim, CAPS, 8, NOW + timedelta(minutes=5))
+    assert not manager._tasks
+    manager._maybe_send("k", sim, CAPS, 8, NOW + ev.RENEW_EVERY)
+    await _settle(manager)
+    assert sim.orders[-1] == ("set_limit", 8)
+
+
+async def test_switching_control_off_gives_the_charger_back(monkeypatch):
+    sim = SimCharger()
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+        monkeypatch.setattr(manager, name, lambda v=value: v)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.prepare_cycle(NOW)                      # hand-over: take control
+    await _settle(manager)
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    await _settle(manager)
+    assert sim.orders[-1] == ("set_limit", 8)
+    manager.entry.data["chargers"][0]["control_enabled"] = False
+    manager.prepare_cycle(NOW + timedelta(seconds=20))
+    await _settle(manager)
+    assert sim.orders[-2:] == [("resume", None), ("set_limit", None)]  # no cap left
+    assert manager.states["k"].sent_a is None
+
+
+def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,
+                   car_lag=4, noise=100.0, gain=0.6, minutes=6, seed=1):
+    """Like _simulate on a realistic clock: a 2 s cycle, the battery reading
+    4 s old, the car following an order 8 s later, ±noise W on the meter and a
+    PD closing ``gain`` of its error per cycle. Orders obey the manager's
+    interval and settle window, as _maybe_send/_send do."""
+    import random
+
+    rng = random.Random(seed)
+    state = ChargerState()
+    battery, car = 0.0, 0.0
+    seen_battery = [0.0] * (battery_lag + 1)
+    car_queue = [0.0] * car_lag
+    history = []
+    for i in range(int(minutes * 60 / step_s)):
+        now = NOW + timedelta(seconds=step_s * i)
+        grid = house + car - solar - battery
+        meter = grid + rng.uniform(-noise, noise)
+        inp = _inp(now=now, telemetry=_tel(car, STATUS_CHARGING if car else STATUS_PLUGGED),
+                   mode=mode, grid_w=meter, battery_w=seen_battery[0])
+        target, _ = decide(inp, state)
+        policy = managed_policy("k", inp, state, battery_supply=False, controlled=True)
+        reduction = state.sent_a is not None and target < state.sent_a
+        if target != state.sent_a and (
+            reduction or state.sent_at is None or now - state.sent_at >= ev.MIN_COMMAND_INTERVAL
+        ):
+            if state.sent_a is None or target > state.sent_a:
+                state.settle_until = now + timedelta(seconds=CAPS.latency_s)
+            state.sent_a, state.sent_at = target, now
+        car_queue.append(CAPS.amps_to_w(state.sent_a) if state.sent_a else 0.0)
+        car = car_queue.pop(0)
+        grid = house + car - solar - battery
+        battery += gain * (grid + rng.uniform(-noise, noise) - policy.exclude_from_battery_w)
+        battery = max(-2500.0, min(2500.0, battery))
+        seen_battery = seen_battery[1:] + [battery]
+        history.append((house + car - solar - battery, battery, state.sent_a or 0.0))
+    return history
+
+
+@pytest.mark.parametrize("house,solar", [(400, 3000), (400, 2200), (800, 1800), (300, 5000),
+                                         (600, 2600), (200, 1900)])
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_lag_and_noise_do_not_make_car_and_battery_hunt(house, solar, seed):
+    tail = _simulate_real(house, solar, seed=seed)[-60:]  # last two minutes
+    amps = [a for _g, _b, a in tail]
+    assert max(amps) - min(amps) <= 3, amps
+    assert sum(1 for x, y in zip(amps, amps[1:]) if x != y) <= 12, amps  # orders, not chatter
+    assert all((x == 0) == (y == 0) for x, y in zip(amps, amps[1:]))     # no start/stop
+    assert sum(g for g, _b, _a in tail) / len(tail) <= 150                # EV-1 on average
+
+
+def test_lag_and_noise_never_feed_the_car_from_the_battery():
+    for house, solar in [(500, 0), (900, 600)]:
+        for _g, battery, _a in _simulate_real(house, solar, mode=ev.MODE_FAST)[10:]:
+            assert battery <= max(0.0, house - solar) + 300  # EV-2 within noise
+
+
+def test_no_new_raise_until_the_last_one_settled():
+    state = ChargerState(sent_a=8, settle_until=NOW + timedelta(seconds=5))
+    assert decide(_inp(mode=ev.MODE_FAST), state) == (8, "settling")
+    state.settle_until = NOW
+    assert decide(_inp(mode=ev.MODE_FAST), state)[0] == 10

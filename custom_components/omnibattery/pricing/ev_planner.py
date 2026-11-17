@@ -58,11 +58,13 @@ def plan_ev_charge(
     margin_w: dict[datetime, float] | None = None,
     solar_kwh: float = 0.0,
     max_price: float | None = None,
+    exclude: list[tuple[datetime, datetime]] = (),
 ) -> EVPlan:
     """Choose quarters for ``energy_kwh − solar_kwh`` before ``departure``.
 
     ``slots`` are PriceSlot-like (start, end, price). ``margin_w`` caps the car
-    per slot start (site import room); missing = no cap.
+    per slot start (site import room); missing = no cap. ``exclude`` are
+    windows never booked (High-Price Sale: the battery is exporting then).
     """
     need = max(0.0, energy_kwh - max(0.0, solar_kwh))
     if need <= 0:
@@ -70,19 +72,23 @@ def plan_ev_charge(
     window = []
     for slot in slots:
         start, end = max(slot.start, now), min(slot.end, departure)
+        if any(a < end and start < b for a, b in exclude):
+            continue
         if end > start:
-            window.append((slot.price, slot.start, start, end))
+            window.append((slot.price, slot.start, slot.end, start, end))
     provisional = not slots or max(s.end for s in slots) < departure
     window.sort(key=lambda w: (w[0], w[1]))
     chosen: list[PlannedQuarter] = []
     priced_out = False
-    for price, key, start, end in window:
+    for price, key, slot_end, start, end in window:
         if need <= 1e-6:
             break
         if max_price is not None and price > max_price:
             priced_out = True
             continue
-        cap = max_power_w if margin_w is None else min(max_power_w, margin_w.get(key, max_power_w))
+        # An hourly price slot is as roomy as its tightest quarter.
+        room = [w for t, w in (margin_w or {}).items() if key <= t < slot_end]
+        cap = min([max_power_w, *room])
         if cap < min_power_w:
             continue
         hours = (end - start).total_seconds() / 3600

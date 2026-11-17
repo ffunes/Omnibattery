@@ -132,8 +132,19 @@ async def test_basic_auth_when_a_secret_is_set(server):
     await _close(session, ws, task)
 
 
+async def test_monitor_mode_boot_leaves_no_profile_of_ours(server):
+    server.driver(CFG)
+    session, ws, cp, task = await _connect(server)
+    await cp.call(call.BootNotification(charge_point_model="M", charge_point_vendor="V"))
+    await _until(lambda: cp.cleared)
+    assert cp.profiles == []  # never capped while Omnibattery only watches
+    assert cp.cleared[-1]["id"] == ocpp16.DEFAULT_PROFILE_ID
+    await _close(session, ws, task)
+
+
 async def test_boot_configures_meter_and_writes_the_safe_default_once(server):
     driver = server.driver(CFG)
+    server.controlled["WB1"] = True
     session, ws, cp, task = await _connect(server)
     result = await cp.call(call.BootNotification(charge_point_model="M", charge_point_vendor="V"))
     assert result.status == "Accepted"
@@ -193,6 +204,10 @@ async def test_session_telemetry_and_own_tx_profile(server):
     cp.accept_profiles = True
     assert (await driver.pause()).accepted
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 0
+
+    await driver.release()  # control switched off: both of our profiles go
+    assert [c["id"] for c in cp.cleared[-2:]] == [ocpp16.TX_PROFILE_ID, ocpp16.DEFAULT_PROFILE_ID]
+    assert driver.telemetry().limit_a is None and not server.controlled["WB1"]
 
     await driver.async_close()
     assert cp.cleared and cp.cleared[-1]["id"] == ocpp16.TX_PROFILE_ID  # only our own profile
@@ -262,6 +277,9 @@ async def test_manager_drives_an_ocpp_charger_end_to_end(server):
     manager._battery_w = lambda: 0.0
     manager._system_soc = lambda: 50.0
     manager._clear_repair = manager._raise_repair = lambda *_: None
+    manager.prepare_cycle(datetime.now(timezone.utc))  # takes control: safe default
+    await _until(lambda: any(p[1]["charging_profile_purpose"] == "TxDefaultProfile" for p in cp.profiles))
+    await _until(lambda: not manager._tasks)
     manager.prepare_cycle(datetime.now(timezone.utc))
     await _until(lambda: any(p[1]["charging_profile_purpose"] == "TxProfile" for p in cp.profiles))
     await _until(lambda: manager.states["k"].sent_a == 8)

@@ -47,6 +47,7 @@ class OcppServer:
         self.host = host
         self.allowed: dict[str, dict] = {}       # cp_id -> charger cfg
         self.stations: dict[str, Ocpp16Station] = {}
+        self.controlled: dict[str, bool] = {}    # cp_id -> Omnibattery control on
         self._states: dict[str, StationState] = {}
         self._drivers: list[Ocpp16ChargerDriver] = []
         self._runner: web.AppRunner | None = None
@@ -129,6 +130,7 @@ class OcppServer:
         state = self.state(cp_id)
         station = Ocpp16Station(
             cp_id, _WsAdapter(ws), state, float(cfg.get("safe_current_a", 6)),
+            controlled=lambda: self.controlled.get(cp_id, False),
         )
         self.stations[cp_id] = station
         state.connected = True
