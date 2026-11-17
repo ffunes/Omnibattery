@@ -43,6 +43,14 @@ PRIORITY_BATTERY = "battery_first"
 PRIORITY_BATTERY_UNTIL = "battery_until"
 PRIORITIES = (PRIORITY_CAR, PRIORITY_BATTERY, PRIORITY_BATTERY_UNTIL)
 
+# Every reason decide() can report (the control-status enum sensor's options).
+REASONS = (
+    "starting", "offline", "fault", "no_vehicle", "off", "limit", "import_limit",
+    "grid_stale", "phase_limit", "fast", "negative_price", "planned",
+    "waiting_cheap_slot", "solar", "solar_min", "telemetry_incomplete",
+    "solar_deficit_hold", "waiting_surplus", "surplus_confirming", "guarantee_departure",
+)
+
 # Starting constants (plan §3); tune with hardware evidence, not user options.
 MIN_COMMAND_INTERVAL = timedelta(seconds=5)
 MAX_STEP_UP_A = 2.0
@@ -269,24 +277,28 @@ def battery_supply_allowed(
     return state.supply_on
 
 
-def time_in_window(now_local: datetime, days: list[int], start: str, end: str) -> bool:
-    """Weekly window that may cross midnight; days refer to the start day."""
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def time_in_window(now_local: datetime, days: list[str], start: str, end: str) -> bool:
+    """Weekly window that may cross midnight; days name the start day."""
     def _minutes(text: str) -> int:
         parts = [int(p) for p in str(text).split(":")[:2]]  # HH:MM[:SS] (#447)
         return parts[0] * 60 + parts[1]
 
     s, e = _minutes(start), _minutes(end)
     m = now_local.hour * 60 + now_local.minute
-    wd = now_local.weekday()
+    today = WEEKDAYS[now_local.weekday()]
+    yesterday = WEEKDAYS[(now_local.weekday() - 1) % 7]
     if s <= e:
-        return wd in days and s <= m < e
-    return (wd in days and m >= s) or ((wd - 1) % 7 in days and m < e)
+        return today in days and s <= m < e
+    return (today in days and m >= s) or (yesterday in days and m < e)
 
 
 def active_slot(slots: list[dict], now_local: datetime) -> dict | None:
     for slot in slots or []:
         if slot.get("enabled", True) and time_in_window(
-            now_local, slot.get("days", list(range(7))), slot["start"], slot["end"]
+            now_local, slot.get("days", list(WEEKDAYS)), slot["start"], slot["end"]
         ):
             return slot
     return None
@@ -299,7 +311,7 @@ def slots_overlap(a: dict, b: dict) -> bool:
         base = datetime(2024, 1, 1)  # a Monday
         for m in range(7 * 24 * 60):
             t = base + timedelta(minutes=m)
-            if time_in_window(t, slot.get("days", list(range(7))), slot["start"], slot["end"]):
+            if time_in_window(t, slot.get("days", list(WEEKDAYS)), slot["start"], slot["end"]):
                 out.add(m)
         return out
     # ponytail: brute force over 10 080 minutes, fine for a handful of slots in a flow.
@@ -319,6 +331,7 @@ class EVChargingManager:
         self.plans: dict[str, Any] = {}
         self._tasks: set[asyncio.Task] = set()
         self._listeners: list = []
+        self._telemetry: dict[str, ChargerTelemetry] = {}
 
     # -- configuration -------------------------------------------------
     def config(self, key: str) -> dict:
@@ -327,8 +340,29 @@ class EVChargingManager:
                 return charger
         return {}
 
-    def add_listener(self, callback) -> None:
+    def add_listener(self, callback):
         self._listeners.append(callback)
+        return lambda: self._listeners.remove(callback)
+
+    def telemetry(self, key: str) -> ChargerTelemetry | None:
+        return self._telemetry.get(key)
+
+    def on_config_changed(self, key: str) -> None:
+        """A knob changed: drop dynamic state, re-plan, decide again now."""
+        state = self.states.get(key)
+        if state is not None:
+            state.surplus_since = state.deficit_since = None
+            state.retry_at = None
+        self.replan(key)
+        schedule = getattr(self.controller, "schedule_control_cycle", None)
+        if callable(schedule):
+            schedule()
+
+    def replan(self, key: str) -> None:
+        """Rebuild the grid-charging plan (phase 4 fills this in)."""
+
+    def plan_attributes(self, key: str) -> dict | None:
+        return None
 
     def _notify(self) -> None:
         for callback in list(self._listeners):
@@ -460,6 +494,7 @@ class EVChargingManager:
             if not cfg or not cfg.get("enabled", True):
                 continue
             tel = driver.telemetry()
+            self._telemetry[key] = tel
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
             priority = self._effective_priority(cfg, soc, state)

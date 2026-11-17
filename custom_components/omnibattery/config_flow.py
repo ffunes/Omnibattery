@@ -137,6 +137,7 @@ from .const import (
     DEFAULT_SLOT_SOC_MAX_CEILING,
     MAX_TIME_SLOTS,
 )
+from .chargers.flow import ChargerOptionsFlowMixin
 from .drivers import registry
 from .drivers.registry import DEFAULT_BRAND
 from .drivers.setup import (
@@ -2354,7 +2355,7 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
 
 
 @_preserve_values_in_error_forms
-class OptionsFlowHandler(OptionsFlow):
+class OptionsFlowHandler(ChargerOptionsFlowMixin, OptionsFlow):
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize options flow."""
         # NOTE: Do NOT set self.config_entry - it's a read-only property from OptionsFlow base class
@@ -2410,6 +2411,7 @@ class OptionsFlowHandler(OptionsFlow):
             "batteries",
             "time_slots",
             "excluded_devices",
+            "chargers",
             "predictive_charging",
         ]
         return self.async_show_menu(step_id="init", menu_options=menu_options)

@@ -65,6 +65,18 @@
     "solar_forecast_remaining_recommended": {
       "title": "Gebruik een resterende zonneprognose",
       "description": "{sensor} is een verouderde zonneprognose voor de hele dag. Omnibattery blijft deze ondersteunen, maar eerdere prognosefouten kunnen beslissingen binnen de dag onnauwkeurig maken. Configureer in de Omnibattery-opties de provider-sensor voor de prognose \"vandaag resterend\" om de resterende zonne-energie nauwkeuriger te berekenen."
+    },
+    "charger_commands_failing": {
+      "title": "Lader {charger} weigert opdrachten",
+      "description": "Omnibattery kon zijn limiet meerdere keren achter elkaar niet toepassen op {charger}. Het houdt de laatst geaccepteerde limiet aan en probeert opnieuw met toenemende wachttijd. Controleer de lader en de integratie."
+    },
+    "ocpp_port_unavailable": {
+      "title": "OCPP-server kan niet starten",
+      "description": "Poort {port} is niet beschikbaar ({error}). De batterijen werken door; OCPP-laders blijven offline tot de poort vrij is en de integratie opnieuw is geladen."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} is ook een uitgesloten apparaat",
+      "description": "De beheerde lader gebruikt dezelfde vermogenssensor ({sensor}) als een uitgesloten apparaat. Omnibattery negeert dat apparaat zodat de auto niet dubbel telt; verwijder het via Opties → Uitgesloten apparaten."
     }
   },
   "config": {
@@ -870,7 +882,8 @@
           "temp_charge_limit": "Temperatuurbegrenzing laden",
           "capacity_protection": "Capaciteitsbescherming",
           "pd_advanced": "PD-regelaar (geavanceerd)",
-          "hourly_balance": "Uurlijks netsaldo"
+          "hourly_balance": "Uurlijks netsaldo",
+          "chargers": "EV-laders"
         }
       },
       "sensors": {
@@ -1411,6 +1424,71 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "chargers": {
+        "title": "EV-lader",
+        "description": "Beheer de laadpaal die Omnibattery aanstuurt.",
+        "menu_options": {
+          "charger_edit": "Lader",
+          "charger_slots": "Geplande tijdvakken",
+          "charger_remove": "Lader verwijderen"
+        }
+      },
+      "charger_edit": {
+        "title": "EV-lader",
+        "description": "Backend 'entiteiten' gebruikt de entiteiten van een geïnstalleerde wallbox-integratie; 'OCPP 1.6J' maakt Omnibattery de backend van de lader (laat de lader naar ws://<HA-IP>:9000/<ID> wijzen). De aansturing staat uit tot je de schakelaar 'Omnibattery-aansturing' aanzet.",
+        "data": {
+          "name": "Naam",
+          "backend": "Backend",
+          "current_entity": "Laadstroom (number)",
+          "power_sensor": "Laadvermogenssensor",
+          "switch_entity": "Laadschakelaar (optioneel)",
+          "status_sensor": "Statussensor (optioneel)",
+          "current_sensor": "Stroomsensor (optioneel)",
+          "session_energy_sensor": "Sessie-energiesensor (optioneel)",
+          "charge_point_id": "OCPP-laadpunt-ID",
+          "connector_id": "OCPP-connector",
+          "phases": "Fasen",
+          "phase": "Fase (eenfasige lader)",
+          "min_current_a": "Minimale stroom",
+          "max_current_a": "Maximale stroom",
+          "safe_current_a": "Veilige stroom zonder Omnibattery",
+          "nominal_voltage_v": "Nominale spanning",
+          "soc_sensor": "SOC-sensor van de auto (optioneel)",
+          "vehicle_capacity_kwh": "Accucapaciteit van de auto (optioneel)"
+        }
+      },
+      "charger_departures": {
+        "title": "Vertrektijden",
+        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.",
+        "data": {
+          "mon": "Maandag",
+          "tue": "Dinsdag",
+          "wed": "Woensdag",
+          "thu": "Donderdag",
+          "fri": "Vrijdag",
+          "sat": "Zaterdag",
+          "sun": "Zondag"
+        }
+      },
+      "charger_slots": {
+        "title": "Geplande tijdvakken",
+        "description": "Tijdvakken van de modus Gepland ({count} ingesteld). Daarbuiten staat de lader uit.",
+        "data": {
+          "days": "Dagen",
+          "start": "Begin",
+          "end": "Einde",
+          "mode": "Modus",
+          "limit_a": "Stroomlimiet (optioneel)",
+          "clear_slots": "In plaats daarvan alle tijdvakken wissen"
+        }
+      },
+      "charger_remove": {
+        "title": "Lader verwijderen",
+        "description": "Verwijdert de lader uit Omnibattery.",
+        "data": {
+          "confirm": "Bevestigen"
+        }
       }
     },
     "error": {
@@ -1452,7 +1530,11 @@
       "discharge_below_charge": "De ontlaad-prijsondergrens mag niet lager zijn dan de maximale (laad)prijsdrempel. Stel deze gelijk of hoger in, of laat leeg om de laaddrempel te hergebruiken.",
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
-      "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie."
+      "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie.",
+      "charger_current_entity_required": "Kies de stroomentiteit van de lader.",
+      "charger_id_required": "Vul de laadpunt-ID in.",
+      "charger_limits_invalid": "Minimum ≤ veilig ≤ maximum.",
+      "charger_too_many_slots": "Te veel tijdvakken."
     }
   },
   "selector": {
@@ -1517,6 +1599,27 @@
         "energyzero": "EnergyZero",
         "tibber": "Tibber (servicegebaseerd)",
         "be_electricity_prices": "BE Electricity Prices (België, all-in)"
+      }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entiteiten van een andere integratie",
+        "ocpp16": "OCPP 1.6J (eigen server)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Eenfasig",
+        "3": "Driefasig"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Uit",
+        "fast": "Snel",
+        "solar": "Zon",
+        "solar_min": "Zon + minimum",
+        "cheap": "Goedkoopste uren"
       }
     }
   },
@@ -1641,6 +1744,15 @@
       },
       "lamp_switch": {
         "name": "Status-leds"
+      },
+      "charger_control_enabled": {
+        "name": "Omnibattery-aansturing"
+      },
+      "charger_battery_supply": {
+        "name": "Batterij mag de auto laden"
+      },
+      "charger_guarantee_departure": {
+        "name": "Vertrek garanderen"
       }
     },
     "time": {
@@ -2456,6 +2568,53 @@
       },
       "input_limit": {
         "name": "Ingangslimiet"
+      },
+      "charger_power": {
+        "name": "Laadvermogen"
+      },
+      "charger_current": {
+        "name": "Laadstroom"
+      },
+      "charger_session_energy": {
+        "name": "Sessie-energie"
+      },
+      "charger_effective_limit": {
+        "name": "Effectieve limiet"
+      },
+      "charger_status": {
+        "name": "Laderstatus",
+        "state": {
+          "unavailable": "Niet beschikbaar",
+          "idle": "Inactief",
+          "plugged": "Aangesloten",
+          "charging": "Laden",
+          "fault": "Storing"
+        }
+      },
+      "charger_control_status": {
+        "name": "Aansturingsstatus",
+        "state": {
+          "starting": "Opstarten",
+          "offline": "Lader offline",
+          "fault": "Laderstoring",
+          "no_vehicle": "Geen auto",
+          "off": "Uit",
+          "limit": "Gebruikerslimiet",
+          "import_limit": "Importlimiet",
+          "grid_stale": "Netmeter verouderd",
+          "phase_limit": "Faselimiet",
+          "fast": "Snel",
+          "negative_price": "Negatieve prijs",
+          "planned": "Gepland uur",
+          "waiting_cheap_slot": "Wacht op goedkoop uur",
+          "solar": "Zonne-overschot",
+          "solar_min": "Zon + minimum",
+          "telemetry_incomplete": "Telemetrie onvolledig",
+          "solar_deficit_hold": "Minimum vastgehouden (korte dip)",
+          "waiting_surplus": "Wacht op overschot",
+          "surplus_confirming": "Overschot bevestigen",
+          "guarantee_departure": "Vertrek garanderen"
+        }
       }
     },
     "binary_sensor": {
@@ -2563,6 +2722,15 @@
       },
       "charge_hysteresis": {
         "name": "Laadhysterese"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Auto aangesloten"
+      },
+      "charger_online": {
+        "name": "Lader verbonden"
+      },
+      "charger_fault": {
+        "name": "Laderstoring"
       }
     },
     "select": {
@@ -2643,6 +2811,25 @@
           "normal": "Normaal",
           "economy": "Zuinig",
           "off": "Uit"
+        }
+      },
+      "charger_mode": {
+        "name": "Laadmodus",
+        "state": {
+          "off": "Uit",
+          "fast": "Snel",
+          "solar": "Zon",
+          "solar_min": "Zon + minimum",
+          "cheap": "Goedkoopste uren",
+          "scheduled": "Gepland"
+        }
+      },
+      "charger_priority": {
+        "name": "Overschotprioriteit",
+        "state": {
+          "car_first": "Auto eerst",
+          "battery_first": "Batterij eerst",
+          "battery_until": "Batterij tot X %"
         }
       }
     },
@@ -2793,6 +2980,21 @@
       },
       "round_trip_efficiency": {
         "name": "Retourrendement"
+      },
+      "charger_battery_until_pct": {
+        "name": "Batterij eerst tot"
+      },
+      "charger_home_reserve_soc": {
+        "name": "Huisreserve-SOC"
+      },
+      "charger_target_kwh": {
+        "name": "Toe te voegen energie"
+      },
+      "charger_target_soc": {
+        "name": "Doel-SOC van de auto"
+      },
+      "charger_max_price": {
+        "name": "Maximumprijs"
       }
     },
     "button": {
@@ -2801,6 +3003,11 @@
       },
       "reevaluate_dynamic_pricing": {
         "name": "Voorspellend Laden Herevalueren"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Volgend vertrek"
       }
     }
   },

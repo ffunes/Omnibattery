@@ -65,6 +65,18 @@
     "solar_forecast_remaining_recommended": {
       "title": "Utiliser une prévision solaire restante",
       "description": "{sensor} est une ancienne prévision solaire pour toute la journée. Omnibattery la prend toujours en charge, mais les erreurs de prévision déjà survenues peuvent rendre les décisions intrajournalières imprécises. Configurez dans les options d'Omnibattery le capteur du fournisseur pour la prévision \"restant aujourd'hui\" afin de calculer plus précisément le solaire restant."
+    },
+    "charger_commands_failing": {
+      "title": "La borne {charger} rejette les ordres",
+      "description": "Omnibattery n'a pas pu appliquer sa limite à {charger} plusieurs fois de suite. Il garde la dernière limite acceptée et réessaie avec un délai croissant. Vérifiez la borne et son intégration."
+    },
+    "ocpp_port_unavailable": {
+      "title": "Le serveur OCPP ne peut pas démarrer",
+      "description": "Le port {port} n'est pas disponible ({error}). Les batteries continuent de fonctionner ; les bornes OCPP restent hors ligne jusqu'à ce que le port soit libre et l'intégration rechargée."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} est aussi un appareil exclu",
+      "description": "La borne gérée utilise le même capteur de puissance ({sensor}) qu'un appareil exclu. Omnibattery ignore cet appareil pour ne pas compter la voiture deux fois ; retirez-le dans Options → Appareils exclus."
     }
   },
   "config": {
@@ -870,7 +882,8 @@
           "temp_charge_limit": "Limite de charge par température",
           "capacity_protection": "Protection de capacité",
           "pd_advanced": "Contrôleur PD (avancé)",
-          "hourly_balance": "Bilan horaire net"
+          "hourly_balance": "Bilan horaire net",
+          "chargers": "Bornes VE"
         }
       },
       "sensors": {
@@ -1411,6 +1424,71 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "chargers": {
+        "title": "Borne VE",
+        "description": "Gérer la borne de recharge contrôlée par Omnibattery.",
+        "menu_options": {
+          "charger_edit": "Borne",
+          "charger_slots": "Plages programmées",
+          "charger_remove": "Supprimer la borne"
+        }
+      },
+      "charger_edit": {
+        "title": "Borne VE",
+        "description": "Le backend « entités » utilise les entités d'une intégration de wallbox installée ; « OCPP 1.6J » fait d'Omnibattery le serveur de la borne (pointez-la vers ws://<IP de HA>:9000/<ID>). Le contrôle reste désactivé tant que l'interrupteur « Contrôle Omnibattery » est éteint.",
+        "data": {
+          "name": "Nom",
+          "backend": "Backend",
+          "current_entity": "Courant de charge (number)",
+          "power_sensor": "Capteur de puissance de charge",
+          "switch_entity": "Interrupteur de charge (optionnel)",
+          "status_sensor": "Capteur d'état (optionnel)",
+          "current_sensor": "Capteur de courant (optionnel)",
+          "session_energy_sensor": "Capteur d'énergie de session (optionnel)",
+          "charge_point_id": "ID du point de charge OCPP",
+          "connector_id": "Connecteur OCPP",
+          "phases": "Phases",
+          "phase": "Phase (borne monophasée)",
+          "min_current_a": "Courant minimum",
+          "max_current_a": "Courant maximum",
+          "safe_current_a": "Courant sûr sans Omnibattery",
+          "nominal_voltage_v": "Tension nominale",
+          "soc_sensor": "Capteur de SOC du véhicule (optionnel)",
+          "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)"
+        }
+      },
+      "charger_departures": {
+        "title": "Heures de départ",
+        "description": "Heure de départ habituelle par jour (vide = aucune). L'entité « Prochain départ » la remplace une fois.",
+        "data": {
+          "mon": "Lundi",
+          "tue": "Mardi",
+          "wed": "Mercredi",
+          "thu": "Jeudi",
+          "fri": "Vendredi",
+          "sat": "Samedi",
+          "sun": "Dimanche"
+        }
+      },
+      "charger_slots": {
+        "title": "Plages programmées",
+        "description": "Plages du mode Programmé ({count} configurées). Hors plage, la borne est arrêtée.",
+        "data": {
+          "days": "Jours",
+          "start": "Début",
+          "end": "Fin",
+          "mode": "Mode",
+          "limit_a": "Limite de courant (optionnel)",
+          "clear_slots": "Supprimer toutes les plages"
+        }
+      },
+      "charger_remove": {
+        "title": "Supprimer la borne",
+        "description": "Retire la borne d'Omnibattery.",
+        "data": {
+          "confirm": "Confirmer"
+        }
       }
     },
     "error": {
@@ -1452,7 +1530,11 @@
       "discharge_below_charge": "Le prix plancher de décharge ne peut pas être inférieur au prix maximal (de charge). Définissez-le égal ou supérieur, ou laissez-le vide pour réutiliser le seuil de charge.",
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
-      "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie."
+      "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie.",
+      "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
+      "charger_id_required": "Saisissez l'ID du point de charge.",
+      "charger_limits_invalid": "Minimum ≤ sûr ≤ maximum.",
+      "charger_too_many_slots": "Trop de plages."
     }
   },
   "selector": {
@@ -1517,6 +1599,27 @@
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basé sur un service)",
         "be_electricity_prices": "BE Electricity Prices (Belgique, tout compris)"
+      }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entités d'une autre intégration",
+        "ocpp16": "OCPP 1.6J (serveur intégré)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Monophasé",
+        "3": "Triphasé"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Arrêt",
+        "fast": "Rapide",
+        "solar": "Solaire",
+        "solar_min": "Solaire + minimum",
+        "cheap": "Heures les moins chères"
       }
     }
   },
@@ -1641,6 +1744,15 @@
       },
       "lamp_switch": {
         "name": "LED d'état"
+      },
+      "charger_control_enabled": {
+        "name": "Contrôle Omnibattery"
+      },
+      "charger_battery_supply": {
+        "name": "La batterie peut alimenter la voiture"
+      },
+      "charger_guarantee_departure": {
+        "name": "Garantir le départ"
       }
     },
     "time": {
@@ -2456,6 +2568,53 @@
       },
       "input_limit": {
         "name": "Limite d'Entrée"
+      },
+      "charger_power": {
+        "name": "Puissance de charge"
+      },
+      "charger_current": {
+        "name": "Courant de charge"
+      },
+      "charger_session_energy": {
+        "name": "Énergie de la session"
+      },
+      "charger_effective_limit": {
+        "name": "Limite effective"
+      },
+      "charger_status": {
+        "name": "État de la borne",
+        "state": {
+          "unavailable": "Indisponible",
+          "idle": "Au repos",
+          "plugged": "Branché",
+          "charging": "En charge",
+          "fault": "Défaut"
+        }
+      },
+      "charger_control_status": {
+        "name": "État du contrôle",
+        "state": {
+          "starting": "Démarrage",
+          "offline": "Borne hors ligne",
+          "fault": "Défaut de la borne",
+          "no_vehicle": "Pas de véhicule",
+          "off": "Arrêt",
+          "limit": "Limite utilisateur",
+          "import_limit": "Limite d'import",
+          "grid_stale": "Compteur réseau périmé",
+          "phase_limit": "Limite de phase",
+          "fast": "Rapide",
+          "negative_price": "Prix négatif",
+          "planned": "Heure planifiée",
+          "waiting_cheap_slot": "En attente d'une heure bon marché",
+          "solar": "Surplus solaire",
+          "solar_min": "Solaire + minimum",
+          "telemetry_incomplete": "Télémétrie incomplète",
+          "solar_deficit_hold": "Minimum maintenu (creux bref)",
+          "waiting_surplus": "En attente de surplus",
+          "surplus_confirming": "Confirmation du surplus",
+          "guarantee_departure": "Départ garanti"
+        }
       }
     },
     "binary_sensor": {
@@ -2563,6 +2722,15 @@
       },
       "charge_hysteresis": {
         "name": "Hystérésis de Charge"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Véhicule branché"
+      },
+      "charger_online": {
+        "name": "Borne connectée"
+      },
+      "charger_fault": {
+        "name": "Défaut de la borne"
       }
     },
     "select": {
@@ -2643,6 +2811,25 @@
           "normal": "Normal",
           "economy": "Économique",
           "off": "Arrêt"
+        }
+      },
+      "charger_mode": {
+        "name": "Mode de charge",
+        "state": {
+          "off": "Arrêt",
+          "fast": "Rapide",
+          "solar": "Solaire",
+          "solar_min": "Solaire + minimum",
+          "cheap": "Heures les moins chères",
+          "scheduled": "Programmé"
+        }
+      },
+      "charger_priority": {
+        "name": "Priorité du surplus",
+        "state": {
+          "car_first": "Voiture d'abord",
+          "battery_first": "Batterie d'abord",
+          "battery_until": "Batterie jusqu'à X %"
         }
       }
     },
@@ -2793,6 +2980,21 @@
       },
       "round_trip_efficiency": {
         "name": "Rendement aller-retour"
+      },
+      "charger_battery_until_pct": {
+        "name": "Batterie d'abord jusqu'à"
+      },
+      "charger_home_reserve_soc": {
+        "name": "SOC de réserve maison"
+      },
+      "charger_target_kwh": {
+        "name": "Énergie à ajouter"
+      },
+      "charger_target_soc": {
+        "name": "SOC cible du véhicule"
+      },
+      "charger_max_price": {
+        "name": "Prix maximum"
       }
     },
     "button": {
@@ -2801,6 +3003,11 @@
       },
       "reevaluate_dynamic_pricing": {
         "name": "Réévaluer la Charge Prédictive"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Prochain départ"
       }
     }
   },

@@ -46,6 +46,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the select platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "select"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     entities = []
 

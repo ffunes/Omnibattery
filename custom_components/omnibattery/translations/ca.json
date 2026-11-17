@@ -65,6 +65,18 @@
     "solar_forecast_remaining_recommended": {
       "title": "Utilitza una previsió solar restant",
       "description": "{sensor} és una previsió solar heretada per a tot el dia. Omnibattery encara l'admet, però els errors de previsió ja produïts poden fer imprecises les decisions intradia. Configura a les opcions d'Omnibattery el sensor de previsió del proveïdor per a \"restant avui\" per calcular amb més precisió el sol restant."
+    },
+    "charger_commands_failing": {
+      "title": "El carregador {charger} rebutja les ordres",
+      "description": "Omnibattery no ha pogut aplicar el seu límit a {charger} diverses vegades seguides. Manté l'últim límit acceptat i ho reintenta amb espera creixent. Revisa el carregador i la seva integració."
+    },
+    "ocpp_port_unavailable": {
+      "title": "El servidor OCPP no pot arrencar",
+      "description": "El port {port} no està disponible ({error}). Les bateries continuen funcionant; els carregadors OCPP queden desconnectats fins que s'alliberi el port i es recarregui la integració."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} també és un dispositiu exclòs",
+      "description": "El carregador gestionat fa servir el mateix sensor de potència ({sensor}) que un dispositiu exclòs. Omnibattery ignora aquest exclòs per no comptar el cotxe dues vegades; treu-lo a Opcions → Dispositius exclosos."
     }
   },
   "config": {
@@ -870,7 +882,8 @@
           "temp_charge_limit": "Límit de càrrega per temperatura",
           "capacity_protection": "Protecció de capacitat",
           "hourly_balance": "Balanç net horari",
-          "pd_advanced": "Controlador PD (avançat)"
+          "pd_advanced": "Controlador PD (avançat)",
+          "chargers": "Carregadors VE"
         }
       },
       "sensors": {
@@ -1411,6 +1424,71 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "chargers": {
+        "title": "Carregador VE",
+        "description": "Gestiona el carregador de cotxe que controla Omnibattery.",
+        "menu_options": {
+          "charger_edit": "Carregador",
+          "charger_slots": "Franges programades",
+          "charger_remove": "Elimina el carregador"
+        }
+      },
+      "charger_edit": {
+        "title": "Carregador VE",
+        "description": "El backend «entitats» fa servir les entitats d'una integració de wallbox instal·lada; «OCPP 1.6J» fa d'Omnibattery el servidor del carregador (apunta'l a ws://<IP de HA>:9000/<ID>). El control està apagat fins que activis l'interruptor «Control Omnibattery».",
+        "data": {
+          "name": "Nom",
+          "backend": "Backend",
+          "current_entity": "Corrent de càrrega (number)",
+          "power_sensor": "Sensor de potència de càrrega",
+          "switch_entity": "Interruptor de càrrega (opcional)",
+          "status_sensor": "Sensor d'estat (opcional)",
+          "current_sensor": "Sensor de corrent (opcional)",
+          "session_energy_sensor": "Sensor d'energia de sessió (opcional)",
+          "charge_point_id": "ID del punt de càrrega OCPP",
+          "connector_id": "Connector OCPP",
+          "phases": "Fases",
+          "phase": "Fase (carregador monofàsic)",
+          "min_current_a": "Corrent mínim",
+          "max_current_a": "Corrent màxim",
+          "safe_current_a": "Corrent segur si es perd Omnibattery",
+          "nominal_voltage_v": "Tensió nominal",
+          "soc_sensor": "Sensor de SOC del cotxe (opcional)",
+          "vehicle_capacity_kwh": "Capacitat de la bateria del cotxe (opcional)"
+        }
+      },
+      "charger_departures": {
+        "title": "Hores de sortida",
+        "description": "Hora habitual de sortida per dia (buit = cap). L'entitat «Propera sortida» la substitueix una vegada.",
+        "data": {
+          "mon": "Dilluns",
+          "tue": "Dimarts",
+          "wed": "Dimecres",
+          "thu": "Dijous",
+          "fri": "Divendres",
+          "sat": "Dissabte",
+          "sun": "Diumenge"
+        }
+      },
+      "charger_slots": {
+        "title": "Franges programades",
+        "description": "Franges del mode Programat ({count} configurades). Fora de les franges el carregador està apagat.",
+        "data": {
+          "days": "Dies",
+          "start": "Inici",
+          "end": "Fi",
+          "mode": "Mode",
+          "limit_a": "Límit de corrent (opcional)",
+          "clear_slots": "Esborra totes les franges"
+        }
+      },
+      "charger_remove": {
+        "title": "Elimina el carregador",
+        "description": "Treu el carregador d'Omnibattery.",
+        "data": {
+          "confirm": "Confirma"
+        }
       }
     },
     "error": {
@@ -1452,7 +1530,11 @@
       "discharge_below_charge": "El preu mínim de descàrrega no pot ser inferior al preu màxim (de càrrega). Posa'l igual o superior, o deixa'l buit per reutilitzar el llindar de càrrega.",
       "host_or_serial_required": "Introdueix una adreça IP (TCP) o la ruta d'un port sèrie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potència, o activa Carregador VE sense telemetria i selecciona un sensor d'activitat.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositiu actiu / càrrega del VE per al Control Dinàmic de Potència o un carregador sense telemetria."
+      "missing_activity_sensor": "Selecciona un sensor de dispositiu actiu / càrrega del VE per al Control Dinàmic de Potència o un carregador sense telemetria.",
+      "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
+      "charger_id_required": "Escriu l'ID del punt de càrrega.",
+      "charger_limits_invalid": "Mínim ≤ segur ≤ màxim.",
+      "charger_too_many_slots": "Massa franges."
     }
   },
   "selector": {
@@ -1517,6 +1599,27 @@
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basat en servei)",
         "be_electricity_prices": "BE Electricity Prices (Bèlgica, tot inclòs)"
+      }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entitats d'una altra integració",
+        "ocpp16": "OCPP 1.6J (servidor propi)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Monofàsic",
+        "3": "Trifàsic"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Apagat",
+        "fast": "Ràpid",
+        "solar": "Solar",
+        "solar_min": "Solar + mínim",
+        "cheap": "Hores barates"
       }
     }
   },
@@ -1641,6 +1744,15 @@
       },
       "lamp_switch": {
         "name": "LEDs d'estat"
+      },
+      "charger_control_enabled": {
+        "name": "Control Omnibattery"
+      },
+      "charger_battery_supply": {
+        "name": "La bateria pot alimentar el cotxe"
+      },
+      "charger_guarantee_departure": {
+        "name": "Garanteix la sortida"
       }
     },
     "time": {
@@ -2456,6 +2568,53 @@
       },
       "input_limit": {
         "name": "Límit d'Entrada"
+      },
+      "charger_power": {
+        "name": "Potència de càrrega"
+      },
+      "charger_current": {
+        "name": "Corrent de càrrega"
+      },
+      "charger_session_energy": {
+        "name": "Energia de la sessió"
+      },
+      "charger_effective_limit": {
+        "name": "Límit efectiu"
+      },
+      "charger_status": {
+        "name": "Estat del carregador",
+        "state": {
+          "unavailable": "No disponible",
+          "idle": "En repòs",
+          "plugged": "Endollat",
+          "charging": "Carregant",
+          "fault": "Error"
+        }
+      },
+      "charger_control_status": {
+        "name": "Estat del control",
+        "state": {
+          "starting": "Iniciant",
+          "offline": "Carregador desconnectat",
+          "fault": "Error del carregador",
+          "no_vehicle": "Sense cotxe",
+          "off": "Apagat",
+          "limit": "Límit de l'usuari",
+          "import_limit": "Límit d'importació",
+          "grid_stale": "Comptador de xarxa caducat",
+          "phase_limit": "Límit de fase",
+          "fast": "Ràpid",
+          "negative_price": "Preu negatiu",
+          "planned": "Hora planificada",
+          "waiting_cheap_slot": "Esperant hora barata",
+          "solar": "Excedent solar",
+          "solar_min": "Solar + mínim",
+          "telemetry_incomplete": "Telemetria incompleta",
+          "solar_deficit_hold": "Mantenint mínim (baixada breu)",
+          "waiting_surplus": "Esperant excedent",
+          "surplus_confirming": "Confirmant excedent",
+          "guarantee_departure": "Garantint la sortida"
+        }
       }
     },
     "binary_sensor": {
@@ -2563,6 +2722,15 @@
       },
       "charge_hysteresis": {
         "name": "Histèresi de Càrrega"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Cotxe endollat"
+      },
+      "charger_online": {
+        "name": "Carregador connectat"
+      },
+      "charger_fault": {
+        "name": "Error del carregador"
       }
     },
     "select": {
@@ -2643,6 +2811,25 @@
           "normal": "Normal",
           "economy": "Econòmic",
           "off": "Apagat"
+        }
+      },
+      "charger_mode": {
+        "name": "Mode de càrrega",
+        "state": {
+          "off": "Apagat",
+          "fast": "Ràpid",
+          "solar": "Solar",
+          "solar_min": "Solar + mínim",
+          "cheap": "Hores barates",
+          "scheduled": "Programat"
+        }
+      },
+      "charger_priority": {
+        "name": "Prioritat de l'excedent",
+        "state": {
+          "car_first": "Cotxe primer",
+          "battery_first": "Bateria primer",
+          "battery_until": "Bateria fins a X %"
         }
       }
     },
@@ -2793,6 +2980,21 @@
       },
       "round_trip_efficiency": {
         "name": "Eficiència de cicle complet"
+      },
+      "charger_battery_until_pct": {
+        "name": "Bateria primer fins a"
+      },
+      "charger_home_reserve_soc": {
+        "name": "SOC de reserva per a la casa"
+      },
+      "charger_target_kwh": {
+        "name": "Energia a afegir"
+      },
+      "charger_target_soc": {
+        "name": "SOC objectiu del cotxe"
+      },
+      "charger_max_price": {
+        "name": "Preu màxim"
       }
     },
     "button": {
@@ -2801,6 +3003,11 @@
       },
       "reevaluate_dynamic_pricing": {
         "name": "Reavalua la Càrrega Predictiva"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Propera sortida"
       }
     }
   },

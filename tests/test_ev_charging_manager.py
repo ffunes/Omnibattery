@@ -188,16 +188,16 @@ def test_window_crossing_midnight():
     mon_2330 = datetime(2026, 11, 16, 23, 30, tzinfo=tz)  # Monday
     tue_0600 = datetime(2026, 11, 17, 6, 0, tzinfo=tz)
     tue_0700 = datetime(2026, 11, 17, 7, 0, tzinfo=tz)
-    assert ev.time_in_window(mon_2330, [0], "23:00:00", "06:30")
-    assert ev.time_in_window(tue_0600, [0], "23:00", "06:30")
-    assert not ev.time_in_window(tue_0700, [0], "23:00", "06:30")
-    assert not ev.time_in_window(tue_0600, [1], "23:00", "06:30")
+    assert ev.time_in_window(mon_2330, ["mon"], "23:00:00", "06:30")
+    assert ev.time_in_window(tue_0600, ["mon"], "23:00", "06:30")
+    assert not ev.time_in_window(tue_0700, ["mon"], "23:00", "06:30")
+    assert not ev.time_in_window(tue_0600, ["tue"], "23:00", "06:30")
 
 
 def test_overlapping_slots_detected():
-    a = {"days": [0], "start": "22:00", "end": "02:00"}
-    assert ev.slots_overlap(a, {"days": [1], "start": "01:00", "end": "03:00"})
-    assert not ev.slots_overlap(a, {"days": [1], "start": "02:00", "end": "03:00"})
+    a = {"days": ["mon"], "start": "22:00", "end": "02:00"}
+    assert ev.slots_overlap(a, {"days": ["tue"], "start": "01:00", "end": "03:00"})
+    assert not ev.slots_overlap(a, {"days": ["tue"], "start": "02:00", "end": "03:00"})
 
 
 # ------------------------------------------------------------- policy

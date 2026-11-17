@@ -333,6 +333,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
     Platform.SELECT,
     Platform.BUTTON,
+    Platform.DATETIME,
 ]
 
 # Sidebar dashboard panel served with the integration.
