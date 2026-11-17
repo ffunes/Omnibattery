@@ -1,0 +1,68 @@
+"""Panel 'Coche' tab: present only with a charger, rows from the charger device."""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+PANEL = Path("custom_components/omnibattery/frontend/marstek-panel.js").resolve()
+
+HARNESS = r"""
+const fs = require("fs");
+const vm = require("vm");
+const ctx = { HTMLElement: class {}, customElements: { get: () => null, define: () => {} },
+              document: {}, window: {}, console };
+vm.createContext(ctx);
+const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
+vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel;", ctx);
+const inst = Object.create(ctx.__cls.prototype);
+inst._panelConfig = {};
+inst._lang2 = () => "en";
+const ent = (id, tk, dev) => ({ entity_id: id, translation_key: tk, device_id: dev, platform: "omnibattery" });
+const st = (state, name, attrs = {}) => ({ state, attributes: { friendly_name: name, ...attrs } });
+const hass = JSON.parse(process.argv[3]);
+inst._hass = hass;
+const out = { devicesBefore: inst._chargerDevices() };
+hass.entities = {
+  "sensor.wb_status": ent("sensor.wb_status", "charger_status", "d1"),
+  "sensor.wb_control": ent("sensor.wb_control", "charger_control_status", "d1"),
+  "select.wb_mode": ent("select.wb_mode", "charger_mode", "d1"),
+};
+hass.devices = { d1: { name: "Wallbox" } };
+hass.states = {
+  "sensor.wb_status": st("charging", "Wallbox Charger status"),
+  "sensor.wb_control": st("solar", "Wallbox Control status", { plan: { quarters: [
+    { start: "2026-11-17T02:00:00+00:00", end: "2026-11-17T02:15:00+00:00", power_w: 3680, price: 0.1 }],
+    energy_kwh: 0.92, uncovered_kwh: 1.5, cost: 0.09, provisional: true } }),
+  "select.wb_mode": st("solar", "Wallbox Charging mode"),
+};
+inst._cocheEl = { innerHTML: "", querySelectorAll: () => [] };
+out.devices = inst._chargerDevices();
+inst._patchCoche();
+out.html = inst._cocheEl.innerHTML;
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_coche_tab_renders_charger_rows_and_plan(tmp_path):
+    script = tmp_path / "h.js"
+    script.write_text(HARNESS, encoding="utf-8")
+    hass = {"entities": {}, "states": {}}
+    out = json.loads(subprocess.run(
+        ["node", str(script), str(PANEL), json.dumps(hass)],
+        capture_output=True, text=True, check=True,
+    ).stdout)
+    assert out["devicesBefore"] == [] and out["devices"] == ["d1"]
+    html = out["html"]
+    assert "Charger status" in html and "Wallbox</h2>" in html
+    assert html.index("Charger status") < html.index("Control status") < html.index("Charging mode")
+    assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
+
+
+def test_panel_labels_exist_in_all_six_languages():
+    source = PANEL.read_text(encoding="utf-8")
+    for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional"):
+        assert len(re.findall(rf"\b{key}: \"", source)) == 6, key
