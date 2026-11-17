@@ -40,6 +40,7 @@ def test_diagnostics_redaction_set_is_pinned():
         "host", "username", "password", "serial", "serial_port",
         "ip_address", "mac",
     }
-    assert set(TO_REDACT) == expected
+    # Diagnostics also redact the managed EV charger's secret and id.
+    assert set(TO_REDACT) == expected | {"auth_secret", "charge_point_id"}
     assert redact_keys() == frozenset(expected)
     assert BatteryDriver.REDACT_KEYS < redact_keys()
