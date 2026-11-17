@@ -46,7 +46,9 @@ def _ev_chargers_info(controller) -> dict[str, Any]:
             "capabilities": vars(manager.drivers[key].capabilities()),
             "plan": manager.plan_attributes(key),
         })
-    server = getattr(manager, "ocpp_server", None)
+    server = next(
+        (d.server for d in manager.drivers.values() if hasattr(d, "server")), None
+    )
     if server is not None:
         out["_ocpp_server"] = async_redact_data(_json_safe(server.diagnostics()), TO_REDACT)
     return out

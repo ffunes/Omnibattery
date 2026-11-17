@@ -1455,7 +1455,9 @@
           "safe_current_a": "Sicherer Strom ohne Omnibattery",
           "nominal_voltage_v": "Nennspannung",
           "soc_sensor": "Fahrzeug-SOC-Sensor (optional)",
-          "vehicle_capacity_kwh": "Akkukapazität des Fahrzeugs (optional)"
+          "vehicle_capacity_kwh": "Akkukapazität des Fahrzeugs (optional)",
+          "auth_secret": "OCPP-Passwort (optional)",
+          "ocpp_port": "OCPP-Server-Port"
         }
       },
       "charger_departures": {

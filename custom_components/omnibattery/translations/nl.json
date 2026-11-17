@@ -1455,7 +1455,9 @@
           "safe_current_a": "Veilige stroom zonder Omnibattery",
           "nominal_voltage_v": "Nominale spanning",
           "soc_sensor": "SOC-sensor van de auto (optioneel)",
-          "vehicle_capacity_kwh": "Accucapaciteit van de auto (optioneel)"
+          "vehicle_capacity_kwh": "Accucapaciteit van de auto (optioneel)",
+          "auth_secret": "OCPP-wachtwoord (optioneel)",
+          "ocpp_port": "Poort van de OCPP-server"
         }
       },
       "charger_departures": {

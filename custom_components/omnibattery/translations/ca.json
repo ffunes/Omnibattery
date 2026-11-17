@@ -1455,7 +1455,9 @@
           "safe_current_a": "Corrent segur si es perd Omnibattery",
           "nominal_voltage_v": "Tensió nominal",
           "soc_sensor": "Sensor de SOC del cotxe (opcional)",
-          "vehicle_capacity_kwh": "Capacitat de la bateria del cotxe (opcional)"
+          "vehicle_capacity_kwh": "Capacitat de la bateria del cotxe (opcional)",
+          "auth_secret": "Contrasenya OCPP (opcional)",
+          "ocpp_port": "Port del servidor OCPP"
         }
       },
       "charger_departures": {

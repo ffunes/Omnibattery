@@ -17,6 +17,9 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
     TimeSelector,
 )
 from homeassistant.util import slugify
@@ -38,6 +41,7 @@ MAX_CHARGER_SLOTS = 8
 OPTIONAL_FIELDS = (
     "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
     "session_energy_sensor", "soc_sensor", "charge_point_id", "phase", "vehicle_capacity_kwh",
+    "auth_secret",
 )
 
 
@@ -138,6 +142,8 @@ class ChargerOptionsFlowMixin:
             _opt("session_energy_sensor", c): _entity("sensor"),
             _opt("charge_point_id", c): str,
             vol.Optional("connector_id", default=int(c.get("connector_id", 1))): int,
+            _opt("auth_secret", c): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Optional("ocpp_port", default=int(c.get("ocpp_port", 9000))): int,
             vol.Required("phases", default=str(c.get("phases", 1))): _select(["1", "3"], "charger_phases"),
             _opt("phase", c): _select(PHASE_VALUES, "battery_phase"),
             vol.Required("min_current_a", default=c.get("min_current_a", 6)): _number(1, 32, 1, "A"),

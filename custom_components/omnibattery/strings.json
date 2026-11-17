@@ -1446,7 +1446,9 @@
           "safe_current_a": "Safe current if Omnibattery is lost",
           "nominal_voltage_v": "Nominal voltage",
           "soc_sensor": "Vehicle SOC sensor (optional)",
-          "vehicle_capacity_kwh": "Vehicle battery capacity (optional)"
+          "vehicle_capacity_kwh": "Vehicle battery capacity (optional)",
+          "auth_secret": "OCPP password (optional)",
+          "ocpp_port": "OCPP server port"
         }
       },
       "charger_departures": {

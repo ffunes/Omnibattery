@@ -1455,7 +1455,9 @@
           "safe_current_a": "Courant sûr sans Omnibattery",
           "nominal_voltage_v": "Tension nominale",
           "soc_sensor": "Capteur de SOC du véhicule (optionnel)",
-          "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)"
+          "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)",
+          "auth_secret": "Mot de passe OCPP (optionnel)",
+          "ocpp_port": "Port du serveur OCPP"
         }
       },
       "charger_departures": {

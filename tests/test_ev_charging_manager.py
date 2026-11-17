@@ -74,11 +74,11 @@ def test_import_limit_counts_the_car_once():
     assert target == 13
 
 
-def test_stale_grid_freezes_increases_under_an_import_limit():
-    state = ChargerState(sent_a=10)
+def test_stale_grid_never_raises():
+    state = ChargerState(sent_a=6)
     target, reason = decide(_inp(mode=ev.MODE_FAST, site_cap_w=5000, grid_w=None,
-                                 telemetry=_tel(2300, STATUS_CHARGING)), state)
-    assert target == 10 and reason == "grid_stale"
+                                 telemetry=_tel(1380, STATUS_CHARGING), safe_current_a=16), state)
+    assert target == 6 and reason == "grid_stale"  # measured 6 A, not the 16 A safe value
 
 
 def test_phase_limit_wins_over_global():
@@ -396,3 +396,48 @@ async def test_monitor_only_never_sends(monkeypatch):
     assert sim.orders == []
     assert manager.status("k")["target_a"] == 8  # what it would have sent
     assert "k" in manager.policies
+
+
+# --------------------------------------------------------------- §9 faults
+
+def test_stale_meter_drops_to_the_safe_current():
+    state = ChargerState(sent_a=16)
+    inp = _inp(mode=ev.MODE_FAST, site_cap_w=5000, grid_w=None,
+               telemetry=_tel(3680, STATUS_CHARGING), safe_current_a=8)
+    assert decide(inp, state) == (8, "grid_stale")
+
+
+def test_drift_is_reasserted_only_after_settling():
+    sim = SimCharger()
+    manager = _manager(sim)
+    state = manager.states["k"]
+    state.sent_a, state.sent_at = 10, NOW
+    moved = ChargerTelemetry(status=STATUS_CHARGING, power_w=3680, limit_a=16)
+    manager._check_drift("k", moved, CAPS, NOW + timedelta(seconds=1))
+    assert state.sent_a == 10  # still settling
+    manager._check_drift("k", moved, CAPS, NOW + timedelta(seconds=CAPS.latency_s))
+    assert state.sent_a is None and state.counts["drift"] == 1
+
+
+class _FlakyLink(SimCharger):
+    online = True
+
+    def telemetry(self):
+        if self.online:
+            return ChargerTelemetry(status=STATUS_CHARGING, power_w=3680.0)
+        return ChargerTelemetry(status=STATUS_UNAVAILABLE)
+
+
+def test_lost_link_keeps_the_car_in_the_pd_until_settled(monkeypatch):
+    sim = _FlakyLink()
+    manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    monkeypatch.setattr(manager, "_grid_w", lambda: 3680.0)
+    monkeypatch.setattr(manager, "_battery_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.prepare_cycle(NOW)
+    sim.online = False
+    manager.prepare_cycle(NOW + timedelta(seconds=1))
+    assert manager.policies["k"].measured_power_w == 3680  # held
+    manager.prepare_cycle(NOW + timedelta(seconds=1 + CAPS.latency_s))
+    assert manager.policies["k"].measured_power_w == 0
