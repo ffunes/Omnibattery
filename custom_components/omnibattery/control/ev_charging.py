@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -91,6 +91,7 @@ class CycleInputs:
     phase_headroom_a: float | None = None
     planned_w: float = 0.0            # grid power the planner booked for now
     max_surplus: bool = False         # negative import price: take all you can
+    safe_current_a: float | None = None  # D11, used when the meter is stale
 
 
 @dataclass
@@ -113,6 +114,7 @@ class ChargerState:
     priority: str | None = None
     slot_id: str | None = None
     planned_at: datetime | None = None
+    offline_since: datetime | None = None
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -155,7 +157,10 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     # Site import limit: the car is the first actuator to give way.
     if inp.site_cap_w > 0:
         if inp.grid_w is None:
-            ceiling, reason = min(ceiling, measured_a), "grid_stale"
+            # Meter past its stale tolerance: never raise, and drop to the
+            # safe current (§9).
+            safe = caps.min_current_a if inp.safe_current_a is None else inp.safe_current_a
+            ceiling, reason = min(ceiling, measured_a, safe), "grid_stale"
         else:
             room = caps.w_to_amps(inp.site_cap_w - (inp.grid_w - tel.drawing_w))
             if room < ceiling:
@@ -632,8 +637,19 @@ class EVChargingManager:
                 ) else 0.0,
                 max_surplus=self._negative_import_price(),
             )
+            inputs = replace(inputs, safe_current_a=cfg.get("safe_current_a"))
             target, reason = decide(inputs, state)
             state.target_a, state.reason = target, reason
+            policy_inputs = inputs
+            if tel.online:
+                state.offline_since = None
+            elif previous is not None and previous.drawing_w > 0:
+                # Lost link with power flowing: keep its power in the PD until
+                # the settle window ends, or the PD sees a false step (§9).
+                state.offline_since = state.offline_since or now
+                if now - state.offline_since < timedelta(seconds=caps.latency_s):
+                    policy_inputs = replace(inputs, telemetry=previous)
+                    self._telemetry[key] = previous
             surplus = available_surplus_w(inputs)
             state.budget_w = surplus
             controlled = bool(cfg.get("control_enabled", False))
@@ -645,9 +661,10 @@ class EVChargingManager:
                 hps_active=hps,
             )
             policies[key] = managed_policy(
-                key, inputs, state, battery_supply=supply, controlled=controlled
+                key, policy_inputs, state, battery_supply=supply, controlled=controlled
             )
             if controlled:
+                self._check_drift(key, tel, caps, now)
                 self._maybe_send(key, driver, caps, target, now)
             state.slot_id, state.mode, state.priority = slot_id, mode, priority
         self.policies = policies
@@ -679,6 +696,26 @@ class EVChargingManager:
         return price is not None and price < 0
 
     # -- orders ------------------------------------------------------------
+    def _check_drift(self, key, tel: ChargerTelemetry, caps, now: datetime) -> None:
+        """Another actor moved our limit: log it and re-assert after settling
+        (not on every sample), by forgetting what we sent (§9)."""
+        state = self.states[key]
+        if (
+            state.in_flight
+            or not state.sent_a
+            or tel.limit_a is None
+            or state.sent_at is None
+            or now - state.sent_at < timedelta(seconds=caps.latency_s)
+            or abs(tel.limit_a - state.sent_a) < caps.current_step_a
+        ):
+            return
+        state.counts["drift"] = state.counts.get("drift", 0) + 1
+        _LOGGER.warning(
+            "Charger %s limit moved to %.0f A outside Omnibattery (sent %.0f A); re-asserting",
+            key, tel.limit_a, state.sent_a,
+        )
+        state.sent_a = None
+
     def _maybe_send(self, key, driver, caps, target: float, now: datetime) -> None:
         state = self.states[key]
         if state.in_flight or target == state.sent_a:

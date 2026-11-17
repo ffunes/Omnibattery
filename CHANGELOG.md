@@ -5,6 +5,7 @@
 ### Added
 
 - **Planned load of an excluded device** (#976, #620, #653): a device that picks its own cheapest hours, such as a car charged by evcc, can give the time it plans to be done and its maximum charging power. Predictive charging estimates when it will draw, keeps that share of the grid import limit free in those quarter hours, charges the battery around them, re-plans when the device's plan moves and draws it on the daily chart. A device allowed to use solar surplus takes the forecast sun first, and only the rest is kept free from the grid.
+- **EV charger coordinated with the batteries** (beta, control off by default): Options → EV chargers adds one wallbox, through the entities of its own integration or Omnibattery's built-in OCPP 1.6J server (`ws://<HA>:9000/<id>`). Modes Off, Fast, Solar, Solar + minimum, Cheapest hours (to a kWh or SOC target by the departure time, under a maximum price) and Scheduled; surplus priority car first, battery first or battery up to X %. A discharging battery never counts as solar for the car, the battery only feeds the car when allowed and above a house reserve, the car is cut first at the import and phase limits, its energy stays out of the learned consumption, and its booked hours take import room from the battery's grid charge. New Car tab in the panel.
 
 ### Changed
 
