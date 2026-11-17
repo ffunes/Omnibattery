@@ -171,7 +171,7 @@ class ExternalLoads:
         max_hold_remaining = 0
         max_yield_remaining = 0
 
-        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+        for index, device in enumerate(self._excluded_devices()):
             sensor_id = device.get("power_sensor")
             activity_sensor_id = device.get("activity_sensor")
             key = f"{index}:{sensor_id or ''}"
@@ -408,7 +408,7 @@ class ExternalLoads:
         # A managed charger is never house load (EV-7): its whole measured power
         # leaves the profile, whatever the policy does with the battery.
         delta = -sum(p.measured_power_w for p in self._managed_policies()) / 1000.0
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        excluded_devices = self._excluded_devices()
         if not excluded_devices:
             return delta
 
@@ -466,7 +466,7 @@ class ExternalLoads:
         Negative = increase battery discharge
         """
         managed_w = sum(p.exclude_from_battery_w for p in self._managed_policies())
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        excluded_devices = self._excluded_devices()
         if not excluded_devices:
             self._controller._excluded_included_adjustment = managed_w
             return managed_w
@@ -580,6 +580,22 @@ class ExternalLoads:
         self._controller._solar_surplus_discharge_blocked = solar_surplus_blocks_discharge
         return total_adjustment
 
+    def _excluded_devices(self) -> list[dict]:
+        """Excluded devices, minus any that is also the managed charger (D10).
+
+        The managed charger wins: an excluded entry on the same power sensor
+        would count the car twice. The Repair raised at setup tells the user.
+        """
+        devices = self._config_entry.data.get("excluded_devices", [])
+        if self.ev_manager is None:
+            return devices
+        managed = {
+            c.get("power_sensor")
+            for c in self._config_entry.data.get("chargers", [])
+            if c.get("power_sensor")
+        }
+        return [d for d in devices if d.get("power_sensor") not in managed]
+
     def _managed_policies(self) -> list:
         manager = self.ev_manager
         return list(manager.policies.values()) if manager is not None else []
@@ -677,7 +693,7 @@ class ExternalLoads:
         and the difference decides whether the intraday re-plan runs.
         """
         total: float | None = None
-        for device in self._config_entry.data.get("excluded_devices", []):
+        for device in self._excluded_devices():
             sensor_id = device.get("remaining_demand_sensor")
             if not sensor_id:
                 continue
@@ -772,7 +788,7 @@ class ExternalLoads:
         counts too, so excluded devices take the surplus before it (D17).
         """
         total = sum(p.measured_power_w for p in self._managed_policies())
-        for device in self._config_entry.data.get("excluded_devices", []):
+        for device in self._excluded_devices():
             if not device.get("enabled", True):
                 continue
             if device.get("ev_charger_no_telemetry", False):
@@ -798,7 +814,7 @@ class ExternalLoads:
             - pause_active: True if the 5-min post-detection pause is still running
             - ev_charging_active: True if EV is charging and pause has expired
         """
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        excluded_devices = self._excluded_devices()
         now = dt_util.utcnow()
         pause_active = False
         ev_charging_active = False

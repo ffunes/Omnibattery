@@ -19,3 +19,23 @@ async def async_build_charger_drivers(hass, entry) -> dict[str, ChargerDriver]:
         else:
             drivers[key] = EntityChargerDriver(hass, cfg)
     return drivers
+
+
+def check_duplicate_excluded(hass, entry) -> None:
+    """D10: Repair when the managed charger is also an excluded device."""
+    from homeassistant.helpers import issue_registry as ir
+
+    excluded = {d.get("power_sensor") for d in entry.data.get("excluded_devices", [])}
+    for cfg in entry.data.get("chargers", []):
+        issue_id = f"charger_duplicate_excluded_{cfg['charger_key']}"
+        sensor = cfg.get("power_sensor")
+        if sensor and sensor in excluded:
+            ir.async_create_issue(
+                hass, "omnibattery", issue_id, is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="charger_duplicate_excluded",
+                translation_placeholders={"charger": cfg.get("name", cfg["charger_key"]),
+                                          "sensor": sensor},
+            )
+        else:
+            ir.async_delete_issue(hass, "omnibattery", issue_id)

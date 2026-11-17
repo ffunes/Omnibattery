@@ -61,6 +61,7 @@ SOLAR_MARGIN_W = 100.0
 SOC_HYSTERESIS_PCT = 2.0  # same floor as battery charge hysteresis (#561)
 COMMAND_TIMEOUT_S = 10.0
 MAX_BACKOFF = timedelta(minutes=5)
+REPLAN_EVERY = timedelta(hours=1)  # also catches tomorrow's prices
 REPAIR_AFTER_FAILURES = 5
 
 
@@ -111,6 +112,7 @@ class ChargerState:
     mode: str | None = None
     priority: str | None = None
     slot_id: str | None = None
+    planned_at: datetime | None = None
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -358,11 +360,78 @@ class EVChargingManager:
         if callable(schedule):
             schedule()
 
-    def replan(self, key: str) -> None:
-        """Rebuild the grid-charging plan (phase 4 fills this in)."""
+    def next_departure(self, cfg: dict, now: datetime) -> datetime | None:
+        """D12: the one-shot override if still ahead, else the weekly calendar."""
+        override = cfg.get("next_departure")
+        if override:
+            moment = dt_util.parse_datetime(override)
+            if moment is not None and moment > now:
+                return moment
+        local = dt_util.as_local(now)
+        departures = cfg.get("departures") or {}
+        for offset in range(8):
+            day = local + timedelta(days=offset)
+            text = departures.get(WEEKDAYS[day.weekday()])
+            if not text:
+                continue
+            hour, minute = (int(p) for p in str(text).split(":")[:2])
+            moment = day.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if moment > local:
+                return moment
+        return None
+
+    def energy_needed_kwh(self, cfg: dict, key: str) -> float:
+        """D3: % target only with the car's SOC and capacity; else kWh to add."""
+        soc_entity, capacity = cfg.get("soc_sensor"), cfg.get("vehicle_capacity_kwh")
+        if soc_entity and capacity and cfg.get("target_soc") is not None:
+            state = self.hass.states.get(soc_entity)
+            try:
+                soc = float(state.state)
+            except (AttributeError, TypeError, ValueError):
+                soc = None
+            if soc is not None:
+                return max(0.0, (float(cfg["target_soc"]) - soc) / 100 * float(capacity))
+        target = float(cfg.get("target_kwh") or 0)
+        tel = self._telemetry.get(key)
+        done = tel.session_energy_kwh if tel is not None else None
+        return max(0.0, target - (done or 0.0))
+
+    def replan(self, key: str, now: datetime | None = None) -> None:
+        """Rebuild the grid plan for Cheap mode or a guaranteed departure."""
+        from ..pricing.ev_planner import plan_ev_charge
+
+        now = now or dt_util.utcnow()
+        cfg = self.config(key)
+        driver = self.drivers.get(key)
+        mode, _, _ = self._resolve_mode(cfg, now) if cfg else (MODE_OFF, None, None)
+        departure = self.next_departure(cfg, now) if cfg else None
+        if driver is None or departure is None or not (
+            mode == MODE_CHEAP or cfg.get("guarantee_departure")
+        ):
+            self.plans.pop(key, None)
+            return
+        pricing = getattr(self.controller, "_pricing_mgr", None)
+        try:
+            slots = pricing.get_future_price_slots(horizon_end=departure) if pricing else []
+        except Exception:  # noqa: BLE001 - no prices = provisional empty plan
+            slots = []
+        caps = driver.capabilities()
+        # ponytail: no solar credit before departure (conservative); the hourly
+        # re-plan shrinks the booking as the sun charges the car. Upgrade path:
+        # the daily-operation timeline's projected surplus.
+        self.plans[key] = plan_ev_charge(
+            slots,
+            energy_kwh=self.energy_needed_kwh(cfg, key),
+            max_power_w=caps.amps_to_w(caps.max_current_a),
+            min_power_w=caps.amps_to_w(caps.min_current_a),
+            now=now,
+            departure=departure,
+            max_price=cfg.get("max_price"),
+        )
 
     def plan_attributes(self, key: str) -> dict | None:
-        return None
+        plan = self.plans.get(key)
+        return None if plan is None else plan.as_attributes()
 
     def _notify(self) -> None:
         for callback in list(self._listeners):
@@ -494,9 +563,16 @@ class EVChargingManager:
             if not cfg or not cfg.get("enabled", True):
                 continue
             tel = driver.telemetry()
+            previous = self._telemetry.get(key)
             self._telemetry[key] = tel
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
+            plugged_now = tel.plugged and (previous is None or not previous.plugged)
+            wants_plan = mode == MODE_CHEAP or bool(cfg.get("guarantee_departure"))
+            stale = state.planned_at is None or now - state.planned_at >= REPLAN_EVERY
+            if plugged_now or (wants_plan and stale) or (key in self.plans and not wants_plan):
+                state.planned_at = now
+                self.replan(key, now)
             priority = self._effective_priority(cfg, soc, state)
             inputs = CycleInputs(
                 now=now,

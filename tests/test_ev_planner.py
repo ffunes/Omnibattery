@@ -1,0 +1,145 @@
+"""EVPlanner table tests (plan §5, EV-5) and departure resolution."""
+from __future__ import annotations
+
+import itertools
+import random
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.omnibattery.control import ev_charging as ev
+from custom_components.omnibattery.pricing.ev_planner import plan_ev_charge
+
+T0 = datetime(2026, 11, 17, 20, 0, tzinfo=timezone.utc)
+Q = timedelta(minutes=15)
+
+
+def _slots(prices, start=T0):
+    return [SimpleNamespace(start=start + i * Q, end=start + (i + 1) * Q, price=p)
+            for i, p in enumerate(prices)]
+
+
+def _plan(prices, energy, *, hours=None, **kw):
+    slots = _slots(prices)
+    departure = kw.pop("departure", T0 + (hours or len(prices) / 4) * timedelta(hours=1))
+    return plan_ev_charge(slots, energy_kwh=energy, max_power_w=7360, min_power_w=1380,
+                          now=kw.pop("now", T0), departure=departure, **kw)
+
+
+def test_reachable_target_takes_the_cheapest_quarters():
+    plan = _plan([0.30, 0.10, 0.20, 0.05, 0.40], 3.68)  # two full quarters at 7.36 kW
+    assert [q.price for q in plan.quarters] == [0.10, 0.05]
+    assert plan.energy_kwh == pytest.approx(3.68) and plan.reason == "ok" and not plan.at_risk
+
+
+def test_last_quarter_is_trimmed_but_never_below_the_minimum():
+    plan = _plan([0.1, 0.2], 0.2)  # 0.2 kWh in a quarter = 800 W < 1380 W minimum
+    assert plan.quarters[0].power_w == 1380
+
+
+def test_unreachable_target_reports_the_gap():
+    plan = _plan([0.1, 0.2], 10.0)
+    assert plan.at_risk and plan.reason == "not_enough_time"
+    assert plan.uncovered_kwh == pytest.approx(10 - 3.68)
+
+
+def test_max_price_leaves_the_rest_uncovered():
+    plan = _plan([0.1, 0.5, 0.6], 5.0, max_price=0.3)
+    assert [q.price for q in plan.quarters] == [0.1]
+    assert plan.reason == "max_price"
+
+
+def test_crossing_midnight():
+    start = datetime(2026, 11, 17, 23, 0, tzinfo=timezone.utc)
+    slots = _slots([0.3, 0.3, 0.3, 0.3, 0.1, 0.1], start=start)
+    plan = plan_ev_charge(slots, energy_kwh=3.68, max_power_w=7360, min_power_w=1380,
+                          now=start, departure=start + timedelta(hours=1, minutes=30))
+    assert all(q.start.day == 18 for q in plan.quarters)
+
+
+def test_tomorrow_prices_missing_is_provisional():
+    plan = _plan([0.1, 0.2], 1.0, departure=T0 + timedelta(hours=10))
+    assert plan.provisional and not plan.at_risk
+    plan = _plan([0.1], 10.0, departure=T0 + timedelta(hours=10))
+    assert plan.reason == "no_prices"
+
+
+def test_equal_prices_stay_contiguous():
+    plan = _plan([0.1] * 8, 3.68)
+    starts = [q.start for q in plan.quarters]
+    assert starts == [T0, T0 + Q]
+
+
+def test_partial_current_quarter_and_solar_credit():
+    plan = _plan([0.1, 0.2], 1.84, now=T0 + timedelta(minutes=10))
+    assert plan.quarters[0].start == T0 + timedelta(minutes=10)
+    assert _plan([0.1], 2.0, solar_kwh=3.0).reason == "nothing_to_charge"
+
+
+def test_import_margin_caps_a_quarter():
+    plan = _plan([0.1, 0.2], 3.68, margin_w={T0: 2000})
+    assert plan.quarters[0].power_w == 2000
+
+
+def test_ev5_reachable_under_the_price_cap_is_always_reached():
+    """Brute force: whenever some choice of quarters under the cap reaches the
+    target, the greedy plan reaches it too."""
+    rng = random.Random(5)
+    for _ in range(300):
+        prices = [round(rng.uniform(0, 0.5), 2) for _ in range(rng.randint(1, 6))]
+        energy = rng.uniform(0.5, 8)
+        cap = rng.choice([None, 0.25])
+        allowed = [p for p in prices if cap is None or p <= cap]
+        reachable = len(allowed) * 7.36 / 4 >= energy
+        plan = _plan(prices, energy, max_price=cap)
+        assert (not plan.at_risk) == reachable, (prices, energy, cap, plan)
+        assert all(cap is None or q.price <= cap for q in plan.quarters)
+        # And no cheaper unused quarter was skipped for a dearer one.
+        used = {q.start for q in plan.quarters}
+        for a, b in itertools.product(_slots(prices), repeat=2):
+            if a.start in used and b.start not in used and (cap is None or b.price <= cap):
+                assert a.price <= b.price
+
+
+# ------------------------------------------------------ manager wiring
+
+def _manager(cfg, prices=(0.1, 0.2, 0.3)):
+    from .charger_sim import SimCharger
+
+    entry = SimpleNamespace(data={"chargers": [{"charger_key": "k", **cfg}]})
+    pricing = SimpleNamespace(get_future_price_slots=lambda horizon_end=None: _slots(prices))
+    controller = SimpleNamespace(_pricing_mgr=pricing)
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None))
+    return ev.EVChargingManager(hass, entry, controller, {"k": SimCharger()})
+
+
+def test_override_departure_wins_once_then_the_calendar():
+    manager = _manager({})
+    now = datetime(2026, 11, 16, 6, 0, tzinfo=timezone.utc)  # Monday
+    cfg = {"departures": {"mon": "07:30", "wed": "08:00"}}
+    assert manager.next_departure(cfg, now).hour == 7
+    cfg["next_departure"] = (now + timedelta(hours=3)).isoformat()
+    assert manager.next_departure(cfg, now) == now + timedelta(hours=3)
+    cfg["next_departure"] = (now - timedelta(hours=1)).isoformat()  # past: ignored
+    assert manager.next_departure(cfg, now).hour == 7
+    assert manager.next_departure({}, now) is None
+
+
+def test_cheap_mode_plans_and_off_drops_the_plan():
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure})
+    manager.replan("k", T0)
+    assert manager.plans["k"].quarters[0].price == 0.1
+    assert manager._planned_w("k", T0) == pytest.approx(3680)  # sim max: 16 A x 230 V
+    manager.entry.data["chargers"][0]["mode"] = "solar"
+    manager.replan("k", T0)
+    assert "k" not in manager.plans
+
+
+def test_soc_target_needs_soc_and_capacity():
+    manager = _manager({})
+    manager.hass.states = SimpleNamespace(get=lambda _e: SimpleNamespace(state="40"))
+    cfg = {"soc_sensor": "sensor.car", "vehicle_capacity_kwh": 60, "target_soc": 80, "target_kwh": 5}
+    assert manager.energy_needed_kwh(cfg, "k") == pytest.approx(24)
+    assert manager.energy_needed_kwh({"target_kwh": 5}, "k") == 5

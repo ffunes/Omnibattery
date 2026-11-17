@@ -12465,8 +12465,10 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # off, so an entry without chargers runs exactly as before (EV-8). An
     # offline charger never blocks setup.
     if entry.data.get("chargers"):
-        from .chargers.setup import async_build_charger_drivers
+        from .chargers.setup import async_build_charger_drivers, check_duplicate_excluded
         from .control.ev_charging import EVChargingManager
+
+        check_duplicate_excluded(hass, entry)
 
         controller._ev_charging_mgr = EVChargingManager(
             hass, entry, controller, await async_build_charger_drivers(hass, entry)

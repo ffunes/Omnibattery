@@ -116,3 +116,15 @@ def test_prepare_cycle_runs_before_manual_mode_and_blockers():
     assert blockers.index("_refresh_managed_ev_blocks()") < blockers.index(
         "_refresh_surplus_price_hold_block()"
     )
+
+
+def test_d10_managed_charger_wins_over_its_excluded_twin():
+    states = {"sensor.wallbox": _state(2300), "sensor.heater": _state(500)}
+    devices = [_device(power_sensor="sensor.wallbox"), _device(power_sensor="sensor.heater")]
+    loads = _controller(devices, states)
+    assert loads.calculate_adjustment() == 2800  # today: both excluded
+    loads._config_entry.data["chargers"] = [{"charger_key": "k", "power_sensor": "sensor.wallbox"}]
+    _with_manager(loads, _policy(measured=2300, exclude=2300))
+    # The car is counted once (by its policy), the heater unchanged.
+    assert loads.calculate_adjustment() == 2800
+    assert loads.consumption_delta_kw() == pytest.approx(-2.8)
