@@ -1,0 +1,622 @@
+"""EV charging coordinated with the batteries (docs/plans/ocpp-ev-charging).
+
+``EVChargingManager`` is the only writer of charger setpoints. Each control
+cycle ``prepare_cycle()`` (no I/O, called before the blockers and every PD
+early return) decides the current per charger and publishes a
+``ManagedLoadPolicy`` that ``ExternalLoads`` folds into the PD input. Orders go
+out in their own task, never under ``controller._control_lock``.
+
+The decision itself is ``decide()``: a pure function of ``CycleInputs``.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import math
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.util import dt as dt_util
+
+from ..chargers.base import (
+    ChargerCapabilities,
+    ChargerDriver,
+    ChargerTelemetry,
+    STATUS_FAULT,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+CONF_CHARGERS = "chargers"
+
+MODE_OFF = "off"
+MODE_FAST = "fast"
+MODE_SOLAR = "solar"
+MODE_SOLAR_MIN = "solar_min"
+MODE_CHEAP = "cheap"
+MODE_SCHEDULED = "scheduled"
+MODES = (MODE_OFF, MODE_FAST, MODE_SOLAR, MODE_SOLAR_MIN, MODE_CHEAP, MODE_SCHEDULED)
+
+PRIORITY_CAR = "car_first"
+PRIORITY_BATTERY = "battery_first"
+PRIORITY_BATTERY_UNTIL = "battery_until"
+PRIORITIES = (PRIORITY_CAR, PRIORITY_BATTERY, PRIORITY_BATTERY_UNTIL)
+
+# Starting constants (plan §3); tune with hardware evidence, not user options.
+MIN_COMMAND_INTERVAL = timedelta(seconds=5)
+MAX_STEP_UP_A = 2.0
+SOLAR_START_HOLD = timedelta(seconds=60)
+SOLAR_STOP_HOLD = timedelta(seconds=120)
+# Export bias so latency and meter error do not import for the car.
+SOLAR_MARGIN_W = 100.0
+SOC_HYSTERESIS_PCT = 2.0  # same floor as battery charge hysteresis (#561)
+COMMAND_TIMEOUT_S = 10.0
+MAX_BACKOFF = timedelta(minutes=5)
+REPAIR_AFTER_FAILURES = 5
+
+
+@dataclass(frozen=True)
+class ManagedLoadPolicy:
+    key: str
+    measured_power_w: float
+    exclude_from_battery_w: float     # what the PD must ignore
+    block_battery_charge: bool        # car-first ramp/settle
+    block_battery_discharge: bool     # car and house cannot be told apart
+    settle_until: datetime | None
+    reason: str
+
+
+@dataclass(frozen=True)
+class CycleInputs:
+    now: datetime
+    telemetry: ChargerTelemetry
+    caps: ChargerCapabilities
+    mode: str                         # resolved: never MODE_SCHEDULED
+    priority: str                     # resolved: car_first | battery_first
+    limit_a: float | None = None      # slot / user ceiling
+    grid_w: float | None = None       # import +, None = stale/missing
+    battery_w: float | None = None    # Σ battery discharge + (DC PV removed), None = unreadable
+    battery_absorb_w: float = 0.0     # what the batteries could take now
+    site_cap_w: float = 0.0           # 0 = no import limit
+    phase_headroom_a: float | None = None
+    planned_w: float = 0.0            # grid power the planner booked for now
+    max_surplus: bool = False         # negative import price: take all you can
+
+
+@dataclass
+class ChargerState:
+    """Per-charger memory between cycles."""
+    surplus_since: datetime | None = None
+    deficit_since: datetime | None = None
+    sent_a: float | None = None        # last accepted order (0 = paused)
+    sent_at: datetime | None = None
+    settle_until: datetime | None = None
+    in_flight: bool = False
+    failures: int = 0
+    retry_at: datetime | None = None
+    battery_until_on: bool = False     # battery_until hysteresis latch
+    supply_on: bool = False            # battery->car hysteresis latch
+    target_a: float = 0.0
+    reason: str = "starting"
+    budget_w: float | None = None
+    mode: str | None = None
+    priority: str | None = None
+    slot_id: str | None = None
+    counts: dict[str, int] = field(default_factory=dict)
+
+
+def available_surplus_w(inp: CycleInputs) -> float | None:
+    """PV surplus the car may take, never battery energy (plan §2.3).
+
+    surplus = car + battery charge − grid import. A discharging battery
+    subtracts, so it can never show up as surplus (EV-6).
+    """
+    if inp.grid_w is None or inp.battery_w is None:
+        return None
+    surplus = inp.telemetry.drawing_w - inp.battery_w - inp.grid_w - SOLAR_MARGIN_W
+    if inp.priority == PRIORITY_BATTERY:
+        surplus -= inp.battery_absorb_w
+    return surplus
+
+
+def _floor_step(amps: float, step: float) -> float:
+    return math.floor(amps / step + 1e-9) * step if step > 0 else amps
+
+
+def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
+    """Target current for this cycle (0 = pause) and why. Layers only reduce."""
+    caps, tel, now = inp.caps, inp.telemetry, inp.now
+    if not tel.online:
+        return 0.0, "offline"
+    if tel.status == STATUS_FAULT:
+        return 0.0, "fault"
+    if not tel.plugged:
+        state.surplus_since = state.deficit_since = None
+        return 0.0, "no_vehicle"
+    if inp.mode == MODE_OFF:
+        return 0.0, "off"
+
+    measured_a = caps.w_to_amps(tel.drawing_w)
+    ceiling = caps.max_current_a
+    reason = ""
+    if inp.limit_a is not None and inp.limit_a < ceiling:
+        ceiling, reason = inp.limit_a, "limit"
+    # Site import limit: the car is the first actuator to give way.
+    if inp.site_cap_w > 0:
+        if inp.grid_w is None:
+            ceiling, reason = min(ceiling, measured_a), "grid_stale"
+        else:
+            room = caps.w_to_amps(inp.site_cap_w - (inp.grid_w - tel.drawing_w))
+            if room < ceiling:
+                ceiling, reason = room, "import_limit"
+    if inp.phase_headroom_a is not None and inp.phase_headroom_a < ceiling:
+        ceiling, reason = inp.phase_headroom_a, "phase_limit"
+
+    surplus_w = available_surplus_w(inp)
+    surplus_a = None if surplus_w is None else caps.w_to_amps(surplus_w)
+    if inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
+        want, why = ceiling, "fast" if inp.mode == MODE_FAST else "negative_price"
+    elif inp.mode == MODE_CHEAP:
+        want = caps.w_to_amps(inp.planned_w)
+        why = "planned" if want > 0 else "waiting_cheap_slot"
+    elif inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN) and surplus_a is None:
+        want, why = 0.0, "telemetry_incomplete"
+        if inp.mode == MODE_SOLAR_MIN:
+            want, why = caps.min_current_a, "solar_min"
+    elif inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN):
+        want, why = surplus_a, "solar"
+        if inp.mode == MODE_SOLAR_MIN:
+            want, why = max(want, caps.min_current_a), "solar_min"
+        elif want < caps.min_current_a:
+            # Hold the minimum through short dips; start only on lasting surplus.
+            state.surplus_since = None
+            charging = (state.sent_a or 0) >= caps.min_current_a
+            if charging:
+                state.deficit_since = state.deficit_since or now
+                if now - state.deficit_since < SOLAR_STOP_HOLD:
+                    want, why = caps.min_current_a, "solar_deficit_hold"
+                else:
+                    want, why = 0.0, "waiting_surplus"
+            else:
+                want, why = 0.0, "waiting_surplus"
+        else:
+            state.deficit_since = None
+            if (state.sent_a or 0) < caps.min_current_a:
+                state.surplus_since = state.surplus_since or now
+                if now - state.surplus_since < SOLAR_START_HOLD:
+                    want, why = 0.0, "surplus_confirming"
+        if inp.planned_w > 0 and caps.w_to_amps(inp.planned_w) > want:
+            want, why = caps.w_to_amps(inp.planned_w), "guarantee_departure"
+    else:
+        want, why = 0.0, "off"
+
+    if want >= ceiling:
+        want, why = ceiling, reason or why
+    want = _floor_step(min(want, caps.max_current_a), caps.current_step_a)
+    if want < caps.min_current_a:
+        return 0.0, why
+    # Ramp: up at most MAX_STEP_UP_A per order; down at once.
+    base = state.sent_a if state.sent_a and state.sent_a >= caps.min_current_a else caps.min_current_a
+    if want > base + MAX_STEP_UP_A:
+        want = base + MAX_STEP_UP_A
+    return want, why
+
+
+def managed_policy(
+    key: str,
+    inp: CycleInputs,
+    state: ChargerState,
+    *,
+    battery_supply: bool,
+    controlled: bool,
+) -> ManagedLoadPolicy:
+    """What the battery PD must do about this car (plan §7.1).
+
+    Only the part of the car that solar does not cover is excluded, so the
+    battery neither feeds the car (EV-2) nor charges with the solar the car is
+    taking: exclude = car − max(0, surplus before car and battery).
+    """
+    car_w = inp.telemetry.drawing_w
+    if battery_supply:
+        return ManagedLoadPolicy(key, car_w, 0.0, False, False, None, "battery_supply")
+    surplus_w = None
+    if inp.grid_w is not None and inp.battery_w is not None:
+        surplus_w = car_w - inp.battery_w - inp.grid_w
+        if inp.priority == PRIORITY_BATTERY:
+            surplus_w -= inp.battery_absorb_w
+    exclude = car_w if surplus_w is None else max(0.0, car_w - max(0.0, surplus_w))
+    # Without battery telemetry house and car cannot be separated.
+    block_discharge = surplus_w is None and car_w > 0
+    settling = state.settle_until is not None and inp.now < state.settle_until
+    block_charge = (
+        controlled
+        and inp.priority == PRIORITY_CAR
+        and inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
+        and settling
+    )
+    reason = "settling" if block_charge else ("unseparable" if block_discharge else "excluded")
+    return ManagedLoadPolicy(
+        key, car_w, exclude, block_charge, block_discharge, state.settle_until, reason
+    )
+
+
+def resolve_priority(
+    priority: str, soc: float | None, until_pct: float, state: ChargerState
+) -> str:
+    """battery_until -> battery_first below X %, car_first above (2 % hysteresis)."""
+    if priority != PRIORITY_BATTERY_UNTIL:
+        return priority
+    if soc is not None:
+        if soc >= until_pct:
+            state.battery_until_on = True
+        elif soc < until_pct - SOC_HYSTERESIS_PCT:
+            state.battery_until_on = False
+    return PRIORITY_CAR if state.battery_until_on else PRIORITY_BATTERY
+
+
+def battery_supply_allowed(
+    enabled: bool, soc: float | None, reserve_pct: float, state: ChargerState, *, hps_active: bool
+) -> bool:
+    """Battery -> car only above the house reserve, never during high-price sale."""
+    if not enabled or soc is None or hps_active:
+        state.supply_on = False
+        return False
+    if soc > reserve_pct + SOC_HYSTERESIS_PCT:
+        state.supply_on = True
+    elif soc <= reserve_pct:
+        state.supply_on = False
+    return state.supply_on
+
+
+def time_in_window(now_local: datetime, days: list[int], start: str, end: str) -> bool:
+    """Weekly window that may cross midnight; days refer to the start day."""
+    def _minutes(text: str) -> int:
+        parts = [int(p) for p in str(text).split(":")[:2]]  # HH:MM[:SS] (#447)
+        return parts[0] * 60 + parts[1]
+
+    s, e = _minutes(start), _minutes(end)
+    m = now_local.hour * 60 + now_local.minute
+    wd = now_local.weekday()
+    if s <= e:
+        return wd in days and s <= m < e
+    return (wd in days and m >= s) or ((wd - 1) % 7 in days and m < e)
+
+
+def active_slot(slots: list[dict], now_local: datetime) -> dict | None:
+    for slot in slots or []:
+        if slot.get("enabled", True) and time_in_window(
+            now_local, slot.get("days", list(range(7))), slot["start"], slot["end"]
+        ):
+            return slot
+    return None
+
+
+def slots_overlap(a: dict, b: dict) -> bool:
+    """True when two weekly windows share any minute (checked per minute of week)."""
+    def minutes(slot: dict) -> set[int]:
+        out: set[int] = set()
+        base = datetime(2024, 1, 1)  # a Monday
+        for m in range(7 * 24 * 60):
+            t = base + timedelta(minutes=m)
+            if time_in_window(t, slot.get("days", list(range(7))), slot["start"], slot["end"]):
+                out.add(m)
+        return out
+    # ponytail: brute force over 10 080 minutes, fine for a handful of slots in a flow.
+    return bool(minutes(a) & minutes(b))
+
+
+class EVChargingManager:
+    """Owns every managed charger: decisions, policies and orders."""
+
+    def __init__(self, hass, entry, controller, drivers: dict[str, ChargerDriver]) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.controller = controller
+        self.drivers = drivers
+        self.states: dict[str, ChargerState] = {key: ChargerState() for key in drivers}
+        self.policies: dict[str, ManagedLoadPolicy] = {}
+        self.plans: dict[str, Any] = {}
+        self._tasks: set[asyncio.Task] = set()
+        self._listeners: list = []
+
+    # -- configuration -------------------------------------------------
+    def config(self, key: str) -> dict:
+        for charger in self.entry.data.get(CONF_CHARGERS, []):
+            if charger.get("charger_key") == key:
+                return charger
+        return {}
+
+    def add_listener(self, callback) -> None:
+        self._listeners.append(callback)
+
+    def _notify(self) -> None:
+        for callback in list(self._listeners):
+            callback()
+
+    # -- inputs ----------------------------------------------------------
+    def _battery_w(self) -> float | None:
+        """Σ battery AC discharge (+) with DC-coupled PV removed (D16)."""
+        from ..drivers.base import has_connected_mppt_pv, mppt_power_keys
+        from .residual_load import _battery_ac_power_w
+
+        total = 0.0
+        coordinators = list(getattr(self.controller, "coordinators", []) or [])
+        if not coordinators:
+            return None
+        for coordinator in coordinators:
+            ac = _battery_ac_power_w(coordinator)
+            if ac is None:
+                return None
+            if has_connected_mppt_pv(coordinator):
+                data = coordinator.data or {}
+                ac -= sum(float(data.get(k) or 0.0) for k in mppt_power_keys(coordinator))
+            total += ac
+        return total
+
+    def _grid_w(self) -> float | None:
+        """Raw meter, import +; None when stale (never the PD's adjusted figure:
+        that one already has this car's exclusion taken out)."""
+        ctrl = self.controller
+        state = self.hass.states.get(getattr(ctrl, "consumption_sensor", None) or "")
+        value = ctrl._apply_meter_transform(state)
+        if value is None:
+            return None
+        reported = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+        if reported is not None and not ctrl._sensor_is_within_stale_tolerance(reported):
+            return None
+        return value
+
+    def _battery_absorb_w(self) -> float:
+        """What the batteries could charge right now (plan §4.2).
+
+        0 under any global charge block (a delay is a block, not a limit, so
+        the car gets the surplus while the battery is held back).
+        """
+        ctrl = self.controller
+        if ctrl.is_charge_blocked():
+            return 0.0
+        total = 0.0
+        for coordinator in ctrl._get_available_batteries(is_charging=True):
+            data = coordinator.data or {}
+            total += float(
+                data.get("effective_max_charge_power")
+                or getattr(coordinator, "max_charge_power", 0)
+                or 0
+            )
+        cap = float(getattr(ctrl, "system_max_charge_power", 0) or 0)
+        return min(total, cap) if cap > 0 else total
+
+    def _system_soc(self) -> float | None:
+        stored = capacity = 0.0
+        for coordinator in getattr(self.controller, "coordinators", []) or []:
+            data = coordinator.data or {}
+            try:
+                cap = float(data.get("battery_total_energy"))
+                soc = float(data.get("battery_soc"))
+            except (TypeError, ValueError):
+                continue
+            if cap > 0 and math.isfinite(soc):
+                capacity += cap
+                stored += cap * soc / 100.0
+        return stored / capacity * 100.0 if capacity > 0 else None
+
+    def _phase_headroom_a(self, cfg: dict, tel: ChargerTelemetry, caps) -> float | None:
+        limiter = getattr(self.controller, "_phase_power_limiter", None)
+        if limiter is None or not limiter.enabled:
+            return None
+        phases = ("l1", "l2", "l3") if caps.phases == 3 else (cfg.get("phase"),)
+        car_a = tel.current_a if tel.current_a is not None else caps.w_to_amps(tel.drawing_w)
+        headroom = None
+        for phase in phases:
+            if phase not in limiter.phase_values:
+                continue
+            snap = limiter.phase_snapshot(phase)
+            if not snap.get("configured"):
+                continue
+            if snap.get("reading_a") is None:
+                room = min(caps.min_current_a, car_a)  # degraded: never raise
+            else:
+                room = snap["limit_a"] - (snap["reading_a"] - car_a)
+            headroom = room if headroom is None else min(headroom, room)
+        return headroom
+
+    def _resolve_mode(self, cfg: dict, now: datetime) -> tuple[str, float | None, str | None]:
+        mode = cfg.get("mode", MODE_OFF)
+        limit = None
+        slot_id = None
+        if mode == MODE_SCHEDULED:
+            slot = active_slot(cfg.get("time_slots", []), dt_util.as_local(now))
+            if slot is None:
+                return MODE_OFF, None, None
+            mode = slot.get("mode", MODE_OFF)
+            limit = slot.get("limit_a")
+            slot_id = slot.get("slot_id")
+        return mode, limit, slot_id
+
+    def _planned_w(self, key: str, now: datetime) -> float:
+        plan = self.plans.get(key)
+        if not plan:
+            return 0.0
+        for quarter in plan.quarters:
+            if quarter.start <= now < quarter.end:
+                return quarter.power_w
+        return 0.0
+
+    # -- the cycle -------------------------------------------------------
+    def prepare_cycle(self, now: datetime | None = None) -> None:
+        """Decide every charger and publish policies. Fast, no I/O."""
+        now = now or dt_util.utcnow()
+        grid_w = self._grid_w()
+        battery_w = self._battery_w()
+        soc = self._system_soc()
+        hps_mgr = getattr(self.controller, "_high_price_discharge_mgr", None)
+        hps = hps_mgr is not None and hps_mgr.get_status().get("state") == "active"
+        cap = float(getattr(self.controller, "max_contracted_power", 0) or 0)
+        policies: dict[str, ManagedLoadPolicy] = {}
+        for key, driver in self.drivers.items():
+            cfg = self.config(key)
+            state = self.states.setdefault(key, ChargerState())
+            if not cfg or not cfg.get("enabled", True):
+                continue
+            tel = driver.telemetry()
+            caps = driver.capabilities()
+            mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
+            priority = self._effective_priority(cfg, soc, state)
+            inputs = CycleInputs(
+                now=now,
+                telemetry=tel,
+                caps=caps,
+                mode=mode,
+                priority=priority,
+                limit_a=slot_limit,
+                grid_w=grid_w,
+                battery_w=battery_w,
+                battery_absorb_w=self._battery_absorb_w() if priority == PRIORITY_BATTERY else 0.0,
+                site_cap_w=cap,
+                phase_headroom_a=self._phase_headroom_a(cfg, tel, caps),
+                planned_w=self._planned_w(key, now) if (
+                    mode == MODE_CHEAP or cfg.get("guarantee_departure")
+                ) else 0.0,
+                max_surplus=self._negative_import_price(),
+            )
+            target, reason = decide(inputs, state)
+            state.target_a, state.reason = target, reason
+            surplus = available_surplus_w(inputs)
+            state.budget_w = surplus
+            controlled = bool(cfg.get("control_enabled", False))
+            supply = battery_supply_allowed(
+                bool(cfg.get("battery_supply", False)),
+                soc,
+                float(cfg.get("home_reserve_soc", 50)),
+                state,
+                hps_active=hps,
+            )
+            policies[key] = managed_policy(
+                key, inputs, state, battery_supply=supply, controlled=controlled
+            )
+            if controlled:
+                self._maybe_send(key, driver, caps, target, now)
+            state.slot_id, state.mode, state.priority = slot_id, mode, priority
+        self.policies = policies
+        self._notify()
+
+    def _effective_priority(self, cfg: dict, soc: float | None, state: ChargerState) -> str:
+        weekly = getattr(self.controller, "_weekly_charge_mgr", None)
+        plan = self.plans.get(cfg.get("charger_key"))
+        if cfg.get("guarantee_departure") and plan is not None and getattr(plan, "at_risk", False):
+            return PRIORITY_CAR  # D15: the car wins over the weekly charge
+        if weekly is not None and weekly.is_active():
+            return PRIORITY_BATTERY
+        return resolve_priority(
+            cfg.get("priority", PRIORITY_BATTERY),
+            soc,
+            float(cfg.get("battery_until_pct", 80)),
+            state,
+        )
+
+    def _negative_import_price(self) -> bool:
+        pricing = getattr(self.controller, "_pricing_mgr", None)
+        getter = getattr(pricing, "_get_current_price", None)
+        if not callable(getter):
+            return False
+        try:
+            price = getter()
+        except Exception:  # noqa: BLE001 - a price glitch must not stop control
+            return False
+        return price is not None and price < 0
+
+    # -- orders ------------------------------------------------------------
+    def _maybe_send(self, key, driver, caps, target: float, now: datetime) -> None:
+        state = self.states[key]
+        if state.in_flight or target == state.sent_a:
+            return
+        reduction = state.sent_a is not None and target < state.sent_a
+        if not reduction:
+            if state.sent_at is not None and now - state.sent_at < MIN_COMMAND_INTERVAL:
+                return
+            if state.retry_at is not None and now < state.retry_at:
+                return
+        state.in_flight = True
+        task = self.hass.async_create_task(self._send(key, driver, caps, target, now))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _send(self, key, driver, caps, target: float, now: datetime) -> None:
+        """One order; ``now`` is the cycle clock, so intervals stay on one clock."""
+        state = self.states[key]
+        try:
+            if target <= 0:
+                result = await asyncio.wait_for(driver.pause(), COMMAND_TIMEOUT_S)
+            else:
+                if not state.sent_a:
+                    await asyncio.wait_for(driver.resume(), COMMAND_TIMEOUT_S)
+                result = await asyncio.wait_for(driver.set_limit(target), COMMAND_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            result = None
+            state.counts["timeout"] = state.counts.get("timeout", 0) + 1
+        finally:
+            state.in_flight = False
+        if result is not None and result.accepted:
+            raised = state.sent_a is None or target > state.sent_a
+            state.sent_a, state.sent_at = target, now
+            state.failures, state.retry_at = 0, None
+            if raised:
+                state.settle_until = now + timedelta(seconds=caps.latency_s)
+            self._clear_repair(key)
+        else:
+            if result is not None:
+                state.counts["rejected"] = state.counts.get("rejected", 0) + 1
+            state.failures += 1
+            state.retry_at = now + min(MAX_BACKOFF, MIN_COMMAND_INTERVAL * 2 ** state.failures)
+            if state.failures >= REPAIR_AFTER_FAILURES:
+                self._raise_repair(key)
+        schedule = getattr(self.controller, "schedule_control_cycle", None)
+        if callable(schedule):
+            schedule()
+
+    def _raise_repair(self, key: str) -> None:
+        from homeassistant.helpers import issue_registry as ir
+
+        ir.async_create_issue(
+            self.hass, "omnibattery", f"charger_commands_failing_{key}",
+            is_fixable=False, severity=ir.IssueSeverity.WARNING,
+            translation_key="charger_commands_failing",
+            translation_placeholders={"charger": self.config(key).get("name", key)},
+        )
+
+    def _clear_repair(self, key: str) -> None:
+        from homeassistant.helpers import issue_registry as ir
+
+        ir.async_delete_issue(self.hass, "omnibattery", f"charger_commands_failing_{key}")
+
+    # -- reporting -----------------------------------------------------------
+    def status(self, key: str) -> dict[str, Any]:
+        state = self.states.get(key)
+        if state is None:
+            return {}
+        policy = self.policies.get(key)
+        return {
+            "mode": state.mode,
+            "priority": state.priority,
+            "slot": state.slot_id,
+            "reason": state.reason,
+            "target_a": state.target_a,
+            "sent_a": state.sent_a,
+            "budget_w": None if state.budget_w is None else round(state.budget_w),
+            "controlled": bool(self.config(key).get("control_enabled", False)),
+            "failures": state.failures,
+            "counts": dict(state.counts),
+            "policy": None if policy is None else {
+                "exclude_from_battery_w": round(policy.exclude_from_battery_w),
+                "block_battery_charge": policy.block_battery_charge,
+                "block_battery_discharge": policy.block_battery_discharge,
+                "reason": policy.reason,
+            },
+        }
+
+    async def async_shutdown(self) -> None:
+        for task in list(self._tasks):
+            task.cancel()
+        for driver in self.drivers.values():
+            await driver.async_close()

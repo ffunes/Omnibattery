@@ -1,0 +1,118 @@
+"""Managed charger <-> battery PD boundary (plan §7, EV-7, EV-8)."""
+from __future__ import annotations
+
+import inspect
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.omnibattery import ChargeDischargeController
+from custom_components.omnibattery.control.ev_charging import ManagedLoadPolicy
+from custom_components.omnibattery.infra.external_loads import ExternalLoads
+
+from .test_external_loads import _controller, _device, _state
+
+
+def _policy(measured=2300.0, exclude=1300.0, charge=False, discharge=False):
+    return ManagedLoadPolicy("car", measured, exclude, charge, discharge, None, "excluded")
+
+
+def _with_manager(loads: ExternalLoads, *policies):
+    loads.ev_manager = SimpleNamespace(policies={p.key + str(i): p for i, p in enumerate(policies)})
+    return loads
+
+
+def test_ev8_no_manager_is_unchanged():
+    states = {"sensor.dev": _state(1000)}
+    plain = _controller([_device()], states)
+    managed = _with_manager(_controller([_device()], states))
+    managed.ev_manager.policies = {}
+    assert plain.calculate_adjustment() == managed.calculate_adjustment() == 1000
+    assert plain.consumption_delta_kw() == managed.consumption_delta_kw()
+
+
+def test_policy_counts_without_any_excluded_device():
+    """The no-excluded-devices early return must not drop the car (advisor note)."""
+    loads = _with_manager(_controller([]), _policy())
+    assert loads.calculate_adjustment() == 1300
+    assert loads._controller._excluded_included_adjustment == 1300
+    assert loads.consumption_delta_kw() == pytest.approx(-2.3)
+
+
+def test_policy_adds_to_excluded_devices():
+    loads = _with_manager(_controller([_device()], {"sensor.dev": _state(1000)}), _policy())
+    assert loads.calculate_adjustment() == 2300
+    assert loads._controller._excluded_included_adjustment == 2300
+    assert loads.consumption_delta_kw() == pytest.approx(-3.3)
+
+
+def test_ev7_profile_drops_the_whole_car_whatever_the_battery_does():
+    """The learned profile is the same with or without a managed session."""
+    for exclude in (0.0, 1300.0, 2300.0):
+        loads = _with_manager(_controller([]), _policy(exclude=exclude))
+        assert loads.consumption_delta_kw() == pytest.approx(-2.3)
+
+
+def test_d17_excluded_surplus_devices_are_served_before_the_car():
+    """The car counts as non-house load, so an excluded solar-surplus device
+    sees the surplus left after the real house, not after the car."""
+    states = {
+        "sensor.dev": _state(1000),
+        "sensor.solar": _state(3000),
+        "sensor.home": _state(400 + 1000 + 2300),  # house + device + car
+    }
+    device = _device(allow_solar_surplus=True)
+    plain = _controller([device], states, solar_production_sensor="sensor.solar",
+                        home_consumption_sensor="sensor.home")
+    managed = _with_manager(
+        _controller([device], states, solar_production_sensor="sensor.solar",
+                    home_consumption_sensor="sensor.home"),
+        _policy(exclude=0.0),
+    )
+    # Without the car accounted, house = 2700 W leaves 300 W -> 700 W excluded.
+    assert plain.calculate_adjustment() == 700
+    # With it, surplus = 3000 - 400 covers the device -> nothing excluded for it.
+    assert managed.calculate_adjustment() == 0
+
+
+def _blocker_controller(policies):
+    calls = []
+    controller = SimpleNamespace(
+        _ev_charging_mgr=SimpleNamespace(policies=policies),
+        set_charge_block=lambda *a, **k: calls.append(("set_charge", a[0])),
+        remove_charge_block=lambda *a, **k: calls.append(("remove_charge", a[0])),
+        set_discharge_block=lambda *a, **k: calls.append(("set_discharge", a[0])),
+        remove_discharge_block=lambda *a, **k: calls.append(("remove_discharge", a[0])),
+    )
+    return controller, calls
+
+
+def test_managed_blocks_use_their_own_sources():
+    controller, calls = _blocker_controller({"car": _policy(charge=True, discharge=True)})
+    ChargeDischargeController._refresh_managed_ev_blocks(controller)
+    assert calls == [("set_charge", "managed_ev_solar_priority"),
+                     ("set_discharge", "managed_ev_settling")]
+    controller, calls = _blocker_controller({"car": _policy()})
+    ChargeDischargeController._refresh_managed_ev_blocks(controller)
+    assert calls == [("remove_charge", "managed_ev_solar_priority"),
+                     ("remove_discharge", "managed_ev_settling")]
+
+
+def test_managed_blocks_without_chargers_only_remove():
+    controller, calls = _blocker_controller({})
+    controller._ev_charging_mgr = None
+    ChargeDischargeController._refresh_managed_ev_blocks(controller)
+    assert [c[0] for c in calls] == ["remove_charge", "remove_discharge"]
+
+
+def test_prepare_cycle_runs_before_manual_mode_and_blockers():
+    """The policy is current before any early return (plan §7.2)."""
+    source = inspect.getsource(ChargeDischargeController._run_control_cycle)
+    prepare = source.index("ev_mgr.prepare_cycle()")
+    assert prepare < source.index("if self.manual_mode_enabled:")
+    assert prepare < source.index("self._refresh_operation_blockers()")
+    assert source.index("calculate_adjustment()") < source.index("abs(sensor_actual - active_target) < self.deadband")
+    blockers = inspect.getsource(ChargeDischargeController._refresh_operation_blockers)
+    assert blockers.index("_refresh_managed_ev_blocks()") < blockers.index(
+        "_refresh_surplus_price_hold_block()"
+    )

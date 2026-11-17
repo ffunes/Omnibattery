@@ -4666,6 +4666,27 @@ class ChargeDischargeController:
         else:
             self.remove_discharge_block("ev_charging")
 
+    def _refresh_managed_ev_blocks(self) -> None:
+        """Blockers from managed chargers (own sources, never ``ev_pause``)."""
+        manager = getattr(self, "_ev_charging_mgr", None)
+        policies = list(manager.policies.values()) if manager is not None else []
+        charge = [p.key for p in policies if p.block_battery_charge]
+        discharge = [p.key for p in policies if p.block_battery_discharge]
+        if charge:
+            self.set_charge_block(
+                "managed_ev_solar_priority", "managed_ev_solar_priority",
+                {"chargers": ",".join(charge)},
+            )
+        else:
+            self.remove_charge_block("managed_ev_solar_priority")
+        if discharge:
+            self.set_discharge_block(
+                "managed_ev_settling", "managed_ev_settling",
+                {"chargers": ",".join(discharge)},
+            )
+        else:
+            self.remove_discharge_block("managed_ev_settling")
+
     def _refresh_dynamic_power_control_block(self) -> None:
         """Let self-regulating excluded loads react before battery operation."""
         status = self._external_loads.refresh_dynamic_power_control()
@@ -4723,6 +4744,7 @@ class ChargeDischargeController:
         if pricing_mgr is not None:
             pricing_mgr.refresh_curtailment_runtime()
         self._refresh_ev_blocks()
+        self._refresh_managed_ev_blocks()
         # Price-aware surplus absorption guards on both the curtailment runtime
         # status and the ev_pause blocker, so it runs after both are current.
         # Reading a stale registry released the hold for a whole cycle whenever
@@ -10322,6 +10344,14 @@ class ChargeDischargeController:
         # never be cleared. Self-throttled, so running it every cycle is cheap.
         self._pricing_mgr.maybe_check_price_data_health()
 
+        # === MANAGED EV CHARGERS ===
+        # Ahead of manual mode and every early return: the car keeps its own
+        # control, and its policy must be current before the blockers and the
+        # PD read it (docs/plans/ocpp-ev-charging §7.2). No I/O here.
+        ev_mgr = getattr(self, "_ev_charging_mgr", None)
+        if ev_mgr is not None:
+            ev_mgr.prepare_cycle()
+
         # === MANUAL MODE CHECK (highest priority) ===
         # If manual mode is enabled, skip all automatic control logic
         if self.manual_mode_enabled:
@@ -12430,6 +12460,18 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     from .infra.external_loads import ExternalLoads
     controller._external_loads = ExternalLoads(hass, entry, controller)
 
+    # Managed EV chargers (docs/plans/ocpp-ev-charging). Absent key = feature
+    # off, so an entry without chargers runs exactly as before (EV-8). An
+    # offline charger never blocks setup.
+    if entry.data.get("chargers"):
+        from .chargers.setup import async_build_charger_drivers
+        from .control.ev_charging import EVChargingManager
+
+        controller._ev_charging_mgr = EVChargingManager(
+            hass, entry, controller, await async_build_charger_drivers(hass, entry)
+        )
+        controller._external_loads.ev_manager = controller._ev_charging_mgr
+
     from .control.power_distribution import PowerDistribution
     controller._power_distribution = PowerDistribution(hass, entry, controller)
     controller._phase_power_limiter.update_manual_mode_warning(
@@ -12852,6 +12894,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             controller._pricing_mgr.clear_curtailment_runtime("unload")
             controller._pricing_mgr.clear_negative_price_runtime("unload")
             controller._high_price_discharge_mgr.clear_runtime("unload")
+            ev_mgr = getattr(controller, "_ev_charging_mgr", None)
+            if ev_mgr is not None:
+                await ev_mgr.async_shutdown()
 
         # Set shutdown flag on all coordinators to suppress expected errors.
         for coordinator in coordinators:

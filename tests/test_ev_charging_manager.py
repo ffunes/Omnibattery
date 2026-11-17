@@ -1,0 +1,398 @@
+"""EVChargingManager: decisions, PD policy, orders (plan §3, §4, §7, §9, §11)."""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.omnibattery.chargers.base import (
+    STATUS_CHARGING,
+    STATUS_FAULT,
+    STATUS_IDLE,
+    STATUS_PLUGGED,
+    STATUS_UNAVAILABLE,
+    ChargerCapabilities,
+    ChargerTelemetry,
+)
+from custom_components.omnibattery.control import ev_charging as ev
+from custom_components.omnibattery.control.ev_charging import (
+    ChargerState,
+    CycleInputs,
+    decide,
+    managed_policy,
+)
+
+from .charger_sim import SimCharger
+
+NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
+CAPS = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=1, nominal_voltage_v=230)
+
+
+def _tel(power_w=0.0, status=STATUS_PLUGGED):
+    return ChargerTelemetry(status=status, power_w=power_w)
+
+
+def _inp(**kw):
+    base = dict(now=NOW, telemetry=_tel(), caps=CAPS, mode=ev.MODE_SOLAR,
+                priority=ev.PRIORITY_CAR, grid_w=0.0, battery_w=0.0)
+    base.update(kw)
+    return CycleInputs(**base)
+
+
+# ---------------------------------------------------------------- decide()
+
+@pytest.mark.parametrize("status,reason", [
+    (STATUS_UNAVAILABLE, "offline"), (STATUS_FAULT, "fault"), (STATUS_IDLE, "no_vehicle"),
+])
+def test_unusable_charger_gets_zero(status, reason):
+    assert decide(_inp(telemetry=_tel(status=status), mode=ev.MODE_FAST), ChargerState()) == (0.0, reason)
+
+
+def test_off_is_zero():
+    assert decide(_inp(mode=ev.MODE_OFF), ChargerState()) == (0.0, "off")
+
+
+def test_fast_ramps_up_two_amps_per_order_and_drops_at_once():
+    state = ChargerState()
+    assert decide(_inp(mode=ev.MODE_FAST), state)[0] == 8  # min 6 + 2
+    state.sent_a = 8
+    assert decide(_inp(mode=ev.MODE_FAST), state)[0] == 10
+    state.sent_a = 16
+    # A site limit drops straight to the allowed value.
+    target, reason = decide(_inp(mode=ev.MODE_FAST, site_cap_w=3000, grid_w=3680,
+                                 telemetry=_tel(3680, STATUS_CHARGING)), state)
+    assert target == 13 and reason == "import_limit"
+
+
+def test_import_limit_counts_the_car_once():
+    # 2 kW house + 2.3 kW car = 4.3 kW import; cap 5 kW -> car may take 3 kW = 13 A.
+    state = ChargerState(sent_a=16)
+    target, _ = decide(_inp(mode=ev.MODE_FAST, site_cap_w=5000, grid_w=4300,
+                            telemetry=_tel(2300, STATUS_CHARGING)), state)
+    assert target == 13
+
+
+def test_stale_grid_freezes_increases_under_an_import_limit():
+    state = ChargerState(sent_a=10)
+    target, reason = decide(_inp(mode=ev.MODE_FAST, site_cap_w=5000, grid_w=None,
+                                 telemetry=_tel(2300, STATUS_CHARGING)), state)
+    assert target == 10 and reason == "grid_stale"
+
+
+def test_phase_limit_wins_over_global():
+    state = ChargerState(sent_a=16)
+    target, reason = decide(_inp(mode=ev.MODE_FAST, phase_headroom_a=9.5), state)
+    assert target == 9 and reason == "phase_limit"
+
+
+def test_below_minimum_pauses():
+    state = ChargerState(sent_a=16)
+    assert decide(_inp(mode=ev.MODE_FAST, phase_headroom_a=5), state) == (0.0, "phase_limit")
+
+
+def test_solar_waits_then_starts_after_lasting_surplus():
+    state = ChargerState()
+    export = _inp(grid_w=-2000)  # 2 kW export, car idle
+    assert decide(export, state) == (0.0, "surplus_confirming")
+    later = _inp(grid_w=-2000, now=NOW + ev.SOLAR_START_HOLD)
+    target, reason = decide(later, state)
+    assert target == 8 and reason == "solar"
+
+
+def test_solar_holds_minimum_through_a_short_dip_then_stops():
+    state = ChargerState(sent_a=8)
+    dip = _inp(grid_w=500, telemetry=_tel(1840, STATUS_CHARGING))  # surplus 1240 W < 6 A
+    assert decide(dip, state) == (6, "solar_deficit_hold")
+    assert decide(_inp(grid_w=500, telemetry=_tel(1840, STATUS_CHARGING),
+                       now=NOW + ev.SOLAR_STOP_HOLD), state) == (0.0, "waiting_surplus")
+
+
+def test_hysteresis_does_not_cycle_around_six_amps():
+    """Surplus wobbling around 6 A never produces a stop/start within the holds."""
+    state = ChargerState(sent_a=6)
+    targets = []
+    for i in range(12):  # 120 s of 10 s samples, alternating ±100 W around 6 A
+        surplus = ev.SOLAR_MARGIN_W + 1380 + (100 if i % 2 else -100)
+        targets.append(decide(_inp(grid_w=-(surplus - 1380), telemetry=_tel(1380, STATUS_CHARGING),
+                                   now=NOW + timedelta(seconds=10 * i)), state)[0])
+    assert min(targets) >= 6
+
+
+def test_solar_min_tops_up_to_the_minimum():
+    assert decide(_inp(mode=ev.MODE_SOLAR_MIN, grid_w=300), ChargerState()) == (6, "solar_min")
+
+
+def test_solar_without_battery_telemetry_waits():
+    assert decide(_inp(battery_w=None), ChargerState())[1] == "telemetry_incomplete"
+
+
+def test_battery_first_leaves_the_surplus_to_the_battery():
+    # 3 kW export, battery idle but could take 2.5 kW -> 500 W left, below the minimum.
+    state = ChargerState(sent_a=0)
+    inp = _inp(priority=ev.PRIORITY_BATTERY, grid_w=-3000, battery_absorb_w=2500)
+    assert ev.available_surplus_w(inp) == pytest.approx(400)
+    # Car first takes it all.
+    assert ev.available_surplus_w(_inp(grid_w=-3000)) == pytest.approx(2900)
+
+
+def test_battery_first_car_gets_surplus_while_battery_charge_is_blocked():
+    """§4.2: a charge delay is a block, so absorb is 0 and the car charges."""
+    inp = _inp(priority=ev.PRIORITY_BATTERY, grid_w=-3000, battery_absorb_w=0.0)
+    assert ev.available_surplus_w(inp) == pytest.approx(2900)
+
+
+def test_cheap_mode_follows_the_plan():
+    assert decide(_inp(mode=ev.MODE_CHEAP), ChargerState()) == (0.0, "waiting_cheap_slot")
+    assert decide(_inp(mode=ev.MODE_CHEAP, planned_w=2300), ChargerState(sent_a=10)) == (10, "planned")
+
+
+def test_guarantee_departure_adds_planned_grid_to_solar():
+    state = ChargerState(sent_a=10)
+    target, reason = decide(_inp(grid_w=500, planned_w=2300), state)
+    assert target == 10 and reason == "guarantee_departure"
+
+
+def test_negative_price_takes_everything():
+    target, reason = decide(_inp(mode=ev.MODE_SOLAR, grid_w=1000, max_surplus=True), ChargerState(sent_a=16))
+    assert target == 16 and reason == "negative_price"
+
+
+# ---------------------------------------------------------- priorities
+
+def test_battery_until_hysteresis():
+    state = ChargerState()
+    resolve = ev.resolve_priority
+    assert resolve(ev.PRIORITY_BATTERY_UNTIL, 70, 80, state) == ev.PRIORITY_BATTERY
+    assert resolve(ev.PRIORITY_BATTERY_UNTIL, 80, 80, state) == ev.PRIORITY_CAR
+    assert resolve(ev.PRIORITY_BATTERY_UNTIL, 78.5, 80, state) == ev.PRIORITY_CAR
+    assert resolve(ev.PRIORITY_BATTERY_UNTIL, 77.9, 80, state) == ev.PRIORITY_BATTERY
+
+
+def test_battery_supply_only_above_reserve_and_never_during_sale():
+    state = ChargerState()
+    allowed = ev.battery_supply_allowed
+    assert not allowed(True, 51, 50, state, hps_active=False)  # inside hysteresis
+    assert allowed(True, 53, 50, state, hps_active=False)
+    assert allowed(True, 51, 50, state, hps_active=False)       # latched
+    assert not allowed(True, 50, 50, state, hps_active=False)
+    assert not allowed(True, 90, 50, state, hps_active=True)
+    assert not allowed(False, 90, 50, state, hps_active=False)
+
+
+# --------------------------------------------------------------- slots
+
+def test_window_crossing_midnight():
+    tz = timezone.utc
+    mon_2330 = datetime(2026, 11, 16, 23, 30, tzinfo=tz)  # Monday
+    tue_0600 = datetime(2026, 11, 17, 6, 0, tzinfo=tz)
+    tue_0700 = datetime(2026, 11, 17, 7, 0, tzinfo=tz)
+    assert ev.time_in_window(mon_2330, [0], "23:00:00", "06:30")
+    assert ev.time_in_window(tue_0600, [0], "23:00", "06:30")
+    assert not ev.time_in_window(tue_0700, [0], "23:00", "06:30")
+    assert not ev.time_in_window(tue_0600, [1], "23:00", "06:30")
+
+
+def test_overlapping_slots_detected():
+    a = {"days": [0], "start": "22:00", "end": "02:00"}
+    assert ev.slots_overlap(a, {"days": [1], "start": "01:00", "end": "03:00"})
+    assert not ev.slots_overlap(a, {"days": [1], "start": "02:00", "end": "03:00"})
+
+
+# ------------------------------------------------------------- policy
+
+def test_policy_excludes_only_the_grid_part_of_the_car():
+    # Car 2300, surplus before car and battery 1000 -> exclude 1300.
+    inp = _inp(telemetry=_tel(2300, STATUS_CHARGING), grid_w=1300, battery_w=0.0)
+    policy = managed_policy("k", inp, ChargerState(), battery_supply=False, controlled=True)
+    assert policy.exclude_from_battery_w == pytest.approx(1300)
+    assert not policy.block_battery_discharge
+
+
+def test_policy_battery_supply_excludes_nothing():
+    inp = _inp(telemetry=_tel(2300, STATUS_CHARGING), grid_w=2300)
+    policy = managed_policy("k", inp, ChargerState(), battery_supply=True, controlled=True)
+    assert policy.exclude_from_battery_w == 0
+
+
+def test_policy_without_battery_telemetry_excludes_all_and_blocks_discharge():
+    inp = _inp(telemetry=_tel(2300, STATUS_CHARGING), battery_w=None)
+    policy = managed_policy("k", inp, ChargerState(), battery_supply=False, controlled=True)
+    assert policy.exclude_from_battery_w == 2300 and policy.block_battery_discharge
+
+
+def test_policy_blocks_battery_charge_only_while_car_first_settles():
+    state = ChargerState(settle_until=NOW + timedelta(seconds=5))
+    inp = _inp(telemetry=_tel(1380, STATUS_CHARGING))
+    assert managed_policy("k", inp, state, battery_supply=False, controlled=True).block_battery_charge
+    assert not managed_policy("k", inp, state, battery_supply=False, controlled=False).block_battery_charge
+    assert not managed_policy("k", _inp(priority=ev.PRIORITY_BATTERY, telemetry=_tel(1380, STATUS_CHARGING)),
+                              state, battery_supply=False, controlled=True).block_battery_charge
+    state.settle_until = NOW
+    assert not managed_policy("k", inp, state, battery_supply=False, controlled=True).block_battery_charge
+
+
+# ---------------------------------------------- invariants in simulation
+
+def _simulate(house, solar, *, mode=ev.MODE_SOLAR, priority=ev.PRIORITY_CAR, absorb=2500,
+              supply=False, steps=40, max_charge=2500, max_discharge=2500):
+    """Idealised plant: the PD drives (grid − exclusion) to 0 every step."""
+    state = ChargerState()
+    battery = 0.0  # + discharge
+    car = 0.0
+    history = []
+    for i in range(steps):
+        now = NOW + timedelta(seconds=10 * i)
+        grid = house + car - solar - battery
+        inp = _inp(now=now, telemetry=_tel(car, STATUS_CHARGING if car else STATUS_PLUGGED),
+                   mode=mode, priority=priority, grid_w=grid, battery_w=battery,
+                   battery_absorb_w=absorb if priority == ev.PRIORITY_BATTERY else 0.0)
+        target, _ = decide(inp, state)
+        policy = managed_policy("k", inp, state, battery_supply=supply, controlled=True)
+        state.sent_a = target
+        car = CAPS.amps_to_w(target) if target else 0.0
+        grid = house + car - solar - battery
+        battery = battery + (grid - policy.exclude_from_battery_w)
+        battery = max(-max_charge, min(max_discharge, battery))
+        grid = house + car - solar - battery
+        history.append((grid, battery, car))
+    return history
+
+
+def test_ev1_solar_mode_does_not_import_for_the_car_once_settled():
+    for house, solar in [(400, 3000), (400, 2200), (800, 1500), (300, 6000)]:
+        for grid, _battery, car in _simulate(house, solar)[-10:]:
+            if car > 0:
+                assert grid <= 50, (house, solar, grid)
+
+
+def test_ev2_battery_never_discharges_more_than_the_house():
+    for house, solar, mode in [(500, 0, ev.MODE_FAST), (900, 600, ev.MODE_SOLAR_MIN),
+                               (300, 0, ev.MODE_SOLAR_MIN)]:
+        for _grid, battery, _car in _simulate(house, solar, mode=mode)[5:]:
+            assert battery <= max(0.0, house - solar) + 1, (house, solar, battery)
+
+
+def test_ev6_battery_discharge_is_never_solar_for_the_car():
+    # Night, battery covering the house: the car must not start in solar mode.
+    history = _simulate(600, 0)
+    assert all(car == 0 for _g, _b, car in history)
+    # A battery exporting on purpose (sale, pre-discharge) makes the meter show
+    # 1.5 kW of export that is not solar: the car must stay off.
+    state = ChargerState()
+    for i in range(30):
+        target, _ = decide(_inp(grid_w=-1500, battery_w=2000,
+                                now=NOW + timedelta(seconds=10 * i)), state)
+        assert target == 0
+
+
+def test_car_first_takes_surplus_before_the_battery():
+    _grid, battery, car = _simulate(400, 3000)[-1]
+    assert car >= 2300 and battery <= 0
+
+
+def test_battery_first_lets_the_battery_charge_first():
+    _grid, battery, car = _simulate(400, 3000, priority=ev.PRIORITY_BATTERY)[-1]
+    assert car == 0 and battery == pytest.approx(-2500)
+
+
+def test_battery_supply_lets_the_battery_feed_the_car():
+    _grid, battery, car = _simulate(500, 0, mode=ev.MODE_FAST, supply=True)[-1]
+    assert battery > 500 and car > 0
+
+
+# ---------------------------------------------------------- the orders
+
+class _Hass:
+    def __init__(self):
+        self.states = SimpleNamespace(get=lambda _e: None)
+
+    def async_create_task(self, coro, *_):
+        return asyncio.get_running_loop().create_task(coro)
+
+
+def _manager(driver, **cfg):
+    entry = SimpleNamespace(data={"chargers": [{"charger_key": "k", "control_enabled": True, **cfg}]})
+    controller = SimpleNamespace(schedule_control_cycle=lambda: None)
+    manager = ev.EVChargingManager(_Hass(), entry, controller, {"k": driver})
+    manager._clear_repair = manager._raise_repair = lambda *_: None
+    return manager
+
+
+async def _settle(manager):
+    while manager._tasks:
+        await asyncio.gather(*list(manager._tasks), return_exceptions=True)
+
+
+async def test_orders_resume_then_limit_and_skip_unchanged():
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    assert sim.orders == [("resume", None), ("set_limit", 8)]
+    manager._maybe_send("k", sim, CAPS, 8, NOW + timedelta(seconds=30))
+    await _settle(manager)
+    assert len(sim.orders) == 2
+
+
+async def test_raise_waits_the_interval_but_a_reduction_does_not():
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    sent_at = manager.states["k"].sent_at
+    manager._maybe_send("k", sim, CAPS, 10, sent_at + timedelta(seconds=1))
+    assert not manager._tasks
+    manager._maybe_send("k", sim, CAPS, 6, sent_at + timedelta(seconds=1))
+    await _settle(manager)
+    assert sim.orders[-1] == ("set_limit", 6)
+
+
+async def test_rejection_keeps_last_accepted_and_backs_off():
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    sim.accept = False
+    manager._maybe_send("k", sim, CAPS, 10, NOW + timedelta(minutes=1))
+    await _settle(manager)
+    state = manager.states["k"]
+    assert state.sent_a == 8 and state.failures == 1 and state.retry_at is not None
+    assert state.counts["rejected"] == 1
+
+
+async def test_timeout_is_counted_and_never_blocks(monkeypatch):
+    monkeypatch.setattr(ev, "COMMAND_TIMEOUT_S", 0.01)
+    sim = SimCharger(hang=True)
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 0, NOW)
+    await _settle(manager)
+    state = manager.states["k"]
+    assert state.counts["timeout"] == 1 and not state.in_flight and state.sent_a is None
+
+
+async def test_repair_after_repeated_failures():
+    sim = SimCharger(accept=False)
+    manager = _manager(sim)
+    raised = []
+    manager._raise_repair = raised.append
+    for i in range(ev.REPAIR_AFTER_FAILURES):
+        manager.states["k"].retry_at = None
+        manager._maybe_send("k", sim, CAPS, 8, NOW + timedelta(minutes=i))
+        await _settle(manager)
+    assert raised == ["k"]
+
+
+async def test_monitor_only_never_sends(monkeypatch):
+    sim = SimCharger()
+    manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    monkeypatch.setattr(manager, "_grid_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_battery_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.prepare_cycle(NOW)
+    await _settle(manager)
+    assert sim.orders == []
+    assert manager.status("k")["target_a"] == 8  # what it would have sent
+    assert "k" in manager.policies

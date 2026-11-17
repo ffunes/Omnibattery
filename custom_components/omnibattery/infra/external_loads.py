@@ -95,6 +95,9 @@ class ExternalLoads:
         self._hass = hass
         self._config_entry = config_entry
         self._controller = controller
+        # EVChargingManager, when chargers are configured (plan §7.1). Its
+        # policies are folded in here so the PD sees one accounting boundary.
+        self.ev_manager: Any = None
         self._dynamic_hold_until: dict[str, datetime] = {}
         self._dynamic_yield_until: dict[str, datetime] = {}
         self._dynamic_next_probe: dict[str, datetime] = {}
@@ -402,11 +405,13 @@ class ExternalLoads:
         ev_charger_no_telemetry devices are skipped (no numeric power sensor).
         Unavailable sensors are silently ignored.
         """
+        # A managed charger is never house load (EV-7): its whole measured power
+        # leaves the profile, whatever the policy does with the battery.
+        delta = -sum(p.measured_power_w for p in self._managed_policies()) / 1000.0
         excluded_devices = self._config_entry.data.get("excluded_devices", [])
         if not excluded_devices:
-            return 0.0
+            return delta
 
-        delta = 0.0
         for device in excluded_devices:
             if not device.get("enabled", True):
                 continue
@@ -460,10 +465,11 @@ class ExternalLoads:
         Positive = reduce battery discharge
         Negative = increase battery discharge
         """
+        managed_w = sum(p.exclude_from_battery_w for p in self._managed_policies())
         excluded_devices = self._config_entry.data.get("excluded_devices", [])
         if not excluded_devices:
-            self._controller._excluded_included_adjustment = 0.0
-            return 0.0
+            self._controller._excluded_included_adjustment = managed_w
+            return managed_w
 
         solar_surplus_blocks_discharge = False
         solar_sensor_id = getattr(self._controller, "solar_production_sensor", None)
@@ -488,8 +494,10 @@ class ExternalLoads:
                 base_load = max(0.0, home_w - self._included_device_power_w())
                 surplus_remaining = max(0.0, solar_remaining - base_load)
 
-        total_adjustment = 0.0
-        included_adjustment = 0.0  # Track included_in_consumption portion separately
+        # The managed car's grid portion counts like an in-home excluded device
+        # (capacity protection re-adds it to see the whole import).
+        total_adjustment = managed_w
+        included_adjustment = managed_w  # Track included_in_consumption portion separately
         for device in excluded_devices:
             if not device.get("enabled", True):
                 continue
@@ -571,6 +579,10 @@ class ExternalLoads:
         self._controller._excluded_included_adjustment = included_adjustment
         self._controller._solar_surplus_discharge_blocked = solar_surplus_blocks_discharge
         return total_adjustment
+
+    def _managed_policies(self) -> list:
+        manager = self.ev_manager
+        return list(manager.policies.values()) if manager is not None else []
 
     def _read_sensor_w(self, entity_id: str) -> float:
         """Read a power sensor and return its value in watts. Returns 0.0 if unavailable."""
@@ -756,9 +768,10 @@ class ExternalLoads:
 
         These are the loads the battery does NOT serve; subtracting them from
         Home Consumption yields the home base load the battery targets, and thus
-        the true PV surplus available to offset excluded devices.
+        the true PV surplus available to offset excluded devices. A managed car
+        counts too, so excluded devices take the surplus before it (D17).
         """
-        total = 0.0
+        total = sum(p.measured_power_w for p in self._managed_policies())
         for device in self._config_entry.data.get("excluded_devices", []):
             if not device.get("enabled", True):
                 continue
