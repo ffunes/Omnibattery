@@ -59,6 +59,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
+    tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     tabResumen: "Overview", tabBaterias: "Batteries", tabControl: "Control",
     moreInfo: "Show history",
     zoomReset: "All",
@@ -150,6 +151,7 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
+    tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     tabResumen: "Resumen", tabBaterias: "Baterías", tabControl: "Control",
     moreInfo: "Ver histórico",
     zoomReset: "Todo",
@@ -242,6 +244,7 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
+    tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     tabResumen: "Resum", tabBaterias: "Bateries", tabControl: "Control",
     moreInfo: "Veure històric",
     zoomReset: "Tot",
@@ -329,6 +332,7 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
+    tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     tabResumen: "Übersicht", tabBaterias: "Batterien", tabControl: "Steuerung",
     moreInfo: "Verlauf anzeigen",
     zoomReset: "Alles",
@@ -416,6 +420,7 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
+    tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     tabResumen: "Résumé", tabBaterias: "Batteries", tabControl: "Contrôle",
     moreInfo: "Voir l'historique",
     zoomReset: "Tout",
@@ -503,6 +508,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
+    tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     tabResumen: "Overzicht", tabBaterias: "Batterijen", tabControl: "Bediening",
     moreInfo: "Geschiedenis tonen",
     zoomReset: "Alles",
@@ -2437,6 +2443,64 @@ class MarstekVenusPanel extends HTMLElement {
     if (this._view === "resumen") this._patch(this._model());
     else if (this._view === "baterias") this._patchBatteries(this._batteryModel());
     else if (this._view === "control") this._patchControl();
+    else if (this._view === "coche") this._patchCoche();
+  }
+
+  // ===== Coche view (managed EV chargers) ====================================
+  /** Device ids of managed chargers, found by their status sensor. */
+  _chargerDevices() {
+    const reg = (this._hass && this._hass.entities) || {};
+    const domain = this._domain();
+    return [...new Set(Object.values(reg)
+      .filter((e) => e.platform === domain && e.translation_key === "charger_status" && e.device_id)
+      .map((e) => e.device_id))];
+  }
+
+  _patchCoche() {
+    const host = this._cocheEl;
+    if (!host || !this._hass) return;
+    const hass = this._hass;
+    const reg = hass.entities || {};
+    const order = [
+      "charger_status", "charger_control_status", "charger_power", "charger_current",
+      "charger_effective_limit", "charger_session_energy", "charger_mode", "charger_priority",
+      "charger_control_enabled", "charger_battery_until_pct", "charger_target_kwh",
+      "charger_target_soc", "charger_next_departure", "charger_guarantee_departure",
+      "charger_max_price", "charger_battery_supply", "charger_home_reserve_soc",
+    ];
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const fmt = (st) => (hass.formatEntityState ? hass.formatEntityState(st) : `${st.state} ${st.attributes.unit_of_measurement || ""}`);
+    const cards = [];
+    for (const dev of this._chargerDevices()) {
+      const devName = (hass.devices && hass.devices[dev] && hass.devices[dev].name) || this._t("evCharger");
+      const ents = Object.values(reg).filter((e) => e.device_id === dev && hass.states[e.entity_id]);
+      const byTk = new Map(ents.map((e) => [e.translation_key, e.entity_id]));
+      const rows = order.filter((tk) => byTk.has(tk)).map((tk) => {
+        const id = byTk.get(tk);
+        const st = hass.states[id];
+        const name = String(st.attributes.friendly_name || id).replace(devName, "").trim();
+        return `<div class="ev-row" data-eid="${esc(id)}"><span>${esc(name)}</span><b>${esc(fmt(st))}</b></div>`;
+      });
+      const control = hass.states[byTk.get("charger_control_status")];
+      const plan = control && control.attributes.plan;
+      let planHtml = `<div class="ev-plan-empty">${esc(this._t("evPlanEmpty"))}</div>`;
+      if (plan && plan.quarters && plan.quarters.length) {
+        const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        planHtml = plan.quarters.map((q) =>
+          `<div class="ev-row"><span>${hhmm(q.start)}–${hhmm(q.end)}</span><b>${(q.power_w / 1000).toFixed(1)} kW · ${q.price}</b></div>`
+        ).join("") + `<div class="ev-row"><span>${plan.energy_kwh} kWh · ${esc(this._t("evCost"))} ${plan.cost}</span>`
+          + `<b>${plan.uncovered_kwh > 0 ? `${plan.uncovered_kwh} kWh ${esc(this._t("evUncovered"))}` : ""}</b></div>`
+          + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
+      }
+      cards.push(`<div class="card"><div class="card-head"><span class="ic"><ha-icon icon="mdi:ev-station"></ha-icon></span><h2>${esc(devName)}</h2></div>`
+        + rows.join("") + `<h3 class="ev-plan-title">${esc(this._t("evPlan"))}</h3>${planHtml}</div>`);
+    }
+    const html = cards.join("");
+    if (html === this._cocheHtml) return; // unchanged: keep the DOM (and clicks) stable
+    this._cocheHtml = html;
+    host.innerHTML = html;
+    host.querySelectorAll(".ev-row[data-eid]").forEach((el) =>
+      el.addEventListener("click", () => this._moreInfo(el.dataset.eid)));
   }
 
   _renderShell() {
@@ -2479,6 +2543,8 @@ class MarstekVenusPanel extends HTMLElement {
       ["baterias", "mdi:battery-high", this._t("tabBaterias")],
       ["control", "mdi:tune-variant", this._t("tabControl")],
     ];
+    // Managed EV chargers: the tab exists only when a charger does.
+    if (this._chargerDevices().length) TABS.push(["coche", "mdi:car-electric", this._t("tabCoche")]);
     this._tabEls = {};
     for (const [id, icon, label] of TABS) {
       const t = document.createElement("button");
@@ -2511,6 +2577,11 @@ class MarstekVenusPanel extends HTMLElement {
     } else if (view === "control") {
       this._main.appendChild(this._renderControl());
       this._patchControl();
+    } else if (view === "coche") {
+      this._cocheEl = document.createElement("div");
+      this._cocheEl.className = "coche-stack";
+      this._main.appendChild(this._cocheEl);
+      this._patchCoche();
     } else {
       this._main.appendChild(this._placeholder(view));
     }
@@ -7891,6 +7962,12 @@ class MarstekVenusPanel extends HTMLElement {
       .mini-spark { margin-top: 2px; flex: 1 1 auto; min-height: 96px; }
       .mini-axis { display: flex; justify-content: space-between; margin-top: 6px; padding-left: 48px; font-size: 11px; }
 
+      .coche-stack { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+      .ev-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .ev-row[data-eid] { cursor: pointer; }
+      .ev-row b { font-weight: 600; text-align: right; }
+      .ev-plan-title { margin: 14px 0 4px; font-size: 0.95em; }
+      .ev-plan-empty { color: var(--ink-mid); padding: 6px 0; }
       .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 80px 20px; color: var(--ink-mid); --mdc-icon-size: 48px; }
       .placeholder ha-icon { color: var(--ink-dim); }
       .placeholder h3 { font-family: var(--font-display); font-size: 22px; color: var(--ink); }

@@ -105,3 +105,20 @@ def test_decide_reasons_are_all_declared():
     source = inspect.getsource(ev_charging.decide)
     said = set(re.findall(r'"([a-z_]+)"', source))
     assert said <= set(ev_charging.REASONS) | set(ev_charging.MODES), said - set(ev_charging.REASONS)
+
+
+def test_diagnostics_show_the_decision_and_redact_secrets():
+    from custom_components.omnibattery.control import ev_charging as ev
+    from custom_components.omnibattery.diagnostics import TO_REDACT, _ev_chargers_info
+
+    from .charger_sim import SimCharger
+
+    entry = SimpleNamespace(data={"chargers": [{"charger_key": "k"}]})
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None))
+    manager = ev.EVChargingManager(hass, entry, SimpleNamespace(), {"k": SimCharger()})
+    manager._telemetry["k"] = ChargerTelemetry(status=STATUS_CHARGING, power_w=1.0)
+    info = _ev_chargers_info(SimpleNamespace(_ev_charging_mgr=manager))
+    assert info["k"]["reason"] == "starting" and info["k"]["telemetry"]["status"] == "charging"
+    assert info["k"]["capabilities"]["min_current_a"] == 6
+    assert {"auth_secret", "charge_point_id"} <= TO_REDACT
+    assert _ev_chargers_info(SimpleNamespace()) == {}
