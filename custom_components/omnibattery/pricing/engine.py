@@ -4333,6 +4333,12 @@ class PricingManager:
                     for before, after in zip(uncapped, intervals)
                     if before.end <= scalar_end
                 ))
+            # D7-a (docs/plans/ocpp-ev-charging §6.1): quarters the car's
+            # planner booked take import room from the battery's grid charge.
+            # Grid ceiling only: the car is never battery load.
+            ev_mgr = getattr(self._controller, "_ev_charging_mgr", None)
+            if ev_mgr is not None:
+                intervals = ev_mgr.reserve_import(intervals)
             # What the panel draws: the sun without the safety margin, which
             # is a cushion for the decisions and not a prediction, through
             # the same masks. The plan itself keeps the margin.

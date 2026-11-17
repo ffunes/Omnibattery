@@ -39,3 +39,31 @@ def check_duplicate_excluded(hass, entry) -> None:
             )
         else:
             ir.async_delete_issue(hass, "omnibattery", issue_id)
+
+
+def history_load_devices(data: dict, hass=None) -> list[dict]:
+    """Excluded devices plus the managed chargers, for consumption history (EV-7).
+
+    A managed charger reads as an in-home excluded device at 100 %; its
+    excluded twin (same power sensor, D10) is dropped so it counts once.
+    Without a configured sensor (OCPP backend) the charger's own power entity
+    is looked up, when ``hass`` is given.
+    """
+    chargers = []
+    for cfg in data.get("chargers", []) or []:
+        sensor = cfg.get("power_sensor")
+        if not sensor and hass is not None:
+            from homeassistant.helpers import entity_registry as er
+
+            sensor = er.async_get(hass).async_get_entity_id(
+                "sensor", "omnibattery", f"omnibattery_charger_{cfg['charger_key']}_power"
+            )
+        if sensor:
+            chargers.append({"enabled": True, "power_sensor": sensor,
+                             "included_in_consumption": True, "managed_charger": True})
+    managed = {c["power_sensor"] for c in chargers}
+    excluded = [
+        d for d in data.get("excluded_devices", []) or []
+        if not isinstance(d, dict) or d.get("power_sensor") not in managed
+    ]
+    return excluded + chargers

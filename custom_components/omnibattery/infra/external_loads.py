@@ -714,6 +714,9 @@ class ExternalLoads:
                 continue
             value *= self._exclusion_factor(device)
             total = value if total is None else total + value
+        managed = self.ev_manager.claimable_solar_kwh() if self.ev_manager is not None else None
+        if managed is not None:
+            total = managed if total is None else total + managed
         return total
 
     def _demand_is_present(self, device: dict) -> bool:

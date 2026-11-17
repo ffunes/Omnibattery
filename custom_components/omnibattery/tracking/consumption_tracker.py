@@ -1559,7 +1559,9 @@ class ConsumptionTracker:
         # Mirrors the real-time logic in _excluded_devices_consumption_delta_kw():
         #   included_in_consumption=True  → device is in home sensor but battery skips it → subtract
         #   included_in_consumption=False → device not in home sensor but battery covers it → add
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        from ..chargers.setup import history_load_devices
+
+        excluded_devices = history_load_devices(self._config_entry.data, self._hass)
         for device in excluded_devices:
             if not device.get("enabled", True):
                 continue
