@@ -113,3 +113,17 @@ async def test_remove_charger():
     flow, saved = _flow({"chargers": [{**ENTITY_CHARGER, "charger_key": "k"}]})
     await flow.async_step_charger_remove({"confirm": True})
     assert saved[-1]["chargers"] == []
+
+
+async def test_entity_backend_that_cannot_pause_needs_a_switch():
+    flow, _ = _flow()
+    number = SimpleNamespace(attributes={"min": 6})
+    flow.hass.states = SimpleNamespace(get=lambda _e: number)
+    result = await flow.async_step_charger_edit(dict(ENTITY_CHARGER))
+    assert result["errors"] == {"switch_entity": "charger_needs_switch"}
+    result = await flow.async_step_charger_edit({**ENTITY_CHARGER, "switch_entity": "switch.wb"})
+    assert result["step_id"] == "charger_departures"
+    number.attributes["min"] = 0
+    flow, _ = _flow()
+    flow.hass.states = SimpleNamespace(get=lambda _e: number)
+    assert (await flow.async_step_charger_edit(dict(ENTITY_CHARGER)))["step_id"] == "charger_departures"

@@ -360,6 +360,7 @@ class EVChargingManager:
         self._tasks: set[asyncio.Task] = set()
         self._listeners: list = []
         self._telemetry: dict[str, ChargerTelemetry] = {}
+        self._notified: dict[str, tuple] = {}
 
     # -- configuration -------------------------------------------------
     def config(self, key: str) -> dict:
@@ -455,6 +456,36 @@ class EVChargingManager:
             max_price=cfg.get("max_price"),
             margin_w=self._import_margin_w(key),
             exclude=self._sale_windows(),
+        )
+        self._notify_plan(key, cfg)
+
+    def _notify_plan(self, key: str, cfg: dict) -> None:
+        """The car's plan as a notification, only when it changes (plan §6.1).
+        Same switch as the battery plan's notifications."""
+        plan = self.plans.get(key)
+        if plan is None or not getattr(
+            self.controller, "predictive_charging_notifications_enabled", True
+        ):
+            return
+        signature = (tuple((q.start, round(q.power_w)) for q in plan.quarters),
+                     round(plan.uncovered_kwh, 1))
+        if signature == self._notified.get(key):
+            return
+        self._notified[key] = signature
+        from homeassistant.components import persistent_notification
+
+        local = lambda t: dt_util.as_local(t).strftime("%H:%M")  # noqa: E731
+        lines = [f"{local(q.start)}-{local(q.end)}: {q.power_w / 1000:.1f} kW at {q.price:g}"
+                 for q in plan.quarters]
+        lines.append(f"Total {plan.energy_kwh:.1f} kWh, estimated cost {plan.cost:.2f}")
+        if plan.at_risk:
+            lines.append(f"Not reachable: {plan.uncovered_kwh:.1f} kWh short ({plan.reason})")
+        if plan.provisional:
+            lines.append("Provisional: tomorrow's prices are not published yet")
+        persistent_notification.async_create(
+            self.hass, "\n".join(lines),
+            title=f"EV charging plan: {cfg.get('name') or key}",
+            notification_id=f"omnibattery_ev_plan_{key}",
         )
 
     def claimable_solar_kwh(self) -> float | None:

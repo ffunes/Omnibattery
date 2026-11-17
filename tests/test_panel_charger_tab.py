@@ -66,3 +66,20 @@ def test_panel_labels_exist_in_all_six_languages():
     source = PANEL.read_text(encoding="utf-8")
     for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional"):
         assert len(re.findall(rf"\b{key}: \"", source)) == 6, key
+
+
+def test_managed_charger_feeds_the_ev_node_once():
+    from types import SimpleNamespace
+
+    from custom_components.omnibattery import _excluded_devices_panel_config
+
+    ent_reg = SimpleNamespace(async_get_entity_id=lambda domain, platform, uid:
+                              "sensor.wb_charging_power" if uid == "omnibattery_charger_ocpp_power" else None)
+    data = {
+        "excluded_devices": [{"power_sensor": "sensor.wb"}, {"power_sensor": "sensor.heater"}],
+        "chargers": [{"charger_key": "k", "power_sensor": "sensor.wb"},
+                     {"charger_key": "ocpp", "power_sensor": None}],
+    }
+    devices = _excluded_devices_panel_config(data, ent_reg)
+    assert [d["power_sensor"] for d in devices] == ["sensor.heater", "sensor.wb", "sensor.wb_charging_power"]
+    assert [d["is_ev_charger"] for d in devices] == [False, True, True]

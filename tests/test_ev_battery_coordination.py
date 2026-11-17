@@ -128,3 +128,34 @@ def test_d10_managed_charger_wins_over_its_excluded_twin():
     # The car is counted once (by its policy), the heater unchanged.
     assert loads.calculate_adjustment() == 2800
     assert loads.consumption_delta_kw() == pytest.approx(-2.8)
+
+
+async def test_d10_repair_button_removes_the_excluded_twin():
+    from custom_components.omnibattery.repairs import ExcludedTwinRepairFlow, async_create_fix_flow
+
+    entry = SimpleNamespace(entry_id="e", data={"excluded_devices": [
+        {"power_sensor": "sensor.wb"}, {"power_sensor": "sensor.heater"}]})
+    reloads = []
+
+    def update(e, data):
+        e.data = data
+
+    async def reload(entry_id):
+        reloads.append(entry_id)
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_get_entry=lambda _id: entry,
+                                       async_update_entry=update, async_reload=reload),
+        async_create_task=lambda coro: coro,
+    )
+    flow = await async_create_fix_flow(hass, "charger_duplicate_excluded_k",
+                                       {"entry_id": "e", "sensor": "sensor.wb"})
+    assert isinstance(flow, ExcludedTwinRepairFlow)
+    flow.hass = hass
+    pending = []
+    hass.async_create_task = pending.append
+    result = await flow.async_step_confirm({})
+    assert result["type"] == "create_entry"
+    assert entry.data["excluded_devices"] == [{"power_sensor": "sensor.heater"}]
+    await pending[0]
+    assert reloads == ["e"]

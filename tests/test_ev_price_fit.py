@@ -154,3 +154,40 @@ def test_residual_load_reads_the_same_adjusted_figure_as_the_pd():
     assert source.index("sensor_actual -= excluded_adjustment") < source.index(
         "self.previous_sensor = sensor_actual"
     )
+
+
+# --- §6 rows marked "sin cambios": they must see exactly what they saw before --
+
+UNCHANGED_MODULES = [
+    "control.charge_delay",          # Retraso de carga (only via the shared claim)
+    "pricing.curtailment",           # Pre-descarga inteligente
+    "control.discharge_reserve",     # Reserva de descarga por precio
+    "tracking.hourly_balance",       # Saldo horario neto (D14)
+    "control.surplus_price_hold",    # Retención de excedente
+    "infra.manual_control",          # Franjas / modo manual de batería
+]
+
+
+@pytest.mark.parametrize("module", UNCHANGED_MODULES)
+def test_unchanged_features_never_read_the_car(module):
+    import importlib
+
+    source = inspect.getsource(importlib.import_module(f"custom_components.omnibattery.{module}"))
+    assert "_ev_charging_mgr" not in source and "ev_charging" not in source, module
+
+
+def test_an_idle_charger_changes_none_of_their_inputs():
+    """No car plugged: the PD adjustment and the consumption correction every
+    unchanged feature reads are the ones without a charger."""
+    from .test_external_loads import _controller, _device, _state
+
+    states = {"sensor.dev": _state(800)}
+    plain = _controller([_device()], states)
+    with_car = _controller([_device()], states)
+    manager = _manager()
+    manager._telemetry["k"] = ChargerTelemetry(status="idle", power_w=0.0)
+    manager.policies = {"k": ev.ManagedLoadPolicy("k", 0.0, 0.0, False, False, None, "excluded")}
+    with_car.ev_manager = manager
+    assert with_car.calculate_adjustment() == plain.calculate_adjustment()
+    assert with_car.consumption_delta_kw() == plain.consumption_delta_kw()
+    assert with_car.claimable_solar_demand_kwh() == 0.0  # a reading: the car is away
