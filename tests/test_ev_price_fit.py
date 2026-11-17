@@ -204,9 +204,23 @@ def test_rows_are_the_house_before_the_cars_reservation():
 
 
 def test_the_car_uses_the_batteries_live_import_cap():
-    live = SimpleNamespace(_grid_import_cap_w=lambda: 2500.0, max_contracted_power=7000)
+    live = SimpleNamespace(_grid_charge_cap_w=lambda: 2500.0, max_contracted_power=7000)
     assert _manager(controller=live)._import_cap_w() == 2500.0
-    assert _manager(controller=SimpleNamespace(max_contracted_power=7000))._import_cap_w() == 7000.0
+    spent = SimpleNamespace(_grid_charge_cap_w=lambda: 0.0, max_contracted_power=7000)
+    assert _manager(controller=spent)._import_cap_w() == 0.0      # quarter spent, still on
+    above = SimpleNamespace(_grid_charge_cap_w=lambda: 9000.0, max_contracted_power=7000)
+    assert _manager(controller=above)._import_cap_w() == 7000.0   # never above configured
+    assert _manager(controller=SimpleNamespace(max_contracted_power=0))._import_cap_w() is None
+
+
+def test_a_spent_quarter_pauses_the_car():
+    from custom_components.omnibattery.control.ev_charging import ChargerState, CycleInputs, decide
+    from custom_components.omnibattery.chargers.base import ChargerCapabilities
+
+    inp = CycleInputs(now=T0, telemetry=ChargerTelemetry(status=STATUS_CHARGING, power_w=2300.0),
+                      caps=ChargerCapabilities(), mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR,
+                      grid_w=2800.0, battery_w=0.0, site_cap_w=0.0)
+    assert decide(inp, ChargerState(sent_a=10)) == (0.0, "import_limit")
 
 
 async def test_slow_wallboxes_get_fewer_orders():

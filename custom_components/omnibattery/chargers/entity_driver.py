@@ -127,13 +127,17 @@ class EntityChargerDriver(ChargerDriver):
         states = self.hass.states
         power_state = states.get(cfg["power_sensor"])
         power_w = _watts(power_state)
-        age = _age_s(power_state)
-        if age is not None and age > STALE_POWER_S:
-            power_w = None
         current_a = _float(states.get(cfg["current_sensor"])) if cfg.get("current_sensor") else None
         status_entity = cfg.get("status_sensor")
         status_state = states.get(status_entity) if status_entity else None
         raw = None if status_state is None else str(status_state.state)
+        age = _age_s(power_state)
+        # A quiet sensor holds its last value (many publish on change only):
+        # it is unknown only while the wallbox itself says it is charging.
+        if age is not None and age > STALE_POWER_S and raw is not None:
+            text = raw.strip().lower()
+            if text not in _NO_CAR and any(s in text for s in _CHARGING_SUBSTRINGS):
+                power_w = None
         current_state = states.get(cfg["current_entity"])
         energy = cfg.get("session_energy_sensor")
         sampled = getattr(power_state, "last_reported", None) or getattr(
@@ -177,6 +181,13 @@ class EntityChargerDriver(ChargerDriver):
         if self.capabilities().zero_is_pause:
             return await self.set_limit(0)
         return ChargerCommandResult(False, "cannot_pause")
+
+    async def async_close(self, safe_current_a: float | None = None) -> None:
+        """D11 with entities: no backend default exists, so on a clean stop a
+        controlled charger is left charging at the safe current."""
+        if safe_current_a:
+            await self.resume()
+            await self.set_limit(float(safe_current_a))
 
     async def resume(self) -> ChargerCommandResult:
         switch = self._cfg.get("switch_entity")

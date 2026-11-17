@@ -134,6 +134,7 @@ class OcppServer:
         )
         self.stations[cp_id] = station
         state.connected = True
+        station._spawn(station.request_status())
         _LOGGER.info("OCPP charge point connected")
         try:
             await station.start()

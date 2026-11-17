@@ -594,3 +594,65 @@ def test_solar_holds_only_while_the_sun_covers_the_car(caps):
     assert decide(covered, state)[0] == 10
     importing = _inp(caps=caps, telemetry=_tel(car_w, STATUS_CHARGING), grid_w=+60)
     assert decide(importing, ChargerState(sent_a=10))[0] < 10
+
+
+def test_quiet_power_sensor_at_zero_is_known(monkeypatch):
+    """A plugged car idle for 10 min on a publish-on-change sensor: 0 W is
+    known, so the battery may discharge and Solar may start."""
+    from datetime import timedelta as td
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.omnibattery.chargers.entity_driver import EntityChargerDriver
+
+    old = dt_util.utcnow() - td(minutes=10)
+    states = {
+        "sensor.p": SimpleNamespace(state="0", attributes={"unit_of_measurement": "W"},
+                                    last_reported=old, last_updated=old),
+        "sensor.s": SimpleNamespace(state="Waiting for car demand", attributes={}),
+        "number.i": SimpleNamespace(state="6", attributes={"min": 0, "step": 1}),
+    }
+    hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
+    cfg = {"current_entity": "number.i", "power_sensor": "sensor.p", "status_sensor": "sensor.s"}
+    tel = EntityChargerDriver(hass, cfg).telemetry()
+    assert tel.power_w == 0.0 and tel.plugged
+    policy = managed_policy("k", _inp(telemetry=tel), ChargerState(), battery_supply=False, controlled=True)
+    assert not policy.block_battery_discharge
+    state = ChargerState()
+    decide(_inp(telemetry=tel, grid_w=-3000), state)
+    assert decide(_inp(telemetry=tel, grid_w=-3000, now=NOW + ev.SOLAR_START_HOLD), state)[0] >= 6
+    # The same quiet sensor while the wallbox says "Charging" is unknown.
+    states["sensor.s"] = SimpleNamespace(state="Charging", attributes={})
+    assert EntityChargerDriver(hass, cfg).telemetry().power_w is None
+
+
+async def test_offline_charger_gets_no_orders(monkeypatch):
+    class Offline(SimCharger):
+        def telemetry(self):
+            return ChargerTelemetry(status=STATUS_UNAVAILABLE)
+
+    sim = Offline()
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+        monkeypatch.setattr(manager, name, lambda v=value: v)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.states["k"].controlled = True
+    manager.states["k"].sent_a = 10
+    manager.prepare_cycle(NOW)
+    await _settle(manager)
+    assert sim.orders == [] and manager.states["k"].sent_a == 10
+
+
+def test_measured_car_energy_feeds_the_daily_chart():
+    recorded = []
+    manager = _manager(SimCharger())
+    manager.controller._daily_operation_timeline = SimpleNamespace(
+        record_ev_energy=lambda at, kwh: recorded.append(kwh))
+    tel = ChargerTelemetry(status=STATUS_CHARGING, power_w=3600.0)
+    manager._record_energy("k", tel, NOW)                          # first sample: no span
+    manager._record_energy("k", tel, NOW + timedelta(seconds=10))
+    manager._record_energy("k", tel, NOW + timedelta(minutes=30))  # gap capped at 60 s
+    assert recorded == [pytest.approx(0.01), pytest.approx(0.06)]
+    manager._record_energy("k", ChargerTelemetry(status=STATUS_CHARGING, power_w=None),
+                           NOW + timedelta(minutes=31))
+    assert len(recorded) == 2                                      # unknown power: nothing

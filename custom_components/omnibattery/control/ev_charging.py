@@ -92,7 +92,7 @@ class CycleInputs:
     grid_w: float | None = None       # import +, None = stale/missing
     battery_w: float | None = None    # Σ battery discharge + (DC PV removed), None = unreadable
     battery_absorb_w: float = 0.0     # what the batteries could take now
-    site_cap_w: float = 0.0           # 0 = no import limit
+    site_cap_w: float | None = None   # None = no import limit; 0 = quarter spent
     phase_headroom_a: float | None = None
     planned_w: float = 0.0            # grid power the planner booked for now
     max_surplus: bool = False         # negative import price: take all you can
@@ -164,7 +164,7 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     if inp.limit_a is not None and inp.limit_a < ceiling:
         ceiling, reason = inp.limit_a, "limit"
     # Site import limit: the car is the first actuator to give way.
-    if inp.site_cap_w > 0:
+    if inp.site_cap_w is not None:
         if inp.grid_w is None:
             # Meter past its stale tolerance: never raise, and drop to the
             # safe current (§9).
@@ -372,6 +372,8 @@ class EVChargingManager:
         self._listeners: list = []
         self._telemetry: dict[str, ChargerTelemetry] = {}
         self._notified: dict[str, tuple] = {}
+        self._booked: dict[str, tuple] = {}
+        self._energy_at: dict[str, datetime] = {}
 
     # -- configuration -------------------------------------------------
     def config(self, key: str) -> dict:
@@ -447,6 +449,7 @@ class EVChargingManager:
             mode == MODE_CHEAP or cfg.get("guarantee_departure")
         ):
             self.plans.pop(key, None)
+            self._plan_changed(key)
             return
         pricing = getattr(self.controller, "_pricing_mgr", None)
         try:
@@ -468,7 +471,23 @@ class EVChargingManager:
             margin_w=self._import_margin_w(key),
             exclude=self._sale_windows(),
         )
+        self._plan_changed(key)
         self._notify_plan(key, cfg)
+
+    def _plan_changed(self, key: str) -> None:
+        """D7-a: the battery plan reads the car's booking; re-plan it when the
+        booking moves, or both would count on the same import room."""
+        plan = self.plans.get(key)
+        booking = () if plan is None else tuple((q.start, round(q.power_w)) for q in plan.quarters)
+        if booking == self._booked.get(key, ()):
+            return
+        self._booked[key] = booking
+        timeline = getattr(self.controller, "_daily_operation_timeline", None)
+        if timeline is not None:
+            timeline.ev_plan_changed()
+        invalidate = getattr(self.controller, "invalidate_predictive_plan", None)
+        if callable(invalidate):
+            invalidate("EV charging plan changed")
 
     def _notify_plan(self, key: str, cfg: dict) -> None:
         """The car's plan as a notification, only when it changes (plan §6.1).
@@ -704,6 +723,7 @@ class EVChargingManager:
             tel = driver.telemetry()
             previous = self._telemetry.get(key)
             self._telemetry[key] = tel
+            self._record_energy(key, tel, now)
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
             plugged_now = tel.plugged and (previous is None or not previous.plugged)
@@ -759,24 +779,40 @@ class EVChargingManager:
             if controlled != state.controlled:
                 self._hand_over(key, driver, controlled, first=state.controlled is None)
                 state.controlled = controlled
-            elif controlled:
+            elif controlled and tel.online:
+                # Offline: no orders and no state change (an unavailable
+                # entity "accepts" a call that does nothing).
                 self._check_drift(key, tel, caps, now)
                 self._maybe_send(key, driver, caps, target, now)
             state.slot_id, state.mode, state.priority = slot_id, mode, priority
         self.policies = policies
         self._notify()
 
-    def _import_cap_w(self) -> float:
-        """The same real-time import ceiling as the batteries (#506: the
-        15-minute window when it is on), else the configured value."""
+    def _import_cap_w(self) -> float | None:
+        """The import ceiling the batteries' grid charge obeys (#506): on when
+        configured > 0; the live value may be 0 (the 15-minute quarter is
+        spent) and never exceeds the configured one. None = no cap."""
         ctrl = self.controller
-        live = getattr(ctrl, "_grid_import_cap_w", None)
+        configured = float(getattr(ctrl, "max_contracted_power", 0) or 0)
+        if configured <= 0:
+            return None
+        live = getattr(ctrl, "_grid_charge_cap_w", None)
         if callable(live):
             try:
-                return float(live() or 0)
+                return max(0.0, min(configured, float(live())))
             except Exception:  # noqa: BLE001 - fall back to the configured cap
                 pass
-        return float(getattr(ctrl, "max_contracted_power", 0) or 0)
+        return configured
+
+    def _record_energy(self, key: str, tel: ChargerTelemetry, now: datetime) -> None:
+        """Feed the daily-operation chart's car series (plan §8)."""
+        last = self._energy_at.get(key)
+        self._energy_at[key] = now
+        timeline = getattr(self.controller, "_daily_operation_timeline", None)
+        if timeline is None or last is None or not tel.power_known:
+            return
+        seconds = min(60.0, max(0.0, (now - last).total_seconds()))  # no gap extrapolation
+        timeline.record_ev_energy(now, tel.drawing_w * seconds / 3_600_000)
 
     def _effective_priority(self, cfg: dict, soc: float | None, state: ChargerState) -> str:
         weekly = getattr(self.controller, "_weekly_charge_mgr", None)
@@ -951,5 +987,11 @@ class EVChargingManager:
     async def async_shutdown(self) -> None:
         for task in list(self._tasks):
             task.cancel()
-        for driver in self.drivers.values():
-            await driver.async_close()
+        for key, driver in self.drivers.items():
+            state = self.states.get(key)
+            # D11: a controlled charger is left at its safe current.
+            safe = self.config(key).get("safe_current_a") if state and state.controlled else None
+            try:
+                await asyncio.wait_for(driver.async_close(safe), COMMAND_TIMEOUT_S)
+            except Exception as err:  # noqa: BLE001 - shutdown goes on
+                _LOGGER.warning("Charger %s close failed: %s", key, err)
