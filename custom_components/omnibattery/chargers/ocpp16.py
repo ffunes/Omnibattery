@@ -57,6 +57,7 @@ STACK_LEVEL = 7
 PROFILE_VALIDITY = timedelta(minutes=15)
 HEARTBEAT_S = 60
 METER_INTERVAL_S = 10
+STALE_METER_S = 6 * METER_INTERVAL_S
 MEASURANDS = "Power.Active.Import,Current.Import,Energy.Active.Import.Register"
 
 _STATUS_MAP = {
@@ -219,10 +220,17 @@ class Ocpp16Station(ChargePoint):
         return call_result.StopTransaction()
 
     @on(Action.meter_values)
-    def on_meter_values(self, connector_id, meter_value, **_):
+    def on_meter_values(self, connector_id, meter_value, transaction_id=None, **_):
         connector = self.state.connector(connector_id)
+        adopted = transaction_id is not None and connector.transaction_id is None
+        if adopted:
+            # A session started before HA (re)started: adopt it, so our limit
+            # reaches it instead of waiting for a StartTransaction that will
+            # never come. Session energy counts from here.
+            connector.transaction_id = transaction_id
+            connector.meter_start_wh = None
         for sample in meter_value:
-            currents = []
+            currents, phase_powers, total_power = [], [], False
             for value in sample.get("sampled_value", []):
                 measurand = value.get("measurand", "Energy.Active.Import.Register")
                 try:
@@ -233,14 +241,26 @@ class Ocpp16Station(ChargePoint):
                     continue
                 unit = value.get("unit")
                 if measurand == "Power.Active.Import" and not value.get("phase"):
-                    connector.power_w = _to_w(number, unit)
+                    connector.power_w, total_power = _to_w(number, unit), True
+                elif measurand == "Power.Active.Import" and (
+                    value.get("phase") in ("L1", "L2", "L3", "L1-N", "L2-N", "L3-N")
+                ):  # per-phase line-to-neutral power; never L1-L2
+                    phase_powers.append(_to_w(number, unit))
                 elif measurand == "Current.Import":
                     currents.append(number)
                 elif measurand == "Energy.Active.Import.Register" and not value.get("phase"):
                     connector.energy_wh = _to_wh(number, unit)
             if currents:
                 connector.current_a = max(currents)
+            if phase_powers and not total_power:
+                connector.power_w = sum(phase_powers)
         connector.sampled_at = dt_util.utcnow()
+        if connector.meter_start_wh is None and connector.energy_wh is not None:
+            connector.meter_start_wh = connector.energy_wh
+        if adopted:
+            pending = self.pending_limits.pop(connector_id, None)
+            if pending is not None:
+                self._spawn(self.apply_limit(connector_id, pending))
         return call_result.MeterValues()
 
     async def apply_limit(self, connector_id: int, amps: float) -> ChargerCommandResult:
@@ -312,12 +332,17 @@ class Ocpp16ChargerDriver(ChargerDriver):
         status = connector.status
         if status == STATUS_CHARGING and (connector.power_w or 0) <= CHARGING_POWER_W:
             status = STATUS_PLUGGED
+        power_w = connector.power_w
+        if connector.sampled_at is not None and (
+            dt_util.utcnow() - connector.sampled_at
+        ).total_seconds() > STALE_METER_S:
+            power_w = None  # meter values stopped: unknown, not 0 W
         session = None
         if connector.energy_wh is not None and connector.meter_start_wh is not None:
             session = max(0.0, (connector.energy_wh - connector.meter_start_wh) / 1000.0)
         return ChargerTelemetry(
             status=status,
-            power_w=connector.power_w,
+            power_w=power_w,
             current_a=connector.current_a,
             session_energy_kwh=session,
             limit_a=self.last_limit_a,

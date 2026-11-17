@@ -29,7 +29,22 @@ from .base import (
 
 _LOGGER = logging.getLogger(__name__)
 
-_FAULT_SUBSTRINGS = ("fault", "error", "fehler", "fallo", "storing")
+# Vocabularies taken from the integrations' source (2026-11): HA Wallbox
+# ChargerStatus, Easee easee_status keys, Zaptec charger_operation_mode, the
+# OCPP 1.6 ChargePointStatus that lbbrhzn/ocpp publishes, plus binary sensors.
+# "No car" needs a positive match: an unknown text is read as a car that may be
+# there (pausing a wallbox must not make it look empty and never resume).
+_NO_CAR = frozenset({
+    "disconnected", "available", "idle", "unplugged", "not connected",
+    "not_connected", "no car", "no_car", "no vehicle", "no_vehicle", "off",
+    "false", "not_home", "away", "absent",
+})
+_FAULT_SUBSTRINGS = ("fault", "error", "erratic", "fehler", "fallo", "storing")
+_PLUGGED_SUBSTRINGS = (
+    "wait", "await", "ready", "pause", "complet", "finish", "connected_",
+    "car connected", "suspended", "preparing", "scheduled", "authent", "authoriz",
+)
+STALE_POWER_S = 300  # a power sensor silent this long is not telemetry
 _ABSENT = ("unknown", "unavailable", None)
 
 
@@ -51,25 +66,39 @@ def _watts(state: Any) -> float | None:
     return value * 1000.0 if unit.lower() == "kw" else value
 
 
-def normalize_status(raw: str | None, power_w: float | None) -> str:
-    """Map a free-text wallbox status (any language) to a normalized state."""
+def _kwh(state: Any) -> float | None:
+    value = _float(state)
+    if value is None:
+        return None
+    unit = str(state.attributes.get("unit_of_measurement", "kWh"))
+    return value / 1000.0 if unit.lower() == "wh" else value
+
+
+def _age_s(state: Any) -> float | None:
+    moment = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
+    return None if moment is None else (dt_util.utcnow() - moment).total_seconds()
+
+
+def normalize_status(raw: str | None, power_w: float | None) -> tuple[str, bool]:
+    """(normalized status, presence confirmed) for a free-text wallbox status."""
     if power_w is not None and power_w > CHARGING_POWER_W:
-        return STATUS_CHARGING
+        return STATUS_CHARGING, True
     if raw is None:
         # No status entity: presence unknowable, assume a car may be there.
-        return STATUS_PLUGGED if power_w is not None else STATUS_UNAVAILABLE
+        return (STATUS_PLUGGED if power_w is not None else STATUS_UNAVAILABLE), False
     value = raw.strip().lower()
     if value in ("unknown", "unavailable"):
-        return STATUS_PLUGGED if power_w is not None else STATUS_UNAVAILABLE
+        return (STATUS_PLUGGED if power_w is not None else STATUS_UNAVAILABLE), False
+    if value in _NO_CAR:
+        return STATUS_IDLE, True
     if any(s in value for s in _FAULT_SUBSTRINGS):
-        return STATUS_FAULT
-    if value in _PRESENT_STATES or any(s in value for s in _CHARGING_SUBSTRINGS):
-        # "charging" with no power = plugged, waiting (suspended by EV/EVSE).
-        return STATUS_PLUGGED
-    # OCPP 1.6 states as lbbrhzn publishes them.
-    if value in ("preparing", "suspendedev", "suspendedevse", "finishing"):
-        return STATUS_PLUGGED
-    return STATUS_IDLE
+        return STATUS_FAULT, True
+    confirmed = (
+        value in _PRESENT_STATES
+        or any(s in value for s in _CHARGING_SUBSTRINGS)
+        or any(s in value for s in _PLUGGED_SUBSTRINGS)
+    )
+    return STATUS_PLUGGED, confirmed
 
 
 class EntityChargerDriver(ChargerDriver):
@@ -98,6 +127,10 @@ class EntityChargerDriver(ChargerDriver):
         states = self.hass.states
         power_state = states.get(cfg["power_sensor"])
         power_w = _watts(power_state)
+        age = _age_s(power_state)
+        if age is not None and age > STALE_POWER_S:
+            power_w = None
+        current_a = _float(states.get(cfg["current_sensor"])) if cfg.get("current_sensor") else None
         status_entity = cfg.get("status_sensor")
         status_state = states.get(status_entity) if status_entity else None
         raw = None if status_state is None else str(status_state.state)
@@ -106,11 +139,18 @@ class EntityChargerDriver(ChargerDriver):
         sampled = getattr(power_state, "last_reported", None) or getattr(
             power_state, "last_updated", None
         )
+        status, confirmed = normalize_status(raw, power_w)
+        if power_w is None and current_a is not None and status != STATUS_UNAVAILABLE:
+            # Missing power: current x voltage, only from a live current sensor.
+            power_w = self.capabilities().amps_to_w(current_a)
+            if power_w > CHARGING_POWER_W:
+                status = STATUS_CHARGING
         return ChargerTelemetry(
-            status=normalize_status(raw, power_w),
+            status=status,
             power_w=power_w,
-            current_a=_float(states.get(cfg["current_sensor"])) if cfg.get("current_sensor") else None,
-            session_energy_kwh=_float(states.get(energy)) if energy else None,
+            current_a=current_a,
+            session_energy_kwh=_kwh(states.get(energy)) if energy else None,
+            presence_confirmed=confirmed,
             limit_a=_float(current_state),
             sampled_at=sampled or dt_util.utcnow(),
         )

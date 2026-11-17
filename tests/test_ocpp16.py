@@ -267,6 +267,10 @@ async def test_manager_drives_an_ocpp_charger_end_to_end(server):
                                           status=ChargePointStatus.preparing))
     await cp.call(call.StartTransaction(connector_id=1, id_tag="t", meter_start=0,
                                         timestamp="2026-11-17T10:00:00Z"))
+    # Without a meter reading the car's power is unknown and nothing is raised.
+    await cp.call(call.MeterValues(connector_id=1, meter_value=[{
+        "timestamp": "2026-11-17T10:00:05Z",
+        "sampled_value": [{"value": "0", "measurand": "Power.Active.Import", "unit": "W"}]}]))
     loop = asyncio.get_running_loop()
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None),
                            async_create_task=lambda coro, *_: loop.create_task(coro))
@@ -284,4 +288,43 @@ async def test_manager_drives_an_ocpp_charger_end_to_end(server):
     await _until(lambda: any(p[1]["charging_profile_purpose"] == "TxProfile" for p in cp.profiles))
     await _until(lambda: manager.states["k"].sent_a == 8)
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 8
+    await _close(session, ws, task)
+
+
+async def test_session_started_before_a_restart_is_adopted_from_meter_values(server):
+    driver = server.driver(CFG)
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                          status=ChargePointStatus.charging))
+    assert (await driver.set_limit(9)).detail == "pending_transaction"
+    await cp.call(call.MeterValues(connector_id=1, transaction_id=4242, meter_value=[{
+        "timestamp": "2026-11-17T10:00:10Z",
+        "sampled_value": [
+            {"value": "1200", "measurand": "Power.Active.Import", "phase": "L1-N", "unit": "W"},
+            {"value": "1100", "measurand": "Power.Active.Import", "phase": "L2-N", "unit": "W"},
+            {"value": "400", "measurand": "Voltage", "phase": "L1-L2", "unit": "V"},
+            {"value": "9000", "measurand": "Energy.Active.Import.Register", "unit": "Wh"},
+        ]}]))
+    await _until(lambda: cp.profiles and cp.profiles[-1][1].get("transaction_id") == 4242)
+    assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 9
+    tel = driver.telemetry()
+    assert tel.power_w == 2300 and tel.session_energy_kwh == 0  # counted from adoption
+    await _close(session, ws, task)
+
+
+async def test_silent_meter_reads_unknown_power(server, monkeypatch):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    driver = server.driver(CFG)
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    await cp.call(call.MeterValues(connector_id=1, meter_value=[{
+        "timestamp": "2026-11-17T10:00:10Z",
+        "sampled_value": [{"value": "2300", "measurand": "Power.Active.Import", "unit": "W"}]}]))
+    assert driver.telemetry().power_w == 2300
+    server.state("WB1").connector(1).sampled_at -= timedelta(seconds=ocpp16.STALE_METER_S + 1)
+    assert driver.telemetry().power_w is None
     await _close(session, ws, task)

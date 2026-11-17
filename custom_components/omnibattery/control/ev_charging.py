@@ -59,6 +59,9 @@ SOLAR_START_HOLD = timedelta(seconds=60)
 SOLAR_STOP_HOLD = timedelta(seconds=120)
 # Export bias so latency and meter error do not import for the car.
 SOLAR_MARGIN_W = 100.0
+# Battery telemetry lags its AC output by ~3-6 s (measured on v3 and Zendure):
+# a raise has settled only after the car's latency plus that lag.
+BATTERY_TELEMETRY_LAG_S = 6.0
 SOC_HYSTERESIS_PCT = 2.0  # same floor as battery charge hysteresis (#561)
 COMMAND_TIMEOUT_S = 10.0
 MAX_BACKOFF = timedelta(minutes=5)
@@ -155,6 +158,9 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     measured_a = caps.w_to_amps(tel.drawing_w)
     ceiling = caps.max_current_a
     reason = ""
+    if not tel.power_known:
+        # §9 missing power: never raise on a car we cannot see.
+        ceiling, reason = (state.sent_a or 0.0), "telemetry_incomplete"
     if inp.limit_a is not None and inp.limit_a < ceiling:
         ceiling, reason = inp.limit_a, "limit"
     # Site import limit: the car is the first actuator to give way.
@@ -215,15 +221,18 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
         and state.sent_a
         and want < state.sent_a
+        and surplus_w is not None
         and (
-            state.sent_a - caps.current_step_a <= want
+            surplus_w + SOLAR_MARGIN_W >= caps.amps_to_w(state.sent_a)
             or (state.settle_until is not None and now < state.settle_until)
         )
     ):
-        # Solar-only reductions: a one-step dead band, and none while the last
-        # raise settles. Meter noise and the battery's telemetry lag otherwise
-        # saw-tooth the car by 1-2 A. Limits above (import, phase, slot) and
-        # the stop hold still cut at once.
+        # Solar-only reductions, hysteresis in watts: keep the current while
+        # the sun (without the margin) still covers what the car draws, and
+        # while the last raise settles. Raising needs the next step plus the
+        # margin. Meter noise and the battery's telemetry lag otherwise
+        # saw-tooth the car; a band in amps let a 3-phase car import ~600 W.
+        # Limits above (import, phase, slot) and the stop hold cut at once.
         want = state.sent_a
     want = _floor_step(min(want, caps.max_current_a), caps.current_step_a)
     if want < caps.min_current_a:
@@ -262,8 +271,10 @@ def managed_policy(
         if inp.priority == PRIORITY_BATTERY:
             surplus_w -= inp.battery_absorb_w
     exclude = car_w if surplus_w is None else max(0.0, car_w - max(0.0, surplus_w))
-    # Without battery telemetry house and car cannot be separated.
-    block_discharge = surplus_w is None and car_w > 0
+    # Without battery telemetry, or with a plugged car of unknown power, house
+    # and car cannot be separated: the battery must not discharge (EV-2).
+    unknown_car = inp.telemetry.plugged and not inp.telemetry.power_known
+    block_discharge = (surplus_w is None and car_w > 0) or unknown_car
     settling = state.settle_until is not None and inp.now < state.settle_until
     block_charge = (
         controlled
@@ -501,6 +512,7 @@ class EVChargingManager:
             total = total or 0.0
             if (
                 tel.plugged
+                and tel.presence_confirmed
                 and state.priority == PRIORITY_CAR
                 and state.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
             ):
@@ -508,8 +520,9 @@ class EVChargingManager:
         return total
 
     def reserve_import(self, intervals: list) -> list:
-        """Add the car's booked grid energy to each interval's grid load (D7-a)."""
-        from ..pricing.chronological import EnergyInterval
+        """Mark the car's booked grid energy on each interval (D7-a): it
+        narrows the battery's import ceiling there and is never house load."""
+        from dataclasses import replace as _replace
 
         quarters = [q for plan in self.plans.values() for q in plan.quarters]
         if not quarters:
@@ -522,10 +535,7 @@ class EVChargingManager:
                 for q in quarters
             )
             if kwh > 0:
-                item = EnergyInterval(
-                    item.start, item.end, item.consumption_kwh, item.solar_kwh,
-                    item.grid_load_kwh + kwh,
-                )
+                item = _replace(item, reserved_import_kwh=item.reserved_import_kwh + kwh)
             out.append(item)
         return out
 
@@ -541,24 +551,18 @@ class EVChargingManager:
 
     def _import_margin_w(self, key: str) -> dict[datetime, float] | None:
         """Per-quarter import room for the car: the cap minus the house's net
-        import the battery plan projects (its rows). This car's own booking is
-        added back, since the rows already carry it (D7-a)."""
+        import the battery plan projects. Its rows carry ``house_forecast``,
+        the house before the car's reservation, so nothing is added back."""
         ctrl = self.controller
         cap = float(getattr(ctrl, "max_contracted_power", 0) or 0)
         rows = getattr(ctrl, "_dp_eval_rows", None)
         if cap <= 0 or not rows:
             return None
-        own = self.plans.get(key)
         margin = {}
         for start, end, solar_kwh, load_kwh, *_ in rows:
             hours = (end - start).total_seconds() / 3600
-            if hours <= 0:
-                continue
-            house_w = max(0.0, (load_kwh - solar_kwh) / hours * 1000)
-            booked = 0.0
-            if own is not None:
-                booked = next((q.power_w for q in own.quarters if q.start <= start < q.end), 0.0)
-            margin[start] = max(0.0, cap - house_w + booked)
+            if hours > 0:
+                margin[start] = max(0.0, cap - max(0.0, (load_kwh - solar_kwh) / hours * 1000))
         return margin
 
     def plan_attributes(self, key: str) -> dict | None:
@@ -567,7 +571,10 @@ class EVChargingManager:
 
     def _notify(self) -> None:
         for callback in list(self._listeners):
-            callback()
+            try:
+                callback()
+            except Exception:  # noqa: BLE001 - one entity must not stop the cycle
+                _LOGGER.exception("Charger entity update failed")
 
     # -- inputs ----------------------------------------------------------
     def _battery_w(self) -> float | None:
@@ -687,7 +694,7 @@ class EVChargingManager:
         soc = self._system_soc()
         hps_mgr = getattr(self.controller, "_high_price_discharge_mgr", None)
         hps = hps_mgr is not None and hps_mgr.get_status().get("state") == "active"
-        cap = float(getattr(self.controller, "max_contracted_power", 0) or 0)
+        cap = self._import_cap_w()
         policies: dict[str, ManagedLoadPolicy] = {}
         for key, driver in self.drivers.items():
             cfg = self.config(key)
@@ -758,6 +765,18 @@ class EVChargingManager:
             state.slot_id, state.mode, state.priority = slot_id, mode, priority
         self.policies = policies
         self._notify()
+
+    def _import_cap_w(self) -> float:
+        """The same real-time import ceiling as the batteries (#506: the
+        15-minute window when it is on), else the configured value."""
+        ctrl = self.controller
+        live = getattr(ctrl, "_grid_import_cap_w", None)
+        if callable(live):
+            try:
+                return float(live() or 0)
+            except Exception:  # noqa: BLE001 - fall back to the configured cap
+                pass
+        return float(getattr(ctrl, "max_contracted_power", 0) or 0)
 
     def _effective_priority(self, cfg: dict, soc: float | None, state: ChargerState) -> str:
         weekly = getattr(self.controller, "_weekly_charge_mgr", None)
@@ -839,7 +858,9 @@ class EVChargingManager:
                 return
         reduction = state.sent_a is not None and target < state.sent_a
         if not reduction:
-            if state.sent_at is not None and now - state.sent_at < MIN_COMMAND_INTERVAL:
+            # Slow (cloud) wallboxes get fewer orders: half their latency.
+            interval = max(MIN_COMMAND_INTERVAL, timedelta(seconds=caps.latency_s / 2))
+            if state.sent_at is not None and now - state.sent_at < interval:
                 return
             if state.retry_at is not None and now < state.retry_at:
                 return
@@ -872,7 +893,9 @@ class EVChargingManager:
             state.sent_a, state.sent_at = target, now
             state.failures, state.retry_at = 0, None
             if raised:
-                state.settle_until = now + timedelta(seconds=caps.latency_s)
+                state.settle_until = now + timedelta(
+                    seconds=caps.latency_s + BATTERY_TELEMETRY_LAG_S
+                )
             self._clear_repair(key)
         else:
             if result is not None:
