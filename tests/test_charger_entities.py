@@ -122,3 +122,22 @@ def test_diagnostics_show_the_decision_and_redact_secrets():
     assert info["k"]["capabilities"]["min_current_a"] == 6
     assert {"auth_secret", "charge_point_id"} <= TO_REDACT
     assert _ev_chargers_info(SimpleNamespace()) == {}
+
+
+async def test_entity_backend_is_left_at_the_safe_current_on_a_clean_stop():
+    from custom_components.omnibattery.chargers.entity_driver import EntityChargerDriver
+
+    calls = []
+
+    async def call(domain, service, data, blocking=True):
+        calls.append((domain, service, data.get("value")))
+
+    hass = SimpleNamespace(services=SimpleNamespace(async_call=call),
+                           states=SimpleNamespace(get=lambda _e: None))
+    driver = EntityChargerDriver(hass, {"current_entity": "number.i", "power_sensor": "sensor.p",
+                                        "switch_entity": "switch.s"})
+    await driver.async_close(8)
+    assert calls == [("switch", "turn_on", None), ("number", "set_value", 8.0)]
+    calls.clear()
+    await driver.async_close(None)               # monitor mode: untouched
+    assert calls == []

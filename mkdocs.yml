@@ -87,6 +87,7 @@ plugins:
             Time slots: Franjas horarias
             Large loads and EV chargers: Cargas grandes y cargadores VE
             Excluded devices: Dispositivos excluidos
+            Managed EV charger: Cargador VE gestionado
             Load exclusion: Exclusión de cargas
             Predictive charging: Carga predictiva
             Which mode should I choose?: ¿Qué modo elijo?
@@ -181,6 +182,7 @@ nav:
       - Time slots: configuration/time-slots.md
       - Large loads and EV chargers:
           - Excluded devices: configuration/excluded-devices.md
+          - Managed EV charger: configuration/ev-chargers.md
           - Load exclusion: features/load-exclusion.md
       - Predictive charging:
           - Which mode should I choose?: configuration/predictive-charging/index.md

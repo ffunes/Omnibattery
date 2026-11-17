@@ -198,3 +198,16 @@ def test_plan_notification_only_when_the_plan_changes(monkeypatch):
     manager.entry.data["chargers"][0]["target_kwh"] = 1
     manager.replan("k", T0)
     assert len(sent) == 2
+
+
+def test_a_moved_booking_replans_the_batteries():
+    calls = []
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure})
+    manager.controller.invalidate_predictive_plan = calls.append
+    manager.replan("k", T0)
+    manager.replan("k", T0)                      # same booking: no re-plan
+    assert calls == ["EV charging plan changed"]
+    manager.entry.data["chargers"][0]["mode"] = "solar"
+    manager.replan("k", T0)                      # booking gone
+    assert len(calls) == 2

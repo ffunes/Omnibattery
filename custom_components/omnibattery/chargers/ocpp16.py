@@ -139,6 +139,14 @@ class Ocpp16Station(ChargePoint):
     def after_boot(self, **_):
         self._spawn(self.configure())
 
+    async def request_status(self) -> None:
+        """Ask every connector's state (a reconnect after an HA restart sends
+        no BootNotification, and a steady session no StatusNotification)."""
+        try:
+            await self.call(call.TriggerMessage(requested_message=MessageTrigger.status_notification))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("%s: status trigger not accepted: %s", self.id, err)
+
     async def configure(self) -> None:
         """Meter cadence, and the safe default once per boot (D11) only while
         Omnibattery controls the charger; otherwise our default is removed."""
@@ -257,6 +265,14 @@ class Ocpp16Station(ChargePoint):
         connector.sampled_at = dt_util.utcnow()
         if connector.meter_start_wh is None and connector.energy_wh is not None:
             connector.meter_start_wh = connector.energy_wh
+        if connector.transaction_id is not None and connector.status in (
+            STATUS_UNAVAILABLE, STATUS_IDLE
+        ):
+            # Reconnected without a StatusNotification: a running session
+            # means a car is there.
+            connector.status = (
+                STATUS_CHARGING if (connector.power_w or 0) > CHARGING_POWER_W else STATUS_PLUGGED
+            )
         if adopted:
             pending = self.pending_limits.pop(connector_id, None)
             if pending is not None:
@@ -333,10 +349,14 @@ class Ocpp16ChargerDriver(ChargerDriver):
         if status == STATUS_CHARGING and (connector.power_w or 0) <= CHARGING_POWER_W:
             status = STATUS_PLUGGED
         power_w = connector.power_w
-        if connector.sampled_at is not None and (
+        stale = connector.sampled_at is None or (
             dt_util.utcnow() - connector.sampled_at
-        ).total_seconds() > STALE_METER_S:
-            power_w = None  # meter values stopped: unknown, not 0 W
+        ).total_seconds() > STALE_METER_S
+        if connector.transaction_id is None:
+            # No session, no consumption: chargers send no MeterValues then.
+            power_w = (power_w or 0.0) if not stale else 0.0
+        elif stale:
+            power_w = None  # a session without fresh samples: unknown, not 0 W
         session = None
         if connector.energy_wh is not None and connector.meter_start_wh is not None:
             session = max(0.0, (connector.energy_wh - connector.meter_start_wh) / 1000.0)
@@ -382,7 +402,7 @@ class Ocpp16ChargerDriver(ChargerDriver):
 
     release_on_start = release
 
-    async def async_close(self) -> None:
+    async def async_close(self, safe_current_a: float | None = None) -> None:
         station = self.station
         if station is not None:
             try:

@@ -64,7 +64,8 @@ def test_coche_tab_renders_charger_rows_and_plan(tmp_path):
 
 def test_panel_labels_exist_in_all_six_languages():
     source = PANEL.read_text(encoding="utf-8")
-    for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional"):
+    for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional",
+                "dailyOperationEv"):
         assert len(re.findall(rf"\b{key}: \"", source)) == 6, key
 
 
@@ -83,3 +84,11 @@ def test_managed_charger_feeds_the_ev_node_once():
     devices = _excluded_devices_panel_config(data, ent_reg)
     assert [d["power_sensor"] for d in devices] == ["sensor.heater", "sensor.wb", "sensor.wb_charging_power"]
     assert [d["is_ev_charger"] for d in devices] == [False, True, True]
+
+
+def test_daily_chart_draws_the_car_series():
+    source = PANEL.read_text(encoding="utf-8")
+    for needle in ('pickOperation(["actual_ev_kwh"])', 'pickOperation(["planned_ev_kwh"])',
+                   "[ref.paths.evActual, actualEv, false]", "[ref.paths.evForecast, plannedEv, true]",
+                   "ref.evLegend.hidden"):
+        assert needle in source, needle

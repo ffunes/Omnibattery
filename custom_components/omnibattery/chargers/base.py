@@ -110,5 +110,6 @@ class ChargerDriver(ABC):
     async def release_on_start(self) -> None:
         """Starting in monitor mode: nothing of ours to remove by default."""
 
-    async def async_close(self) -> None:
-        """Release backend resources (OCPP sessions, listeners)."""
+    async def async_close(self, safe_current_a: float | None = None) -> None:
+        """Release backend resources. ``safe_current_a`` is set when
+        Omnibattery controlled the charger: leave it there (D11)."""

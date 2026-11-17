@@ -295,8 +295,7 @@ async def test_session_started_before_a_restart_is_adopted_from_meter_values(ser
     driver = server.driver(CFG)
     session, ws, cp, task = await _connect(server)
     await _until(lambda: "WB1" in server.stations)
-    await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
-                                          status=ChargePointStatus.charging))
+    # Reconnected after an HA restart: no BootNotification, no StatusNotification.
     assert (await driver.set_limit(9)).detail == "pending_transaction"
     await cp.call(call.MeterValues(connector_id=1, transaction_id=4242, meter_value=[{
         "timestamp": "2026-11-17T10:00:10Z",
@@ -310,17 +309,21 @@ async def test_session_started_before_a_restart_is_adopted_from_meter_values(ser
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 9
     tel = driver.telemetry()
     assert tel.power_w == 2300 and tel.session_energy_kwh == 0  # counted from adoption
+    assert tel.status == STATUS_CHARGING  # inferred from the running session
     await _close(session, ws, task)
 
 
-async def test_silent_meter_reads_unknown_power(server, monkeypatch):
+async def test_silent_meter_reads_unknown_power_only_in_a_session(server):
     from datetime import timedelta
-
-    from homeassistant.util import dt as dt_util
 
     driver = server.driver(CFG)
     session, ws, cp, task = await _connect(server)
     await _until(lambda: "WB1" in server.stations)
+    # No session: chargers send no MeterValues, and nothing is drawing.
+    assert driver.telemetry().power_w == 0.0
+    await cp.call(call.StartTransaction(connector_id=1, id_tag="t", meter_start=0,
+                                        timestamp="2026-11-17T10:00:00Z"))
+    assert driver.telemetry().power_w is None  # session, no sample yet
     await cp.call(call.MeterValues(connector_id=1, meter_value=[{
         "timestamp": "2026-11-17T10:00:10Z",
         "sampled_value": [{"value": "2300", "measurand": "Power.Active.Import", "unit": "W"}]}]))

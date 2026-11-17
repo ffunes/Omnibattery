@@ -726,6 +726,7 @@ class _TimelineCell:
     actual_charge_to_battery_kwh: float | None = None
     actual_discharge_from_battery_kwh: float | None = None
     actual_soc_pct: float | None = None
+    actual_ev_kwh: float | None = None  # managed EV charger, measured
     planned_solar_to_battery_kwh: float | None = None
     planned_grid_to_battery_kwh: float | None = None
     planned_battery_to_home_kwh: float | None = None
@@ -778,6 +779,7 @@ class _TimelineCell:
             "actual_charge_to_battery_kwh": self.actual_charge_to_battery_kwh,
             "actual_discharge_from_battery_kwh": self.actual_discharge_from_battery_kwh,
             "actual_soc_pct": self.actual_soc_pct,
+            "actual_ev_kwh": self.actual_ev_kwh,
             "planned_solar_to_battery_kwh": self.planned_solar_to_battery_kwh,
             "planned_grid_to_battery_kwh": self.planned_grid_to_battery_kwh,
             "planned_battery_to_home_kwh": self.planned_battery_to_home_kwh,
@@ -1256,6 +1258,39 @@ class DailyOperationTimelineManager:
             if name in entry_data:
                 return _normalize_mode(entry_data[name])
         return "unknown"
+
+    def record_ev_energy(self, at: datetime, kwh: float) -> None:
+        """Energy a managed EV charger drew in this quarter (the car's series)."""
+        if not kwh or kwh <= 0:
+            return
+        when = self._as_local_datetime(at)
+        if when.date() != self._local_date:
+            return
+        cell = self._cells[self._index_for_datetime(when)]
+        cell.actual_ev_kwh = min(1_000_000.0, (cell.actual_ev_kwh or 0.0) + kwh)
+        self._dirty = True
+        self._mark_public_change("activity")
+
+    def ev_plan_changed(self) -> None:
+        """The car's booked quarters moved: republish its planned series."""
+        self._mark_public_change("plan")
+
+    def _planned_ev_kwh(self, grid: list[dict]) -> list[float | None]:
+        manager = getattr(self._controller, "_ev_charging_mgr", None)
+        quarters = [q for plan in getattr(manager, "plans", {}).values() for q in plan.quarters]
+        out: list[float | None] = []
+        for item in grid:
+            start, end = _parse_datetime(item["start"]), _parse_datetime(item["end"])
+            if start is None or end is None or not quarters:
+                out.append(None)
+                continue
+            kwh = sum(
+                q.power_w / 1000.0
+                * max(0.0, (min(q.end, end) - max(q.start, start)).total_seconds()) / 3600
+                for q in quarters
+            )
+            out.append(round(kwh, 4) if kwh > 0 else None)
+        return out
 
     def _index_for_datetime(self, value: datetime) -> int:
         return min(INTERVAL_COUNT - 1, (value.hour * 60 + value.minute) // INTERVAL_MINUTES)
@@ -2716,6 +2751,7 @@ class DailyOperationTimelineManager:
             "actual_charge_to_battery_kwh",
             "actual_discharge_from_battery_kwh",
             "actual_soc_pct",
+            "actual_ev_kwh",
         ):
             parsed = _finite_non_negative(raw.get(name))
             setattr(cell, name, parsed)
@@ -3377,6 +3413,15 @@ class DailyOperationTimelineManager:
                 "actual_slot": [cell.actual_slot for cell in self._cells],
                 "planned_slot": [cell.planned_slot for cell in self._cells],
                 "closed": list(self._closed),
+                **(
+                    {
+                        "actual_ev_kwh": [cell.actual_ev_kwh for cell in self._cells],
+                        "planned_ev_kwh": self._planned_ev_kwh(grid),
+                    }
+                    # Only with a managed charger: no payload change otherwise.
+                    if getattr(self._controller, "_ev_charging_mgr", None) is not None
+                    else {}
+                ),
             },
             "sources": dict(self._sources),
             "restoration": {
