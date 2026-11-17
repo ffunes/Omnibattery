@@ -429,6 +429,47 @@ class EVChargingManager:
             max_price=cfg.get("max_price"),
         )
 
+    def claimable_solar_kwh(self) -> float | None:
+        """Sun the car still expects to take (plan §6.1): only car-first solar
+        modes with a vehicle plugged; battery-first claims nothing. None when
+        no charger can claim, so callers keep today's behaviour."""
+        total = None
+        for key in self.drivers:
+            cfg, state = self.config(key), self.states.get(key)
+            tel = self._telemetry.get(key)
+            if not cfg or state is None or tel is None:
+                continue
+            total = total or 0.0
+            if (
+                tel.plugged
+                and state.priority == PRIORITY_CAR
+                and state.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
+            ):
+                total += self.energy_needed_kwh(cfg, key)
+        return total
+
+    def reserve_import(self, intervals: list) -> list:
+        """Add the car's booked grid energy to each interval's grid load (D7-a)."""
+        from ..pricing.chronological import EnergyInterval
+
+        quarters = [q for plan in self.plans.values() for q in plan.quarters]
+        if not quarters:
+            return intervals
+        out = []
+        for item in intervals:
+            kwh = sum(
+                q.power_w / 1000.0
+                * max(0.0, (min(q.end, item.end) - max(q.start, item.start)).total_seconds()) / 3600
+                for q in quarters
+            )
+            if kwh > 0:
+                item = EnergyInterval(
+                    item.start, item.end, item.consumption_kwh, item.solar_kwh,
+                    item.grid_load_kwh + kwh,
+                )
+            out.append(item)
+        return out
+
     def plan_attributes(self, key: str) -> dict | None:
         plan = self.plans.get(key)
         return None if plan is None else plan.as_attributes()
