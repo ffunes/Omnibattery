@@ -31,6 +31,9 @@ class EnergyInterval:
     # battery can deliver (``cap_battery_drain``). ``consumption_kwh`` is the
     # battery drain; the grid import ceiling must still see the whole load.
     house_load_kwh: float | None = None
+    # Grid import a managed EV charger booked here (D7-a): it narrows the
+    # import ceiling left for the battery's grid charge. Never battery load.
+    reserved_import_kwh: float = 0.0
 
     def __post_init__(self) -> None:
         if self.end <= self.start:
@@ -62,6 +65,7 @@ class EnergyInterval:
             self.end,
             0.0,
             max(0.0, self.solar_kwh - self.consumption_kwh),
+            reserved_import_kwh=self.reserved_import_kwh,
         )
 
 
@@ -85,7 +89,8 @@ def cap_battery_drain(
         limit = item.solar_kwh + rate * _duration_hours(item.start, item.end)
         if item.consumption_kwh > limit:
             item = EnergyInterval(
-                item.start, item.end, limit, item.solar_kwh, item.grid_load_kwh
+                item.start, item.end, limit, item.solar_kwh, item.grid_load_kwh,
+                item.reserved_import_kwh,
             )
         capped.append(item)
     return capped
@@ -561,6 +566,7 @@ def _without_load_left_to_grid(
             min(interval.consumption_kwh, interval.solar_kwh) + left_net,
             interval.solar_kwh,
             interval.house_load_kwh,
+            interval.reserved_import_kwh,
         )
         for interval, left_net in zip(intervals, remaining)
     ]
@@ -833,8 +839,9 @@ def allocate_price_slots(
             interval_hours = _duration_hours(interval.start, interval.end)
             if hours <= 0.0 or interval_hours <= 0.0:
                 continue
-            net_load_kw = max(
-                0.0, interval.grid_load_kwh - interval.solar_kwh
+            net_load_kw = (
+                max(0.0, interval.grid_load_kwh - interval.solar_kwh)
+                + interval.reserved_import_kwh
             ) / interval_hours
             stored += min(power, max(0.0, ceiling_kw - net_load_kw)) * hours
             covered += hours

@@ -1465,7 +1465,8 @@
           "soc_sensor": "SOC-sensor van de auto (optioneel)",
           "vehicle_capacity_kwh": "Accucapaciteit van de auto (optioneel)",
           "auth_secret": "OCPP-wachtwoord (optioneel)",
-          "ocpp_port": "Poort van de OCPP-server"
+          "ocpp_port": "Poort van de OCPP-server",
+          "latency_s": "Vertraging opdracht→vermogen"
         }
       },
       "charger_departures": {

@@ -1465,7 +1465,8 @@
           "soc_sensor": "Capteur de SOC du véhicule (optionnel)",
           "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)",
           "auth_secret": "Mot de passe OCPP (optionnel)",
-          "ocpp_port": "Port du serveur OCPP"
+          "ocpp_port": "Port du serveur OCPP",
+          "latency_s": "Latence ordre→puissance"
         }
       },
       "charger_departures": {

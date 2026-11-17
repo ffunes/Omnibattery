@@ -1465,7 +1465,8 @@
           "soc_sensor": "Sensor de SOC del coche (opcional)",
           "vehicle_capacity_kwh": "Capacidad de la batería del coche (opcional)",
           "auth_secret": "Contraseña OCPP (opcional)",
-          "ocpp_port": "Puerto del servidor OCPP"
+          "ocpp_port": "Puerto del servidor OCPP",
+          "latency_s": "Latencia orden→potencia"
         }
       },
       "charger_departures": {

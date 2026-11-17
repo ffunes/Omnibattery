@@ -90,6 +90,7 @@ POLICY_GLOBAL = [
     "price_discharge", "price_reserve", "curtailment_negative_window",
     "weekly_refill_hold", "weekly_full_hold", "time_slot_floor_hold",
     "ev_pause", "ev_charging", "excluded_device_dynamic_power_control",
+    "managed_ev_settling",
 ]
 
 

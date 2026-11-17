@@ -835,7 +835,11 @@ def _slot_groups(request: ChronologicalEvaluationRequest):
             grid_charge_allowed=allowed,
             charge_kwh=power * h,
             discharge_kwh=BIG if discharge is None else max(0.0, float(discharge)) * h,
-            ceiling_kwh=BIG if ceiling is None or not math.isfinite(float(ceiling)) else max(0.0, float(ceiling)) * h,
+            ceiling_kwh=(
+                BIG if ceiling is None or not math.isfinite(float(ceiling))
+                # A car's booked import narrows the ceiling, never the house.
+                else max(0.0, float(ceiling) * h - i.reserved_import_kwh)
+            ),
             hours=h,
         )
         if groups and groups[-1][0] is s:

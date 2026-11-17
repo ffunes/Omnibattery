@@ -52,6 +52,9 @@ class ChargerTelemetry:
     # Limit the charger currently applies, if the backend can tell.
     limit_a: float | None = None
     sampled_at: datetime | None = None
+    # False when "plugged" is only the default for an unrecognised status:
+    # good enough to keep controlling, not to reserve sun for the car.
+    presence_confirmed: bool = True
 
     @property
     def online(self) -> bool:
@@ -60,6 +63,10 @@ class ChargerTelemetry:
     @property
     def plugged(self) -> bool:
         return self.status in (STATUS_PLUGGED, STATUS_CHARGING)
+
+    @property
+    def power_known(self) -> bool:
+        return self.power_w is not None
 
     @property
     def drawing_w(self) -> float:

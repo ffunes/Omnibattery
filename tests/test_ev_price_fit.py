@@ -32,7 +32,8 @@ def test_booked_quarters_take_import_room_not_battery_load():
     manager.plans["k"] = EVPlan((PlannedQuarter(T0, T0 + Q, 4000.0, 0.1),))
     intervals = [EnergyInterval(T0, T0 + Q, 0.2, 0.0), EnergyInterval(T0 + Q, T0 + 2 * Q, 0.2, 0.0)]
     out = manager.reserve_import(intervals)
-    assert out[0].consumption_kwh == 0.2 and out[0].grid_load_kwh == pytest.approx(1.2)
+    assert out[0].consumption_kwh == 0.2 and out[0].grid_load_kwh == 0.2  # not house load
+    assert out[0].reserved_import_kwh == pytest.approx(1.0)
     assert out[1] == intervals[1]
 
 
@@ -191,3 +192,64 @@ def test_an_idle_charger_changes_none_of_their_inputs():
     assert with_car.calculate_adjustment() == plain.calculate_adjustment()
     assert with_car.consumption_delta_kw() == plain.consumption_delta_kw()
     assert with_car.claimable_solar_demand_kwh() == 0.0  # a reading: the car is away
+
+
+def test_rows_are_the_house_before_the_cars_reservation():
+    """Margin from _dp_eval_rows: they come from house_forecast (raw house)."""
+    from custom_components.omnibattery.pricing import engine
+
+    source = inspect.getsource(engine)
+    assert "start: (shown_solar[index], consumption[index])" in source
+    assert "*house.get(i.start, (i.solar_kwh, i.grid_load_kwh))" in source
+
+
+def test_the_car_uses_the_batteries_live_import_cap():
+    live = SimpleNamespace(_grid_import_cap_w=lambda: 2500.0, max_contracted_power=7000)
+    assert _manager(controller=live)._import_cap_w() == 2500.0
+    assert _manager(controller=SimpleNamespace(max_contracted_power=7000))._import_cap_w() == 7000.0
+
+
+async def test_slow_wallboxes_get_fewer_orders():
+    import asyncio
+
+    from custom_components.omnibattery.chargers.base import ChargerCapabilities
+
+    sim = SimCharger(ChargerCapabilities(latency_s=30))
+    manager = _manager({"control_enabled": True})
+    manager.hass.async_create_task = lambda coro, *_: asyncio.get_running_loop().create_task(coro)
+    manager.controller.schedule_control_cycle = lambda: None
+    manager._clear_repair = lambda *_: None
+    manager._maybe_send("k", sim, sim.caps, 8, T0)
+    await asyncio.gather(*manager._tasks)
+    manager._maybe_send("k", sim, sim.caps, 10, T0 + timedelta(seconds=10))
+    assert not manager._tasks  # 30 s latency -> 15 s between raises
+    manager._maybe_send("k", sim, sim.caps, 10, T0 + timedelta(seconds=15))
+    await asyncio.gather(*manager._tasks)
+    assert sim.orders[-1] == ("set_limit", 10)
+
+
+def test_unconfirmed_presence_claims_no_sun():
+    manager = _manager({"target_kwh": 10.0})
+    state = manager.states["k"]
+    state.priority, state.mode = ev.PRIORITY_CAR, "solar"
+    manager._telemetry["k"] = ChargerTelemetry(status="plugged", power_w=0.0,
+                                               presence_confirmed=False)
+    assert manager.claimable_solar_kwh() == 0.0
+
+
+def test_a_booked_car_never_makes_the_battery_buy_more():
+    """D7-a end to end: the car's reservation narrows the import room; it must
+    never read as house load the battery plans to cover (that bought ~7 kWh
+    more on a 2x5 kWh fleet before the fix). One SOC step of tolerance."""
+    import tests.test_predictive_sweep as sw
+
+    for case in sw.CASES[::90]:  # the sweep with OMNI_SWEEP_EV_KW covers the rest
+        before = sw.EV_BOOKED_KW
+        try:
+            sw.EV_BOOKED_KW = 0
+            plain = sw.total(sw.run(sw.scenario(case)))
+            sw.EV_BOOKED_KW = 4.5
+            with_car = sw.total(sw.run(sw.scenario(case)))
+        finally:
+            sw.EV_BOOKED_KW = before
+        assert with_car <= plain + 0.2, sw.case_id(case)

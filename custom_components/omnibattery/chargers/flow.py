@@ -124,8 +124,9 @@ class ChargerOptionsFlowMixin:
                 "connector_id": int(user_input.get("connector_id") or 1),
             }
             for key in ("min_current_a", "max_current_a", "safe_current_a",
-                        "nominal_voltage_v"):
-                data[key] = float(data[key])
+                        "nominal_voltage_v", "latency_s"):
+                if key in data:  # latency_s: older forms did not have it
+                    data[key] = float(data[key])
             errors = validate_charger(data, three_phase, self.hass)
             if not errors:
                 # charger_key is immutable: IDs, entities and history hang on it.
@@ -162,6 +163,7 @@ class ChargerOptionsFlowMixin:
             vol.Required("max_current_a", default=c.get("max_current_a", 16)): _number(1, 80, 1, "A"),
             vol.Required("safe_current_a", default=c.get("safe_current_a", 6)): _number(0, 80, 1, "A"),
             vol.Required("nominal_voltage_v", default=c.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
+            vol.Required("latency_s", default=c.get("latency_s", 10)): _number(2, 120, 1, "s"),
             _opt("soc_sensor", c): _entity("sensor"),
             _opt("vehicle_capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
         })

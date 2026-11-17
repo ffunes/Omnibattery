@@ -711,6 +711,8 @@ POLICY_DISCHARGE_BLOCKERS = ECONOMIC_DISCHARGE_BLOCKERS | frozenset({
     "ev_pause",
     "ev_charging",
     "excluded_device_dynamic_power_control",
+    # A managed car is cut first at the cap; above it the battery may help.
+    "managed_ev_settling",
 })
 
 
@@ -10365,7 +10367,11 @@ class ChargeDischargeController:
         # PD read it (docs/plans/ocpp-ev-charging §7.2). No I/O here.
         ev_mgr = getattr(self, "_ev_charging_mgr", None)
         if ev_mgr is not None:
-            ev_mgr.prepare_cycle()
+            try:
+                ev_mgr.prepare_cycle()
+            except Exception:  # noqa: BLE001 - a charger bug must never stop the batteries
+                _LOGGER.exception("EV charging cycle failed; batteries continue without its policy")
+                ev_mgr.policies = {}
 
         # === MANUAL MODE CHECK (highest priority) ===
         # If manual mode is enabled, skip all automatic control logic

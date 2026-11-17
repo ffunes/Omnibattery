@@ -1465,7 +1465,8 @@
           "soc_sensor": "Fahrzeug-SOC-Sensor (optional)",
           "vehicle_capacity_kwh": "Akkukapazität des Fahrzeugs (optional)",
           "auth_secret": "OCPP-Passwort (optional)",
-          "ocpp_port": "OCPP-Server-Port"
+          "ocpp_port": "OCPP-Server-Port",
+          "latency_s": "Latenz Befehl→Leistung"
         }
       },
       "charger_departures": {

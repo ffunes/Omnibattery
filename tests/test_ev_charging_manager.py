@@ -488,7 +488,7 @@ async def test_switching_control_off_gives_the_charger_back(monkeypatch):
 
 
 def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,
-                   car_lag=4, noise=100.0, gain=0.6, minutes=6, seed=1):
+                   car_lag=4, noise=100.0, gain=0.6, minutes=6, seed=1, caps=CAPS):
     """Like _simulate on a realistic clock: a 2 s cycle, the battery reading
     4 s old, the car following an order 8 s later, ±noise W on the meter and a
     PD closing ``gain`` of its error per cycle. Orders obey the manager's
@@ -506,7 +506,7 @@ def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,
         grid = house + car - solar - battery
         meter = grid + rng.uniform(-noise, noise)
         inp = _inp(now=now, telemetry=_tel(car, STATUS_CHARGING if car else STATUS_PLUGGED),
-                   mode=mode, grid_w=meter, battery_w=seen_battery[0])
+                   mode=mode, grid_w=meter, battery_w=seen_battery[0], caps=caps)
         target, _ = decide(inp, state)
         policy = managed_policy("k", inp, state, battery_supply=False, controlled=True)
         reduction = state.sent_a is not None and target < state.sent_a
@@ -514,9 +514,10 @@ def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,
             reduction or state.sent_at is None or now - state.sent_at >= ev.MIN_COMMAND_INTERVAL
         ):
             if state.sent_a is None or target > state.sent_a:
-                state.settle_until = now + timedelta(seconds=CAPS.latency_s)
+                state.settle_until = now + timedelta(
+                    seconds=caps.latency_s + ev.BATTERY_TELEMETRY_LAG_S)
             state.sent_a, state.sent_at = target, now
-        car_queue.append(CAPS.amps_to_w(state.sent_a) if state.sent_a else 0.0)
+        car_queue.append(caps.amps_to_w(state.sent_a) if state.sent_a else 0.0)
         car = car_queue.pop(0)
         grid = house + car - solar - battery
         battery += gain * (grid + rng.uniform(-noise, noise) - policy.exclude_from_battery_w)
@@ -526,22 +527,31 @@ def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,
     return history
 
 
-@pytest.mark.parametrize("house,solar", [(400, 3000), (400, 2200), (800, 1800), (300, 5000),
-                                         (600, 2600), (200, 1900)])
+CAPS3 = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+
+
+@pytest.mark.parametrize("caps,house,solar", [
+    (CAPS, 400, 3000), (CAPS, 400, 2200), (CAPS, 800, 1800), (CAPS, 300, 5000),
+    (CAPS, 600, 2600), (CAPS, 200, 1900),
+    (CAPS3, 400, 7000), (CAPS3, 400, 6000), (CAPS3, 300, 9000), (CAPS3, 500, 5200),
+])
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
-def test_lag_and_noise_do_not_make_car_and_battery_hunt(house, solar, seed):
-    tail = _simulate_real(house, solar, seed=seed)[-60:]  # last two minutes
+def test_lag_and_noise_do_not_make_car_and_battery_hunt(caps, house, solar, seed):
+    tail = _simulate_real(house, solar, seed=seed, caps=caps)[-60:]  # last two minutes
     amps = [a for _g, _b, a in tail]
     assert max(amps) - min(amps) <= 3, amps
     assert sum(1 for x, y in zip(amps, amps[1:]) if x != y) <= 12, amps  # orders, not chatter
     assert all((x == 0) == (y == 0) for x, y in zip(amps, amps[1:]))     # no start/stop
-    assert sum(g for g, _b, _a in tail) / len(tail) <= 150                # EV-1 on average
+    assert sum(g for g, _b, _a in tail) / len(tail) <= 100                # EV-1 on average
 
 
 def test_lag_and_noise_never_feed_the_car_from_the_battery():
     for house, solar in [(500, 0), (900, 600)]:
-        for _g, battery, _a in _simulate_real(house, solar, mode=ev.MODE_FAST)[10:]:
-            assert battery <= max(0.0, house - solar) + 300  # EV-2 within noise
+        batteries = [b for _g, b, _a in _simulate_real(house, solar, mode=ev.MODE_FAST)[10:]]
+        # EV-2 beyond the car's latency: a one-cycle blip when the car steps
+        # up is allowed, a 10-second average above the house is not.
+        for i in range(len(batteries) - 5):
+            assert sum(batteries[i:i + 5]) / 5 <= max(0.0, house - solar) + 150
 
 
 def test_no_new_raise_until_the_last_one_settled():
@@ -549,3 +559,38 @@ def test_no_new_raise_until_the_last_one_settled():
     assert decide(_inp(mode=ev.MODE_FAST), state) == (8, "settling")
     state.settle_until = NOW
     assert decide(_inp(mode=ev.MODE_FAST), state)[0] == 10
+
+
+def test_unknown_car_power_freezes_raises_and_blocks_battery_discharge():
+    unknown = ChargerTelemetry(status=STATUS_CHARGING, power_w=None)
+    state = ChargerState(sent_a=10)
+    assert decide(_inp(mode=ev.MODE_FAST, telemetry=unknown), state) == (10, "telemetry_incomplete")
+    policy = managed_policy("k", _inp(telemetry=unknown), state, battery_supply=False, controlled=True)
+    assert policy.block_battery_discharge  # EV-2: the car may be the load
+
+
+@pytest.mark.parametrize("raw,status,confirmed", [
+    ("Disconnected", "idle", True), ("available", "idle", True), ("off", "idle", True),
+    ("Paused", "plugged", True), ("Waiting for car demand", "plugged", True),
+    ("awaiting_start", "plugged", True), ("connected_finished", "plugged", True),
+    ("SuspendedEV", "plugged", True), ("completed", "plugged", True),
+    ("error_overcurrent", "fault", True), ("Faulted", "fault", True),
+    ("something new", "plugged", False),  # unknown: keep controlling, claim nothing
+])
+def test_wallbox_status_vocabulary(raw, status, confirmed):
+    from custom_components.omnibattery.chargers.entity_driver import normalize_status
+
+    assert normalize_status(raw, 0.0) == (status, confirmed)
+
+
+@pytest.mark.parametrize("caps", [CAPS, CAPS3])
+def test_solar_holds_only_while_the_sun_covers_the_car(caps):
+    """Hysteresis in watts: hold the current while solar (without margin)
+    covers the car's draw; reduce as soon as it would import."""
+    car_w = caps.amps_to_w(10)
+    state = ChargerState(sent_a=10)
+    # surplus = car − battery − grid − margin; grid = −export.
+    covered = _inp(caps=caps, telemetry=_tel(car_w, STATUS_CHARGING), grid_w=-50)
+    assert decide(covered, state)[0] == 10
+    importing = _inp(caps=caps, telemetry=_tel(car_w, STATUS_CHARGING), grid_w=+60)
+    assert decide(importing, ChargerState(sent_a=10))[0] < 10
