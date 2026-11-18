@@ -44,7 +44,7 @@ def clock(monkeypatch):
             return cls.value
 
     monkeypatch.setattr(engine_module, "datetime", _Clock)
-    monkeypatch.setattr(omnibattery_module, "datetime", _Clock)
+    monkeypatch.setattr(omnibattery_module, "_datetime", _Clock)
     return _Clock
 
 

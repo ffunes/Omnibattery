@@ -8,6 +8,9 @@ import math
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+# ponytail: the `datetime` platform submodule overwrites the package-level name
+# `datetime` once HA loads it; runtime code uses this alias, annotations stay.
+from datetime import datetime as _datetime
 from typing import Any, Optional, Sequence
 
 from homeassistant.config_entries import ConfigEntry
@@ -689,7 +692,7 @@ def _pricing_clock_now(controller) -> datetime:
     used in tests, which carry no pricing manager.
     """
     clock = getattr(getattr(controller, "_pricing_mgr", None), "_now", None)
-    return clock() if callable(clock) else datetime.now()
+    return clock() if callable(clock) else _datetime.now()
 
 
 # Discharge blockers set for money, not for the battery's sake.
@@ -1589,11 +1592,11 @@ class ChargeDischargeController:
         )
         if raw is None or raw == "":
             return None
-        candidate = raw if isinstance(raw, datetime) else None
+        candidate = raw if isinstance(raw, _datetime) else None
         if candidate is None:
             text = str(raw).strip()
             try:
-                candidate = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                candidate = _datetime.fromisoformat(text.replace("Z", "+00:00"))
             except ValueError:
                 try:
                     hour_text, minute_text = text.split(":", 1)
@@ -2152,7 +2155,7 @@ class ChargeDischargeController:
         for raw_slot in raw_slots:
             start = getattr(raw_slot, "start", None)
             end = getattr(raw_slot, "end", None)
-            if not isinstance(start, datetime) or not isinstance(end, datetime):
+            if not isinstance(start, _datetime) or not isinstance(end, _datetime):
                 continue
             slot_pairs.append(
                 (
@@ -2263,7 +2266,7 @@ class ChargeDischargeController:
                             target,
                             (
                                 projection_datetime(deadlines[raw_slot])
-                                if isinstance(deadlines.get(raw_slot), datetime)
+                                if isinstance(deadlines.get(raw_slot), _datetime)
                                 else None
                             ),
                             kinds.get(raw_slot, "scheduled"),
@@ -2502,10 +2505,10 @@ class ChargeDischargeController:
         for end in ends:
             if isinstance(end, str):
                 try:
-                    end = datetime.fromisoformat(end)
+                    end = _datetime.fromisoformat(end)
                 except ValueError:
                     continue
-            if not isinstance(end, datetime):
+            if not isinstance(end, _datetime):
                 continue
             # The planner works on local wall clock; align it with ``now``.
             if end.tzinfo is None and now.tzinfo is not None:
@@ -2541,7 +2544,7 @@ class ChargeDischargeController:
         claims: list[tuple[datetime, float]] = []
         for claim in status.get("claims") or ():
             try:
-                start = datetime.fromisoformat(str(claim["start"]))
+                start = _datetime.fromisoformat(str(claim["start"]))
                 kwh = float(claim.get("claimed_kwh") or 0.0) - float(
                     claim.get("pv_credit_kwh") or 0.0
                 )
@@ -2628,7 +2631,7 @@ class ChargeDischargeController:
         if getattr(self, "predictive_charging_mode", None) != PREDICTIVE_MODE_DYNAMIC_PRICING:
             update([])
             return
-        day_start = datetime.combine(current.date(), datetime.min.time())
+        day_start = _datetime.combine(current.date(), _datetime.min.time())
         try:
             update(pricing.price_slots_between(day_start, day_start + timedelta(hours=48)))
         except Exception:  # noqa: BLE001 - display data must not block the projection
@@ -2641,7 +2644,7 @@ class ChargeDischargeController:
         manager = getattr(self, "_daily_operation_timeline", None)
         if manager is None:
             return
-        current = now if isinstance(now, datetime) else dt_util.now()
+        current = now if isinstance(now, _datetime) else dt_util.now()
         normalize_time = getattr(manager, "as_local_datetime", None)
         if callable(normalize_time):
             try:
@@ -2671,7 +2674,7 @@ class ChargeDischargeController:
             last_at = self._daily_operation_last_runtime_at
             elapsed = (
                 max(0.0, (current - last_at).total_seconds())
-                if isinstance(last_at, datetime)
+                if isinstance(last_at, _datetime)
                 else 0.0
             )
             sample_duration_s = min(elapsed, 60.0)
@@ -10099,7 +10102,7 @@ class ChargeDischargeController:
                 and self.hass.state == CoreState.running
             ):
                 self._meter_wait_since = (
-                    now if isinstance(now, datetime) else dt_util.utcnow()
+                    now if isinstance(now, _datetime) else dt_util.utcnow()
                 )
             report_time = self._meter_wait_since
         age_s = (
@@ -10270,7 +10273,7 @@ class ChargeDischargeController:
 
     def _sensor_age_seconds(self, sensor_report_time, now=None):
         """Return the real age of the current grid sample."""
-        reference_time = now if isinstance(now, datetime) else dt_util.utcnow()
+        reference_time = now if isinstance(now, _datetime) else dt_util.utcnow()
         return max(0.0, (reference_time - sensor_report_time).total_seconds())
 
     def _sensor_is_within_stale_tolerance(self, sensor_report_time, now=None):
