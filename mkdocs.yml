@@ -84,6 +84,7 @@ plugins:
             Hoymiles MQTT: Hoymiles MQTT
             Huawei: Huawei
             APsystems EZHI: APsystems EZHI
+            AlphaESS / Zinvolt: AlphaESS / Zinvolt
             Other: Otras
             Hoymiles MS-A2 setup: Instalación de Hoymiles MS-A2
             Time slots: Franjas horarias
@@ -181,6 +182,7 @@ nav:
           - Hoymiles MQTT: configuration/batteries/hoymiles.md
           - Huawei: configuration/batteries/huawei.md
           - APsystems EZHI: configuration/batteries/apsystems-ezhi.md
+          - AlphaESS / Zinvolt: configuration/batteries/alphaess.md
           - Other: configuration/batteries/generic-ha.md
           - Hoymiles MS-A2 setup: configuration/hoymiles-ms-a2.md
       - Time slots: configuration/time-slots.md
