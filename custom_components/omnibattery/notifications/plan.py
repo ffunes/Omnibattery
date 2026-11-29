@@ -394,6 +394,30 @@ def _blocks(rows):
     return out
 
 
+# Back-to-back rows of the plan table join while their prices stay this close
+# (15-minute prices would otherwise give one row per quarter).
+_PRICE_BAND = 0.05
+
+
+def _price_bands(rows):
+    """Back-to-back ``(start, end, price, kWh, cost)`` rows whose prices stay
+    within ``_PRICE_BAND`` of each other, as one ``(start, end, low, high,
+    kWh, cost)`` row with energy and cost added up (None stays None)."""
+    out = []
+    for start, end, price, *sums in sorted(rows, key=lambda row: row[0]):
+        if out and out[-1][1] == start:
+            first, _end, low, high, *totals = out[-1]
+            low, high = min(low, price), max(high, price)
+            if high - low <= _PRICE_BAND * max(abs(low), abs(high)):
+                out[-1] = (first, end, low, high, *(
+                    None if total is None else total + (add or 0.0)
+                    for total, add in zip(totals, sums)
+                ))
+                continue
+        out.append((start, end, price, price, *sums))
+    return out
+
+
 def _day_prefix(start, now, lang: str = "en") -> str:
     """``""`` when ``start`` is today, else ``Wed 25 · `` (``start`` already in ``now``'s zone)."""
     if start.date() == now.date():
@@ -452,41 +476,50 @@ def _table(groups, now, lang, unit) -> list:
     energy, its average price and the cost."""
     cost_unit = unit.split("/")[0]  # "€/kWh" → "€", "CHF" → "CHF"
 
-    # Back-to-back rows at one price join inside a group only: a charge and
-    # the hold after it at the same price stay two rows.
+    # Back-to-back rows at close prices join inside a group only: a charge
+    # and the hold after it at the same price stay two rows.
     blocks = sorted(
-        ((*block, icon) for icon, rows in groups.items() for block in _blocks(rows)),
+        ((*block, icon) for icon, rows in groups.items() for block in _price_bands(rows)),
         key=lambda block: block[0],
     )
     # A column no row has a value for (energy, cost) is left out.
     keep = [True, True] + [
-        any(block[i] is not None for block in blocks) for i in (3, 4)
+        any(block[i] is not None for block in blocks) for i in (4, 5)
     ]
 
     def _cells(cells):
         return "| " + " | ".join(c for c, kept in zip(cells, keep) if kept) + " |"
 
-    def _row(span, price, kwh, cost):
+    def _row(span, low, high, kwh, cost):
+        # A row of several prices shows their range.
+        price = "—" if high is None else translate(lang, "plan.table.price", price=high, unit=unit)
+        if high is not None and f"{low:.4f}" != f"{high:.4f}":
+            price = f"{low:.4f}–{price}"
         return _cells([
             span,
-            "—" if price is None else translate(lang, "plan.table.price", price=price, unit=unit),
+            price,
             "—" if kwh is None else translate(lang, "plan.table.kwh", kwh=kwh),
             "—" if cost is None else translate(lang, "plan.table.cost", cost=cost, cost_unit=cost_unit),
         ])
 
     header = [c.strip() for c in translate(lang, "plan.table.header").strip("|").split("|")]
     lines = [_cells(header), "|---" * sum(keep) + "|"] + [
-        _row(f"{icon} {_span(a, b, now, lang)}".strip(), price, kwh, cost)
-        for a, b, price, kwh, cost, icon in blocks
+        _row(f"{icon} {_span(a, b, now, lang)}".strip(), low, high, kwh, cost)
+        for a, b, low, high, kwh, cost, icon in blocks
     ]
-    if len(blocks) > 1 and any(block[4] is not None for block in blocks):
-        known = [(p, kwh) for _a, _b, p, kwh, _c, _i in blocks if kwh is not None]
+    if len(blocks) > 1 and any(block[5] is not None for block in blocks):
+        known = [
+            (p, kwh) for rows in groups.values() for _a, _b, p, kwh, _c in rows
+            if kwh is not None
+        ]
         energy = sum(kwh for _p, kwh in known)
+        average = sum(p * kwh for p, kwh in known) / energy if energy > 0 else None
         lines.append(_row(
             translate(lang, "plan.table.total"),
-            sum(p * kwh for p, kwh in known) / energy if energy > 0 else None,
+            average,
+            average,
             energy if known else None,
-            sum(block[4] for block in blocks if block[4] is not None),
+            sum(block[5] for block in blocks if block[5] is not None),
         ))
     return lines
 
