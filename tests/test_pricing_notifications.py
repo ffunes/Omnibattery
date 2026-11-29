@@ -1248,3 +1248,21 @@ def test_charge_holds_and_empty_are_one_table_in_time_order():
         "| **Total** | 0.1155 €/kWh | 4.86 kWh | ~0.58 € |\n"
     ) in message
     assert message.count("| Tramo |") == 1
+
+
+def test_quarters_at_close_prices_join_into_one_row_with_their_price_range():
+    """15-minute prices: back-to-back quarters within 5 % are one row showing
+    the price range; a real price jump still opens a new row. The total is
+    unchanged by the joining."""
+    start = datetime(2026, 11, 29, 9, 0, tzinfo=timezone.utc)
+    prices = [0.3976, 0.3854, 0.4012, 0.4300]  # the last is > 5 % above 0.3854
+    rows = [
+        (start + timedelta(minutes=15 * i), start + timedelta(minutes=15 * (i + 1)), p, 0.2, p * 0.2)
+        for i, p in enumerate(prices)
+    ]
+    lines = notifications._table({"🔒": rows}, start, "en", "€/kWh")
+    assert lines[2:] == [
+        "| 🔒 09:00–09:45 | 0.3854–0.4012 €/kWh | 0.60 kWh | ~0.24 € |",
+        "| 🔒 09:45–10:00 | 0.4300 €/kWh | 0.20 kWh | ~0.09 € |",
+        "| **Total** | 0.4036 €/kWh | 0.80 kWh | ~0.32 € |",
+    ]
