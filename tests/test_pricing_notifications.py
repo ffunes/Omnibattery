@@ -676,10 +676,11 @@ def test_optimizer_plan_without_charge_still_names_its_orders():
     )
     assert "NOT needed" in title
     assert (
-        "🗓️ Plan by slot:\n\n"
+        "<details><summary>🗓️ Plan by slot:</summary>\n\n"
         "| Slot | Price |\n|---|---|\n"
         "| 🔒 19:00–19:30 | 0.3000 €/kWh |\n\n"
         "Legend:\n🔒 Battery kept for later (the house buys from the grid)\n\n"
+        "</details>\n\n"
     ) in message
     assert (
         "💶 Selling to the grid:\n\n| Slot | Power |\n|---|---|\n"
@@ -1072,7 +1073,7 @@ def test_saving_line_closes_a_charge_plan_after_its_table():
     # After the table and its legend, a blank line apart.
     assert (
         "| **Total** | 0.1035 €/kWh | 1.70 kWh | ~0.40 € |\n\n"
-        "Legend:\n🔌 Grid charge\n\n" + _SAVING.format("0.25")
+        "Legend:\n🔌 Grid charge\n\n</details>\n\n" + _SAVING.format("0.25")
     ) in message
 
 
@@ -1084,6 +1085,7 @@ def test_saving_line_shows_on_a_plan_that_only_holds():
     assert (
         "| 🔒 19:00–19:15 | 0.3000 €/kWh |\n\n"
         "Legend:\n🔒 Battery kept for later (the house buys from the grid)\n\n"
+        "</details>\n\n"
         + _SAVING.format("0.05")
     ) in message
 
@@ -1188,7 +1190,7 @@ def test_the_plan_says_when_the_battery_runs_empty_and_at_what_price():
     # One row per price (0.3 kWh at 0.20, 0.1 at 0.10). The total closes the
     # one table: all the plan buys, 1.03 kWh for 0.03 + 0.03 + 0.06 + 0.01.
     assert (
-        "\n\n🗓️ Plan by slot:\n\n"
+        "\n\n<details><summary>🗓️ Plan by slot:</summary>\n\n"
         "| Slot | Price | Energy | Cost |\n|---|---|---|---|\n"
     ) in message
     assert (
@@ -1198,10 +1200,11 @@ def test_the_plan_says_when_the_battery_runs_empty_and_at_what_price():
         "Legend:\n🔌 Grid charge\n"
         "🔒 Battery kept for later (the house buys from the grid)\n"
         "🪫 Battery empty (the house buys from the grid)\n\n"
+        "</details>\n\n"
     ) in message
     assert "\n\n\n" not in message
     assert (
-        "🗓️ Plan por tramos:\n\n"
+        "<details><summary>🗓️ Plan por tramos:</summary>\n\n"
         "| Tramo | Precio | Energía | Coste |\n|---|---|---|---|\n"
         "| 🔌 mié 25 · 07:00–07:15 | 0.0890 €/kWh | 0.31 kWh | ~0.03 € |\n"
     ) in _screenshot_message("es")[1]

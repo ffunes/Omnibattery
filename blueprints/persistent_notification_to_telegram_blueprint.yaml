@@ -63,4 +63,4 @@ action:
         <b>Title:</b> {{ (trigger.notification.title | default('', true)) | e }}
         <b>ID:</b> {{ (trigger.notification.notification_id | default('', true)) | e }}
 
-        <pre>{{ (trigger.notification.message | default('', true)) | e }}</pre>
+        <pre>{{ (trigger.notification.message | default('', true)) | regex_replace('</details>\\n\\n|</?(details|summary)>', '') | e }}</pre>
