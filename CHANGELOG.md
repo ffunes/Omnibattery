@@ -5,6 +5,7 @@
 ### Changed
 
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
+- **The plan notification folds its slot table** (#971): *Plan by slot* opens on a click, table and legend inside. Automations that forward the text now get its `<details>`/`<summary>` tags; the Telegram blueprint strips them, update it. Thanks to @vdiele.
 
 ## [2.0.0b3] - 2026-11-27
 
