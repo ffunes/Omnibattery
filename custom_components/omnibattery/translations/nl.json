@@ -1952,6 +1952,7 @@
           "charge_delayed": "Lading Vertraagd",
           "surplus_price_hold": "Overschot Terugleveren (Goedkoper Moment Verwacht)",
           "price_reserve_hold": "Lading Vasthouden voor Duurdere Uren",
+          "high_price_discharge": "Verkopen aan Net bij Hoge Prijs",
           "waiting_for_solar": "Wachten op Zon",
           "charging_to_setpoint": "Laden naar Instelpunt",
           "capacity_protection": "Capaciteitsbescherming",
