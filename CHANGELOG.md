@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- **A Weekly Full Charge that can't reach 100 % no longer holds the battery** (#880): with every slot above the Max Price Threshold and too little sun, the plan held the battery through the whole window for a 100 % it could never reach, while the house ran on the grid in the evening peak. It now still charges as far as it can, covers the house otherwise, and the weekly charge waits for the next run. Thanks to @syphernl.
+- **A Weekly Full Charge that can't reach 100 % no longer holds the battery** (#880, PR#973): with every slot above the Max Price Threshold and too little sun, the plan held the battery through the whole window for a 100 % it could never reach, while the house ran on the grid in the evening peak. It now still charges as far as it can, covers the house otherwise, and the weekly charge waits for the next run. Thanks to @syphernl.
 
 ## [2.0.0b3] - 2026-11-27
 
