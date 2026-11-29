@@ -143,7 +143,9 @@ def _reached(peaks, ends, deadline, cap):
     return hit
 
 
-def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEvaluationResult:
+def optimize_charge(
+    request: ChronologicalEvaluationRequest, *, pending_holds: bool = True
+) -> ChronologicalEvaluationResult:
     usable = max(0.0, float(request.usable_initial_kwh))
     cap = usable + max(0.0, float(request.headroom_kwh))
     rte = request.import_value_efficiency or DEFAULT_ROUND_TRIP_EFFICIENCY
@@ -244,7 +246,8 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
         # afternoon otherwise discharges and buys back at a loss); it keeps
         # all the sun (only the delay's export), and neither sells nor makes
         # room nor caps its charges (100 % would not fit).
-        hold_ok = (request.hold_allowed or pending) and not in_risk
+        # An unreachable one may not (``pending_holds`` off, see the end).
+        hold_ok = (pending_holds if pending else request.hold_allowed) and not in_risk
         # Normal first: on a tie neither a charge nor a hold is taken.
         options = [None] + ([HOLD] if hold_ok else [])
         # Store first: on a tie the surplus is stored. Never with a charge: the
@@ -674,6 +677,15 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
         trajectory += list(zip(ends, path))
         if layer and (hit or k >= last_k):
             pending = False
+    if binding and full_at is None and pending_holds:
+        # The top cannot be reached by the window's end (#880: every quarter
+        # above the Max Price Threshold, too little sun). Each kWh held still
+        # shrank the shortfall, so the plan held the battery through the whole
+        # window for a 100 % it never gets to. Planned again with the pending
+        # layer's holds off: it still charges as far as it can (scenario 905)
+        # and otherwise covers the house; the charge stays pending for the
+        # next run.
+        return optimize_charge(request, pending_holds=False)
     total -= end_value * e
     # The same start with no plan (the battery covers the house and stores the
     # solar surplus, nothing else), valued the same way: what the plan saves

@@ -1357,6 +1357,40 @@ def test_a_pending_weekly_charge_holds_without_the_permission():
     assert _reach(plan, 3.0) <= T0 + 22 * Q
 
 
+def test_an_unreachable_weekly_charge_does_not_hold_the_battery():
+    # #880: every price above the Max Price Threshold and no sun. The top
+    # cannot be reached, so holding only shrank the shortfall and the battery
+    # sat still through a dear evening. The day is planned as without it.
+    prices = [0.38] * 12 + [0.43] * 12
+    request = _request(prices, usable=2.0, room=3.0, threshold=0.25)
+    plan = optimize_charge(_weekly(request, 24)).plan
+    plain = optimize_charge(request).plan
+    assert plan.weekly_full_at is None and not plan.weekly_holds
+    assert plan.trajectory == plain.trajectory
+    assert plan.trajectory[-1][1] < 2.0 - 1.0
+
+
+def test_a_weekly_charge_the_sun_cannot_finish_does_not_hold():
+    # Some sun, but not enough to reach the top, and the grid may not charge.
+    sun = [0.0] * 8 + [0.15] * 4 + [0.0] * 12
+    request = _request([0.40] * 24, usable=1.0, room=3.0, solar=sun, threshold=0.25)
+    plan = optimize_charge(_weekly(request, 24)).plan
+    assert plan.weekly_full_at is None and not plan.weekly_holds
+    assert plan.trajectory == optimize_charge(request).plan.trajectory
+
+
+def test_a_weekly_charge_that_charges_but_cannot_finish_does_not_hold():
+    # One quarter under the threshold, too slow to close the gap: the plan
+    # still charges there, but then covers the dear evening instead of
+    # holding for a 100 % it cannot reach.
+    prices = [0.20] + [0.38] * 11 + [0.43] * 12
+    request = _request(prices, usable=2.0, room=3.0, threshold=0.25, power=0.4)
+    plan = optimize_charge(_weekly(request, 24)).plan
+    assert plan.weekly_full_at is None and not plan.weekly_holds
+    assert plan.allocations and plan.allocations[0].slot.start == T0
+    assert plan.trajectory[-1][1] < 2.0 - 1.0
+
+
 def test_the_top_band_charges_slower():
     # The last 0.5 kWh at 0.5 kW: no quarter adds more than 0.5 x 0.25 x eff there.
     request = _weekly(_request([0.20] * 24, usable=0.5, room=3.0), 24, band_kwh=0.5, band_kw=0.5)
