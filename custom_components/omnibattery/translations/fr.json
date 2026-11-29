@@ -1952,6 +1952,7 @@
           "charge_delayed": "Charge Retardée",
           "surplus_price_hold": "Export du Surplus (Créneau Moins Cher à Venir)",
           "price_reserve_hold": "Charge Réservée pour les Heures Plus Chères",
+          "high_price_discharge": "Vente au Réseau à Prix Élevé",
           "waiting_for_solar": "En Attente du Solaire",
           "charging_to_setpoint": "Charge jusqu'au Seuil",
           "capacity_protection": "Protection de Capacité",

@@ -1949,6 +1949,7 @@
           "charge_delayed": "Charge Delayed",
           "surplus_price_hold": "Surplus Exporting (Cheaper Window Ahead)",
           "price_reserve_hold": "Holding Charge for Dearer Hours",
+          "high_price_discharge": "Selling to Grid at High Price",
           "waiting_for_solar": "Waiting for Solar",
           "charging_to_setpoint": "Charging to Setpoint",
           "capacity_protection": "Capacity Protection",

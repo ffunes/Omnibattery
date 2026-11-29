@@ -1952,6 +1952,7 @@
           "charge_delayed": "Carga Retrasada",
           "surplus_price_hold": "Exportando Excedente (Franja Más Barata Próxima)",
           "price_reserve_hold": "Reservando Carga para Horas Más Caras",
+          "high_price_discharge": "Vendiendo a la Red a Precio Alto",
           "waiting_for_solar": "Esperando Solar",
           "charging_to_setpoint": "Cargando al Setpoint",
           "capacity_protection": "Protección de Capacidad",

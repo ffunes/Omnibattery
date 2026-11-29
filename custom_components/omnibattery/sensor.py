@@ -1055,6 +1055,12 @@ class IntegrationStatusSensor(SensorEntity):
         if capacity_state:
             return capacity_state
 
+        # Deliberate export into a price peak (#270). The manager only reports
+        # "active" once its own guards (peak shaving, blockers) let it export.
+        high_price_mgr = getattr(c, "_high_price_discharge_mgr", None)
+        if high_price_mgr is not None and high_price_mgr.get_status().get("state") == "active":
+            return "high_price_discharge"
+
         discharge_blockers = c.get_discharge_blockers()
         if "price_discharge" in discharge_blockers:
             return "price_discharge_blocked"

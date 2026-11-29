@@ -1952,6 +1952,7 @@
           "charge_delayed": "Càrrega Retardada",
           "surplus_price_hold": "Exportant Excedent (Franja Més Barata Propera)",
           "price_reserve_hold": "Reservant Càrrega per a Hores Més Cares",
+          "high_price_discharge": "Venent a la Xarxa a Preu Alt",
           "waiting_for_solar": "Esperant Solar",
           "charging_to_setpoint": "Carregant al Setpoint",
           "capacity_protection": "Protecció de Capacitat",

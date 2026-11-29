@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0b4] - 2026-11-29
+
+### Changed
+
+- **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
+
 ## [2.0.0b3] - 2026-11-27
 
 ### Added

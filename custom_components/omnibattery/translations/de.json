@@ -1952,6 +1952,7 @@
           "charge_delayed": "Ladung verzögert",
           "surplus_price_hold": "Überschuss Einspeisen (Günstigeres Zeitfenster Folgt)",
           "price_reserve_hold": "Ladung für Teurere Stunden Halten",
+          "high_price_discharge": "Netzverkauf zu Hohem Preis",
           "waiting_for_solar": "Warten auf Solar",
           "charging_to_setpoint": "Laden bis Sollwert",
           "capacity_protection": "Kapazitätsschutz",
