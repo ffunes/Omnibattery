@@ -282,6 +282,11 @@ class ChronologicalEvaluationRequest:
     full_by: datetime | None = None
     # The headroom to the configured max_soc: the ceiling once the run is done.
     done_headroom_kwh: float | None = None
+    # The headroom of the batteries the run takes to 100 %, when it skips
+    # some (full in the last days): the fleet's weekly top is
+    # ``usable_initial_kwh`` plus this, under its storage top. None = every
+    # battery, the top itself.
+    full_headroom_kwh: float | None = None
     charge_curve: tuple[tuple[float, float], ...] = ()
     full_by_power_kw: float | None = None
     # A price slot is charging at ``now``: going on with it is no new start

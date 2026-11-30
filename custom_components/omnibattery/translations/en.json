@@ -1980,7 +1980,8 @@
           "idle": "Idle",
           "disabled": "Disabled",
           "charging": "Charging to 100%",
-          "complete": "Complete"
+          "complete": "Complete",
+          "skipped": "Skipped: batteries recently full"
         }
       },
       "charge_delay_status": {

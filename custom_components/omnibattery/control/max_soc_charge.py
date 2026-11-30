@@ -135,6 +135,12 @@ class MaxSocChargeManager:
         ):
             getattr(self._controller, attr, {}).pop(coordinator, None)
 
+    def _weekly_skips(self, coordinator) -> bool:
+        """Return True for a battery this week's full charge leaves out."""
+        weekly_manager = getattr(self._controller, "_weekly_charge_mgr", None)
+        skips = getattr(weekly_manager, "skips", None)
+        return callable(skips) and bool(skips(coordinator))
+
     def _reset_bms_cutoff_counter(self, coordinator) -> None:
         """Forget the first refusal before opening the one-shot retry window."""
         weekly_manager = getattr(self._controller, "_weekly_charge_mgr", None)
@@ -742,6 +748,7 @@ class MaxSocChargeManager:
             weekly_active = (
                 hasattr(c, "_weekly_charge_mgr")
                 and c._weekly_full_charge_unlocked()
+                and not self._weekly_skips(coordinator)
             )
 
             # SOC recalibration starts only once the cell has reached the top
@@ -872,7 +879,11 @@ class MaxSocChargeManager:
                 c._normal_balance_phases.pop(coordinator, None)
                 c._normal_balance_measure_started.pop(coordinator, None)
                 continue
-            if weekly_active and not post_bms_measurement:
+            if (
+                weekly_active
+                and not self._weekly_skips(coordinator)
+                and not post_bms_measurement
+            ):
                 # Let the weekly taper charge to the BMS cutoff; don't hold/measure.
                 c._normal_balance_phases.pop(coordinator, None)
                 c._normal_balance_measure_started.pop(coordinator, None)

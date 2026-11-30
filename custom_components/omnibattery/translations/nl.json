@@ -1983,7 +1983,8 @@
           "idle": "Inactief",
           "disabled": "Uitgeschakeld",
           "charging": "Laden naar 100%",
-          "complete": "Voltooid"
+          "complete": "Voltooid",
+          "skipped": "Overgeslagen: batterijen recent vol"
         }
       },
       "charge_delay_status": {
