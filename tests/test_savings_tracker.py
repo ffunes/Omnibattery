@@ -497,5 +497,5 @@ def test_panel_card_has_its_texts_in_every_language():
     panel = Path("custom_components/omnibattery/frontend/marstek-panel.js").read_text(
         encoding="utf-8"
     )
-    for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData", "savHistory", "savColTotal", "savNetBalance", "savCost"):
+    for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData", "savHistory", "savColTotal", "savNetBalance", "savCost", "savDetails"):
         assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key
