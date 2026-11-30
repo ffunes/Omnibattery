@@ -2,6 +2,10 @@
 
 ## [2.0.0b4] - 2026-11-29
 
+### Added
+
+- **Cost of the day with and without the battery**: with a price source configured, a new *Cost today* card in the Overview (in place of *SOC · today*, which the Daily Operation chart already covers) shows what the day cost, what it would have cost with no battery, and the saving split in four lines (house covered, sold to grid, grid charging, sun stored). *Total Savings* adds it up since the count began; set *Installation Cost* to see the share paid back. Not a bill: no fixed term or taxes the price source leaves out.
+
 ### Changed
 
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.

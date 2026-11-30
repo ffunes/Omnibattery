@@ -1939,6 +1939,18 @@
       "system_daily_grid_export_energy": {
         "name": "Exportation Réseau Quotidienne"
       },
+      "system_daily_cost": {
+        "name": "Coût du Jour"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Coût du Jour sans Batterie"
+      },
+      "system_daily_savings": {
+        "name": "Économies du Jour"
+      },
+      "system_total_savings": {
+        "name": "Économies Cumulées"
+      },
       "non_responsive_batteries": {
         "name": "Batteries Non Réactives"
       },
@@ -2911,6 +2923,9 @@
       }
     },
     "number": {
+      "savings_install_cost": {
+        "name": "Coût de l'Installation"
+      },
       "surplus_hold_min_saving": {
         "name": "Économie minimale de retenue du surplus"
       },

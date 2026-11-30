@@ -265,3 +265,70 @@ def test_export_curve_gives_the_sun_price_and_the_battery_price():
 
 def test_no_buy_price_means_no_prices():
     assert _pricing(None, (0.12, 0.08)).current_trade_prices() is None
+
+
+# ----------------------------------------------------------------------
+# Entities
+# ----------------------------------------------------------------------
+
+def _sensor(world, tracker, kind):
+    from custom_components.omnibattery.sensors.savings_sensors import SavingsSensor
+
+    world.controller._pricing_mgr._has_export_curve = lambda: False
+    return SavingsSensor(world.controller, tracker, kind, "EUR")
+
+
+def test_sensors_are_unknown_until_something_is_counted(world):
+    tracker = world.tracker()
+    assert _sensor(world, tracker, "daily_savings").native_value is None
+    assert _sensor(world, tracker, "total_savings").native_value is None
+
+
+def test_sensors_show_the_day_the_total_and_the_lines(world):
+    world.batteries[0].data["w"] = 1000.0
+    world.grid_w = 200.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+    tracker.install_cost = 3.0
+
+    assert _sensor(world, tracker, "daily_cost").native_value == 0.06
+    assert _sensor(world, tracker, "daily_cost_without_battery").native_value == 0.36
+    day = _sensor(world, tracker, "daily_savings")
+    assert day.native_value == 0.30
+    assert day.last_reset is not None
+    assert day.extra_state_attributes["home_cover"] == 0.30
+    assert day.extra_state_attributes["sell_price"] == "buy"
+    total = _sensor(world, tracker, "total_savings")
+    assert total.native_value == 0.30
+    assert total.last_reset is None
+    assert total.extra_state_attributes["since"] == "2026-12-01"
+    assert total.extra_state_attributes["recovered_pct"] == 10.0
+
+
+def test_no_installation_cost_means_no_percentage(world):
+    assert world.tracker().recovered_pct() is None
+
+
+async def test_installation_cost_survives_a_restart(world):
+    from custom_components.omnibattery.sensors.savings_sensors import InstallCostNumber
+
+    tracker = world.tracker()
+    number = InstallCostNumber(tracker, "EUR")
+    number.async_write_ha_state = lambda: None
+    await number.async_set_native_value(2400)
+
+    restored = world.tracker()
+    await restored.async_load()
+    assert restored.install_cost == 2400.0
+
+
+def test_panel_card_has_its_texts_in_every_language():
+    import re
+    from pathlib import Path
+
+    panel = Path("custom_components/omnibattery/frontend/marstek-panel.js").read_text(
+        encoding="utf-8"
+    )
+    for key in ("cardSavings", "savPaid", "savStoredSun", "savSince", "savNoData"):
+        assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key

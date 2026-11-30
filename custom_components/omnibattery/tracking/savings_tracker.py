@@ -153,6 +153,8 @@ class SavingsTracker:
         self.covered_s = 0.0
         # Counted with a battery left out because it was unreachable.
         self.partial_s = 0.0
+        # What the installation cost; 0 = not given.
+        self.install_cost = 0.0
         self._last: tuple[float, float, float] | None = None  # monotonic, grid W, battery W
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
@@ -171,6 +173,10 @@ class SavingsTracker:
             return
         self.total = Tally.from_dict(data.get("total"))
         self.since = data.get("since")
+        try:
+            self.install_cost = float(data.get("install_cost") or 0.0)
+        except (TypeError, ValueError):
+            self.install_cost = 0.0
         if data.get("today_date") == local_now().date().isoformat():
             self.today = Tally.from_dict(data.get("today"))
             self.today_date = data["today_date"]
@@ -184,6 +190,7 @@ class SavingsTracker:
     def _data(self) -> dict:
         return {
             "since": self.since,
+            "install_cost": self.install_cost,
             "total": asdict(self.total),
             "today_date": self.today_date,
             "today_started": self.today_started.isoformat() if self.today_started else None,
@@ -264,6 +271,12 @@ class SavingsTracker:
         if self.since is None:
             self.since = today
         self._store.async_delay_save(self._data, _SAVE_DELAY_S)
+
+    def recovered_pct(self) -> float | None:
+        """Share of the installation's cost the saving has paid back so far."""
+        if self.install_cost <= 0:
+            return None
+        return round(self.total.saving / self.install_cost * 100.0, 1)
 
     def hours_without_data(self, now: datetime | None = None) -> float:
         """Hours of today that could not be counted (no price, no meter, restart)."""

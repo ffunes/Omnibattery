@@ -10450,8 +10450,9 @@ class ChargeDischargeController:
             await self._consumption_tracker.accumulate_daily_home_energy()
             await self._consumption_tracker.accumulate_daily_grid_energy()
             self._consumption_tracker.maybe_save_accumulators()
-            if self._savings_tracker is not None:
-                self._savings_tracker.sample()
+            savings = getattr(self, "_savings_tracker", None)
+            if savings is not None:
+                savings.sample()
 
         # The timeline is a diagnostic boundary. It observes the completed
         # telemetry/profile work and never gates or alters the control cycle.
@@ -13313,8 +13314,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 controller._consumption_tracker.async_save_all,
             )
 
-        if controller and controller._savings_tracker is not None:
-            await _persist("savings", controller._savings_tracker.async_save)
+        savings = getattr(controller, "_savings_tracker", None)
+        if savings is not None:
+            await _persist("savings", savings.async_save)
 
         if controller:
             timeline = getattr(controller, "_daily_operation_timeline", None)

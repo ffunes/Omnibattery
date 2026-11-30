@@ -65,6 +65,7 @@ const I18N = {
     zoomReset: "All",
     infoModel: "Model", infoSoftware: "Software", infoSerial: "Serial", infoInverter: "Inverter", infoPowerModule: "Power module",
     placeholderMsg: "This view is coming in a future phase. For now, use the Overview view.",
+    cardSavings: "Cost today", savPaid: "Paid", savWithout: "Without battery", savToday: "Saved", savHomeCover: "Battery covering the house", savGridSale: "Battery sold to the grid", savGridCharge: "Grid charging", savStoredSun: "Sun stored (sale given up)", savSince: "Since {date}: {value} saved", savRecovered: "{pct} % of the installation paid back", savSellBuy: "Export valued at the buy price (no export price set).", savNoData: "{hours} h without data today.",
     cardFlow: "Energy flow", cardSoc: "System status", cardDaily: "Energy today",
     cardWeekly: "Weekly energy", cardPower: "Power", cardSocToday: "SOC · today",
     dailyOperationTitle: "Daily operation", dailyOperationInterval: "15 min",
@@ -157,6 +158,7 @@ const I18N = {
     zoomReset: "Todo",
     infoModel: "Modelo", infoSoftware: "Software", infoSerial: "N.º serie", infoInverter: "Inversor", infoPowerModule: "Módulo de potencia",
     placeholderMsg: "Esta vista llegará en una próxima fase. Por ahora, usa la vista Resumen.",
+    cardSavings: "Coste de hoy", savPaid: "Pagado", savWithout: "Sin batería", savToday: "Ahorro", savHomeCover: "Cubrir la casa con la batería", savGridSale: "Venta a red desde la batería", savGridCharge: "Carga de red", savStoredSun: "Sol guardado (venta a la que se renuncia)", savSince: "Desde el {date}: {value} de ahorro", savRecovered: "{pct} % de la instalación recuperado", savSellBuy: "Exportación valorada al precio de compra (no hay precio de venta).", savNoData: "{hours} h sin datos hoy.",
     cardFlow: "Flujo de energía", cardSoc: "Estado del sistema", cardDaily: "Energía hoy",
     cardWeekly: "Energía semanal", cardPower: "Potencias", cardSocToday: "SOC · hoy",
     dailyOperationTitle: "Operación diaria", dailyOperationInterval: "15 min",
@@ -250,6 +252,7 @@ const I18N = {
     zoomReset: "Tot",
     infoModel: "Model", infoSoftware: "Programari", infoSerial: "Núm. sèrie", infoInverter: "Inversor", infoPowerModule: "Mòdul de potència",
     placeholderMsg: "Aquesta vista arribarà en una fase futura. De moment, fes servir la vista Resum.",
+    cardSavings: "Cost d'avui", savPaid: "Pagat", savWithout: "Sense bateria", savToday: "Estalvi", savHomeCover: "Cobrir la casa amb la bateria", savGridSale: "Venda a xarxa des de la bateria", savGridCharge: "Càrrega de xarxa", savStoredSun: "Sol guardat (venda a la qual es renuncia)", savSince: "Des del {date}: {value} d'estalvi", savRecovered: "{pct} % de la instal·lació recuperat", savSellBuy: "Exportació valorada al preu de compra (no hi ha preu de venda).", savNoData: "{hours} h sense dades avui.",
     cardFlow: "Flux d'energia", cardSoc: "Estat del sistema", cardDaily: "Energia avui",
     cardWeekly: "Energia setmanal", cardPower: "Potències", cardSocToday: "SOC · avui",
     dailyOperationTitle: "Operació diària", dailyOperationInterval: "15 min",
@@ -338,6 +341,7 @@ const I18N = {
     zoomReset: "Alles",
     infoModel: "Modell", infoSoftware: "Software", infoSerial: "Seriennr.", infoInverter: "Wechselrichter", infoPowerModule: "Leistungsmodul",
     placeholderMsg: "Diese Ansicht kommt in einer späteren Phase. Nutze vorerst die Übersicht.",
+    cardSavings: "Kosten heute", savPaid: "Bezahlt", savWithout: "Ohne Batterie", savToday: "Ersparnis", savHomeCover: "Haus aus der Batterie versorgt", savGridSale: "Aus der Batterie ins Netz verkauft", savGridCharge: "Netzladung", savStoredSun: "Gespeicherte Sonne (entgangener Verkauf)", savSince: "Seit {date}: {value} gespart", savRecovered: "{pct} % der Anlage wieder eingespielt", savSellBuy: "Einspeisung zum Bezugspreis bewertet (kein Einspeisepreis gesetzt).", savNoData: "{hours} h ohne Daten heute.",
     cardFlow: "Energiefluss", cardSoc: "Systemstatus", cardDaily: "Energie heute",
     cardWeekly: "Wochenenergie", cardPower: "Leistung", cardSocToday: "SOC · heute",
     dailyOperationTitle: "Tagesbetrieb", dailyOperationInterval: "15 Min.",
@@ -426,6 +430,7 @@ const I18N = {
     zoomReset: "Tout",
     infoModel: "Modèle", infoSoftware: "Logiciel", infoSerial: "N° série", infoInverter: "Onduleur", infoPowerModule: "Module de puissance",
     placeholderMsg: "Cette vue arrivera dans une phase ultérieure. Pour l'instant, utilisez la vue Résumé.",
+    cardSavings: "Coût du jour", savPaid: "Payé", savWithout: "Sans batterie", savToday: "Économie", savHomeCover: "Maison couverte par la batterie", savGridSale: "Vente au réseau depuis la batterie", savGridCharge: "Charge réseau", savStoredSun: "Soleil stocké (vente abandonnée)", savSince: "Depuis le {date} : {value} économisés", savRecovered: "{pct} % de l'installation amorti", savSellBuy: "Export valorisé au prix d'achat (aucun prix de vente défini).", savNoData: "{hours} h sans données aujourd'hui.",
     cardFlow: "Flux d'énergie", cardSoc: "État du système", cardDaily: "Énergie aujourd'hui",
     cardWeekly: "Énergie hebdomadaire", cardPower: "Puissances", cardSocToday: "SOC · aujourd'hui",
     dailyOperationTitle: "Opération quotidienne", dailyOperationInterval: "15 min",
@@ -514,6 +519,7 @@ const I18N = {
     zoomReset: "Alles",
     infoModel: "Model", infoSoftware: "Software", infoSerial: "Serienr.", infoInverter: "Omvormer", infoPowerModule: "Vermogensmodule",
     placeholderMsg: "Deze weergave komt in een latere fase. Gebruik voorlopig het Overzicht.",
+    cardSavings: "Kosten vandaag", savPaid: "Betaald", savWithout: "Zonder batterij", savToday: "Besparing", savHomeCover: "Huis gedekt door de batterij", savGridSale: "Vanuit de batterij aan het net verkocht", savGridCharge: "Netladen", savStoredSun: "Zon opgeslagen (misgelopen verkoop)", savSince: "Sinds {date}: {value} bespaard", savRecovered: "{pct} % van de installatie terugverdiend", savSellBuy: "Teruglevering gewaardeerd tegen de inkoopprijs (geen terugleverprijs ingesteld).", savNoData: "{hours} u zonder gegevens vandaag.",
     cardFlow: "Energiestroom", cardSoc: "Systeemstatus", cardDaily: "Energie vandaag",
     cardWeekly: "Energie per week", cardPower: "Vermogen", cardSocToday: "SOC · vandaag",
     dailyOperationTitle: "Dagelijkse werking", dailyOperationInterval: "15 min",
@@ -921,6 +927,10 @@ const K = {
   sysDailyHome: "system_daily_home_energy", // exact daily home consumption (kWh)
   sysDailyGridImport: "system_daily_grid_import_energy", // exact daily grid import (kWh)
   sysDailyGridExport: "system_daily_grid_export_energy", // exact daily grid export (kWh)
+  sysDailyCost: "system_daily_cost", // paid today (currency)
+  sysDailyCostWithout: "system_daily_cost_without_battery", // same day with no battery
+  sysDailySavings: "system_daily_savings", // the difference, with its four lines as attributes
+  sysTotalSavings: "system_total_savings", // since the count began
   consumptionProfile: "expected_home_consumption_profile",
   sysAlarm: "system_alarm_status",
   pdQuality: "system_pd_control_quality", // PD control-quality verdict
@@ -2698,7 +2708,9 @@ class MarstekVenusPanel extends HTMLElement {
       c.soc,
       wrap("resumen-lower", [
         c.flow,
-        wrap("charts-2x2", [c.daily, c.weekly, c.power, c.mini]),
+        // The fourth cell is the cost card; SOC today only stands in for it
+        // while there is no price source (the daily operation chart draws the SOC).
+        wrap("charts-2x2", [c.daily, c.weekly, c.power, c.savings, c.mini]),
       ]),
       c.dailyOperation,
     ]);
@@ -2722,6 +2734,7 @@ class MarstekVenusPanel extends HTMLElement {
       weekly: this._buildWeeklyCard(),
       power: this._buildPowerHistoryCard(),
       mini: this._buildMiniHistory(),
+      savings: this._buildSavingsCard(),
       dailyOperation: this._buildDailyOperationTimelineCard(),
     };
   }
@@ -4568,6 +4581,74 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // ----- Daily energy card -----
+  /**
+   * Cost of the day with and without the battery. Hidden until the backend
+   * has counted something: it needs a price source.
+   */
+  _buildSavingsCard() {
+    const { card } = this._card(this._t("cardSavings"), "mdi:piggy-bank-outline");
+    card.classList.add("savings-card");
+    card.hidden = true;
+    const body = document.createElement("div");
+    body.className = "sav-body";
+    const fig = (cls, label) => `
+      <div class="sav-fig sav-fig-${cls}"><span class="muted">${label}</span><span class="num sav-${cls}">—</span></div>`;
+    const line = (cls, label) => `
+      <div class="sav-line"><span class="muted">${label}</span><span class="num sav-${cls}">—</span></div>`;
+    body.innerHTML = `
+      <div class="sav-top">${fig("paid", this._t("savPaid"))}${fig("without", this._t("savWithout"))}${fig("saving", this._t("savToday"))}</div>
+      <div class="sav-lines">${line("home_cover", this._t("savHomeCover"))}${line("grid_sale", this._t("savGridSale"))}${line("grid_charge", this._t("savGridCharge"))}${line("stored_sun", this._t("savStoredSun"))}</div>
+      <div class="sav-foot"><span class="sav-total"></span><span class="sav-note dim"></span></div>`;
+    card.appendChild(body);
+    const figs = body.querySelectorAll(".sav-fig");
+    this._linkMoreInfo(figs[0], this._sysEntityId(K.sysDailyCost));
+    this._linkMoreInfo(figs[1], this._sysEntityId(K.sysDailyCostWithout));
+    this._linkMoreInfo(figs[2], this._sysEntityId(K.sysDailySavings));
+    this._linkMoreInfo(body.querySelector(".sav-total"), this._sysEntityId(K.sysTotalSavings));
+    this._r.savCard = card;
+    this._r.savBody = body;
+    return card;
+  }
+
+  _updateSavingsCard() {
+    const card = this._r.savCard;
+    if (!card) return;
+    const { byKey } = this._index();
+    const day = this._stateFor(byKey, K.sysDailySavings);
+    const saving = this._num(day);
+    card.hidden = saving == null;
+    if (this._cards && this._cards.mini) this._cards.mini.hidden = saving != null;
+    if (saving == null) return;
+    const symbol = this._dailyOperationPriceUnit().replace("/kWh", "");
+    const money = (v, signed) =>
+      v == null ? "—" : `${signed && v > 0 ? "+" : ""}${this._nf(v, 2)} ${symbol}`;
+    const set = (cls, text) => { this._r.savBody.querySelector(`.sav-${cls}`).textContent = text; };
+    set("paid", money(this._num(this._stateFor(byKey, K.sysDailyCost))));
+    set("without", money(this._num(this._stateFor(byKey, K.sysDailyCostWithout))));
+    set("saving", money(saving));
+    const attrs = day.attributes || {};
+    for (const name of ["home_cover", "grid_sale", "grid_charge", "stored_sun"]) {
+      set(name, money(this._attrNum(attrs, name), true));
+    }
+    const total = this._stateFor(byKey, K.sysTotalSavings);
+    const totalAttrs = (total && total.attributes) || {};
+    let foot = "";
+    if (total && totalAttrs.since) {
+      foot = this._t("savSince", {
+        date: new Date(`${totalAttrs.since}T00:00:00`).toLocaleDateString(this._lang()),
+        value: money(this._num(total)),
+      });
+      const pct = this._attrNum(totalAttrs, "recovered_pct");
+      if (pct != null) foot += ` · ${this._t("savRecovered", { pct: this._nf(pct, 1) })}`;
+    }
+    set("total", foot);
+    const notes = [];
+    if (attrs.sell_price === "buy") notes.push(this._t("savSellBuy"));
+    const gap = this._attrNum(attrs, "hours_without_data");
+    if (gap != null && gap >= 0.1) notes.push(this._t("savNoData", { hours: this._nf(gap, 1) }));
+    set("note", notes.join(" "));
+  }
+
   _buildDailyCard() {
     const { card } = this._card(this._t("cardDaily"), "mdi:calendar-today");
     card.classList.add("daily-card");
@@ -5595,6 +5676,8 @@ class MarstekVenusPanel extends HTMLElement {
       r.dExpectedV.innerHTML = `${this._nf(expected, 2)}${u}`;
       r.dExpectedBar.style.width = (expected / max) * 100 + "%";
     }
+
+    this._updateSavingsCard();
 
     // ----- diagnostics (section 2, two columns) -----
     const ds = m.diagStates || {};
@@ -8318,6 +8401,15 @@ class MarstekVenusPanel extends HTMLElement {
       .socbar { height: 8px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
       .socbar > span { display: block; height: 100%; border-radius: 999px; background: var(--battery); transition: width 0.8s cubic-bezier(.4,0,.2,1); }
       .daily-body { display: flex; flex-direction: column; gap: 10px; }
+      .sav-body { display: flex; flex-direction: column; gap: 12px; }
+      .sav-top { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+      .sav-fig { display: flex; flex-direction: column; gap: 2px; }
+      .sav-fig .num { font-size: 20px; }
+      .sav-fig-saving .num { color: var(--accent); }
+      .sav-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 28px; }
+      .sav-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+      .sav-foot { display: flex; flex-direction: column; gap: 2px; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
+      .sav-note { font-size: 11px; }
       .daily-row { display: flex; flex-direction: column; gap: 4px; }
       .daily-row-forecast { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
       .daily-row-forecast .socbar > span,

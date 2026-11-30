@@ -1939,6 +1939,18 @@
       "system_daily_grid_export_energy": {
         "name": "Exportació Diària de Xarxa"
       },
+      "system_daily_cost": {
+        "name": "Cost d'Avui"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Cost d'Avui sense Bateria"
+      },
+      "system_daily_savings": {
+        "name": "Estalvi d'Avui"
+      },
+      "system_total_savings": {
+        "name": "Estalvi Acumulat"
+      },
       "non_responsive_batteries": {
         "name": "Bateries Sense Resposta"
       },
@@ -2911,6 +2923,9 @@
       }
     },
     "number": {
+      "savings_install_cost": {
+        "name": "Cost de la Instal·lació"
+      },
       "surplus_hold_min_saving": {
         "name": "Estalvi mínim de retenció d'excedent"
       },
