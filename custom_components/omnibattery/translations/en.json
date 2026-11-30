@@ -1936,6 +1936,30 @@
       "system_daily_grid_export_energy": {
         "name": "Daily Grid Export"
       },
+      "system_daily_cost": {
+        "name": "Cost Today"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Cost Today Without Battery"
+      },
+      "system_daily_savings": {
+        "name": "Battery Savings Today"
+      },
+      "system_total_savings": {
+        "name": "Total Battery Savings"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Cost Today Without Solar or Battery"
+      },
+      "system_daily_solar_savings": {
+        "name": "Solar Savings Today"
+      },
+      "system_total_solar_savings": {
+        "name": "Total Solar Savings"
+      },
+      "system_savings_history": {
+        "name": "Savings This Month"
+      },
       "non_responsive_batteries": {
         "name": "Non-Responsive Batteries"
       },

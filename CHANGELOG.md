@@ -2,6 +2,10 @@
 
 ## [2.0.0b4] - 2026-11-29
 
+### Added
+
+- **Cost of the day with and without the battery**: with a price source, a *Cost today* card in the Overview (in place of *SOC · today*) shows what the day cost, what it would have cost with no battery and with no panels, and what each one saved, by day and by calendar month. With Hourly Net Balance on, each hour is settled on its net energy. Not a bill.
+
 ### Changed
 
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.

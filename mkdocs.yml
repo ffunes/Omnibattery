@@ -110,6 +110,7 @@ plugins:
             Cell balance monitor: Monitor de equilibrio de celdas
             Multiple batteries: Varias baterías
             Daily operation timeline: Cronología diaria
+            Battery savings: Ahorro de la batería
             Hardware and meters: Hardware y medidores
             Shelly Pro 3EM MQTT scripts: Scripts MQTT para Shelly Pro 3EM
             Automations: Automatizaciones
@@ -206,6 +207,7 @@ nav:
           - Cell balance monitor: features/cell-balance-monitor.md
       - Multiple batteries: features/multi-battery.md
       - Daily operation timeline: features/daily-operation-timeline.md
+      - Battery savings: features/battery-savings.md
   - Hardware and meters:
       - Shelly Pro 3EM MQTT scripts: hardware/shelly-pro-3em-mqtt-script.md
   - Automations:

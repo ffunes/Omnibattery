@@ -1939,6 +1939,30 @@
       "system_daily_grid_export_energy": {
         "name": "Exportación Diaria de Red"
       },
+      "system_daily_cost": {
+        "name": "Coste de Hoy"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Coste de Hoy sin Batería"
+      },
+      "system_daily_savings": {
+        "name": "Ahorro de la Batería Hoy"
+      },
+      "system_total_savings": {
+        "name": "Ahorro Acumulado de la Batería"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Coste de Hoy sin Placas ni Batería"
+      },
+      "system_daily_solar_savings": {
+        "name": "Ahorro de las Placas Hoy"
+      },
+      "system_total_solar_savings": {
+        "name": "Ahorro Acumulado de las Placas"
+      },
+      "system_savings_history": {
+        "name": "Ahorro de Este Mes"
+      },
       "non_responsive_batteries": {
         "name": "Baterías Sin Respuesta"
       },

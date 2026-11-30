@@ -1939,6 +1939,30 @@
       "system_daily_grid_export_energy": {
         "name": "Dagelijkse Netexport"
       },
+      "system_daily_cost": {
+        "name": "Kosten Vandaag"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Kosten Vandaag zonder Batterij"
+      },
+      "system_daily_savings": {
+        "name": "Besparing Batterij Vandaag"
+      },
+      "system_total_savings": {
+        "name": "Totale Besparing Batterij"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Kosten Vandaag zonder Zonnepanelen of Batterij"
+      },
+      "system_daily_solar_savings": {
+        "name": "Besparing Zonnepanelen Vandaag"
+      },
+      "system_total_solar_savings": {
+        "name": "Totale Besparing Zonnepanelen"
+      },
+      "system_savings_history": {
+        "name": "Besparing Deze Maand"
+      },
       "non_responsive_batteries": {
         "name": "Niet-reagerende Batterijen"
       },

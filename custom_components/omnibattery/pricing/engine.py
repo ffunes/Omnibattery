@@ -1622,6 +1622,29 @@ class PricingManager:
             self._td20_export_price() is not None
         )
 
+    def current_trade_prices(self) -> tuple[float, float, float] | None:
+        """Buy price and the two sell prices of the moment, or None without one.
+
+        The sell prices are for solar export (with Zonneplan's sun bonus) and
+        for what the battery exports (without it). With no export curve both
+        are the buy price, the planner's own rule (net metering).
+        """
+        buy = self._get_current_price()
+        if buy is None:
+            return None
+        if not self._has_export_curve():
+            return buy, buy, buy
+        now = self._now()
+        sells = []
+        for solar_bonus in (True, False):
+            for slot in self.get_future_export_price_slots(solar_bonus=solar_bonus):
+                if slot.start <= now < slot.end:
+                    sells.append(slot.price)
+                    break
+            else:
+                return None
+        return buy, sells[0], sells[1]
+
     def _apply_zonneplan_export_bonus(
         self, slots: list, integration_type: str, entity_id: str | None = None
     ) -> list:
