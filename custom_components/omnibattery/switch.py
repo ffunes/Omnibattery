@@ -73,7 +73,6 @@ from .notifications import (
     text,
 )
 from .pricing.engine import DynamicPricingEvaluationHorizon
-from .sensors.savings_sensors import SavingsNetSettlementSwitch
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -240,10 +239,6 @@ async def async_setup_entry(
         if not excluded_devices[index].get("ev_charger_no_telemetry", False):
             entities.append(ExcludedDeviceDynamicPowerControlSwitch(hass, entry, index))
         entities.append(ExcludedDeviceCoverHomeSwitch(hass, entry, index))
-
-    savings = getattr(controller, "_savings_tracker", None)
-    if savings is not None:
-        entities.append(SavingsNetSettlementSwitch(savings))
 
     async_add_entities(entities)
 

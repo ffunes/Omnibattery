@@ -13,7 +13,7 @@ The AC port is the boundary, so the battery's own losses are already inside
 (it takes more than it gives back), and panels wired to a battery count as part
 of it: "without the battery" is also without them.
 
-Under hourly net settlement (Spain's "balance neto horario") the meter is
+With Hourly Net Balance on (Spain's "balance neto horario") the meter is
 settled per civil hour: what was imported and exported inside the hour cancels
 out and only the net is bought or sold. Each world is then priced on its net
 energy of the hour, not instant by instant.
@@ -257,10 +257,6 @@ class SavingsTracker:
         self._prices_quarter: datetime | None = None
         self._last_save_mono = monotonic()
         self._net_hour: _NetHour | None = None
-        # Hourly settlement: True/False once decided, None while nobody has.
-        # Its own setting, not the Hourly Net Balance control: that one is
-        # switched off for part of the day by people whose meter still nets.
-        self.net_balance_setting: bool | None = None
 
     # ------------------------------------------------------------------
     # Persistence
@@ -276,8 +272,6 @@ class SavingsTracker:
             return
         self.total = Tally.from_dict(data.get("total"))
         self.since = data.get("since")
-        setting = data.get("net_balance")
-        self.net_balance_setting = setting if isinstance(setting, bool) else None
         months = data.get("months")
         if isinstance(months, dict):
             self.months = {str(key): Tally.from_dict(value) for key, value in months.items()}
@@ -298,7 +292,6 @@ class SavingsTracker:
     def _data(self) -> dict:
         return {
             "since": self.since,
-            "net_balance": self.net_balance_setting,
             "total": asdict(self.total),
             "months": {key: asdict(tally) for key, tally in self.months.items()},
             "today_date": self.today_date,
@@ -365,16 +358,8 @@ class SavingsTracker:
 
     @property
     def net_balance(self) -> bool:
-        """Whether the meter is settled per hour.
-
-        Undecided, it turns on for good the first time the Hourly Net Balance
-        control is seen on: whoever uses that control has such a meter.
-        """
-        if self.net_balance_setting is None and getattr(
-            self._controller, "hourly_balance_enabled", False
-        ):
-            self.net_balance_setting = True
-        return bool(self.net_balance_setting)
+        """Whether the meter is settled per hour (Hourly Net Balance is on)."""
+        return bool(getattr(self._controller, "hourly_balance_enabled", False))
 
     def sample(self, now: datetime | None = None) -> None:
         """Book the interval since the last sample. Called every control cycle."""

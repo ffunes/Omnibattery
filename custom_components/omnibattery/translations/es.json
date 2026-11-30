@@ -1855,9 +1855,6 @@
       "time_slot": {
         "name": "Franja Horaria {slot_number}"
       },
-      "savings_net_settlement": {
-        "name": "Ahorro: Liquidación por Balance Neto Horario"
-      },
       "hourly_balance": {
         "name": "Balance Neto"
       }

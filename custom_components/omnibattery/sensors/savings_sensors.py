@@ -4,8 +4,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from homeassistant.components.switch import SwitchEntity
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -145,7 +143,7 @@ class SavingsSensor(SensorEntity):
                 **_lines(tracker.today),
                 "hours_without_data": round(tracker.hours_without_data(), 2),
                 "hours_partial": round(tracker.partial_s / 3600.0, 2),
-                # Settled per civil hour on its net energy.
+                # Settled per civil hour on its net energy (Hourly Net Balance).
                 "net_balance": tracker.net_balance,
                 # Which price the export is valued at: its own, or the buy
                 # price (the planner's rule when no export price is set).
@@ -163,40 +161,6 @@ class SavingsSensor(SensorEntity):
         if self._kind == "total_solar_savings":
             return _lines(tracker.total, _SOLAR_LINES)
         return None
-
-    @property
-    def device_info(self):
-        return _device_info()
-
-
-class SavingsNetSettlementSwitch(SwitchEntity):
-    """Whether the meter is settled per hour on its net energy (Spain)."""
-
-    _attr_has_entity_name = True
-    _attr_translation_key = "savings_net_settlement"
-    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}savings_net_settlement"
-    _attr_icon = "mdi:scale-balance"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_should_poll = True
-
-    def __init__(self, tracker: SavingsTracker) -> None:
-        self._tracker = tracker
-        self.entity_id = system_entity_id("switch", "savings_net_settlement")
-
-    @property
-    def is_on(self) -> bool:
-        return self._tracker.net_balance
-
-    async def _set(self, value: bool) -> None:
-        self._tracker.net_balance_setting = value
-        await self._tracker.async_save()
-        self.async_write_ha_state()
-
-    async def async_turn_on(self, **kwargs) -> None:
-        await self._set(True)
-
-    async def async_turn_off(self, **kwargs) -> None:
-        await self._set(False)
 
     @property
     def device_info(self):

@@ -1852,9 +1852,6 @@
       "time_slot": {
         "name": "Time Slot {slot_number}"
       },
-      "savings_net_settlement": {
-        "name": "Savings: Hourly Net Settlement"
-      },
       "hourly_balance": {
         "name": "Net Balance"
       }

@@ -1840,9 +1840,6 @@
       "time_slot": {
         "name": "Plage Horaire {slot_number}"
       },
-      "savings_net_settlement": {
-        "name": "Économies : Règlement Net Horaire"
-      },
       "hourly_balance": {
         "name": "Bilan Net"
       },
