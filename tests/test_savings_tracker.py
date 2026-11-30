@@ -451,6 +451,29 @@ def test_net_balance_settles_each_hour_on_its_own(world):
     assert tracker.today.paid == pytest.approx(0.6 * 0.30 - 0.6 * 0.10, abs=0.003)
 
 
+async def test_hourly_settlement_outlives_the_control_being_switched_off(world):
+    """The control goes off every evening by automation; the meter still nets."""
+    from custom_components.omnibattery.sensors.savings_sensors import SavingsNetSettlementSwitch
+
+    tracker = world.tracker()
+    assert tracker.net_balance is False
+    world.controller.hourly_balance_enabled = True
+    assert tracker.net_balance is True
+    world.controller.hourly_balance_enabled = False
+    assert tracker.net_balance is True
+
+    await tracker.async_save()
+    restored = world.tracker()
+    await restored.async_load()
+    assert restored.net_balance is True
+
+    switch = SavingsNetSettlementSwitch(restored)
+    switch.async_write_ha_state = lambda: None
+    await switch.async_turn_off()
+    world.controller.hourly_balance_enabled = True
+    assert restored.net_balance is False  # an explicit choice is not overridden
+
+
 def test_each_calendar_month_keeps_its_own_figures(world):
     world.now = datetime(2026, 12, 31, 23, 30, 0)
     world.batteries[0].data["w"] = 1000.0

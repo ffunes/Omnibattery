@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Cost of the day with and without the battery**: with a price source, a *Cost today* card in the Overview (in place of *SOC · today*) shows what the day cost, what it would have cost with no battery and with no panels, and what each one saved, by day and by calendar month. With Hourly Net Balance on, each hour is settled on its net energy. Not a bill.
+- **Cost of the day with and without the battery**: with a price source, a *Cost today* card in the Overview (in place of *SOC · today*) shows what the day cost, what it would have cost with no battery and with no panels, and what each one saved, by day and by calendar month. Under hourly net settlement (its own switch, on by itself once Hourly Net Balance is used) each hour is priced on its net energy. Not a bill.
 
 ### Changed
 

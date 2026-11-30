@@ -1840,6 +1840,9 @@
       "time_slot": {
         "name": "Franja Horària {slot_number}"
       },
+      "savings_net_settlement": {
+        "name": "Estalvi: Liquidació per Balanç Net Horari"
+      },
       "hourly_balance": {
         "name": "Balanç Net"
       },

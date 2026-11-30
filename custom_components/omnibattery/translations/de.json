@@ -1840,6 +1840,9 @@
       "time_slot": {
         "name": "Zeitfenster {slot_number}"
       },
+      "savings_net_settlement": {
+        "name": "Ersparnis: Stündliche Saldierung"
+      },
       "hourly_balance": {
         "name": "Netto-Balance"
       },
