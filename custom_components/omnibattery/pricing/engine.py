@@ -6224,6 +6224,7 @@ class PricingManager:
             "sales": getattr(controller, "_dp_plan_sales", None),
             "solar_delay": bool(getattr(controller, "_dp_plan_solar_delay", False)),
             "quarters": getattr(controller, "_dp_plan_quarters", None) or (),
+            "weekly_full_at": getattr(controller, "_dp_weekly_full_at", None),
             "room": {
                 slot: kw for slot, (kw, _level) in getattr(self._plan_room(), "orders", {}).items()
             },

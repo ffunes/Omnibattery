@@ -772,8 +772,17 @@ def format_dynamic_pricing_notification(
         # The optimizer's "ok" with nothing booked: its projection never runs
         # short. The scalar balance can still ask for a charge (a weekly full
         # charge's gap that the sun fills): the plan's answer is the card's.
+        # Not for a charge put off to tomorrow's slots, a guaranteed floor, or
+        # a weekly charge the plan does not see reaching the top.
         plan_needs_nothing = (
-            optimizer and decision_data.get("chronological_plan_reason") == "ok"
+            optimizer
+            and decision_data.get("chronological_plan_reason") == "ok"
+            and not decision_data.get("deferred_to_next_day")
+            and not decision_data.get("floor_active")
+            and (
+                not decision_data.get("weekly_full_charge_active")
+                or (plan_orders or {}).get("weekly_full_at") is not None
+            )
         )
         if not decision_data.get("should_charge", False) or plan_needs_nothing:
             title = translate(lang, "plan.pricing.not_needed.title")

@@ -717,12 +717,26 @@ def test_optimizer_plan_that_buys_nothing_is_not_a_full_battery():
     # balance asks for the weekly gap, the plan books nothing (30 Nov 2026:
     # the card said "nothing can be stored now" with a 4.87 kWh deficit).
     decision = _decision(should_charge=True, energy_deficit_kwh=4.87, avg_soc=48.0,
-                         planner="optimizer", chronological_plan_reason="ok")
+                         planner="optimizer", chronological_plan_reason="ok",
+                         weekly_full_charge_active=True)
     title, message, _ = notifications.format_dynamic_pricing_notification(
-        decision, None, **_DP_CFG)
+        decision, None, plan_orders={"weekly_full_at": _DAY}, **_DP_CFG)
     assert title.endswith("NOT needed")
     assert "nothing can be stored now" not in message
     assert "Energy deficit" not in message and "4.87" not in message
+
+
+@pytest.mark.parametrize("extra, orders", [
+    ({"weekly_full_charge_active": True}, {}),  # the plan does not reach the top
+    ({"floor_active": True}, {}),
+    ({"deferred_to_next_day": True}, {}),
+])
+def test_optimizer_plan_that_buys_nothing_keeps_the_cards_that_still_need_the_grid(extra, orders):
+    decision = _decision(should_charge=True, energy_deficit_kwh=4.87, planner="optimizer",
+                         chronological_plan_reason="ok", **extra)
+    title, _, _ = notifications.format_dynamic_pricing_notification(
+        decision, None, plan_orders=orders, **_DP_CFG)
+    assert not title.endswith("NOT needed")
 
 
 def test_optimizer_price_info_groups_the_cheap_hours_without_tags():
