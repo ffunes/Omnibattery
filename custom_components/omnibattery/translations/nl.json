@@ -1840,6 +1840,9 @@
       "time_slot": {
         "name": "Tijdslot {slot_number}"
       },
+      "savings_net_settlement": {
+        "name": "Besparing: Saldering per Uur"
+      },
       "hourly_balance": {
         "name": "Nettosaldo"
       },
