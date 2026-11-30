@@ -262,6 +262,7 @@ from .infra.mac_tracking import publishable_macs
 from .infra.device_lookup import get_entry_device
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
+from .tracking.savings_tracker import SavingsTracker, has_price_source
 from .tracking.non_responsive_tracker import NonResponsiveTracker
 from .tracking.daily_timeline import (
     ACTION_DISCHARGE,
@@ -1426,6 +1427,7 @@ class ChargeDischargeController:
         # ConsumptionTracker owns its own Stores (consumption history, accumulators,
         # solar T_start). Set from async_setup_entry after the controller exists.
         self._consumption_tracker = None
+        self._savings_tracker = None
         self._accumulation_frozen = False
         self._daily_operation_timeline = None
         self.daily_operation_timeline = None
@@ -10448,6 +10450,8 @@ class ChargeDischargeController:
             await self._consumption_tracker.accumulate_daily_home_energy()
             await self._consumption_tracker.accumulate_daily_grid_energy()
             self._consumption_tracker.maybe_save_accumulators()
+            if self._savings_tracker is not None:
+                self._savings_tracker.sample()
 
         # The timeline is a diagnostic boundary. It observes the completed
         # telemetry/profile work and never gates or alters the control cycle.
@@ -12797,6 +12801,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     await consumption_tracker.load_accumulators()
     await consumption_tracker.load_daily_energy()
 
+    # Cost of the day with and without the battery: only with a price source.
+    if has_price_source(controller):
+        controller._savings_tracker = SavingsTracker(hass, controller)
+        await controller._savings_tracker.async_load()
+
     # Restore weekly charge completion state from previous session
     await controller._weekly_charge_mgr.load_state()
     await controller._charge_delay_mgr.load_state()
@@ -13303,6 +13312,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "consumption tracker",
                 controller._consumption_tracker.async_save_all,
             )
+
+        if controller and controller._savings_tracker is not None:
+            await _persist("savings", controller._savings_tracker.async_save)
 
         if controller:
             timeline = getattr(controller, "_daily_operation_timeline", None)
