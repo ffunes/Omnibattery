@@ -1960,6 +1960,9 @@
       "system_total_solar_savings": {
         "name": "Ersparnis der Solaranlage Gesamt"
       },
+      "system_savings_history": {
+        "name": "Ersparnis Diesen Monat"
+      },
       "non_responsive_batteries": {
         "name": "Nicht reagierende Batterien"
       },

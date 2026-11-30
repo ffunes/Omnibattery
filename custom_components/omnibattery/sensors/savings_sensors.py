@@ -42,6 +42,58 @@ def _device_info() -> dict:
     }
 
 
+def _month_row(month: str, tally: Tally) -> dict:
+    return {
+        "month": month,
+        "battery": round(tally.saving, 2) + 0.0,
+        "solar": round(tally.solar_saving, 2) + 0.0,
+        **_lines(tally, _LINES + _SOLAR_LINES),
+    }
+
+
+class SavingsHistorySensor(SensorEntity):
+    """This month's saving, with every calendar month since the count began.
+
+    The months are an attribute the recorder leaves out: the list only grows,
+    and a copy of it per state change would bloat the database.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "system_savings_history"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}savings_history"
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:calendar-month"
+    _attr_should_poll = True
+    _unrecorded_attributes = frozenset({"months"})
+
+    def __init__(self, tracker: SavingsTracker, currency: str) -> None:
+        self._tracker = tracker
+        self._attr_native_unit_of_measurement = currency
+        self.entity_id = system_entity_id("sensor", "savings_history")
+
+    @property
+    def native_value(self) -> float | None:
+        """What battery and panels saved together in the current calendar month."""
+        tally = self._tracker.months.get(dt_util.now().strftime("%Y-%m"))
+        if tally is None:
+            return None
+        return round(tally.saving + tally.solar_saving, 2) + 0.0
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            "months": [
+                _month_row(month, tally)
+                for month, tally in sorted(self._tracker.months.items(), reverse=True)
+            ]
+        }
+
+    @property
+    def device_info(self):
+        return _device_info()
+
+
 def _lines(tally: Tally, names: tuple[str, ...] = _LINES) -> dict[str, float]:
     return {name: round(getattr(tally, name), 2) + 0.0 for name in names}
 
@@ -91,6 +143,8 @@ class SavingsSensor(SensorEntity):
                 **_lines(tracker.today),
                 "hours_without_data": round(tracker.hours_without_data(), 2),
                 "hours_partial": round(tracker.partial_s / 3600.0, 2),
+                # Settled per civil hour on its net energy (Hourly Net Balance).
+                "net_balance": tracker.net_balance,
                 # Which price the export is valued at: its own, or the buy
                 # price (the planner's rule when no export price is set).
                 "sell_price": "export"

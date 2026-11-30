@@ -57,6 +57,7 @@ from .sensors.aggregate_sensors import AGGREGATE_SENSOR_DEFINITIONS, SYSTEM_BATT
 from .sensors.savings_sensors import (
     SAVINGS_SENSOR_KINDS,
     SOLAR_SAVINGS_SENSOR_KINDS,
+    SavingsHistorySensor,
     SavingsSensor,
 )
 from .sensors.calculated_sensors import (
@@ -310,6 +311,7 @@ async def async_setup_entry(
         entities.extend(
             SavingsSensor(controller, savings, kind, hass.config.currency) for kind in kinds
         )
+        entities.append(SavingsHistorySensor(savings, hass.config.currency))
 
     # Quarter-hour household profile.  It is diagnostic-only and remains
     # available even while it is learning; control consumers explicitly inspect

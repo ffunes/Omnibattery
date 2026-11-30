@@ -1960,6 +1960,9 @@
       "system_total_solar_savings": {
         "name": "Ahorro Acumulado de las Placas"
       },
+      "system_savings_history": {
+        "name": "Ahorro de Este Mes"
+      },
       "non_responsive_batteries": {
         "name": "Baterías Sin Respuesta"
       },

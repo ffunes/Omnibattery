@@ -1960,6 +1960,9 @@
       "system_total_solar_savings": {
         "name": "Totale Besparing Zonnepanelen"
       },
+      "system_savings_history": {
+        "name": "Besparing Deze Maand"
+      },
       "non_responsive_batteries": {
         "name": "Niet-reagerende Batterijen"
       },

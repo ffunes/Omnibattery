@@ -1957,6 +1957,9 @@
       "system_total_solar_savings": {
         "name": "Total Solar Savings"
       },
+      "system_savings_history": {
+        "name": "Savings This Month"
+      },
       "non_responsive_batteries": {
         "name": "Non-Responsive Batteries"
       },

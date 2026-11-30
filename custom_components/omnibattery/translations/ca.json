@@ -1960,6 +1960,9 @@
       "system_total_solar_savings": {
         "name": "Estalvi Acumulat de les Plaques"
       },
+      "system_savings_history": {
+        "name": "Estalvi d'Aquest Mes"
+      },
       "non_responsive_batteries": {
         "name": "Bateries Sense Resposta"
       },

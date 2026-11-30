@@ -13,6 +13,11 @@ The AC port is the boundary, so the battery's own losses are already inside
 (it takes more than it gives back), and panels wired to a battery count as part
 of it: "without the battery" is also without them.
 
+With Hourly Net Balance on (Spain's "balance neto horario") the meter is
+settled per civil hour: what was imported and exported inside the hour cancels
+out and only the net is bought or sold. Each world is then priced on its net
+energy of the hour, not instant by instant.
+
 Not the bill: no fixed term, no taxes the price source leaves out, no saving on
 contracted power.
 """
@@ -106,6 +111,11 @@ class Tally:
         for field in fields(self):
             setattr(self, field.name, getattr(self, field.name) + getattr(other, field.name))
 
+    def minus(self, other: Tally) -> Tally:
+        return Tally(
+            **{f.name: getattr(self, f.name) - getattr(other, f.name) for f in fields(self)}
+        )
+
     @classmethod
     def from_dict(cls, data: Any) -> Tally:
         tally = cls()
@@ -171,6 +181,56 @@ def interval_tally(
     return tally
 
 
+@dataclass
+class _NetHour:
+    """The civil hour in progress under hourly net balance.
+
+    Not stored: after a restart the part already booked stays as it was and
+    the rest of the hour nets on its own.
+    """
+
+    start: datetime
+    seconds: float = 0.0
+    # Price x seconds, for the hour's time-weighted prices.
+    buy_s: float = 0.0
+    sell_solar_s: float = 0.0
+    sell_battery_s: float = 0.0
+    # Net kWh (import positive) of the real meter, with no battery, and with
+    # neither panels nor battery.
+    net: float = 0.0
+    net_without: float = 0.0
+    net_bare: float = 0.0
+    # What this hour has put into the totals so far.
+    booked: Tally | None = None
+
+    def add(
+        self, grid_w: float, battery_w: float, solar_w: float, seconds: float, prices: TradePrices
+    ) -> Tally:
+        """Add one interval (mean powers) and return what it changes in the hour's money."""
+        self.seconds += seconds
+        self.buy_s += prices.buy * seconds
+        self.sell_solar_s += prices.sell_solar * seconds
+        self.sell_battery_s += prices.sell_battery * seconds
+        kwh = seconds / 3_600_000.0
+        self.net += grid_w * kwh
+        self.net_without += (grid_w + battery_w) * kwh
+        self.net_bare += (grid_w + battery_w + solar_w) * kwh
+        mean = TradePrices(
+            self.buy_s / self.seconds,
+            self.sell_solar_s / self.seconds,
+            self.sell_battery_s / self.seconds,
+        )
+        # The hour's net energies as one hour at constant power: the same sum
+        # as an interval, on what is left after the hour cancels out.
+        grid = self.net * 1000.0
+        battery = (self.net_without - self.net) * 1000.0
+        solar = (self.net_bare - self.net_without) * 1000.0
+        settled = interval_tally(grid, grid, battery, battery, 1.0, mean, solar, solar)
+        delta = settled.minus(self.booked or Tally())
+        self.booked = settled
+        return delta
+
+
 class SavingsTracker:
     """Running cost of today and of all time, with and without the battery."""
 
@@ -180,6 +240,9 @@ class SavingsTracker:
         self._store: Store = Store(hass, STORE_VERSION, STORE_KEY)
         self.today = Tally()
         self.total = Tally()
+        # Calendar months, "YYYY-MM" -> Tally, kept for good: the month by
+        # month figures are what a payback sum is made of.
+        self.months: dict[str, Tally] = {}
         self.today_date: str | None = None
         # When today's count began: midnight, or the first sample of a day the
         # tracker started in.
@@ -193,6 +256,7 @@ class SavingsTracker:
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
         self._last_save_mono = monotonic()
+        self._net_hour: _NetHour | None = None
 
     # ------------------------------------------------------------------
     # Persistence
@@ -208,6 +272,13 @@ class SavingsTracker:
             return
         self.total = Tally.from_dict(data.get("total"))
         self.since = data.get("since")
+        months = data.get("months")
+        if isinstance(months, dict):
+            self.months = {str(key): Tally.from_dict(value) for key, value in months.items()}
+        elif self.since:
+            # A total stored before the months were kept: it belongs to the
+            # month the count began in (those builds lived for one day).
+            self.months = {str(self.since)[:7]: Tally.from_dict(data.get("total"))}
         if data.get("today_date") == local_now().date().isoformat():
             self.today = Tally.from_dict(data.get("today"))
             self.today_date = data["today_date"]
@@ -222,6 +293,7 @@ class SavingsTracker:
         return {
             "since": self.since,
             "total": asdict(self.total),
+            "months": {key: asdict(tally) for key, tally in self.months.items()},
             "today_date": self.today_date,
             "today_started": self.today_started.isoformat() if self.today_started else None,
             "today": asdict(self.today),
@@ -283,6 +355,11 @@ class SavingsTracker:
         power_kw = ctrl._consumption_tracker._read_power_kw(ctrl.solar_production_sensor)
         return None if power_kw is None else max(0.0, power_kw) * 1000.0
 
+    @property
+    def net_balance(self) -> bool:
+        """Whether the meter is settled per hour (Hourly Net Balance is on)."""
+        return bool(getattr(self._controller, "hourly_balance_enabled", False))
+
     def sample(self, now: datetime | None = None) -> None:
         """Book the interval since the last sample. Called every control cycle."""
         now = now or local_now()
@@ -311,11 +388,25 @@ class SavingsTracker:
         seconds = mono - last[0]
         if not 0 < seconds <= _MAX_INTERVAL_S:
             return
-        tally = interval_tally(
-            last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w
-        )
+        if self.net_balance:
+            hour = now.replace(minute=0, second=0, microsecond=0)
+            if self._net_hour is None or self._net_hour.start != hour:
+                self._net_hour = _NetHour(hour)
+            tally = self._net_hour.add(
+                (last[1] + grid_w) / 2.0,
+                (last[2] + battery_w) / 2.0,
+                (last[3] + solar_w) / 2.0,
+                seconds,
+                prices,
+            )
+        else:
+            self._net_hour = None
+            tally = interval_tally(
+                last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w
+            )
         self.today.add(tally)
         self.total.add(tally)
+        self.months.setdefault(today[:7], Tally()).add(tally)
         self.covered_s += seconds
         if partial:
             self.partial_s += seconds

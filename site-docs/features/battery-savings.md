@@ -29,6 +29,9 @@ The card is in the Overview tab, where it takes the place of *SOC · today* (the
 | Battery saving | **Battery Savings Today** | *Without battery* minus *Paid*. |
 | Panels saving | **Solar Savings Today** | *Without panels or battery* minus *Without battery*. |
 | Since… | **Total Battery Savings**, **Total Solar Savings** | Each saving added up since the count began. |
+| By month | **Savings This Month** | Battery plus panels in the current calendar month; its `months` attribute lists every month since the count began. |
+
+Open **By month** in the card to see each calendar month's saving.
 
 Four lines add up exactly to the battery's saving:
 
@@ -55,6 +58,7 @@ Every control cycle Omnibattery reads the grid meter and the batteries' power at
 - **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back.
 - **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.
 - **Sell price.** With no export price configured, export is valued at the buy price, the same rule the planner uses. The card says so.
+- **Hourly net balance.** With [Hourly net balance](hourly-net-balance.md) on, import and export inside the same civil hour cancel out and only the hour's net is bought or sold, as your meter is settled. Every figure is then worked out on each hour's net energy, so the figures of the hour in progress can go down as well as up. Turn it on if your contract is settled that way, as in Spain; otherwise every instant is priced on its own and the cost comes out too high.
 - **A single day can mislead.** Energy bought today and used tomorrow is a cost today and a saving tomorrow. The running total is the figure to trust.
 - **Holding the battery has no line of its own.** An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a dearer hour, and is inside the total.
 

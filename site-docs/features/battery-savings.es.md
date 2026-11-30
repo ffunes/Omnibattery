@@ -29,6 +29,9 @@ La tarjeta está en la pestaña Resumen, donde ocupa el sitio de *SOC · hoy* (l
 | Ahorro de la batería | **Ahorro de la Batería Hoy** | *Sin batería* menos *Pagado*. |
 | Ahorro de las placas | **Ahorro de las Placas Hoy** | *Sin placas ni batería* menos *Sin batería*. |
 | Desde el… | **Ahorro Acumulado de la Batería**, **Ahorro Acumulado de las Placas** | Cada ahorro sumado desde que empezó la cuenta. |
+| Por meses | **Ahorro de Este Mes** | Batería más placas en el mes natural en curso; su atributo `months` lista cada mes desde que empezó la cuenta. |
+
+Abre **Por meses** en la tarjeta para ver el ahorro de cada mes natural.
 
 Cuatro líneas suman exactamente el ahorro de la batería:
 
@@ -55,6 +58,7 @@ En cada ciclo de control, Omnibattery lee el contador de red y la potencia de la
 - **Las pérdidas van incluidas.** La batería se mide en su puerto AC, así que toma más de lo que devuelve.
 - **Las placas conectadas a una batería cuentan como parte de ella.** "Sin batería" es también sin esas placas, y su producción cuenta como ahorro de la batería, no de las placas.
 - **Precio de venta.** Sin precio de exportación configurado, la exportación se valora al precio de compra, la misma regla que usa el planificador. La tarjeta lo indica.
+- **Balance neto horario.** Con el [balance neto horario](hourly-net-balance.md) activado, lo importado y lo exportado dentro de la misma hora se compensan y solo se compra o se vende el neto de la hora, como liquida tu contador. Todas las cifras se calculan entonces sobre la energía neta de cada hora, así que las de la hora en curso pueden bajar además de subir. Actívalo si tu contrato se liquida así, como en España; si no, cada instante se valora por separado y el coste sale más alto de la cuenta.
 - **Un día suelto puede engañar.** La energía comprada hoy y usada mañana es gasto hoy y ahorro mañana. La cifra fiable es el acumulado.
 - **Retener la batería no tiene línea propia.** Una batería parada no mueve el contador en ese momento; el efecto llega después, cuando la descarga cae en una hora más cara, y está dentro del total.
 

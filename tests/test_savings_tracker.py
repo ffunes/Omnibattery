@@ -147,6 +147,7 @@ class _World:
         self.controller = SimpleNamespace(
             consumption_sensor="sensor.grid",
             solar_production_sensor=None,
+            hourly_balance_enabled=False,
             _consumption_tracker=SimpleNamespace(_read_power_kw=lambda entity_id: self.solar_kw),
             coordinators=self.batteries,
             _apply_meter_transform=lambda state: self.grid_w,
@@ -392,6 +393,100 @@ def test_solar_sensors_show_the_panels_share(world):
     assert _sensor(world, tracker, "total_solar_savings").native_value == 0.30
 
 
+# ----------------------------------------------------------------------
+# Hourly net balance
+# ----------------------------------------------------------------------
+
+def test_net_balance_cancels_import_and_export_of_the_same_hour(world):
+    world.controller.hourly_balance_enabled = True
+    world.grid_w = 600.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 1800)
+    world.grid_w = -600.0
+    tracker.sample()
+    world.run(tracker, 1790)
+
+    # 0.3 kWh in and 0.3 kWh out: nothing to pay. Instant by instant it
+    # would be 0.3 x 0.30 - 0.3 x 0.10 = 0.06.
+    assert tracker.today.paid == pytest.approx(0.0, abs=0.002)
+    assert tracker.today.saving == pytest.approx(0.0, abs=1e-9)
+
+
+def test_net_balance_values_the_battery_on_what_is_left_of_the_hour(world):
+    """Half an hour covering 1 kW of house, half an hour of 1 kW of sun going out."""
+    world.controller.hourly_balance_enabled = True
+    world.batteries[0].data["w"] = 1000.0
+    world.grid_w = 0.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 1800)
+    world.batteries[0].data["w"] = 0.0
+    world.grid_w = -1000.0
+    tracker.sample()
+    world.run(tracker, 1790)
+
+    # With no battery the hour nets to zero; with it, 0.5 kWh is sold. The
+    # battery is worth that sale (0.05), not the 0.15 of import it "avoided".
+    assert tracker.today.without == pytest.approx(0.0, abs=0.002)
+    assert tracker.today.saving == pytest.approx(0.05, abs=0.002)
+    assert tracker.today.grid_sale == pytest.approx(0.05, abs=0.002)
+    assert sum(getattr(tracker.today, name) for name in LINES) == pytest.approx(
+        tracker.today.saving
+    )
+
+
+def test_net_balance_settles_each_hour_on_its_own(world):
+    world.controller.hourly_balance_enabled = True
+    world.grid_w = 600.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)  # 12:00-13:00 importing
+    world.grid_w = -600.0
+    tracker.sample()
+    world.run(tracker, 3590)  # 13:00-14:00 exporting
+
+    assert tracker.today.paid == pytest.approx(0.6 * 0.30 - 0.6 * 0.10, abs=0.003)
+
+
+def test_each_calendar_month_keeps_its_own_figures(world):
+    world.now = datetime(2026, 12, 31, 23, 30, 0)
+    world.batteries[0].data["w"] = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+
+    assert tracker.months["2026-12"].saving == pytest.approx(0.15, abs=0.002)
+    assert tracker.months["2027-01"].saving == pytest.approx(0.15, abs=0.002)
+    assert tracker.total.saving == pytest.approx(0.30)
+
+
+async def test_months_survive_a_restart_and_show_newest_first(world):
+    from custom_components.omnibattery.sensors.savings_sensors import SavingsHistorySensor
+
+    world.now = datetime(2026, 12, 31, 23, 30, 0)
+    world.batteries[0].data["w"] = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+    await tracker.async_save()
+
+    restored = world.tracker()
+    await restored.async_load()
+    rows = SavingsHistorySensor(restored, "EUR").extra_state_attributes["months"]
+    assert [row["month"] for row in rows] == ["2027-01", "2026-12"]
+    assert rows[1]["battery"] == pytest.approx(0.15, abs=0.01)
+    assert rows[1]["home_cover"] == pytest.approx(0.15, abs=0.01)
+    assert "months" in SavingsHistorySensor._unrecorded_attributes
+
+
+async def test_a_total_from_before_the_months_goes_to_its_first_month(world):
+    _Store.saved = {"since": "2026-11-30", "total": {"paid": 1.0, "without": 3.0}}
+    tracker = world.tracker()
+    await tracker.async_load()
+    assert tracker.months["2026-11"].saving == pytest.approx(2.0)
+
+
 def test_panel_card_has_its_texts_in_every_language():
     import re
     from pathlib import Path
@@ -399,5 +494,5 @@ def test_panel_card_has_its_texts_in_every_language():
     panel = Path("custom_components/omnibattery/frontend/marstek-panel.js").read_text(
         encoding="utf-8"
     )
-    for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData"):
+    for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData", "savHistory", "savColTotal", "savNetBalance"):
         assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key

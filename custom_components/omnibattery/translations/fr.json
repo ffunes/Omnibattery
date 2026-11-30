@@ -1960,6 +1960,9 @@
       "system_total_solar_savings": {
         "name": "Économies Cumulées des Panneaux"
       },
+      "system_savings_history": {
+        "name": "Économies du Mois"
+      },
       "non_responsive_batteries": {
         "name": "Batteries Non Réactives"
       },
