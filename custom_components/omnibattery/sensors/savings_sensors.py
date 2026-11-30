@@ -68,7 +68,8 @@ class SavingsSensor(SensorEntity):
     def native_value(self) -> float | None:
         if self._tracker.since is None:
             return None  # nothing counted yet: no price or no meter so far
-        return round(getattr(getattr(self._tracker, self._period), self._field), 2)
+        # + 0.0: a tiny negative rounds to -0.0, which would show as "-0,00".
+        return round(getattr(getattr(self._tracker, self._period), self._field), 2) + 0.0
 
     @property
     def last_reset(self) -> datetime | None:
