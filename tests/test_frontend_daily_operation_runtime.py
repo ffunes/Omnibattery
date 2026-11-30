@@ -50,7 +50,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend holdLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -59,7 +59,7 @@ ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast price'
+  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast socMargin price'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -81,6 +81,7 @@ process.stdout.write(JSON.stringify({
     delayHidden: ref.cells[index].querySelector('.daily-op-delay-mark').hidden,
     setpointHidden: ref.cells[index].querySelector('.daily-op-setpoint-mark').hidden,
   })),
+  gridStandbyLegendHidden: ref.gridStandbyLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
@@ -387,3 +388,38 @@ def test_a_forecast_quarter_of_noise_has_no_colour_today_nor_after_midnight(kwh,
         assert _colours(today, 20) == expected
         tomorrow = {"extended_projection": [{"extension_index": 0, "action_mask": mask, key: kwh}]}
         assert _colours(tomorrow, 96) == expected
+
+
+@pytest.mark.parametrize(("margin", "drawn"), [((55, 70), True), ((60, 80.4), False)])
+def test_the_margin_soc_line_is_drawn_only_where_it_differs(margin, drawn):
+    result = _run(
+        {
+            "operations": {
+                "actual_soc_pct": _series(**{"8": 50}),
+                "planned_soc_pct": _series(**{"9": 60, "10": 80}),
+                "soc_margin_end_pct": _series(**{"9": margin[0], "10": margin[1]}),
+            }
+        },
+        first="timeline",
+    )
+    assert bool(result["paths"]["socForecast"])
+    assert bool(result["paths"]["socMargin"]) is drawn
+
+
+@pytest.mark.parametrize(("mask", "standby"), [(0, True), (2, False)])
+def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby):
+    # 30 Nov 2026: the plan kept 0.1 kWh at 16:00 for a day 35 % short of sun;
+    # on the drawn forecast the battery was full by then and nothing showed.
+    result = _run(
+        {
+            "operations": {
+                "planned_action_mask": _series(**{"9": mask}),
+                "planned_grid_charge_decision": _series(**{"9": "scheduled"}),
+            }
+        },
+        first="timeline",
+    )
+    assert result["items"][2]["gridStandby"] is standby
+    assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
+    assert result["gridStandbyLegendHidden"] is not standby
+    assert result["items"][1]["gridStandby"] is False

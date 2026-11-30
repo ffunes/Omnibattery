@@ -523,32 +523,39 @@ def overlay_plan_rows(
     cliff at now and a flat line under the drawn sun. Context masks stay the
     projection's; quarters past the plan's last point are dropped (the plan
     does not know them).
+
+    ``soc_margin_end_pct`` is the same replay without the margin's sun: the
+    day the plan decided on (its holds and purchases make sense there).
     """
     # ponytail: the replay keeps the plan's own changes; a grid charge to a
     # target overshoots it when the line runs above the plan, until the next
     # evaluation re-plans. No charge-rate limit on the margin's sun.
     top = capacity_kwh if top_kwh is None else top_kwh
     replay: dict[datetime, tuple[float, float]] = {}
-    level = start_kwh
+    margin: dict[datetime, float] = {}
+
+    def moved(level: float, step: float) -> float:
+        # Only the moving direction is clamped: a live level past a bound
+        # stays where it is instead of jumping to it.
+        if step >= 0.0:
+            return max(level, min(top, level + step))
+        return min(level, max(floor_kwh, level + step))
+
+    level = margin_level = start_kwh
     previous = 0.0
     for row in sorted(rows, key=lambda r: r[1]):
         start, end, _solar, _house, delta, sun = row
-        change = delta - previous + sun
+        planned = delta - previous
         previous = delta
         if end <= now:
             continue
         length = (end - start).total_seconds()
         left = (end - max(start, now)).total_seconds()
-        step = change * (max(0.0, min(1.0, left / length)) if length > 0.0 else 0.0)
-        # Only the moving direction is clamped: a live level past a bound
-        # stays where it is instead of jumping to it.
-        after = (
-            max(level, min(top, level + step))
-            if step >= 0.0
-            else min(level, max(floor_kwh, level + step))
-        )
+        share = max(0.0, min(1.0, left / length)) if length > 0.0 else 0.0
+        after = moved(level, (planned + sun) * share)
         replay[end] = (level, after)
         level = after
+        margin_level = margin[end] = moved(margin_level, planned * share)
     # ponytail: flows are net per quarter, from the energy change: a rise is
     # bought from the solar surplus first and the grid for the rest, a fall
     # covers the house first. A sale's or a delay export's energy has no field,
@@ -593,6 +600,7 @@ def overlay_plan_rows(
         item["discharge_power_w"] = battery_home * ratio / hours * 1000.0 if hours > 0.0 else 0.0
         item["stored_energy_end_kwh"] = after
         item["soc_end_pct"] = item["stored_energy_end_kwh"] / capacity_kwh * 100.0
+        item["soc_margin_end_pct"] = margin[end] / capacity_kwh * 100.0
         item["action_mask"] = compose_action_mask(
             solar_charge=solar_battery > 1e-6,
             grid_charge=inn - solar_battery > 1e-6,

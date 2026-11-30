@@ -204,3 +204,14 @@ def test_the_live_battery_snapshot_anchors_the_line():
     live = [B(stored_kwh=4.0, capacity_kwh=5.0)]
     drawn = CDC._daily_operation_plan_overlay(_controller(), _dto(), T0, live)
     assert drawn["intervals"][0]["soc_end_pct"] == pytest.approx(47.5)
+
+
+def test_the_margin_line_is_the_plan_without_the_margin_sun():
+    # 30 Nov 2026: the panel drew a battery full at 13:15 next to holds and a
+    # purchase that only make sense on the sun the plan decided with.
+    rows = (ROWS[0], ROWS[1], ROWS[2][:5] + (0.3,))
+    dto = overlay_plan_rows(_dto(), rows, start_kwh=5.0, capacity_kwh=10.0, efficiency=0.8, now=T0)
+    a, b = dto["intervals"]
+    (c,) = dto["extended_intervals"]
+    assert [x["soc_margin_end_pct"] for x in (a, b, c)] == pytest.approx([47.5, 56.5, 60.5])
+    assert c["soc_end_pct"] == pytest.approx(63.5)
