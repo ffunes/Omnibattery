@@ -479,6 +479,7 @@ async def test_months_survive_a_restart_and_show_newest_first(world):
     assert [row["month"] for row in rows] == ["2027-01", "2026-12"]
     assert rows[1]["battery"] == pytest.approx(0.15, abs=0.01)
     assert rows[1]["home_cover"] == pytest.approx(0.15, abs=0.01)
+    assert rows[1]["paid"] == pytest.approx(restored.months["2026-12"].paid, abs=0.006)
     assert "months" in SavingsHistorySensor._unrecorded_attributes
 
 

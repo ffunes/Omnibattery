@@ -4609,12 +4609,12 @@ class MarstekVenusPanel extends HTMLElement {
         line("grid_charge", this._t("savGridCharge")) + line("stored_sun", this._t("savStoredSun")))}${block("solar", this._t("savSolar"),
         line("solar_self", this._t("savSolarSelf")) + line("solar_export", this._t("savSolarExport")))}</div>
       <div class="sav-foot"><span class="sav-total"></span></div>
-      <details class="sav-history"><summary>${this._t("savHistory")}</summary><div class="sav-months"></div></details>
       <div class="sav-cost">
         <span class="muted">${this._t("savCost")}</span>
         <div class="sav-top">${fig("paid", this._t("savPaid"))}${fig("without", this._t("savWithout"))}${fig("bare", this._t("savBare"))}</div>
         <span class="sav-note dim"></span>
-      </div>`;
+      </div>
+      <details class="sav-history"><summary>${this._t("savHistory")}</summary><div class="sav-months"></div></details>`;
     card.appendChild(body);
     const q = (sel) => body.querySelector(sel);
     this._linkMoreInfo(q(".sav-fig-paid"), this._sysEntityId(K.sysDailyCost));
@@ -4701,6 +4701,7 @@ class MarstekVenusPanel extends HTMLElement {
     const cell = (text, cls) => `<span class="${cls}">${text}</span>`;
     const head = [cell(this._t("savMonth"), "muted"), cell(this._t("savColBattery"), "muted num")];
     if (withSolar) head.push(cell(this._t("savColSolar"), "muted num"), cell(this._t("savColTotal"), "muted num"));
+    head.push(cell(this._t("savPaid"), "muted num"));
     const rows = months.map((row) => {
       const [year, month] = String(row.month).split("-").map(Number);
       const label = new Date(year, month - 1, 1)
@@ -4710,10 +4711,12 @@ class MarstekVenusPanel extends HTMLElement {
       if (withSolar) {
         cells.push(figure(Number(row.solar)), figure(Number(row.battery) + Number(row.solar)));
       }
+      // Months stored before the cost was listed have no such figure.
+      cells.push(cell(money(row.paid == null ? null : Number(row.paid)), "num"));
       return cells.join("");
     });
     const box = details.querySelector(".sav-months");
-    box.style.gridTemplateColumns = withSolar ? "1fr auto auto auto" : "1fr auto";
+    box.style.gridTemplateColumns = withSolar ? "1fr auto auto auto auto" : "1fr auto auto";
     box.innerHTML = head.join("") + rows.join("");
   }
 

@@ -47,6 +47,7 @@ def _month_row(month: str, tally: Tally) -> dict:
         "month": month,
         "battery": round(tally.saving, 2) + 0.0,
         "solar": round(tally.solar_saving, 2) + 0.0,
+        "paid": round(tally.paid, 2) + 0.0,
         **_lines(tally, _LINES + _SOLAR_LINES),
     }
 
