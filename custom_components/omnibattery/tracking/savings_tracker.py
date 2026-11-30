@@ -5,6 +5,10 @@ batteries' AC power (``b``, positive = discharging) give the meter the house
 would have had with no battery: ``h = g + b``. Both are priced with the buy and
 sell price of the moment; the difference is what the battery saved.
 
+With a solar production sensor there is a third world, the house with neither
+panels nor battery (``h`` plus the production), and the difference between it
+and ``h`` is what the panels saved.
+
 The AC port is the boundary, so the battery's own losses are already inside
 (it takes more than it gives back), and panels wired to a battery count as part
 of it: "without the battery" is also without them.
@@ -61,10 +65,16 @@ class TradePrices(NamedTuple):
 
 @dataclass
 class Tally:
-    """Money of a period. ``without - paid`` equals the four lines below it."""
+    """Money of a period.
+
+    ``without - paid`` equals the four battery lines, ``bare - without`` the
+    two solar ones.
+    """
 
     paid: float = 0.0
     without: float = 0.0
+    # With neither panels nor battery. Equal to ``without`` with no solar sensor.
+    bare: float = 0.0
     # Battery discharge that replaced grid import (+).
     home_cover: float = 0.0
     # Battery discharge that went out to the grid (+).
@@ -73,10 +83,20 @@ class Tally:
     grid_charge: float = 0.0
     # Battery charge that would have been exported: the sale given up (-).
     stored_sun: float = 0.0
+    # Production the house used: import the panels avoided (+).
+    solar_self: float = 0.0
+    # Production the house did not need: what it sells for with no battery (+).
+    solar_export: float = 0.0
 
     @property
     def saving(self) -> float:
+        """What the battery saved."""
         return self.without - self.paid
+
+    @property
+    def solar_saving(self) -> float:
+        """What the panels saved."""
+        return self.bare - self.without
 
     def add(self, other: Tally) -> None:
         for field in fields(self):
@@ -112,8 +132,10 @@ def interval_tally(
     battery_curr_w: float,
     hours: float,
     prices: TradePrices,
+    solar_prev_w: float = 0.0,
+    solar_curr_w: float = 0.0,
 ) -> Tally:
-    """Price one interval in both worlds: the real meter and the meter with no battery."""
+    """Price one interval in every world: real, no battery, and no panels either."""
     imp, exp = split_energy(grid_prev_w, grid_curr_w, hours)
     imp_wo, exp_wo = split_energy(
         grid_prev_w + battery_prev_w, grid_curr_w + battery_curr_w, hours
@@ -134,6 +156,14 @@ def interval_tally(
         tally.grid_sale = more_export * prices.sell_battery
     else:
         tally.stored_sun = more_export * prices.sell_solar
+    imp_bare, exp_bare = split_energy(
+        grid_prev_w + battery_prev_w + solar_prev_w,
+        grid_curr_w + battery_curr_w + solar_curr_w,
+        hours,
+    )
+    tally.bare = imp_bare * prices.buy - exp_bare * prices.sell_solar
+    tally.solar_self = (imp_bare - imp_wo) * prices.buy
+    tally.solar_export = (exp_wo - exp_bare) * prices.sell_solar
     return tally
 
 
@@ -154,9 +184,8 @@ class SavingsTracker:
         self.covered_s = 0.0
         # Counted with a battery left out because it was unreachable.
         self.partial_s = 0.0
-        # What the installation cost; 0 = not given.
-        self.install_cost = 0.0
-        self._last: tuple[float, float, float] | None = None  # monotonic, grid W, battery W
+        # monotonic, grid W, battery W, solar W
+        self._last: tuple[float, float, float, float] | None = None
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
         self._last_save_mono = monotonic()
@@ -175,10 +204,6 @@ class SavingsTracker:
             return
         self.total = Tally.from_dict(data.get("total"))
         self.since = data.get("since")
-        try:
-            self.install_cost = float(data.get("install_cost") or 0.0)
-        except (TypeError, ValueError):
-            self.install_cost = 0.0
         if data.get("today_date") == local_now().date().isoformat():
             self.today = Tally.from_dict(data.get("today"))
             self.today_date = data["today_date"]
@@ -192,7 +217,6 @@ class SavingsTracker:
     def _data(self) -> dict:
         return {
             "since": self.since,
-            "install_cost": self.install_cost,
             "total": asdict(self.total),
             "today_date": self.today_date,
             "today_started": self.today_started.isoformat() if self.today_started else None,
@@ -238,6 +262,23 @@ class SavingsTracker:
                 total += power
         return total, partial
 
+    @property
+    def has_solar(self) -> bool:
+        """Whether the panels can be told apart: a production sensor is configured."""
+        return bool(getattr(self._controller, "solar_production_sensor", None))
+
+    def _solar_w(self) -> float | None:
+        """Production of the panels on the house side, in watts; 0 with no sensor.
+
+        Panels wired to a battery are not here: they are behind its AC port and
+        count as part of the battery.
+        """
+        if not self.has_solar:
+            return 0.0
+        ctrl = self._controller
+        power_kw = ctrl._consumption_tracker._read_power_kw(ctrl.solar_production_sensor)
+        return None if power_kw is None else max(0.0, power_kw) * 1000.0
+
     def sample(self, now: datetime | None = None) -> None:
         """Book the interval since the last sample. Called every control cycle."""
         now = now or local_now()
@@ -254,18 +295,21 @@ class SavingsTracker:
         ctrl = self._controller
         grid_w = ctrl._apply_meter_transform(self._hass.states.get(ctrl.consumption_sensor))
         prices = self._current_prices(now)
-        if grid_w is None or prices is None:
+        solar_w = self._solar_w()
+        if grid_w is None or prices is None or solar_w is None:
             self._last = None
             return
         battery_w, partial = self._battery_power_w()
         mono = monotonic()
-        last, self._last = self._last, (mono, grid_w, battery_w)
+        last, self._last = self._last, (mono, grid_w, battery_w, solar_w)
         if last is None:
             return
         seconds = mono - last[0]
         if not 0 < seconds <= _MAX_INTERVAL_S:
             return
-        tally = interval_tally(last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices)
+        tally = interval_tally(
+            last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w
+        )
         self.today.add(tally)
         self.total.add(tally)
         self.covered_s += seconds
@@ -279,14 +323,8 @@ class SavingsTracker:
             self._last_save_mono = mono
             self._store.async_delay_save(self._data, 0)
 
-    def recovered_pct(self) -> float | None:
-        """Share of the installation's cost the saving has paid back so far."""
-        if self.install_cost <= 0:
-            return None
-        return round(self.total.saving / self.install_cost * 100.0, 1)
-
     def hours_without_data(self, now: datetime | None = None) -> float:
-        """Hours of today that could not be counted (no price, no meter, restart)."""
+        """Hours of today that could not be counted (no price, meter or solar reading, restart)."""
         if self.today_started is None:
             return 0.0
         elapsed = ((now or local_now()) - self.today_started).total_seconds()

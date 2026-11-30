@@ -1,6 +1,6 @@
-# ¿Cuánto me está ahorrando la batería?
+# ¿Cuánto me están ahorrando la batería y las placas?
 
-La tarjeta **Coste de hoy** compara lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería. El acumulado desde que empezó la cuenta te dice qué parte de la instalación se ha pagado ya sola.
+La tarjeta **Coste de hoy** compara lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.
 
 ## ¿Lo necesito?
 
@@ -15,7 +15,7 @@ La tarjeta **Coste de hoy** compara lo que ha costado la electricidad de hoy con
 
 ## Cómo activarlo
 
-Es automático en cuanto hay una fuente de precios. Si quieres, pon el **Coste de la Instalación** en el dispositivo Omnibattery System para ver qué parte llevas recuperada.
+Es automático en cuanto hay una fuente de precios. La parte de las placas aparece cuando además hay un sensor de producción solar configurado.
 
 ## Qué verás
 
@@ -25,10 +25,12 @@ La tarjeta está en la pestaña Resumen, donde ocupa el sitio de *SOC · hoy* (l
 |---|---|---|
 | Pagado | **Coste de Hoy** | Importación de red al precio de compra, menos exportación al precio de venta. |
 | Sin batería | **Coste de Hoy sin Batería** | La misma cuenta devolviendo al contador la potencia de la batería. |
-| Ahorro | **Ahorro de Hoy** | La diferencia entre las dos. |
-| Desde el… | **Ahorro Acumulado** | La diferencia sumada desde que empezó la cuenta. |
+| Sin placas ni batería | **Coste de Hoy sin Placas ni Batería** | Todo el consumo de la casa comprado a la red. |
+| Ahorro de la batería | **Ahorro de la Batería Hoy** | *Sin batería* menos *Pagado*. |
+| Ahorro de las placas | **Ahorro de las Placas Hoy** | *Sin placas ni batería* menos *Sin batería*. |
+| Desde el… | **Ahorro Acumulado de la Batería**, **Ahorro Acumulado de las Placas** | Cada ahorro sumado desde que empezó la cuenta. |
 
-Debajo de las tres cifras, cuatro líneas suman exactamente el ahorro:
+Cuatro líneas suman exactamente el ahorro de la batería:
 
 | Línea | Cuándo | Importe |
 |---|---|---|
@@ -37,12 +39,21 @@ Debajo de las tres cifras, cuatro líneas suman exactamente el ahorro:
 | Carga de red | La batería carga y el contador importa | − kWh × precio de compra |
 | Sol guardado (venta a la que se renuncia) | La batería carga con potencia que se habría exportado | − kWh × precio de venta |
 
+Dos líneas suman el ahorro de las placas:
+
+| Línea | Cuándo | Importe |
+|---|---|---|
+| Sol consumido en casa | Producción que la casa consume | + kWh × precio de compra |
+| Excedente vendido | Producción que la casa no necesita | + kWh × precio de venta |
+
+A las placas se les apunta la venta de todo su excedente. Cuando la batería guarda una parte, la venta a la que se renuncia es la línea *Sol guardado* de la batería, así que los dos ahorros se pueden sumar sin contar nada dos veces.
+
 ### Cómo se calcula
 
 En cada ciclo de control, Omnibattery lee el contador de red y la potencia de las baterías en su puerto AC. Contador más potencia de batería es lo que habría marcado el contador sin batería. Las dos lecturas se valoran al precio de compra y de venta del momento.
 
 - **Las pérdidas van incluidas.** La batería se mide en su puerto AC, así que toma más de lo que devuelve.
-- **Las placas conectadas a una batería cuentan como parte de ella.** "Sin batería" es también sin esas placas, y su producción cuenta como ahorro.
+- **Las placas conectadas a una batería cuentan como parte de ella.** "Sin batería" es también sin esas placas, y su producción cuenta como ahorro de la batería, no de las placas.
 - **Precio de venta.** Sin precio de exportación configurado, la exportación se valora al precio de compra, la misma regla que usa el planificador. La tarjeta lo indica.
 - **Un día suelto puede engañar.** La energía comprada hoy y usada mañana es gasto hoy y ahorro mañana. La cifra fiable es el acumulado.
 - **Retener la batería no tiene línea propia.** Una batería parada no mueve el contador en ese momento; el efecto llega después, cuando la descarga cae en una hora más cara, y está dentro del total.
@@ -50,5 +61,5 @@ En cada ciclo de control, Omnibattery lee el contador de red y la potencia de la
 ## Si no funciona
 
 - **La tarjeta no aparece.** No hay fuente de precios, o todavía no se ha contado nada desde el reinicio.
-- **"h sin datos hoy".** El tiempo sin precio, sin lectura del contador o con Home Assistant parado no se cuenta en ninguna de las dos cifras.
+- **"h sin datos hoy".** El tiempo sin precio, sin lectura del contador o de las placas, o con Home Assistant parado no se cuenta en ninguna cifra.
 - **Una batería no responde.** Su parte se deja fuera hasta que vuelve, así que el ahorro queda corto durante ese tiempo.

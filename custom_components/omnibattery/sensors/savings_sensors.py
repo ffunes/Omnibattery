@@ -4,13 +4,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
@@ -18,6 +16,7 @@ from ..infra.entity_naming import SYSTEM_UNIQUE_ID_PREFIX, system_entity_id
 from ..tracking.savings_tracker import SavingsTracker, Tally
 
 _LINES = ("home_cover", "grid_sale", "grid_charge", "stored_sun")
+_SOLAR_LINES = ("solar_self", "solar_export")
 
 # kind -> (period, Tally attribute, icon)
 SAVINGS_SENSOR_KINDS = {
@@ -25,6 +24,12 @@ SAVINGS_SENSOR_KINDS = {
     "daily_cost_without_battery": ("today", "without", "mdi:cash-off"),
     "daily_savings": ("today", "saving", "mdi:piggy-bank-outline"),
     "total_savings": ("total", "saving", "mdi:piggy-bank"),
+}
+# Only with a solar production sensor: the panels' share, apart from the battery's.
+SOLAR_SAVINGS_SENSOR_KINDS = {
+    "daily_cost_without_solar": ("today", "bare", "mdi:cash-off"),
+    "daily_solar_savings": ("today", "solar_saving", "mdi:solar-power-variant-outline"),
+    "total_solar_savings": ("total", "solar_saving", "mdi:solar-power-variant"),
 }
 
 
@@ -37,8 +42,8 @@ def _device_info() -> dict:
     }
 
 
-def _lines(tally: Tally) -> dict[str, float]:
-    return {name: round(getattr(tally, name), 2) for name in _LINES}
+def _lines(tally: Tally, names: tuple[str, ...] = _LINES) -> dict[str, float]:
+    return {name: round(getattr(tally, name), 2) + 0.0 for name in names}
 
 
 class SavingsSensor(SensorEntity):
@@ -58,7 +63,9 @@ class SavingsSensor(SensorEntity):
         self._controller = controller
         self._tracker = tracker
         self._kind = kind
-        self._period, self._field, self._attr_icon = SAVINGS_SENSOR_KINDS[kind]
+        self._period, self._field, self._attr_icon = (
+            SAVINGS_SENSOR_KINDS.get(kind) or SOLAR_SAVINGS_SENSOR_KINDS[kind]
+        )
         self._attr_translation_key = f"system_{kind}"
         self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{kind}"
         self._attr_native_unit_of_measurement = currency
@@ -94,42 +101,12 @@ class SavingsSensor(SensorEntity):
             return {
                 **_lines(tracker.total),
                 "since": tracker.since,
-                "install_cost": tracker.install_cost,
-                "recovered_pct": tracker.recovered_pct(),
             }
+        if self._kind == "daily_solar_savings":
+            return _lines(tracker.today, _SOLAR_LINES)
+        if self._kind == "total_solar_savings":
+            return _lines(tracker.total, _SOLAR_LINES)
         return None
-
-    @property
-    def device_info(self):
-        return _device_info()
-
-
-class InstallCostNumber(NumberEntity):
-    """What the installation cost, to show how much of it the saving has paid back."""
-
-    _attr_has_entity_name = True
-    _attr_translation_key = "savings_install_cost"
-    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}savings_install_cost"
-    _attr_icon = "mdi:cash-register"
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_mode = NumberMode.BOX
-    _attr_native_min_value = 0
-    _attr_native_max_value = 1_000_000
-    _attr_native_step = 1
-
-    def __init__(self, tracker: SavingsTracker, currency: str) -> None:
-        self._tracker = tracker
-        self._attr_native_unit_of_measurement = currency
-        self.entity_id = system_entity_id("number", "savings_install_cost")
-
-    @property
-    def native_value(self) -> float:
-        return self._tracker.install_cost
-
-    async def async_set_native_value(self, value: float) -> None:
-        self._tracker.install_cost = float(value)
-        await self._tracker.async_save()
-        self.async_write_ha_state()
 
     @property
     def device_info(self):

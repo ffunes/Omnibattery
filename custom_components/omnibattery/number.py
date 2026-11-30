@@ -64,7 +64,6 @@ from .drivers.base import (
 from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.manual_control import assert_manual_control
-from .sensors.savings_sensors import InstallCostNumber
 from .infra.entity_naming import (
     english_entity_id,
     excluded_device_name,
@@ -179,12 +178,6 @@ async def async_setup_entry(
         if condition in dynamic_pricing_only and not is_dynamic_pricing:
             continue
         entities.append(ConfigNumberEntity(hass, entry, definition))
-
-    savings = getattr(
-        hass.data[DOMAIN][entry.entry_id].get("controller"), "_savings_tracker", None
-    )
-    if savings is not None:
-        entities.append(InstallCostNumber(savings, hass.config.currency))
 
     # Dynamic-pricing charge ceiling / discharge floor as live entities (#408),
     # so automations can rewrite them. Scoped to dynamic-pricing mode (the

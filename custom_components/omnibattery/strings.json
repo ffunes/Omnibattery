@@ -1941,10 +1941,19 @@
         "name": "Cost Today Without Battery"
       },
       "system_daily_savings": {
-        "name": "Savings Today"
+        "name": "Battery Savings Today"
       },
       "system_total_savings": {
-        "name": "Total Savings"
+        "name": "Total Battery Savings"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Cost Today Without Solar or Battery"
+      },
+      "system_daily_solar_savings": {
+        "name": "Solar Savings Today"
+      },
+      "system_total_solar_savings": {
+        "name": "Total Solar Savings"
       },
       "non_responsive_batteries": {
         "name": "Non-Responsive Batteries"
@@ -2918,9 +2927,6 @@
       }
     },
     "number": {
-      "savings_install_cost": {
-        "name": "Installation Cost"
-      },
       "surplus_hold_min_saving": {
         "name": "Surplus Hold Minimum Saving"
       },

@@ -64,6 +64,33 @@ def test_lines_always_add_up_to_the_saving(buy, sells, grid, battery):
     assert sum(getattr(tally, name) for name in LINES) == pytest.approx(tally.saving)
 
 
+def test_without_a_solar_reading_there_is_no_panels_share():
+    tally = interval_tally(-600, -600, 1000, 1000, 1.0, PRICES)
+    assert tally.bare == pytest.approx(tally.without)
+    assert tally.solar_saving == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize(
+    "grid_w, battery_w, solar_w, expected",
+    [
+        # 2 kW of sun, 0.5 kW of house, idle battery: 0.5 kWh not bought, 1.5 kWh sold.
+        (-1500, 0, 2000, {"bare": 0.15, "without": -0.15, "solar_self": 0.15, "solar_export": 0.15}),
+        # 1 kW of sun into a 3 kW house: all of it used, nothing sold.
+        (2000, 0, 1000, {"bare": 0.90, "without": 0.60, "solar_self": 0.30}),
+        # Same sun and house while the battery stores 1 kW of the surplus:
+        # the panels' share does not change, the battery gives up that sale.
+        (-500, -1000, 2000, {"bare": 0.15, "without": -0.15, "solar_self": 0.15,
+                             "solar_export": 0.15, "stored_sun": -0.10}),
+    ],
+)
+def test_panels_share(grid_w, battery_w, solar_w, expected):
+    tally = interval_tally(grid_w, grid_w, battery_w, battery_w, 1.0, PRICES, solar_w, solar_w)
+    for name in ("bare", "without", "solar_self", "solar_export", "stored_sun"):
+        assert getattr(tally, name) == pytest.approx(expected.get(name, 0.0)), name
+    assert tally.solar_self + tally.solar_export == pytest.approx(tally.solar_saving)
+    assert sum(getattr(tally, name) for name in LINES) == pytest.approx(tally.saving)
+
+
 def test_battery_export_gets_no_sun_bonus():
     """Panels export 0.5 kWh and the battery adds 1 kWh: the bonus is for the panels only."""
     tally = interval_tally(-1500, -1500, 1000, 1000, 1.0, TradePrices(0.30, 0.12, 0.08))
@@ -116,8 +143,11 @@ class _World:
             "battery_ac_power_w",
             lambda c: c.data["w"] if c.is_available else None,
         )
+        self.solar_kw = 0.0
         self.controller = SimpleNamespace(
             consumption_sensor="sensor.grid",
+            solar_production_sensor=None,
+            _consumption_tracker=SimpleNamespace(_read_power_kw=lambda entity_id: self.solar_kw),
             coordinators=self.batteries,
             _apply_meter_transform=lambda state: self.grid_w,
             _pricing_mgr=SimpleNamespace(current_trade_prices=lambda: self.prices),
@@ -175,6 +205,31 @@ def test_the_total_reaches_the_disk_while_running(world):
 
     assert 11 <= _Store.writes <= 12  # every 5 minutes, not on every sample
     assert _Store.saved["total"]["home_cover"] == pytest.approx(0.30, abs=0.03)
+
+
+def test_panels_and_battery_each_get_their_share(world):
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.solar_kw = 2.0
+    world.batteries[0].data["w"] = -1000.0  # storing 1 kW of a 1.5 kW surplus
+    world.grid_w = -500.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+
+    assert tracker.today.solar_saving == pytest.approx(0.15 + 0.15)
+    assert tracker.today.saving == pytest.approx(-0.10)
+    assert tracker.today.paid == pytest.approx(-0.05)
+
+
+def test_no_solar_reading_counts_nothing(world):
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.solar_kw = None
+    world.batteries[0].data["w"] = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 600)
+    assert tracker.total.saving == 0.0
+    assert tracker.covered_s == 0.0
 
 
 def test_gap_longer_than_a_minute_is_not_an_interval(world):
@@ -308,7 +363,6 @@ def test_sensors_show_the_day_the_total_and_the_lines(world):
     tracker = world.tracker()
     tracker.sample()
     world.run(tracker, 3600)
-    tracker.install_cost = 3.0
 
     assert _sensor(world, tracker, "daily_cost").native_value == 0.06
     assert _sensor(world, tracker, "daily_cost_without_battery").native_value == 0.36
@@ -321,24 +375,21 @@ def test_sensors_show_the_day_the_total_and_the_lines(world):
     assert total.native_value == 0.30
     assert total.last_reset is None
     assert total.extra_state_attributes["since"] == "2026-12-01"
-    assert total.extra_state_attributes["recovered_pct"] == 10.0
 
 
-def test_no_installation_cost_means_no_percentage(world):
-    assert world.tracker().recovered_pct() is None
-
-
-async def test_installation_cost_survives_a_restart(world):
-    from custom_components.omnibattery.sensors.savings_sensors import InstallCostNumber
-
+def test_solar_sensors_show_the_panels_share(world):
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.solar_kw = 2.0
+    world.grid_w = -1500.0
     tracker = world.tracker()
-    number = InstallCostNumber(tracker, "EUR")
-    number.async_write_ha_state = lambda: None
-    await number.async_set_native_value(2400)
+    tracker.sample()
+    world.run(tracker, 3600)
 
-    restored = world.tracker()
-    await restored.async_load()
-    assert restored.install_cost == 2400.0
+    assert _sensor(world, tracker, "daily_cost_without_solar").native_value == 0.15
+    day = _sensor(world, tracker, "daily_solar_savings")
+    assert day.native_value == 0.30
+    assert day.extra_state_attributes == {"solar_self": 0.15, "solar_export": 0.15}
+    assert _sensor(world, tracker, "total_solar_savings").native_value == 0.30
 
 
 def test_panel_card_has_its_texts_in_every_language():
@@ -348,5 +399,5 @@ def test_panel_card_has_its_texts_in_every_language():
     panel = Path("custom_components/omnibattery/frontend/marstek-panel.js").read_text(
         encoding="utf-8"
     )
-    for key in ("cardSavings", "savPaid", "savStoredSun", "savSince", "savNoData"):
+    for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData"):
         assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key

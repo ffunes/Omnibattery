@@ -1946,10 +1946,19 @@
         "name": "Kosten Heute ohne Batterie"
       },
       "system_daily_savings": {
-        "name": "Ersparnis Heute"
+        "name": "Ersparnis der Batterie Heute"
       },
       "system_total_savings": {
-        "name": "Ersparnis Gesamt"
+        "name": "Ersparnis der Batterie Gesamt"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Kosten Heute ohne Solar und Batterie"
+      },
+      "system_daily_solar_savings": {
+        "name": "Ersparnis der Solaranlage Heute"
+      },
+      "system_total_solar_savings": {
+        "name": "Ersparnis der Solaranlage Gesamt"
       },
       "non_responsive_batteries": {
         "name": "Nicht reagierende Batterien"
@@ -2923,9 +2932,6 @@
       }
     },
     "number": {
-      "savings_install_cost": {
-        "name": "Kosten der Anlage"
-      },
       "surplus_hold_min_saving": {
         "name": "Mindestersparnis Überschussbremse"
       },

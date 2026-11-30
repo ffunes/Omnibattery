@@ -1946,10 +1946,19 @@
         "name": "Cost d'Avui sense Bateria"
       },
       "system_daily_savings": {
-        "name": "Estalvi d'Avui"
+        "name": "Estalvi de la Bateria Avui"
       },
       "system_total_savings": {
-        "name": "Estalvi Acumulat"
+        "name": "Estalvi Acumulat de la Bateria"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Cost d'Avui sense Plaques ni Bateria"
+      },
+      "system_daily_solar_savings": {
+        "name": "Estalvi de les Plaques Avui"
+      },
+      "system_total_solar_savings": {
+        "name": "Estalvi Acumulat de les Plaques"
       },
       "non_responsive_batteries": {
         "name": "Bateries Sense Resposta"
@@ -2923,9 +2932,6 @@
       }
     },
     "number": {
-      "savings_install_cost": {
-        "name": "Cost de la Instal·lació"
-      },
       "surplus_hold_min_saving": {
         "name": "Estalvi mínim de retenció d'excedent"
       },

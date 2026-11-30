@@ -54,7 +54,11 @@ from .energy import (
 )
 from .tracking.consumption_profile import INTERVAL_COUNT, INTERVAL_MINUTES
 from .sensors.aggregate_sensors import AGGREGATE_SENSOR_DEFINITIONS, SYSTEM_BATTERY_CELL_POWER_DEFINITION, MarstekVenusAggregateSensor, DailyGridAtMinSocSensor, SystemAlarmSensor, PdControlQualitySensor
-from .sensors.savings_sensors import SAVINGS_SENSOR_KINDS, SavingsSensor
+from .sensors.savings_sensors import (
+    SAVINGS_SENSOR_KINDS,
+    SOLAR_SAVINGS_SENSOR_KINDS,
+    SavingsSensor,
+)
 from .sensors.calculated_sensors import (
     MarstekVenusEfficiencySensor,
     MarstekVenusStoredEnergySensor,
@@ -300,9 +304,11 @@ async def async_setup_entry(
     # Cost of the day with and without the battery: only with a price source.
     savings = getattr(controller, "_savings_tracker", None)
     if savings is not None:
+        kinds = list(SAVINGS_SENSOR_KINDS)
+        if savings.has_solar:
+            kinds += SOLAR_SAVINGS_SENSOR_KINDS
         entities.extend(
-            SavingsSensor(controller, savings, kind, hass.config.currency)
-            for kind in SAVINGS_SENSOR_KINDS
+            SavingsSensor(controller, savings, kind, hass.config.currency) for kind in kinds
         )
 
     # Quarter-hour household profile.  It is diagnostic-only and remains

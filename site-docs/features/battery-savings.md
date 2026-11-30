@@ -1,6 +1,6 @@
-# How much is the battery saving me?
+# How much are the battery and the panels saving me?
 
-The **Cost today** card compares what today's electricity cost with what the same day would have cost with no battery. The running total since the count began tells you how much of the installation has paid for itself.
+The **Cost today** card compares what today's electricity cost with what the same day would have cost with no battery and, when you have a solar production sensor, with no panels either. The running totals since the count began are the figures to set against what the installation cost you.
 
 ## Do I need it?
 
@@ -15,7 +15,7 @@ The **Cost today** card compares what today's electricity cost with what the sam
 
 ## How to enable it
 
-It is automatic once a price source is configured. Optionally, set **Installation Cost** on the Omnibattery System device to see the share already paid back.
+It is automatic once a price source is configured. The panels' share appears when a solar production sensor is configured too.
 
 ## What you will see
 
@@ -25,10 +25,12 @@ The card is in the Overview tab, where it takes the place of *SOC · today* (the
 |---|---|---|
 | Paid | **Cost Today** | Grid import at the buy price, minus export at the sell price. |
 | Without battery | **Cost Today Without Battery** | The same sum with the battery's power added back to the meter. |
-| Saved | **Savings Today** | The difference between the two. |
-| Since… | **Total Savings** | The difference added up since the count began. |
+| Without panels or battery | **Cost Today Without Solar or Battery** | The house's whole consumption bought from the grid. |
+| Battery saving | **Battery Savings Today** | *Without battery* minus *Paid*. |
+| Panels saving | **Solar Savings Today** | *Without panels or battery* minus *Without battery*. |
+| Since… | **Total Battery Savings**, **Total Solar Savings** | Each saving added up since the count began. |
 
-Below the three figures, four lines add up exactly to the saving:
+Four lines add up exactly to the battery's saving:
 
 | Line | When | Amount |
 |---|---|---|
@@ -37,12 +39,21 @@ Below the three figures, four lines add up exactly to the saving:
 | Grid charging | The battery charges and the meter imports | − kWh × buy price |
 | Sun stored (sale given up) | The battery charges with power that would have been exported | − kWh × sell price |
 
+Two lines add up to the panels' saving:
+
+| Line | When | Amount |
+|---|---|---|
+| Sun used by the house | Production the house consumes | + kWh × buy price |
+| Surplus sold | Production the house does not need | + kWh × sell price |
+
+The panels are credited with selling their whole surplus. When the battery stores part of it, the sale given up is the battery's *Sun stored* line, so the two savings can be added without counting anything twice.
+
 ### How it is calculated
 
 Every control cycle Omnibattery reads the grid meter and the batteries' power at their AC port. Meter plus battery power is what the meter would have read with no battery. Both are priced at the buy and sell price of the moment.
 
 - **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back.
-- **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as saving.
+- **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.
 - **Sell price.** With no export price configured, export is valued at the buy price, the same rule the planner uses. The card says so.
 - **A single day can mislead.** Energy bought today and used tomorrow is a cost today and a saving tomorrow. The running total is the figure to trust.
 - **Holding the battery has no line of its own.** An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a dearer hour, and is inside the total.
@@ -50,5 +61,5 @@ Every control cycle Omnibattery reads the grid meter and the batteries' power at
 ## If it does not work
 
 - **The card does not appear.** No price source is configured, or nothing has been counted yet since the restart.
-- **"h without data today".** Time with no price, no meter reading, or Home Assistant stopped is not counted in either figure.
+- **"h without data today".** Time with no price, no meter or solar reading, or Home Assistant stopped is not counted in any figure.
 - **A battery is unreachable.** Its share is left out until it returns, so the saving is understated for that time.

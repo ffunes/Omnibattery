@@ -1946,10 +1946,19 @@
         "name": "Coût du Jour sans Batterie"
       },
       "system_daily_savings": {
-        "name": "Économies du Jour"
+        "name": "Économies de la Batterie du Jour"
       },
       "system_total_savings": {
-        "name": "Économies Cumulées"
+        "name": "Économies Cumulées de la Batterie"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Coût du Jour sans Panneaux ni Batterie"
+      },
+      "system_daily_solar_savings": {
+        "name": "Économies des Panneaux du Jour"
+      },
+      "system_total_solar_savings": {
+        "name": "Économies Cumulées des Panneaux"
       },
       "non_responsive_batteries": {
         "name": "Batteries Non Réactives"
@@ -2923,9 +2932,6 @@
       }
     },
     "number": {
-      "savings_install_cost": {
-        "name": "Coût de l'Installation"
-      },
       "surplus_hold_min_saving": {
         "name": "Économie minimale de retenue du surplus"
       },

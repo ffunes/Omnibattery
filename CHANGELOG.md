@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Cost of the day with and without the battery**: with a price source configured, a new *Cost today* card in the Overview (in place of *SOC · today*, which the Daily Operation chart already covers) shows what the day cost, what it would have cost with no battery, and the saving split in four lines (house covered, sold to grid, grid charging, sun stored). *Total Savings* adds it up since the count began; set *Installation Cost* to see the share paid back. Not a bill: no fixed term or taxes the price source leaves out.
+- **Cost of the day with and without the battery**: with a price source configured, a new *Cost today* card in the Overview (in place of *SOC · today*, which the Daily Operation chart already covers) shows what the day cost and what it would have cost with no battery, with the battery's saving split in four lines (house covered, sold to grid, grid charging, sun stored). With a solar production sensor it also shows the cost with no panels and the panels' own saving (sun used, surplus sold). Each saving has a running total since the count began. Not a bill: no fixed term or taxes the price source leaves out.
 
 ### Changed
 
