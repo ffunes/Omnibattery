@@ -344,7 +344,8 @@ class SavingsTracker:
         return bool(getattr(self._controller, "solar_production_sensor", None))
 
     def _solar_w(self) -> float | None:
-        """Production of the panels on the house side, in watts; 0 with no sensor.
+        """Production of the panels on the house side, in watts; 0 with no sensor,
+        None when the sensor has no usable reading.
 
         Panels wired to a battery are not here: they are behind its AC port and
         count as part of the battery.
@@ -376,11 +377,16 @@ class SavingsTracker:
         ctrl = self._controller
         grid_w = ctrl._apply_meter_transform(self._hass.states.get(ctrl.consumption_sensor))
         prices = self._current_prices(now)
-        solar_w = self._solar_w()
-        if grid_w is None or prices is None or solar_w is None:
+        if grid_w is None or prices is None:
             self._last = None
             return
         battery_w, partial = self._battery_power_w()
+        solar_w = self._solar_w()
+        if solar_w is None:
+            # No production reading (many inverters go unavailable at night):
+            # only the panels' share pauses, the battery's is still counted.
+            solar_w = 0.0
+            partial = True
         mono = monotonic()
         last, self._last = self._last, (mono, grid_w, battery_w, solar_w)
         if last is None:
@@ -419,7 +425,7 @@ class SavingsTracker:
             self._store.async_delay_save(self._data, 0)
 
     def hours_without_data(self, now: datetime | None = None) -> float:
-        """Hours of today that could not be counted (no price, meter or solar reading, restart)."""
+        """Hours of today that could not be counted (no price, no meter, restart)."""
         if self.today_started is None:
             return 0.0
         elapsed = ((now or local_now()) - self.today_started).total_seconds()

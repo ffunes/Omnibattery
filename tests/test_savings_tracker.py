@@ -222,15 +222,17 @@ def test_panels_and_battery_each_get_their_share(world):
     assert tracker.today.paid == pytest.approx(-0.05)
 
 
-def test_no_solar_reading_counts_nothing(world):
+def test_no_solar_reading_pauses_only_the_panels_share(world):
+    """At night the inverter is unavailable while the battery covers the house."""
     world.controller.solar_production_sensor = "sensor.solar"
     world.solar_kw = None
     world.batteries[0].data["w"] = 1000.0
     tracker = world.tracker()
     tracker.sample()
-    world.run(tracker, 600)
-    assert tracker.total.saving == 0.0
-    assert tracker.covered_s == 0.0
+    world.run(tracker, 3600)
+    assert tracker.total.saving == pytest.approx(0.30)
+    assert tracker.total.solar_saving == 0.0
+    assert tracker.partial_s == pytest.approx(3600)
 
 
 def test_gap_longer_than_a_minute_is_not_an_interval(world):

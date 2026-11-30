@@ -65,5 +65,5 @@ En cada ciclo de control, Omnibattery lee el contador de red y la potencia de la
 ## Si no funciona
 
 - **La tarjeta no aparece.** No hay fuente de precios, o todavía no se ha contado nada desde el reinicio.
-- **"h sin datos hoy".** El tiempo sin precio, sin lectura del contador o de las placas, o con Home Assistant parado no se cuenta en ninguna cifra.
+- **"h sin datos hoy".** El tiempo sin precio, sin lectura del contador o con Home Assistant parado no se cuenta en ninguna cifra. Si solo falta la lectura de las placas, se para la parte de las placas y el resto se sigue contando.
 - **Una batería no responde.** Su parte se deja fuera hasta que vuelve, así que el ahorro queda corto durante ese tiempo.

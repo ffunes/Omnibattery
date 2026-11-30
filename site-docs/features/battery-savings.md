@@ -65,5 +65,5 @@ Every control cycle Omnibattery reads the grid meter and the batteries' power at
 ## If it does not work
 
 - **The card does not appear.** No price source is configured, or nothing has been counted yet since the restart.
-- **"h without data today".** Time with no price, no meter or solar reading, or Home Assistant stopped is not counted in any figure.
+- **"h without data today".** Time with no price, no meter reading, or Home Assistant stopped is not counted in any figure. While only the solar sensor has no reading, the panels' share pauses and the rest is still counted.
 - **A battery is unreachable.** Its share is left out until it returns, so the saving is understated for that time.

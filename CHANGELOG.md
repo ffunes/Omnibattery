@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Cost of the day with and without the battery**: with a price source configured, a new *Cost today* card in the Overview (in place of *SOC · today*, which the Daily Operation chart already covers) shows what the day cost and what it would have cost with no battery, with the battery's saving split in four lines (house covered, sold to grid, grid charging, sun stored). With a solar production sensor it also shows the cost with no panels and the panels' own saving (sun used, surplus sold). Each saving has a running total since the count began and its figure for every calendar month (*By month* in the card, the `months` attribute of *Savings This Month*). With Hourly Net Balance on, each hour is settled on its net energy, as the meter is. Not a bill: no fixed term or taxes the price source leaves out.
+- **Cost of the day with and without the battery**: with a price source, a *Cost today* card in the Overview (in place of *SOC · today*) shows what the day cost, what it would have cost with no battery and with no panels, and what each one saved, by day and by calendar month. With Hourly Net Balance on, each hour is settled on its net energy. Not a bill.
 
 ### Changed
 
