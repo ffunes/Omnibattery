@@ -2,6 +2,10 @@
 
 ## [2.0.0b4] - 2026-11-29
 
+### Fixed
+
+- **Weekly Full Charge slots no longer show as `deficit`**: in the `selected_hours` attribute of *Predictive Charging Active* and in the diagnostics, a grid-charge slot the plan books while the weekly full charge is still pending showed the purpose `deficit`, even with no energy deficit. It now shows `weekly_full`. Display only: the slots charge as before.
+
 ### Changed
 
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
