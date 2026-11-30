@@ -95,8 +95,12 @@ class Tally:
 
     @property
     def solar_saving(self) -> float:
-        """What the panels saved."""
-        return self.bare - self.without
+        """What the panels saved.
+
+        The sum of its two lines, not ``bare - without``: totals stored before
+        the panels were told apart have a ``without`` and no ``bare``.
+        """
+        return self.solar_self + self.solar_export
 
     def add(self, other: Tally) -> None:
         for field in fields(self):
