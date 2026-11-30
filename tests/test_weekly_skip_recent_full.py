@@ -371,6 +371,52 @@ def test_a_full_skipped_battery_is_not_held_for_the_others(monkeypatch):
     assert refill._full_hold("Marstek") not in blocks
 
 
+def test_the_hold_between_charge_blocks_leaves_the_skipped_battery_free(monkeypatch):
+    """It is not refilled, so nothing is lost by letting it cover the house:
+    the hold is set battery by battery instead of on the whole fleet."""
+    refill._fixed_now.__wrapped__(monkeypatch)
+    manager, blocks = refill._manager()
+    manager._controller._weekly_charge_mgr.skips = lambda c: c is refill.MARSTEK
+
+    manager.apply_weekly_refill_hold()
+
+    assert refill.GAP not in blocks
+    assert ("weekly_refill_hold", "Zendure") in blocks
+    assert ("weekly_refill_hold", "Marstek") not in blocks
+
+    # Nobody skipped any more: back to the fleet's hold, no leftovers.
+    manager._controller._weekly_charge_mgr.skips = lambda c: False
+    manager.apply_weekly_refill_hold()
+    assert set(blocks) == {refill.GAP}
+
+
+def test_the_plan_s_hold_leaves_the_skipped_battery_free(monkeypatch):
+    refill._fixed_now.__wrapped__(monkeypatch)
+    manager, blocks = refill._planned([refill._slot(17, 30, 0.47)])
+    manager._controller._weekly_charge_mgr.skips = lambda c: c is refill.MARSTEK
+
+    manager.apply_weekly_refill_hold()
+
+    assert refill.GAP not in blocks
+    assert blocks[("weekly_refill_hold", "Zendure")] == {"origin": "plan"}
+    assert ("weekly_refill_hold", "Marstek") not in blocks
+
+
+def test_the_projection_holds_only_what_the_hold_keeps(monkeypatch):
+    refill._fixed_now.__wrapped__(monkeypatch)
+    manager, _blocks = refill._planned([refill._slot(17, 30, 0.47)])
+    for battery, soc in ((refill.MARSTEK, 60.0), (refill.ZENDURE, 35.0)):
+        monkeypatch.setattr(battery, "data", {"battery_soc": soc, "battery_total_energy": 5.0},
+                            raising=False)
+        monkeypatch.setattr(battery, "min_soc", 10, raising=False)
+    manager._controller._weekly_charge_mgr.skips = lambda c: c is refill.MARSTEK
+
+    hold = manager.weekly_refill_hold_fn()
+
+    # Marstek 2.5 kWh usable (skipped), Zendure 1.25: a third is kept.
+    assert hold(refill.NOW, 3.75, 2.0) == pytest.approx(1.25)
+
+
 # ----------------------------------------------------------------------
 # C. The planner
 # ----------------------------------------------------------------------

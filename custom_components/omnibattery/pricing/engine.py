@@ -4971,12 +4971,16 @@ class PricingManager:
                     holding_now=bool(
                         (getattr(self._controller, "_plan_hold_status", None) or {})
                         .get("held_batteries")
-                        or (
-                            (getattr(self._controller, "_global_discharge_blockers", None) or {})
-                            .get("weekly_refill_hold", {})
-                            .get("details")
-                            or {}
-                        ).get("origin") == "plan"
+                        or any(
+                            ((blockers.get("weekly_refill_hold") or {}).get("details") or {})
+                            .get("origin") == "plan"
+                            for blockers in (
+                                getattr(self._controller, "_global_discharge_blockers", None) or {},
+                                *(getattr(
+                                    self._controller, "_battery_discharge_blockers", None
+                                ) or {}).values(),
+                            )
+                        )
                     ),
                     # Read from the last plan, not from a flag a control
                     # cycle could set again once a charge has used the start;
@@ -9301,10 +9305,7 @@ class PricingManager:
             # while a charge slot runs (the others are still filling).
             held = any(slot.start <= now < slot.end for slot in planned)
             details = {"origin": "plan"}
-            if held and not charging:
-                ctrl.set_discharge_block("weekly_refill_hold", "weekly_refill", details)
-            else:
-                ctrl.remove_discharge_block("weekly_refill_hold")
+            self._set_weekly_refill_hold(bool(held and not charging), details)
             hold_full = held or bool(charging)
         else:
             run_slots = self._weekly_refill_slots(now)
@@ -9321,10 +9322,9 @@ class PricingManager:
                 "current_price": current_price,
                 "threshold": None if threshold is None else round(threshold, 4),
             }
-            if threshold is None or current_price is None or pays or charging:
-                ctrl.remove_discharge_block("weekly_refill_hold")
-            else:
-                ctrl.set_discharge_block("weekly_refill_hold", "weekly_refill", details)
+            self._set_weekly_refill_hold(
+                not (threshold is None or current_price is None or pays or charging), details
+            )
             hold_full = bool(run_slots) and not pays
         manager = getattr(ctrl, "_weekly_charge_mgr", None)
         is_full = getattr(manager, "is_battery_full", None)
@@ -9344,6 +9344,44 @@ class PricingManager:
                 )
             else:
                 ctrl.remove_discharge_block("weekly_full_hold", coordinator=coordinator)
+
+    def _set_weekly_refill_hold(self, held: bool, details: dict) -> None:
+        """The hold between the weekly charge's blocks: the whole fleet, or
+        battery by battery when the run skips one (it is not refilled, so it
+        goes on covering the house)."""
+        ctrl = self._controller
+        coordinators = list(getattr(ctrl, "coordinators", ()) or ())
+        skipped = [c for c in coordinators if self._weekly_skips(c)]
+        if held and not skipped:
+            ctrl.set_discharge_block("weekly_refill_hold", "weekly_refill", details)
+        else:
+            ctrl.remove_discharge_block("weekly_refill_hold")
+        for coordinator in coordinators:
+            if held and skipped and coordinator not in skipped:
+                ctrl.set_discharge_block(
+                    "weekly_refill_hold", "weekly_refill", details, coordinator=coordinator
+                )
+            else:
+                ctrl.remove_discharge_block("weekly_refill_hold", coordinator=coordinator)
+
+    def _weekly_held_share(self) -> float:
+        """Share of the fleet's usable energy the weekly hold keeps: all of
+        it, less the batteries the run skips."""
+        ctrl = self._controller
+        total = kept = 0.0
+        for c in getattr(ctrl, "coordinators", ()) or ():
+            data = getattr(c, "data", None) or {}
+            try:
+                usable = max(
+                    0.0,
+                    (float(data.get("battery_soc", 0) or 0) - float(effective_min_soc(c)))
+                    / 100.0 * float(data.get("battery_total_energy", 0) or 0),
+                )
+            except (AttributeError, TypeError, ValueError):
+                continue
+            total += usable
+            kept += 0.0 if self._weekly_skips(c) else usable
+        return kept / total if total > 0 and kept < total else 1.0
 
     def _fleet_stored_kwh(self) -> float:
         """Stored energy of the automatic batteries."""
@@ -9420,6 +9458,7 @@ class PricingManager:
         """
         from homeassistant.util import dt as dt_util
 
+        share = self._weekly_held_share()
         planned = self._weekly_plan_holds()
         if planned is not None:
             plan_tz = next((s.start.tzinfo for s in planned), None)
@@ -9429,7 +9468,7 @@ class PricingManager:
                     start = dt_util.as_local(start).replace(tzinfo=None)
                 if free_kwh <= ENERGY_TOLERANCE_KWH:
                     return None
-                return usable_kwh if any(s.start <= start < s.end for s in planned) else None
+                return usable_kwh * share if any(s.start <= start < s.end for s in planned) else None
 
             return plan_hold if planned else None
 
@@ -9451,6 +9490,6 @@ class PricingManager:
             price = next((s.price for s in prices if s.start <= start < s.end), None)
             if threshold is not None and price is not None and price >= threshold:
                 return None
-            return usable_kwh
+            return usable_kwh * share
 
         return hold

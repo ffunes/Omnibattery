@@ -28,7 +28,9 @@ Con carga predictiva, cambiar el día o activar o desactivar la función vuelve 
 
 ## Qué verás
 
-**Carga completa semanal** informa `idle`, `charging`, `complete` o `disabled` (función desactivada); la tarjeta lo muestra como fila de estado del grupo. El día elegido, Omnibattery eleva temporalmente el objetivo de carga al 100% para las baterías bajo control automático. Solo marca el ciclo como completo después de considerar llenas todas las baterías participantes; entonces restaura cada límite configurado.
+**Carga completa semanal** informa `idle`, `charging`, `complete`, `skipped` o `disabled` (función desactivada); la tarjeta lo muestra como fila de estado del grupo. El día elegido, Omnibattery eleva temporalmente el objetivo de carga al 100% para las baterías bajo control automático. Solo marca el ciclo como completo después de considerar llenas todas las baterías participantes; entonces restaura cada límite configurado.
+
+Una batería que ya llegó al 100% en alguno de los tres días anteriores al día elegido queda fuera esa semana: conserva su límite y su comportamiento normales mientras las demás cargan al 100%. Si todas se llenaron en esos días no hay ciclo y el sensor informa `skipped`.
 
 Con [carga predictiva](../configuration/predictive-charging/index.md), la energía restante necesaria para el objetivo semanal entra en el plan. Omnibattery puede comprar esa energía durante el periodo de carga configurado cuando la solar prevista no la cubra. Sin carga predictiva, el ciclo depende de la solar disponible y puede no completarse en un día nublado.
 
