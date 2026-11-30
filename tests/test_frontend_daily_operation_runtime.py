@@ -50,7 +50,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -81,6 +81,7 @@ process.stdout.write(JSON.stringify({
     delayHidden: ref.cells[index].querySelector('.daily-op-delay-mark').hidden,
     setpointHidden: ref.cells[index].querySelector('.daily-op-setpoint-mark').hidden,
   })),
+  gridStandbyLegendHidden: ref.gridStandbyLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
@@ -403,3 +404,22 @@ def test_the_margin_soc_line_is_drawn_only_where_it_differs(margin, drawn):
     )
     assert bool(result["paths"]["socForecast"])
     assert bool(result["paths"]["socMargin"]) is drawn
+
+
+@pytest.mark.parametrize(("mask", "standby"), [(0, True), (2, False)])
+def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby):
+    # 30 Nov 2026: the plan kept 0.1 kWh at 16:00 for a day 35 % short of sun;
+    # on the drawn forecast the battery was full by then and nothing showed.
+    result = _run(
+        {
+            "operations": {
+                "planned_action_mask": _series(**{"9": mask}),
+                "planned_grid_charge_decision": _series(**{"9": "scheduled"}),
+            }
+        },
+        first="timeline",
+    )
+    assert result["items"][2]["gridStandby"] is standby
+    assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
+    assert result["gridStandbyLegendHidden"] is not standby
+    assert result["items"][1]["gridStandby"] is False
