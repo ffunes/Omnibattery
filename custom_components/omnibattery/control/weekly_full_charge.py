@@ -819,8 +819,11 @@ class WeeklyFullChargeManager:
                     coordinator.name,
                 )
                 continue
-            if coordinator.name not in saved and self.skips(coordinator):
-                continue  # never raised to 100%: nothing to put back
+            if saved and coordinator.name not in saved:
+                # Never raised to 100% (the run skipped it): nothing to put
+                # back. With no saved values at all (older state) every
+                # battery goes back to its configured ceiling.
+                continue
 
             original_max_soc = saved.get(
                 coordinator.name, self._get_configured_max_soc(coordinator)

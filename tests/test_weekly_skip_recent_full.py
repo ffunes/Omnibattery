@@ -256,6 +256,24 @@ async def test_the_run_completes_without_waiting_for_the_skipped_battery(monkeyp
     assert set(controller._weekly_charge_status["batteries"]) == {"B"}
 
 
+@pytest.mark.asyncio
+async def test_an_unfinished_run_restores_only_the_battery_it_raised(monkeypatch):
+    """Sunrise came before B was full. By then the next target day is a week
+    away, so the skip itself can no longer tell A apart: the saved values do.
+    A write here would replace a Zendure's own Target SOC with a stored one."""
+    a, b, controller, manager = _mixed(monkeypatch)
+    await manager.handle_registers()
+    b.set_charge_cutoff.reset_mock()
+
+    _clock(monkeypatch, MONDAY + timedelta(days=1, hours=9))
+    manager.is_active()  # the real tick_bms_cutoff's first step: the window is over
+    await manager.handle_registers()
+
+    a.set_charge_cutoff.assert_not_awaited()
+    b.set_charge_cutoff.assert_awaited_once_with(100)  # its saved ceiling
+    assert controller._weekly_charge_needs_restore is False
+
+
 def _pending_ctrl(a, b, planned_kwh=0.0, **extra):
     ctrl = _ctrl([a, b], planned_kwh, **extra)
     ctrl._weekly_charge_mgr = SimpleNamespace(
@@ -360,17 +378,21 @@ def test_a_full_skipped_battery_is_not_held_for_the_others(monkeypatch):
 CAPACITY = 5.12
 
 
-def _plan(monkeypatch, skipped=("battery_1",)):
+def _plan(monkeypatch, skipped=("battery_1",), *, now="00:05", solar="none", flat=True,
+          socs=(40.0, 60.0), capacities=(CAPACITY, CAPACITY)):
     """00:05 on the target day, no sun, one flat price: nothing is worth
     buying but the weekly gap. battery_1 at 40 %, battery_2 at 60 %, both with
     max_soc 100."""
-    case = ("2x5k-uneven", 50, "2.0TD", True, "none", "00:05")
+    case = ("2x5k-uneven", 50, "2.0TD", not now.startswith("+"), solar, now)
     at = ws.start_of(case)
-    sc = ws.scenario(case, at=at, socs=[40.0, 60.0], pending=True)
+    sc = ws.scenario(case, at=at, socs=list(socs), pending=True)
     sc = dataclasses.replace(
         sc,
-        fleet=tuple(dict(battery, max_soc=100) for battery in sc.fleet),
-        slots=tuple(PriceSlot(s.start, s.end, 0.20) for s in sc.slots),
+        fleet=tuple(
+            dict(battery, max_soc=100, capacity_kwh=capacity)
+            for battery, capacity in zip(sc.fleet, capacities)
+        ),
+        slots=tuple(PriceSlot(s.start, s.end, 0.20) for s in sc.slots) if flat else sc.slots,
     )
     box = {}
     real = h._controller
@@ -395,6 +417,52 @@ def test_the_plan_buys_only_the_gap_of_the_battery_that_charges(monkeypatch):
     # The charge counts as done in the plan: it touches the weekly top.
     assert c._dp_weekly_full_at is not None
     assert c._dp_weekly_full_at <= ws.WINDOW_END
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        dict(now="10:00", solar="sunny"),
+        dict(now="10:00"),
+        dict(now="19:00", solar="sunny"),
+        dict(now="19:00"),
+        dict(now="+02:00"),
+        dict(now="+02:00", solar="sunny"),
+        # The plan also buys for the skipped battery: between the two tops.
+        dict(flat=False),
+        dict(now="19:00", flat=False),
+        dict(now="+02:00", flat=False, solar="sunny"),
+        # The charging battery reads 100 % and is not complete yet: no gap.
+        dict(socs=(40.0, 100.0)),
+        dict(now="19:00", socs=(40.0, 100.0), flat=False),
+        dict(capacities=(10.24, 2.56)),
+        dict(now="19:00", capacities=(2.56, 10.24), flat=False),
+    ],
+    ids=lambda kwargs: " ".join(f"{k}={v}" for k, v in kwargs.items()),
+)
+def test_the_optimizer_plans_a_run_with_a_skipped_battery(monkeypatch, kwargs):
+    """The weekly top under the storage top, across the day: a failure in
+    that branch would fall back to the previous planner unseen."""
+    outcome, c = _plan(monkeypatch, **kwargs)
+
+    assert outcome.planner == "optimizer"
+    request = outcome.request
+    soc = kwargs.get("socs", (40.0, 60.0))[1]
+    capacity = kwargs.get("capacities", (CAPACITY, CAPACITY))[1]
+    gap = (100.0 - soc) / 100.0 * capacity
+    assert getattr(request, "full_headroom_kwh", None) == pytest.approx(gap)
+    assert request.full_headroom_kwh < request.headroom_kwh
+    full_at = c._dp_weekly_full_at
+    assert full_at is None or full_at <= ws.WINDOW_END
+    if kwargs.get("flat", True):
+        # Nothing but the weekly gap is worth buying at one price.
+        step = sum(kwargs.get("capacities", (CAPACITY, CAPACITY))) / 100.0
+        assert sum(kwh for _slot, kwh in outcome.booked) <= gap + step + 0.05
+    if request.full_by <= max(slot.end for slot in request.price_slots) and (
+        kwargs.get("now", "00:05") != "+02:00" or gap < 1.0
+    ):
+        # The window's end is inside the prices and the gap fits: it is met.
+        assert full_at is not None
 
 
 def test_the_plan_still_stores_in_the_skipped_battery(monkeypatch):
