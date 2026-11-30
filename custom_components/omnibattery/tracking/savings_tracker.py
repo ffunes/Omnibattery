@@ -24,7 +24,7 @@ from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_TIBBER
 from ..infra.clock import local_now
-from .consumption_tracker import coordinator_ac_power_w
+from ..control.residual_load import _battery_ac_power_w as battery_ac_power_w
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -35,7 +35,8 @@ _LOGGER = logging.getLogger(__name__)
 # the integration again, which gives the entry a new id.
 STORE_KEY = f"{DOMAIN}.savings"
 STORE_VERSION = 1
-_SAVE_DELAY_S = 60
+# The control loop samples every few seconds; the file is written this often.
+_SAVE_EVERY_S = 300.0
 # Two samples further apart than this are a gap (restart, dead meter), not an
 # interval: nothing is known about the power in between.
 _MAX_INTERVAL_S = 60.0
@@ -158,6 +159,7 @@ class SavingsTracker:
         self._last: tuple[float, float, float] | None = None  # monotonic, grid W, battery W
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
+        self._last_save_mono = monotonic()
 
     # ------------------------------------------------------------------
     # Persistence
@@ -223,12 +225,13 @@ class SavingsTracker:
         """Fleet AC power (+ discharging) and whether a battery had to be left out.
 
         An unreachable battery keeps its last reading for ever; counting it would
-        book a saving that is not happening.
+        book a saving that is not happening. A battery with its own panels and
+        no AC reading is left out too: its cell power is the sun, not the port.
         """
         total = 0.0
         partial = False
         for coordinator in getattr(self._controller, "coordinators", ()):
-            power = coordinator_ac_power_w(coordinator) if coordinator.is_available else None
+            power = battery_ac_power_w(coordinator)
             if power is None:
                 partial = True
             else:
@@ -270,7 +273,11 @@ class SavingsTracker:
             self.partial_s += seconds
         if self.since is None:
             self.since = today
-        self._store.async_delay_save(self._data, _SAVE_DELAY_S)
+        # Not a delayed save on every sample: each call would push the write
+        # back, and the file would only be written on a clean shutdown.
+        if mono - self._last_save_mono >= _SAVE_EVERY_S:
+            self._last_save_mono = mono
+            self._store.async_delay_save(self._data, 0)
 
     def recovered_pct(self) -> float | None:
         """Share of the installation's cost the saving has paid back so far."""

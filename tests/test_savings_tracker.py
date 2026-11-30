@@ -78,6 +78,7 @@ def test_battery_export_gets_no_sun_bonus():
 
 class _Store:
     saved: dict | None = None
+    writes = 0
 
     def __init__(self, *args):
         pass
@@ -89,7 +90,11 @@ class _Store:
         _Store.saved = data
 
     def async_delay_save(self, data_func, delay):
-        _Store.saved = data_func()
+        # As Home Assistant: a later call replaces the pending one, so only a
+        # save with no delay is certain to reach the disk.
+        if delay == 0:
+            _Store.saved = data_func()
+            _Store.writes += 1
 
 
 class _World:
@@ -97,6 +102,7 @@ class _World:
 
     def __init__(self, monkeypatch):
         _Store.saved = None
+        _Store.writes = 0
         self.mono = 1000.0
         self.now = datetime(2026, 12, 1, 12, 0, 0)
         self.grid_w = 0.0
@@ -106,7 +112,9 @@ class _World:
         monkeypatch.setattr(savings_tracker, "monotonic", lambda: self.mono)
         monkeypatch.setattr(savings_tracker, "local_now", lambda: self.now)
         monkeypatch.setattr(
-            savings_tracker, "coordinator_ac_power_w", lambda c: c.data["w"]
+            savings_tracker,
+            "battery_ac_power_w",
+            lambda c: c.data["w"] if c.is_available else None,
         )
         self.controller = SimpleNamespace(
             consumption_sensor="sensor.grid",
@@ -157,6 +165,16 @@ def test_no_price_counts_nothing_and_shows_as_hours_without_data(world):
 
     assert tracker.today.saving == pytest.approx(0.75 * 0.30, abs=0.002)
     assert tracker.hours_without_data() == pytest.approx(0.25, abs=0.01)
+
+
+def test_the_total_reaches_the_disk_while_running(world):
+    world.batteries[0].data["w"] = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+
+    assert 11 <= _Store.writes <= 12  # every 5 minutes, not on every sample
+    assert _Store.saved["total"]["home_cover"] == pytest.approx(0.30, abs=0.03)
 
 
 def test_gap_longer_than_a_minute_is_not_an_interval(world):

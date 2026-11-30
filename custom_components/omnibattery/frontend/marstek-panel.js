@@ -8401,6 +8401,7 @@ class MarstekVenusPanel extends HTMLElement {
       .socbar { height: 8px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
       .socbar > span { display: block; height: 100%; border-radius: 999px; background: var(--battery); transition: width 0.8s cubic-bezier(.4,0,.2,1); }
       .daily-body { display: flex; flex-direction: column; gap: 10px; }
+      .savings-card[hidden], .chart-card[hidden] { display: none !important; }
       .sav-body { display: flex; flex-direction: column; gap: 12px; }
       .sav-top { display: flex; flex-wrap: wrap; gap: 8px 28px; }
       .sav-fig { display: flex; flex-direction: column; gap: 2px; }
