@@ -10,6 +10,7 @@
 ### Fixed
 
 - **Plan card on a day the sun covers**: when the plan buys nothing (a Weekly Full Charge the sun completes), the card says no grid charge is needed instead of *nothing can be stored now* with an energy deficit.
+- **Weekly Full Charge holds in one block**: on the weekly day the plan no longer alternates hold and discharge between night hours at the same price, nor moves the held hours at each re-plan.
 
 ## [2.0.0b3] - 2026-11-27
 
