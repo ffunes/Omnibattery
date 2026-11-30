@@ -144,7 +144,7 @@ def _reached(peaks, ends, deadline, cap):
 
 
 def optimize_charge(
-    request: ChronologicalEvaluationRequest, *, pending_holds: bool = True
+    request: ChronologicalEvaluationRequest, *, reachable: bool = True
 ) -> ChronologicalEvaluationResult:
     usable = max(0.0, float(request.usable_initial_kwh))
     cap = usable + max(0.0, float(request.headroom_kwh))
@@ -213,6 +213,13 @@ def optimize_charge(
 
         last_k = group_of(deadline) if binding else len(groups) - 1
         early_k = group_of(early) if binding else -1
+    # An unreachable top (``reachable`` off, see the end): no pending layer and
+    # no shortfall. The done layer plans the window's slots with the weekly
+    # charge's menu, power and ceiling (what the controller runs while it is
+    # pending), and its own holds, starts and bookkeeping.
+    unreachable_k = last_k if pending0 and not reachable else -1
+    if unreachable_k >= 0:
+        pending0 = False
     margin = max(0.0, float(request.import_value_margin or 0.0))
     prices = [s.price for s, quarters, _ends in groups for _ in quarters]
     end_value = min((p for p in prices if p > 0), default=0.0) * model.eff
@@ -246,8 +253,9 @@ def optimize_charge(
         # afternoon otherwise discharges and buys back at a loss); it keeps
         # all the sun (only the delay's export), and neither sells nor makes
         # room nor caps its charges (100 % would not fit).
-        # An unreachable one may not (``pending_holds`` off, see the end).
-        hold_ok = (pending_holds if pending else request.hold_allowed) and not in_risk
+        # An unreachable one holds only as the done layer may (``reachable``
+        # off, see the end).
+        hold_ok = (request.hold_allowed or (pending and reachable)) and not in_risk
         # Normal first: on a tie neither a charge nor a hold is taken.
         options = [None] + ([HOLD] if hold_ok else [])
         # Store first: on a tie the surplus is stored. Never with a charge: the
@@ -277,6 +285,11 @@ def optimize_charge(
         step = max(QUOTA_STEP_KWH, most / (PENDING_MAX_ASKS if pending else MAX_ASKS))
         asks = [(a, False) for a in list(np.arange(step, most, step)) + [most]]
         asks.append((most + max(soc_step, QUOTA_STEP_KWH), True))
+        if pending and not reachable and not in_risk:
+            # An unreachable top pays no shortfall, so nothing would value
+            # its charge: it charges as far as it may (scenario 905). Not in
+            # a risk: only the floor charge runs there.
+            return [asks[-1]]
         # With the hold allowed a charge may also hold: once its target is
         # reached the battery keeps it instead of covering the rest of the slot.
         holding = [(a, end, True) for a, end in asks] if hold_ok else []
@@ -512,8 +525,9 @@ def optimize_charge(
         nxt_paid = values_paid[-1]
         nxt_pending = pending_values[-1]
         best_on = best_off = best_hold = best_paid = None
+        weekly = k <= unreachable_k
         for option, (e1, _c, decide, stored, _te, _p, _pk, on, _a) in run_menu(
-                slot, done_quarters[k], levels, slot_ends):
+                slot, quarters if weekly else done_quarters[k], levels, slot_ends, weekly):
             after = np.interp(e1, levels, nxt_off)
             after_paid = after
             hold = 0.0
@@ -581,10 +595,11 @@ def optimize_charge(
     starts = hold_starts = 0
     for k, (slot, quarters, ends) in enumerate(groups):
         layer = pending and k <= last_k
+        weekly = layer or k <= unreachable_k  # the weekly charge's menu and model
         chosen = None
-        run_quarters = quarters if layer else done_quarters[k]
+        run_quarters = quarters if weekly else done_quarters[k]
         for option, (e1, c, decide, stored, open_, path, peaks, on, adds) in run_menu(
-                slot, run_quarters, [e], ends, layer):
+                slot, run_quarters, [e], ends, weekly):
             start = held = hold_start = paid_next = False
             if layer:
                 after, hit = onward(k, ends, e1, path, peaks, on, values_on[k + 1],
@@ -639,7 +654,7 @@ def optimize_charge(
             # Discharge Reserve); the reserve's are the done layer's.
             (weekly_holds if layer else holds).append(slot)
         if option == EXPORT and (
-            (request.export_choice_allowed and not layer)
+            (request.export_choice_allowed and not weekly)
             or bool(delay.allows(np.array([e]), slot.start, ends[-1])[0])
         ):
             exports.append(slot)
@@ -647,7 +662,7 @@ def optimize_charge(
             allocations.append(SlotAllocation(
                 slot,
                 _published_quota(model, soc_step, e,
-                                 None if open_ else float(target_of(e, option[0], slot.start, layer)),
+                                 None if open_ else float(target_of(e, option[0], slot.start, weekly)),
                                  stored),
                 None, "flexible",
                 # Charged to the slot's end or to the top: executing
@@ -656,7 +671,7 @@ def optimize_charge(
             ))
         total += c
         # What the battery delivered to the house, per quarter (output only).
-        eff = layer_model[bool(layer)].eff
+        eff = layer_model[weekly].eff
         charged = option not in (None, HOLD, EXPORT) and not selling and stored > _TOL
         holds_here = _holds(option) and not selling and not layer
         s0 = e
@@ -677,15 +692,17 @@ def optimize_charge(
         trajectory += list(zip(ends, path))
         if layer and (hit or k >= last_k):
             pending = False
-    if binding and full_at is None and pending_holds:
+    if binding and full_at is None and reachable:
         # The top cannot be reached by the window's end (#880: every quarter
         # above the Max Price Threshold, too little sun). Each kWh held still
         # shrank the shortfall, so the plan held the battery through the whole
-        # window for a 100 % it never gets to. Planned again with the pending
-        # layer's holds off: it still charges as far as it can (scenario 905)
-        # and otherwise covers the house; the charge stays pending for the
-        # next run.
-        return optimize_charge(request, pending_holds=False)
+        # window for a 100 % it never gets to. Planned again without the
+        # shortfall (the shortfall outweighs any price, so a reachable top is
+        # always reached): the window holds only as the Discharge Reserve may,
+        # a hold has to pay for itself, and every slot where the grid may
+        # charge charges in full (scenario 905). The charge stays pending for
+        # the next run.
+        return optimize_charge(request, reachable=False)
     total -= end_value * e
     # The same start with no plan (the battery covers the house and stores the
     # solar surplus, nothing else), valued the same way: what the plan saves

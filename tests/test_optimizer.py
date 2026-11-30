@@ -1391,6 +1391,45 @@ def test_a_weekly_charge_that_charges_but_cannot_finish_does_not_hold():
     assert plan.trajectory[-1][1] < 2.0 - 1.0
 
 
+def test_an_unreachable_weekly_charge_keeps_the_ordinary_hold():
+    # PR #973 review: with Dynamic Pricing's hold on, the plan without a weekly
+    # charge keeps the battery through the 0.36 hours for the 0.43 ones. An
+    # unreachable weekly charge plans the same day, not one without holds.
+    import dataclasses
+    hours = ([0.36] * 4 + [0.43] * 4 + [0.38] * 3 + [0.36] * 6 + [0.42] * 3
+             + [0.37] * 7 + [0.44] * 4 + [0.38] * 4)
+    request = dataclasses.replace(
+        _request([p for p in hours for _ in range(4)], house=0.1, cap=5.12, soc=67.0,
+                 usable=3.0, room=4.7, threshold=0.25),
+        hold_allowed=True,
+    )
+    weekly = _weekly(request, 76)
+    plan = optimize_charge(weekly).plan
+    plain = optimize_charge(request).plan
+    assert plan.weekly_full_at is None and not plan.weekly_holds
+    assert plan.trajectory == plain.trajectory and plan.holds == plain.holds
+    # The hold's bookkeeping too: the notification's rows, the paid hold
+    # start the next plan reuses (#958).
+    assert plan.quarter_actions == plain.quarter_actions
+    assert plan.paid_holds == plain.paid_holds and plan.hold_starts == plain.hold_starts
+    cost = _replay(weekly, plan, held=set(plan.holds))
+    assert cost == pytest.approx(_replay(request, plain, held=set(plain.holds)))
+
+
+def test_an_unreachable_weekly_charge_charges_every_slot_it_may():
+    # No shortfall values the charge once the top is out of reach, and at
+    # 0.20 against 0.21 the day alone would not charge (the round trip loses).
+    # The weekly charge still goes as far as it can: every slot charges in
+    # full, to the slot's end (scenario 905).
+    request = _request([0.20] * 4 + [0.21] * 20, usable=0.5, room=3.0, threshold=0.25,
+                       power=0.4)
+    plan = optimize_charge(_weekly(request, 24)).plan
+    assert not optimize_charge(request).plan.allocations
+    assert plan.weekly_full_at is None and not plan.weekly_holds
+    assert [a.slot.start for a in plan.allocations] == [T0 + k * Q for k in range(24)]
+    assert all(a.to_slot_end for a in plan.allocations)
+
+
 def test_the_top_band_charges_slower():
     # The last 0.5 kWh at 0.5 kW: no quarter adds more than 0.5 x 0.25 x eff there.
     request = _weekly(_request([0.20] * 24, usable=0.5, room=3.0), 24, band_kwh=0.5, band_kw=0.5)
