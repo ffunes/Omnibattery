@@ -1,6 +1,6 @@
 # How much are the battery and the panels saving me?
 
-The **Cost today** card compares what today's electricity cost with what the same day would have cost with no battery and, when you have a solar production sensor, with no panels either. The running totals since the count began are the figures to set against what the installation cost you.
+The **Savings today** card shows what the battery and the panels saved you today. It comes from comparing what today's electricity cost with what the same day would have cost with no battery and, when you have a solar production sensor, with no panels either. The running totals since the count began are the figures to set against what the installation cost you.
 
 ## Do I need it?
 

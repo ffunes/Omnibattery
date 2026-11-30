@@ -1,6 +1,6 @@
 # ¿Cuánto me están ahorrando la batería y las placas?
 
-La tarjeta **Coste de hoy** compara lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.
+La tarjeta **Ahorro de hoy** muestra lo que te han ahorrado hoy la batería y las placas. Sale de comparar lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.
 
 ## ¿Lo necesito?
 
