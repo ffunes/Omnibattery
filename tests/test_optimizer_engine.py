@@ -517,6 +517,28 @@ def test_a_re_plan_while_the_plan_holds_tells_the_optimizer(monkeypatch, status,
     assert outcome.request.holding_now is expected
 
 
+@pytest.mark.parametrize(("details", "expected"), [
+    ({"origin": "plan"}, True), ({"threshold": 0.2}, False)])
+def test_a_re_plan_inside_a_weekly_plan_hold_tells_the_optimizer(monkeypatch, details, expected):
+    """A weekly charge's hold is the weekly blocker, not the reserve's: the
+    hold start cost must not cut it either (30 Nov 2026)."""
+    from tests import test_predictive_scenarios as h
+
+    real_controller = h._controller
+
+    def controller(s):
+        c = real_controller(s)
+        c._global_discharge_blockers = {
+            "weekly_refill_hold": {"reason": "weekly_refill", "details": details}}
+        return c
+
+    monkeypatch.setattr(h, "_controller", controller)
+    scenario = h.load_scenario(h.SCENARIO_DIR / "834-midnight-reevaluation.json")
+    outcome = h._run_engine(scenario, monkeypatch)
+    assert outcome.planner == "optimizer"
+    assert outcome.request.holding_now is expected
+
+
 @pytest.mark.parametrize("paid", [True, False, None])
 def test_the_paid_hold_start_comes_from_the_last_plan_and_cannot_be_re_armed(monkeypatch, paid):
     """#958: the first charge of a hold run takes the hold's start, once. Every

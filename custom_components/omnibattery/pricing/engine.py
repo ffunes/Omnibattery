@@ -4950,9 +4950,18 @@ class PricingManager:
                     # Likewise a battery the plan holds now (its hold start
                     # cost): the last control cycle's block, since every
                     # evaluation starts by dropping the plan's holds.
+                    # A weekly charge's hold is the weekly blocker, not the
+                    # reserve's: without it every re-plan paid the start
+                    # again to go on holding.
                     holding_now=bool(
                         (getattr(self._controller, "_plan_hold_status", None) or {})
                         .get("held_batteries")
+                        or (
+                            (getattr(self._controller, "_global_discharge_blockers", None) or {})
+                            .get("weekly_refill_hold", {})
+                            .get("details")
+                            or {}
+                        ).get("origin") == "plan"
                     ),
                     # Read from the last plan, not from a flag a control
                     # cycle could set again once a charge has used the start;

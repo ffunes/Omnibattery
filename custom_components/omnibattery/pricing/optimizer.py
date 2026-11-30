@@ -464,17 +464,25 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
         return np.where(_reached(peaks, ends, by, cap), 0.0,
                         FULL_PENALTY_EUR * np.maximum(cap - path[j], 0.0))
 
-    def onward(k, ends, e1, path, peaks, on, done_on, done_off, pending_next):
+    def onward(k, ends, e1, path, peaks, on, done_on, done_off, pending_next,
+               held=False, done_hold=None, pending_hold_next=None):
         """(cost from a pending run's end on, whether it touched the top): the
         done value once full by the window's end, else the pending one; the
         groups holding a binding deadline pay its shortfall, and the charge
-        is over after the window's end. The pending layer pays no start cost;
-        the done one takes the run's own charging bit (off once at the top)."""
+        is over after the window's end. The pending layer pays no charge
+        start; the done one takes the run's own charging bit (off once at the
+        top). ``held``: a run of holds and charges is open at the slot's end
+        (the ``*_hold`` values)."""
         hit = _reached(peaks, ends, deadline, cap)
-        after = np.where(on, np.interp(e1, levels, done_on), np.interp(e1, levels, done_off))
+        off = np.interp(e1, levels, done_off)
+        still = np.interp(e1, levels, pending_next)
+        if done_hold is not None:
+            off = np.where(held, np.interp(e1, levels, done_hold), off)
+            still = np.where(held, np.interp(e1, levels, pending_hold_next), still)
+        after = np.where(on, np.interp(e1, levels, done_on), off)
         penalty = shortfall(ends, path, peaks, early) if k == early_k else 0.0
         if k < last_k or not binding:
-            return np.where(hit, after, np.interp(e1, levels, pending_next)) + penalty, hit
+            return np.where(hit, after, still) + penalty, hit
         return after + penalty + shortfall(ends, path, peaks, deadline), hit
 
     # Backward pass: values_on / values_off / values_hold[k] = cost-to-go
@@ -483,7 +491,13 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
     # START_COST_EUR; a hold from neither that stores nothing HOLD_START_EUR:
     # after a charge the charge start already paid for the change);
     # pending_values[k] the same while a weekly charge is still to complete
-    # (no start cost there). values_paid: holding on a hold start no charge
+    # (no START_COST_EUR there). pending_hold_values[k]: inside a run of
+    # holds and charges (the slot before held, or was still charging, at its
+    # end). Entering one from normal pays HOLD_START_EUR, a hold and a charge
+    # alike: equal-price hours otherwise split the holds (hold, discharge,
+    # hold) and moved them at each re-plan (30 Nov 2026), and with the charge
+    # free a token charge opened the run, or the plan charged at once instead
+    # of holding up to a late charge (#958). values_paid: holding on a hold start no charge
     # has followed yet; the first charge pays its start and refunds the hold's:
     # a run of holds and charges pays one start, so "hold, then charge" costs
     # what "charge, then hold" does and an equal-price run charges late (#958).
@@ -492,6 +506,7 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
     values_hold = [values_on[0]]
     values_paid = [values_on[0]]
     pending_values = [values_on[0]]
+    pending_hold_values = [values_on[0]]
 
     def rebought(values):
         """Under the floor a kWh costs the larger of its own value and its
@@ -503,11 +518,13 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
     for k in reversed(range(len(groups))):
         slot, quarters, slot_ends = groups[k]
         if k == floor_k:
-            for values in (values_on, values_off, values_hold, values_paid, pending_values):
+            for values in (values_on, values_off, values_hold, values_paid, pending_values,
+                           pending_hold_values):
                 values[-1] = rebought(values[-1])
         nxt_on, nxt_off, nxt_hold = values_on[-1], values_off[-1], values_hold[-1]
         nxt_paid = values_paid[-1]
         nxt_pending = pending_values[-1]
+        nxt_pending_hold = pending_hold_values[-1]
         best_on = best_off = best_hold = best_paid = None
         for option, (e1, _c, decide, stored, _te, _p, _pk, on, _a) in run_menu(
                 slot, done_quarters[k], levels, slot_ends):
@@ -538,21 +555,30 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
         values_hold.append(best_hold)
         values_paid.append(best_paid)
         best = best_off
+        best_held = best_hold
         if pending0 and k <= last_k:
-            best_pending = None
-            for _option, (e1, _c, decide, _st, _te, path, peaks, on, _a) in run_menu(
+            best_pending = best_pending_hold = None
+            for option, (e1, _c, decide, stored, _te, path, peaks, on, _a) in run_menu(
                     slot, quarters, levels, slot_ends, True):
-                v = decide + onward(k, slot_ends, e1, path, peaks, on, nxt_on, nxt_off,
-                                    nxt_pending)[0]
+                held = ~on if _holds(option) else np.zeros(np.shape(e1), dtype=bool)
+                v_hold = decide + onward(k, slot_ends, e1, path, peaks, on, nxt_on, nxt_off,
+                                         nxt_pending, held | on, nxt_hold, nxt_pending_hold)[0]
+                v = v_hold + HOLD_START_EUR * (held | (stored > _TOL))
                 best_pending = v if best_pending is None else np.minimum(best_pending, v)
+                best_pending_hold = (
+                    v_hold if best_pending_hold is None else np.minimum(best_pending_hold, v_hold)
+                )
             # Full at the slot's start: already done.
             best = np.where(levels >= cap - _FULL_TOL, best, best_pending)
+            best_held = np.where(levels >= cap - _FULL_TOL, best_held, best_pending_hold)
         pending_values.append(best)
+        pending_hold_values.append(best_held)
     values_on.reverse()
     values_off.reverse()
     values_hold.reverse()
     values_paid.reverse()
     pending_values.reverse()
+    pending_hold_values.reverse()
 
     # Forward pass from the exact energy.
     e = e0
@@ -584,9 +610,15 @@ def optimize_charge(request: ChronologicalEvaluationRequest) -> ChronologicalEva
                 slot, run_quarters, [e], ends, layer):
             start = held = hold_start = paid_next = False
             if layer:
+                # ``held``: a run of holds and charges is open after the slot.
+                entered = bool(_holds(option) and not on[0]) or bool(stored[0] > _TOL)
+                held = bool((_holds(option) and not on[0]) or on[0])
+                hold_start = entered and not (holding or charging)
                 after, hit = onward(k, ends, e1, path, peaks, on, values_on[k + 1],
-                                    values_off[k + 1], pending_values[k + 1])
-                v, hit = float(decide[0] + after[0]), bool(hit[0])
+                                    values_off[k + 1], pending_values[k + 1],
+                                    np.array([held]), values_hold[k + 1],
+                                    pending_hold_values[k + 1])
+                v, hit = float(decide[0] + after[0] + HOLD_START_EUR * hold_start), bool(hit[0])
             else:
                 start = bool(stored[0] > _TOL) and not charging
                 held = _holds(option) and not on[0]

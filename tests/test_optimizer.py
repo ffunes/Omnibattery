@@ -1347,6 +1347,39 @@ def test_once_full_the_battery_is_free_again():
     assert plan.trajectory[-1][1] < 3.0 - 0.5
 
 
+def _weekly_valley(usable, sun):
+    # Eight equal-price night hours with an uneven house, then the sun: the
+    # weekly charge has to keep part of the night's energy, whichever hours.
+    night = [0.07, 0.11, 0.09, 0.13, 0.08, 0.12, 0.10, 0.06]
+    house = [h for h in night for _ in range(4)] + [0.1] * 32
+    request = _request([0.10] * 8 + [0.20] * 8, house=house,
+                       solar=[0.0] * 32 + [sun] * 16 + [0.0] * 16,
+                       usable=usable, room=5.0, slot_quarters=4, soc=15.0 + usable * 10)
+    return _weekly(request, 64)
+
+
+@pytest.mark.parametrize("usable", [2.5, 3.0, 3.5])
+@pytest.mark.parametrize("sun", [0.3, 0.35, 0.4])
+def test_a_pending_weekly_charge_holds_in_one_run(usable, sun):
+    # 30 Nov 2026: with no hold start in the weekly layer the holds were
+    # dealt over the valley hours (hold, discharge, hold) and moved at each
+    # re-plan. One start per run, as on any other day (#888).
+    request = _weekly_valley(usable, sun)
+    plan = optimize_charge(request).plan
+    held = sorted(s.start for s in plan.weekly_holds)
+    runs = sum(1 for i, start in enumerate(held) if i == 0 or start - held[i - 1] > 4 * Q)
+    assert runs <= 1 and plan.hold_starts <= 1
+    assert plan.weekly_full_at is not None
+
+
+def test_a_weekly_hold_running_now_goes_on_without_a_start():
+    import dataclasses
+    request = dataclasses.replace(_weekly_valley(2.5, 0.35), holding_now=True)
+    plan = optimize_charge(request).plan
+    assert plan.weekly_holds and plan.hold_starts == 0
+    assert min(s.start for s in plan.weekly_holds) == T0
+
+
 def test_a_pending_weekly_charge_holds_without_the_permission():
     # D-5: a flat day, 2 of 3 kWh stored. Covering the house and buying it
     # back loses the round trip: the weekly layer holds, hold_allowed off.
