@@ -1461,6 +1461,8 @@ def test_an_unreachable_weekly_charge_charges_every_slot_it_may():
     assert plan.weekly_full_at is None and not plan.weekly_holds
     assert [a.slot.start for a in plan.allocations] == [T0 + k * Q for k in range(24)]
     assert all(a.to_slot_end for a in plan.allocations)
+    # They are the weekly charge's, so they show as weekly_full (PR #969).
+    assert plan.weekly_charges == tuple(a.slot for a in plan.allocations)
 
 
 def test_the_top_band_charges_slower():

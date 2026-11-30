@@ -713,7 +713,7 @@ def optimize_charge(
                 # ``stored`` as a plain quota would stop it early.
                 to_slot_end=open_,
             ))
-            if layer:
+            if weekly:  # an unreachable top's window too (PR #973)
                 weekly_charges.append(slot)
         total += c
         # What the battery delivered to the house, per quarter (output only).
