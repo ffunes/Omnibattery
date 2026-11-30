@@ -34,6 +34,10 @@ pytestmark = []  # not the sweep's marks (imported modules carry their own)
 D = MONDAY.date()  # the target day of the lifecycle helpers ("mon")
 
 
+class _Battery(SimpleNamespace):
+    __hash__ = object.__hash__  # the controller keys its per-battery state by it
+
+
 def _battery(name, soc=40, **overrides):
     values = dict(
         name=name,
@@ -49,7 +53,7 @@ def _battery(name, soc=40, **overrides):
         _config_entry=SimpleNamespace(data={"batteries": [{"name": name, "max_soc": 100}]}),
     )
     values.update(overrides)
-    return SimpleNamespace(**values)
+    return _Battery(**values)
 
 
 def _weekly(monkeypatch, moment, last_full, batteries=None, **overrides):
@@ -67,6 +71,7 @@ def _weekly(monkeypatch, moment, last_full, batteries=None, **overrides):
     manager.update_solar_outlook = MagicMock()
     manager.is_battery_full = MagicMock(return_value=False)
     manager.save_state = AsyncMock()
+    manager._create_background_task = lambda coroutine, _name: coroutine.close()
     _clock(monkeypatch, moment)
     return controller, manager
 

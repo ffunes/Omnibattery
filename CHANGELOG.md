@@ -6,6 +6,7 @@
 
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
 - **The plan notification folds its slot table** (#971): *Plan by slot* opens on a click, table and legend inside. Automations that forward the text now get its `<details>`/`<summary>` tags; the Telegram blueprint strips them, update it. Thanks to @vdiele.
+- **Weekly Full Charge skips a battery that was full in the last 3 days**: a battery that reached 100 % on one of the 3 days before the weekly day keeps its normal limit that week, and the others still charge to 100 %; when every battery was full the sensor reads *Skipped* and nothing is charged. **Force Full Charge** still charges them all.
 - **Daily Operation shows the day the plan decided on**: a dotted *SOC with solar margin* line follows the battery on the forecast minus the solar safety margin, next to the forecast line. It appears when the two differ (Dynamic Pricing plans only), and explains holds and purchases the plain forecast would not need. A grid charge booked for that day, which the plain forecast makes unnecessary, shows as a hatch: *Grid charge if the sun falls short*.
 
 ### Fixed

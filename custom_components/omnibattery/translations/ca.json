@@ -1983,7 +1983,8 @@
           "idle": "Inactiu",
           "disabled": "Desactivat",
           "charging": "Carregant al 100%",
-          "complete": "Completat"
+          "complete": "Completat",
+          "skipped": "Omès: bateries plenes fa poc"
         }
       },
       "charge_delay_status": {

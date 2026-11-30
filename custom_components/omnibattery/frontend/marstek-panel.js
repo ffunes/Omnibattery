@@ -1349,7 +1349,7 @@ const DEFAULT_SYS_ORDER = (() => {
 // Shown as a hover title + tap popover. English is the fallback (see _help).
 const SYS_HELP = {
   en: {
-    weekly_full_charge: "State of this week's full charge: idle, charging to 100 %, complete or disabled. Attributes show the day, the reason it finished and each battery's state.",
+    weekly_full_charge: "State of this week's full charge: idle, charging to 100 %, complete, skipped (every battery reached 100 % in the last 3 days) or disabled. Attributes show the day, the reason it finished and each battery's state.",
     predictive_charging_active: "On while a predictive charging slot is charging. Attributes show the plan: the energy balance, the selected slots and their prices, deadlines and the reason for the decision.",
     temp_charge_limit: "On: “Temperature charge limit” applies and its settings below are shown. Default: off.",
     capacity_protection: "On: “Peak shaving reserve” applies and its settings below are shown. Default: off.",
@@ -1450,7 +1450,7 @@ const SYS_HELP = {
     round_trip_efficiency: "Battery round-trip efficiency (kWh out / kWh in), used to value stored energy for the arbitrage margin and High-Price Sale. Lower values make the check stricter. Until you set a value, the slider shows the one measured on your batteries, tagged “measured”. To go back to it, tap the value and choose “Use measured”. Default: measured (0.85 until a battery has 50 cycles).",
   },
   es: {
-    weekly_full_charge: "Estado de la carga completa de esta semana: inactiva, cargando al 100 %, completada o desactivada. Los atributos muestran el día, el motivo de finalización y el estado de cada batería.",
+    weekly_full_charge: "Estado de la carga completa de esta semana: inactiva, cargando al 100 %, completada, omitida (todas las baterías llegaron al 100 % en los últimos 3 días) o desactivada. Los atributos muestran el día, el motivo de finalización y el estado de cada batería.",
     predictive_charging_active: "Activo mientras una franja de carga predictiva está cargando. Los atributos muestran el plan: el balance energético, las franjas elegidas y sus precios, los plazos y el motivo de la decisión.",
     temp_charge_limit: "Activado: se aplica «Límite de carga por temperatura» y se muestran sus ajustes de abajo. Por defecto: desactivado.",
     capacity_protection: "Activado: se aplica «Reserva para reducción de picos» y se muestran sus ajustes de abajo. Por defecto: desactivado.",
@@ -1551,7 +1551,7 @@ const SYS_HELP = {
     round_trip_efficiency: "Eficiencia de ciclo completo de la batería (kWh de salida / kWh de entrada), usada para valorar la energía almacenada en el margen de arbitraje y la venta a precio alto. Valores más bajos endurecen el filtro. Hasta que fijes un valor, el control muestra el medido en tus baterías, con la etiqueta «medido». Para volver a él, toca el valor y elige «Usar la medida». Por defecto: medida (0,85 hasta que una batería tenga 50 ciclos).",
   },
   ca: {
-    weekly_full_charge: "Estat de la càrrega completa d'aquesta setmana: inactiva, carregant al 100 %, completada o desactivada. Els atributs mostren el dia, el motiu de finalització i l'estat de cada bateria.",
+    weekly_full_charge: "Estat de la càrrega completa d'aquesta setmana: inactiva, carregant al 100 %, completada, omesa (totes les bateries han arribat al 100 % en els darrers 3 dies) o desactivada. Els atributs mostren el dia, el motiu de finalització i l'estat de cada bateria.",
     predictive_charging_active: "Actiu mentre una franja de càrrega predictiva està carregant. Els atributs mostren el pla: el balanç energètic, les franges triades i els seus preus, els terminis i el motiu de la decisió.",
     temp_charge_limit: "Activat: s'aplica «Límit de càrrega per temperatura» i es mostren els seus ajustos de sota. Per defecte: desactivat.",
     capacity_protection: "Activat: s'aplica «Reserva per a reducció de pics» i es mostren els seus ajustos de sota. Per defecte: desactivat.",
@@ -1652,7 +1652,7 @@ const SYS_HELP = {
     round_trip_efficiency: "Eficiència de cicle complet de la bateria (kWh de sortida / kWh d'entrada), usada per valorar l'energia emmagatzemada al marge d'arbitratge i a la venda a preu alt. Valors més baixos endureixen el filtre. Fins que fixis un valor, el control mostra el mesurat a les teves bateries, amb l'etiqueta «mesurat». Per tornar-hi, toca el valor i tria «Fer servir la mesurada». Per defecte: mesurada (0,85 fins que una bateria tingui 50 cicles).",
   },
   de: {
-    weekly_full_charge: "Zustand der Vollladung dieser Woche: inaktiv, lädt auf 100 %, abgeschlossen oder deaktiviert. Die Attribute zeigen den Tag, den Abschlussgrund und den Zustand jeder Batterie.",
+    weekly_full_charge: "Zustand der Vollladung dieser Woche: inaktiv, lädt auf 100 %, abgeschlossen, übersprungen (jede Batterie hat in den letzten 3 Tagen 100 % erreicht) oder deaktiviert. Die Attribute zeigen den Tag, den Abschlussgrund und den Zustand jeder Batterie.",
     predictive_charging_active: "Ein, solange ein prädiktiver Ladeslot lädt. Die Attribute zeigen den Plan: die Energiebilanz, die gewählten Zeitfenster mit ihren Preisen, die Fristen und den Grund der Entscheidung.",
     temp_charge_limit: "Ein: „Temperaturbasierte Ladebegrenzung“ gilt und die Einstellungen darunter werden angezeigt. Standard: aus.",
     capacity_protection: "Ein: „Reserve für Spitzenlastkappung“ gilt und die Einstellungen darunter werden angezeigt. Standard: aus.",
@@ -1753,7 +1753,7 @@ const SYS_HELP = {
     round_trip_efficiency: "Round-Trip-Wirkungsgrad der Batterie (kWh raus / kWh rein), mit dem gespeicherte Energie für die Arbitragemarge und den Verkauf bei Hochpreis bewertet wird. Niedrigere Werte machen die Prüfung strenger. Bis du einen Wert setzt, zeigt der Regler den an deinen Batterien gemessenen, markiert mit „gemessen“. Zurück dorthin: auf den Wert tippen und „Gemessenen verwenden“ wählen. Standard: gemessen (0,85, bis eine Batterie 50 Zyklen hat).",
   },
   fr: {
-    weekly_full_charge: "État de la charge complète de la semaine : inactive, en charge jusqu'à 100 %, terminée ou désactivée. Les attributs indiquent le jour, le motif de fin et l'état de chaque batterie.",
+    weekly_full_charge: "État de la charge complète de la semaine : inactive, en charge jusqu'à 100 %, terminée, ignorée (toutes les batteries ont atteint 100 % ces 3 derniers jours) ou désactivée. Les attributs indiquent le jour, le motif de fin et l'état de chaque batterie.",
     predictive_charging_active: "Actif tant qu'un créneau de charge prédictive charge. Les attributs montrent le plan : le bilan énergétique, les créneaux choisis et leurs prix, les échéances et le motif de la décision.",
     temp_charge_limit: "Activé : « Limite de charge par température » s'applique et ses réglages ci-dessous s'affichent. Par défaut : désactivé.",
     capacity_protection: "Activé : « Réserve pour écrêtement de pointe » s'applique et ses réglages ci-dessous s'affichent. Par défaut : désactivé.",
@@ -1854,7 +1854,7 @@ const SYS_HELP = {
     round_trip_efficiency: "Rendement aller-retour de la batterie (kWh sortis / kWh entrés), servant à valoriser l'énergie stockée pour la marge d'arbitrage et la vente à prix élevé. Des valeurs plus basses rendent le contrôle plus strict. Tant que vous ne fixez pas de valeur, le curseur affiche celle mesurée sur vos batteries, avec l'étiquette « mesuré ». Pour y revenir, touchez la valeur et choisissez « Utiliser la mesure ». Par défaut : mesuré (0,85 jusqu'à ce qu'une batterie ait 50 cycles).",
   },
   nl: {
-    weekly_full_charge: "Status van de volledige lading van deze week: inactief, ladend tot 100 %, voltooid of uitgeschakeld. De attributen tonen de dag, de reden van afronding en de status van elke batterij.",
+    weekly_full_charge: "Status van de volledige lading van deze week: inactief, ladend tot 100 %, voltooid, overgeslagen (elke batterij bereikte 100 % in de laatste 3 dagen) of uitgeschakeld. De attributen tonen de dag, de reden van afronding en de status van elke batterij.",
     predictive_charging_active: "Aan zolang een voorspellend laadslot laadt. De attributen tonen het plan: de energiebalans, de gekozen slots met hun prijzen, de deadlines en de reden van de beslissing.",
     temp_charge_limit: "Aan: ‘Temperatuurbegrenzing laden’ geldt en de instellingen hieronder worden getoond. Standaard: uit.",
     capacity_protection: "Aan: ‘Reserve voor piekbegrenzing’ geldt en de instellingen hieronder worden getoond. Standaard: uit.",

@@ -750,6 +750,7 @@ class WeeklyFullChargeSensor(SensorEntity):
             "Disabled": "disabled",
             "Charging to 100%": "charging",
             "Complete": "complete",
+            "Skipped": "skipped",
         }.get(state, "idle")
 
     @property

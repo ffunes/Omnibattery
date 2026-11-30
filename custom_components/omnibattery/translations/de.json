@@ -1983,7 +1983,8 @@
           "idle": "Inaktiv",
           "disabled": "Deaktiviert",
           "charging": "Lädt auf 100%",
-          "complete": "Abgeschlossen"
+          "complete": "Abgeschlossen",
+          "skipped": "Übersprungen: Batterien kürzlich voll"
         }
       },
       "charge_delay_status": {

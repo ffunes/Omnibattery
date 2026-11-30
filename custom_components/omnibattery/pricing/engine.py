@@ -4596,7 +4596,11 @@ class PricingManager:
                     weekly_reserve(
                         intervals,
                         usable=usable,
-                        headroom=headroom,
+                        # Only the batteries the run takes to 100 %.
+                        headroom=sum(
+                            room for c, room in zip(eligible, room_kwh)
+                            if not self._weekly_skips(c)
+                        ),
                         now=now,
                         weekly_from_now=weekly_from_now,
                         weekly_window_end=weekly_window_end,
@@ -4826,6 +4830,16 @@ class PricingManager:
             # taper's power).
             full_by = self._weekly_full_by(now)
             tails = list(self._weekly_tails()) if full_by is not None else []
+            # A battery the run skips (full in the last days) stores but is
+            # not part of the 100 %: the weekly top is the others' room.
+            weekly_room = [
+                room for c, room in zip(eligible, room_kwh) if not self._weekly_skips(c)
+            ]
+            full_headroom = (
+                sum(weekly_room)
+                if full_by is not None and len(weekly_room) < len(eligible)
+                else None
+            )
             evaluation = yield (
                 ChronologicalEvaluationRequest(
                     now=now,
@@ -4925,6 +4939,7 @@ class PricingManager:
                     room_floor_kwh=room_floor,
                     room_export_prices=room_prices,
                     full_by=full_by,
+                    full_headroom_kwh=full_headroom,
                     done_headroom_kwh=(
                         sum(
                             max(0.0, min(100.0, float(c.max_soc))
@@ -6365,6 +6380,8 @@ class PricingManager:
                 continue
             if not _counts_towards_fleet_energy(self._controller, coordinator):
                 continue
+            if self._weekly_skips(coordinator):
+                continue
             data = getattr(coordinator, "data", None) or {}
             try:
                 capacity_kwh = float(data.get("battery_total_energy", 0.0) or 0.0)
@@ -6394,6 +6411,11 @@ class PricingManager:
                 else min(power_w, rated_w * WEEKLY_CHARGE_TAIL_POWER_RATIO)
             )
             yield gap_kwh, tail_kwh, power_w, tail_power_w
+
+    def _weekly_skips(self, coordinator) -> bool:
+        """A battery this week's full charge leaves out (full in the last days)."""
+        skips = getattr(getattr(self._controller, "_weekly_charge_mgr", None), "skips", None)
+        return callable(skips) and bool(skips(coordinator))
 
     def _temperature_limited_w(self, coordinator, power_w: float) -> float:
         """``power_w`` under the temperature charge limit at the battery's
@@ -9307,7 +9329,13 @@ class PricingManager:
         manager = getattr(ctrl, "_weekly_charge_mgr", None)
         is_full = getattr(manager, "is_battery_full", None)
         for coordinator in getattr(ctrl, "coordinators", ()) or ():
-            if hold_full and callable(is_full) and is_full(coordinator):
+            # A battery the run skips is not waited for, so it is not held.
+            if (
+                hold_full
+                and callable(is_full)
+                and is_full(coordinator)
+                and not self._weekly_skips(coordinator)
+            ):
                 ctrl.set_discharge_block(
                     "weekly_full_hold",
                     "weekly_full",
