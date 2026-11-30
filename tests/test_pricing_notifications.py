@@ -712,6 +712,19 @@ def test_optimizer_cheaper_to_import_is_not_a_warning():
     assert "0.0500 €/kWh arbitrage margin" in message
 
 
+def test_optimizer_plan_that_buys_nothing_is_not_a_full_battery():
+    # Weekly full charge day, 48 % battery, the sun fills it: the scalar
+    # balance asks for the weekly gap, the plan books nothing (30 Nov 2026:
+    # the card said "nothing can be stored now" with a 4.87 kWh deficit).
+    decision = _decision(should_charge=True, energy_deficit_kwh=4.87, avg_soc=48.0,
+                         planner="optimizer", chronological_plan_reason="ok")
+    title, message, _ = notifications.format_dynamic_pricing_notification(
+        decision, None, **_DP_CFG)
+    assert title.endswith("NOT needed")
+    assert "nothing can be stored now" not in message
+    assert "Energy deficit" not in message and "4.87" not in message
+
+
 def test_optimizer_price_info_groups_the_cheap_hours_without_tags():
     schedule = _schedule([0.10, 0.10, 0.10, 0.10])
     schedule.purpose_for = lambda _s: "deficit"

@@ -7,6 +7,10 @@
 - **Integration Status shows the sale into a price peak**: while High-Price Discharge is exporting, the status reads *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
 - **The plan notification folds its slot table** (#971): *Plan by slot* opens on a click, table and legend inside. Automations that forward the text now get its `<details>`/`<summary>` tags; the Telegram blueprint strips them, update it. Thanks to @vdiele.
 
+### Fixed
+
+- **Plan card on a day the sun covers**: when the plan buys nothing (a Weekly Full Charge the sun completes), the card says no grid charge is needed instead of *nothing can be stored now* with an energy deficit.
+
 ## [2.0.0b3] - 2026-11-27
 
 ### Added

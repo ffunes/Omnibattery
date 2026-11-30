@@ -769,7 +769,13 @@ def format_dynamic_pricing_notification(
         return "\n\n" + "\n\n".join(parts) if parts else ""
 
     if schedule is None or not schedule.selected_slots:
-        if not decision_data.get("should_charge", False):
+        # The optimizer's "ok" with nothing booked: its projection never runs
+        # short. The scalar balance can still ask for a charge (a weekly full
+        # charge's gap that the sun fills): the plan's answer is the card's.
+        plan_needs_nothing = (
+            optimizer and decision_data.get("chronological_plan_reason") == "ok"
+        )
+        if not decision_data.get("should_charge", False) or plan_needs_nothing:
             title = translate(lang, "plan.pricing.not_needed.title")
             category = PLAN_INFO
             horizon_text = _horizon_text(context, lang=lang)
