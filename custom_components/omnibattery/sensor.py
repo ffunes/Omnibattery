@@ -1541,6 +1541,7 @@ def _timeline_projection_extension(value: object) -> list[dict[str, object]]:
         "discharge_from_battery_kwh",
         "stored_energy_end_kwh",
         "soc_end_pct",
+        "soc_margin_end_pct",
         "charge_power_w",
         "discharge_power_w",
     }
@@ -2224,6 +2225,11 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
                     source, ("soc_end_pct", "stored_soc_end_pct"), operations
                 ),
                 _timeline_energy,
+                None,
+            ),
+            "soc_margin_end_pct": _timeline_array(
+                _timeline_find(source, ("soc_margin_end_pct",), operations),
+                _timeline_soc,
                 None,
             ),
             "observed_seconds_by_action": observed,

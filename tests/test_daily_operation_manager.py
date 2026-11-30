@@ -1483,3 +1483,29 @@ def test_a_past_quarter_without_measurement_does_not_show_the_plan():
     assert ops["discharge_power_w"][41] is None
     assert ops["delay_until"][41] is None
     assert ops["grid_charge_decision"][41] != GRID_CHARGE_SCHEDULED
+
+
+def test_the_margin_soc_line_reaches_the_snapshot_today_and_after_midnight():
+    clock = MutableClock(datetime(2026, 8, 23, 10, 7, tzinfo=MADRID))
+    manager = _manager(clock)
+    manager.rebuild_future_projection(
+        {
+            "intervals": [{"index": 41, "soc_end_pct": 72.5, "soc_margin_end_pct": 61.0}],
+            "extended_intervals": [
+                {
+                    "extension_index": 0,
+                    "start": "2026-08-24T00:00:00+02:00",
+                    "end": "2026-08-24T00:15:00+02:00",
+                    "soc_end_pct": 48.5,
+                    "soc_margin_end_pct": 40.0,
+                },
+            ],
+        },
+        mode="dynamic_pricing",
+    )
+
+    snapshot = manager.build_public_snapshot()
+
+    assert snapshot["operations"]["soc_margin_end_pct"][41] == pytest.approx(61.0)
+    assert snapshot["operations"]["soc_margin_end_pct"][42] is None
+    assert snapshot["extended_projection"][0]["soc_margin_end_pct"] == pytest.approx(40.0)

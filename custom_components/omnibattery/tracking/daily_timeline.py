@@ -733,6 +733,7 @@ class _TimelineCell:
     planned_solar_to_home_kwh: float | None = None
     planned_stored_energy_end_kwh: float | None = None
     planned_soc_end_pct: float | None = None
+    planned_soc_margin_end_pct: float | None = None
     actual_delay_until: str | None = None
     planned_delay_until: str | None = None
     actual_source: str | None = None
@@ -757,6 +758,7 @@ class _TimelineCell:
         self.planned_solar_to_home_kwh = None
         self.planned_stored_energy_end_kwh = None
         self.planned_soc_end_pct = None
+        self.planned_soc_margin_end_pct = None
         self.planned_delay_until = None
         self.planned_source = None
         self.planned_slot = None
@@ -785,6 +787,7 @@ class _TimelineCell:
             "planned_solar_to_home_kwh": self.planned_solar_to_home_kwh,
             "planned_stored_energy_end_kwh": self.planned_stored_energy_end_kwh,
             "planned_soc_end_pct": self.planned_soc_end_pct,
+            "planned_soc_margin_end_pct": self.planned_soc_margin_end_pct,
             "actual_delay_until": self.actual_delay_until,
             "planned_delay_until": self.planned_delay_until,
             "actual_source": self.actual_source,
@@ -2222,6 +2225,7 @@ class DailyOperationTimelineManager:
             "discharge_from_battery_kwh",
             "stored_energy_end_kwh",
             "soc_end_pct",
+            "soc_margin_end_pct",
             "charge_power_w",
             "discharge_power_w",
         ):
@@ -2457,6 +2461,10 @@ class DailyOperationTimelineManager:
                         "planned_soc_end_pct",
                         ("soc_end_pct", "stored_soc_end_pct", "planned_soc_end_pct"),
                     ),
+                    (
+                        "planned_soc_margin_end_pct",
+                        ("soc_margin_end_pct", "planned_soc_margin_end_pct"),
+                    ),
                 ):
                     setattr(
                         cell,
@@ -2599,6 +2607,7 @@ class DailyOperationTimelineManager:
                     cell.planned_solar_to_home_kwh,
                     cell.planned_stored_energy_end_kwh,
                     cell.planned_soc_end_pct,
+                    cell.planned_soc_margin_end_pct,
                     cell.planned_delay_until,
                     cell.planned_source,
                     cell.planned_slot,
@@ -2727,6 +2736,7 @@ class DailyOperationTimelineManager:
             "planned_solar_to_home_kwh",
             "planned_stored_energy_end_kwh",
             "planned_soc_end_pct",
+            "planned_soc_margin_end_pct",
         ):
             setattr(cell, name, _finite_non_negative(raw.get(name)))
         for name in (
@@ -3376,6 +3386,9 @@ class DailyOperationTimelineManager:
                 "solar_to_home_kwh": [cell.planned_solar_to_home_kwh for cell in self._cells],
                 "stored_energy_end_kwh": [cell.planned_stored_energy_end_kwh for cell in self._cells],
                 "soc_end_pct": [cell.planned_soc_end_pct for cell in self._cells],
+                "soc_margin_end_pct": [
+                    cell.planned_soc_margin_end_pct for cell in self._cells
+                ],
                 "observed_seconds_by_action": observed_totals,
                 "observed_seconds_by_action_by_interval": action_durations,
                 "actual_source": [cell.actual_source for cell in self._cells],
