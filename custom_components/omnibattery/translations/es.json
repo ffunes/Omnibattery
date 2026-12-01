@@ -1273,6 +1273,7 @@
         "title": "Dispositivo especial {device_num}",
         "description": "Configura cómo debe gestionar la batería este dispositivo.",
         "data": {
+          "remove_device": "Eliminar este dispositivo",
           "power_sensor": "Sensor de potencia del dispositivo",
           "activity_sensor": "Sensor de dispositivo activo / carga del VE",
           "included_in_consumption": "El consumo está incluido en el sensor de consumo del hogar",
@@ -1285,6 +1286,7 @@
           "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)"
         },
         "data_description": {
+          "remove_device": "Al enviar, se borra este dispositivo; el resto de campos de este formulario se ignoran.",
           "power_sensor": "Sensor numérico de potencia (W) del dispositivo. Es opcional para cargadores VE sin telemetría; las configuraciones existentes que guardaron aquí el sensor de estado siguen siendo compatibles.",
           "activity_sensor": "Sensor de estado o binario que pasa a 'on' o indica 'Charging'/'Cargando' cuando el dispositivo solicita potencia. Es obligatorio para Control Dinámico de Potencia y para un nuevo cargador VE sin telemetría.",
           "included_in_consumption": "✓ MARCADO = El sensor de consumo del hogar YA incluye este dispositivo → La batería NO lo alimentará (excluido). ✗ DESMARCADO = El sensor del hogar NO lo ve → La batería SÍ lo alimentará (adicional)",

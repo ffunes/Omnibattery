@@ -1273,6 +1273,7 @@
         "title": "Dispositiu exclòs {device_num}",
         "description": "Configura com ha de gestionar la bateria aquest dispositiu.",
         "data": {
+          "remove_device": "Elimina aquest dispositiu",
           "power_sensor": "Sensor de potència del dispositiu",
           "activity_sensor": "Sensor de dispositiu actiu / càrrega del VE",
           "included_in_consumption": "El consum està inclòs al sensor de consum de la llar",
@@ -1285,6 +1286,7 @@
           "remaining_demand_presence_sensor": "Entitat de presència per a la demanda restant (opcional)"
         },
         "data_description": {
+          "remove_device": "En enviar, s'esborra aquest dispositiu; la resta de camps d'aquest formulari s'ignoren.",
           "power_sensor": "Sensor numèric de potència (W) del dispositiu. És opcional per a carregadors VE sense telemetria; les configuracions existents que hi van desar el sensor d'estat continuen sent compatibles.",
           "activity_sensor": "Sensor d'estat o binari que passa a 'on' o indica 'Charging'/'Carregant' quan el dispositiu demana potència. És obligatori per al Control Dinàmic de Potència i per a un carregador VE nou sense telemetria.",
           "included_in_consumption": "✓ MARCAT = El sensor de consum de la llar JA inclou aquest dispositiu → La bateria NO l'alimentarà (exclòs). ✗ DESMARCAT = El sensor de la llar NO el veu → La bateria SÍ l'alimentarà (addicional)",

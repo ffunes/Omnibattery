@@ -2,6 +2,10 @@
 
 ## [2.0.0b5] - 2026-12-01
 
+### Added
+
+- **Remove a single special device** (#975): each device's form in the options has a *Remove this device* switch; before, the only ways were removing them all or stopping the flow before the last ones. Thanks to @bertsmelik.
+
 ### Changed
 
 - **Solar Forecast Safety Margin follows the last 7 days**: the learned margin reads the last 7 usable days instead of 14, so a bad week stops weighing on it a week sooner.
