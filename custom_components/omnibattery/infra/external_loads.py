@@ -56,18 +56,19 @@ _PRESENT_STATES: frozenset[str] = frozenset({
     "laden",       # NL/DE
 })
 
-# Substrings that indicate an EV is actively charging, across supported languages.
-# Case-insensitive match against the sensor state string.
-# Add new entries here when a new language reports a different charging keyword.
-_CHARGING_SUBSTRINGS: frozenset[str] = frozenset({
-    "charg",     # EN/FR: charging, charge, chargement
-    "cargand",   # ES: cargando
-    "carreg",    # CA/PT: carregant, carregando
-    "laden",     # NL/DE: laden, ladend
-    "caricand",  # IT: caricando
-    "carica",    # IT: in carica
-    "ladd",      # SV: laddar, laddning
-    "lading",    # NO/DA: lading, oplading
+# States that mean an EV is actively charging, across supported languages.
+# Case-insensitive, matched whole like _PRESENT_STATES: as substrings, "Ready to
+# Charge", "Charging stopped", "Discharging" and "Ontladen" all read as charging
+# (#975). Add new entries here when a charger reports a different word.
+_CHARGING_STATES: frozenset[str] = frozenset({
+    "on", "true", "1",
+    "charging", "chargement",   # EN/FR
+    "cargando",                 # ES
+    "carregant", "carregando",  # CA/PT
+    "laden", "ladend",          # NL/DE
+    "caricando", "in carica",   # IT
+    "laddar", "laddning",       # SV
+    "lading", "oplading",       # NO/DA
 })
 
 # Dynamic power control always uses the excluded device's power sensor. An
@@ -130,10 +131,7 @@ class ExternalLoads:
         """Return whether a state/binary sensor reports EV charging or demand."""
         if state is None or state.state in ("unknown", "unavailable"):
             return False
-        value = str(state.state).lower().strip()
-        return value in {"on", "true", "1"} or any(
-            substring in value for substring in _CHARGING_SUBSTRINGS
-        )
+        return str(state.state).lower().strip() in _CHARGING_STATES
 
     def _activity_sensor_is_active(self, sensor_id: str | None) -> bool:
         """Read one optional device-activity entity."""
@@ -924,8 +922,8 @@ class ExternalLoads:
     def check_ev_charger_state(self) -> tuple[bool, bool]:
         """Check state of EV chargers configured with no-telemetry mode.
 
-        Detects a charging state by matching against _CHARGING_SUBSTRINGS
-        (case-insensitive). Covers EN, FR, ES, NL, DE, CA, PT, IT, SV, NO/DA.
+        Detects a charging state by matching the whole state against
+        _CHARGING_STATES (case-insensitive). Covers EN, FR, ES, NL, DE, CA, PT, IT, SV, NO/DA.
 
         On the first cycle a charging state is detected, a 5-minute pause is
         started so the EV can grab as much current from the grid as it needs
