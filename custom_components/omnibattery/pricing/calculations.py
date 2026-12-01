@@ -1237,6 +1237,10 @@ def select_cheapest_slots_by_duration(
 # The learned safety margin: how far the day's first solar forecast fell
 # short of the sun that came, over the last days.
 SOLAR_MARGIN_HISTORY_DAYS = 14
+# The margin reads the last usable days of that history only: with all 14 a
+# bad week held it for two. The rest is kept so that a day left out (batteries
+# full, a late first forecast) does not send it back to the default.
+SOLAR_MARGIN_WINDOW_DAYS = 7
 SOLAR_MARGIN_MIN_DAYS = 7
 SOLAR_MARGIN_PERCENTILE = 0.80
 SOLAR_MARGIN_MAX_PCT = 50.0
@@ -1275,12 +1279,13 @@ def solar_forecast_shortfalls(history) -> list[float]:
 
 def learned_solar_margin_pct(history) -> float | None:
     """The safety margin the last days ask for: the 80th percentile of the
-    forecast's shortfall, a whole % up to 50. None with too few usable days.
+    forecast's shortfall over the last ``SOLAR_MARGIN_WINDOW_DAYS`` usable days,
+    a whole % up to 50. None with too few of them.
 
     A percentile, not the mean: the margin is there for the days the forecast
     misses, and the mean leaves half of them uncovered.
     """
-    shortfalls = sorted(solar_forecast_shortfalls(history))
+    shortfalls = sorted(solar_forecast_shortfalls(history)[-SOLAR_MARGIN_WINDOW_DAYS:])
     if len(shortfalls) < SOLAR_MARGIN_MIN_DAYS:
         return None
     position = SOLAR_MARGIN_PERCENTILE * (len(shortfalls) - 1)

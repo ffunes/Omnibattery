@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0b5] - 2026-12-01
+
+### Changed
+
+- **Solar Forecast Safety Margin follows the last 7 days**: the learned margin reads the last 7 usable days instead of 14, so a bad week stops weighing on it a week sooner.
+
 ## [2.0.0b4] - 2026-11-30
 
 ### Added

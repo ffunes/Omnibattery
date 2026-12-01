@@ -3121,7 +3121,7 @@
     },
     "use_measured_solar_safety_margin": {
       "name": "Usar el margen de seguridad solar aprendido",
-      "description": "Elimina el valor fijo del margen de seguridad de la previsión solar: el planificador vuelve a usar el margen aprendido de los últimos 14 días (10 % hasta tener 7 días). El editor de valor del panel la llama desde «Usar la medida»."
+      "description": "Elimina el valor fijo del margen de seguridad de la previsión solar: el planificador vuelve a usar el margen aprendido de los últimos 7 días (10 % hasta tener 7 días). El editor de valor del panel la llama desde «Usar la medida»."
     }
   }
 }

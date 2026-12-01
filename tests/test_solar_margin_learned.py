@@ -1,7 +1,7 @@
 """Solar safety margin: learned from the forecast's misses until one is set.
 
 No stored value means the learned margin (the 80th percentile of how far the
-day's first forecast fell short of the real sun, last 14 days), any stored
+day's first forecast fell short of the real sun, last 7 usable days), any stored
 value is used as given, and a number cannot be cleared, so the way back is an
 action the panel's value editor calls -- as for the round-trip efficiency.
 """
@@ -48,8 +48,8 @@ HISTORY = [_day(f, a) for f, a in REAL_DAYS]
 
 
 def test_the_margin_is_the_80th_percentile_of_the_shortfall():
-    # Sorted: 4.8 8.5 12.9 24.1 33.7 34.1 35.5 36.4 46.9. Position 0.8 * 8 =
-    # 6.4: 35.5 + 0.4 * (36.4 - 35.5) = 35.9 -> 36 %.
+    # The last 7, sorted: 8.5 12.9 24.1 34.1 35.5 36.4 46.9. Position 0.8 * 6 =
+    # 4.8: 35.5 + 0.8 * (36.4 - 35.5) = 36.2 -> 36 %.
     assert learned_solar_margin_pct(HISTORY) == 36.0
 
 
@@ -68,9 +68,18 @@ def test_the_margin_stops_at_50():
     assert learned_solar_margin_pct([_day(10.0, 1.0)] * 7) == 50.0
 
 
-def test_only_the_last_14_days_count():
-    # Fourteen perfect days after the real ones: nothing left to cover.
-    assert learned_solar_margin_pct(HISTORY + [_day(5.0, 5.0)] * 14) == 0.0
+def test_only_the_last_7_usable_days_count():
+    # Seven perfect days after the real ones: nothing left to cover.
+    assert learned_solar_margin_pct(HISTORY + [_day(5.0, 5.0)] * 7) == 0.0
+    # Two 30 % misses at the end of them: 0 0 0 0 0 30 30, position 4.8 -> 24 %.
+    assert learned_solar_margin_pct(HISTORY + [_day(5.0, 5.0)] * 5 + [_day(10.0, 7.0)] * 2) == 24.0
+
+
+def test_a_day_left_out_inside_the_week_reaches_further_back():
+    # Seven records with one of them curtailed are six usable days; the
+    # seventh comes from before, instead of falling back to the default.
+    week = [_day(10.0, 9.0)] * 3 + [_day(10.0, 1.0, curtailed_h=2.0)] + [_day(10.0, 9.0)] * 3
+    assert learned_solar_margin_pct([_day(10.0, 5.0)] * 2 + week) == 10.0
 
 
 @pytest.mark.parametrize("record", [
@@ -410,7 +419,7 @@ def test_the_panel_resets_in_the_value_editor():
     helps = [ln for ln in panel.splitlines()
              if ln.lstrip().startswith('predictive_safety_margin_pct: "')]
     assert len(helps) == 6
-    assert all("14" in ln and ' 10 %.",' not in ln for ln in helps)
+    assert all("7" in ln and "14" not in ln and ' 10 %.",' not in ln for ln in helps)
 
 
 # ----------------------------------------------------------------------
