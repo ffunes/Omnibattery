@@ -8458,11 +8458,12 @@ class PricingManager:
                     )
                     # Fall through to discharge control below (do not return early)
 
-                # Respect charge delay: if configured and still active, hold until it unlocks
+                # Respect any global charge blocker (charge delay, excluded device...): hold until it unlocks
                 elif self._controller.is_charge_blocked():
                     self._log_state_once(
                         "dp_delay_hold",
-                        "Dynamic pricing: inside cheap slot window but charge delay is active — holding"
+                        "Dynamic pricing: inside cheap slot window but charge is blocked by %s — holding",
+                        ", ".join(sorted(getattr(self._controller, "_global_charge_blockers", {}))) or "?",
                     )
                     if effective_purpose in (
                         SLOT_PURPOSE_DEFICIT,
