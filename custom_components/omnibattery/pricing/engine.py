@@ -8085,22 +8085,42 @@ class PricingManager:
                 await controller._set_battery_power(coordinator, 0, 0)
         _LOGGER.info("Dynamic pricing: stopped active slot (%s)", reason)
         if self._slot_start_shown:
-            # #955: the start notice took the plan's card; give it back, or
-            # "STARTED" stays up through the hold that follows. Dismissed
-            # first, so a muted plan category leaves no card behind.
-            self._slot_start_shown = False
-            await async_dismiss(
-                self._hass, f"{NOTIFICATION_ID_PREFIX}predictive_charging_evaluation"
-            )
-            self._last_dp_notification_key = None
-            if self._last_dp_plan_args is not None:
-                decision, schedule = self._last_dp_plan_args
-                try:
-                    await self._send_dynamic_pricing_notification(
-                        decision_data=decision, schedule=schedule
-                    )
-                except Exception:  # noqa: BLE001 - a notice must not stop the control
-                    _LOGGER.debug("Restoring the plan notification failed", exc_info=True)
+            await self._release_slot_start_card()
+
+    async def _release_slot_start_card(self) -> None:
+        """#955: the start notice took the plan's card; give it back, or
+        "STARTED" stays up through the hold that follows. Dismissed first, so
+        a muted plan category leaves no card behind."""
+        self._slot_start_shown = False
+        await async_dismiss(
+            self._hass, f"{NOTIFICATION_ID_PREFIX}predictive_charging_evaluation"
+        )
+        self._last_dp_notification_key = None
+        controller = self._controller
+        if (
+            not getattr(controller, "predictive_charging_enabled", True)
+            or getattr(controller, "predictive_charging_overridden", False)
+            or getattr(controller, "predictive_charging_mode", PREDICTIVE_MODE_DYNAMIC_PRICING)
+            != PREDICTIVE_MODE_DYNAMIC_PRICING
+        ):
+            return  # the plan is not in force: no card
+        if self._last_dp_plan_args is not None:
+            decision, schedule = self._last_dp_plan_args
+            try:
+                await self._send_dynamic_pricing_notification(
+                    decision_data=decision, schedule=schedule
+                )
+            except Exception:  # noqa: BLE001 - a notice must not stop the control
+                _LOGGER.debug("Restoring the plan notification failed", exc_info=True)
+
+    async def reconcile_slot_start_card(self) -> None:
+        """Once per control cycle: a slot released without the stop (manual
+        override, predictive off or failed, dead meter, negative-price
+        cleanup) gives the plan's card back too (#955)."""
+        if self._slot_start_shown and not getattr(
+            self._controller, "_current_price_slot_active", False
+        ):
+            await self._release_slot_start_card()
 
     def _mark_surplus_hold_stale(self, reason: str) -> None:
         """Ask the surplus-absorption plan to rebuild on the next control cycle."""

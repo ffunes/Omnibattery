@@ -522,6 +522,22 @@ def test_slot_start_notification():
     assert "2 slot(s) remaining" in message
 
 
+def test_slot_start_shows_the_slots_own_energy():
+    """#955: a 0.1 kWh top-up read as a long charge at the contracted power."""
+    schedule = _schedule([0.10, 0.12])
+    first = schedule.selected_slots[0]
+    schedule.slot_energy_targets_kwh = {first: 0.102}
+    for lang in ("en", "es", "de", "fr", "nl", "ca"):
+        _, message, _ = notifications.format_slot_start_notification(
+            first, schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY, lang=lang
+        )
+        assert "0.10 kWh" in message and "5000" not in message
+    _, message, _ = notifications.format_slot_start_notification(
+        schedule.selected_slots[1], schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY
+    )
+    assert "Charging at max 5000W" in message  # no energy for this slot
+
+
 def test_slot_start_last_slot():
     schedule = _schedule([0.10])
     title, message, _ = notifications.format_slot_start_notification(

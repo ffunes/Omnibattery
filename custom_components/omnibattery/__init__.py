@@ -10400,6 +10400,11 @@ class ChargeDischargeController:
         # Skip all operations if any coordinator is shutting down (integration unloading)
         if any(c._is_shutting_down for c in self.coordinators):
             return
+        # Before every early return below: they are the exits that skip the
+        # slot's own stop (#955).
+        reconcile_card = getattr(self._pricing_mgr, "reconcile_slot_start_card", None)
+        if reconcile_card is not None:
+            await reconcile_card()
         ChargeDischargeController._sync_calibration_ownership(self)
         self._phase_power_limiter.begin_cycle()
         self._phase_power_limiter.update_degraded_warning()

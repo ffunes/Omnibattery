@@ -222,6 +222,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
     # --- plan.py: format_slot_start_notification ---
     "slot_start.title": "Càrrega predictiva: INICIADA ({price:.4f} {unit})",
     "slot_start.charging": "⚡ Carregant a un màxim de {power:g}W",
+    "slot_start.charging_kwh": "⚡ Carregant {kwh:.2f} kWh en aquesta franja",
     "slot_start.slot": "Franja: {span}",
     # English keeps the phase 3 text ("slot(s)"); other languages use their plural.
     "slot_start.next": {
