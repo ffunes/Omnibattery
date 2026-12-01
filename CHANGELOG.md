@@ -9,6 +9,8 @@
 ### Changed
 
 - **Solar Forecast Safety Margin follows the last 7 days**: the learned margin reads the last 7 usable days instead of 14, so a bad week stops weighing on it a week sooner.
+- **Sun stored and not yet used no longer shows as a loss**: the day's battery saving in the panel reads 0 while it is negative only because of solar charge the battery has not given back yet, with a line saying how much is left out; the sensor and the detail lines keep the real figures.
+- **Savings card: the day's total, and a clearer surplus line**: with a solar production sensor the card shows what battery and panels saved together today; *Surplus sold* is now *Surplus (what would sell with no battery)*, since part of it is stored, not sold.
 - **The slot-start notification shows the slot's energy** (#955): *Charging 0.10 kWh in this slot* instead of *Charging at max 2500W* (the contracted power, not the charge) when the plan gives the slot a fixed amount.
 
 ### Fixed
