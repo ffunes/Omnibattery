@@ -10,6 +10,7 @@
 ### Fixed
 
 - **The *Predictive Charging: STARTED* notice no longer outlives its slot** (#955): it also gives way to the plan when the slot ends through an error, a silent grid meter or a settings change, and is removed when predictive charging is overridden or switched off. Thanks to @ssorgatem.
+- **Savings count a device the grid sensor does not see**: what the battery or the panels feed to an excluded device left out of the home consumption sensor was booked as a sale at the export price; it is a purchase avoided, and its consumption is now part of the day's cost.
 - ⚠️ **An excluded device's activity sensor reads the whole state** (#975): a state that only contained a charging word (*Ready to Charge*, *Charging stopped*, *Discharging*) counted as charging and held the battery, all night through a planned grid charge. Only the exact words count now (*on*, *Charging*, *Cargando*, *Laden*...); a charger reporting anything else, like *Charging (solar)*, reads as not charging. Thanks to @bertsmelik.
 
 ## [2.0.0b4] - 2026-11-30

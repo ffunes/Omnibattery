@@ -919,6 +919,24 @@ class ExternalLoads:
             total += self._read_sensor_w(device.get("power_sensor"))
         return total
 
+    def unmetered_power_w(self) -> float:
+        """Σ power (W) of the devices the home sensor does not see.
+
+        They draw from the same billing meter, so the money count adds them to
+        the grid reading. A device with Enabled off is counted too: the battery
+        ignores it, the meter does not.
+        """
+        total = 0.0
+        for device in self._config_entry.data.get("excluded_devices", []):
+            if device.get("included_in_consumption", True):
+                continue
+            if device.get("ev_charger_no_telemetry", False):
+                continue
+            power_sensor = device.get("power_sensor")
+            if power_sensor:
+                total += self._read_sensor_w(power_sensor)
+        return total
+
     def check_ev_charger_state(self) -> tuple[bool, bool]:
         """Check state of EV chargers configured with no-telemetry mode.
 
