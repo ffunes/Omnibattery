@@ -5,11 +5,11 @@
 ### Changed
 
 - **Solar Forecast Safety Margin follows the last 7 days**: the learned margin reads the last 7 usable days instead of 14, so a bad week stops weighing on it a week sooner.
-- **The slot-start notification shows the slot's energy** (#955): *Charging 0.10 kWh in this slot* instead of *Charging at max 2500W*, which was the contracted power, not the charge.
+- **The slot-start notification shows the slot's energy** (#955): *Charging 0.10 kWh in this slot* instead of *Charging at max 2500W* (the contracted power, not the charge) when the plan gives the slot a fixed amount.
 
 ### Fixed
 
-- **The *Predictive Charging: STARTED* notice no longer outlives its slot** (#955): it also gives way to the plan when the slot ends through a manual override, an error, a silent grid meter or a settings change, and is removed when predictive charging is switched off. Thanks to @ssorgatem.
+- **The *Predictive Charging: STARTED* notice no longer outlives its slot** (#955): it also gives way to the plan when the slot ends through an error, a silent grid meter or a settings change, and is removed when predictive charging is overridden or switched off. Thanks to @ssorgatem.
 
 ## [2.0.0b4] - 2026-11-30
 

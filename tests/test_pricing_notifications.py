@@ -536,6 +536,14 @@ def test_slot_start_shows_the_slots_own_energy():
         schedule.selected_slots[1], schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY
     )
     assert "Charging at max 5000W" in message  # no energy for this slot
+    # Nor a slot that charges until it ends, or an empty target.
+    for change in ({"slot_charge_to_end": frozenset({first})}, {"slot_energy_targets_kwh": {first: 0.0}}):
+        for name, value in change.items():
+            setattr(schedule, name, value)
+        _, message, _ = notifications.format_slot_start_notification(
+            first, schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY
+        )
+        assert "Charging at max 5000W" in message
 
 
 def test_slot_start_last_slot():

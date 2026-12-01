@@ -135,6 +135,7 @@ def test_restored_card_is_the_plan_not_a_later_reevaluation():
         energy_deficit_kwh=0.1,
         charging_needed=True,
         slot_purposes={slot: SLOT_PURPOSE_DEFICIT},
+        slot_energy_targets_kwh={slot: 0.1},
     )
     plan = {
         "planner": "optimizer",
@@ -170,6 +171,7 @@ def test_restored_card_is_the_plan_not_a_later_reevaluation():
     creates = [(t, m) for s, t, m in calls if s == "create"]
     assert len(creates) == 3
     assert creates[1][0] != creates[0][0]  # the start notice took the card
+    assert "0.10 kWh" in creates[1][1] and "2500" not in creates[1][1]
     assert creates[2] == creates[0]
     assert calls[-1][0] == "create"
 
