@@ -1273,6 +1273,7 @@
         "title": "Appareil spécial {device_num}",
         "description": "Configurez comment la batterie doit gérer cet appareil.",
         "data": {
+          "remove_device": "Supprimer cet appareil",
           "power_sensor": "Capteur de puissance de l'appareil",
           "activity_sensor": "Capteur appareil actif / charge VE",
           "included_in_consumption": "La consommation est incluse dans le capteur de consommation domestique",
@@ -1285,6 +1286,7 @@
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)"
         },
         "data_description": {
+          "remove_device": "Supprime cet appareil à la validation ; les autres champs de ce formulaire sont ignorés.",
           "power_sensor": "Capteur numérique de puissance (W) de l'appareil. Facultatif pour les chargeurs VE sans télémétrie ; les configurations existantes ayant enregistré ici le capteur d'état restent compatibles.",
           "activity_sensor": "Capteur d'état ou binaire qui passe à 'on' ou indique la charge lorsque l'appareil demande de la puissance. Requis pour le contrôle dynamique et pour un nouveau chargeur VE sans télémétrie.",
           "included_in_consumption": "✓ COCHÉ = Le capteur domestique INCLUT déjà cet appareil → La batterie ne l'alimentera PAS (exclu). ✗ DÉCOCHÉ = Le capteur domestique ne le voit pas → La batterie l'alimentera (additionnel)",

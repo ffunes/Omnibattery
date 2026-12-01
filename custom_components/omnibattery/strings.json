@@ -1264,6 +1264,7 @@
         "title": "Special Device {device_num}",
         "description": "Configure how the battery should manage this device.",
         "data": {
+          "remove_device": "Remove this device",
           "power_sensor": "Device power sensor",
           "activity_sensor": "Device active / EV charging sensor",
           "included_in_consumption": "Consumption is included in home consumption sensor",
@@ -1276,6 +1277,7 @@
           "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)"
         },
         "data_description": {
+          "remove_device": "Deletes this device when you submit; the other fields on this form are ignored.",
           "power_sensor": "Numeric power sensor (W) for the device. Optional for EV chargers without power telemetry; existing configurations that stored the charging-state sensor here remain supported.",
           "activity_sensor": "State or binary sensor that becomes 'on' or reports 'Charging'/'Cargando' when the device requests power. Required for Dynamic Power Control and for a new EV charger without power telemetry.",
           "included_in_consumption": "✓ CHECKED = Home sensor ALREADY includes this device → Battery will NOT power it (excluded). ✗ UNCHECKED = Home sensor doesn't see it → Battery WILL power it (additional)",

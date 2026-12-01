@@ -1273,6 +1273,7 @@
         "title": "Speciaal apparaat {device_num}",
         "description": "Configureer hoe de batterij dit apparaat moet beheren.",
         "data": {
+          "remove_device": "Dit apparaat verwijderen",
           "power_sensor": "Vermogenssensor apparaat",
           "activity_sensor": "Apparaat actief / EV-laadsensor",
           "included_in_consumption": "Verbruik is opgenomen in huisverbruikssensor",
@@ -1285,6 +1286,7 @@
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)"
         },
         "data_description": {
+          "remove_device": "Verwijdert dit apparaat bij het opslaan; de overige velden van dit formulier worden genegeerd.",
           "power_sensor": "Numerieke vermogenssensor (W) van het apparaat. Optioneel voor EV-laders zonder telemetrie; bestaande configuraties met de statussensor in dit veld blijven ondersteund.",
           "activity_sensor": "Status- of binaire sensor die 'on' of een laadstatus meldt wanneer het apparaat vermogen vraagt. Vereist voor dynamische vermogensregeling en voor een nieuwe EV-lader zonder telemetrie.",
           "included_in_consumption": "✓ AANGEVINKT = Huissensor bevat dit apparaat AL → Batterij zal het NIET voeden (uitgesloten). ✗ NIET AANGEVINKT = Huissensor ziet het niet → Batterij zal het voeden (extra)",

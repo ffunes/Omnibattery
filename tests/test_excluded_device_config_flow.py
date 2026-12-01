@@ -12,12 +12,15 @@ from custom_components.omnibattery.tracking.consumption_profile import (
 
 
 def _schema_defaults(result) -> dict[str, object]:
-    """Return the defaults keyed by field name for a flow form."""
-    return {
-        marker.schema: marker.default()
-        for marker in result["data_schema"].schema
-        if callable(marker.default)
-    }
+    """Return the pre-filled values (default or suggested) keyed by field name."""
+    values = {}
+    for marker in result["data_schema"].schema:
+        suggested = (getattr(marker, "description", None) or {}).get("suggested_value")
+        if suggested is not None:
+            values[marker.schema] = suggested
+        elif callable(marker.default):
+            values[marker.schema] = marker.default()
+    return values
 
 
 def _schema_fields(result) -> set[str]:
@@ -435,6 +438,103 @@ async def test_options_flow_can_clear_remaining_demand_sensor():
     assert flow.excluded_devices[0]["remaining_demand_sensor"] is None
     # The switch-only key still survives the same merge.
     assert flow.excluded_devices[0]["enabled"] is False
+
+
+async def test_options_flow_can_clear_prefilled_sensors_through_the_form():
+    """A cleared selector must stay cleared once the form schema validates it (#975).
+
+    The frontend drops a cleared optional field; a voluptuous default would put
+    the stored sensor back, so the device could never lose it.
+    """
+    entry = SimpleNamespace(
+        entry_id="clear-entry",
+        data={
+            "excluded_devices": [
+                {
+                    "power_sensor": "sensor.ev_power",
+                    "activity_sensor": "sensor.smartevse_state",
+                    "remaining_demand_sensor": "sensor.ev_remaining",
+                    "remaining_demand_presence_sensor": "binary_sensor.ev_plugged",
+                }
+            ]
+        },
+    )
+    flow = _options_flow(entry)
+
+    form = await flow.async_step_add_excluded_device()
+    submitted = form["data_schema"]({"power_sensor": "sensor.ev_power"})
+    await flow.async_step_add_excluded_device(submitted)
+
+    device = flow.excluded_devices[0]
+    assert device["power_sensor"] == "sensor.ev_power"
+    assert device["activity_sensor"] is None
+    assert device["remaining_demand_sensor"] is None
+    assert device["remaining_demand_presence_sensor"] is None
+
+
+def _two_stored_devices(entry_id: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        entry_id=entry_id,
+        data={
+            "excluded_devices": [
+                {"power_sensor": "sensor.ev_power", "enabled": True},
+                {
+                    "power_sensor": "sensor.heat_pump_power",
+                    "enabled": False,
+                    "exclusion_pct": 60,
+                },
+            ]
+        },
+    )
+
+
+async def test_options_flow_removes_the_first_of_two_devices():
+    """Removing device 1 must show device 2 next and keep its own settings."""
+    flow = _options_flow(_two_stored_devices("remove-first"))
+
+    form = await flow.async_step_add_excluded_device()
+    assert "remove_device" in _schema_fields(form)
+    more = await flow.async_step_add_excluded_device(
+        form["data_schema"]({"power_sensor": "sensor.ev_power", "remove_device": True})
+    )
+    assert flow.excluded_devices == []
+    assert _schema_defaults(more)["add_more"] is True
+
+    form = await flow.async_step_add_more_excluded_devices({"add_more": True})
+    assert form["description_placeholders"]["device_num"] == "2"
+    assert _schema_defaults(form)["power_sensor"] == "sensor.heat_pump_power"
+    more = await flow.async_step_add_excluded_device(
+        form["data_schema"](_schema_defaults(form))
+    )
+
+    assert [d["power_sensor"] for d in flow.excluded_devices] == ["sensor.heat_pump_power"]
+    assert flow.excluded_devices[0]["enabled"] is False
+    assert flow.excluded_devices[0]["exclusion_pct"] == 60
+    assert _schema_defaults(more)["add_more"] is False
+
+
+async def test_options_flow_removes_the_last_device():
+    flow = _options_flow(_two_stored_devices("remove-last"))
+
+    form = await flow.async_step_add_excluded_device()
+    await flow.async_step_add_excluded_device(form["data_schema"](_schema_defaults(form)))
+    form = await flow.async_step_add_more_excluded_devices({"add_more": True})
+    more = await flow.async_step_add_excluded_device(
+        form["data_schema"]({"remove_device": True})
+    )
+
+    assert [d["power_sensor"] for d in flow.excluded_devices] == ["sensor.ev_power"]
+    assert _schema_defaults(more)["add_more"] is False
+
+
+async def test_new_device_form_has_no_remove_toggle():
+    flow = _options_flow(SimpleNamespace(entry_id="new-device", data={}))
+    assert "remove_device" not in _schema_fields(await flow.async_step_add_excluded_device())
+
+    initial = MarstekVenusConfigFlow()
+    assert "remove_device" not in _schema_fields(
+        await initial.async_step_add_excluded_device()
+    )
 
 
 async def test_options_flow_legacy_device_without_the_field_round_trips():

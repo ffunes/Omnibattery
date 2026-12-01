@@ -1273,6 +1273,7 @@
         "title": "Spezielles Gerät {device_num}",
         "description": "Konfigurieren Sie, wie die Batterie dieses Gerät verwalten soll.",
         "data": {
+          "remove_device": "Dieses Gerät entfernen",
           "power_sensor": "Geräte-Leistungssensor",
           "activity_sensor": "Gerät aktiv / EV-Ladestatussensor",
           "included_in_consumption": "Verbrauch ist im Hausverbrauchssensor enthalten",
@@ -1285,6 +1286,7 @@
           "remaining_demand_presence_sensor": "Anwesenheits-Entität für den Restbedarf (optional)"
         },
         "data_description": {
+          "remove_device": "Löscht dieses Gerät beim Absenden; die übrigen Felder dieses Formulars werden ignoriert.",
           "power_sensor": "Numerischer Leistungssensor (W) des Geräts. Für EV-Ladestationen ohne Leistungstelemetrie optional; bestehende Konfigurationen mit dem Statussensor in diesem Feld bleiben kompatibel.",
           "activity_sensor": "Status- oder Binärsensor, der 'on' oder einen Ladestatus meldet, wenn das Gerät Leistung anfordert. Für die dynamische Leistungsregelung und neue EV-Ladestationen ohne Telemetrie erforderlich.",
           "included_in_consumption": "✓ AKTIVIERT = Haussensor enthält dieses Gerät BEREITS → Batterie wird es NICHT versorgen (ausgeschlossen). ✗ DEAKTIVIERT = Haussensor sieht es nicht → Batterie wird es versorgen (zusätzlich)",
