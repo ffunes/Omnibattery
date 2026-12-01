@@ -144,7 +144,9 @@ class _World:
             lambda c: c.data["w"] if c.is_available else None,
         )
         self.solar_kw = 0.0
+        self.unmetered_w = 0.0
         self.controller = SimpleNamespace(
+            _external_loads=SimpleNamespace(unmetered_power_w=lambda: self.unmetered_w),
             consumption_sensor="sensor.grid",
             solar_production_sensor=None,
             hourly_balance_enabled=False,
@@ -499,3 +501,29 @@ def test_panel_card_has_its_texts_in_every_language():
     )
     for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData", "savHistory", "savColTotal", "savNetBalance", "savCost", "savDetails"):
         assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key
+
+
+@pytest.mark.parametrize("net_balance", [False, True])
+def test_a_load_the_meter_does_not_see_is_bought_not_sold(world, net_balance):
+    """The battery feeds 1 kW to a device behind the billing meter but outside
+    the grid sensor: the sensor reads an export, the bill an import avoided."""
+    world.controller.hourly_balance_enabled = net_balance
+    world.grid_w = -1000.0
+    world.batteries[0].data["w"] = 1000.0
+    world.unmetered_w = 1000.0
+    tracker = world.tracker()
+    world.run(tracker, 1800)
+    assert tracker.today.grid_sale == pytest.approx(0.0)
+    assert tracker.today.home_cover == pytest.approx(0.5 * 0.30, rel=0.02)
+    assert tracker.today.paid == pytest.approx(0.0, abs=1e-9)
+
+
+def test_sun_into_a_load_the_meter_does_not_see_is_not_sold(world):
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.solar_kw = 1.0
+    world.grid_w = -1000.0
+    world.unmetered_w = 1000.0
+    tracker = world.tracker()
+    world.run(tracker, 1800)
+    assert tracker.today.solar_export == pytest.approx(0.0)
+    assert tracker.today.solar_self == pytest.approx(0.5 * 0.30, rel=0.02)

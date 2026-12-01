@@ -1275,3 +1275,25 @@ def test_without_a_presence_entity_nothing_changes():
         {"sensor.demand": _state(6.5, unit="kWh")},
     )
     assert loads.claimable_solar_demand_kwh() == pytest.approx(6.5)
+
+
+# ----------------------------------------------------------------------
+# unmetered_power_w  (what the grid sensor misses of the billing meter)
+# ----------------------------------------------------------------------
+
+def test_unmetered_power_is_the_devices_outside_the_home_sensor():
+    loads = _controller(
+        [
+            _device(power_sensor="sensor.in"),
+            _device(power_sensor="sensor.out", included_in_consumption=False),
+            # Paused for the battery, still drawing from the meter.
+            _device(power_sensor="sensor.off", included_in_consumption=False, enabled=False),
+            _device(power_sensor="sensor.gone", included_in_consumption=False),
+        ],
+        states={
+            "sensor.in": _state(500),
+            "sensor.out": _state(1.2, unit="kW"),
+            "sensor.off": _state(300),
+        },
+    )
+    assert loads.unmetered_power_w() == 1500.0

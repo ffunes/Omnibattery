@@ -380,6 +380,12 @@ class SavingsTracker:
         if grid_w is None or prices is None:
             self._last = None
             return
+        # Loads behind the billing meter that the grid sensor does not see:
+        # feeding them reads as an export on the sensor and is an import
+        # avoided on the bill.
+        loads = getattr(ctrl, "_external_loads", None)
+        if loads is not None:
+            grid_w += loads.unmetered_power_w()
         battery_w, partial = self._battery_power_w()
         solar_w = self._solar_w()
         if solar_w is None:

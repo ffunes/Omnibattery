@@ -57,6 +57,7 @@ Every control cycle Omnibattery reads the grid meter and the batteries' power at
 
 - **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back.
 - **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.
+- **Devices the grid sensor does not see count too.** The power of an excluded device with *Consumption is included in home consumption sensor* unticked is added to the meter reading, also while its *Enabled* switch is off. What the battery or the panels give it is a purchase avoided, not a sale.
 - **Sell price.** With no export price configured, export is valued at the buy price, the same rule the planner uses. The card says so.
 - **Hourly net balance.** With [Hourly net balance](hourly-net-balance.md) on, import and export inside the same civil hour cancel out and only the hour's net is bought or sold, as your meter is settled. Every figure is then worked out on each hour's net energy, so the figures of the hour in progress can go down as well as up. Turn it on if your contract is settled that way, as in Spain; otherwise every instant is priced on its own and the cost comes out too high.
 - **A single day can mislead.** Energy bought today and used tomorrow is a cost today and a saving tomorrow. The running total is the figure to trust.
