@@ -225,6 +225,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
     # --- plan.py: format_slot_start_notification ---
     "slot_start.title": "Carga Predictiva: INICIADA ({price:.4f} {unit})",
     "slot_start.charging": "⚡ Cargando a un máximo de {power:g}W",
+    "slot_start.charging_kwh": "⚡ Cargando {kwh:.2f} kWh en este tramo",
     "slot_start.slot": "Tramo: {span}",
     "slot_start.next": {
         "one": "Siguiente tramo: {time} · queda {count} tramo",

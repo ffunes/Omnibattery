@@ -135,6 +135,7 @@ def test_restored_card_is_the_plan_not_a_later_reevaluation():
         energy_deficit_kwh=0.1,
         charging_needed=True,
         slot_purposes={slot: SLOT_PURPOSE_DEFICIT},
+        slot_energy_targets_kwh={slot: 0.1},
     )
     plan = {
         "planner": "optimizer",
@@ -170,5 +171,121 @@ def test_restored_card_is_the_plan_not_a_later_reevaluation():
     creates = [(t, m) for s, t, m in calls if s == "create"]
     assert len(creates) == 3
     assert creates[1][0] != creates[0][0]  # the start notice took the card
+    assert "0.10 kWh" in creates[1][1] and "2500" not in creates[1][1]
     assert creates[2] == creates[0]
     assert calls[-1][0] == "create"
+
+
+# ----------------------------------------------------------------------
+# Exits that skip the slot's own stop: the per-cycle check gives the card back
+# ----------------------------------------------------------------------
+
+def _bypass(release, **flags) -> tuple[list, PricingManager]:
+    """Plan, slot start, ``release(controller, manager)``, two control cycles."""
+    calls: list[tuple[str, str | None]] = []
+
+    async def _async_call(_domain, service, data=None, **_kw):
+        if data["notification_id"] == EVAL_ID:
+            calls.append((service, data.get("title")))
+
+    hass = SimpleNamespace(services=SimpleNamespace(async_call=_async_call), data={})
+    load_categories(hass, {})
+    controller = SimpleNamespace(
+        max_price_threshold=None,
+        discharge_price_threshold=None,
+        _dp_arbitrage_ceiling=None,
+        max_contracted_power=2500,
+        max_charge_capacity=2500,
+        capacity_protection_enabled=False,
+        _dynamic_pricing_schedule=object(),
+        _last_decision_data={"planner": "optimizer"},
+        coordinators=[],
+        _current_price_slot_active=False,
+        **flags,
+    )
+    manager = PricingManager(hass, controller)
+    manager._get_price_unit = lambda: "EUR/kWh"
+
+    async def scenario():
+        with (
+            patch.object(
+                engine_module.notifications,
+                "format_dynamic_pricing_notification",
+                lambda *a, **k: ("PLAN", "m", PLAN_CHARGE),
+            ),
+            patch.object(
+                engine_module.notifications,
+                "format_slot_start_notification",
+                lambda *a, **k: ("STARTED", "m", EXECUTION),
+            ),
+        ):
+            await manager._send_dynamic_pricing_notification(
+                decision_data=controller._last_decision_data,
+                schedule=controller._dynamic_pricing_schedule,
+            )
+            controller._current_price_slot_active = True
+            await manager._send_dynamic_pricing_slot_start_notification(object())
+            await manager.reconcile_slot_start_card()  # the slot is running
+            release(controller, manager)
+            await manager.reconcile_slot_start_card()
+            await manager.reconcile_slot_start_card()
+            controller.sent_after = len(calls)
+            await manager._send_dynamic_pricing_notification(
+                decision_data=controller._last_decision_data,
+                schedule=controller._dynamic_pricing_schedule,
+            )
+
+    asyncio.run(scenario())
+    return calls, controller
+
+
+def _slot_dropped(controller, _manager):
+    """What the manual override, the error path and the dead meter do."""
+    controller._current_price_slot_active = False
+    controller.grid_charging_active = False
+
+
+def test_a_slot_released_without_the_stop_gets_the_plan_back():
+    calls, controller = _bypass(_slot_dropped)
+    assert [t for s, t in calls if s == "create"] == ["PLAN", "STARTED", "PLAN"]
+    assert _visible(calls) == "PLAN"
+    assert controller.sent_after == len(calls)  # once, and the plan is not re-sent
+
+
+def test_negative_price_cleanup_gives_the_plan_back():
+    from custom_components.omnibattery.pricing import SLOT_PURPOSE_NEGATIVE_PRICE
+
+    def cleanup(controller, manager):
+        manager._prune_completed_opportunities = lambda: None
+        manager.clear_negative_price_runtime("mode_or_configuration_changed")
+
+    calls, _ = _bypass(
+        cleanup,
+        _active_dynamic_slot_purpose=SLOT_PURPOSE_NEGATIVE_PRICE,
+        predictive_charging_mode="dynamic_pricing",
+    )
+    assert _visible(calls) == "PLAN"
+
+
+def test_a_running_slot_keeps_its_start_notice():
+    """Also while the charge waits for the house's demand to drop."""
+    def suspended(controller, _manager):
+        controller._predictive_charge_suspended_for_demand = True
+
+    calls, _ = _bypass(suspended)
+    assert calls[:2] == [("create", "PLAN"), ("create", "STARTED")]
+    assert len(calls) == 2 and _visible(calls) == "STARTED"
+
+
+def test_predictive_switched_off_leaves_no_card_and_the_next_plan_shows():
+    def switched_off(controller, _manager):
+        controller.predictive_charging_enabled = False
+        controller.predictive_charging_overridden = True
+        _slot_dropped(controller, _manager)
+
+    calls, controller = _bypass(switched_off)
+    assert calls[: controller.sent_after] == [
+        ("create", "PLAN"), ("create", "STARTED"), ("dismiss", None),
+    ]
+    # Switched back on, the same plan is announced again (not deduplicated).
+    assert calls[controller.sent_after:] == [("create", "PLAN")]

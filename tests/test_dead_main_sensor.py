@@ -760,3 +760,27 @@ def test_predictive_dispatch_does_not_run_on_a_dead_meter(issues):
     assert handler_calls == []
     assert cleared == ["dead_meter"]
     assert writes == [(0, 0)]
+
+
+def test_a_dead_meter_cycle_still_checks_the_slot_start_card(issues):
+    """#955: the cycle returns before the predictive dispatch here, and the
+    slot it just released must still give the plan's card back."""
+    t0 = NOW
+    state_holder = {"state": _meter(900, t0)}
+    ctrl = _cycle_ctrl(state_holder, [], [])
+    ctrl._last_valid_meter_publication = t0
+    ctrl.predictive_charging_enabled = True
+    ctrl.grid_charging_active = True
+    ctrl._clear_predictive_runtime = lambda _reason: setattr(ctrl, "grid_charging_active", False)
+    checks = []
+
+    async def _reconcile():
+        checks.append(ctrl.grid_charging_active)
+
+    ctrl._pricing_mgr.reconcile_slot_start_card = _reconcile
+    late = t0 + timedelta(seconds=MAIN_SENSOR_DEAD_S + 5)
+    asyncio.run(ctrl._run_control_cycle(now=late))
+    asyncio.run(ctrl._run_control_cycle(now=late + timedelta(seconds=3)))
+
+    # Once per cycle, and the second one sees the slot the first released.
+    assert checks == [True, False]

@@ -1120,8 +1120,18 @@ def format_slot_start_notification(
         next_line = translate(lang, "slot_start.last")
 
     title = translate(lang, "slot_start.title", price=slot.price, unit=unit)
+    # #955: the slot's own energy when the plan has it; the contracted power
+    # read as a long full-power charge on a 0.1 kWh top-up.
+    # Not for a slot that charges until it ends: its target is not its energy.
+    target = (getattr(schedule, "slot_energy_targets_kwh", None) or {}).get(slot)
+    if slot in (getattr(schedule, "slot_charge_to_end", None) or ()) or not (target or 0) > 0.005:
+        target = None
     message = (
-        translate(lang, "slot_start.charging", power=max_contracted_power)
+        (
+            translate(lang, "slot_start.charging_kwh", kwh=float(target))
+            if target is not None
+            else translate(lang, "slot_start.charging", power=max_contracted_power)
+        )
         + "\n"
         + translate(lang, "slot_start.slot", span=_span(slot.start, slot.end, now, lang))
         + "\n"
