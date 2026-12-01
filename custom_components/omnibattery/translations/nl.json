@@ -3121,7 +3121,7 @@
     },
     "use_measured_solar_safety_margin": {
       "name": "Geleerde zonne-veiligheidsmarge gebruiken",
-      "description": "Verwijdert een vaste veiligheidsmarge van de zonneprognose: de planner gebruikt weer de marge die uit de laatste 14 dagen is geleerd (10 % tot er 7 dagen zijn). De waarde-editor van het dashboard roept deze aan via “Gemeten waarde gebruiken”."
+      "description": "Verwijdert een vaste veiligheidsmarge van de zonneprognose: de planner gebruikt weer de marge die uit de laatste 7 dagen is geleerd (10 % tot er 7 dagen zijn). De waarde-editor van het dashboard roept deze aan via “Gemeten waarde gebruiken”."
     }
   }
 }
