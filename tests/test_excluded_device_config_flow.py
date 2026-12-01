@@ -12,12 +12,15 @@ from custom_components.omnibattery.tracking.consumption_profile import (
 
 
 def _schema_defaults(result) -> dict[str, object]:
-    """Return the defaults keyed by field name for a flow form."""
-    return {
-        marker.schema: marker.default()
-        for marker in result["data_schema"].schema
-        if callable(marker.default)
-    }
+    """Return the pre-filled values (default or suggested) keyed by field name."""
+    values = {}
+    for marker in result["data_schema"].schema:
+        suggested = (getattr(marker, "description", None) or {}).get("suggested_value")
+        if suggested is not None:
+            values[marker.schema] = suggested
+        elif callable(marker.default):
+            values[marker.schema] = marker.default()
+    return values
 
 
 def _schema_fields(result) -> set[str]:
@@ -435,6 +438,38 @@ async def test_options_flow_can_clear_remaining_demand_sensor():
     assert flow.excluded_devices[0]["remaining_demand_sensor"] is None
     # The switch-only key still survives the same merge.
     assert flow.excluded_devices[0]["enabled"] is False
+
+
+async def test_options_flow_can_clear_prefilled_sensors_through_the_form():
+    """A cleared selector must stay cleared once the form schema validates it (#975).
+
+    The frontend drops a cleared optional field; a voluptuous default would put
+    the stored sensor back, so the device could never lose it.
+    """
+    entry = SimpleNamespace(
+        entry_id="clear-entry",
+        data={
+            "excluded_devices": [
+                {
+                    "power_sensor": "sensor.ev_power",
+                    "activity_sensor": "sensor.smartevse_state",
+                    "remaining_demand_sensor": "sensor.ev_remaining",
+                    "remaining_demand_presence_sensor": "binary_sensor.ev_plugged",
+                }
+            ]
+        },
+    )
+    flow = _options_flow(entry)
+
+    form = await flow.async_step_add_excluded_device()
+    submitted = form["data_schema"]({"power_sensor": "sensor.ev_power"})
+    await flow.async_step_add_excluded_device(submitted)
+
+    device = flow.excluded_devices[0]
+    assert device["power_sensor"] == "sensor.ev_power"
+    assert device["activity_sensor"] is None
+    assert device["remaining_demand_sensor"] is None
+    assert device["remaining_demand_presence_sensor"] is None
 
 
 async def test_options_flow_legacy_device_without_the_field_round_trips():

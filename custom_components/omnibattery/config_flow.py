@@ -3230,27 +3230,16 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             default_remaining_presence = ""
 
         device_num += 1
-        power_sensor_field = (
-            vol.Optional("power_sensor", default=default_sensor)
-            if default_sensor
-            else vol.Optional("power_sensor")
-        )
-        activity_sensor_field = (
-            vol.Optional("activity_sensor", default=default_activity_sensor)
-            if default_activity_sensor
-            else vol.Optional("activity_sensor")
-        )
-        remaining_demand_field = (
-            vol.Optional("remaining_demand_sensor", default=default_remaining_demand)
-            if default_remaining_demand
-            else vol.Optional("remaining_demand_sensor")
-        )
-        remaining_presence_field = (
-            vol.Optional(
-                "remaining_demand_presence_sensor", default=default_remaining_presence
-            )
-            if default_remaining_presence
-            else vol.Optional("remaining_demand_presence_sensor")
+        # Suggested, not default: the frontend drops a cleared field and a
+        # voluptuous default would put the stored sensor back (#975).
+        prefill = {
+            "power_sensor": default_sensor,
+            "activity_sensor": default_activity_sensor,
+            "remaining_demand_sensor": default_remaining_demand,
+            "remaining_demand_presence_sensor": default_remaining_presence,
+        }
+        power_sensor_field, activity_sensor_field, remaining_demand_field, remaining_presence_field = (
+            vol.Optional(key, description=_suggested(prefill, key)) for key in prefill
         )
         return self.async_show_form(
             step_id="add_excluded_device",
