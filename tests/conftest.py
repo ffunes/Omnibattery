@@ -233,6 +233,11 @@ class FakeCoordinator:
         self.boost_fast_poll_until = time.monotonic() + BURST_POLL_WINDOW_S
 
     @property
+    def effective_max_charge_power(self) -> int:
+        """Mirror the real property; ``max_charge_power`` is its alias there."""
+        return self.max_charge_power
+
+    @property
     def traits(self):
         """Mirror ``coordinator.traits``: the registry's traits for this brand and
         stored version (so the same derivations as production, stale keys included)."""

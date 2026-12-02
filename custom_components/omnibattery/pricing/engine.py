@@ -3750,14 +3750,17 @@ class PricingManager:
         room_kwh: Sequence[float],
         energy_kwh: float,
     ) -> float | None:
-        """Average power at which ``coordinators`` charge ``energy_kwh``; ``None`` if unknown."""
-        limit = getattr(self._controller, "_battery_power_limit", None)
-        if not callable(limit):
-            return None
+        """Average power at which ``coordinators`` charge ``energy_kwh``; ``None`` if unknown.
+
+        Each battery at its configured charge power, not this cycle's limit:
+        the slots are charged later, after the top-of-charge taper and the
+        temperature derate of now are gone (#984: a battery tapering at
+        200 W sized the whole night at 0.175 kWh an hour).
+        """
         batteries = []
         for coordinator, room in zip(coordinators, room_kwh):
             try:
-                power_w = float(limit(coordinator, True))
+                power_w = float(coordinator.effective_max_charge_power)
             except (TypeError, ValueError, AttributeError):
                 return None
             batteries.append((room, max(0.0, power_w) / 1000.0))
@@ -4574,7 +4577,7 @@ class PricingManager:
             # 100% while a weekly full charge is pending, so the plan may size
             # the cheap slots for the whole cycle instead of stopping at max_soc.
             ceiling = getattr(self._controller, "_charge_ceiling_soc", None)
-            fleet = fleet_plan_state([
+            fleet_batteries = [
                 (
                     float(c.data.get("battery_total_energy", 0) or 0),
                     float(c.data.get("battery_soc", 0) or 0),
@@ -4582,7 +4585,8 @@ class PricingManager:
                     float(ceiling(c)) if callable(ceiling) else float(c.max_soc),
                 )
                 for c in eligible
-            ])
+            ]
+            fleet = fleet_plan_state(fleet_batteries)
             total_capacity = fleet.total_capacity_kwh
             weighted_min_soc = fleet.weighted_min_soc
             usable = fleet.usable_kwh
@@ -4782,20 +4786,30 @@ class PricingManager:
             # end of a charge at less than its summed power: a slot sized at
             # the sum left the battery with more room short (11 Nov 2026: 12
             # slots booked for 11.4 kWh, the larger battery needed 14).
+            fleet_energy = max(
+                [required]
+                + [
+                    item.required_cumulative_kwh
+                    for item in deadlines
+                    if size_from_deadlines
+                ]
+            )
+            fleet_room = list(room_kwh)
+            if size_from_deadlines:
+                # Sized from the deadlines, the energy beyond the room now is
+                # stored after the batteries drain: weighed by the room now, a
+                # battery full at noon added no power to the night (#984).
+                fleet_room = calculations.room_after_drain_kwh(
+                    [
+                        (room, max(0.0, (top - floor) / 100.0 * cap), cap)
+                        for room, (cap, _soc, floor, top) in zip(
+                            room_kwh, fleet_batteries
+                        )
+                    ],
+                    fleet_energy,
+                )
             fleet_kw = self._fleet_charge_power_kw(
-                eligible,
-                room_kwh,
-                min(
-                    headroom,
-                    max(
-                        [required]
-                        + [
-                            item.required_cumulative_kwh
-                            for item in deadlines
-                            if size_from_deadlines
-                        ]
-                    ),
-                ),
+                eligible, fleet_room, min(sum(fleet_room), fleet_energy)
             )
             if fleet_kw is not None:
                 power_kw = min(power_kw, fleet_kw)
