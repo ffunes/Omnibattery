@@ -764,6 +764,35 @@ def fleet_charge_power_kw(
     return energy / elapsed if elapsed > 0.0 else None
 
 
+def room_after_drain_kwh(
+    batteries: list[tuple[float, float, float]],
+    energy_kwh: float,
+) -> list[float]:
+    """Room each battery has once the fleet has drained to store ``energy_kwh``.
+
+    ``batteries`` holds ``(room_kwh, full_room_kwh, capacity_kwh)``, the full
+    room being floor to ceiling. Energy beyond the room now fits only after the
+    batteries discharge; each is assumed to lose the same SOC points, which
+    keeps an uneven fleet uneven (never sized above its summed power).
+    """
+    rooms = [max(0.0, room) for room, _full, _cap in batteries]
+    fulls = [max(room, full) for room, (_r, full, _cap) in zip(rooms, batteries)]
+    drain = max(0.0, min(energy_kwh, sum(fulls)) - sum(rooms))
+    open_ = [i for i, (_r, _f, cap) in enumerate(batteries) if cap > 0.0 and rooms[i] < fulls[i]]
+    while drain > 1e-9 and open_:
+        capacity = sum(batteries[i][2] for i in open_)
+        step = min(
+            [drain / capacity]
+            + [(fulls[i] - rooms[i]) / batteries[i][2] for i in open_]
+        )
+        for i in open_:
+            added = step * batteries[i][2]
+            rooms[i] += added
+            drain -= added
+        open_ = [i for i in open_ if rooms[i] < fulls[i] - 1e-9]
+    return rooms
+
+
 def calculate_planned_grid_charge_kwh(
     deficit_kwh: float,
     battery_headroom_kwh: float,
