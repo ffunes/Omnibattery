@@ -49,6 +49,7 @@
 - **Savings count a device the grid sensor does not see**: what the battery or the panels feed to an excluded device left out of the home consumption sensor was booked as a sale at the export price; it is a purchase avoided, and its consumption is now part of the day's cost.
 - ⚠️ **An excluded device's activity sensor reads the whole state** (#975): a state that only contained a charging word (*Ready to Charge*, *Charging stopped*, *Discharging*) counted as charging and held the battery, all night through a planned grid charge. Only the exact words count now (*on*, *Charging*, *Cargando*, *Laden*...); a charger reporting anything else, like *Charging (solar)*, reads as not charging. Thanks to @bertsmelik.
 - **A special device's sensors can be cleared** (#975): emptying the power, activity or remaining-energy sensor in the options put the old sensor back on save. Thanks to @bertsmelik.
+- **Zonneplan 2027 export price and sun bonus calculation** (#326): from 1 January 2027 (end of Dutch net metering / *salderingsregeling*), Zonneplan export derives bare EPEX from the tax-excluded sensor data (`(price_tax_excluded - 0.02) / 1.21`), correctly valuing battery export and non-bonus slots. The daylight solar bonus (*Zonnebonus*) applies to this bare EPEX base, eliminating double-counting of the €0.02 purchase fee and matching Zonneplan's official post-saldering rules. Slots before 2027 preserve the tax-inclusive net-metering base. Thanks to @devries104-rgb.
 
 ## [2.0.0b4] - 2026-11-30
 
