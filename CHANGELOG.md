@@ -10,7 +10,7 @@
 
 - **Solar Forecast Safety Margin follows the last 7 days**: the learned margin reads the last 7 usable days instead of 14, so a bad week stops weighing on it a week sooner.
 - **A negative battery saving explains itself**: while the day's battery saving is negative and the battery has stored sun, the card says that the stored sun is the reason and that it evens out when the battery gives it back.
-- **Savings card: the day's total, and a clearer surplus line**: with a solar production sensor the card shows what battery and panels saved together today; *Surplus sold* is now *Surplus (what would sell with no battery)*, since part of it is stored, not sold.
+- **Savings card: the day's total, and a clearer surplus line**: with a solar production sensor the card shows, next to the battery and panels figures, what they saved together today; *Surplus sold* is now *Surplus (what would sell with no battery)*, since part of it is stored, not sold.
 - **The slot-start notification shows the slot's energy** (#955): *Charging 0.10 kWh in this slot* instead of *Charging at max 2500W* (the contracted power, not the charge) when the plan gives the slot a fixed amount.
 
 ### Fixed
