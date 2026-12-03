@@ -2431,10 +2431,10 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                     False if brand in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt")
                     else user_input.get(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED)
                 )
-                if brand in ("zendure", "sessy", "hoymiles"):
+                if brand in ("zendure", "sessy", "hoymiles", "solis_nexus"):
                     capacity_default = (
                         _hoymiles_capacity_default(self._current_battery_data)
-                        if brand == "hoymiles" else 0.0
+                        if brand == "hoymiles" else (20.0 if brand == "solis_nexus" else 0.0)
                     )
                     merged["battery_capacity_kwh"] = round(float(user_input.get("battery_capacity_kwh", capacity_default)), 2)
                 _apply_mac_tracking(user_input, merged)
@@ -2481,9 +2481,9 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
             _schema[vol.Required(CONF_DC_PV_CONNECTED, default=True)] = BooleanSelector()
         if brand not in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt"):
             _schema[vol.Required(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, default=DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED)] = bool
-        if brand == "sessy":
-            # Sessy does not report a nominal capacity or identifiable packs.
-            _schema[vol.Required("battery_capacity_kwh")] = NumberSelector(
+        if brand in ("sessy", "solis_nexus"):
+            # These devices do not expose nominal capacity through this driver.
+            _schema[vol.Required("battery_capacity_kwh", default=(20.0 if brand == "solis_nexus" else vol.UNDEFINED))] = NumberSelector(
                 NumberSelectorConfig(min=0.01, max=100, step=0.01, unit_of_measurement="kWh", mode=NumberSelectorMode.BOX)
             )
         elif brand in ("zendure", "hoymiles"):
