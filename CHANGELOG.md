@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **Smaller Home Assistant database** (#990): the status, three-phase protection, consumption profile, home consumption, cell delta, net balance and PD quality sensors no longer store their fast-changing attributes in the history; states and live attributes are unchanged. Thanks to @Nieass.
+- **Smaller Home Assistant database** (#990): the status, three-phase protection, consumption profile, home consumption, savings, net balance, PD quality and other diagnostic sensors no longer store their fast-changing attributes in the history; states and live attributes are unchanged. Thanks to @Nieass.
 
 ### Fixed
 

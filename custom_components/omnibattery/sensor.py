@@ -554,6 +554,10 @@ class DischargeWindowSensor(SensorEntity):
 class ActiveBatteriesSensor(SensorEntity):
     """Diagnostic sensor showing which batteries are currently active in load sharing."""
 
+    # #990: per-battery SOC and energy keys carry the battery name, so only
+    # MATCH_ALL (HA 2024.7+) covers them. The state already names who is active.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, controller, coordinators: list
     ) -> None:

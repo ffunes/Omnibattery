@@ -5,6 +5,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import MATCH_ALL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -42,7 +43,7 @@ class NetBalanceSensor(SensorEntity):
 
     # #990: these change every control cycle.
     _unrecorded_attributes = frozenset(
-        {"offset_w", "imp_wh", "exp_wh", "remaining_min"}
+        {MATCH_ALL, "offset_w", "imp_wh", "exp_wh", "remaining_min"}
     )
 
     _attr_has_entity_name = True
