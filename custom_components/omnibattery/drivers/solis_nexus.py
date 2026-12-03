@@ -119,7 +119,8 @@ class SolisNexusDriver(BatteryDriver):
              "options": ["None", "Charge", "Discharge"],
              "option_values": [0, 1, 2]},
         ]
-        self._all_definitions = self._sensor_definitions
+        # Include hidden control feedback definitions in the coordinator key index.
+        self._all_definitions = self._sensor_definitions + self._number_definitions + self._select_definitions
 
     def _detect_unit_kwarg(self) -> str:
         try:
