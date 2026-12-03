@@ -164,6 +164,7 @@ from .drivers.indevolt import IndevoltDriver
 from .drivers.indevolt_settings import SYNCED_PREFIX as INDEVOLT_SYNCED_PREFIX
 from .infra.indevolt_client import DEFAULT_REQUEST_SPEED, REQUEST_SPEED_SLOT_S, IndevoltAuthenticationError
 from .drivers.huawei import HuaweiSolarDriver
+from .drivers.solis_nexus import SolisNexusDriver
 from .drivers.hoymiles import (
     DEFAULT_HOYMILES_MODEL,
     HOYMILES_MODEL_PROFILES,
@@ -1756,6 +1757,8 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                 return await self.async_step_battery_connection_indevolt()
             if brand == "huawei":
                 return await self.async_step_battery_connection_huawei()
+            if brand == "solis_nexus":
+                return await self.async_step_battery_connection_solis_nexus()
             return await self.async_step_battery_connection()
 
         return self.async_show_form(
@@ -1773,6 +1776,7 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                                 {"value": "indevolt", "label": "Indevolt SolidFlex / PowerFlex"},
                                 {"value": "hoymiles", "label": "Hoymiles MQTT"},
                                 {"value": "huawei", "label": "Huawei SUN2000 + LUNA2000"},
+                                {"value": "solis_nexus", "label": "Zonneplan Nexus (Solis S6-EH3P10K-H-ZP)"},
                             ],
                             mode=SelectSelectorMode.DROPDOWN,
                         )),
@@ -1855,6 +1859,43 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                         )),
                 }
             ),
+            errors=errors,
+            description_placeholders={"battery_num": str(battery_num)},
+        )
+
+    async def async_step_battery_connection_solis_nexus(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Configure a Zonneplan Nexus on a Solis hybrid inverter."""
+        errors: dict[str, str] = {}
+        battery_num = self.battery_index + 1
+        if user_input is not None:
+            host = (user_input.get(CONF_HOST) or "").strip()
+            port = int(user_input.get(CONF_PORT, 502))
+            slave_id = int(user_input.get(CONF_SLAVE_ID, 1))
+            if not host:
+                errors["base"] = "host_required"
+            elif not await SolisNexusDriver.probe(host, port, slave_id):
+                errors["base"] = "cannot_connect"
+            else:
+                self._current_battery_data.update({
+                    CONF_NAME: user_input[CONF_NAME],
+                    CONF_HOST: host,
+                    CONF_PORT: port,
+                    CONF_SLAVE_ID: slave_id,
+                    "brand": "solis_nexus",
+                })
+                return await self.async_step_battery_limits()
+
+        return self.async_show_form(
+            step_id="battery_connection_solis_nexus",
+            data_schema=vol.Schema({
+                vol.Required(CONF_NAME, default=f"Zonneplan Nexus {battery_num}"): str,
+                vol.Required(CONF_HOST, default="192.168.1.117"): str,
+                vol.Required(CONF_PORT, default=502): int,
+                vol.Required(CONF_SLAVE_ID, default=1):
+                    vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
+            }),
             errors=errors,
             description_placeholders={"battery_num": str(battery_num)},
         )
@@ -2337,6 +2378,8 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
             max_charge_power, max_discharge_power = _hoymiles_power_ceilings(self._current_battery_data)
         elif brand == "huawei":
             max_charge_power, max_discharge_power = _huawei_power_ceilings(self._current_battery_data)
+        elif brand == "solis_nexus":
+            max_charge_power = max_discharge_power = 10000
         else:
             battery_version = self._current_battery_data.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
             max_charge_power = max_discharge_power = max_power_for_battery_version(
