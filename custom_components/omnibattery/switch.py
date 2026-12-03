@@ -1704,6 +1704,11 @@ class PrimaryFeedforwardSwitch(SwitchEntity):
     more, and every downstream blocker still has the last word. Off by default.
     """
 
+    # #990: live watts, rewritten every control cycle.
+    _unrecorded_attributes = frozenset(
+        {"uncovered_load_w", "residual_demand_w", "feedforward_w"}
+    )
+
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         """Initialize the primary-feedforward switch."""
         self.hass = hass

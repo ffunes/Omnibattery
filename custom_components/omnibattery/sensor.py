@@ -554,6 +554,10 @@ class DischargeWindowSensor(SensorEntity):
 class ActiveBatteriesSensor(SensorEntity):
     """Diagnostic sensor showing which batteries are currently active in load sharing."""
 
+    # #990: per-battery SOC and energy keys carry the battery name, so only
+    # MATCH_ALL (HA 2024.7+) covers them. The state already names who is active.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, controller, coordinators: list
     ) -> None:
@@ -641,6 +645,13 @@ class ActiveBatteriesSensor(SensorEntity):
 
 class ThreePhaseProtectionSensor(SensorEntity):
     """Diagnostic sensor showing the live three-phase protection envelope."""
+
+    # #990: per-phase currents change every poll, one attributes row each.
+    # Nothing reads attribute history; MATCH_ALL needs HA 2024.7+, the names
+    # cover older cores.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "phases", "limited_batteries", "limited_battery_details"}
+    )
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         """Initialize the three-phase protection status sensor."""
@@ -1115,6 +1126,28 @@ class IntegrationStatusSensor(SensorEntity):
         elif prev_power < 0:
             return "discharging"
         return "balanced"
+
+    # #990: setpoint and hourly-balance numbers change every control cycle,
+    # one attributes row each. The state keeps its history; nothing reads
+    # attribute history. MATCH_ALL needs HA 2024.7+, the names cover older cores.
+    _unrecorded_attributes = frozenset(
+        {
+            MATCH_ALL,
+            "setpoint_active",
+            "previous_power_w",
+            "setpoint_offsets",
+            "setpoint_overrides",
+            "capacity_protection",
+            "hourly_balance_offset_w",
+            "hourly_balance_theoretical_offset_w",
+            "hourly_balance_net_kwh",
+            "hourly_balance_remaining_min",
+            "temperature_charge_limit",
+            "normal_balance_protection",
+            "battery_charge_blockers",
+            "battery_discharge_blockers",
+        }
+    )
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -2587,6 +2620,11 @@ class ConsumptionProfileSensor(SensorEntity):
         forecast = self._forecast()
         return round(forecast.energy_kwh, 3) if forecast is not None else None
 
+    # #990: the 96-value profile and the remaining kWh change through the day.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "hourly_profile_kwh", "interval_profile_kwh", "expected_remaining_kwh"}
+    )
+
     @property
     def extra_state_attributes(self) -> dict:
         forecast = self._forecast()
@@ -2670,6 +2708,11 @@ class ConsumptionProfileCaptureSensor(SensorEntity):
     def native_value(self) -> float | None:
         capture = self._capture()
         return round(capture["energy_kwh"], 3) if capture is not None else None
+
+    # #990: the capture arrays change as the day accumulates.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "hourly_capture_kwh", "interval_capture_kwh", "interval_coverage_s"}
+    )
 
     @property
     def extra_state_attributes(self) -> dict:

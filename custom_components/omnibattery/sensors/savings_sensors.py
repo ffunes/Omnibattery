@@ -110,6 +110,12 @@ class SavingsSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.MONETARY
     _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
+    # #990: the breakdown moves with the state. Named, never MATCH_ALL: the
+    # statistics of a total sensor read last_reset from the recorded states.
+    _unrecorded_attributes = frozenset({
+        "home_cover", "grid_sale", "grid_charge", "stored_sun",
+        "solar_self", "solar_export",
+    })
     _attr_should_poll = True
 
     def __init__(self, controller: Any, tracker: SavingsTracker, kind: str, currency: str) -> None:

@@ -231,6 +231,11 @@ class PdControlQualitySensor(SensorEntity):
             return "collecting_data"
         return self._verdict(rms, c.pd_quality_oscillation_per_min)
 
+    # #990: the live metrics change every cycle.
+    _unrecorded_attributes = frozenset(
+        {"rms_error_w", "oscillation_per_min", "metric_age_s"}
+    )
+
     @property
     def extra_state_attributes(self) -> dict:
         """Expose the raw RMS error, oscillation rate, and active params/profile."""
@@ -276,6 +281,10 @@ _DAILY_AGGREGATE_SOURCE_KEYS = {
 
 class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
     """Representation of an aggregate sensor combining all batteries."""
+
+    # #990: home consumption's raw balance changes with every state, so each
+    # state stored its own attributes row.
+    _unrecorded_attributes = frozenset({"raw_balance_w", "balance_quality"})
 
     def __init__(
         self, coordinators: list[MarstekVenusDataUpdateCoordinator], definition: dict, entry: ConfigEntry, hass: HomeAssistant

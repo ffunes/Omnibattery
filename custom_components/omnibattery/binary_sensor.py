@@ -369,6 +369,9 @@ class TemperatureChargeLimitStatusSensor(BinarySensorEntity):
     reads as not derated here too.
     """
 
+    # #990: live temperatures change every poll.
+    _unrecorded_attributes = frozenset({"batteries", "hottest_temperature"})
+
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         self.hass = hass
         self.entry = entry
@@ -443,6 +446,11 @@ class CurtailmentStatusSensor(BinarySensorEntity):
         "selected_discharge_slots",
         "target_soc_by_battery",
         "charge_limit_reasons",
+        # #990: rewritten on every evaluation
+        "evaluation_time",
+        "active_export_target_w", "solar_reserve_remaining_kwh",
+        "opportunistic_space_available_kwh", "opportunistic_charge_limit_w",
+        "current_headroom_kwh", "headroom_deficit_kwh",
     })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
