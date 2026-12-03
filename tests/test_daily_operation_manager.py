@@ -348,6 +348,36 @@ def test_runtime_diary_marks_a_battery_the_integration_holds(blockers, ac_power,
 
 
 @pytest.mark.parametrize(
+    ("source", "ac_power", "held"),
+    [
+        # The price reserve is set on each battery, not on the system.
+        ("price_reserve", 0, True),
+        ("min_soc", 0, False),
+        ("price_reserve", 600, False),
+    ],
+)
+def test_runtime_diary_marks_a_hold_set_on_one_battery(source, ac_power, held):
+    from custom_components.omnibattery.tracking.daily_timeline import (
+        CONTEXT_BATTERY_HOLD,
+    )
+
+    coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
+        data={"ac_power": ac_power},
+    )
+    controller = _runtime_controller([coordinator])
+    controller._global_discharge_blockers = {}
+    controller._battery_discharge_blockers = {"battery": {source: {}}}
+
+    decision = ChargeDischargeController._daily_operation_runtime_decision(
+        controller, datetime(2026, 8, 24, 0, 15, tzinfo=MADRID)
+    )
+
+    assert bool(decision["context_mask"] & CONTEXT_BATTERY_HOLD) is held
+
+
+@pytest.mark.parametrize(
     ("state", "unlocked", "expected"),
     [
         ("Idle", False, False),

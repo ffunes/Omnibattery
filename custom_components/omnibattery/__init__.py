@@ -1941,9 +1941,14 @@ class ChargeDischargeController:
         context_mask |= ChargeDischargeController._daily_operation_hourly_balance_context(
             self, action_mask
         )
-        # Idle because the integration keeps the stored energy for later.
-        if not action_mask and _DAILY_OPERATION_HOLD_SOURCES & set(
-            getattr(self, "_global_discharge_blockers", None) or ()
+        # Idle because the integration keeps the stored energy for later. The
+        # price reserve is set on each battery, not on the system.
+        if not action_mask and any(
+            _DAILY_OPERATION_HOLD_SOURCES & set(blocks)
+            for blocks in (
+                getattr(self, "_global_discharge_blockers", None) or {},
+                *(getattr(self, "_battery_discharge_blockers", None) or {}).values(),
+            )
         ):
             context_mask |= CONTEXT_BATTERY_HOLD
 
