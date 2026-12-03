@@ -5361,6 +5361,10 @@ class PricingManager:
         trimmed = replace(plan, allocations=kept)
         trimmed.projection_inputs = getattr(plan, "projection_inputs", None)
         trimmed.panel_anchor = getattr(plan, "panel_anchor", None)
+        # What the panel draws from; ``replace`` copies the fields only.
+        for name in ("house_forecast", "shown_intervals", "window_keeps"):
+            if hasattr(plan, name):
+                setattr(trimmed, name, getattr(plan, name))
         return trimmed
 
     def _apply_time_slot_chronological_plan(

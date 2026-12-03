@@ -481,6 +481,11 @@ def test_plan_within_drops_allocations_outside_the_control_slots():
     assert all(a.slot.start < MIDNIGHT for a in trimmed.allocations)
     assert len(plan.allocations) > len(trimmed.allocations)
     assert manager._plan_within(plan, slots) is plan
+    # What the panel draws from: without it the house line fell to the plan's
+    # own intervals, which read 0 wherever the battery may not discharge.
+    assert trimmed.house_forecast == plan.house_forecast
+    assert trimmed.shown_intervals == plan.shown_intervals
+    assert trimmed.window_keeps == plan.window_keeps
 
     decision: dict = {}
     manager._record_deferred_grid_charge(decision, plan, trimmed)
