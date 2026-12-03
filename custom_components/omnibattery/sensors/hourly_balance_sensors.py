@@ -40,6 +40,11 @@ class NetBalanceSensor(SensorEntity):
     Attributes: full status snapshot — offset, breakdown, source.
     """
 
+    # #990: these change every control cycle.
+    _unrecorded_attributes = frozenset(
+        {"offset_w", "imp_wh", "exp_wh", "remaining_min"}
+    )
+
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_entity_category = EntityCategory.DIAGNOSTIC

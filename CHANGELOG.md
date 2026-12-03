@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Smaller Home Assistant database** (#990): the status, three-phase protection, consumption profile, home consumption, cell delta, net balance and PD quality sensors no longer store their fast-changing attributes in the history; states and live attributes are unchanged. Thanks to @Nieass.
+
 ### Fixed
 
 - **Daily Operation draws the hours a battery was held by the plan**: past hours where the plan kept the battery for a dearer hour were drawn empty instead of *Battery held in reserve*; only the hours still to come showed it.

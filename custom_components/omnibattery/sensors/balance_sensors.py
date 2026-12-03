@@ -107,6 +107,8 @@ class CellDeltaSensor(_BalanceBaseSensor):
     _attr_icon = "mdi:sine-wave"
 
     HISTORY_LIMIT = 10
+    # #990: the reading list and the live per-pack breakdown.
+    _unrecorded_attributes = frozenset({"history", "packs_mV", "worst_pack"})
 
     def __init__(self, coordinator: Any, init: dict, monitor: BalanceMonitor) -> None:
         self._attr_unique_id = f"{coordinator.device_key}_cell_delta"
