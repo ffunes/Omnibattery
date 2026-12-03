@@ -85,6 +85,10 @@ class SolisNexusDriver(BatteryDriver):
              "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "fast"},
             {"key": "battery_power", "name": "Battery Power", "register": 33149,
              "data_type": "uint32", "scale": 1, "unit": "W", "scan_interval": "fast"},
+            {"key": "battery_current_direction", "name": "Battery Current Direction",
+             "register": 33135, "data_type": "uint16", "scale": 1,
+             "entity_category": "diagnostic", "enabled_by_default": False,
+             "scan_interval": "fast"},
             {"key": "battery_voltage", "name": "Battery Voltage", "register": 33133,
              "data_type": "uint16", "scale": 0.1, "unit": "V", "scan_interval": "medium"},
             {"key": "battery_current", "name": "Battery Current", "register": 33134,
@@ -116,8 +120,7 @@ class SolisNexusDriver(BatteryDriver):
         ]
         self._select_definitions = [
             {"key": "force_mode", "name": "Force Mode",
-             "options": ["None", "Charge", "Discharge"],
-             "option_values": [0, 1, 2]},
+             "options": {"None": 0, "Charge": 1, "Discharge": 2}},
         ]
         # Include hidden control feedback definitions in the coordinator key index.
         self._all_definitions = self._sensor_definitions + self._number_definitions + self._select_definitions
