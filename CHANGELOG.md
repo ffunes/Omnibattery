@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Daily Operation draws the hours a battery was held by the plan**: past hours where the plan kept the battery for a dearer hour were drawn empty instead of *Battery held in reserve*; only the hours still to come showed it.
+- **Daily Operation keeps the house line when part of the plan waits for tomorrow**: with a charge planned in tomorrow's slots, the hours where the battery may not discharge (price-based discharge control, a no-discharge window, peak shaving holding) drew a consumption of 0.
 
 ## [2.0.0b5] - 2026-12-02
 
