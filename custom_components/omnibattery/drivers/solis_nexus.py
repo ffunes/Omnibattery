@@ -82,19 +82,19 @@ class SolisNexusDriver(BatteryDriver):
         self._unit_kwarg = self._detect_unit_kwarg()
         self._sensor_definitions = [
             {"key": "battery_soc", "name": "Battery SOC", "register": 33139,
-             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "fast"},
+             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "high"},
             {"key": "battery_power", "name": "Battery Power", "register": 33149,
-             "data_type": "uint32", "scale": 1, "unit": "W", "scan_interval": "fast"},
+             "data_type": "uint32", "scale": 1, "unit": "W", "scan_interval": "high"},
             {"key": "battery_current_direction", "name": "Battery Current Direction",
              "register": 33135, "data_type": "uint16", "scale": 1,
              "category": "diagnostic", "enabled_by_default": False,
-             "states": {0: "Charging", 1: "Discharging"}, "scan_interval": "fast"},
+             "states": {0: "Charging", 1: "Discharging"}, "scan_interval": "high"},
             {"key": "battery_voltage", "name": "Battery Voltage", "register": 33133,
              "data_type": "uint16", "scale": 0.1, "unit": "V", "scan_interval": "medium"},
             {"key": "battery_current", "name": "Battery Current", "register": 33134,
              "data_type": "int16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
             {"key": "battery_soh", "name": "Battery SOH", "register": 33140,
-             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "slow"},
+             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "low"},
             {"key": "battery_voltage_bms", "name": "Battery Voltage BMS", "register": 33141,
              "data_type": "uint16", "scale": 0.01, "unit": "V", "scan_interval": "medium"},
             {"key": "battery_current_bms", "name": "Battery Current BMS", "register": 33142,
@@ -183,12 +183,12 @@ class SolisNexusDriver(BatteryDriver):
     @property
     def read_groups(self) -> list[ReadGroup]:
         groups = []
-        for interval in ("fast", "medium", "slow"):
+        for interval in ("high", "medium", "low"):
             keys = tuple(d["key"] for d in self._sensor_definitions if d.get("scan_interval") == interval)
             if keys:
                 groups.append(ReadGroup(scan_interval=interval, keys=keys))
         # Control feedback is deliberately read as its own group.
-        groups.append(ReadGroup(scan_interval="fast", keys=(
+        groups.append(ReadGroup(scan_interval="high", keys=(
             "force_mode", "set_charge_power", "set_discharge_power"
         )))
         return groups
