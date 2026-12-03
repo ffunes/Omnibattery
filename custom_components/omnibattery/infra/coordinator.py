@@ -31,6 +31,7 @@ from .indevolt_client import slot_for_request_speed
 from .indevolt_notify import IndevoltNotifier
 from ..drivers.hoymiles import HoymilesMqttDriver
 from ..drivers.huawei import HuaweiSolarDriver
+from ..drivers.solis_nexus import SolisNexusDriver
 from ..drivers.base import SetpointResult
 from ..backup_discharge_store import BackupDischargeEnergyStore
 from ..energy import BackupDischargeAccumulator
@@ -575,6 +576,12 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 battery_device_id=huawei_battery_device_id or "",
                 direct_write=huawei_direct_write,
                 emma_slave_id=huawei_emma_slave_id,
+                max_charge_power_w=self.configured_max_charge_power,
+                max_discharge_power_w=self.configured_max_discharge_power,
+            )
+        elif self.brand == "solis_nexus":
+            self.driver = SolisNexusDriver(
+                self.host, self.port, self.slave_id,
                 max_charge_power_w=self.configured_max_charge_power,
                 max_discharge_power_w=self.configured_max_discharge_power,
             )
