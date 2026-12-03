@@ -2533,6 +2533,33 @@
       },
       "input_limit": {
         "name": "Input Limit"
+      },
+      "battery_current": {
+        "name": "Battery Current"
+      },
+      "battery_current_direction": {
+        "name": "Battery Current Direction"
+      },
+      "battery_voltage_bms": {
+        "name": "Battery Voltage (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Battery Current (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "BMS Charge Current Limit"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "BMS Discharge Current Limit"
+      },
+      "household_load_power": {
+        "name": "Household Load Power"
+      },
+      "backup_load_power": {
+        "name": "Backup Load Power"
+      },
+      "active_power": {
+        "name": "Inverter Active Power"
       }
     },
     "binary_sensor": {
