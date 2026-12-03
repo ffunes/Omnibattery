@@ -8,22 +8,25 @@ battery when paired with the Solis S6-EH3P10K-H-ZP hybrid inverter.
 - [x] Fork checked and writable from the linked GitHub account.
 - [x] Feature branch created: `feature/solis-nexus-modbus`.
 - [x] Existing Omnibattery driver contract and coordinator integration points inspected.
-- [ ] Read-only connection and register validation against the actual inverter.
-- [ ] Implement and test the Solis Nexus telemetry driver.
-- [ ] Add the driver to the Omnibattery config flow and coordinator.
-- [ ] Validate bounded charge/discharge control on the actual Nexus firmware.
-- [ ] Add regression tests and installation instructions.
+- [x] Implement the initial Solis Nexus Modbus TCP driver.
+- [x] Add the driver to the Omnibattery coordinator and configuration flow.
+- [x] Add BMS-derived dynamic charge/discharge ceilings and signed battery-power telemetry.
+- [x] Implement bounded RC force charge/discharge writes with a finite timeout and read-back.
+- [ ] Run automated regression tests and validate on the actual Nexus firmware.
+- [ ] Confirm interaction with the Zonneplan dongle and tune command refresh/timeout behaviour.
 
-No control writes are implemented by this documentation change. The battery must
-remain under its existing control until the read path and firmware behaviour have
-been validated.
+The register mapping is taken as authoritative from Pho3niX90/solis_modbus for
+the supported S6-EH3P10K-H-ZP. The implementation is committed to the feature
+branch only; it has not yet been field-tested on this user's inverter. Do not
+merge or enable closed-loop control until commissioning tests have confirmed
+the RC command sequence and Zonneplan dongle behaviour.
 
 ## Known register candidates
 
-The following addresses are candidate mappings collected from the
+The driver uses the register mapping collected from the
 [Pho3niX90/solis_modbus](https://github.com/Pho3niX90/solis_modbus) integration,
-which lists the S6-EH3P10K-H-ZP among its supported models. They are **not yet
-validated against this particular Nexus inverter/firmware**.
+which lists the S6-EH3P10K-H-ZP among its supported models. This is the source
+of truth for register addresses, data types, scaling and RC force-control semantics.
 
 | Register | Meaning | Decode / scale |
 |---:|---|---|
@@ -43,7 +46,7 @@ The integration's semantic power convention is **positive = charging** and
 **negative = discharging**. Solis direction values and power signs must be
 normalized and cross-checked against live telemetry before use.
 
-## Candidate remote-control registers — do not write until validated
+## Remote-control registers used by the driver
 
 The existing Solis integration documents these RC force-control registers:
 
@@ -54,28 +57,23 @@ The existing Solis integration documents these RC force-control registers:
 | 43129 | RC force-discharge power, raw value in 10 W units |
 | 43282 | RC timeout in minutes |
 
-The Solis integration reports that the force mode must be enabled before
-writing the related setpoint and timeout. Other Nexus-specific projects describe
-a different command sequence. These behaviours may differ by firmware/protocol;
-we will not combine them or issue writes until the actual inverter is identified
-and read-back behaviour is verified.
+The driver follows the sequence documented by Pho3niX90/solis_modbus: write
+force mode first, then charge/discharge power, then the timeout. The driver
+serializes Modbus operations, clamps setpoints to configured limits and BMS
+current-derived limits, and reads back the force registers after a command.
+This sequence still needs a controlled field test on the Nexus firmware.
 
 Remote Dispatch registers (including 44100–44112) are a separate protocol and
 must not be assumed available merely because the inverter has Modbus TCP.
 
 ## Safety and commissioning sequence
 
-1. Confirm the inverter IP, TCP port, Modbus unit ID and firmware.
-2. Connect with a single, serialized Modbus client.
-3. Read candidate telemetry only; do not write any holding registers.
-4. Compare SOC, voltage, current and power with the Solis integration and
-   Home Assistant sensors over several operating states.
-5. Confirm whether the Zonneplan dongle is connected and whether it overwrites
-   force-control values. Do not disconnect it as a first step.
-6. Only after the read path is proven, implement control with a finite hardware
-   timeout, BMS-derived dynamic limits, SOC guardrails, serialized writes,
-   read-back, failure handling and safe shutdown behaviour.
-7. Start control tests at a low power level and verify actual battery response.
+1. Keep the existing Solis Modbus integration available for comparison during commissioning.
+2. Confirm whether the Zonneplan dongle is connected and whether it overwrites RC force registers.
+3. Confirm that the configured max charge/discharge values do not exceed the inverter/battery limits.
+4. Start with a low-power charge command and confirm register read-back and physical battery response.
+5. Repeat for discharge, then verify stop/idle behaviour and timeout recovery.
+6. Verify that controller restarts, Modbus disconnects and Zonneplan cloud updates do not leave a stale force command active.
 
 ## Omnibattery integration notes
 
@@ -85,11 +83,8 @@ branches. A Solis driver must therefore be wired into both places and must
 provide the platform definitions and every required driver capability/hook.
 Simply adding a Python class is not sufficient.
 
-The integration already depends on `pymodbus>=3.8.0`. Its existing
-`infra/modbus_client.py` contains compatibility handling for the pymodbus
-`slave` / `device_id` argument change and reconnect behaviour. Reuse or extend
-that transport rather than introducing an independent Modbus stack.
-
-The Modbus client in this repository is designed around the Marstek device.
-Solis/Nexus timing, connection-slot behaviour, register decoding and command
-semantics must be kept model-specific; do not copy Marstek timing assumptions.
+The integration already depends on `pymodbus>=3.8.0`. The Solis driver uses
+pymodbus' async TCP client directly and detects the `slave` / `device_id`
+argument name. It serializes reads and writes with a driver-local lock; the
+existing Marstek transport is intentionally not reused because its timing and
+protocol workarounds are model-specific.
