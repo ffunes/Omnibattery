@@ -1,0 +1,390 @@
+"""Native Modbus TCP driver for the Zonneplan Nexus / Solis S6-EH3P10K-H-ZP.
+
+Register addresses and semantics follow Pho3niX90/solis_modbus. The RC force
+sequence follows that project's current implementation: enable force mode first,
+then write the selected power and a finite timeout. All Modbus I/O is serialized.
+"""
+from __future__ import annotations
+
+import asyncio
+import inspect
+import logging
+from typing import Optional
+
+from pymodbus.client import AsyncModbusTcpClient
+
+from .base import BatteryDriver, DriverCapabilities, ReadGroup, SetpointResult
+
+_LOGGER = logging.getLogger(__name__)
+
+# Register mapping: Pho3niX90/solis_modbus, hybrid_sensors.py and __init__.py.
+# Values returned by read_telemetry are raw decoded values; coordinator scales
+# them using the entity definitions below.
+INPUT_REGISTERS = {
+    "battery_voltage": (33133, "uint16", 0.1),
+    "battery_current": (33134, "int16", 0.1),
+    "battery_current_direction": (33135, "uint16", 1),
+    "battery_soc": (33139, "uint16", 1),
+    "battery_soh": (33140, "uint16", 1),
+    "battery_voltage_bms": (33141, "uint16", 0.01),
+    "battery_current_bms": (33142, "int16", 0.1),
+    "battery_charge_limit_bms": (33143, "uint16", 0.1),
+    "battery_discharge_limit_bms": (33144, "uint16", 0.1),
+    "household_load_power": (33147, "int32", 1),
+    "backup_load_power": (33148, "int32", 1),
+    "battery_power": (33149, "uint32", 1),
+    "grid_power": (33151, "int32", 1),
+    "active_power": (33079, "int32", 1),
+}
+HOLDING_REGISTERS = {
+    "force_mode": 43135,
+    "set_charge_power": 43136,       # 10 W per raw unit
+    "set_discharge_power": 43129,    # 10 W per raw unit
+    "rc_timeout": 43282,             # minutes, 1..30
+}
+RC_FORCE_NONE = 0
+RC_FORCE_CHARGE = 1
+RC_FORCE_DISCHARGE = 2
+RC_POWER_STEP_W = 10
+RC_TIMEOUT_MINUTES = 1
+
+
+def _decode(words: list[int], kind: str) -> int:
+    if kind == "uint16":
+        return words[0]
+    if kind == "int16":
+        return words[0] - 0x10000 if words[0] & 0x8000 else words[0]
+    value = (words[0] << 16) | words[1]
+    if kind == "int32" and value & 0x80000000:
+        value -= 0x100000000
+    return value
+
+
+class SolisNexusDriver(BatteryDriver):
+    """Solis S6-EH3P10K-H-ZP driver for Zonneplan Nexus."""
+
+    def __init__(
+        self, host: str, port: int = 502, slave_id: int = 1, *,
+        max_charge_power_w: int = 10000, max_discharge_power_w: int = 10000,
+        client=None,
+    ) -> None:
+        self.host = host
+        self.port = int(port)
+        self._slave_id = int(slave_id)
+        self._client = client or AsyncModbusTcpClient(
+            host=host, port=self.port, timeout=3, retries=0,
+            reconnect_delay=0, reconnect_delay_max=0,
+        )
+        self._lock = asyncio.Lock()
+        self._shutting_down = False
+        self._max_charge_w = int(max_charge_power_w)
+        self._max_discharge_w = int(max_discharge_power_w)
+        self._unit_kwarg = self._detect_unit_kwarg()
+        self._sensor_definitions = [
+            {"key": "battery_soc", "name": "Battery SOC", "register": 33139,
+             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "fast"},
+            {"key": "battery_power", "name": "Battery Power", "register": 33149,
+             "data_type": "uint32", "scale": 1, "unit": "W", "scan_interval": "fast"},
+            {"key": "battery_voltage", "name": "Battery Voltage", "register": 33133,
+             "data_type": "uint16", "scale": 0.1, "unit": "V", "scan_interval": "medium"},
+            {"key": "battery_current", "name": "Battery Current", "register": 33134,
+             "data_type": "int16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+            {"key": "battery_soh", "name": "Battery SOH", "register": 33140,
+             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "slow"},
+            {"key": "battery_voltage_bms", "name": "Battery Voltage BMS", "register": 33141,
+             "data_type": "uint16", "scale": 0.01, "unit": "V", "scan_interval": "medium"},
+            {"key": "battery_current_bms", "name": "Battery Current BMS", "register": 33142,
+             "data_type": "int16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+            {"key": "battery_charge_limit_bms", "name": "Battery Charge Limit BMS", "register": 33143,
+             "data_type": "uint16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+            {"key": "battery_discharge_limit_bms", "name": "Battery Discharge Limit BMS", "register": 33144,
+             "data_type": "uint16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+            {"key": "household_load_power", "name": "Household Load Power", "register": 33147,
+             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+            {"key": "backup_load_power", "name": "Backup Load Power", "register": 33148,
+             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+            {"key": "grid_power", "name": "Grid Power", "register": 33151,
+             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+            {"key": "active_power", "name": "Active Power", "register": 33079,
+             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+        ]
+        self._number_definitions = [
+            {"key": "set_charge_power", "name": "Force Charge Power", "min": 0,
+             "max": self._max_charge_w, "step": 10, "unit": "W"},
+            {"key": "set_discharge_power", "name": "Force Discharge Power", "min": 0,
+             "max": self._max_discharge_w, "step": 10, "unit": "W"},
+        ]
+        self._select_definitions = [
+            {"key": "force_mode", "name": "Force Mode",
+             "options": ["None", "Charge", "Discharge"],
+             "option_values": [0, 1, 2]},
+        ]
+        self._all_definitions = self._sensor_definitions
+
+    def _detect_unit_kwarg(self) -> str:
+        try:
+            params = inspect.signature(self._client.read_input_registers).parameters
+            return "device_id" if "device_id" in params else "slave"
+        except (TypeError, ValueError):
+            return "slave"
+
+    @property
+    def capabilities(self) -> DriverCapabilities:
+        return DriverCapabilities(
+            hardware_soc_cutoff=False, has_force_mode=True, push_telemetry=False,
+            max_charge_power_w=self._max_charge_w,
+            max_discharge_power_w=self._max_discharge_w,
+            has_mppt_pv=False, has_alarm_registers=False, has_rs485_control=False,
+            has_energy_counters=False, has_nominal_capacity=False,
+            has_daily_energy_counters=False, has_solar_telemetry=False,
+            actuator_latency_s=1.0, readback_latency_s=2.0,
+        )
+
+    @property
+    def model_label(self) -> str:
+        return "Zonneplan Nexus (Solis S6-EH3P10K-H-ZP)"
+
+    @property
+    def connected(self) -> bool:
+        return bool(getattr(self._client, "connected", False))
+
+    @property
+    def sensor_definitions(self) -> list[dict]:
+        return self._sensor_definitions
+
+    @property
+    def number_definitions(self) -> list[dict]:
+        return self._number_definitions
+
+    @property
+    def select_definitions(self) -> list[dict]:
+        return self._select_definitions
+
+    @property
+    def switch_definitions(self) -> list[dict]:
+        return []
+
+    @property
+    def binary_sensor_definitions(self) -> list[dict]:
+        return []
+
+    @property
+    def button_definitions(self) -> list[dict]:
+        return []
+
+    @property
+    def all_definitions(self) -> list[dict]:
+        return self._all_definitions
+
+    @property
+    def read_groups(self) -> list[ReadGroup]:
+        groups = []
+        for interval in ("fast", "medium", "slow"):
+            keys = tuple(d["key"] for d in self._sensor_definitions if d.get("scan_interval") == interval)
+            if keys:
+                groups.append(ReadGroup(scan_interval=interval, keys=keys))
+        # Control feedback is deliberately read as its own group.
+        groups.append(ReadGroup(scan_interval="fast", keys=(
+            "force_mode", "set_charge_power", "set_discharge_power"
+        )))
+        return groups
+
+    async def connect(self) -> bool:
+        if self.connected:
+            return True
+        try:
+            return bool(await self._client.connect())
+        except Exception as err:
+            if not self._shutting_down:
+                _LOGGER.warning("Solis Nexus connection failed: %s", err)
+            return False
+
+    async def close(self) -> None:
+        try:
+            self._client.close()
+        except Exception:
+            pass
+
+    def set_shutting_down(self, value: bool) -> None:
+        self._shutting_down = bool(value)
+
+    async def _read(self, address: int, count: int, *, holding: bool = False):
+        method = self._client.read_holding_registers if holding else self._client.read_input_registers
+        response = await method(address=address, count=count, **{self._unit_kwarg: self._slave_id})
+        if response is None or response.isError():
+            return None
+        regs = getattr(response, "registers", None)
+        return list(regs[:count]) if regs and len(regs) >= count else None
+
+    async def _write(self, address: int, value: int) -> bool:
+        response = await self._client.write_register(
+            address=address, value=int(value), **{self._unit_kwarg: self._slave_id}
+        )
+        return response is not None and not response.isError()
+
+    async def read_telemetry(self, keys: Optional[list[str]] = None) -> dict:
+        wanted = set(keys) if keys is not None else {
+            d["key"] for d in self._sensor_definitions
+        } | set(HOLDING_REGISTERS)
+        snapshot = {}
+        async with self._lock:
+            for key in wanted:
+                if key in INPUT_REGISTERS:
+                    address, dtype, _scale = INPUT_REGISTERS[key]
+                    words = await self._read(address, 2 if dtype in ("int32", "uint32") else 1)
+                    if words is not None:
+                        snapshot[key] = _decode(words, dtype)
+                elif key in HOLDING_REGISTERS:
+                    words = await self._read(HOLDING_REGISTERS[key], 1, holding=True)
+                    if words is not None:
+                        raw = words[0]
+                        if key in ("set_charge_power", "set_discharge_power"):
+                            raw *= RC_POWER_STEP_W
+                        snapshot[key] = raw
+            # Solis battery-power is unsigned magnitude; direction register
+            # states 0=charging and 1=discharging. Omnibattery uses signed watts.
+            if "battery_power" in snapshot:
+                direction = snapshot.get("battery_current_direction")
+                if direction is None:
+                    words = await self._read(33135, 1)
+                    direction = words[0] if words else None
+                if direction == 1:
+                    snapshot["battery_power"] = -abs(snapshot["battery_power"])
+                elif direction == 0:
+                    snapshot["battery_power"] = abs(snapshot["battery_power"])
+            if "battery_current_direction" in snapshot and keys is not None:
+                # Internal helper only; not exposed as an HA entity.
+                snapshot.pop("battery_current_direction", None)
+        return snapshot
+
+    async def apply_setpoint(
+        self, net_power_w: int, *, mode_hint: Optional[str] = None, read_back: bool = True
+    ) -> SetpointResult:
+        if net_power_w > 0:
+            charge = min(self._max_charge_w, int(net_power_w))
+            discharge = 0
+            mode = RC_FORCE_CHARGE
+            applied_net = charge
+        elif net_power_w < 0:
+            charge = 0
+            discharge = min(self._max_discharge_w, int(-net_power_w))
+            mode = RC_FORCE_DISCHARGE
+            applied_net = -discharge
+        else:
+            charge = discharge = 0
+            mode = RC_FORCE_NONE
+            applied_net = 0
+        # RC power values use 10 W units. Refuse sub-step commands rather than
+        # silently rounding up; all writes are under one lock to prevent poll interleave.
+        charge_raw = charge // RC_POWER_STEP_W
+        discharge_raw = discharge // RC_POWER_STEP_W
+        charge = charge_raw * RC_POWER_STEP_W
+        discharge = discharge_raw * RC_POWER_STEP_W
+        applied_net = charge if mode == RC_FORCE_CHARGE else -discharge if mode == RC_FORCE_DISCHARGE else 0
+        async with self._lock:
+            if not self.connected and not await self.connect():
+                return SetpointResult(ok=False, net_power_w=0, confirmed=False, failure_reason="not_connected")
+            # Per solis_modbus #352: force mode is enabled BEFORE power and timeout.
+            writes = [
+                await self._write(HOLDING_REGISTERS["force_mode"], mode),
+                await self._write(HOLDING_REGISTERS["set_charge_power"], charge_raw),
+                await self._write(HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
+            ]
+            if mode != RC_FORCE_NONE:
+                writes.append(await self._write(
+                    HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES
+                ))
+            if not all(writes):
+                return SetpointResult(ok=False, net_power_w=applied_net, confirmed=False,
+                                      failure_reason="modbus_write_failed")
+            applied = {
+                "force_mode": mode, "set_charge_power": charge,
+                "set_discharge_power": discharge,
+            }
+            if not read_back:
+                return SetpointResult(ok=True, net_power_w=applied_net, confirmed=False, applied=applied)
+            await asyncio.sleep(0.2)
+            mode_fb = await self._read(HOLDING_REGISTERS["force_mode"], 1, holding=True)
+            charge_fb = await self._read(HOLDING_REGISTERS["set_charge_power"], 1, holding=True)
+            discharge_fb = await self._read(HOLDING_REGISTERS["set_discharge_power"], 1, holding=True)
+            if not mode_fb or not charge_fb or not discharge_fb:
+                return SetpointResult(ok=True, net_power_w=applied_net, confirmed=False,
+                                      failure_reason="feedback_timeout", applied=applied)
+            charge_fb_w = charge_fb[0] * RC_POWER_STEP_W
+            discharge_fb_w = discharge_fb[0] * RC_POWER_STEP_W
+            confirmed = (
+                mode_fb[0] == mode
+                and abs(charge_fb_w - charge) <= 100
+                and abs(discharge_fb_w - discharge) <= 100
+            )
+            return SetpointResult(
+                ok=True, net_power_w=applied_net, confirmed=confirmed,
+                exact=(mode_fb[0] == mode and charge_fb_w == charge and discharge_fb_w == discharge),
+                applied={"force_mode": mode_fb[0], "set_charge_power": charge_fb_w,
+                         "set_discharge_power": discharge_fb_w},
+            )
+
+    async def write_control(self, key: str, value: int) -> bool:
+        if key == "force_mode":
+            address = HOLDING_REGISTERS["force_mode"]
+        elif key == "set_charge_power":
+            address, value = HOLDING_REGISTERS[key], int(value) // RC_POWER_STEP_W
+        elif key == "set_discharge_power":
+            address, value = HOLDING_REGISTERS[key], int(value) // RC_POWER_STEP_W
+        else:
+            return False
+        async with self._lock:
+            return await self._write(address, value)
+
+    def net_power_from_data(self, data: dict) -> Optional[int]:
+        mode = data.get("force_mode")
+        charge = data.get("set_charge_power")
+        discharge = data.get("set_discharge_power")
+        if mode is None or charge is None or discharge is None:
+            return None
+        if int(mode) == RC_FORCE_CHARGE:
+            return int(charge)
+        if int(mode) == RC_FORCE_DISCHARGE:
+            return -int(discharge)
+        return 0
+
+    @property
+    def control_dependency_keys(self) -> frozenset:
+        return frozenset({"battery_soc", "battery_power", "force_mode",
+                          "set_charge_power", "set_discharge_power",
+                          "battery_voltage_bms", "battery_charge_limit_bms",
+                          "battery_discharge_limit_bms"})
+
+    def dynamic_charge_limit_w(self, data: dict) -> Optional[int]:
+        try:
+            return max(0, min(self._max_charge_w,
+                int(float(data["battery_voltage_bms"]) * float(data["battery_charge_limit_bms"]))))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def dynamic_discharge_limit_w(self, data: dict) -> Optional[int]:
+        try:
+            return max(0, min(self._max_discharge_w,
+                int(float(data["battery_voltage_bms"]) * float(data["battery_discharge_limit_bms"]))))
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    @classmethod
+    async def probe(cls, host: str, port: int = 502, slave_id: int = 1) -> bool:
+        client = AsyncModbusTcpClient(host=host, port=port, timeout=3, retries=0)
+        try:
+            if not await client.connect():
+                return False
+            try:
+                params = inspect.signature(client.read_input_registers).parameters
+                unit_kwarg = "device_id" if "device_id" in params else "slave"
+            except (TypeError, ValueError):
+                unit_kwarg = "slave"
+            response = await client.read_input_registers(
+                address=33139, count=1, **{unit_kwarg: int(slave_id)}
+            )
+            return response is not None and not response.isError()
+        except Exception:
+            return False
+        finally:
+            client.close()
