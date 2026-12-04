@@ -8867,13 +8867,17 @@ class ChargeDischargeController:
         when the surplus ends, and a battery filling from its own PV, which
         leaves the meter at zero, would read as an export nobody makes.
 
-        What a NOM battery discharges is no surplus either: it holds the meter
-        at zero under a load step, and without counting it a charge from the sun
-        would go on out of its cells.
+        What an observed battery discharges is no surplus either, with or without
+        a mode entity: a NOM one holds the meter at zero under a load step, and
+        one run by its operator sells into the grid; without counting it a charge
+        from the sun would go on out of its cells. Only while its telemetry is
+        live: a lost one's last discharge would hide the sun for good.
         """
         powers = ChargeDischargeController._uncommanded_battery_powers(self)
         charging = sum(max(0.0, power) for _, power in powers)
-        giving = sum(max(0.0, -power) for c, power in powers if supports_nom_mode(c))
+        giving = sum(
+            max(0.0, -power) for c, power in powers if is_observed(c) and c.is_available
+        )
         if charging <= 0 and giving <= 0:
             return grid_w
         adjusted = max(

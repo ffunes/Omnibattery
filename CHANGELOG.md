@@ -13,6 +13,7 @@
 - **Daily Operation draws the hours a battery was held by the plan**: past hours where the plan kept the battery for a dearer hour were drawn empty instead of *Battery held in reserve*; only the hours still to come showed it.
 - **A small solar forecast revision re-plans too**: a forecast with dated periods rebuilds the plan when the rest of today and tomorrow move 0.1 kWh (it took 1.5 kWh of today, at most 4 times a day), at most every 30 minutes.
 - **A SolarFlow 2400 Pro at its minimum SOC gives its panels to the house** (#848): it was held at 0 W, so its panels charged it while the house imported; it now discharges what its panels give (less 20 W), up to the house demand, with the SOC staying at the minimum.
+- **The other batteries no longer charge from a read-only battery's discharge** (#823): with no operating mode entity, what it sent to the grid (an operator selling its energy, for example) was taken for solar surplus; now only the real sun is charged, as with a NOM battery.
 - **Daily Operation keeps the house line when part of the plan waits for tomorrow**: with a charge planned in tomorrow's slots, the hours where the battery may not discharge (price-based discharge control, a no-discharge window, peak shaving holding) drew a consumption of 0.
 
 ## [2.0.0b5] - 2026-12-02
