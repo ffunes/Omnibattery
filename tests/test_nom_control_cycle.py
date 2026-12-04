@@ -425,9 +425,14 @@ def test_a_lost_battery_is_not_still_charging_at_its_last_power():
     assert house.command == pytest.approx(-1000, abs=60)
 
 
-def test_a_load_step_under_a_solar_charge_is_not_paid_by_nom():
-    """The kettle: NOM holds the meter at zero, so only its power shows the load."""
-    house = House(solar=2000, nom=regulate(1200)).run(60)
+@pytest.mark.parametrize("has_mode", [True, False])
+def test_a_load_step_under_a_solar_charge_is_not_paid_by_nom(has_mode):
+    """The kettle: NOM holds the meter at zero, so only its power shows the load.
+
+    Without a mode entity too: a read-only battery running its own
+    self-consumption does the same.
+    """
+    house = House(solar=2000, nom=regulate(1200), has_mode=has_mode).run(60)
     assert house.command > 700
     house.house = 1500
     house.run(60)
