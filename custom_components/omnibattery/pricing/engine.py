@@ -59,7 +59,7 @@ from ..const import (
     EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY,
     SOLAR_FORECAST_REEVAL_KWH,
     SOLAR_FORECAST_REEVAL_COOLDOWN_MIN,
-    SOLAR_FORECAST_REEVAL_MAX_PER_DAY,
+    SOLAR_FORECAST_PERIOD_REEVAL_KWH,
     SOLAR_FORECAST_DAILY_RETRY_LIMIT,
     T_START_FALLBACK_HOUR,
     FLOOR_HYSTERESIS_PCT,
@@ -78,6 +78,7 @@ from ..solar_forecast import (
     get_configured_solar_forecast_sensor,
     read_remaining_solar_kwh,
     read_solar_forecast_kwh,
+    period_overlap_energy,
     solar_forecast_local_timezone,
     solar_forecast_period_energy_between,
 )
@@ -7063,16 +7064,30 @@ class PricingManager:
         evaluation, so it re-arms only after another material move. A ``None``
         reference (before the first evaluation of the day) never triggers, and
         an unavailable sensor never triggers either.
+
+        A forecast with dated periods is compared with itself instead
+        (``_solar_forecast_period_revision_kwh``): the production-carried
+        projection above also moves when the panels deliver more or less than
+        forecast, which is why it needs a threshold of whole kWh, and a small
+        revision in the last cheap hours never re-planned (2026-12-04).
         """
         controller = self._controller
-        ref = getattr(controller, "_dp_last_eval_solar_remaining_kwh", None)
-        ref_produced = getattr(controller, "_dp_last_eval_solar_produced_kwh", None)
-        if ref is None or ref_produced is None:
-            return False
         if now.hour >= 23 or (now.hour == 0 and now.minute <= 5):
             # The 00:05 evaluation is close enough; don't clash with it. After
             # midnight the sensor already reports the new day's total, which
             # would otherwise read as a revision of last evening's reference.
+            return False
+        last_at = getattr(controller, "_dp_solar_forecast_reeval_at", None)
+        if last_at is not None and (now - last_at) < timedelta(
+            minutes=SOLAR_FORECAST_REEVAL_COOLDOWN_MIN
+        ):
+            return False
+        revision = self._solar_forecast_period_revision_kwh(now)
+        if revision is not None:
+            return revision >= SOLAR_FORECAST_PERIOD_REEVAL_KWH
+        ref = getattr(controller, "_dp_last_eval_solar_remaining_kwh", None)
+        ref_produced = getattr(controller, "_dp_last_eval_solar_produced_kwh", None)
+        if ref is None or ref_produced is None:
             return False
         current = self._read_remaining_solar_reading(now)
         produced = self._read_solar_produced_today_kwh(now)
@@ -7080,16 +7095,38 @@ class PricingManager:
             return False
         harvested_since = max(0.0, produced - ref_produced)
         projected = max(0.0, ref - harvested_since)
-        if abs(current - projected) < SOLAR_FORECAST_REEVAL_KWH:
-            return False
-        if self._roll_solar_forecast_reeval_day(now) >= SOLAR_FORECAST_REEVAL_MAX_PER_DAY:
-            return False
-        last_at = getattr(controller, "_dp_solar_forecast_reeval_at", None)
-        if last_at is not None and (now - last_at) < timedelta(
-            minutes=SOLAR_FORECAST_REEVAL_COOLDOWN_MIN
-        ):
-            return False
-        return True
+        return abs(current - projected) >= SOLAR_FORECAST_REEVAL_KWH
+
+    def _solar_forecast_period_revision_kwh(self, now: datetime) -> float | None:
+        """kWh the dated forecast moved since the plan read it, or None.
+
+        Hour by hour from now to the end of tomorrow, the old and the new
+        forecast over the same hours: hours gone by are in neither, so the sun
+        shining is not a revision, and neither is what the panels produced.
+        None without dated periods on both sides (the caller's scalar rule).
+        """
+        reference = getattr(self._controller, "_dp_last_eval_solar_periods", None)
+        solar_input = self._read_remaining_solar_input(now=now, update_controller=False)
+        current = solar_input.periods if solar_input is not None else None
+        if not reference or not current:
+            return None
+        if current == reference:
+            return 0.0
+        timezone = solar_forecast_local_timezone(self._hass, self._controller, now)
+        local = now.replace(tzinfo=timezone) if now.tzinfo is None else now.astimezone(timezone)
+        end = (
+            local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=2)
+        ).timestamp()
+        start = local.timestamp()
+        moved = 0.0
+        while start < end:
+            hour_end = min(start + 3600.0, end)
+            moved += abs(
+                period_overlap_energy(current, start, hour_end)
+                - period_overlap_energy(reference, start, hour_end)
+            )
+            start = hour_end
+        return moved
 
     def _prices_reach_beyond_today(self, now: datetime) -> bool:
         """True once the known price slots extend past today into tomorrow.
@@ -7146,24 +7183,6 @@ class PricingManager:
             return 0
         return count
 
-    def _roll_solar_forecast_reeval_day(self, now: datetime) -> int:
-        """Return today's forecast-driven re-evaluation count, rolled at midnight.
-
-        Dynamic pricing clears these counters in its new-day block; time slot
-        mode has no equivalent, so without the stamp its daily cap would be
-        spent once and never re-arm. An *unstamped* counter belongs to today —
-        zeroing it here would discard the count dynamic pricing is carrying.
-        """
-        controller = self._controller
-        today = now.date()
-        stamped = getattr(controller, "_dp_solar_forecast_reeval_date", None)
-        if stamped != today:
-            if stamped is not None:
-                controller._dp_solar_forecast_reeval_count = 0
-                controller._dp_solar_forecast_reeval_at = None
-            controller._dp_solar_forecast_reeval_date = today
-        return getattr(controller, "_dp_solar_forecast_reeval_count", 0)
-
     def _refresh_solar_forecast_reference(self, now: datetime) -> None:
         """Re-arm the forecast trigger against the values this plan was built on.
 
@@ -7172,7 +7191,15 @@ class PricingManager:
         another one. Both halves of the projection are stored together; an
         unusable reading keeps the previous pair rather than replacing it with a
         phantom zero the sensor's recovery would then read as a fresh jump.
+        The dated periods are kept the same way, for the period comparison:
+        the ones the plan was built on, else the last read's.
         """
+        decision = getattr(self._controller, "_last_decision_data", None) or {}
+        periods = decision.get("solar_forecast_periods") or getattr(
+            self._controller, "solar_forecast_periods", None
+        )
+        if periods:
+            self._controller._dp_last_eval_solar_periods = periods
         current = self._read_remaining_solar_reading(now)
         produced = self._read_solar_produced_today_kwh(now)
         if current is None or produced is None:
@@ -8259,8 +8286,8 @@ class PricingManager:
                 self._controller._dp_excluded_demand_reeval_count = 0
                 self._controller._dp_last_eval_solar_remaining_kwh = None
                 self._controller._dp_last_eval_solar_produced_kwh = None
+                self._controller._dp_last_eval_solar_periods = None
                 self._controller._dp_solar_forecast_reeval_at = None
-                self._controller._dp_solar_forecast_reeval_count = 0
                 self._reset_predictive_demand_runtime()
                 self.clear_curtailment_runtime("new_day")
                 self._clear_surplus_hold("new_day")
@@ -8360,12 +8387,9 @@ class PricingManager:
         # forecast. Left unguarded by _current_price_slot_active for the same
         # reason as the claim trigger above: the forecast is the input the whole
         # schedule was built on, so a running slot was planned against solar
-        # that no longer exists. Cooldown and daily cap bound the disturbance.
+        # that no longer exists. The cooldown bounds the disturbance.
         elif self._is_solar_forecast_reeval(now):
             self._controller._dp_solar_forecast_reeval_at = now
-            self._controller._dp_solar_forecast_reeval_count = (
-                getattr(self._controller, "_dp_solar_forecast_reeval_count", 0) + 1
-            )
             _LOGGER.info(
                 "Dynamic pricing: remaining solar forecast changed — re-evaluating"
             )
@@ -8977,9 +9001,6 @@ class PricingManager:
             if should_reevaluate:
                 if forecast_moved:
                     self._controller._dp_solar_forecast_reeval_at = now
-                    self._controller._dp_solar_forecast_reeval_count = (
-                        getattr(self._controller, "_dp_solar_forecast_reeval_count", 0) + 1
-                    )
                 if is_initial_eval:
                     _LOGGER.info("INITIAL evaluation of predictive grid charging (SOC: %.1f%%)", current_avg_soc)
                 elif day_rolled:

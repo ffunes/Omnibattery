@@ -831,7 +831,6 @@ def _forecast_ctrl(reference, produced_reference=0.0, **overrides):
         coordinators=[],
         _last_decision_data={},
         _dp_solar_forecast_reeval_at=None,
-        _dp_solar_forecast_reeval_count=0,
     )
     base.update(overrides)
     return _controller(**base)
@@ -943,10 +942,129 @@ def test_solar_forecast_reeval_respects_cooldown():
     assert manager._is_solar_forecast_reeval(_CLAIM_NOW) is True
 
 
-def test_solar_forecast_reeval_respects_daily_cap():
-    ctrl = _forecast_ctrl(13.1, _dp_solar_forecast_reeval_count=4)
-    manager = _forecast_mgr(ctrl, 4.1, produced=1.8)
-    assert manager._is_solar_forecast_reeval(_CLAIM_NOW) is False
+def _hourly_periods(day, hours):
+    """Dated forecast periods: {hour: kWh} on ``day`` (UTC)."""
+    return tuple(
+        SolarForecastPeriod(
+            datetime(day.year, day.month, day.day, hour, tzinfo=ZoneInfo("UTC")),
+            datetime(day.year, day.month, day.day, hour, tzinfo=ZoneInfo("UTC")) + timedelta(hours=1),
+            kwh,
+        )
+        for hour, kwh in hours.items()
+    )
+
+
+def _period_mgr(reference, current, **overrides):
+    """Manager whose plan read ``reference`` and whose sensor now holds ``current``."""
+    ctrl = _forecast_ctrl(13.1, _dp_last_eval_solar_periods=reference, **overrides)
+    manager = _forecast_mgr(ctrl, 4.1, produced=1.8)  # the scalar rule alone would re-plan
+    manager._read_remaining_solar_input = lambda **_kwargs: SimpleNamespace(periods=current)
+    return manager
+
+
+_PERIOD_NOW = _CLAIM_NOW.replace(hour=7, minute=0, tzinfo=ZoneInfo("UTC"))
+_TODAY = {10: 3.0, 11: 4.0, 12: 4.0, 13: 2.0}
+
+
+def test_solar_forecast_reeval_ignores_production_when_the_periods_did_not_change():
+    # Dated periods are compared with themselves: panels delivering less than
+    # forecast are not a revision, whatever the production-carried rule says.
+    periods = _hourly_periods(_PERIOD_NOW, _TODAY)
+    manager = _period_mgr(periods, _hourly_periods(_PERIOD_NOW, _TODAY))
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is False
+
+
+def test_solar_forecast_reeval_true_on_a_small_revision_of_today():
+    # 2026-12-04: a 07:00 fetch took 0.16 kWh off the day with an hour of cheap
+    # prices left; under the 1.5 kWh rule nothing re-planned until they were over.
+    manager = _period_mgr(
+        _hourly_periods(_PERIOD_NOW, _TODAY),
+        _hourly_periods(_PERIOD_NOW, {**_TODAY, 11: 3.84}),
+    )
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is True
+
+
+def test_solar_forecast_reeval_true_when_only_tomorrow_is_revised():
+    tomorrow = _PERIOD_NOW + timedelta(days=1)
+    today = _hourly_periods(_PERIOD_NOW, _TODAY)
+    manager = _period_mgr(
+        today + _hourly_periods(tomorrow, {11: 5.0}),
+        today + _hourly_periods(tomorrow, {11: 3.0}),
+    )
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is True
+
+
+def test_solar_forecast_reeval_ignores_period_noise_and_hours_gone_by():
+    # A recomputed total 1 Wh off is noise, and an hour already over (the
+    # provider's estimate of what was produced) is not part of the plan.
+    manager = _period_mgr(
+        _hourly_periods(_PERIOD_NOW, {5: 1.0, **_TODAY}),
+        _hourly_periods(_PERIOD_NOW, {5: 0.2, **_TODAY, 11: 4.001}),
+    )
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is False
+
+
+def test_solar_forecast_period_revision_respects_cooldown():
+    manager = _period_mgr(
+        _hourly_periods(_PERIOD_NOW, _TODAY),
+        _hourly_periods(_PERIOD_NOW, {**_TODAY, 11: 3.0}),
+        _dp_solar_forecast_reeval_at=_PERIOD_NOW - timedelta(minutes=10),
+    )
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is False
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW + timedelta(minutes=25)) is True
+
+
+def test_solar_forecast_period_trigger_on_a_real_sensor_read():
+    # Nothing stubbed between the sensor and the trigger: the plan's read arms
+    # it, a revision fires it, and the re-plan's read disarms it again.
+    def state(noon_kwh):
+        return SimpleNamespace(
+            state="13.0",
+            attributes={
+                "unit_of_measurement": "kWh",
+                "periods": [
+                    {"start": p.start.isoformat(), "end": p.end.isoformat(), "energy_kwh": p.energy_kwh}
+                    for p in _hourly_periods(_PERIOD_NOW, {**_TODAY, 12: noon_kwh})
+                ],
+            },
+        )
+
+    sensor = {"sensor.remaining": state(4.0)}
+    ctrl = _forecast_ctrl(
+        None, produced_reference=None, _dp_last_eval_solar_periods=None,
+        solar_forecast_remaining_sensor="sensor.remaining", config_entry=None,
+    )
+    manager = _mgr(ctrl)
+    manager._hass = SimpleNamespace(
+        states=SimpleNamespace(get=sensor.get), config=SimpleNamespace(time_zone="UTC")
+    )
+
+    def plan():
+        periods = manager._read_remaining_solar_input(now=_PERIOD_NOW).periods
+        ctrl._last_decision_data = {"solar_forecast_periods": periods}
+        manager._refresh_solar_forecast_reference(_PERIOD_NOW)
+
+    plan()
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is False
+    sensor["sensor.remaining"] = state(3.5)
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is True
+    plan()
+    assert manager._is_solar_forecast_reeval(_PERIOD_NOW) is False
+
+
+def test_refresh_solar_forecast_reference_stores_the_periods():
+    periods = _hourly_periods(_PERIOD_NOW, _TODAY)
+    ctrl = _forecast_ctrl(
+        None, produced_reference=None, _dp_last_eval_solar_periods=None,
+        solar_forecast_periods=periods,
+    )
+    manager = _forecast_mgr(ctrl, None)
+    manager._refresh_solar_forecast_reference(_PERIOD_NOW)
+    assert ctrl._dp_last_eval_solar_periods == periods
+    # A read without periods keeps them, like the scalar pair.
+    ctrl.solar_forecast_periods = ()
+    manager._refresh_solar_forecast_reference(_PERIOD_NOW)
+    assert ctrl._dp_last_eval_solar_periods == periods
 
 
 def test_refresh_solar_forecast_reference_stores_both_halves():
@@ -1229,7 +1347,7 @@ def test_first_cycle_after_midnight_resets_the_day_and_does_not_re_plan():
     ctrl = _publication_ctrl(
         _dynamic_pricing_evaluated_date=yesterday,
         _dp_price_publication_reeval_date=yesterday,
-        _dp_solar_forecast_reeval_count=3,
+        _dp_solar_forecast_reeval_at=_CLAIM_NOW,
         _dp_eval_retry_count=0,
     )
     manager = _publication_mgr(ctrl, _evaluate)
@@ -1246,17 +1364,17 @@ def test_first_cycle_after_midnight_resets_the_day_and_does_not_re_plan():
 
     assert calls == []
     assert ctrl._dynamic_pricing_evaluated_date is None
-    assert ctrl._dp_solar_forecast_reeval_count == 0
+    assert ctrl._dp_solar_forecast_reeval_at is None
 
     # Any trigger that re-plans in the first cycle still finds the day reset.
     ctrl._dynamic_pricing_evaluated_date = yesterday
-    ctrl._dp_solar_forecast_reeval_count = 3
+    ctrl._dp_solar_forecast_reeval_at = _CLAIM_NOW
     manager._is_dp_soc_drop_reeval = lambda: True
 
     asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
 
     assert len(calls) == 1
-    assert ctrl._dp_solar_forecast_reeval_count == 0
+    assert ctrl._dp_solar_forecast_reeval_at is None
 
 
 def _new_day_reset_ctrl(projection_end):
@@ -1451,29 +1569,6 @@ def test_read_remaining_solar_reading_rejects_a_clock_mapped_legacy_forecast():
         assert _reading_mgr(conversion)._read_remaining_solar_reading(_CLAIM_NOW) is None
 
 
-def test_solar_forecast_reeval_cap_re_arms_on_a_new_day():
-    # Time slot mode has no daily reset block, so a spent cap stamped with an
-    # earlier day must roll over on its own.
-    ctrl = _forecast_ctrl(
-        13.1,
-        _dp_solar_forecast_reeval_count=4,
-        _dp_solar_forecast_reeval_date=_CLAIM_NOW.date() - timedelta(days=1),
-    )
-    manager = _forecast_mgr(ctrl, 4.1, produced=1.8)
-    assert manager._is_solar_forecast_reeval(_CLAIM_NOW) is True
-    assert ctrl._dp_solar_forecast_reeval_count == 0
-
-
-def test_solar_forecast_reeval_cap_holds_within_the_stamped_day():
-    ctrl = _forecast_ctrl(
-        13.1,
-        _dp_solar_forecast_reeval_count=4,
-        _dp_solar_forecast_reeval_date=_CLAIM_NOW.date(),
-    )
-    manager = _forecast_mgr(ctrl, 4.1, produced=1.8)
-    assert manager._is_solar_forecast_reeval(_CLAIM_NOW) is False
-
-
 # ----------------------------------------------------------------------
 # Time slot mode re-evaluates on a revised forecast
 # ----------------------------------------------------------------------
@@ -1503,7 +1598,7 @@ def test_time_slot_re_evaluates_when_the_forecast_moves():
     asyncio.run(engine.handle_time_slot_predictive_charging())
     assert calls["activate"] == 1
     assert ctrl.grid_charging_active is True
-    assert ctrl._dp_solar_forecast_reeval_count == 1
+    assert ctrl._dp_solar_forecast_reeval_at is not None
 
 
 def test_refresh_excluded_demand_reference_stores_the_raw_reading():
@@ -3927,7 +4022,6 @@ def test_midnight_reset_retains_post_midnight_slots(monkeypatch):
         _dp_last_eval_solar_remaining_kwh=None,
         _dp_last_eval_solar_produced_kwh=None,
         _dp_solar_forecast_reeval_at=None,
-        _dp_solar_forecast_reeval_count=0,
         _dp_config_dirty=False,
         predictive_charging_overridden=True,
         grid_charging_active=False,
