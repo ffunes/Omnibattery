@@ -35,6 +35,8 @@ INPUT_REGISTERS = {
     "battery_power": (33149, "uint32", 1),
     "grid_power": (33151, "int32", 1),
     "active_power": (33079, "int32", 1),
+    "min_cell_temperature": (34350, "int16", 0.1),
+    "max_cell_temperature": (34351, "int16", 0.1),
 }
 HOLDING_REGISTERS = {
     "force_mode": 43135,
@@ -111,6 +113,14 @@ class SolisNexusDriver(BatteryDriver):
              "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
             {"key": "active_power", "name": "Active Power", "register": 33079,
              "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+            {"key": "min_cell_temperature", "name": "Minimum Cell Temperature",
+             "register": 34350, "data_type": "int16", "scale": 0.1, "unit": "°C",
+             "device_class": "temperature", "state_class": "measurement",
+             "precision": 1, "scan_interval": "medium"},
+            {"key": "max_cell_temperature", "name": "Maximum Cell Temperature",
+             "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
+             "device_class": "temperature", "state_class": "measurement",
+             "precision": 1, "scan_interval": "medium"},
         ]
         self._number_definitions = [
             {"key": "set_charge_power", "name": "Force Charge Power", "min": 0,
@@ -123,7 +133,11 @@ class SolisNexusDriver(BatteryDriver):
              "options": {"None": 0, "Charge": 1, "Discharge": 2}},
         ]
         # Include hidden control feedback definitions in the coordinator key index.
-        self._all_definitions = self._sensor_definitions + self._number_definitions + self._select_definitions
+        # The thermal manager consumes internal_temperature. Keep its scaling
+        # metadata here without creating a duplicate Home Assistant entity.
+        self._all_definitions = self._sensor_definitions + [
+            {"key": "internal_temperature", "data_type": "int16", "scale": 0.1, "precision": 1}
+        ] + self._number_definitions + self._select_definitions
 
     def _detect_unit_kwarg(self) -> str:
         try:
@@ -246,6 +260,10 @@ class SolisNexusDriver(BatteryDriver):
                         if key in ("set_charge_power", "set_discharge_power"):
                             raw *= RC_POWER_STEP_W
                         snapshot[key] = raw
+            # The maximum cell temperature is the thermal manager input. It is
+            # an alias with its own coordinator scaling metadata, not a second HA entity.
+            if "max_cell_temperature" in snapshot:
+                snapshot["internal_temperature"] = snapshot["max_cell_temperature"]
             # Solis battery-power is unsigned magnitude; direction register
             # states 0=charging and 1=discharging. Omnibattery uses signed watts.
             if "battery_power" in snapshot:
