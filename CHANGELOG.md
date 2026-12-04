@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- **Daily Operation marks *Until setpoint* only where the battery charges**: with a Charge Delay setpoint the day did not reach, every quarter of the day carried the mark, the night included.
 - **Daily Operation draws the hours a battery was held by the plan**: past hours where the plan kept the battery for a dearer hour were drawn empty instead of *Battery held in reserve*; only the hours still to come showed it.
 - **A small solar forecast revision re-plans too**: a forecast with dated periods rebuilds the plan when the rest of today and tomorrow move 0.1 kWh (it took 1.5 kWh of today, at most 4 times a day), at most every 30 minutes.
 - **A SolarFlow 2400 Pro at its minimum SOC gives its panels to the house** (#848): it was held at 0 W, so its panels charged it while the house imported; it now discharges what its panels give (less 20 W), up to the house demand, with the SOC staying at the minimum.
