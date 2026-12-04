@@ -136,6 +136,7 @@ class SolisNexusDriver(BatteryDriver):
     def capabilities(self) -> DriverCapabilities:
         return DriverCapabilities(
             hardware_soc_cutoff=False, has_force_mode=True, push_telemetry=False,
+            discharge_cutoff_range=(7.0, 50.0),
             max_charge_power_w=self._max_charge_w,
             max_discharge_power_w=self._max_discharge_w,
             has_mppt_pv=False, has_alarm_registers=False, has_rs485_control=False,
