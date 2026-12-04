@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **High-Price Sale no longer sells on its own right after a reload** (#1000): until the startup plan was ready it could sell for a few seconds inside a quarter the plan held, and its status kept showing that old plan's sales while the optimizer decided them. Thanks to @FutureCow.
+
 ## [2.0.0b6] - 2026-12-04
 
 ### Changed
