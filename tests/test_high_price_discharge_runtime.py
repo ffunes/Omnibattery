@@ -663,3 +663,55 @@ def test_fallback_solar_loses_the_safety_margin_share():
 
     assert solar(0.0) > 0.5
     assert solar(25.0) == pytest.approx(0.75 * solar(0.0))
+
+
+# ----------------------------------------------------------------------
+# The optimizer owns the sales (#1000)
+# ----------------------------------------------------------------------
+
+
+def test_optimizer_sales_drop_the_previous_allocators_plan_from_status():
+    """Once the optimizer's sales are in force, the status no longer shows the
+    allocator's own plan, frozen from before they were published."""
+    manager, controller, setpoints = _manager()
+    manager.refresh_override()
+    assert manager.get_status()["allocations"]
+
+    controller._dp_plan_sales = {}
+    manager.refresh_override()
+    status = manager.get_status()
+
+    assert manager.plan is None
+    assert "allocations" not in status and "horizon_end" not in status
+    assert OVERRIDE_SOURCE not in setpoints
+
+
+def test_no_own_sale_before_the_startup_plan():
+    """After a reload the optimizer has not planned yet: the allocator neither
+    builds its own plan nor sells from it until the startup evaluation ends."""
+    manager, controller, setpoints = _manager(_dp_startup_pending=True)
+
+    manager.refresh_override()
+    assert OVERRIDE_SOURCE not in setpoints
+    assert manager.plan is None
+    assert manager.get_status()["state"] == STATE_NO_DATA
+
+    controller._dp_startup_pending = False
+    manager.refresh_override()
+    assert setpoints[OVERRIDE_SOURCE][1] < 0
+
+
+@pytest.mark.asyncio
+async def test_startup_pending_ends_even_when_the_evaluation_fails():
+    from custom_components.omnibattery import ChargeDischargeController
+
+    async def fail():
+        raise RuntimeError("no prices")
+
+    controller = SimpleNamespace(
+        _dp_startup_pending=True,
+        _pricing_mgr=SimpleNamespace(startup_evaluation=fail),
+    )
+    with pytest.raises(RuntimeError):
+        await ChargeDischargeController._startup_dynamic_pricing_evaluation(controller)
+    assert controller._dp_startup_pending is False

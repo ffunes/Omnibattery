@@ -5802,7 +5802,10 @@ class ChargeDischargeController:
 
     async def _startup_dynamic_pricing_evaluation(self) -> None:
         """Delegates to PricingManager.startup_evaluation (scheduled from async_setup_entry)."""
-        await self._pricing_mgr.startup_evaluation()
+        try:
+            await self._pricing_mgr.startup_evaluation()
+        finally:
+            self._dp_startup_pending = False
 
     async def _should_activate_grid_charging(
         self,
@@ -12887,6 +12890,16 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         now=startup_now, force_projection=True
     )
 
+    # Set before the control loop starts: until the startup evaluation ends,
+    # High-Price Sale must not sell from its own plan (#1000). True exactly
+    # when that evaluation is scheduled below.
+    controller._dp_startup_pending = bool(
+        predictive_configured
+        and controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
+        and controller.predictive_charging_enabled
+        and not controller.predictive_charging_overridden
+    )
+
     # Set up the control safety timer and store unsub callbacks for manual cancellation during unload.
     # Each unsub is registered twice: stored in hass.data so async_unload_entry can cancel
     # the timers early (before platform teardown), and via entry.async_on_unload so HA cleans
@@ -13206,10 +13219,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
             )
         )
         _LOGGER.info("Dynamic pricing: daily evaluation scheduled at 00:05 local time")
-        if (
-            controller.predictive_charging_enabled
-            and not controller.predictive_charging_overridden
-        ):
+        if controller._dp_startup_pending:
             controller._startup_dynamic_pricing_task = controller._create_entry_background_task(
                 controller._startup_dynamic_pricing_evaluation(),
                 "omnibattery_dynamic_pricing_startup",
