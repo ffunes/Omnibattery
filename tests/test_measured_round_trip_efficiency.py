@@ -95,5 +95,6 @@ def test_consumers_use_it():
     assert "effective_round_trip_efficiency" in inspect.getsource(high_price_discharge)
     src = inspect.getsource(engine)
     assert "controller.round_trip_efficiency" not in src
-    # The third is the weekly refill hold.
-    assert src.count("effective_round_trip_efficiency(self._controller)") == 3
+    # The third is the weekly refill hold, the fourth the pre-slot gate's
+    # rebuilt plan.
+    assert src.count("effective_round_trip_efficiency(self._controller)") == 4
