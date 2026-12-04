@@ -252,13 +252,17 @@ class SolisNexusDriver(BatteryDriver):
             d["key"] for d in self._sensor_definitions
         } | set(HOLDING_REGISTERS)
         snapshot = {}
+        register_cache = {}
         async with self._lock:
             for key in wanted:
                 if key in INPUT_REGISTERS:
                     address, dtype, _scale = INPUT_REGISTERS[key]
-                    words = await self._read(address, 2 if dtype in ("int32", "uint32") else 1)
-                    if words is not None:
-                        snapshot[key] = _decode(words, dtype)
+                    register_key = (address, dtype)
+                    if register_key not in register_cache:
+                        words = await self._read(address, 2 if dtype in ("int32", "uint32") else 1)
+                        register_cache[register_key] = _decode(words, dtype) if words is not None else None
+                    if register_cache[register_key] is not None:
+                        snapshot[key] = register_cache[register_key]
                 elif key in HOLDING_REGISTERS:
                     words = await self._read(HOLDING_REGISTERS[key], 1, holding=True)
                     if words is not None:
@@ -380,7 +384,7 @@ class SolisNexusDriver(BatteryDriver):
         return frozenset({"battery_soc", "battery_power", "force_mode",
                           "set_charge_power", "set_discharge_power",
                           "battery_voltage_bms", "battery_charge_limit_bms",
-                          "battery_discharge_limit_bms"})
+                          "battery_discharge_limit_bms", "internal_temperature"})
 
     def dynamic_charge_limit_w(self, data: dict) -> Optional[int]:
         try:
