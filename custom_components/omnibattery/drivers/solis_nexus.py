@@ -122,6 +122,10 @@ class SolisNexusDriver(BatteryDriver):
              "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
              "device_class": "temperature", "state_class": "measurement",
              "precision": 1, "scan_interval": "medium"},
+            {"key": "internal_temperature", "name": "Internal Temperature",
+             "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
+             "device_class": "temperature", "state_class": "measurement",
+             "precision": 1, "scan_interval": "medium"},
         ]
         self._number_definitions = [
             {"key": "set_charge_power", "name": "Force Charge Power", "min": 0,
@@ -133,15 +137,9 @@ class SolisNexusDriver(BatteryDriver):
             {"key": "force_mode", "name": "Force Mode",
              "options": {"None": 0, "Charge": 1, "Discharge": 2}},
         ]
-        # Include hidden control feedback definitions in the coordinator key index.
-        # The thermal manager consumes internal_temperature. Keep its scaling
-        # metadata here without creating a duplicate Home Assistant entity.
-        self._all_definitions = self._sensor_definitions + [
-            {
-                "key": "internal_temperature", "register": 34351,
-                "data_type": "int16", "scale": 0.1, "precision": 1,
-            }
-        ] + self._number_definitions + self._select_definitions
+        # The existing battery overview resolves its temperature metric through
+        # the internal_temperature entity, so expose it as a regular sensor.
+        self._all_definitions = self._sensor_definitions + self._number_definitions + self._select_definitions
 
     def _detect_unit_kwarg(self) -> str:
         try:
@@ -204,8 +202,6 @@ class SolisNexusDriver(BatteryDriver):
         groups = []
         for interval in ("high", "medium", "low"):
             keys = tuple(d["key"] for d in self._sensor_definitions if d.get("scan_interval") == interval)
-            if interval == "medium":
-                keys += ("internal_temperature",)
             if keys:
                 groups.append(ReadGroup(scan_interval=interval, keys=keys))
         # Control feedback is deliberately read as its own group.
