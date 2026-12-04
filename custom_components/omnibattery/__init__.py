@@ -1261,10 +1261,9 @@ class ChargeDischargeController:
         self._dp_excluded_demand_reeval_count = 0  # claim-driven re-evaluations today (daily cap)
         self._dp_last_eval_solar_remaining_kwh = None  # remaining solar forecast at last DP (re)eval
         self._dp_last_eval_solar_produced_kwh = None  # solar produced when that forecast was read
+        self._dp_last_eval_solar_periods = None  # dated forecast periods at last DP (re)eval
         self._dp_price_publication_reeval_date = None  # day tomorrow's prices already triggered a replan
         self._dp_solar_forecast_reeval_at = None  # last forecast-driven re-evaluation (cooldown)
-        self._dp_solar_forecast_reeval_count = 0  # forecast-driven re-evaluations today (daily cap)
-        self._dp_solar_forecast_reeval_date = None  # day that cap belongs to (time slot has no daily reset)
         self._dp_config_dirty = False  # a balance knob moved; rebuild on the next DP cycle
         self._predictive_balance_fingerprint = None  # seeded once the coordinators exist
         # Smart pre-discharge is runtime-only.  Plans are rebuilt after restart;

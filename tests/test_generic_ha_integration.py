@@ -659,9 +659,15 @@ async def test_the_weekly_run_does_not_wait_for_the_observed_battery():
     """
     from unittest.mock import patch
 
+    from custom_components.omnibattery.const import WEEKDAY_MAP
     from custom_components.omnibattery.control.weekly_full_charge import (
         WeeklyFullChargeManager,
     )
+    from custom_components.omnibattery.infra.clock import local_now
+
+    # The run's day is the day the test runs: a battery full on one of the 3
+    # days before the target day skips the run, so a fixed day failed Fri-Sun.
+    today = local_now().weekday()
 
     def _coord(name, soc, commandable):
         return _Coord(
@@ -687,10 +693,10 @@ async def test_the_weekly_run_does_not_wait_for_the_observed_battery():
 
     controller = SimpleNamespace(
         weekly_full_charge_enabled=True,
-        weekly_full_charge_day="mon",
+        weekly_full_charge_day=next(k for k, v in WEEKDAY_MAP.items() if v == today),
         weekly_full_charge_complete=False,
         weekly_full_charge_registers_written=True,
-        last_checked_weekday=0,
+        last_checked_weekday=today,
         _force_full_charge=False,
         _weekly_charge_needs_restore=False,
         _weekly_charge_saved_max_soc={},

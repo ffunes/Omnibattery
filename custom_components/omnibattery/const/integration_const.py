@@ -622,9 +622,9 @@ EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY = 4  # Cap on claim-driven re-evaluations per
 
 # Solar forecast re-evaluation: a provider that revises the remaining forecast
 # during the day invalidates the balance the 00:05 plan was built on.
-SOLAR_FORECAST_REEVAL_KWH = 1.5           # Forecast change (either direction) that warrants a re-plan
+SOLAR_FORECAST_REEVAL_KWH = 1.5           # Forecast change (either direction) that warrants a re-plan (no dated periods)
+SOLAR_FORECAST_PERIOD_REEVAL_KWH = 0.1    # The same for a forecast with dated periods, compared hour by hour
 SOLAR_FORECAST_REEVAL_COOLDOWN_MIN = 30   # Minimum minutes between two forecast-driven re-evaluations
-SOLAR_FORECAST_REEVAL_MAX_PER_DAY = 4     # Cap on forecast-driven re-evaluations per day
 SOLAR_FORECAST_DAILY_RETRY_LIMIT = 3      # Deferrals while the forecast sensor still reads zero (last ladder call plans)
 
 # Weekday mapping (mon=0, sun=6, matches datetime.weekday())

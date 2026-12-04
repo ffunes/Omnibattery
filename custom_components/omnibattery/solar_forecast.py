@@ -33,7 +33,9 @@ _LOGGER = logging.getLogger(__name__)
 
 ForecastSource = Literal["remaining", "today"]
 _FORECAST_EPSILON_KWH = 1e-9
-ENERGY_FORECAST_REFRESH_S = 1800.0
+# A local read of the provider's own data, no API call. Short, so a forecast
+# fetched late in a cheap window still re-plans inside it (2026-12-04).
+ENERGY_FORECAST_REFRESH_S = 300.0
 ENERGY_FORECAST_RETRY_S = 60.0
 
 
