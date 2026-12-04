@@ -272,6 +272,23 @@ def test_weekly_bypass_suppresses_delay_and_setpoint_marks(delay):
     )
 
 
+def test_the_setpoint_mark_shows_only_on_the_quarters_that_charge():
+    # 4 Dec 2026: with a 75 % setpoint the plan never reached, every quarter of
+    # the day carried the mark, the night with the battery held included.
+    result = _run(
+        {
+            "actual_context_mask": _series(**{"5": 1, "6": 1, "7": 1}),
+            "planned_context_mask": _series(**{"9": 1, "10": 1}),
+            "actual_action_mask": _series(**{"6": 1, "7": 4}),
+            "planned_action_mask": _series(**{"9": 2}),
+        },
+        indexes=[5, 6, 7, 9, 10],
+    )
+    # Idle, solar charge, discharge; then a planned grid charge and a planned idle.
+    assert [item["setpoint"] for item in result["items"]] == [False, True, False, True, False]
+    assert [cell["setpointHidden"] for cell in result["cells"]] == [True, False, True, False, True]
+
+
 def test_interval_delay_is_preserved_without_a_top_level_delay_payload():
     result = _run({"delay_until": _series(**{"7": "02:00", "9": "04:00"})})
     assert [item["delay"] for item in result["items"]] == [True, False, True, False]

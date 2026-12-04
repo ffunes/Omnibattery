@@ -3645,7 +3645,12 @@ class MarstekVenusPanel extends HTMLElement {
       operationSource,
       observationTrusted: status === "forecast" || this._dailyOperationSourceIsObserved(operationSource),
       delay, delayUntil: delayUntil == null ? null : String(delayUntil),
-      setpoint: !weeklyDelayBypassed && (((context || 0) & 1) !== 0 || topLevelSetpoint),
+      // The payload stamps the setpoint context on every quarter while the
+      // setpoint is not reached; only the ones that charge are on their way.
+      setpoint: !weeklyDelayBypassed && (
+        (((context || 0) & 1) !== 0 && actions.some((action) => action === "solar" || action === "grid"))
+        || topLevelSetpoint
+      ),
       skipped: snapshot.isSkipped[index], repeated: snapshot.isRepeated[index],
       solarActual: this._dailyOperationValueAt(snapshot.actualSolar, index),
       solarForecast: this._dailyOperationValueAt(snapshot.forecastSolar, index),
