@@ -37,6 +37,7 @@ INPUT_REGISTERS = {
     "active_power": (33079, "int32", 1),
     "min_cell_temperature": (34350, "int16", 0.1),
     "max_cell_temperature": (34351, "int16", 0.1),
+    "internal_temperature": (34351, "int16", 0.1),
 }
 HOLDING_REGISTERS = {
     "force_mode": 43135,
@@ -136,7 +137,10 @@ class SolisNexusDriver(BatteryDriver):
         # The thermal manager consumes internal_temperature. Keep its scaling
         # metadata here without creating a duplicate Home Assistant entity.
         self._all_definitions = self._sensor_definitions + [
-            {"key": "internal_temperature", "data_type": "int16", "scale": 0.1, "precision": 1}
+            {
+                "key": "internal_temperature", "register": 34351,
+                "data_type": "int16", "scale": 0.1, "precision": 1,
+            }
         ] + self._number_definitions + self._select_definitions
 
     def _detect_unit_kwarg(self) -> str:
@@ -200,6 +204,8 @@ class SolisNexusDriver(BatteryDriver):
         groups = []
         for interval in ("high", "medium", "low"):
             keys = tuple(d["key"] for d in self._sensor_definitions if d.get("scan_interval") == interval)
+            if interval == "medium":
+                keys += ("internal_temperature",)
             if keys:
                 groups.append(ReadGroup(scan_interval=interval, keys=keys))
         # Control feedback is deliberately read as its own group.
@@ -262,8 +268,6 @@ class SolisNexusDriver(BatteryDriver):
                         snapshot[key] = raw
             # The maximum cell temperature is the thermal manager input. It is
             # an alias with its own coordinator scaling metadata, not a second HA entity.
-            if "max_cell_temperature" in snapshot:
-                snapshot["internal_temperature"] = snapshot["max_cell_temperature"]
             # Solis battery-power is unsigned magnitude; direction register
             # states 0=charging and 1=discharging. Omnibattery uses signed watts.
             if "battery_power" in snapshot:
