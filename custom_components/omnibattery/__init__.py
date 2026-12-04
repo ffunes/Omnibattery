@@ -638,6 +638,38 @@ def _apply_driver_dynamic_limit(
     return max(0, int(dynamic))
 
 
+def _floor_passthrough_w(controller, coordinator) -> Optional[int]:
+    """Panel power a battery at its discharge floor may still deliver (#848), or None.
+
+    Only at the floor, or in the re-entry band above it while latched: below
+    it the panels must recharge it, past the band its normal limits apply. None
+    too when the driver offers nothing, the battery already stopped delivering
+    or the figure is under the PD's minimum discharge power.
+    """
+    passthrough_fn = getattr(getattr(coordinator, "driver", None), "floor_passthrough_w", None)
+    data = getattr(coordinator, "data", None)
+    if passthrough_fn is None or not data:
+        return None
+    passthrough = passthrough_fn(data)
+    if (
+        not passthrough
+        or passthrough < controller.min_discharge_power
+        or getattr(coordinator, "_discharge_refused_soc", None) is not None
+    ):
+        return None
+    # The higher of the block's floor (slot override) and the availability one.
+    floor = max(
+        controller._effective_discharge_min_soc(coordinator)[0],
+        effective_min_soc(coordinator),
+    )
+    soc = data.get("battery_soc", 0)
+    if soc < floor or (
+        soc > floor and not getattr(coordinator, "_discharge_min_soc_latched", False)
+    ):
+        return None
+    return passthrough
+
+
 def _delivered_toward(data: dict, cell_power: float, *, is_charge: bool) -> float:
     """Power (W, unsigned) delivered toward the commanded direction.
 
@@ -3291,6 +3323,10 @@ class ChargeDischargeController:
                 ),
             )
             limit = _apply_driver_dynamic_limit(coordinator, limit)
+            # At its floor a battery may only pass its panels through (#848).
+            passthrough = _floor_passthrough_w(self, coordinator)
+            if passthrough is not None:
+                limit = min(limit, passthrough)
             return self._apply_slot_power_ceiling(coordinator, False, limit)
 
         limit = getattr(
@@ -4566,7 +4602,8 @@ class ChargeDischargeController:
             floor_soc, min_soc_source = self._effective_discharge_min_soc(coordinator)
             # The aggregate, also on a coupled-pack battery: its BMS rotates
             # packs and stops on the total, not on the first pack (issue #545).
-            if current_soc <= floor_soc:
+            # Panels passing through keep it out of the block (#848).
+            if current_soc <= floor_soc and not _floor_passthrough_w(self, coordinator):
                 self.set_discharge_block(
                     "min_soc",
                     "min_soc",
@@ -5163,7 +5200,10 @@ class ChargeDischargeController:
                     coordinator._discharge_min_soc_latched = True
                 elif current_soc >= min_soc_floor + DISCHARGE_MIN_SOC_REENTRY_MARGIN:
                     coordinator._discharge_min_soc_latched = False
-                if current_soc > min_soc_floor:
+                if _floor_passthrough_w(self, coordinator):
+                    # Its panels, capped in _battery_power_limit (#848).
+                    available_batteries.append(coordinator)
+                elif current_soc > min_soc_floor:
                     if getattr(coordinator, "_discharge_min_soc_latched", False):
                         _LOGGER.debug(
                             "%s: Skipping discharge - min-SOC re-entry hysteresis "

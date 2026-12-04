@@ -132,6 +132,11 @@ _AGGREGATE_PV_MODELS: frozenset[str] = frozenset({
     # SolarFlow 2400 Pro has DC PV inputs reported as solarInputPower (#630).
     ZENDURE_MODEL_2400AC_PRO,
 })
+# Models proven on hardware to send panel power straight to the house when
+# commanded to discharge at min SOC (#848).
+_FLOOR_PASSTHROUGH_MODELS: frozenset[str] = frozenset({ZENDURE_MODEL_2400AC_PRO})
+# Estimate of the panel power the unit itself keeps while passing through.
+_FLOOR_PASSTHROUGH_MARGIN_W = 20
 # AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
 # unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
 # 800's DC PV: into the pack first, the rest out of the AC port.
@@ -1165,6 +1170,14 @@ class ZendureLocalDriver(BatteryDriver):
         # keeps its own ceiling"; 0.0 is the placeholder for that case.
         return 0.0 if value is None else float(value)
 
+    def floor_passthrough_w(self, data: dict) -> Optional[int]:
+        if self._model not in _FLOOR_PASSTHROUGH_MODELS:
+            return None
+        solar = data.get("solar_power")
+        if not isinstance(solar, (int, float)) or isinstance(solar, bool):
+            return None
+        return max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+
     @property
     def control_dependency_keys(self) -> frozenset:
         # ac_mode + input/output_limit feed net_power_from_data, which the
@@ -1173,7 +1186,8 @@ class ZendureLocalDriver(BatteryDriver):
         # control dependencies they would never be polled, net_power_from_data
         # would always return None, the skip would never fire, and the device
         # would be rewritten every PD cycle for nothing.
-        return frozenset({"ac_mode", "input_limit", "output_limit"})
+        # solar_power feeds floor_passthrough_w even with its entity disabled.
+        return frozenset({"ac_mode", "input_limit", "output_limit", "solar_power"})
 
     # --- concrete methods (not on BatteryDriver ABC) ------------------------
     # These mirror the Marstek-side concrete API so the coordinator can call
