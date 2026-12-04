@@ -940,3 +940,88 @@ def test_running_slot_is_released_when_a_replan_clears_the_schedule(clock):
     assert ctrl._active_dynamic_price_slot is None
     # Normal PD takes over in the same cycle, as at the end of a slot.
     assert ctrl.idle_writes == []
+
+
+# ---------------------------------------------------------------------------
+# Pre-slot gate on a slot the old plan tied to a deadline
+# ---------------------------------------------------------------------------
+
+def _labelled_gate(fresh_plan_slots):
+    """Gate a deadline-labelled slot while the live balance needs nothing.
+
+    The schedule came from the allocator (the optimizer's fallback), so the
+    gate takes the balance; an optimizer schedule skips it. ``fresh_plan_slots``
+    are the slots a plan rebuilt at the gate charges in; None means no plan
+    can be built (no consumption profile).
+    """
+    battery = _Battery(14.0)
+    (slot,) = _slots(_at(21, 0), [0.6251])
+    schedule = _schedule(
+        {slot: SLOT_PURPOSE_DEFICIT},
+        slot_energy_targets_kwh={slot: 0.528},
+        slot_deadlines={slot: _at(21, 15)},
+        chronological_planning_active=True,
+    )
+    ctrl = _controller(battery, _decision(0.0), schedule)
+    ctrl.max_price_threshold = None
+    ctrl.min_arbitrage_margin = 0.08
+    manager = _manager(ctrl, lambda: _decision(0.0))
+    manager._parse_price_data = lambda **_kw: [slot]
+    built = []
+
+    async def build(**kwargs):
+        built.append(kwargs["now"])
+        if fresh_plan_slots is None:
+            return None
+        return SimpleNamespace(
+            allocations=[
+                SimpleNamespace(slot=item, planned_battery_kwh=0.5)
+                for item in fresh_plan_slots
+            ]
+        )
+
+    manager._async_build_dp_plan = build
+    return manager, ctrl, slot, built
+
+
+def test_a_labelled_slot_the_fresh_plan_drops_does_not_charge(clock):
+    # 3 Dec 2026: the 19:45 plan tied 21:00 (0.63) to an evening deadline.
+    # The gate at 20:00 forced the slot on that label although every later
+    # hour was cheaper to import; it charged 0.45 kWh and spent it the same
+    # hour. The plan rebuilt at the gate decides instead.
+    manager, ctrl, slot, built = _labelled_gate(fresh_plan_slots=[])
+    clock.value = _at(20, 0)
+
+    asyncio.run(manager._reevaluate_slot_purpose(slot, clock.value))
+
+    assert built == [_at(20, 0)]
+    assert ctrl._dp_pre_evaluated_slots[slot.start] is False
+    assert ctrl._dp_pre_evaluated_purposes[slot.start] is None
+
+
+def test_a_labelled_slot_the_fresh_plan_keeps_still_charges(clock):
+    # A positive aggregate balance (sun after the deadline) is not enough to
+    # drop a slot the rebuilt plan still needs.
+    manager, ctrl, slot, _built = _labelled_gate(fresh_plan_slots=None)
+    async def build(**_kw):
+        return SimpleNamespace(
+            allocations=[SimpleNamespace(slot=slot, planned_battery_kwh=0.5)]
+        )
+
+    manager._async_build_dp_plan = build
+    clock.value = _at(20, 0)
+
+    asyncio.run(manager._reevaluate_slot_purpose(slot, clock.value))
+
+    assert ctrl._dp_pre_evaluated_slots[slot.start] is True
+    assert ctrl._dp_pre_evaluated_purposes[slot.start] == SLOT_PURPOSE_DEFICIT
+
+
+def test_without_a_fresh_plan_a_labelled_slot_keeps_its_deadline(clock):
+    manager, ctrl, slot, built = _labelled_gate(fresh_plan_slots=None)
+    clock.value = _at(20, 0)
+
+    asyncio.run(manager._reevaluate_slot_purpose(slot, clock.value))
+
+    assert built == [_at(20, 0)]
+    assert ctrl._dp_pre_evaluated_slots[slot.start] is True

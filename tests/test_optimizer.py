@@ -1651,3 +1651,75 @@ def test_the_plan_names_the_holds_whose_paid_start_no_charge_used():
     before = {s for s in plan.holds if s.end <= charge.start}
     assert before and before <= plan.paid_holds
     assert not any(s.start >= charge.start for s in plan.paid_holds)
+
+
+def test_no_charge_in_the_last_hour_before_a_price_discharge_block():
+    """3 Dec 2026, Venus v3 5.12 kWh at 16 % (min 12, max 95), 2.5 kW charge,
+    800 W discharge, RTE 0.82, margin 0.08, Price Discharge Control idling
+    the battery at or under its threshold. 1.6.1's allocator charged the
+    last hour before the block for the next day's peak (21:00 at 0.6251 on
+    the day: 0.42 kWh stored in ten minutes, spent by 22:00 in the hour the
+    battery still covered). With the threshold at 0.48 the same allocator
+    still books 22:00. The optimizer simulates the battery as the controller
+    runs it and charges only in the night."""
+    day = datetime(2026, 12, 3)
+    evening = {19: 0.85, 20: 0.8132, 21: 0.6251, 22: 0.5269, 23: 0.4786}
+    tomorrow = [
+        0.4753, 0.4684, 0.4623, 0.4536, 0.4374, 0.4419, 0.4914, 0.7857,
+        0.9362, 0.9375, 0.9215, 0.8369, 0.7842, 0.8251, 0.868, 0.9551,
+        0.9831, 0.9321, 0.9121, 0.8366, 0.6506, 0.5395, 0.4975, 0.4544,
+    ]
+    prices = {day + timedelta(hours=h): p for h, p in evening.items()}
+    prices.update(
+        {day + timedelta(days=1, hours=h): p for h, p in enumerate(tomorrow)}
+    )
+    slots = tuple(
+        PriceSlot(start, start + timedelta(hours=1), price)
+        for start, price in sorted(prices.items())
+    )
+    # Measured hourly load that night (02:00 spikes), then a winter day.
+    load = {19: 0.39, 20: 0.45, 21: 0.42, 22: 0.40, 23: 0.33, 24: 0.63,
+            25: 0.33, 26: 1.71, 27: 0.39, 28: 0.44, 29: 0.37, 30: 0.29,
+            31: 0.65, 32: 0.91}
+    sun = {34: 0.3, 35: 0.5, 36: 0.6, 37: 0.5, 38: 0.36}
+    now = day + timedelta(hours=19, minutes=45)
+    intervals = []
+    start = now
+    while start < day + timedelta(days=2):
+        end = start - timedelta(minutes=start.minute % 15) + Q
+        hour = int((start - day).total_seconds() // 3600)
+        share = (end - start).total_seconds() / 3600
+        idle = prices[start.replace(minute=0)] <= 0.48
+        house = load.get(hour, 0.75 if 40 <= hour <= 45 else 0.45) * share
+        solar = sun.get(hour, 0.0) * share
+        # The block idles the battery; the grid then carries the house.
+        battery_load = 0.0 if idle else min(house, 0.8 * share)
+        intervals.append(EnergyInterval(start, end, battery_load, solar))
+        start = end
+    usable = 5.12 * (16 - 12) / 100
+    request = ChronologicalEvaluationRequest(
+            now=now,
+            horizon_end=day + timedelta(days=2),
+            intervals=tuple(intervals),
+            price_slots=slots,
+            total_required_kwh=0.0,
+            effective_power_kw=2.5,
+            headroom_kwh=5.12 * (95 - 16) / 100,
+            usable_initial_kwh=usable,
+            required_from_deadlines=True,
+            import_value_efficiency=0.82,
+            import_value_margin=0.08,
+            grid_carries_load_while_charging=True,
+            fleet_capacity_kwh=5.12,
+            fleet_soc_pct=16.0,
+            discharge_kw=0.8,
+            hold_allowed=True,
+    )
+    plan = optimize_charge(request).plan
+
+    booked = sorted(a.slot.start for a in plan.allocations if a.planned_battery_kwh > 0)
+    assert booked, "the dear next day still needs a night charge"
+    assert all(
+        day + timedelta(days=1) <= start < day + timedelta(days=1, hours=7)
+        for start in booked
+    ), booked

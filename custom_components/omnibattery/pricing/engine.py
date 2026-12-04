@@ -6559,6 +6559,48 @@ class PricingManager:
         )
         await self._reevaluate_slot_purpose(next_slot, now)
 
+    async def _slot_in_fresh_plan(
+        self,
+        slot: PriceSlot,
+        now: datetime,
+        decision: dict,
+        planning_end: datetime | None,
+    ) -> bool | None:
+        """Whether a plan rebuilt at ``now`` still charges in ``slot``.
+
+        Built like the main evaluation (same price horizon, static and
+        per-slot arbitrage ceilings, the Dynamic Pricing planner that built
+        the schedule). None when no plan can be built (no consumption profile
+        or no price data): the caller then keeps the slot.
+        """
+        horizon_end = planning_end or self.energy_horizon_end(now)
+        slots = self._parse_price_data(horizon_end=horizon_end, quiet=True)
+        if not slots:
+            return None
+        ceiling = self._controller.max_price_threshold
+        slot_ceilings, _ = calculations.effective_charge_ceilings(
+            slots,
+            ceiling,
+            self._controller.min_arbitrage_margin,
+            effective_round_trip_efficiency(self._controller)[0],
+            now=now,
+        )
+        plan = await self._async_build_dp_plan(
+            now=now,
+            slots=slots,
+            decision_data=decision,
+            price_ceiling=ceiling,
+            slot_ceilings=slot_ceilings,
+            planning_end=planning_end,
+        )
+        if plan is None:
+            return None
+        return any(
+            allocation.slot.start == slot.start
+            and allocation.planned_battery_kwh > 1e-6
+            for allocation in plan.allocations
+        )
+
     async def _reevaluate_slot_purpose(
         self,
         next_slot: PriceSlot,
@@ -6621,8 +6663,14 @@ class PricingManager:
             ):
                 # A positive aggregate balance can be caused by solar arriving
                 # after this deadline. It is not evidence that the urgent slot
-                # became unnecessary.
-                deficit_needed = True
+                # became unnecessary, so ask the plan rebuilt from the live
+                # SOC instead. Forcing the slot on the old label charged
+                # 21:00 at 0.63 for an evening the new plan left to a cheaper
+                # grid (3 Dec 2026, 1.6.1; an optimizer plan skips this gate).
+                still_planned = await self._slot_in_fresh_plan(
+                    next_slot, now, decision, planning_end
+                )
+                deficit_needed = True if still_planned is None else still_planned
 
         # Do not turn a temporarily full solar reserve into a permanent
         # ``purpose=None`` decision.  A later under-production update may free
