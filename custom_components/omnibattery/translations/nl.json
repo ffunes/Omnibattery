@@ -2569,6 +2569,12 @@
       },
       "active_power": {
         "name": "Actief vermogen omvormer"
+      },
+      "min_cell_temperature": {
+        "name": "Minimale celtemperatuur"
+      },
+      "max_cell_temperature": {
+        "name": "Maximale celtemperatuur"
       }
     },
     "binary_sensor": {
