@@ -1773,12 +1773,6 @@
           "active": "Active"
         }
       },
-      "min_cell_temperature": {
-        "name": "Minimum Cell Temperature"
-      },
-      "max_cell_temperature": {
-        "name": "Maximum Cell Temperature"
-      },
       "battery_soc": {
         "name": "Battery SOC"
       },
