@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Daily Operation draws the sun with the safety margin**: a dotted *Solar with margin* line follows the solar forecast less the Solar Forecast Safety Margin while predictive charging is on, and the tooltip shows its value and the *SOC with solar margin* one.
 - **Smaller Home Assistant database** (#990): the status, three-phase protection, consumption profile, home consumption, savings, net balance, PD quality and other diagnostic sensors no longer store their fast-changing attributes in the history; states and live attributes are unchanged. Thanks to @Nieass.
 
 ### Fixed
