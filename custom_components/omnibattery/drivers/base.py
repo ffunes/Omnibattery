@@ -1033,6 +1033,19 @@ class BatteryDriver(ABC):
         """
         return None
 
+    def floor_passthrough_w(self, data: dict) -> Optional[int]:
+        """Panel power the battery can pass to the house at its min SOC, or None.
+
+        A battery with its own panels is held at 0 W at its floor, so the panels
+        charge it while the house imports. A driver whose device, told to
+        discharge there, sends panel power straight to its AC port (SOC held)
+        returns how much; the controller then keeps the battery in the
+        discharge pool at the floor, capped at this figure (#848).
+
+        Defaults to None: the battery stays at 0 W at its floor.
+        """
+        return None
+
     async def async_fix_issue(self, issue_id: str) -> bool:
         """Fix a Repairs issue this driver raised; True when it did.
 

@@ -524,8 +524,24 @@ def test_control_dependency_keys_cover_net_power_inputs():
     # net_power_from_data reads these; they must stay polled though their
     # entities are disabled, so the skip-if-unchanged guard can fire.
     assert _driver().control_dependency_keys == frozenset(
-        {"ac_mode", "input_limit", "output_limit"}
+        {"ac_mode", "input_limit", "output_limit", "solar_power"}
     )
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [({"solar_power": 122}, 102), ({"solar_power": 0}, 0),
+     ({"solar_power": None}, None), ({}, None)],
+)
+def test_floor_passthrough_is_panel_power_less_a_margin(data, expected):
+    # #848: what a 2400 Pro at min SOC can send from its panels to the house.
+    drv = ZendureLocalDriver("192.0.2.1", model=ZENDURE_MODEL_2400AC_PRO)
+    assert drv.floor_passthrough_w(data) == expected
+
+
+def test_floor_passthrough_only_on_the_2400_pro():
+    drv = ZendureLocalDriver("192.0.2.1", model=ZENDURE_MODEL_SOLARFLOW_800_PRO)
+    assert drv.floor_passthrough_w({"solar_power": 500}) is None
 
 
 # ---------------------------------------------------------------------------
