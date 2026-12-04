@@ -425,9 +425,14 @@ def test_a_lost_battery_is_not_still_charging_at_its_last_power():
     assert house.command == pytest.approx(-1000, abs=60)
 
 
-def test_a_load_step_under_a_solar_charge_is_not_paid_by_nom():
-    """The kettle: NOM holds the meter at zero, so only its power shows the load."""
-    house = House(solar=2000, nom=regulate(1200)).run(60)
+@pytest.mark.parametrize("has_mode", [True, False])
+def test_a_load_step_under_a_solar_charge_is_not_paid_by_nom(has_mode):
+    """The kettle: NOM holds the meter at zero, so only its power shows the load.
+
+    Without a mode entity too: a read-only battery running its own
+    self-consumption does the same.
+    """
+    house = House(solar=2000, nom=regulate(1200), has_mode=has_mode).run(60)
     assert house.command > 700
     house.house = 1500
     house.run(60)
@@ -440,6 +445,26 @@ def test_a_load_step_under_a_solar_charge_is_not_paid_by_nom():
 def test_no_charge_starts_on_an_export_nom_is_making():
     house = House(nom=-400.0).run(6)
     assert all(c == 0 for c in house.commands), house.commands
+
+
+def test_no_charge_starts_on_an_export_an_observed_battery_is_making():
+    """No mode entity: it sells 5 kW for its operator, which is not the sun's."""
+    house = House(house=500, nom=-5000.0, has_mode=False).run(20)
+    assert all(c == 0 for c in house.commands), house.commands
+
+
+def test_an_observed_battery_selling_leaves_the_sun_to_the_others():
+    house = House(house=500, solar=2000, nom=-5000.0, has_mode=False).run(60)
+    assert house.command == pytest.approx(1500, abs=60), "only the sun's"
+
+
+def test_a_lost_observed_battery_does_not_hide_the_sun_with_its_last_discharge():
+    """Its last -1000 W stay in the data after it stopped."""
+    house = House(solar=2000, nom=-1000.0, has_mode=False).run(60)
+    house.battery.is_available = False
+    house.nom = 0.0
+    house.run(60)
+    assert house.command == pytest.approx(2000, abs=60)
 
 
 @pytest.mark.parametrize("target", [-1500.0, 800.0])
