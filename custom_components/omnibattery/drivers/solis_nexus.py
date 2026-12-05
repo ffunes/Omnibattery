@@ -35,7 +35,6 @@ INPUT_REGISTERS = {
     "battery_power": (33149, "uint32", 1),
     "grid_power": (33151, "int32", 1),
     "active_power": (33079, "int32", 1),
-    "min_cell_temperature": (34350, "int16", 0.1),
     "internal_temperature": (34351, "int16", 0.1),
 }
 HOLDING_REGISTERS = {
@@ -126,10 +125,6 @@ class SolisNexusDriver(BatteryDriver):
              "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
             {"key": "active_power", "name": "Active Power", "register": 33079,
              "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
-            {"key": "min_cell_temperature", "name": "Minimum Cell Temperature",
-             "register": 34350, "data_type": "int16", "scale": 0.1, "unit": "°C",
-             "device_class": "temperature", "state_class": "measurement",
-             "precision": 1, "scan_interval": "medium"},
             {"key": "internal_temperature", "name": "Internal Temperature",
              "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
              "device_class": "temperature", "state_class": "measurement",
@@ -200,6 +195,9 @@ class SolisNexusDriver(BatteryDriver):
     @property
     def button_definitions(self) -> list[dict]:
         return []
+
+    def obsolete_entity_suffixes(self):
+        return ("min_cell_temperature",)
 
     @property
     def all_definitions(self) -> list[dict]:
@@ -334,17 +332,12 @@ class SolisNexusDriver(BatteryDriver):
                 if words is not None:
                     snapshot["active_power"] = _decode(words, "int32")
 
-            # The two temperature registers are adjacent. As with other blocks,
-            # read only the requested span.
-            temperature_keys = requested & {"min_cell_temperature", "internal_temperature"}
-            if temperature_keys:
-                start = min(INPUT_REGISTERS[key][0] for key in temperature_keys)
-                end = max(INPUT_REGISTERS[key][0] for key in temperature_keys)
-                words = await self._read(start, end - start + 1)
+            # Internal temperature is the only temperature register exposed
+            # by this driver; the minimum cell temperature is not used.
+            if "internal_temperature" in requested:
+                words = await self._read(34351, 1)
                 if words is not None:
-                    for key in temperature_keys:
-                        address, dtype, _scale = INPUT_REGISTERS[key]
-                        snapshot[key] = _decode([words[address - start]], dtype)
+                    snapshot["internal_temperature"] = _decode(words, "int16")
 
             for key in requested & set(HOLDING_REGISTERS):
                 words = await self._read(HOLDING_REGISTERS[key], 1, holding=True)
