@@ -226,8 +226,9 @@ class ChronologicalEvaluationRequest:
     negative_price_charging: bool = True
     # Guaranteed Minimum SOC while it is active: stored kWh above the
     # discharge floor at the floor SOC. Every booked slot charges at least to
-    # it (the controller raises the slot targets), and the plan keeps the
-    # battery at it until ``floor_until`` (the first sun), as close as it can.
+    # it (the controller raises the slot targets), and the plan has the
+    # battery at it by ``floor_until`` (the first sun), as close as it can;
+    # without a charge ceiling it may go under it before then.
     floor_kwh: float = 0.0
     floor_until: datetime | None = None
     # The whole price feed through the horizon when ``price_slots`` is only the

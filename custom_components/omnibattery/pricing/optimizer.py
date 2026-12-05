@@ -92,8 +92,8 @@ DELAY_TIE_EUR = 0.001
 # The later sun must refill the battery this many times over before the delay
 # exports (the module's DELAY_SAFETY_FACTOR): a short forecast left it unfilled.
 DELAY_REFILL_FACTOR = 1.3
-# Per kWh under the guaranteed floor, per quarter before the sun: above any
-# price, so the floor wins whenever it can be met; never reported.
+# Per kWh under the guaranteed floor at the sun: above any price, so the floor
+# wins whenever it can be met; never reported.
 FLOOR_PENALTY_EUR = 100.0
 # Weekly Full Charge (step 4, D-8): per kWh short of the top at the deadline,
 # above any price; decides, never reported.
@@ -308,7 +308,7 @@ def optimize_charge(
     # a kWh short at the sun costs at least the ceiling's stored kWh (plus the
     # margin a charge pays), so the plan discharges under the floor only in
     # hours dearer than that and still buys it back at or under the ceiling.
-    # Without a ceiling the rebuy has no bound: FLOOR_PENALTY_EUR per quarter.
+    # Without a ceiling the rebuy has no bound: FLOOR_PENALTY_EUR at the sun.
     rebuy = floor_k = None
     if floor > 0 and request.floor_until is not None and request.max_price_threshold is not None:
         # ponytail: + a start per kWh so a slot at the ceiling itself still
@@ -319,6 +319,12 @@ def optimize_charge(
         # a case needs it.
         floor_k = max((k for k, (s, _q, _e) in enumerate(groups)
                        if s.start < request.floor_until), default=None)
+    # Without a ceiling the floor is due at the sun: the last quarter ending
+    # by it (the last published one when the prices end before it).
+    floor_end = None
+    if floor > 0 and request.floor_until is not None:
+        floor_end = max((end for _s, _q, ends in groups for end in ends
+                         if end <= request.floor_until), default=None)
     export_saving = max(0.0, float(request.export_choice_min_saving or 0.0))
     sell_prices = dict(request.battery_export_prices or request.export_prices or {})
 
@@ -416,7 +422,7 @@ def optimize_charge(
                      - np.maximum(-grid, 0.0) * (room_prices if room else sell_prices)[slot_start])
                 cost += c
                 decide += c if room else c + margin * out
-                if rebuy is None and floor > 0 and request.floor_until is not None and end <= request.floor_until:
+                if rebuy is None and end == floor_end:
                     decide += FLOOR_PENALTY_EUR * np.maximum(floor - e, 0.0)
                 ends.append(e)
                 peaks.append(e)
@@ -444,7 +450,7 @@ def optimize_charge(
                 decide += delay.weight(end) * kept * delayed  # stored early costs a hair more (D9)
             cost += c
             decide += c
-            if rebuy is None and floor > 0 and request.floor_until is not None and end <= request.floor_until:
+            if rebuy is None and end == floor_end:
                 decide += FLOOR_PENALTY_EUR * np.maximum(floor - e, 0.0)
             ends.append(e)
             peaks.append(np.maximum(top, e))
