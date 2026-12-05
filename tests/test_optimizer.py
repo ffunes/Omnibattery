@@ -243,15 +243,6 @@ def test_a_charge_running_at_now_goes_on():
     assert replan(False) != rest
 
 
-def test_the_guaranteed_floor_holds_even_when_it_costs_a_start():
-    prices = [0.40] * 8 + [0.05] * 4 + [0.50] * 4
-    request = _with_floor(_request(prices, house=0.3, usable=1.0), 2.0, 8)
-    plan = optimize_charge(request).plan
-    energy = dict(plan.trajectory)
-    assert min(energy[T0 + k * Q] for k in range(2, 9)) >= 2.0 - 0.01
-    assert _starts(request, plan) == plan.charge_starts >= 2
-
-
 def test_a_threshold_forbids_the_slot():
     request = _request([0.10, 0.40], house=0.3, threshold=0.05)
     assert optimize_charge(request).plan.allocations == []
@@ -357,18 +348,18 @@ def _with_floor(request, floor_kwh, until_quarter):
     )
 
 
-def test_the_guaranteed_floor_holds_until_the_sun_even_when_it_costs():
+def test_the_guaranteed_floor_is_met_at_the_sun_even_when_it_costs():
     # Dear night, cheap morning after the floor's deadline: without the floor
-    # the plan waits; with it the battery stays at 2 kWh above the discharge
-    # floor through quarter 8, bought at 0.40.
+    # the plan waits; with it the battery has 2 kWh above the discharge floor
+    # at the sun (quarter 8), bought at 0.40.
     prices = [0.40] * 8 + [0.05] * 4 + [0.50] * 4
     plain = optimize_charge(_request(prices, house=0.3, usable=1.0)).plan
     assert not [a for a in plain.allocations if a.slot.price > 0.3]
     request = _with_floor(_request(prices, house=0.3, usable=1.0), 2.0, 8)
     plan = optimize_charge(request).plan
     energy = dict(plan.trajectory)
-    # From 1.0 kWh it takes two quarters at 2.5 kW to get there.
-    assert min(energy[T0 + k * Q] for k in range(2, 9)) >= 2.0 - 0.01
+    assert energy[T0 + 8 * Q] >= 2.0 - 0.01
+    assert _starts(request, plan) == plan.charge_starts >= 1
     assert _replay(request, plan) == pytest.approx(plan.optimizer_cost, abs=1e-4)
 
 

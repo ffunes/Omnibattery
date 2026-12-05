@@ -5,6 +5,16 @@
 ### Added
 
 - **Zonneplan Nexus (Solis) support**: native Modbus TCP driver and setup flow for the Solis S6-EH3P10K-H-ZP, with direct Omnibattery control. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.
+### Changed
+
+- **Changing a battery's max charge power re-plans** (#978): grid-charge slots are sized with the new limit at once, not at the next scheduled evaluation.
+- **Target Grid Power help warns about grid charging** (#875): a positive value charges from the grid at any price, and the Charge price ceiling doesn't limit it.
+- **Guaranteed Minimum SOC is a level to have at sunrise** (#1001): without a Charge Price Ceiling the plan buys what is missing in the cheapest hours before the sun instead of at once at any price, and no longer holds the battery at it all night. Thanks to @MichielVM88.
+- **Savings leave out read-only batteries** (#823): like the plan, they count only batteries Omnibattery commands; a read-only battery's trades count as house consumption. Thanks to @michailVS22.
+
+### Fixed
+
+- **High-Price Sale no longer sells on its own right after a reload** (#1000): until the startup plan was ready it could sell for a few seconds inside a quarter the plan held, and its status kept showing that old plan's sales while the optimizer decided them. Thanks to @FutureCow.
 
 ## [2.0.0b6] - 2026-12-04
 

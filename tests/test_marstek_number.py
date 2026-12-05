@@ -312,3 +312,38 @@ def test_the_huawei_driver_declares_the_windows_its_registers_accept():
     )
     assert driver.capabilities.charge_cutoff_range == _CHARGE_CUTOFF_RANGE
     assert driver.capabilities.discharge_cutoff_range == _DISCHARGE_CUTOFF_RANGE
+
+
+def _max_charge_entity(configured: int):
+    """A max charge power number wired to a controller through the config entry."""
+    controller = SimpleNamespace(
+        manual_mode_enabled=False, invalidate_predictive_plan=Mock()
+    )
+    entity = _number_entity("max_charge_power", venus_e=False)
+    entity._scale = 1.0
+    entity.coordinator.name = "Venus 1"
+    entity.coordinator.configured_max_charge_power = configured
+    entity.coordinator._config_entry = SimpleNamespace(entry_id="e1")
+    entity.coordinator.write_control = AsyncMock(return_value=True)
+    entity.coordinator.persist_battery_config = Mock()
+    entity.hass = SimpleNamespace(
+        data={"omnibattery": {"e1": {"controller": controller}}}
+    )
+    return entity, controller
+
+
+async def test_a_new_max_charge_power_rebuilds_the_plan():
+    """#978: the plan sizes grid-charge slots with it; a cold-weather cap must reach them."""
+    entity, controller = _max_charge_entity(2500)
+
+    await entity.async_set_native_value(500)
+
+    controller.invalidate_predictive_plan.assert_called_once()
+
+
+async def test_the_same_max_charge_power_keeps_the_plan():
+    entity, controller = _max_charge_entity(500)
+
+    await entity.async_set_native_value(500)
+
+    controller.invalidate_predictive_plan.assert_not_called()
