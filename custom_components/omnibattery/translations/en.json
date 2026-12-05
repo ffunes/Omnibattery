@@ -2830,6 +2830,24 @@
       },
       "input_limit": {
         "name": "Input Limit"
+      },
+      "battery_current": {
+        "name": "Battery Current"
+      },
+      "battery_voltage_bms": {
+        "name": "Battery Voltage (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Battery Current (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximum Charge Current (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximum Discharge Current (BMS)"
+      },
+      "active_power": {
+        "name": "Active AC Power"
       }
     },
     "binary_sensor": {
