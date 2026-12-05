@@ -464,7 +464,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to the tax-inclusive export price of solar power: the bonus is €0.02/kWh on top of the tax-excluded price, then +10%. Only applies between sunrise and sunset and only when that price plus €0.02 is positive. Battery export is never valued with the bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -492,7 +492,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to the tax-inclusive export price of solar power: the bonus is €0.02/kWh on top of the tax-excluded price, then +10%. Only applies between sunrise and sunset and only when that price plus €0.02 is positive. Battery export is never valued with the bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
       "realtime_price_config": {
@@ -1353,7 +1353,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to the tax-inclusive export price of solar power: the bonus is €0.02/kWh on top of the tax-excluded price, then +10%. Only applies between sunrise and sunset and only when that price plus €0.02 is positive. Battery export is never valued with the bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -1381,7 +1381,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to the tax-inclusive export price of solar power: the bonus is €0.02/kWh on top of the tax-excluded price, then +10%. Only applies between sunrise and sunset and only when that price plus €0.02 is positive. Battery export is never valued with the bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
       "realtime_price_config": {

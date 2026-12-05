@@ -468,7 +468,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan al precio de exportación con impuestos de la energía solar: la bonificación son 0,02 €/kWh sobre el precio sin impuestos, más un 10%. Solo se aplica entre la salida y la puesta del sol y solo si ese precio más 0,02 € es positivo. La exportación desde la batería nunca se valora con la bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
       "dynamic_pricing_config": {
@@ -496,7 +496,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan al precio de exportación con impuestos de la energía solar: la bonificación son 0,02 €/kWh sobre el precio sin impuestos, más un 10%. Solo se aplica entre la salida y la puesta del sol y solo si ese precio más 0,02 € es positivo. La exportación desde la batería nunca se valora con la bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
       "realtime_price_config": {
@@ -1361,7 +1361,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan al precio de exportación con impuestos de la energía solar: la bonificación son 0,02 €/kWh sobre el precio sin impuestos, más un 10%. Solo se aplica entre la salida y la puesta del sol y solo si ese precio más 0,02 € es positivo. La exportación desde la batería nunca se valora con la bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
       "dynamic_pricing_config": {
@@ -1389,7 +1389,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan al precio de exportación con impuestos de la energía solar: la bonificación son 0,02 €/kWh sobre el precio sin impuestos, más un 10%. Solo se aplica entre la salida y la puesta del sol y solo si ese precio más 0,02 € es positivo. La exportación desde la batería nunca se valora con la bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
       "realtime_price_config": {
