@@ -50,6 +50,10 @@ The unit reports SOC, SoH, battery and AC power, pack voltage and current, minim
 
     Measured on the tested unit: the AC power settles within ±2 W of the setpoint in both directions down to `50 W`. Dead time is about 1.5–3 s, followed by a ramp of about 90–100 W/s. Conversion losses are roughly 90–100 W plus a few percent, and the unit draws about 15 W while idle.
 
+    **Inverter Efficiency** is the AC/DC conversion efficiency in the current direction, as a ratio of energies over the last minute of steady flow; it is unknown below `200 W` and for the first `45 s` after a change of direction. Measured on the tested units: about 83–88 % discharging and 86–94 % charging, so roughly 75–82 % for a full round trip.
+
+    The lifetime charged and discharged energy counters are BMS counters on the cell side. Their ratio, shown as **Round-Trip Efficiency Total**, is the cell efficiency (about 95 %) and not the AC round trip, so Omnibattery does not use it as the measured round-trip efficiency.
+
     AlphaESS power registers use positive for discharge. Omnibattery converts them to its own convention: **Battery Power** is positive while charging, and **AC Power** is positive while discharging, like the other drivers.
 
     For shared runtime controls and system limits, see [Choose your battery connection](index.md).

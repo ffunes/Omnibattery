@@ -47,4 +47,6 @@ La unidad informa del SOC, el SoH, la potencia de batería y de CA, la tensión 
 
     Medido en la unidad probada: la potencia de CA se estabiliza a ±2 W de la consigna en ambos sentidos, hasta `50 W`. El tiempo muerto es de unos 1,5–3 s, seguido de una rampa de unos 90–100 W/s.
 
+    **Inverter Efficiency** es el rendimiento de conversión CA/CC en el sentido actual, como cociente de energías durante el último minuto de flujo estable; es desconocido por debajo de `200 W` y durante los primeros `45 s` tras un cambio de sentido. Los contadores de energía total son del BMS, del lado de las celdas: su cociente (**Round-Trip Efficiency Total**, ~95 %) es el rendimiento de las celdas, no el de ida y vuelta en CA.
+
     Para los controles comunes y los límites del sistema, consulta [Elige la conexión de tu batería](index.md).

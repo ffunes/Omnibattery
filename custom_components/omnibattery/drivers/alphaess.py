@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections import deque
 from datetime import datetime
 from typing import Optional
 
@@ -110,6 +111,12 @@ _HW_MAX_POWER_W = 5000
 _STANDBY_BAND_W = 25
 # Below this |power| on either side the efficiency ratio is meaningless (unknown).
 _EFFICIENCY_MIN_W = 200
+# The efficiency is a ratio of energies over a sliding window, not of two single
+# readings: AC and DC come from separate register blocks, so during a ramp
+# (~100 W/s) one instant pairs a moved AC value with a stale DC value and the
+# ratio jumps to 100 %. Averaging over the window removes those spikes.
+_EFFICIENCY_WINDOW_S = 60.0
+_EFFICIENCY_MIN_SPAN_S = 45.0
 _DEFAULT_MAX_SOC = 100.0
 _DEFAULT_MIN_SOC = 10.0
 
@@ -405,6 +412,8 @@ class AlphaEssModbusDriver(BatteryDriver):
         self._last_write_at: Optional[float] = None
         self._serial: Optional[str] = None
         self._software_version: Optional[str] = None
+        # (time, ac_w, dc_w), one direction only, both +discharge.
+        self._eff_window: deque[tuple[float, int, int]] = deque()
         self._read_groups = [
             ReadGroup(scan_interval="high", keys=_BATTERY_KEYS),
             ReadGroup(scan_interval="high", keys=_INVERTER_KEYS),
@@ -424,6 +433,9 @@ class AlphaEssModbusDriver(BatteryDriver):
             has_alarm_registers=False,
             has_rs485_control=False,
             has_energy_counters=True,
+            # 0x0120/0x0122 are BMS counters on the cell side: their ratio is the
+            # cell efficiency (~95 %), not the AC round trip the arbitrage needs.
+            lifetime_counters_ac=False,
             has_daily_energy_counters=False,
             has_solar_telemetry=False,
             setpoint_confirm_reliable=True,
@@ -537,6 +549,9 @@ class AlphaEssModbusDriver(BatteryDriver):
             regs = await self._client.async_read_holding_block(_INVERTER_ADDR, _INVERTER_LEN)
             if regs and len(regs) >= _INVERTER_LEN:
                 inverter = self._decode_inverter(regs, self._last_dc_power_w)
+                inverter["inverter_efficiency"] = self._windowed_efficiency(
+                    inverter["ac_power"], self._last_dc_power_w
+                )
                 snapshot.update({k: v for k, v in inverter.items() if k in wanted})
 
         if wanted & set(_DISPATCH_KEYS):
@@ -641,6 +656,37 @@ class AlphaEssModbusDriver(BatteryDriver):
             "inverter_state": state,
             "inverter_efficiency": efficiency,
         }
+
+    def _windowed_efficiency(self, ac_w: int, dc_w: Optional[int]) -> Optional[float]:
+        """Conversion efficiency over the last minute of steady one-way flow.
+
+        Discharging: AC out / DC in. Charging: DC in / AC drawn. Unknown below
+        ``_EFFICIENCY_MIN_W`` on either side, when the two sides disagree on the
+        direction, and until the window spans ``_EFFICIENCY_MIN_SPAN_S``. A change
+        of direction or a pause starts a new window.
+        """
+        now = self._clock()
+        if dc_w is None:
+            self._eff_window.clear()
+            return None
+        if ac_w > _EFFICIENCY_MIN_W and dc_w > _EFFICIENCY_MIN_W:
+            direction = 1
+        elif ac_w < -_EFFICIENCY_MIN_W and dc_w < -_EFFICIENCY_MIN_W:
+            direction = -1
+        else:
+            self._eff_window.clear()
+            return None
+        if self._eff_window and (self._eff_window[-1][1] > 0) != (direction > 0):
+            self._eff_window.clear()
+        self._eff_window.append((now, ac_w, dc_w))
+        while self._eff_window and now - self._eff_window[0][0] > _EFFICIENCY_WINDOW_S:
+            self._eff_window.popleft()
+        if now - self._eff_window[0][0] < _EFFICIENCY_MIN_SPAN_S:
+            return None
+        ac_sum = sum(abs(s[1]) for s in self._eff_window)
+        dc_sum = sum(abs(s[2]) for s in self._eff_window)
+        ratio = ac_sum / dc_sum if direction > 0 else dc_sum / ac_sum
+        return min(100.0, ratio * 100)
 
     # --- control ------------------------------------------------------------
 

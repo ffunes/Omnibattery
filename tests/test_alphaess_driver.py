@@ -471,29 +471,76 @@ async def test_cell_spread_pack_ids_and_bms_limits():
     }
 
 
-async def test_inverter_efficiency_and_grid_current():
-    # Discharging: DC 1130 W -> AC 998 W.
-    battery = list(BATTERY_HALF)
-    battery[0x26] = 1130
-    driver = _driver(_fake_client({0x0100: battery, 0x0400: INVERTER_DISCHARGE}))
-    await driver.read_telemetry(["battery_power"])
-    snap = await driver.read_telemetry(["inverter_efficiency", "grid_current"])
+def _inverter_ac(ac_w: int) -> list[int]:
+    regs = list(INVERTER_DISCHARGE)
+    value = ac_w & 0xFFFFFFFF
+    regs[0x0C], regs[0x0D] = value >> 16, value & 0xFFFF
+    return regs
+
+
+async def _feed(driver, client_blocks, clock, samples, step=2.5):
+    """Read battery + inverter once per sample (dc_w, ac_w, both +discharge)."""
+    snap = {}
+    for dc_w, ac_w in samples:
+        battery = list(BATTERY_HALF)
+        battery[0x26] = dc_w & 0xFFFF
+        client_blocks[0x0100] = battery
+        client_blocks[0x0400] = _inverter_ac(ac_w)
+        snap = await driver.read_telemetry(["battery_power", "inverter_efficiency", "grid_current"])
+        clock.now += step
+    return snap
+
+
+def _eff_driver():
+    blocks: dict[int, list[int]] = {}
+    clock = _Clock()
+    client = _fake_client(blocks)
+
+    async def read(addr, count):
+        return list(blocks[addr][:count]) if addr in blocks else None
+
+    client.async_read_holding_block.side_effect = read
+    return _driver(client, clock), blocks, clock
+
+
+async def test_inverter_efficiency_over_a_steady_minute():
+    # Discharging: DC 1130 W -> AC 998 W, unknown until the window spans 45 s.
+    driver, blocks, clock = _eff_driver()
+    snap = await _feed(driver, blocks, clock, [(1130, 998)] * 10)
+    assert snap["inverter_efficiency"] is None
+    snap = await _feed(driver, blocks, clock, [(1130, 998)] * 12)
     assert snap["inverter_efficiency"] == pytest.approx(998 / 1130 * 100)
     assert snap["grid_current"] == 43
 
-    # Charging: AC -1002 W -> DC -940 W.
-    battery[0x26] = 65536 - 940
-    driver = _driver(_fake_client({0x0100: battery, 0x0400: INVERTER_CHARGE}))
-    await driver.read_telemetry(["battery_power"])
-    snap = await driver.read_telemetry(["inverter_efficiency"])
+    # Charging: AC -1002 W -> DC -940 W. The direction change starts a new window.
+    snap = await _feed(driver, blocks, clock, [(-940, -1002)])
+    assert snap["inverter_efficiency"] is None
+    snap = await _feed(driver, blocks, clock, [(-940, -1002)] * 20)
     assert snap["inverter_efficiency"] == pytest.approx(940 / 1002 * 100)
 
 
+async def test_inverter_efficiency_ignores_ramp_spikes():
+    # One read pairs a ramped-down AC with a stale DC (as recorded at a step from
+    # 1000 W to 500 W); the single ratio would be ~100 %, the window stays sane.
+    driver, blocks, clock = _eff_driver()
+    samples = [(1150, 1000)] * 20 + [(1150, 1149)] + [(600, 500)] * 4
+    snap = await _feed(driver, blocks, clock, samples)
+    assert 80.0 < snap["inverter_efficiency"] < 90.0
+
+
 async def test_inverter_efficiency_unknown_at_low_power():
-    driver = _driver(_fake_client({0x0100: BATTERY_FULL, 0x0400: _inverter(65535, 65521)}))
-    await driver.read_telemetry(["battery_power"])
-    snap = await driver.read_telemetry(["inverter_efficiency"])
+    driver, blocks, clock = _eff_driver()
+    snap = await _feed(driver, blocks, clock, [(1130, 998)] * 22)
+    assert snap["inverter_efficiency"] is not None
+    snap = await _feed(driver, blocks, clock, [(21, -15)])
     assert snap["inverter_efficiency"] is None
+    # A pause clears the window: after it the minute starts again.
+    snap = await _feed(driver, blocks, clock, [(1130, 998)] * 5)
+    assert snap["inverter_efficiency"] is None
+
+
+def test_lifetime_counters_are_cell_side():
+    assert _driver().capabilities.lifetime_counters_ac is False
 
 
 async def test_clock_drift_against_home_assistant_time(monkeypatch):
