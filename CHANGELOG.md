@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **Changing a battery's max charge power re-plans** (#978): grid-charge slots are sized with the new limit at once, not at the next scheduled evaluation.
 - **Target Grid Power help warns about grid charging** (#875): a positive value charges from the grid at any price, and the Charge price ceiling doesn't limit it.
 
 ### Fixed

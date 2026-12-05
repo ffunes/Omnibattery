@@ -382,10 +382,25 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
                 "effective_max_charge_power",
                 self.coordinator.max_charge_power,
             )
+            old_configured = getattr(self.coordinator, "configured_max_charge_power", None)
             self.coordinator.configured_max_charge_power = int(value)
             self.coordinator.persist_battery_config("max_charge_power", int(value))
             _LOGGER.info("%s: Updated max_charge_power %dW → %dW (immediate sync)",
                          self.coordinator.name, old_value, int(value))
+            # The plan sizes its grid-charge slots with this limit, but per-battery
+            # limits stay out of predictive_balance_fingerprint (drivers also write
+            # them from the device). A user change re-plans here instead (#978).
+            if old_configured != int(value):
+                entry = getattr(self.coordinator, "_config_entry", None)
+                controller = (
+                    (self.hass.data.get(DOMAIN) or {})
+                    .get(getattr(entry, "entry_id", None), {})
+                    .get("controller")
+                )
+                if controller is not None:
+                    controller.invalidate_predictive_plan(
+                        f"{self.coordinator.name} max charge power changed"
+                    )
 
         # A driver that publishes the discharge ceiling under another key declares
         # it with ``canonical_key``; keep it on the same coordinator path as the
