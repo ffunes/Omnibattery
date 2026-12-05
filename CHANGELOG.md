@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Zonneplan Nexus (Solis) support**: native Modbus TCP driver and setup flow for the Solis S6-EH3P10K-H-ZP, with direct Omnibattery control. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.
+
 ## [2.0.0b6] - 2026-12-04
 
 ### Changed
