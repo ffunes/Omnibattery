@@ -44,7 +44,6 @@ class _FakeClient:
             33149: [0, 1200, 0, 500],
             33151: [0, 500],
             33079: [0, 1500],
-            34350: [250, 300],
         }
         return _Response(values[address][:count])
     async def read_holding_registers(self, address, count, slave=1):
@@ -311,3 +310,14 @@ async def test_probe_returns_false_when_soc_read_is_a_modbus_error(monkeypatch):
     monkeypatch.setattr(solis_nexus, "AsyncModbusTcpClient", make_client)
     assert await SolisNexusDriver.probe("192.0.2.10", 502, 1) is False
     assert instances[0].closed is True
+
+
+def test_minimum_cell_temperature_is_removed_and_legacy_entity_is_obsolete():
+    from custom_components.omnibattery.drivers.solis_nexus import INPUT_REGISTERS
+
+    driver = _driver()
+    assert "min_cell_temperature" not in INPUT_REGISTERS
+    assert "min_cell_temperature" not in {
+        definition["key"] for definition in driver.sensor_definitions
+    }
+    assert driver.obsolete_entity_suffixes() == ("min_cell_temperature",)
