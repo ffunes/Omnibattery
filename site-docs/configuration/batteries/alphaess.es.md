@@ -31,7 +31,7 @@ Omnibattery controla los sistemas de almacenamiento AlphaESS SMILE a través de 
 
 Están disponibles el control automático y los controles por software **Force Mode**, **Set Charge Power** y **Set Discharge Power**. Activa **Battery Manual Control** antes de enviar objetivos manuales.
 
-La unidad informa del SOC, el SoH, la potencia de batería y de CA, la tensión y corriente del paquete, la tensión y temperatura mínima y máxima de celda (con el paquete que contiene cada extremo), los límites en vivo del BMS, la energía cargada y descargada total, la tensión, corriente y frecuencia de red, las versiones de firmware, los códigos de aviso y fallo del BMS y el estado del comando de despacho activo. **Clock Drift** muestra la diferencia entre el reloj de la unidad y el de Home Assistant; sin la nube, la unidad no sincroniza la hora.
+La unidad informa del SOC, el SoH, la potencia de batería y de CA, la tensión y corriente del paquete, la tensión mínima y máxima de celda, la temperatura mínima de celda y la celda más caliente como **Internal Temperature** (con el paquete que contiene cada extremo), los límites en vivo del BMS, la energía cargada y descargada total, la tensión, corriente y frecuencia de red, las versiones de firmware, los códigos de aviso y fallo del BMS y el estado del comando de despacho activo. **Clock Drift** muestra la diferencia entre el reloj de la unidad y el de Home Assistant; sin la nube, la unidad no sincroniza la hora.
 
 ## Si no funciona
 

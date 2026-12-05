@@ -135,7 +135,7 @@ async def test_read_battery_block_full_unit():
                                                  "battery_soh", "battery_total_energy",
                                                  "total_charging_energy", "total_discharging_energy",
                                                  "max_charge_power", "max_discharge_power",
-                                                 "battery_module_count", "max_cell_temperature",
+                                                 "battery_module_count",
                                                  "min_cell_temperature", "internal_temperature",
                                                  "bms_warning_code", "bms_fault_code"])
     assert snap["battery_soc"] == 980                  # scale 0.1 -> 98.0 %
@@ -149,9 +149,9 @@ async def test_read_battery_block_full_unit():
     assert snap["max_charge_power"] == 2509
     assert snap["max_discharge_power"] == 4191
     assert snap["battery_module_count"] == 2
-    assert snap["max_cell_temperature"] == 190
     assert snap["min_cell_temperature"] == 170
-    assert snap["internal_temperature"] == 190
+    assert snap["internal_temperature"] == 190         # hottest cell, 19.0 °C
+    assert "max_cell_temperature" not in snap          # one key per register
     assert snap["bms_warning_code"] == 0
     assert snap["bms_fault_code"] == 0
 

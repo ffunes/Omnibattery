@@ -31,7 +31,7 @@ Omnibattery controls AlphaESS SMILE storage systems over the local Modbus TCP co
 
 Automatic control and software **Force Mode**, **Set Charge Power**, and **Set Discharge Power** controls are available. Turn on **Battery Manual Control** before sending manual targets.
 
-The unit reports SOC, SoH, battery and AC power, pack voltage and current, minimum and maximum cell voltage and temperature (with the pack that holds each extreme), the live BMS charge and discharge limits, lifetime charged and discharged energy, grid voltage, current and frequency, firmware versions, BMS warning and fault codes, and the state of the active dispatch command. **Clock Drift** shows how far the unit's clock differs from Home Assistant's; the unit has no time sync without the cloud.
+The unit reports SOC, SoH, battery and AC power, pack voltage and current, minimum and maximum cell voltage, minimum cell temperature and the hottest cell as **Internal Temperature** (with the pack that holds each extreme), the live BMS charge and discharge limits, lifetime charged and discharged energy, grid voltage, current and frequency, firmware versions, BMS warning and fault codes, and the state of the active dispatch command. **Clock Drift** shows how far the unit's clock differs from Home Assistant's; the unit has no time sync without the cloud.
 
 ## If it does not work
 
