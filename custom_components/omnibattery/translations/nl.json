@@ -2842,6 +2842,24 @@
       },
       "input_limit": {
         "name": "Ingangslimiet"
+      },
+      "battery_current": {
+        "name": "Batterijstroom"
+      },
+      "battery_voltage_bms": {
+        "name": "Batterijspanning (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Batterijstroom (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximale laadstroom (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximale ontlaadstroom (BMS)"
+      },
+      "active_power": {
+        "name": "Actief AC-vermogen"
       }
     },
     "binary_sensor": {
