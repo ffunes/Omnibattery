@@ -1609,9 +1609,7 @@ class PricingManager:
         )
         slots = self._filter_future_slots(raw_slots, horizon_end, now=self._now())
         if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
-            return self._apply_zonneplan_export_curve(
-                slots, entity_id, solar_bonus=solar_bonus
-            )
+            return self._apply_zonneplan_export_curve(slots, entity_id)
         return slots
 
     def _td20_export_price(self) -> float | None:
@@ -1653,20 +1651,20 @@ class PricingManager:
         self,
         slots: list,
         entity_id: str | None = None,
-        *,
-        solar_bonus: bool = True,
     ) -> list:
-        """Apply Zonneplan export pricing: bare EPEX post-2026 and optional solar bonus.
+        """Apply Zonneplan export pricing: bare EPEX post-2026 and daylight bonus.
 
         Under Dutch net metering (through 31 December 2026), export is credited
         at the full tax-inclusive import price. From 1 January 2027, net metering
         expires and export is compensated at bare EPEX:
             bare EPEX = (price_tax_excluded - 0.02) / 1.21
 
-        When ``solar_bonus`` is True and ``zonneplan_export_bonus_enabled`` is
-        on, daylight slots with (bare EPEX + 0.02) > 0 receive the sun bonus uplift:
+        When ``zonneplan_export_bonus_enabled`` is on, daylight slots with
+        (bare EPEX + 0.02) > 0 receive the sun bonus uplift (for both solar and
+        battery export, per #997):
             uplift = (bare EPEX + 0.02) * 1.10 - bare EPEX
-        Battery export (``solar_bonus=False``) never receives the bonus.
+        Night export stays at the base export price. Legacy entries without
+        ``price_tax_excluded`` keep their existing price with no bonus.
         """
         if not entity_id:
             return slots
@@ -1698,10 +1696,12 @@ class PricingManager:
         result = []
         for slot in slots:
             excl = excluded.get(slot.start)
-            if excl is not None:
-                bare_epex = calculations.zonneplan_bare_epex(excl)
-            else:
-                bare_epex = slot.price
+            # Legacy entries without price_tax_excluded keep their price without a bonus
+            if excl is None:
+                result.append(slot)
+                continue
+
+            bare_epex = calculations.zonneplan_bare_epex(excl)
 
             if slot.start < DUTCH_NET_METERING_END_DATE:
                 base_price = slot.price
@@ -1709,8 +1709,7 @@ class PricingManager:
                 base_price = bare_epex
 
             if (
-                solar_bonus
-                and bonus_enabled
+                bonus_enabled
                 and in_daylight(slot)
                 and (bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH > 0)
             ):
@@ -1725,14 +1724,6 @@ class PricingManager:
 
             result.append(slot._replace(price=final_price))
         return result
-
-    def _apply_zonneplan_export_bonus(
-        self, slots: list, integration_type: str, entity_id: str | None = None
-    ) -> list:
-        """Deprecated: use :meth:`_apply_zonneplan_export_curve`."""
-        if integration_type != PRICE_INTEGRATION_ZONNEPLAN:
-            return slots
-        return self._apply_zonneplan_export_curve(slots, entity_id, solar_bonus=True)
 
     def _parse_sensor_price_slots(
         self, entity_id: str, integration_type: str, *, quiet: bool = False

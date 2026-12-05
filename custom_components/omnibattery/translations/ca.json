@@ -468,7 +468,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat (compensació d'excedents). Deixa-ho buit si no tens compensació contractada.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per a Espanya sense província.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan al preu d'exportació amb impostos de l'energia solar: la bonificació són 0,02 €/kWh sobre el preu sense impostos, més un 10%. Només s'aplica entre la sortida i la posta del sol i només si aquest preu més 0,02 € és positiu. L'exportació des de la bateria mai es valora amb la bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
       "dynamic_pricing_config": {
@@ -496,7 +496,7 @@
         "data_description": {
           "price_sensor": "Sensor que proporciona preus horaris d'electricitat",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan al preu d'exportació amb impostos de l'energia solar: la bonificació són 0,02 €/kWh sobre el preu sense impostos, més un 10%. Només s'aplica entre la sortida i la posta del sol i només si aquest preu més 0,02 € és positiu. L'exportació des de la bateria mai es valora amb la bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
       "realtime_price_config": {
@@ -1361,7 +1361,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat (compensació d'excedents). Deixa-ho buit si no tens compensació contractada.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per a Espanya sense província.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan al preu d'exportació amb impostos de l'energia solar: la bonificació són 0,02 €/kWh sobre el preu sense impostos, més un 10%. Només s'aplica entre la sortida i la posta del sol i només si aquest preu més 0,02 € és positiu. L'exportació des de la bateria mai es valora amb la bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
       "dynamic_pricing_config": {
@@ -1389,7 +1389,7 @@
         "data_description": {
           "price_sensor": "Sensor que proporciona preus horaris d'electricitat",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan al preu d'exportació amb impostos de l'energia solar: la bonificació són 0,02 €/kWh sobre el preu sense impostos, més un 10%. Només s'aplica entre la sortida i la posta del sol i només si aquest preu més 0,02 € és positiu. L'exportació des de la bateria mai es valora amb la bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
       "realtime_price_config": {
