@@ -257,6 +257,25 @@ def test_unreachable_battery_is_left_out_not_frozen(world):
     assert tracker.partial_s == pytest.approx(3600)
 
 
+def test_an_observed_battery_counts_as_part_of_the_house(world):
+    """#823: a read-only battery trading on its own (Zonneplan Nexus) is left
+    out of the saving, as the plan leaves it out of the fleet."""
+    world.batteries.append(SimpleNamespace(  # charging 2 kW from the grid
+        data={"w": -2000.0},
+        is_available=True,
+        capabilities=SimpleNamespace(supports_power_setpoint=False),
+    ))
+    world.batteries[0].data["w"] = 1000.0
+    world.grid_w = 1200.0 - 1000.0 + 2000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+
+    assert tracker.today.saving == pytest.approx(0.30)  # only the controlled 1 kW
+    assert tracker.today.without == pytest.approx((1.2 + 2.0) * 0.30)
+    assert tracker.partial_s == 0.0
+
+
 def test_midnight_starts_a_new_day_and_keeps_the_total(world):
     world.now = datetime(2026, 12, 1, 23, 30, 0)
     world.batteries[0].data["w"] = 1000.0

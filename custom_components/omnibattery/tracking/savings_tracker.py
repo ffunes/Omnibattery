@@ -34,6 +34,7 @@ from homeassistant.helpers.storage import Store
 from ..const import DOMAIN, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_TIBBER
 from ..infra.clock import local_now
 from ..control.residual_load import _battery_ac_power_w as battery_ac_power_w
+from ..pricing.engine import _counts_towards_fleet_energy
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -327,10 +328,14 @@ class SavingsTracker:
         An unreachable battery keeps its last reading for ever; counting it would
         book a saving that is not happening. A battery with its own panels and
         no AC reading is left out too: its cell power is the sun, not the port.
+        A battery the plan leaves out (read-only, #823) is part of the house:
+        its trades are in both worlds and cancel out of the saving.
         """
         total = 0.0
         partial = False
         for coordinator in getattr(self._controller, "coordinators", ()):
+            if not _counts_towards_fleet_energy(self._controller, coordinator):
+                continue
             power = battery_ac_power_w(coordinator)
             if power is None:
                 partial = True
