@@ -62,12 +62,12 @@ def test_driver_implements_the_2_0_driver_contract():
 
 
 @pytest.mark.asyncio
-async def test_block_read_decodes_soc_and_bms_values_in_one_request():
+async def test_soc_and_bms_reads_use_separate_verified_register_ranges():
     client = _FakeClient()
     driver = _driver(client)
     data = await driver.read_telemetry(["battery_soc", "battery_voltage_bms"])
     assert data == {"battery_soc": 87, "battery_voltage_bms": 5120}
-    assert client.input_reads == [(33133, 12, 1)]
+    assert client.input_reads == [(33139, 1, 1), (33141, 1, 1)]
 
 
 @pytest.mark.asyncio
@@ -77,7 +77,7 @@ async def test_battery_power_sign_uses_direction_register_without_publishing_it(
     data = await driver.read_telemetry(["battery_power"])
     assert data["battery_power"] == 1200
     assert "battery_current_direction" not in data
-    assert client.input_reads == [(33133, 12, 1), (33149, 4, 1)]
+    assert client.input_reads == [(33135, 1, 1), (33149, 2, 1)]
 
 
 @pytest.mark.asyncio
@@ -86,13 +86,40 @@ async def test_discharge_direction_makes_battery_power_negative():
     async def read_input_registers(address, count, slave=1):
         client.input_reads.append((address, count, slave))
         values = {
-            33133: [520, 15, 1, 0, 0, 87, 95, 5120, 100, 200, 150, 160],
-            33149: [0, 1200, 0, 500],
+            33135: [1],
+            33149: [0, 1200],
         }
         return _Response(values[address][:count])
     client.read_input_registers = read_input_registers
     data = await _driver(client).read_telemetry(["battery_power"])
     assert data["battery_power"] == -1200
+
+
+def test_read_groups_partition_sensor_keys_without_duplicates():
+    driver = _driver()
+    sensor_keys = {definition["key"] for definition in driver.sensor_definitions}
+    grouped_sensor_keys = [
+        key for group in driver.read_groups for key in group.keys if key in sensor_keys
+    ]
+    assert sorted(grouped_sensor_keys) == sorted(sensor_keys)
+    assert len(grouped_sensor_keys) == len(set(grouped_sensor_keys))
+    intervals = {
+        definition["key"]: definition["scan_interval"]
+        for definition in driver.sensor_definitions
+    }
+    for group in driver.read_groups:
+        for key in group.keys:
+            if key in sensor_keys:
+                assert intervals[key] == group.scan_interval
+
+
+@pytest.mark.asyncio
+async def test_power_and_grid_registers_share_one_block_only_when_both_requested():
+    client = _FakeClient()
+    data = await _driver(client).read_telemetry(["battery_power", "grid_power"])
+    assert data["battery_power"] == 1200
+    assert data["grid_power"] == 500
+    assert client.input_reads == [(33135, 1, 1), (33149, 4, 1)]
 
 
 @pytest.mark.asyncio
