@@ -1,0 +1,20 @@
+{
+  "brand": "alphaess",
+  "charge_hysteresis_percent": 5,
+  "dc_pv_connected": false,
+  "device_max_charge_power": 3250,
+  "device_max_discharge_power": 4082,
+  "enable_charge_hysteresis": true,
+  "full_charge_voltage_taper_enabled": false,
+  "host": "192.0.2.61",
+  "kept_runtime_key": "kept",
+  "mac": "",
+  "max_charge_power": 1500,
+  "max_discharge_power": 1500,
+  "max_soc": 95,
+  "min_soc": 15,
+  "name": "AlphaESS 1 edited",
+  "port": 502,
+  "slave_id": 85,
+  "track_mac": false
+}

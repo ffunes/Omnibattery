@@ -15,6 +15,7 @@ Elige la vía que coincida con tu batería y con cómo está conectada a Home As
 | Hoymiles MS-A2 o HiBattery compatible | MQTT configurado en Home Assistant y el ID completo del dispositivo | **Hoymiles MQTT** | [Hoymiles MQTT](hoymiles.md) |
 | Huawei SUN2000 con LUNA2000 | Un extremo Modbus TCP y Huawei Solar o escrituras Modbus directas | **Huawei SUN2000 + LUNA2000** | [Huawei](huawei.md) |
 | APsystems EZHI | Local Mode activado en la app AP EasyPower | **APsystems EZHI** | [APsystems EZHI](apsystems-ezhi.md) |
+| AlphaESS SMILE o Zinvolt Base | Modbus TCP, un cliente cada vez | **AlphaESS SMILE / Zinvolt** | [AlphaESS SMILE / Zinvolt](alphaess.md) |
 | Cualquier otra batería que ya lea otra integración de Home Assistant | Sus sensores de estado de carga y potencia, y su capacidad en kWh | **Other battery via Home Assistant entities** | [Otras baterías](generic-ha.md) |
 
 ![Selector de marca de batería](../../assets/screenshots/configuration/battery-brand-form.png){ width="650" style="display: block; margin: 0 auto;" }
