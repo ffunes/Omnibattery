@@ -1,9 +1,9 @@
 site_name: Omnibattery
 site_description: Home Assistant custom integration for monitoring and controlling multiple home-battery brands
 site_author: ffunes
-site_url: https://ffunes.github.io/omnibattery/
-repo_url: https://github.com/ffunes/omnibattery
-repo_name: ffunes/omnibattery
+site_url: https://ffunes.github.io/Omnibattery/
+repo_url: https://github.com/ffunes/Omnibattery
+repo_name: ffunes/Omnibattery
 edit_uri: edit/main/site-docs/
 
 docs_dir: site-docs
@@ -49,9 +49,9 @@ plugins:
   - redirects:
       redirect_maps:
         blueprints.md: automations/blueprints.md
-        es/blueprints.md: https://ffunes.github.io/omnibattery/es/automations/blueprints/
+        es/blueprints.md: https://ffunes.github.io/Omnibattery/es/automations/blueprints/
         reference/shelly-pro-3em-mqtt-script.md: hardware/shelly-pro-3em-mqtt-script.md
-        es/reference/shelly-pro-3em-mqtt-script.md: https://ffunes.github.io/omnibattery/es/hardware/shelly-pro-3em-mqtt-script/
+        es/reference/shelly-pro-3em-mqtt-script.md: https://ffunes.github.io/Omnibattery/es/hardware/shelly-pro-3em-mqtt-script/
   - i18n:
       docs_structure: suffix
       languages:
