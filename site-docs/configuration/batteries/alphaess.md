@@ -46,7 +46,9 @@ The unit reports SOC, SoH, battery and AC power, pack voltage and current, minim
 ??? "Advanced details"
     Omnibattery writes a mode-2 (SOC control) dispatch to holding registers `0x0880–0x088A` with function code 16. Each command carries a `120 s` duration and is renewed at least every `45 s`. If Home Assistant or Omnibattery stops, the command expires on its own and the unit returns to its own EMS. On shutdown Omnibattery writes the stop block immediately.
 
-    The SOC target in the dispatch is the configured **Max SOC** while charging and **Min SOC** while discharging, as a backstop to the software limits. A `0 W` hold targets the current SOC.
+    Omnibattery enforces **Max SOC** and **Min SOC** in software. The dispatch itself targets `100 %` while charging and `10 %` while discharging, so changing the limits or a Weekly Full Charge never has to reach the unit; a `0 W` hold targets the current SOC.
+
+    **Max Charge Power** and **Max Discharge Power** show the highest BMS limits seen since Home Assistant started. The live limits, which follow SOC and temperature, are applied when Omnibattery shares power between batteries.
 
     Measured on the tested unit: the AC power settles within ±2 W of the setpoint in both directions down to `50 W`. Dead time is about 1.5–3 s, followed by a ramp of about 90–100 W/s. Conversion losses are roughly 90–100 W plus a few percent, and the unit draws about 15 W while idle.
 

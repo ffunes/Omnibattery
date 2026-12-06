@@ -45,6 +45,8 @@ La unidad informa del SOC, el SoH, la potencia de batería y de CA, la tensión 
 ??? "Detalles avanzados"
     Omnibattery escribe un despacho en modo 2 (control por SOC) en los registros `0x0880–0x088A` con la función 16. Cada comando lleva una duración de `120 s` y se renueva al menos cada `45 s`. Si Home Assistant u Omnibattery se detienen, el comando caduca solo y la unidad vuelve a su propio EMS. Al apagarse, Omnibattery escribe el bloque de parada de inmediato.
 
+    Omnibattery aplica **Max SOC** y **Min SOC** por software. El despacho apunta a `100 %` al cargar y a `10 %` al descargar; una retención de `0 W` apunta al SOC actual.
+
     Medido en la unidad probada: la potencia de CA se estabiliza a ±2 W de la consigna en ambos sentidos, hasta `50 W`. El tiempo muerto es de unos 1,5–3 s, seguido de una rampa de unos 90–100 W/s.
 
     **Inverter Efficiency** es el rendimiento de conversión CA/CC en el sentido actual, como cociente de energías durante el último minuto de flujo estable; es desconocido por debajo de `200 W` y durante los primeros `45 s` tras un cambio de sentido. Los contadores de energía total son del BMS, del lado de las celdas: su cociente (**Round-Trip Efficiency Total**, ~95 %) es el rendimiento de las celdas, no el de ida y vuelta en CA.

@@ -117,8 +117,13 @@ _EFFICIENCY_MIN_W = 200
 # ratio jumps to 100 %. Averaging over the window removes those spikes.
 _EFFICIENCY_WINDOW_S = 60.0
 _EFFICIENCY_MIN_SPAN_S = 45.0
-_DEFAULT_MAX_SOC = 100.0
-_DEFAULT_MIN_SOC = 10.0
+# SOC targets sent with a dispatch. Omnibattery enforces Max/Min SOC in software
+# and the 120 s expiry is the real backstop, so the dispatch target only has to
+# stay out of the way: the top when charging, the bottom of the driver's own SOC
+# range when discharging. A user's Max SOC or a Weekly Full Charge therefore never
+# has to reach the unit.
+_CHARGE_TARGET_SOC = 100.0
+_DISCHARGE_TARGET_SOC = 10.0
 
 # Shared inverter-state contract (see the Anker driver): 1 Standby, 2 Charge, 3 Discharge.
 _STATE_STANDBY, _STATE_CHARGE, _STATE_DISCHARGE = 1, 2, 3
@@ -401,8 +406,9 @@ class AlphaEssModbusDriver(BatteryDriver):
         _ = (max_charge_power_w, max_discharge_power_w)
         self._dynamic_max_charge_w = _HW_MAX_POWER_W
         self._dynamic_max_discharge_w = _HW_MAX_POWER_W
-        self._max_soc = _DEFAULT_MAX_SOC
-        self._min_soc = _DEFAULT_MIN_SOC
+        # Highest BMS power limits seen, published as the device ceiling.
+        self._rated_charge_w = 0
+        self._rated_discharge_w = 0
         self._last_soc: Optional[float] = None
         self._last_dc_power_w: Optional[int] = None    # +discharge, from the battery block
         self._last_net_power_w: Optional[int] = None
@@ -594,10 +600,8 @@ class AlphaEssModbusDriver(BatteryDriver):
         self._last_dc_power_w = dc_power
         soc_raw = r[0x02]
         self._last_soc = soc_raw * 0.1
-        max_charge = max(0, min(_HW_MAX_POWER_W, int(r[0x2C])))
-        max_discharge = max(0, min(_HW_MAX_POWER_W, int(r[0x2D])))
-        self._dynamic_max_charge_w = max_charge
-        self._dynamic_max_discharge_w = max_discharge
+        max_charge = self._track_power_cap("max_charge_power", int(r[0x2C]))
+        max_discharge = self._track_power_cap("max_discharge_power", int(r[0x2D]))
         return {
             "battery_voltage": r[0x00],
             "battery_current": _s16(r[0x01]),
@@ -637,12 +641,7 @@ class AlphaEssModbusDriver(BatteryDriver):
             state = _STATE_CHARGE
         else:
             state = _STATE_DISCHARGE
-        efficiency: Optional[float] = None
-        if dc_power_w is not None:
-            if ac > _EFFICIENCY_MIN_W and dc_power_w > _EFFICIENCY_MIN_W:       # discharging
-                efficiency = min(100.0, ac / dc_power_w * 100)
-            elif ac < -_EFFICIENCY_MIN_W and dc_power_w < -_EFFICIENCY_MIN_W:   # charging
-                efficiency = min(100.0, dc_power_w / ac * 100)
+        _ = dc_power_w  # efficiency is windowed in read_telemetry
         return {
             "grid_voltage": r[0x00],
             "grid_current": r[0x03],
@@ -650,7 +649,6 @@ class AlphaEssModbusDriver(BatteryDriver):
             DELIVERED_AC_POWER_KEY: -ac,               # same sign as battery_power
             "grid_frequency": r[0x1C],
             "inverter_state": state,
-            "inverter_efficiency": efficiency,
         }
 
     def _windowed_efficiency(self, ac_w: int, dc_w: Optional[int]) -> Optional[float]:
@@ -693,14 +691,33 @@ class AlphaEssModbusDriver(BatteryDriver):
             return -min(-net_power_w, _HW_MAX_POWER_W, self._dynamic_max_discharge_w)
         return 0
 
+    def _track_power_cap(self, key: str, value: int) -> int:
+        """Clamp setpoints to the live BMS reading; publish the highest one seen.
+
+        0x012C/0x012D follow the BMS current limit times the pack voltage, so they
+        move on nearly every poll while the battery works (2509 W at 98 % SOC,
+        3250 W at 41 %). Publishing each read would rewrite the config entry on
+        every change; the published ceiling is the highest reading instead, as
+        for Anker (#646). The live value, 0 included (a full or empty pack), is
+        kept for ``dynamic_*_limit_w`` and the setpoint clamp.
+        """
+        live = max(0, min(_HW_MAX_POWER_W, value))
+        if key == "max_charge_power":
+            self._dynamic_max_charge_w = live
+            self._rated_charge_w = max(self._rated_charge_w, live)
+            return self._rated_charge_w or _HW_MAX_POWER_W
+        self._dynamic_max_discharge_w = live
+        self._rated_discharge_w = max(self._rated_discharge_w, live)
+        return self._rated_discharge_w or _HW_MAX_POWER_W
+
     def _soc_target(self, net_power_w: int) -> float:
-        """SOC target sent with the dispatch: the configured limit as a backstop."""
+        """SOC target sent with the dispatch; see ``_CHARGE_TARGET_SOC``."""
         if net_power_w > 0:
-            return self._max_soc
+            return _CHARGE_TARGET_SOC
         if net_power_w < 0:
-            return self._min_soc
+            return _DISCHARGE_TARGET_SOC
         # Hold: target the current SOC so the unit neither charges nor discharges.
-        return self._last_soc if self._last_soc is not None else self._min_soc
+        return self._last_soc if self._last_soc is not None else _DISCHARGE_TARGET_SOC
 
     async def apply_setpoint(
         self,
@@ -754,7 +771,10 @@ class AlphaEssModbusDriver(BatteryDriver):
         return False
 
     def dynamic_charge_limit_w(self, data: dict) -> Optional[int]:
-        """The live BMS charge limit (0x012C), so allocation never exceeds what the cells take."""
+        """The live BMS charge limit (0x012C), so allocation never exceeds what the cells take.
+
+        Unlike the published ceiling this follows every read, 0 included.
+        """
         return self._dynamic_max_charge_w if self._last_soc is not None else None
 
     def dynamic_discharge_limit_w(self, data: dict) -> Optional[int]:
@@ -804,15 +824,13 @@ class AlphaEssModbusDriver(BatteryDriver):
         max_charge_power_w: int,
         max_discharge_power_w: int,
     ) -> bool:
-        """Remember SOC limits for the dispatch target. Nothing is written."""
-        _ = (max_charge_power_w, max_discharge_power_w)
-        self._max_soc = max(50.0, min(100.0, float(max_soc_pct)))
-        self._min_soc = max(10.0, min(50.0, float(min_soc_pct)))
+        """Nothing to write: SOC limits are enforced in software (``_soc_target``)."""
+        _ = (max_soc_pct, min_soc_pct, max_charge_power_w, max_discharge_power_w)
         return True
 
     async def set_charge_cutoff(self, soc_pct: float) -> bool:
-        """Update the charge SOC target used by subsequent dispatches."""
-        self._max_soc = max(50.0, min(100.0, float(soc_pct)))
+        """Nothing to write: the dispatch always targets 100 % while charging."""
+        _ = soc_pct
         return True
 
     async def standby(self) -> bool:

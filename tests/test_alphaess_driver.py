@@ -219,18 +219,21 @@ async def test_apply_setpoint_charge_writes_dispatch_and_confirms():
     client = _fake_client({0x0100: BATTERY_HALF, 0x0400: INVERTER_CHARGE})
     driver = _driver(client)
     await driver.read_telemetry(["battery_soc"])         # learns BMS limits + SOC
-    await driver.apply_config(max_soc_pct=95, min_soc_pct=20,
+    # The user's Max SOC never reaches the unit: software enforces it, the
+    # dispatch targets 100 % so a Weekly Full Charge is not cut short.
+    await driver.apply_config(max_soc_pct=90, min_soc_pct=20,
                               max_charge_power_w=3000, max_discharge_power_w=3000)
+    await driver.set_charge_cutoff(90)
     result = await driver.apply_setpoint(1000)
     assert result.ok and result.confirmed
     assert result.net_power_w == 1000
     addr, block = client.written[-1]
     assert addr == 0x0880
-    assert block == [1, 0, 31000, 0, 32000, 2, round(95 / 0.392), 0, _DISPATCH_HOLD_S, 255, 0]
+    assert block == [1, 0, 31000, 0, 32000, 2, 255, 0, _DISPATCH_HOLD_S, 255, 0]
     assert result.battery_power_w == 1002               # measured AC, +charge
 
 
-async def test_apply_setpoint_discharge_uses_min_soc_floor():
+async def test_apply_setpoint_discharge_targets_the_driver_floor():
     client = _fake_client({0x0100: BATTERY_HALF, 0x0400: INVERTER_DISCHARGE})
     driver = _driver(client)
     await driver.read_telemetry(["battery_soc"])
@@ -239,7 +242,7 @@ async def test_apply_setpoint_discharge_uses_min_soc_floor():
     result = await driver.apply_setpoint(-1500)
     _, block = client.written[-1]
     assert block[1:3] == [0, 33500]                      # +1500 W discharge on the wire
-    assert block[6] == round(20 / 0.392)
+    assert block[6] == round(10 / 0.392)                 # 10 %, not the user's 20 %
     assert result.net_power_w == -1500
 
 
@@ -415,6 +418,32 @@ def test_from_config_reads_the_stored_battery():
         {"brand": "alphaess", "host": "192.0.2.10", "port": 502, "slave_id": 85}, context
     )
     assert (driver._host, driver._port, driver._slave_id) == ("192.0.2.10", 502, 85)
+
+
+def test_published_ceiling_is_the_highest_reading_live_limit_follows():
+    driver = _driver()
+    half = driver._decode_battery(BATTERY_HALF)          # 3250 / 4082
+    assert (half["max_charge_power"], half["max_discharge_power"]) == (3250, 4082)
+    full = driver._decode_battery(BATTERY_FULL)          # live 2509 / 4191
+    # Published: the highest seen, so the config entry is not rewritten per poll.
+    assert (full["max_charge_power"], full["max_discharge_power"]) == (3250, 4191)
+    # Live: what the BMS allows now.
+    assert driver.dynamic_charge_limit_w({}) == 2509
+    assert driver.dynamic_discharge_limit_w({}) == 4191
+
+
+async def test_full_pack_reporting_zero_charge_limit():
+    battery = list(BATTERY_FULL)
+    battery[0x2C] = 0                                    # BMS: no more charge
+    client = _fake_client({0x0100: battery, 0x0400: INVERTER_CHARGE})
+    driver = _driver(client)
+    first = driver._decode_battery(BATTERY_HALF)
+    snap = await driver.read_telemetry(["max_charge_power", "battery_soc"])
+    # The ceiling stays published (no "0 ceiling" warning), the live limit is 0.
+    assert snap["max_charge_power"] == first["max_charge_power"] == 3250
+    assert driver.dynamic_charge_limit_w({}) == 0
+    result = await driver.apply_setpoint(1000)
+    assert result.net_power_w == 0
 
 
 def test_v2_hooks_report_live_limits_ac_power_and_firmware():
