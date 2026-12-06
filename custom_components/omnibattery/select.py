@@ -575,7 +575,7 @@ class ManualForceModeSelect(CoordinatorEntity, SelectEntity):
         else:
             # Stop the active manual command once. The controller deliberately
             # does not reassert 0 W on later idle cycles, so Anker users can then
-            # select another Solix operating mode without OmniBattery reverting it.
+            # select another Solix operating mode without Omnibattery reverting it.
             await self.coordinator.apply_power(0, read_back=False)
             await self.coordinator.async_request_refresh()
             self.coordinator.commanded_charge_power = 0

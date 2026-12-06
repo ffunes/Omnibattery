@@ -252,7 +252,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "'Establir potència de càrrega/descàrrega forçada' o, "
         "per a les bateries la integració pròpia de les quals ofereix més "
         "modes de funcionament, triar-hi un altre mode "
-        "sense que OmniBattery el reverteixi.\n\n"
+        "sense que Omnibattery el reverteixi.\n\n"
         "Desactiva el mode manual per reprendre el control automàtic."
     ),
     # --- infra/alarm_notifier.py: AlarmNotifier._send (driver alarm labels stay English) ---

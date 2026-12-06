@@ -56,7 +56,7 @@ def system_entity_id(domain: str, key: str) -> str:
 
 
 def is_omnibattery_solar_entity(hass, entity_id: str | None) -> bool:
-    """Return whether an entity is one of OmniBattery's solar outputs.
+    """Return whether an entity is one of Omnibattery's solar outputs.
 
     Check the stable registry identity as well as current and legacy suggested
     IDs so renamed aggregate and per-battery entities are both covered.

@@ -254,7 +254,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "'Potencia de carga/descarga forzada' o, en el caso de baterías "
         "cuya propia integración ofrece más modos de "
         "funcionamiento, elegir allí otro modo sin que "
-        "OmniBattery lo revierta.\n\n"
+        "Omnibattery lo revierta.\n\n"
         "Desactiva el Modo Manual para reanudar el control automático."
     ),
     # --- infra/alarm_notifier.py: AlarmNotifier._send (los nombres de alarma del driver siguen en inglés) ---

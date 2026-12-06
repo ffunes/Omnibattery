@@ -251,7 +251,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "regelaars 'Geforceerd laad-/ontlaadvermogen instellen', of — "
         "bij batterijen waarvan de eigen integratie meer "
         "bedrijfsmodi biedt — daar een andere modus kiezen "
-        "zonder dat OmniBattery die terugzet.\n\n"
+        "zonder dat Omnibattery die terugzet.\n\n"
         "Schakel de handmatige modus uit om de automatische regeling te hervatten."
     ),
     # --- infra/alarm_notifier.py: AlarmNotifier._send (driver alarm labels stay English) ---

@@ -254,7 +254,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "'Erzwungene Lade-/Entladeleistung einstellen' steuern, oder — "
         "bei Batterien, deren eigene Integration weitere "
         "Betriebsmodi anbietet — dort einen anderen Modus wählen, "
-        "ohne dass OmniBattery ihn zurücksetzt.\n\n"
+        "ohne dass Omnibattery ihn zurücksetzt.\n\n"
         "Schalte den manuellen Modus aus, um die automatische Regelung fortzusetzen."
     ),
     # --- infra/alarm_notifier.py: AlarmNotifier._send (driver alarm labels stay English) ---

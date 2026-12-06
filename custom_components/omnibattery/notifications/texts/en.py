@@ -256,7 +256,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "'Set Forcible Charge/Discharge Power' controls, or — "
         "for batteries whose own integration offers more "
         "operating modes — select another mode there without "
-        "OmniBattery reverting it.\n\n"
+        "Omnibattery reverting it.\n\n"
         "Turn off Manual Mode to resume automatic control."
     ),
     # --- infra/alarm_notifier.py: AlarmNotifier._send (driver alarm labels stay English) ---
