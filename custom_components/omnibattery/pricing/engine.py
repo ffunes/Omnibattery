@@ -5412,6 +5412,7 @@ class PricingManager:
         controller = self._controller
         controller._active_time_slot_quota_kwh = None
         controller._time_slot_floor_kwh = None
+        controller._time_slot_floor_weekly = False
         # The balance and the plan size the same horizon (#611).
         horizon_end, from_next_window = self._time_slot_horizon_end(now)
         if from_next_window:
@@ -9000,6 +9001,17 @@ class PricingManager:
                 != getattr(self._controller, "_last_eval_peak_shaving_held", False)
             )
 
+            # weekly_done: the floor was set for a weekly charge that has since
+            # completed. Without a new floor an all-day window kept the
+            # batteries at the weekly target until it closed (#1006).
+            weekly_fn = getattr(self._controller, "_weekly_full_charge_pending", None)
+            weekly_done = (
+                not is_initial_eval
+                and getattr(self._controller, "_time_slot_floor_weekly", False)
+                and getattr(self._controller, "_time_slot_floor_kwh", None) is not None
+                and not (callable(weekly_fn) and weekly_fn())
+            )
+
             # day_rolled: this mode's horizon ends at local midnight and the
             # night is meant to be planned by "the next window". A window that
             # runs through midnight (22:00-07:00) never starts again, so
@@ -9029,6 +9041,7 @@ class PricingManager:
                 floor_recovered or
                 forecast_moved or
                 peak_shaving_moved or
+                weekly_done or
                 abs(current_avg_soc - self._controller.last_evaluation_soc) >= SOC_REEVALUATION_THRESHOLD
             )
 
@@ -9051,6 +9064,11 @@ class PricingManager:
                     _LOGGER.info(
                         "RE-EVALUATING predictive grid charging: peak shaving %s (SOC: %.1f%%)",
                         "engaged" if peak_shaving_held else "released",
+                        current_avg_soc,
+                    )
+                elif weekly_done:
+                    _LOGGER.info(
+                        "RE-EVALUATING predictive grid charging: weekly full charge completed (SOC: %.1f%%)",
                         current_avg_soc,
                     )
                 elif floor_recovered:
@@ -9225,6 +9243,7 @@ class PricingManager:
             self._controller._slot_entry_time = None
             self._controller._active_time_slot_quota_kwh = None
             self._controller._time_slot_floor_kwh = None
+            self._controller._time_slot_floor_weekly = False
 
     async def _send_predictive_charging_notification(
         self,
@@ -9529,16 +9548,6 @@ class PricingManager:
         """
         ctrl = self._controller
         floor = getattr(ctrl, "_time_slot_floor_kwh", None)
-        weekly_fn = getattr(ctrl, "_weekly_full_charge_pending", None)
-        if (
-            floor is not None
-            and getattr(ctrl, "_time_slot_floor_weekly", False)
-            and not (callable(weekly_fn) and weekly_fn())
-        ):
-            # Set for a weekly charge that has now completed: the window may
-            # not re-evaluate before it ends, and the floor would pin the
-            # batteries full while the grid carries the house (#1006).
-            ctrl._time_slot_floor_kwh = floor = None
         in_slot = getattr(ctrl, "_is_in_predictive_charging_slot", None)
         stored = self._fleet_stored_kwh() if floor is not None else 0.0
         if (

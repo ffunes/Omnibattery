@@ -143,15 +143,29 @@ def test_a_weekly_window_holds_what_it_bought():
     assert "time_slot_floor_hold" in blocks
 
 
-def test_a_weekly_floor_ends_with_the_weekly_charge():
-    # An all-day window may not re-evaluate before 23:59: once the weekly
-    # charge completes its floor must not keep the batteries full.
-    manager, _, blocks = _manager(30.0, weekly=True)
-    manager._apply_time_slot_chronological_plan(_decision(2.0), now=NOW)
-    manager._controller._weekly_full_charge_pending = lambda: False
-    manager.apply_time_slot_floor_hold()
-    assert "time_slot_floor_hold" not in blocks
-    assert manager._controller._time_slot_floor_kwh is None
+@pytest.mark.parametrize(
+    ("floor_weekly", "pending", "reevaluates"),
+    [(True, False, True), (True, True, False), (False, False, False)],
+)
+def test_a_weekly_floor_is_replaced_once_the_weekly_charge_completes(
+    floor_weekly, pending, reevaluates
+):
+    # An all-day window re-evaluates only on a 30 % SOC move or a forecast
+    # revision: without this its weekly floor kept the batteries at the weekly
+    # target until 23:59 while the grid carried the house.
+    import asyncio
+
+    from tests.test_overnight_window_new_day import _time_slot_engine
+
+    now = datetime(2026, 11, 9, 13, 0)
+    engine, controller, calls = _time_slot_engine(now)
+    controller._time_slot_floor_kwh = 9.8
+    controller._time_slot_floor_weekly = floor_weekly
+    controller._weekly_full_charge_pending = lambda: pending
+
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+
+    assert calls == ([now] if reevaluates else [])
 
 
 def test_a_floor_set_without_weekly_ignores_the_weekly_state():
