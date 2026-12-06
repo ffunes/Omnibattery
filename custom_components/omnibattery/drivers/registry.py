@@ -36,8 +36,8 @@ DRIVERS: dict[str, type[BatteryDriver]] = {
     "huawei": HuaweiSolarDriver,
     "generic_ha": GenericHaEntityDriver,
     "apsystems_ezhi": ApsystemsEzhiDriver,
-    "solis_nexus": SolisNexusDriver,
     "alphaess": AlphaEssModbusDriver,
+    "solis_nexus": SolisNexusDriver,
 }
 DEFAULT_BRAND = "marstek"
 
