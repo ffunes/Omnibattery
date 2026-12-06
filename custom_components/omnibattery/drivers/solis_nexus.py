@@ -571,8 +571,8 @@ class SolisNexusDriver(BatteryDriver):
         return False
 
     async def standby(self) -> bool:
-        # RC force mode 0 releases external force control. Verify fallback mode
-        # on the physical inverter before treating this as a proven safe stop.
+        # RC force mode 0 releases external force control. Checked on Nexus units
+        # with the dongle removed: the battery then holds at 0 W.
         return (await self.apply_setpoint(0, read_back=False)).ok
 
     @classmethod

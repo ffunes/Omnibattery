@@ -27,13 +27,15 @@ The driver probes input register `33139` (battery SOC) to verify connectivity. I
 
 Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
 
-**Zero/idle behaviour:** a zero-watt target writes force mode `0` (None) and deliberately leaves the charge- and discharge-wattage registers unchanged. This releases RC force control; it does **not** prove that the inverter's physical battery power will remain at zero. The inverter may resume its configured operating mode. Verify the fallback behaviour on the actual inverter before relying on zero as a safe idle state. The Zonneplan dongle must remain physically removed.
+**Zero/idle behaviour:** a zero-watt target writes force mode `0` (None) and leaves the charge- and discharge-wattage registers unchanged. On Nexus units with the dongle removed, the battery then stays at 0 W: in testing it held its SOC for hours while the house imported from the grid. The Zonneplan dongle must remain physically removed.
 
 ## Telemetry
 
 The driver exposes battery SOC and power, battery voltage/current, BMS voltage/current and charge/discharge current limits, SOH, grid and inverter active power, and the integration's `internal_temperature` metric.
 
 The BMS current limits are used as live charge/discharge ceilings. Battery power is signed using the inverter's current-direction register. The current-direction register is an internal dependency, not a separate entity.
+
+Zonneplan disconnects the inverter's PV inputs, so nothing else feeds the battery: the power it charges or discharges is what crosses the inverter's AC port.
 
 Several adjacent load registers are intentionally not exposed until their actual widths and signedness are confirmed.
 
@@ -44,8 +46,8 @@ Several adjacent load registers are intentionally not exposed until their actual
 | Connection test fails | IP address, TCP port 502, slave ID, Modbus TCP enablement and network reachability |
 | Battery power has the wrong sign | Confirm the direction register's 0=charging / 1=discharging semantics on your firmware |
 | A command is accepted but power does not change | Check that Omnibattery is the only Modbus writer, the inverter operating mode, BMS current limits and RC timeout |
-| Zero target does not leave the battery idle | Force mode `0` releases RC control; the inverter may resume its configured operating mode. Verify the fallback behaviour on the actual inverter |
+| The battery charges or discharges on its own at a zero target | Check that the Zonneplan dongle is removed, that no other Modbus client writes the force registers, and the inverter operating mode |
 
-## Hardware validation still required
+## Hardware validation
 
-The driver implementation follows the register map and write order used by the existing Solis Modbus integration. Before relying on unattended automatic control, validate charge, discharge and zero/idle commands on the actual inverter and compare commanded power with measured battery power and SOC. In particular, verify the inverter's behaviour after force mode `0`. The Zonneplan dongle must be physically removed; do not treat a disabled Powerplay setting as an alternative.
+The driver implementation follows the register map and write order used by the existing Solis Modbus integration. Charge, discharge and zero/idle commands have been checked on Nexus units with the dongle removed. On first use, compare the commanded power with the measured battery power and SOC. The Zonneplan dongle must be physically removed; do not treat a disabled Powerplay setting as an alternative.
