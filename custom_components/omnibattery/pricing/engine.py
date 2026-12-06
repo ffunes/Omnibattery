@@ -3780,9 +3780,11 @@ class PricingManager:
             batteries.append((room, max(0.0, power_w) / 1000.0))
         return calculations.fleet_charge_power_kw(batteries, energy_kwh)
 
-    @staticmethod
-    def _fleet_discharge_limit_w(coordinators: Sequence[Any]) -> float | None:
-        """Summed discharge power of ``coordinators``; ``None`` if unknown."""
+    def _fleet_discharge_limit_w(self, coordinators: Sequence[Any]) -> float | None:
+        """Summed discharge power of ``coordinators``; ``None`` if unknown.
+
+        Never above the optional system-wide discharge limit (#1005).
+        """
         if not coordinators:
             return None
         total = 0.0
@@ -3795,7 +3797,11 @@ class PricingManager:
                 )))
             except (TypeError, ValueError):
                 return None
-        return total if math.isfinite(total) else None
+        if not math.isfinite(total):
+            return None
+        system_limit = getattr(self._controller, "_configured_system_limit", None)
+        cap = system_limit(False) if system_limit is not None else 0
+        return min(total, float(cap)) if cap > 0 else total
 
     def _scalar_horizon_end(
         self, decision_data: Mapping[str, Any], *, now: datetime, default: datetime
