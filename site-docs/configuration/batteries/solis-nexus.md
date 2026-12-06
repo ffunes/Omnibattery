@@ -12,6 +12,8 @@ Omnibattery controls the Zonneplan Nexus directly through the Solis inverter's l
 - Ensure no other Modbus client is writing control registers; Omnibattery must be the sole writer.
 - Make a Home Assistant backup before handing over battery control.
 
+If you want to keep the Zonneplan dongle and continue using Powerplay, do **not** use this native driver. Choose **Other battery via Home Assistant entities** instead.
+
 ## Add the battery
 
 1. Open **Settings → Devices & services → Add integration** and select **Omnibattery**.
@@ -23,17 +25,17 @@ The driver probes input register `33139` (battery SOC) to verify connectivity. I
 
 ## Control ownership
 
-Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
+Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
 
 **Zero/idle behaviour:** a zero-watt target writes force mode `0` (None) and deliberately leaves the charge- and discharge-wattage registers unchanged. This releases RC force control; it does **not** prove that the inverter's physical battery power will remain at zero. The inverter may resume its configured operating mode. Verify the fallback behaviour on the actual inverter before relying on zero as a safe idle state. The Zonneplan dongle must remain physically removed.
 
 ## Telemetry
 
-The driver exposes battery SOC and power, battery voltage/current, BMS voltage/current and charge/discharge current limits, SOH, grid and inverter active power, minimum cell temperature and the integration's `internal_temperature` metric.
+The driver exposes battery SOC and power, battery voltage/current, BMS voltage/current and charge/discharge current limits, SOH, grid and inverter active power, and the integration's `internal_temperature` metric.
 
 The BMS current limits are used as live charge/discharge ceilings. Battery power is signed using the inverter's current-direction register. The current-direction register is an internal dependency, not a separate entity.
 
-The previous PR mapped several adjacent load registers as overlapping 32-bit values. Those unverified load-power entities are intentionally not exposed until their actual widths and signedness are confirmed.
+Several adjacent load registers are intentionally not exposed until their actual widths and signedness are confirmed.
 
 ## Troubleshooting
 

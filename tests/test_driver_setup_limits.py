@@ -106,6 +106,7 @@ TRAIT_TABLE = {
     "indevolt": ("none", (5, 50, 20)),
     "hoymiles": ("optional", (0, 30, 10)),
     "huawei": ("none", (0, 30, 10)),
+    "solis_nexus": ("required", (7, 50, 7)),
 }
 
 

@@ -1019,8 +1019,7 @@
       "energyzero_unavailable": "The EnergyZero integration is not installed, or its `energyzero.get_energy_prices` service is unavailable. Install and configure EnergyZero first.",
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
-      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
-      "cannot_connect_solis_nexus": "Cannot connect to the Solis Nexus inverter. Check the host, port, slave ID and Modbus TCP access."
+      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry."
     },
     "abort": {
       "ip_updated": "The battery's IP address changed; the connection was updated automatically.",
@@ -1722,6 +1721,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
+        "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "Local IP address of the Solis inverter",
+          "port": "Modbus TCP port; normally 502",
+          "slave_id": "Modbus unit/slave ID configured on the inverter"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigure battery {battery_num} — Connection (Zonneplan Nexus)",
+        "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "Local IP address of the Solis inverter",
+          "port": "Modbus TCP port; normally 502",
+          "slave_id": "Modbus unit/slave ID configured on the inverter"
         }
       }
     },
@@ -2828,6 +2859,24 @@
       },
       "input_limit": {
         "name": "Input Limit"
+      },
+      "battery_current": {
+        "name": "Battery Current"
+      },
+      "battery_voltage_bms": {
+        "name": "Battery Voltage (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Battery Current (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximum Charge Current (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximum Discharge Current (BMS)"
+      },
+      "active_power": {
+        "name": "Active AC Power"
       }
     },
     "binary_sensor": {

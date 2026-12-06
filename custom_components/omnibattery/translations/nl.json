@@ -1026,8 +1026,7 @@
       "discharge_below_charge": "De ontlaad-prijsondergrens mag niet lager zijn dan de maximale (laad)prijsdrempel. Stel deze gelijk of hoger in, of laat leeg om de laaddrempel te hergebruiken.",
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
-      "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie.",
-      "cannot_connect_solis_nexus": "Kan geen verbinding maken met de Solis Nexus-omvormer. Controleer host, poort, slave-ID en toegang via Modbus TCP."
+      "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie."
     },
     "abort": {
       "ip_updated": "Het IP-adres van de batterij is gewijzigd; de verbinding is automatisch bijgewerkt.",
@@ -1735,6 +1734,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterij {battery_num} configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
         }
       }
     },

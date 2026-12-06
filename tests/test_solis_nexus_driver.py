@@ -140,6 +140,7 @@ async def test_charge_setpoint_uses_10_w_steps_and_reads_back():
         (HOLDING_REGISTERS["set_discharge_power"], 0, 1),
         (HOLDING_REGISTERS["rc_timeout"], 1, 1),
     ]
+    await driver.close()
 
 
 @pytest.mark.asyncio
@@ -222,6 +223,7 @@ async def test_discharge_setpoint_uses_10_w_steps_and_reads_back():
         (HOLDING_REGISTERS["set_discharge_power"], 123, 1),
         (HOLDING_REGISTERS["rc_timeout"], 1, 1),
     ]
+    await driver.close()
 
 
 @pytest.mark.asyncio
@@ -312,12 +314,42 @@ async def test_probe_returns_false_when_soc_read_is_a_modbus_error(monkeypatch):
     assert instances[0].closed is True
 
 
-def test_minimum_cell_temperature_is_removed_and_legacy_entity_is_obsolete():
-    from custom_components.omnibattery.drivers.solis_nexus import INPUT_REGISTERS
+ 
+@pytest.mark.asyncio
+async def test_equivalent_10_w_targets_do_not_rewrite_the_registers():
+    client = _FakeClient()
+    driver = _driver(client)
+    first = await driver.apply_setpoint(1059, read_back=False)
+    writes_after_first = list(client.writes)
+    second = await driver.apply_setpoint(1051, read_back=False)
+    assert first.net_power_w == second.net_power_w == 1050
+    assert client.writes == writes_after_first
+    await driver.apply_setpoint(0, read_back=False)
+    await driver.close()
 
-    driver = _driver()
-    assert "min_cell_temperature" not in INPUT_REGISTERS
-    assert "min_cell_temperature" not in {
-        definition["key"] for definition in driver.sensor_definitions
-    }
-    assert driver.obsolete_entity_suffixes() == ("min_cell_temperature",)
+
+@pytest.mark.asyncio
+async def test_active_setpoint_is_refreshed_before_rc_timeout():
+    import asyncio
+
+    client = _FakeClient()
+    driver = _driver(client)
+    driver._keepalive_interval_s = 0.01
+    result = await driver.apply_setpoint(1000, read_back=False)
+    assert result.ok is True
+    await asyncio.sleep(0.035)
+    assert len(client.writes) >= 8
+    await driver.apply_setpoint(0, read_back=False)
+    stopped_at = len(client.writes)
+    await asyncio.sleep(0.025)
+    assert len(client.writes) == stopped_at
+    await driver.close()
+
+
+def test_sensor_definitions_include_statistics_metadata():
+    definitions = {item["key"]: item for item in _driver().sensor_definitions}
+    for key in ("battery_soc", "battery_power", "battery_voltage", "battery_current",
+                "battery_voltage_bms", "battery_current_bms", "grid_power", "active_power"):
+        assert definitions[key].get("device_class")
+        assert definitions[key].get("state_class") == "measurement"
+        assert "precision" in definitions[key]

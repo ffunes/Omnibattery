@@ -1,7 +1,6 @@
 """Connection and reconfigure flow for a local Solis Nexus Modbus TCP inverter."""
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import voluptuous as vol
@@ -13,7 +12,6 @@ from ..const import CONF_DC_PV_CONNECTED, CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED
 from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
 from .setup import DriverSetup, FlowKind, SetupContext, saved_dc_pv_connected
 
-_LOGGER = logging.getLogger(__name__)
 STEP_CONNECTION = "battery_connection_solis_nexus"
 STEP_RECONFIGURE = "reconfigure_battery_solis_nexus"
 
@@ -42,7 +40,7 @@ async def _connection(flow, user_input: dict[str, Any] | None, ctx: SetupContext
         if await _probe(host, port, slave):
             return {CONF_NAME: user_input[CONF_NAME], CONF_HOST: host,
                     CONF_PORT: port, CONF_SLAVE_ID: slave, "brand": "solis_nexus"}
-        errors["base"] = "cannot_connect_solis_nexus"
+        errors["base"] = "cannot_connect"
     return flow.async_show_form(
         step_id=STEP_CONNECTION,
         data_schema=_schema(current, battery_num, reconfigure=options),
@@ -59,7 +57,7 @@ async def _reconfigure(flow, user_input: dict[str, Any] | None, ctx: SetupContex
         port = int(user_input.get(CONF_PORT, 502))
         slave = int(user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID))
         if not await _probe(host, port, slave):
-            errors["base"] = "cannot_connect_solis_nexus"
+            errors["base"] = "cannot_connect"
         else:
             old_host, old_port = current.get(CONF_HOST), current.get(CONF_PORT)
             if old_host and old_port and (old_host != host or int(old_port) != port):

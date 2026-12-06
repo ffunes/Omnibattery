@@ -1026,8 +1026,7 @@
       "discharge_below_charge": "Le prix plancher de décharge ne peut pas être inférieur au prix maximal (de charge). Définissez-le égal ou supérieur, ou laissez-le vide pour réutiliser le seuil de charge.",
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
-      "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie.",
-      "cannot_connect_solis_nexus": "Connexion à l'onduleur Solis Nexus impossible. Vérifiez l'hôte, le port, l'ID esclave et l'accès Modbus TCP."
+      "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie."
     },
     "abort": {
       "ip_updated": "L'adresse IP de la batterie a changé ; la connexion a été mise à jour toute seule.",
@@ -1735,6 +1734,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
         }
       }
     },
@@ -2842,6 +2873,24 @@
       },
       "input_limit": {
         "name": "Limite d'Entrée"
+      },
+      "battery_current": {
+        "name": "Courant de la batterie"
+      },
+      "battery_voltage_bms": {
+        "name": "Tension de la batterie (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Courant de la batterie (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Courant de charge maximal (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Courant de décharge maximal (BMS)"
+      },
+      "active_power": {
+        "name": "Puissance active CA"
       }
     },
     "binary_sensor": {

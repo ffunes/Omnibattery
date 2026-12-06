@@ -1026,8 +1026,7 @@
       "discharge_below_charge": "Die Entlade-Preisuntergrenze darf nicht unter dem maximalen (Lade-)Preis liegen. Setze sie gleich oder höher oder lass sie leer, um den Ladeschwellenwert wiederzuverwenden.",
       "host_or_serial_required": "Gib entweder eine IP-Adresse (TCP) oder einen seriellen Port-Pfad (Modbus RTU) ein.",
       "missing_power_sensor": "Wähle einen Geräte-Leistungssensor oder aktiviere EV-Ladestation ohne Telemetrie und wähle einen Aktivitätssensor.",
-      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus.",
-      "cannot_connect_solis_nexus": "Keine Verbindung zum Solis-Nexus-Wechselrichter. Prüfen Sie Host, Port, Slave-ID und Modbus-TCP-Zugriff."
+      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus."
     },
     "abort": {
       "ip_updated": "Die IP-Adresse der Batterie hat sich geändert; die Verbindung wurde automatisch aktualisiert.",
@@ -1735,6 +1734,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterie {battery_num} konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterie {battery_num} neu konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
         }
       }
     },
@@ -2842,6 +2873,24 @@
       },
       "input_limit": {
         "name": "Eingangslimit"
+      },
+      "battery_current": {
+        "name": "Batteriestrom"
+      },
+      "battery_voltage_bms": {
+        "name": "Batteriespannung (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Batteriestrom (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximaler Ladestrom (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximaler Entladestrom (BMS)"
+      },
+      "active_power": {
+        "name": "Wirkleistung AC"
       }
     },
     "binary_sensor": {

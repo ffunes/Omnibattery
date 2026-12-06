@@ -48,6 +48,8 @@ RC_FORCE_CHARGE = 1
 RC_FORCE_DISCHARGE = 2
 RC_POWER_STEP_W = 10
 RC_TIMEOUT_MINUTES = 1
+RC_KEEPALIVE_INTERVAL_S = 30.0
+RC_KEEPALIVE_RETRY_S = 5.0
 
 
 def _decode(words: list[int], kind: str) -> int:
@@ -67,7 +69,7 @@ class SolisNexusDriver(BatteryDriver):
     BRAND = "solis_nexus"
     SETUP = SOLIS_NEXUS_SETUP
     TRAITS = DriverTraits(
-        supports_voltage_taper=False, keeps_stored_taper_flag=True,
+        supports_voltage_taper=False,
         fixed_power_envelope=True, ip_addressed=True,
         min_soc_range=(7, 50, 7), capacity_field="required",
     )
@@ -98,33 +100,37 @@ class SolisNexusDriver(BatteryDriver):
         )
         self._lock = asyncio.Lock()
         self._shutting_down = False
+        self._active_setpoint = None
+        self._keepalive_task = None
+        self._keepalive_interval_s = RC_KEEPALIVE_INTERVAL_S
+        self._keepalive_retry_s = RC_KEEPALIVE_RETRY_S
         self._max_charge_w = int(max_charge_power_w)
         self._max_discharge_w = int(max_discharge_power_w)
         self._unit_kwarg = self._detect_unit_kwarg()
         self._capabilities = None
         self._sensor_definitions = [
             {"key": "battery_soc", "name": "Battery SOC", "register": 33139,
-             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "high"},
+             "data_type": "uint16", "scale": 1, "unit": "%", "device_class": "battery", "state_class": "measurement", "precision": 0, "scan_interval": "high"},
             {"key": "battery_power", "name": "Battery Power", "register": 33149,
-             "data_type": "uint32", "scale": 1, "unit": "W", "scan_interval": "high"},
+             "data_type": "uint32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "high"},
             {"key": "battery_voltage", "name": "Battery Voltage", "register": 33133,
-             "data_type": "uint16", "scale": 0.1, "unit": "V", "scan_interval": "medium"},
+             "data_type": "uint16", "scale": 0.1, "unit": "V", "device_class": "voltage", "state_class": "measurement", "precision": 1, "scan_interval": "medium"},
             {"key": "battery_current", "name": "Battery Current", "register": 33134,
-             "data_type": "int16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+             "data_type": "int16", "scale": 0.1, "unit": "A", "device_class": "current", "state_class": "measurement", "precision": 1, "scan_interval": "medium"},
             {"key": "battery_soh", "name": "Battery SOH", "register": 33140,
-             "data_type": "uint16", "scale": 1, "unit": "%", "scan_interval": "low"},
+             "data_type": "uint16", "scale": 1, "unit": "%", "state_class": "measurement", "precision": 0, "scan_interval": "low"},
             {"key": "battery_voltage_bms", "name": "Battery Voltage BMS", "register": 33141,
-             "data_type": "uint16", "scale": 0.01, "unit": "V", "scan_interval": "medium"},
+             "data_type": "uint16", "scale": 0.01, "unit": "V", "device_class": "voltage", "state_class": "measurement", "precision": 2, "scan_interval": "medium"},
             {"key": "battery_current_bms", "name": "Battery Current BMS", "register": 33142,
-             "data_type": "int16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+             "data_type": "int16", "scale": 0.1, "unit": "A", "device_class": "current", "state_class": "measurement", "precision": 1, "scan_interval": "medium"},
             {"key": "battery_charge_limit_bms", "name": "Battery Charge Limit BMS", "register": 33143,
-             "data_type": "uint16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+             "data_type": "uint16", "scale": 0.1, "unit": "A", "device_class": "current", "state_class": "measurement", "precision": 1, "scan_interval": "medium"},
             {"key": "battery_discharge_limit_bms", "name": "Battery Discharge Limit BMS", "register": 33144,
-             "data_type": "uint16", "scale": 0.1, "unit": "A", "scan_interval": "medium"},
+             "data_type": "uint16", "scale": 0.1, "unit": "A", "device_class": "current", "state_class": "measurement", "precision": 1, "scan_interval": "medium"},
             {"key": "grid_power", "name": "Grid Power", "register": 33151,
-             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+             "data_type": "int32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "medium"},
             {"key": "active_power", "name": "Active Power", "register": 33079,
-             "data_type": "int32", "scale": 1, "unit": "W", "scan_interval": "medium"},
+             "data_type": "int32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "medium"},
             {"key": "internal_temperature", "name": "Internal Temperature",
              "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
              "device_class": "temperature", "state_class": "measurement",
@@ -196,9 +202,6 @@ class SolisNexusDriver(BatteryDriver):
     def button_definitions(self) -> list[dict]:
         return []
 
-    def obsolete_entity_suffixes(self):
-        return ("min_cell_temperature",)
-
     @property
     def all_definitions(self) -> list[dict]:
         return self._all_definitions
@@ -232,6 +235,7 @@ class SolisNexusDriver(BatteryDriver):
             return False
 
     async def close(self) -> None:
+        await self._stop_keepalive()
         try:
             self._client.close()
         except Exception:
@@ -358,6 +362,61 @@ class SolisNexusDriver(BatteryDriver):
                     snapshot.pop("battery_power", None)
         return snapshot
 
+    def _ensure_keepalive(self) -> None:
+        if self._keepalive_task is None or self._keepalive_task.done():
+            self._keepalive_task = asyncio.create_task(
+                self._keepalive_loop(), name="omnibattery_solis_nexus_keepalive"
+            )
+
+    async def _stop_keepalive(self) -> None:
+        self._active_setpoint = None
+        task, self._keepalive_task = self._keepalive_task, None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    async def _keepalive_loop(self) -> None:
+        delay_s = self._keepalive_interval_s
+        try:
+            while self._active_setpoint is not None:
+                await asyncio.sleep(delay_s)
+                if self._active_setpoint is None:
+                    return
+                refreshed = await self._refresh_command()
+                delay_s = self._keepalive_interval_s if refreshed else self._keepalive_retry_s
+        except asyncio.CancelledError:
+            raise
+
+    async def _refresh_command(self) -> bool:
+        command = self._active_setpoint
+        if command is None:
+            return False
+        mode, charge_raw, discharge_raw = command
+        try:
+            async with self._lock:
+                if self._active_setpoint != command:
+                    return True
+                if not self.connected and not await self.connect():
+                    return False
+                sequence = (
+                    (HOLDING_REGISTERS["force_mode"], mode),
+                    (HOLDING_REGISTERS["set_charge_power"], charge_raw),
+                    (HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
+                    (HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES),
+                )
+                for address, value in sequence:
+                    if not await self._write(address, value):
+                        _LOGGER.warning("Solis Nexus RC keepalive write failed at register %s", address)
+                        return False
+            return True
+        except Exception as err:
+            if not self._shutting_down:
+                _LOGGER.warning("Solis Nexus RC keepalive failed: %s", err)
+            return False
+
     async def apply_setpoint(
         self, net_power_w: int, *, mode_hint: Optional[str] = None, read_back: bool = True
     ) -> SetpointResult:
@@ -365,18 +424,16 @@ class SolisNexusDriver(BatteryDriver):
             charge = min(self._max_charge_w, int(net_power_w))
             discharge = 0
             mode = RC_FORCE_CHARGE
-            applied_net = charge
         elif net_power_w < 0:
             charge = 0
             discharge = min(self._max_discharge_w, int(-net_power_w))
             mode = RC_FORCE_DISCHARGE
-            applied_net = -discharge
         else:
             charge = discharge = 0
             mode = RC_FORCE_NONE
-            applied_net = 0
-        # RC power values use 10 W units. Refuse sub-step commands rather than
-        # silently rounding up; all writes are under one lock to prevent poll interleave.
+
+        # The inverter accepts 10 W units. Normalize before comparing commands,
+        # so a target such as 1059 W is treated as the applied 1050 W setpoint.
         charge_raw = charge // RC_POWER_STEP_W
         discharge_raw = discharge // RC_POWER_STEP_W
         charge = charge_raw * RC_POWER_STEP_W
@@ -386,25 +443,37 @@ class SolisNexusDriver(BatteryDriver):
         elif mode == RC_FORCE_DISCHARGE and discharge == 0:
             mode = RC_FORCE_NONE
         applied_net = charge if mode == RC_FORCE_CHARGE else -discharge if mode == RC_FORCE_DISCHARGE else 0
+        command = (mode, charge_raw, discharge_raw)
+
+        if mode == RC_FORCE_NONE or self._active_setpoint != command:
+            await self._stop_keepalive()
         async with self._lock:
             if not self.connected and not await self.connect():
                 return SetpointResult(ok=False, net_power_w=0, confirmed=False, failure_reason="not_connected")
-            # Per solis_modbus #352: force mode is enabled BEFORE power and timeout.
-            # Idle is a release of external force control only. Keep both
-            # configured wattage registers untouched. Omnibattery is the sole controller.
-            writes = [await self._write(HOLDING_REGISTERS["force_mode"], mode)]
-            if mode != RC_FORCE_NONE:
-                writes.extend([
-                    await self._write(HOLDING_REGISTERS["set_charge_power"], charge_raw),
-                    await self._write(HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
-                    await self._write(HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES),
-                ])
-            if not all(writes):
-                # Release force control after a partial sequence, but never
-                # overwrite the stored wattage setpoints as part of idle.
-                await self._write(HOLDING_REGISTERS["force_mode"], RC_FORCE_NONE)
-                return SetpointResult(ok=False, net_power_w=0, confirmed=False,
-                                      failure_reason="modbus_write_failed")
+
+            already_active = mode != RC_FORCE_NONE and self._active_setpoint == command
+            if not already_active:
+                sequence = [(HOLDING_REGISTERS["force_mode"], mode)]
+                if mode != RC_FORCE_NONE:
+                    sequence.extend([
+                        (HOLDING_REGISTERS["set_charge_power"], charge_raw),
+                        (HOLDING_REGISTERS["set_discharge_power"], discharge_raw),
+                        (HOLDING_REGISTERS["rc_timeout"], RC_TIMEOUT_MINUTES),
+                    ])
+                for address, value in sequence:
+                    if not await self._write(address, value):
+                        self._active_setpoint = None
+                        await self._write(HOLDING_REGISTERS["force_mode"], RC_FORCE_NONE)
+                        return SetpointResult(
+                            ok=False, net_power_w=0, confirmed=False,
+                            failure_reason="modbus_write_failed",
+                        )
+                if mode != RC_FORCE_NONE:
+                    self._active_setpoint = command
+                    self._ensure_keepalive()
+                else:
+                    self._active_setpoint = None
+
             applied = {"force_mode": mode}
             if mode != RC_FORCE_NONE:
                 applied.update({
@@ -443,6 +512,9 @@ class SolisNexusDriver(BatteryDriver):
             )
 
     async def write_control(self, key: str, value: int) -> bool:
+        if key not in {"force_mode", "set_charge_power", "set_discharge_power"}:
+            return False
+        await self._stop_keepalive()
         if key == "force_mode":
             address = HOLDING_REGISTERS["force_mode"]
         elif key == "set_charge_power":

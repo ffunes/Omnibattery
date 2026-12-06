@@ -30,12 +30,12 @@ DRIVERS: dict[str, type[BatteryDriver]] = {
     "esphome": EsphomeEntityDriver,
     "anker": AnkerModbusDriver,
     "sessy": SessyLocalDriver,
-    "solis_nexus": SolisNexusDriver,
     "indevolt": IndevoltDriver,
     "hoymiles": HoymilesMqttDriver,
     "huawei": HuaweiSolarDriver,
     "generic_ha": GenericHaEntityDriver,
     "apsystems_ezhi": ApsystemsEzhiDriver,
+    "solis_nexus": SolisNexusDriver,
 }
 DEFAULT_BRAND = "marstek"
 
