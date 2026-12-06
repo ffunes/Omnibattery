@@ -194,6 +194,8 @@ def test_predictive_extended_horizon_labels_sunrise_and_overnight_leg():
 
     assert "| kWh | Today | Night → 06:30 | Total |" in message
     assert "| 📊 House consumption | 10.40 | 1.75 | 12.15 |" in message
+    # #1002: the sun is all today's; the night leg has none.
+    assert "| ☀️ Solar forecast | 3.00 | 0.00 | 3.00 |" in message
     assert "Sufficient energy for the rest of today and tonight until sunrise (06:30)" in message
 
 
