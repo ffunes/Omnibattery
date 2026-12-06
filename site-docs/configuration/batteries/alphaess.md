@@ -48,7 +48,7 @@ The unit reports SOC, SoH, battery and AC power, pack voltage and current, minim
 
     Omnibattery enforces **Max SOC** and **Min SOC** in software. The dispatch itself targets `100 %` while charging and `10 %` while discharging, so changing the limits or a Weekly Full Charge never has to reach the unit; a `0 W` hold targets the current SOC.
 
-    **Max Charge Power** and **Max Discharge Power** show the highest BMS limits seen since Home Assistant started. The live limits, which follow SOC and temperature, are applied when Omnibattery shares power between batteries.
+    **Max Charge Power** and **Max Discharge Power** show the highest BMS limits seen. The live limits, which follow SOC and temperature, are applied when Omnibattery shares power between batteries.
 
     Measured on the tested unit: the AC power settles within ±2 W of the setpoint in both directions down to `50 W`. Dead time is about 1.5–3 s, followed by a ramp of about 90–100 W/s. Conversion losses are roughly 90–100 W plus a few percent, and the unit draws about 15 W while idle.
 

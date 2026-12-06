@@ -420,6 +420,26 @@ def test_from_config_reads_the_stored_battery():
     assert (driver._host, driver._port, driver._slave_id) == ("192.0.2.10", 502, 85)
 
 
+def test_restart_keeps_the_stored_ceiling():
+    from unittest.mock import MagicMock
+
+    from custom_components.omnibattery.drivers.base import DriverContext
+
+    context = DriverContext(
+        hass=MagicMock(), name="AlphaESS 1", device_key="k",
+        max_charge_power_w=2000, max_discharge_power_w=2000,
+        persist=lambda k, v: None, stored=lambda k: None,
+    )
+    driver = AlphaEssModbusDriver.from_config(
+        {"brand": "alphaess", "host": "192.0.2.10", "device_max_charge_power": 3250,
+         "device_max_discharge_power": 4082}, context
+    )
+    # First read after a restart with a full pack: live 2509 W must not become the ceiling.
+    full = driver._decode_battery(BATTERY_FULL)
+    assert (full["max_charge_power"], full["max_discharge_power"]) == (3250, 4191)
+    assert driver.dynamic_charge_limit_w({}) == 2509
+
+
 def test_published_ceiling_is_the_highest_reading_live_limit_follows():
     driver = _driver()
     half = driver._decode_battery(BATTERY_HALF)          # 3250 / 4082

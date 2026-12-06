@@ -47,6 +47,8 @@ La unidad informa del SOC, el SoH, la potencia de batería y de CA, la tensión 
 
     Omnibattery aplica **Max SOC** y **Min SOC** por software. El despacho apunta a `100 %` al cargar y a `10 %` al descargar; una retención de `0 W` apunta al SOC actual.
 
+    **Max Charge Power** y **Max Discharge Power** muestran los límites del BMS más altos que se han visto. Los límites en vivo, que siguen al SOC y a la temperatura, se aplican cuando Omnibattery reparte la potencia entre baterías.
+
     Medido en la unidad probada: la potencia de CA se estabiliza a ±2 W de la consigna en ambos sentidos, hasta `50 W`. El tiempo muerto es de unos 1,5–3 s, seguido de una rampa de unos 90–100 W/s.
 
     **Inverter Efficiency** es el rendimiento de conversión CA/CC en el sentido actual, como cociente de energías durante el último minuto de flujo estable; es desconocido por debajo de `200 W` y durante los primeros `45 s` tras un cambio de sentido. Los contadores de energía total son del BMS, del lado de las celdas: su cociente (**Round-Trip Efficiency Total**, ~95 %) es el rendimiento de las celdas, no el de ida y vuelta en CA.

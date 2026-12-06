@@ -384,6 +384,8 @@ class AlphaEssModbusDriver(BatteryDriver):
             battery_config.get("slave_id", DEFAULT_SLAVE_ID),
             max_charge_power_w=context.max_charge_power_w,
             max_discharge_power_w=context.max_discharge_power_w,
+            rated_charge_w=int(battery_config.get("device_max_charge_power") or 0),
+            rated_discharge_w=int(battery_config.get("device_max_discharge_power") or 0),
         )
 
     def __init__(
@@ -396,6 +398,8 @@ class AlphaEssModbusDriver(BatteryDriver):
         max_charge_power_w: int = _HW_MAX_POWER_W,
         max_discharge_power_w: int = _HW_MAX_POWER_W,
         clock=time.monotonic,
+        rated_charge_w: int = 0,
+        rated_discharge_w: int = 0,
     ) -> None:
         self._host = host
         self._port = port
@@ -406,9 +410,10 @@ class AlphaEssModbusDriver(BatteryDriver):
         _ = (max_charge_power_w, max_discharge_power_w)
         self._dynamic_max_charge_w = _HW_MAX_POWER_W
         self._dynamic_max_discharge_w = _HW_MAX_POWER_W
-        # Highest BMS power limits seen, published as the device ceiling.
-        self._rated_charge_w = 0
-        self._rated_discharge_w = 0
+        # Highest BMS power limits seen, published as the device ceiling; seeded
+        # from the stored one so a restart does not drop it to the first read.
+        self._rated_charge_w = min(_HW_MAX_POWER_W, max(0, rated_charge_w))
+        self._rated_discharge_w = min(_HW_MAX_POWER_W, max(0, rated_discharge_w))
         self._last_soc: Optional[float] = None
         self._last_dc_power_w: Optional[int] = None    # +discharge, from the battery block
         self._last_net_power_w: Optional[int] = None
@@ -425,8 +430,7 @@ class AlphaEssModbusDriver(BatteryDriver):
             ReadGroup(scan_interval="low", keys=_SYSTEM_KEYS),
         ]
         self._capabilities = DriverCapabilities(
-            # SOC limits are enforced by Omnibattery in software; the driver also
-            # passes them as the dispatch SOC target as a hardware backstop.
+            # SOC limits are enforced by Omnibattery in software.
             hardware_soc_cutoff=False,
             has_force_mode=False,
             push_telemetry=False,
@@ -551,7 +555,7 @@ class AlphaEssModbusDriver(BatteryDriver):
         if wanted & set(_INVERTER_KEYS):
             regs = await self._client.async_read_holding_block(_INVERTER_ADDR, _INVERTER_LEN)
             if regs and len(regs) >= _INVERTER_LEN:
-                inverter = self._decode_inverter(regs, self._last_dc_power_w)
+                inverter = self._decode_inverter(regs)
                 inverter["inverter_efficiency"] = self._windowed_efficiency(
                     inverter["ac_power"], self._last_dc_power_w
                 )
@@ -633,7 +637,7 @@ class AlphaEssModbusDriver(BatteryDriver):
         }
 
     @staticmethod
-    def _decode_inverter(r: list[int], dc_power_w: Optional[int] = None) -> dict:
+    def _decode_inverter(r: list[int]) -> dict:
         ac = _s32(r, 0x0C)                             # +discharge on the wire
         if abs(ac) <= _STANDBY_BAND_W:
             state = _STATE_STANDBY
@@ -641,7 +645,6 @@ class AlphaEssModbusDriver(BatteryDriver):
             state = _STATE_CHARGE
         else:
             state = _STATE_DISCHARGE
-        _ = dc_power_w  # efficiency is windowed in read_telemetry
         return {
             "grid_voltage": r[0x00],
             "grid_current": r[0x03],

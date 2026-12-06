@@ -4,7 +4,7 @@
 
 ### Added
 
-- **AlphaESS SMILE / Zinvolt driver** (#1003): local Modbus TCP control of AlphaESS SMILE storage systems, including Zinvolt-branded units, without the vendor cloud. Thanks to @Bochelork.
+- **AlphaESS SMILE / Zinvolt driver** (PR#1003): local Modbus TCP control of AlphaESS SMILE storage systems, including Zinvolt-branded units, without the vendor cloud. Thanks to @bochelork.
 
 ### Changed
 
