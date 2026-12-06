@@ -6,17 +6,17 @@ Elige la vía que coincida con tu batería y con cómo está conectada a Home As
 
 | Lo que tienes | Lo que necesitas | Selecciona en el asistente | Guía de configuración |
 |---|---|---|---|
-| Marstek Venus conectada directamente o mediante una pasarela Modbus | Una conexión Ethernet, RS-485 o USB accesible | **Marstek Venus** | [Marstek](marstek.md) |
-| Marstek Venus conectada mediante un puente LilyGo | El firmware ESPHome compatible y su dispositivo en Home Assistant | **Marstek via LilyGo RS485 (ESPHome)** | [ESPHome / LilyGo](esphome-lilygo.md) |
-| Zendure SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC Pro/+, 3000 Mix AC+, 4000 Mix AC+ o 4000 Mix Pro | La dirección IP local del dispositivo y HEMS desactivado | **Zendure SolarFlow** | [Zendure](zendure.md) |
+| AlphaESS SMILE o Zinvolt Base | Modbus TCP, un cliente cada vez | **AlphaESS SMILE / Zinvolt** | [AlphaESS SMILE / Zinvolt](alphaess.md) |
 | Anker SOLIX Solarbank Max AC, 4 E5000 Pro o XE AC | Modbus TCP y Third-Party Control activados | **Anker SOLIX Solarbank Max AC / 4 E5000 Pro** (también detecta XE AC) | [Anker SOLIX](anker.md) |
-| Sessy Home Battery | Un dongle Sessy accesible y sus credenciales | **Sessy** | [Sessy](sessy.md) |
-| Zonneplan Nexus con Solis S6-EH3P10K-H-ZP | Modbus TCP local activado en el inversor; retira físicamente el dongle de control de Zonneplan | **Zonneplan Nexus (Solis)** | [Zonneplan Nexus](solis-nexus.md) |
-| Indevolt SolidFlex o PowerFlex | La API local activada y el modo Tiempo real elegido en la app de Indevolt | **Indevolt SolidFlex / PowerFlex** | [Indevolt](indevolt.md) |
+| APsystems EZHI | Local Mode activado en la app AP EasyPower | **APsystems EZHI** | [APsystems EZHI](apsystems-ezhi.md) |
 | Hoymiles MS-A2 o HiBattery compatible | MQTT configurado en Home Assistant y el ID completo del dispositivo | **Hoymiles MQTT** | [Hoymiles MQTT](hoymiles.md) |
 | Huawei SUN2000 con LUNA2000 | Un extremo Modbus TCP y Huawei Solar o escrituras Modbus directas | **Huawei SUN2000 + LUNA2000** | [Huawei](huawei.md) |
-| APsystems EZHI | Local Mode activado en la app AP EasyPower | **APsystems EZHI** | [APsystems EZHI](apsystems-ezhi.md) |
-| AlphaESS SMILE o Zinvolt Base | Modbus TCP, un cliente cada vez | **AlphaESS SMILE / Zinvolt** | [AlphaESS SMILE / Zinvolt](alphaess.md) |
+| Indevolt SolidFlex o PowerFlex | La API local activada y el modo Tiempo real elegido en la app de Indevolt | **Indevolt SolidFlex / PowerFlex** | [Indevolt](indevolt.md) |
+| Marstek Venus conectada directamente o mediante una pasarela Modbus | Una conexión Ethernet, RS-485 o USB accesible | **Marstek Venus** | [Marstek](marstek.md) |
+| Marstek Venus conectada mediante un puente LilyGo | El firmware ESPHome compatible y su dispositivo en Home Assistant | **Marstek via LilyGo RS485 (ESPHome)** | [ESPHome / LilyGo](esphome-lilygo.md) |
+| Sessy Home Battery | Un dongle Sessy accesible y sus credenciales | **Sessy** | [Sessy](sessy.md) |
+| Zendure SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC Pro/+, 3000 Mix AC+, 4000 Mix AC+ o 4000 Mix Pro | La dirección IP local del dispositivo y HEMS desactivado | **Zendure SolarFlow** | [Zendure](zendure.md) |
+| Zonneplan Nexus con Solis S6-EH3P10K-H-ZP | Modbus TCP local activado en el inversor; retira físicamente el dongle de control de Zonneplan | **Zonneplan Nexus (Solis)** | [Zonneplan Nexus](solis-nexus.md) |
 | Cualquier otra batería que ya lea otra integración de Home Assistant | Sus sensores de estado de carga y potencia, y su capacidad en kWh | **Other battery via Home Assistant entities** | [Otras baterías](generic-ha.md) |
 
 ![Selector de marca de batería](../../assets/screenshots/configuration/battery-brand-form.png){ width="650" style="display: block; margin: 0 auto;" }

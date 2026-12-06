@@ -1,4 +1,4 @@
-"""Driver registry: ordering, brand ids, fallback and the redaction union."""
+"""Driver registry: brand ids, fallback and the redaction union."""
 from __future__ import annotations
 
 import logging
@@ -12,13 +12,6 @@ from custom_components.omnibattery.drivers.registry import (
     driver_class,
     redact_keys,
 )
-
-
-def test_selector_order_is_the_registry_order():
-    assert list(DRIVERS)[:8] == [  # a new brand is appended after these
-        "marstek", "zendure", "esphome", "anker",
-        "sessy", "indevolt", "hoymiles", "huawei",
-    ]
 
 
 def test_each_class_declares_its_own_brand_and_identity():

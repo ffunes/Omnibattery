@@ -49,8 +49,9 @@ from tests.flow_harness import (  # noqa: F401  (fixtures are used by name)
     probes,
 )
 
-# The selector of today: values, labels and order. A brand registered later
-# (plan T8.3) is listed after these, so the tests compare this prefix.
+# The selector of today: values and labels. The selector lists brands
+# alphabetically by label with the generic entity driver last, so a brand
+# registered later lands in its place between these.
 TODAY_OPTIONS = [
     {"value": "marstek", "label": "Marstek Venus"},
     {"value": "zendure", "label": "Zendure SolarFlow"},
@@ -61,6 +62,13 @@ TODAY_OPTIONS = [
     {"value": "hoymiles", "label": "Hoymiles MQTT"},
     {"value": "huawei", "label": "Huawei SUN2000 + LUNA2000"},
 ]
+
+
+def assert_selector_order(options):
+    """Alphabetical by label (case ignored), the generic entity driver last."""
+    assert options[-1]["value"] == "generic_ha"
+    labels = [option["label"].casefold() for option in options[:-1]]
+    assert labels == sorted(labels)
 
 FAKE = "fakebrand"
 CONNECT = "battery_connection_fake"
@@ -207,8 +215,11 @@ def selector_of(result) -> tuple[list, object]:
 # --------------------------------------------------------------------------- selector (no hass)
 
 
-def test_selector_options_are_todays_literal_list():
-    assert _brand_selector_options()[:len(TODAY_OPTIONS)] == TODAY_OPTIONS
+def test_selector_options_are_todays_brands_in_alphabetical_order():
+    options = _brand_selector_options()
+    assert all(option in options for option in TODAY_OPTIONS)
+    assert {option["value"] for option in options} == set(registry.DRIVERS)
+    assert_selector_order(options)
 
 
 def test_only_migrated_brands_have_a_setup():
@@ -220,7 +231,7 @@ def test_fake_brand_is_not_visible_outside_its_fixture():
     for cls in (MarstekVenusConfigFlow, OptionsFlowHandler):
         assert not hasattr(cls, f"async_step_{CONNECT}")
         assert not hasattr(cls, f"async_step_{EXTRA}")
-    assert _brand_selector_options()[:len(TODAY_OPTIONS)] == TODAY_OPTIONS
+    assert FAKE not in {option["value"] for option in _brand_selector_options()}
 
 
 def test_generated_steps_are_real_wrapped_coroutines(fake_brand):
@@ -255,7 +266,7 @@ async def test_selector_in_both_flows_is_identical_to_today(flow_env):
         "user": dict(SYSTEM_INPUT), "batteries": {"num_batteries": 1},
     }, stop_at="battery_brand")
     options, default = selector_of(result)
-    assert options[:len(TODAY_OPTIONS)] == TODAY_OPTIONS
+    assert options == _brand_selector_options()
     assert default == "marstek"  # the config flow always starts on Marstek
 
     entry = flow_env.make_entry([dict(CASES["zendure"].existing)])
@@ -265,11 +276,11 @@ async def test_selector_in_both_flows_is_identical_to_today(flow_env):
         "init": "batteries", "battery_count": {"num_batteries": 1},
     }, stop_at="battery_brand")
     options, default = selector_of(result)
-    assert options[:len(TODAY_OPTIONS)] == TODAY_OPTIONS
+    assert options == _brand_selector_options()
     assert default == "zendure"  # the options flow starts on the stored brand
 
 
-async def test_selector_lists_the_registered_fake_brand_last(flow_env, fake_brand):
+async def test_selector_sorts_the_registered_fake_brand_in(flow_env, fake_brand):
     hass = flow_env.hass
     manager = hass.config_entries.flow
     result = await manager.async_init(DOMAIN, context={"source": SOURCE_USER})
@@ -277,8 +288,8 @@ async def test_selector_lists_the_registered_fake_brand_last(flow_env, fake_bran
         "user": dict(SYSTEM_INPUT), "batteries": {"num_batteries": 1},
     }, stop_at="battery_brand")
     options, _ = selector_of(result)
-    assert options[:len(TODAY_OPTIONS)] == TODAY_OPTIONS
-    assert options[-1] == {"value": FAKE, "label": "Fake Brand"}
+    assert {"value": FAKE, "label": "Fake Brand"} in options
+    assert_selector_order(options)
 
 
 # --------------------------------------------------------------------------- config flow (add)

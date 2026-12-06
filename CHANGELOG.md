@@ -9,6 +9,7 @@
 
 ### Changed
 
+- **Battery brands in alphabetical order**: in the setup wizard's brand list and in the docs, with "Other battery via Home Assistant entities" last. The docs home, compatibility page and README now also list AlphaESS, APsystems and Zonneplan Nexus.
 - **Changing a battery's max charge power re-plans** (#978): grid-charge slots are sized with the new limit at once, not at the next scheduled evaluation.
 - **Target Grid Power help warns about grid charging** (#875): a positive value charges from the grid at any price, and the Charge price ceiling doesn't limit it.
 - **Guaranteed Minimum SOC is a level to have at sunrise** (#1001): without a Charge Price Ceiling the plan buys what is missing in the cheapest hours before the sun instead of at once at any price, and no longer holds the battery at it all night. Thanks to @MichielVM88.

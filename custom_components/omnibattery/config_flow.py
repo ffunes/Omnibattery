@@ -1291,10 +1291,13 @@ def _install_driver_steps(flow_class, setup, brand: str, setter=setattr) -> list
 
 
 def _brand_selector_options() -> list[dict[str, str]]:
-    """Brand selector options: registry order and each driver's ``LABEL``."""
+    """Brand selector options: alphabetical by ``LABEL``, the generic entity driver last."""
     return [
         {"value": brand, "label": cls.LABEL}
-        for brand, cls in registry.DRIVERS.items()
+        for brand, cls in sorted(
+            registry.DRIVERS.items(),
+            key=lambda item: (item[0] == "generic_ha", item[1].LABEL.casefold()),
+        )
     ]
 
 
