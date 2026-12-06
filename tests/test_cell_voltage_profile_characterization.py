@@ -131,7 +131,8 @@ def test_no_other_driver_module_publishes_the_key():
         text = path.read_text(encoding="utf-8")
         # Marstek's registers live in const/ (its driver tests the key in its index).
         assert bool(pattern.search(text)) is (
-            path.stem in {"esphome", "zendure", "marstek"}
+            # AlphaESS publishes it without a profile (cell_voltage_profile=None).
+            path.stem in {"esphome", "zendure", "marstek", "alphaess"}
         ), path.name
 
 

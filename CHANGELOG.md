@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **AlphaESS SMILE / Zinvolt driver** (#1003): local Modbus TCP control of AlphaESS SMILE storage systems, including Zinvolt-branded units, without the vendor cloud. Thanks to @Bochelork.
+
 ### Changed
 
 - **Changing a battery's max charge power re-plans** (#978): grid-charge slots are sized with the new limit at once, not at the next scheduled evaluation.
