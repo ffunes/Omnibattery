@@ -129,10 +129,50 @@ def test_a_window_with_spare_energy_discharges_only_the_spare():
     assert manager._controller._time_slot_floor_kwh == pytest.approx(9.5 - spare, abs=0.05)
 
 
-def test_a_weekly_full_charge_keeps_its_own_behaviour():
-    manager, _, _ = _manager(30.0, weekly=True)
+def test_a_weekly_window_holds_what_it_bought():
+    # #1006: bought to ~98% at 00:00, then spent inside the same valley window.
+    manager, _, blocks = _manager(30.0, weekly=True)
+    decision = manager._apply_time_slot_chronological_plan(_decision(2.0), now=NOW)
+    quota = decision["active_slot_energy_target_kwh"]
+    assert quota > 0
+    assert manager._controller._time_slot_floor_kwh == pytest.approx(3.0 + quota)
+
+    # At the target, still pending: discharge is blocked at the floor.
+    manager._controller.coordinators[0].data["battery_soc"] = 30.0 + quota * 10
+    manager.apply_time_slot_floor_hold()
+    assert "time_slot_floor_hold" in blocks
+
+
+@pytest.mark.parametrize(
+    ("floor_weekly", "pending", "reevaluates"),
+    [(True, False, True), (True, True, False), (False, False, False)],
+)
+def test_a_weekly_floor_is_replaced_once_the_weekly_charge_completes(
+    floor_weekly, pending, reevaluates
+):
+    # An all-day window re-evaluates only on a 30 % SOC move or a forecast
+    # revision: without this its weekly floor kept the batteries at the weekly
+    # target until 23:59 while the grid carried the house.
+    import asyncio
+
+    from tests.test_overnight_window_new_day import _time_slot_engine
+
+    now = datetime(2026, 11, 9, 13, 0)
+    engine, controller, calls = _time_slot_engine(now)
+    controller._time_slot_floor_kwh = 9.8
+    controller._time_slot_floor_weekly = floor_weekly
+    controller._weekly_full_charge_pending = lambda: pending
+
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+
+    assert calls == ([now] if reevaluates else [])
+
+
+def test_a_floor_set_without_weekly_ignores_the_weekly_state():
+    manager, _, blocks = _manager(30.0)
     manager._apply_time_slot_chronological_plan(_decision(2.0), now=NOW)
-    assert manager._controller._time_slot_floor_kwh is None
+    manager.apply_time_slot_floor_hold()
+    assert "time_slot_floor_hold" in blocks
 
 
 @pytest.mark.parametrize(
@@ -152,7 +192,6 @@ def test_the_hold_blocks_discharge_at_the_floor(soc, blocked):
     "change",
     [
         {"_is_in_predictive_charging_slot": lambda: False},
-        {"_weekly_full_charge_pending": lambda: True},
         {"predictive_charging_mode": "dynamic_pricing"},
         {"_time_slot_floor_kwh": None},
     ],

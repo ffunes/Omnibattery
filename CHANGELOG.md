@@ -19,6 +19,7 @@
 - **Zonneplan export from 2027, and the sun bonus on battery export** (#326, #997, PR#986): from 1 January 2027 export is valued at bare EPEX, plus the sun bonus in daylight. The bonus now also pays battery export and is worked out on bare EPEX, so it is slightly lower from now on. Thanks to @TvdBrink, @devries104-rgb and @OggVorbis.
 - **High-Price Sale no longer sells on its own right after a reload** (#1000): until the startup plan was ready it could sell for a few seconds inside a quarter the plan held, and its status kept showing that old plan's sales while the optimizer decided them. Thanks to @FutureCow.
 - **The plan respects the system discharge power limit** (#1005): with the optional system limit below the batteries' sum, the plan counted on the full sum and bought too much from the grid; High-Price Sale and Smart Pre-Discharge counted on it too. Thanks to @aljenk.
+- **Time Slot keeps what a weekly charge window bought** (#1006): on the weekly full charge day the battery no longer spends it again inside the same cheap window; once the weekly charge completes the window re-plans its usual floor.
 
 ## [2.0.0b6] - 2026-12-04
 
