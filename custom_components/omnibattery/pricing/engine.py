@@ -5436,14 +5436,14 @@ class PricingManager:
             for allocation in plan.allocations
             if allocation.slot.start <= now < allocation.slot.end
         )
-        weekly_fn = getattr(controller, "_weekly_full_charge_pending", None)
-        if any(slot.start <= now < slot.end for slot in candidates) and not (
-            callable(weekly_fn) and weekly_fn()
-        ):
+        if any(slot.start <= now < slot.end for slot in candidates):
             # Stored energy the window must end with. A window that charges
             # holds at its target: discharging it again inside the same cheap
-            # window only loses the round trip. One that does not charge may
-            # spend what the plan's lowest point (no grid) leaves spare.
+            # window only loses the round trip, on a weekly day too (#1006).
+            # One that does not charge may spend what the plan's lowest point
+            # (no grid) leaves spare.
+            weekly_fn = getattr(controller, "_weekly_full_charge_pending", None)
+            controller._time_slot_floor_weekly = bool(callable(weekly_fn) and weekly_fn())
             stored = self._fleet_stored_kwh()
             controller._time_slot_floor_kwh = (
                 stored + quota
@@ -9530,6 +9530,15 @@ class PricingManager:
         ctrl = self._controller
         floor = getattr(ctrl, "_time_slot_floor_kwh", None)
         weekly_fn = getattr(ctrl, "_weekly_full_charge_pending", None)
+        if (
+            floor is not None
+            and getattr(ctrl, "_time_slot_floor_weekly", False)
+            and not (callable(weekly_fn) and weekly_fn())
+        ):
+            # Set for a weekly charge that has now completed: the window may
+            # not re-evaluate before it ends, and the floor would pin the
+            # batteries full while the grid carries the house (#1006).
+            ctrl._time_slot_floor_kwh = floor = None
         in_slot = getattr(ctrl, "_is_in_predictive_charging_slot", None)
         stored = self._fleet_stored_kwh() if floor is not None else 0.0
         if (
@@ -9537,7 +9546,6 @@ class PricingManager:
             or getattr(ctrl, "predictive_charging_mode", None)
             != PREDICTIVE_MODE_TIME_SLOT
             or not (callable(in_slot) and in_slot())
-            or (callable(weekly_fn) and weekly_fn())
             # 50 Wh fixed, not one SOC point: the charge stops up to a point
             # above the floor, so at most one point is let out (#938).
             or stored > floor + ENERGY_TOLERANCE_KWH
