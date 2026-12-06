@@ -244,7 +244,7 @@ class ChronologicalEvaluationRequest:
     export_choice_min_saving: float = 0.0
     # High-Price Sale "surplus + arbitrage" on (step 7): a slot may sell at a
     # net grid export of up to ``sell_power_kw``, battery energy priced at
-    # ``battery_export_prices`` (no solar-only bonus); the arbitrage margin per
+    # ``battery_export_prices``; the arbitrage margin per
     # kWh sold decides.
     sell_allowed: bool = False
     sell_power_kw: float = 0.0

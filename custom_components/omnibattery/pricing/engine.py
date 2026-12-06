@@ -1562,13 +1562,8 @@ class PricingManager:
         self._future_price_slots_cache[horizon_end] = tuple(slots)
         return list(slots)
 
-    def get_future_export_price_slots(
-        self, horizon_end=None, *, solar_bonus: bool = True
-    ) -> list:
+    def get_future_export_price_slots(self, horizon_end=None) -> list:
         """Return future slots from the export/feed-in curve.
-
-        ``solar_bonus=False`` omits Zonneplan's sun bonus, which pays for solar
-        production only, so battery export must not be valued with it.
 
         Falls back to the import curve when no export sensor is configured,
         which is both the historical behaviour and the economically correct one
@@ -1627,9 +1622,9 @@ class PricingManager:
     def current_trade_prices(self) -> tuple[float, float, float] | None:
         """Buy price and the two sell prices of the moment, or None without one.
 
-        The sell prices are for solar export (with Zonneplan's sun bonus) and
-        for what the battery exports (without it). With no export curve both
-        are the buy price, the planner's own rule (net metering).
+        Solar and battery export sell at the same price: Zonneplan's sun bonus
+        pays both (#997). With no export curve both are the buy price, the
+        planner's own rule (net metering).
         """
         buy = self._get_current_price()
         if buy is None:
@@ -1637,15 +1632,10 @@ class PricingManager:
         if not self._has_export_curve():
             return buy, buy, buy
         now = self._now()
-        sells = []
-        for solar_bonus in (True, False):
-            for slot in self.get_future_export_price_slots(solar_bonus=solar_bonus):
-                if slot.start <= now < slot.end:
-                    sells.append(slot.price)
-                    break
-            else:
-                return None
-        return buy, sells[0], sells[1]
+        for slot in self.get_future_export_price_slots():
+            if slot.start <= now < slot.end:
+                return buy, slot.price, slot.price
+        return None
 
     def _apply_zonneplan_export_curve(
         self,
@@ -4155,12 +4145,10 @@ class PricingManager:
         )
 
     def _optimizer_export_prices(
-        self, slots: Sequence[PriceSlot], horizon_end: datetime, *, solar_bonus: bool = True
+        self, slots: Sequence[PriceSlot], horizon_end: datetime
     ) -> dict[datetime, float] | None:
         """Export price per import slot start, from the export sensor (lowest
-        overlapping price); without a sensor solar exports at 0 (design §3).
-        ``solar_bonus=False`` for battery energy (Zonneplan pays the bonus on
-        solar production only)."""
+        overlapping price); without a sensor solar exports at 0 (design §3)."""
         if not self._has_export_curve() or not slots:
             return None
         local_end = (
@@ -4169,7 +4157,7 @@ class PricingManager:
             else horizon_end.astimezone(self._now().tzinfo).replace(tzinfo=None)
         )
         try:
-            exports = self.get_future_export_price_slots(local_end, solar_bonus=solar_bonus)
+            exports = self.get_future_export_price_slots(local_end)
         except Exception:  # noqa: BLE001 - a flaky export sensor exports at 0
             return None
         prices: dict[datetime, float] = {}
@@ -4850,9 +4838,7 @@ class PricingManager:
                 else None
             )
             battery_export_prices = (
-                self._optimizer_export_prices(slots, horizon_end, solar_bonus=False)
-                if export_prices and self._sale_enabled()
-                else None
+                export_prices if export_prices and self._sale_enabled() else None
             )
             # Smart Pre-Discharge in the plan: only with export prices (without
             # them the module keeps deciding, design §2.6 A).
@@ -4879,10 +4865,10 @@ class PricingManager:
                     * float(c.data.get("battery_total_energy", 0) or 0)
                     for c in eligible
                 )
-                # Battery energy (no solar bonus), only where the battery may
-                # discharge: no no-discharge window, above the discharge price
-                # threshold when that control is on (D4 stays in real time).
-                room_prices = self._optimizer_export_prices(slots, horizon_end, solar_bonus=False) or {}
+                # Battery energy, only where the battery may discharge: no
+                # no-discharge window, above the discharge price threshold when
+                # that control is on (D4 stays in real time).
+                room_prices = export_prices
                 blocked = {s.start for s in self._curtailment_operation_blocked_slots(list(slots))}
                 floor_price = self._dp_price_discharge_threshold()
                 by_start = {s.start: s.price for s in (price_curve or slots)}

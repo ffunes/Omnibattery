@@ -63,8 +63,6 @@ class TradePrices(NamedTuple):
     """Prices of the moment, in currency/kWh."""
 
     buy: float
-    # Zonneplan pays its sun bonus for solar export only, so what the battery
-    # adds to the export is worth less than what the panels export.
     sell_solar: float
     sell_battery: float
 

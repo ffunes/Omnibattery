@@ -219,10 +219,8 @@ def test_battery_export_curve_receives_bonus_in_daylight_and_bare_epex_at_night(
     horizon = datetime(2999, 1, 2)
     # Both solar and battery export receive the bonus during sun hours (0.132)
     assert manager.get_future_export_price_slots(horizon)[0].price == pytest.approx(0.132)
-    assert manager.get_future_export_price_slots(horizon, solar_bonus=False)[0].price == pytest.approx(0.132)
     # Night export receives bare EPEX (0.100)
     assert manager.get_future_export_price_slots(horizon)[1].price == pytest.approx(0.100)
-    assert manager.get_future_export_price_slots(horizon, solar_bonus=False)[1].price == pytest.approx(0.100)
 
 
 def test_pre_2027_export_curve_uses_tax_inclusive_net_metering_base():
@@ -250,10 +248,8 @@ def test_pre_2027_export_curve_uses_tax_inclusive_net_metering_base():
     horizon = datetime(2026, 9, 13)
     # In daylight, export receives tax_included + bonus uplift: 0.2518481 + 0.032 = 0.2838481
     assert manager.get_future_export_price_slots(horizon)[0].price == pytest.approx(0.2838481)
-    assert manager.get_future_export_price_slots(horizon, solar_bonus=False)[0].price == pytest.approx(0.2838481)
     # At night, export receives tax_included directly under net metering with no bonus
     assert manager.get_future_export_price_slots(horizon)[1].price == pytest.approx(0.2518481)
-    assert manager.get_future_export_price_slots(horizon, solar_bonus=False)[1].price == pytest.approx(0.2518481)
 
 
 def test_legacy_entries_without_tax_excluded_keep_price_without_bonus():
@@ -294,7 +290,7 @@ def test_new_year_eve_transition_from_net_metering_to_bare_epex():
     manager = PricingManager(SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller)
     manager._now = lambda: datetime(2026, 12, 31, 23, 0)
 
-    slots = manager.get_future_export_price_slots(datetime(2027, 1, 2), solar_bonus=False)
+    slots = manager.get_future_export_price_slots(datetime(2027, 1, 2))
     assert len(slots) == 2
     # 2026 slot: net-metered tax-included base
     assert slots[0].price == pytest.approx(0.2518481)

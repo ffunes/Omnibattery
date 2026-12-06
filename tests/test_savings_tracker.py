@@ -336,17 +336,17 @@ async def test_unreadable_total_loads_as_zero_and_keeps_the_start_date(world):
 # Prices of the moment
 # ----------------------------------------------------------------------
 
-def _pricing(buy, export_slots=None):
+def _pricing(buy, export_price=None):
     now = datetime(2026, 12, 1, 12, 30)
     mgr = object.__new__(PricingManager)
     mgr._get_current_price = lambda: buy
     mgr._now = lambda: now
-    mgr._has_export_curve = lambda: export_slots is not None
-    mgr.get_future_export_price_slots = lambda solar_bonus=True: [
+    mgr._has_export_curve = lambda: export_price is not None
+    mgr.get_future_export_price_slots = lambda: [
         SimpleNamespace(
             start=now.replace(minute=0),
             end=now.replace(minute=0) + timedelta(hours=1),
-            price=export_slots[0 if solar_bonus else 1],
+            price=export_price,
         )
     ]
     return mgr
@@ -356,12 +356,12 @@ def test_without_an_export_curve_the_sell_price_is_the_buy_price():
     assert _pricing(0.25).current_trade_prices() == (0.25, 0.25, 0.25)
 
 
-def test_export_curve_gives_the_sun_price_and_the_battery_price():
-    assert _pricing(0.25, (0.12, 0.08)).current_trade_prices() == (0.25, 0.12, 0.08)
+def test_export_curve_gives_one_sell_price_for_sun_and_battery():
+    assert _pricing(0.25, 0.12).current_trade_prices() == (0.25, 0.12, 0.12)
 
 
 def test_no_buy_price_means_no_prices():
-    assert _pricing(None, (0.12, 0.08)).current_trade_prices() is None
+    assert _pricing(None, 0.12).current_trade_prices() is None
 
 
 # ----------------------------------------------------------------------
