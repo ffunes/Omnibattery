@@ -170,7 +170,12 @@ def _build_forecast_lines(
             + (f" → {clock}" if (clock := context.get("horizon_end_clock")) else ""),
             translate(lang, "plan.balance.total"),
         ]
-    solar_parts = solar_split or (None, None)
+    solar_parts = solar_split or (
+        # A horizon ending at sunrise: the sun is all today's (#1002).
+        (solar_total, 0.0)
+        if legs and solar_total is not None and not context.get("covers_tomorrow")
+        else (None, None)
+    )
     rows = [
         "| kWh | " + " | ".join(columns) + " |",
         "|---" * (len(columns) + 1) + "|",
