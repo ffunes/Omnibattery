@@ -735,7 +735,7 @@ def optimize_charge(
             begin = end - timedelta(hours=q.hours)
             if charged and add > _TOL:
                 quarter_actions.append((begin, end, "charge", q.import_price, add))
-            elif holds_here:
+            elif holds_here and net > _TOL:  # nothing to keep for a covered quarter (#1002)
                 quarter_actions.append((begin, end, "hold", q.import_price, net))
             elif not selling and x <= _TOL and net - kwh > _TOL:
                 quarter_actions.append((begin, end, "empty", q.import_price, net - kwh))

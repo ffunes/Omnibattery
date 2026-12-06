@@ -3366,6 +3366,40 @@ def test_curtailment_runtime_releases_space_for_underproduction_and_stops_on_exc
     assert plan.opportunistic_charge_reason == "solar_overproduction_reduced_space"
 
 
+@pytest.mark.parametrize("system_limit_w, expected_w", [(850, 425.0), (0, 800.0)])
+def test_curtailment_snapshots_share_the_system_discharge_limit(system_limit_w, expected_w):
+    """#1005: the sale and pre-discharge planners sum the snapshots' power, so
+    two 800 W batteries under an 850 W system limit must add up to 850 W. A
+    blocked battery keeps its own power and takes no share."""
+    coords = [
+        SimpleNamespace(
+            name=name,
+            data={"battery_soc": 80.0, "battery_total_energy": 5.12},
+            is_available=True,
+            rs485_user_disabled=False,
+            max_soc=100.0,
+        )
+        for name in ("b1", "b2", "blocked")
+    ]
+    ctrl = _controller(
+        coordinators=coords,
+        _counts_towards_fleet_energy=lambda _c: True,
+        _non_responsive=SimpleNamespace(is_excluded=lambda _c: False),
+        _is_backup_function_active=lambda _c: False,
+        _is_manual_slot_owned=lambda _c: False,
+        get_discharge_blockers=lambda c: ["user"] if c.name == "blocked" else [],
+        _battery_power_limit=lambda _c, is_charging: 800,
+        _effective_discharge_min_soc=lambda _c: (12.0, None),
+        _configured_system_limit=lambda is_charging: 0 if is_charging else system_limit_w,
+    )
+
+    b1, b2, blocked = _mgr(ctrl)._curtailment_battery_snapshots()
+
+    assert b1.max_discharge_power_w == b2.max_discharge_power_w == pytest.approx(expected_w)
+    assert blocked.can_discharge is False
+    assert blocked.max_discharge_power_w == 800.0
+
+
 def test_curtailment_daily_solar_accumulator_releases_space_progressively():
     now = local_now()
     risk = PriceSlot(now + timedelta(minutes=5), now + timedelta(hours=1), -0.10)

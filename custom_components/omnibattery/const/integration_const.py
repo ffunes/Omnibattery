@@ -1,4 +1,5 @@
 """Integration-level configuration constants for Omnibattery."""
+from datetime import datetime
 
 DOMAIN = "omnibattery"
 
@@ -1023,6 +1024,8 @@ CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED = "zonneplan_export_bonus_enabled"
 DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED = False
 ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
+ZONNEPLAN_VAT_RATE = 0.21
+DUTCH_NET_METERING_END_DATE = datetime(2027, 1, 1)
 
 PREDICTIVE_MODE_TIME_SLOT = "time_slot"
 PREDICTIVE_MODE_DYNAMIC_PRICING = "dynamic_pricing"

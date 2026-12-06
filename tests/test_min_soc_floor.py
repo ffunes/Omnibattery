@@ -947,6 +947,35 @@ def test_the_plan_publishes_the_total_less_the_grid_carried_load():
     assert decision["planned_grid_charge_kwh"] == pytest.approx(10.0 - carried, abs=1e-3)
 
 
+@pytest.mark.parametrize("system_limit_w, expected_w", [(850, 850), (0, 1600)])
+def test_the_plan_caps_the_discharge_power_at_the_system_limit(system_limit_w, expected_w):
+    """#1005: two 800 W batteries under an 850 W system discharge limit hand
+    out 850 W, not 1600; a disabled limit (0) leaves the sum."""
+    manager = _floor_manager(45.0, 45.0)
+    manager._controller._predictive_min_soc_floor_enabled = False
+    for coord in manager._controller.coordinators:
+        coord.effective_max_discharge_power = 800.0
+    manager._controller._configured_system_limit = (
+        lambda is_charging: 0 if is_charging else system_limit_w
+    )
+    decision = {
+        "should_charge": True,
+        "avg_consumption_kwh": _FLOOR_BASE_KW * 24,
+        "energy_deficit_kwh": 10.0,
+        "planned_grid_charge_kwh": 10.0,
+        "excluded_demand_claim_kwh": 0.0,
+    }
+
+    manager._build_chronological_plan(
+        now=datetime(2026, 9, 11, 1, 0, tzinfo=_FLOOR_TZ),
+        slots=[],
+        decision_data=decision,
+        price_ceiling=None,
+    )
+
+    assert decision["battery_discharge_limit_w"] == expected_w
+
+
 def test_daytime_no_discharge_window_credits_only_the_solar_surplus(monkeypatch):
     # Battery may not discharge 11:00-17:00, but the house still eats solar
     # first: only the surplus may be projected as battery charge.

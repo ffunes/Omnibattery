@@ -468,7 +468,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -496,7 +496,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "realtime_price_config": {
@@ -731,6 +731,22 @@
           "indevolt_request_speed": "Elke snelheid sneller dan 5s is op eigen risico: je bent zelf verantwoordelijk om te controleren of je batterij, Home Assistant en netwerk het kunnen bijhouden. Op de apparaatpagina hoort Verzoekinterval (effectief) gelijk te blijven aan je keuze, en horen Leeslatentie (P95) en Schrijflatentie (P95) ruim onder 1s te blijven.\n\nUitproberen kan: antwoordt de batterij traag of niet, dan schakelt de Indevolt-driver van Omnibattery automatisch terug naar een rustiger tempo, totdat de reactiesnelheid weer hersteld is."
         }
       },
+      "reconfigure_battery_alphaess": {
+        "title": "Batterij {battery_num} opnieuw instellen — Verbinding (AlphaESS)",
+        "description": "Werk de verbindingsgegevens bij voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Alle andere instellingen blijven behouden.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "Nieuw IP-adres van de AlphaESS-unit",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
+      },
       "reconfigure_battery_anker": {
         "title": "Reconfigure battery {battery_num} — Connection (Anker)",
         "description": "Update connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. All other settings are preserved.",
@@ -881,6 +897,22 @@
         "title": "Configure battery {battery_num} — Choose inverter",
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
+      },
+      "battery_connection_alphaess": {
+        "title": "Batterij {battery_num} instellen — Verbinding (AlphaESS)",
+        "description": "Vul de verbindingsgegevens in voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Modbus TCP moet op de unit aan staan. Er kan maar één Modbus-client tegelijk verbinden, dus stop eerst andere Modbus-clients (bijvoorbeeld een script of een andere integratie).",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "IP-adres van de AlphaESS-unit in je lokale netwerk",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
       },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
@@ -1393,7 +1425,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -1421,7 +1453,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "realtime_price_config": {
@@ -1634,6 +1666,22 @@
         "title": "Configure battery {battery_num} — Choose inverter",
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
+      },
+      "battery_connection_alphaess": {
+        "title": "Batterij {battery_num} instellen — Verbinding (AlphaESS)",
+        "description": "Wijzig de verbindingsgegevens voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Er kan maar één Modbus-client tegelijk verbinden.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "IP-adres van de AlphaESS-unit in je lokale netwerk",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
       },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
@@ -1931,6 +1979,63 @@
       }
     },
     "sensor": {
+      "max_cell_voltage_pack_id": {
+        "name": "Pack hoogste celspanning"
+      },
+      "min_cell_voltage_pack_id": {
+        "name": "Pack laagste celspanning"
+      },
+      "max_cell_temperature_pack_id": {
+        "name": "Pack hoogste celtemperatuur"
+      },
+      "min_cell_temperature_pack_id": {
+        "name": "Pack laagste celtemperatuur"
+      },
+      "bms_max_charge_current": {
+        "name": "BMS max. laadstroom"
+      },
+      "bms_max_discharge_current": {
+        "name": "BMS max. ontlaadstroom"
+      },
+      "charge_cutoff_voltage": {
+        "name": "Laad-afschakelspanning"
+      },
+      "discharge_cutoff_voltage": {
+        "name": "Ontlaad-afschakelspanning"
+      },
+      "grid_current": {
+        "name": "Netstroom"
+      },
+      "inverter_efficiency": {
+        "name": "Rendement omvormer"
+      },
+      "dispatch_power": {
+        "name": "Dispatch-vermogen"
+      },
+      "dispatch_soc": {
+        "name": "Dispatch SOC-doel"
+      },
+      "dispatch_mode": {
+        "name": "Dispatch-modus"
+      },
+      "dispatch_duration": {
+        "name": "Dispatch-duur"
+      },
+      "clock_drift": {
+        "name": "Afwijking systeemklok"
+      },
+      "battery_current": {
+        "name": "Batterijstroom"
+      },
+      "battery_module_count": {
+        "name": "Aantal batterijmodules"
+      },
+      "bms_warning_code": {
+        "name": "BMS-waarschuwingscode"
+      },
+      "bms_fault_code": {
+        "name": "BMS-foutcode"
+      },
       "excluded_device_status": {
         "name": "{device} – Status",
         "state": {
@@ -2804,6 +2909,9 @@
       }
     },
     "binary_sensor": {
+      "dispatch_active": {
+        "name": "Dispatch actief"
+      },
       "indevolt_meter_connected": {
         "name": "Indevolt-meter verbonden"
       },

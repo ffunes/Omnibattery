@@ -76,6 +76,8 @@ def _old_soc_selector_limits(brand, battery_version="v2"):
         min_lo, min_hi, min_default = 0, 30, 10
     elif brand == "solis_nexus":
         min_lo, min_hi, min_default = 7, 50, 7
+    elif brand == "alphaess":
+        min_lo, min_hi, min_default = 10, 50, 10
     else:
         min_lo, min_hi, min_default = 12, 30, 12
         # fixed: plan section 8 T1.1: an unregistered brand is served by the Marstek driver.
@@ -109,6 +111,7 @@ TRAIT_TABLE = {
     "hoymiles": ("optional", (0, 30, 10)),
     "huawei": ("none", (0, 30, 10)),
     "solis_nexus": ("required", (7, 50, 7)),
+    "alphaess": ("none", (10, 50, 10)),
 }
 
 
@@ -165,6 +168,7 @@ CAPABILITY_MATCH = {
     "indevolt": (True, False),   # discharge (5, 50) agrees; charge keeps the (50, 100) default
     "hoymiles": (False, False),
     "huawei": (False, False),    # driver says (0, 20) and (90, 100)
+    "alphaess": (True, False),   # discharge (10, 50) agrees; charge keeps the (50, 100) default
 }
 
 

@@ -49,6 +49,7 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.omnibattery.drivers.alphaess import AlphaEssModbusDriver
 from custom_components.omnibattery.drivers.anker import AnkerModbusDriver
 from custom_components.omnibattery.drivers.esphome import EsphomeEntityDriver
 from custom_components.omnibattery.drivers.generic_ha import GenericHaEntityDriver
@@ -67,7 +68,7 @@ UPDATE_ENV = "OMNIBATTERY_UPDATE_SNAPSHOTS"
 
 BRANDS = (
     "marstek", "zendure", "esphome", "anker", "sessy", "indevolt", "huawei", "hoymiles",
-    "generic_ha",
+    "generic_ha", "alphaess",
 )
 
 # Global (system) part of the entry. Only here so the flow can be driven from `user`
@@ -204,6 +205,19 @@ CASES: dict[str, BrandCase] = {
         existing=_stored(
             brand="anker", name="Anker 1", host="192.0.2.40", port=502, slave_id=1,
             device_max_charge_power=3000, device_max_discharge_power=3000,
+        ),
+    ),
+    "alphaess": BrandCase(
+        id="alphaess",
+        brand="alphaess",
+        connection_step="battery_connection_alphaess",
+        reconfigure_step="reconfigure_battery_alphaess",
+        add_input={"name": "AlphaESS 1", "host": "192.0.2.60", "port": 502, "slave_id": 85},
+        options_input={"name": "AlphaESS 1 edited", "host": "192.0.2.61", "port": 502, "slave_id": 85},
+        reconfigure_input={"name": "AlphaESS 1 moved", "host": "192.0.2.62", "port": 502, "slave_id": 85},
+        existing=_stored(
+            brand="alphaess", name="AlphaESS 1", host="192.0.2.60", port=502, slave_id=85,
+            device_max_charge_power=2500, device_max_discharge_power=4100,
         ),
     ),
     "sessy": BrandCase(
@@ -353,6 +367,8 @@ class Probes:
         self.ok_sessy = True
         self.ok_anker = True
         self.anker_caps = {"device_max_charge_power": 3200, "device_max_discharge_power": 3000}
+        self.ok_alphaess = True
+        self.alphaess_caps = {"device_max_charge_power": 3250, "device_max_discharge_power": 4082}
         self.indevolt_info: Any = {
             "type": "SolidFlex",
             "model": "SF2000",
@@ -415,6 +431,10 @@ class Probes:
             probes._record("anker.probe", host, port, slave_id)
             return probes.ok_anker, dict(probes.anker_caps) if probes.ok_anker else {}
 
+        async def alphaess_probe(host, port=502, slave_id=85):
+            probes._record("alphaess.probe", host, port, slave_id)
+            return probes.ok_alphaess, dict(probes.alphaess_caps) if probes.ok_alphaess else {}
+
         async def indevolt_probe(host, port=8080, **_):
             probes._record("indevolt.probe", host, port)
             info = probes.indevolt_info
@@ -456,6 +476,7 @@ class Probes:
         monkeypatch.setattr(ZendureLocalDriver, "probe", zendure_probe)
         monkeypatch.setattr(SessyLocalDriver, "probe", sessy_probe)
         monkeypatch.setattr(AnkerModbusDriver, "probe", anker_probe)
+        monkeypatch.setattr(AlphaEssModbusDriver, "probe", alphaess_probe)
         monkeypatch.setattr(IndevoltDriver, "probe", indevolt_probe)
         monkeypatch.setattr(HoymilesMqttDriver, "probe", hoymiles_probe)
         monkeypatch.setattr(HuaweiSolarDriver, "probe", huawei_probe)

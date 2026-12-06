@@ -422,7 +422,7 @@ def test_export_prices_come_from_the_export_sensor_lowest_overlap():
     ]
     with_sensor = PricingManager(SimpleNamespace(), SimpleNamespace(export_price_sensor="sensor.export"))
     with_sensor._now = lambda: hour.start
-    with_sensor.get_future_export_price_slots = lambda _end, solar_bonus=True: exports
+    with_sensor.get_future_export_price_slots = lambda _end: exports
     assert with_sensor._optimizer_export_prices([hour, half], half.end) == {
         hour.start: 0.05,
         half.start: 0.08,
@@ -806,26 +806,6 @@ def test_a_planned_sale_is_released(kwargs):
     manager, ctrl, overrides = _sale_manager({a: 2.5}, a.start, **kwargs)
     manager._refresh_plan_sale(ctrl._dp_plan_sales)
     assert overrides == {}
-
-
-def test_battery_sales_are_priced_without_the_solar_bonus():
-    from types import SimpleNamespace
-
-    from custom_components.omnibattery.pricing import PriceSlot
-    from custom_components.omnibattery.pricing.engine import PricingManager
-
-    hour, _half = _slots(_at(10, 0), [0.20, 0.20])
-    seen = []
-    manager = PricingManager(SimpleNamespace(), SimpleNamespace(export_price_sensor="sensor.export"))
-    manager._now = lambda: hour.start
-
-    def export_slots(_end, solar_bonus=True):
-        seen.append(solar_bonus)
-        return [PriceSlot(hour.start, hour.end, 0.30 if solar_bonus else 0.10)]
-
-    manager.get_future_export_price_slots = export_slots
-    assert manager._optimizer_export_prices([hour], hour.end, solar_bonus=False) == {hour.start: 0.10}
-    assert seen == [False]
 
 
 @pytest.mark.parametrize(

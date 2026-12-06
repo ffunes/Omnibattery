@@ -1538,6 +1538,19 @@ def test_the_plan_names_the_quarters_it_charges_holds_and_runs_empty():
     assert charged == pytest.approx(plan.allocations[0].planned_battery_kwh, abs=0.01)
 
 
+def test_a_held_quarter_with_nothing_to_cover_is_not_listed():
+    """#1002: the notification listed held quarters at 0.00 kWh, where the sun
+    (or a discharge block) left the battery nothing to cover."""
+    solar = [0.0] * 12
+    solar[2] = 0.25
+    request = _with_hold(_request([0.20, 0.40, 0.40], house=0.25, solar=solar, usable=0.0,
+                                  room=0.9, slot_quarters=4, power=5.0, threshold=0.25))
+    plan = optimize_charge(request).plan
+    holds = [((a - T0) // Q, kwh) for a, _b, k, _p, kwh in plan.quarter_actions if k == "hold"]
+    assert [q for q, _kwh in holds] == [1, 3]
+    assert all(kwh > 0 for _q, kwh in holds)
+
+
 # ----------------------------------------------------------------------
 # What the plan saves against the battery with no plan
 # ----------------------------------------------------------------------
