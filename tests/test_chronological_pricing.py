@@ -1402,6 +1402,40 @@ def test_real_time_price_nets_the_load_above_the_discharge_power():
     assert decision["grid_carried_load_kwh"] == pytest.approx(4.0)
     assert decision["should_charge"] is True
 
+
+def test_real_time_price_caps_the_discharge_power_at_the_system_limit():
+    """#1005: two 800 W batteries under an 850 W system discharge limit hand
+    out 0.85 kW, not 1.6, so 0.35 kW of the 1.2 kW night load stays on the
+    grid; the plan charged for the whole load."""
+    manager = _netting_manager(discharge_w=800.0)
+    controller = manager._controller
+    controller.coordinators.append(SimpleNamespace(
+        data={"battery_soc": 50}, effective_max_discharge_power=800.0,
+    ))
+    controller._configured_system_limit = lambda is_charging: 0 if is_charging else 850
+    now = datetime(2026, 11, 10, 21, 0)
+    manager._now = lambda: now
+
+    async def _decision():
+        return {
+            "should_charge": True,
+            "planned_grid_charge_kwh": 11.0,
+            "energy_deficit_kwh": 11.0,
+            "remaining_consumption_kwh": 12.0,
+            "energy_horizon_end": now + timedelta(hours=10),
+        }
+
+    manager._current_horizon_grid_charging_decision = _decision
+    decision = asyncio.run(manager._realtime_decision())
+
+    assert decision["grid_carried_load_kwh"] == pytest.approx(3.5)
+    assert decision["planned_grid_charge_kwh"] == pytest.approx(7.5)
+
+    controller._configured_system_limit = lambda is_charging: 0  # disabled
+    decision = asyncio.run(manager._realtime_decision())
+    assert decision["grid_carried_load_kwh"] == pytest.approx(0.0)
+    assert decision["planned_grid_charge_kwh"] == pytest.approx(11.0)
+
 def _flat_night_plan(**kwargs):
     # #834: a flat night at 0.41 (left to the grid: 0.41 x 0.80 - 0.05 is
     # under it), 06:00 at 0.50 (also left), a 07:00-09:00 peak at 0.68 that a
