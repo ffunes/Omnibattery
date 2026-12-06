@@ -2445,6 +2445,25 @@ class PricingManager:
                     can_discharge=can_discharge,
                 )
             )
+        # The sale and pre-discharge planners sum these powers; together the
+        # batteries never discharge above the optional system limit (#1005).
+        system_limit = getattr(self._controller, "_configured_system_limit", None)
+        cap = system_limit(False) if system_limit is not None else 0
+        total = sum(
+            snapshot.max_discharge_power_w
+            for snapshot in snapshots
+            if snapshot.eligible and snapshot.can_discharge
+        )
+        if 0 < cap < total:
+            snapshots = [
+                replace(
+                    snapshot,
+                    max_discharge_power_w=snapshot.max_discharge_power_w * cap / total,
+                )
+                if snapshot.eligible and snapshot.can_discharge
+                else snapshot
+                for snapshot in snapshots
+            ]
         return snapshots
 
     def _refresh_curtailment_floor_blocks(
