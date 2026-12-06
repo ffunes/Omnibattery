@@ -26,6 +26,8 @@ from ..const import (
     PRICE_INTEGRATION_NORDPOOL,
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_ZONNEPLAN,
+    ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
+    ZONNEPLAN_VAT_RATE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -437,6 +439,20 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
             _LOGGER.debug("Dynamic pricing: invalid Zonneplan forecast entry %s: %s", entry, exc)
     return sorted(slots.values(), key=lambda slot: slot.start)
+
+
+def zonneplan_bare_epex(price_tax_excluded: float) -> float:
+    """Derive the bare EPEX day-ahead price in EUR/kWh from Zonneplan's tax-excluded price.
+
+    Zonneplan's ``price_tax_excluded`` attribute excludes government energy tax
+    but includes 21% VAT and the €0.02/kWh purchase fee (inkoopvergoeding):
+        price_tax_excluded = 1.21 * EPEX + 0.02
+    So bare EPEX is:
+        EPEX = (price_tax_excluded - 0.02) / 1.21
+    """
+    return (price_tax_excluded - ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH) / (
+        1 + ZONNEPLAN_VAT_RATE
+    )
 
 
 def parse_frank_energie_prices(attrs: dict) -> list:

@@ -468,7 +468,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zum Einspeisepreis von Solarstrom inkl. Steuern: der Bonus sind 0,02 €/kWh auf den Preis ohne Steuern, danach +10 %. Gilt nur zwischen Sonnenaufgang und Sonnenuntergang und nur, wenn dieser Preis plus 0,02 € positiv ist. Einspeisung aus dem Akku wird nie mit dem Bonus bewertet."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -496,7 +496,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025)",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zum Einspeisepreis von Solarstrom inkl. Steuern: der Bonus sind 0,02 €/kWh auf den Preis ohne Steuern, danach +10 %. Gilt nur zwischen Sonnenaufgang und Sonnenuntergang und nur, wenn dieser Preis plus 0,02 € positiv ist. Einspeisung aus dem Akku wird nie mit dem Bonus bewertet."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
       "realtime_price_config": {
@@ -1361,7 +1361,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zum Einspeisepreis von Solarstrom inkl. Steuern: der Bonus sind 0,02 €/kWh auf den Preis ohne Steuern, danach +10 %. Gilt nur zwischen Sonnenaufgang und Sonnenuntergang und nur, wenn dieser Preis plus 0,02 € positiv ist. Einspeisung aus dem Akku wird nie mit dem Bonus bewertet."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
       "dynamic_pricing_config": {
@@ -1389,7 +1389,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025)",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zum Einspeisepreis von Solarstrom inkl. Steuern: der Bonus sind 0,02 €/kWh auf den Preis ohne Steuern, danach +10 %. Gilt nur zwischen Sonnenaufgang und Sonnenuntergang und nur, wenn dieser Preis plus 0,02 € positiv ist. Einspeisung aus dem Akku wird nie mit dem Bonus bewertet."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
       "realtime_price_config": {
