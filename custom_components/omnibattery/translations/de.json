@@ -929,6 +929,38 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterie {battery_num} konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterie {battery_num} neu konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
+        }
       }
     },
     "error": {
@@ -1665,6 +1697,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterie {battery_num} konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterie {battery_num} neu konfigurieren — Verbindung (Zonneplan Nexus)",
+        "description": "Geben Sie die lokalen Modbus-TCP-Verbindungsdaten des Wechselrichters ein. Der Zonneplan-Steuerungsdongle muss physisch entfernt sein; Omnibattery ist die einzige Steuerung.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP-Adresse",
+          "port": "Modbus-TCP-Port (Standard 502)",
+          "slave_id": "Modbus-Slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Ein eindeutiger Name für diese Batterie",
+          "host": "Lokale IP-Adresse des Solis-Wechselrichters",
+          "port": "Modbus-TCP-Port; normalerweise 502",
+          "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
         }
       }
     },
@@ -2824,6 +2888,24 @@
       },
       "input_limit": {
         "name": "Eingangslimit"
+      },
+      "battery_current": {
+        "name": "Batteriestrom"
+      },
+      "battery_voltage_bms": {
+        "name": "Batteriespannung (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Batteriestrom (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximaler Ladestrom (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximaler Entladestrom (BMS)"
+      },
+      "active_power": {
+        "name": "Wirkleistung AC"
       }
     },
     "binary_sensor": {

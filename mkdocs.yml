@@ -83,6 +83,7 @@ plugins:
             Indevolt: Indevolt
             Hoymiles MQTT: Hoymiles MQTT
             Huawei: Huawei
+            Zonneplan Nexus (Solis): Zonneplan Nexus (Solis)
             APsystems EZHI: APsystems EZHI
             AlphaESS / Zinvolt: AlphaESS / Zinvolt
             Other: Otras
@@ -181,6 +182,7 @@ nav:
           - Indevolt: configuration/batteries/indevolt.md
           - Hoymiles MQTT: configuration/batteries/hoymiles.md
           - Huawei: configuration/batteries/huawei.md
+          - Zonneplan Nexus (Solis): configuration/batteries/solis-nexus.md
           - APsystems EZHI: configuration/batteries/apsystems-ezhi.md
           - AlphaESS / Zinvolt: configuration/batteries/alphaess.md
           - Other: configuration/batteries/generic-ha.md

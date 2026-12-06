@@ -929,6 +929,38 @@
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
         }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configurar batería {battery_num} — Conexión (Zonneplan Nexus)",
+        "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP local del inversor Solis",
+          "port": "Puerto Modbus TCP; normalmente 502",
+          "slave_id": "ID de unidad/esclavo Modbus configurado en el inversor"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigurar batería {battery_num} — Conexión (Zonneplan Nexus)",
+        "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP local del inversor Solis",
+          "port": "Puerto Modbus TCP; normalmente 502",
+          "slave_id": "ID de unidad/esclavo Modbus configurado en el inversor"
+        }
       }
     },
     "error": {
@@ -1665,6 +1697,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configurar batería {battery_num} — Conexión (Zonneplan Nexus)",
+        "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP local del inversor Solis",
+          "port": "Puerto Modbus TCP; normalmente 502",
+          "slave_id": "ID de unidad/esclavo Modbus configurado en el inversor"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigurar batería {battery_num} — Conexión (Zonneplan Nexus)",
+        "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP local del inversor Solis",
+          "port": "Puerto Modbus TCP; normalmente 502",
+          "slave_id": "ID de unidad/esclavo Modbus configurado en el inversor"
         }
       }
     },
@@ -2824,6 +2888,24 @@
       },
       "input_limit": {
         "name": "Límite de Entrada"
+      },
+      "battery_current": {
+        "name": "Corriente de la batería"
+      },
+      "battery_voltage_bms": {
+        "name": "Voltaje de batería (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Corriente de batería (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Corriente máxima de carga (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Corriente máxima de descarga (BMS)"
+      },
+      "active_power": {
+        "name": "Potencia activa de CA"
       }
     },
     "binary_sensor": {

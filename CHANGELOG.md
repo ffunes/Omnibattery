@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Zonneplan Nexus (Solis) support**: native Modbus TCP driver and setup flow for the Solis S6-EH3P10K-H-ZP, with direct Omnibattery control. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.
 - **AlphaESS SMILE / Zinvolt driver** (PR#1003): local Modbus TCP control of AlphaESS SMILE storage systems, including Zinvolt-branded units, without the vendor cloud. Thanks to @bochelork.
 
 ### Changed

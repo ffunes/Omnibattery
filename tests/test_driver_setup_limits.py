@@ -74,6 +74,8 @@ def _old_soc_selector_limits(brand, battery_version="v2"):
         min_lo, min_hi, min_default = 0, 30, 10
     elif brand == "huawei":
         min_lo, min_hi, min_default = 0, 30, 10
+    elif brand == "solis_nexus":
+        min_lo, min_hi, min_default = 7, 50, 7
     elif brand == "alphaess":
         min_lo, min_hi, min_default = 10, 50, 10
     else:
@@ -108,6 +110,7 @@ TRAIT_TABLE = {
     "indevolt": ("none", (5, 50, 20)),
     "hoymiles": ("optional", (0, 30, 10)),
     "huawei": ("none", (0, 30, 10)),
+    "solis_nexus": ("required", (7, 50, 7)),
     "alphaess": ("none", (10, 50, 10)),
 }
 
