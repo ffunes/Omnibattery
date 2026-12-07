@@ -7601,12 +7601,13 @@ class MarstekVenusPanel extends HTMLElement {
       const sw = card.offsetWidth;
       const startH = g.h;
       const startRows = Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW);
-      // the size in columns × rows, shown while resizing
+      // the size in columns × height steps, shown while resizing; the height
+      // counts from the shortest card (1), one per row above it
       const size = document.createElement("span");
       size.className = "ctl-size";
       const show = () => {
         size.textContent = `${Math.round((card.offsetWidth + CTL_GAP) / CTL_COL)} × ` +
-          `${Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW)}`;
+          `${Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW) - CTL_MIN_ROWS + 1}`;
       };
       card.appendChild(size);
       show();
