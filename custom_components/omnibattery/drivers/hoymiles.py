@@ -203,12 +203,21 @@ class HoymilesMqttDriver(BatteryDriver):
 
     @classmethod
     def from_config(cls, battery_config, context: DriverContext) -> "HoymilesMqttDriver":
+        # Once the device has advertised its envelope the driver bounds on that
+        # alone. The user's ceiling is the coordinator's (apply_power): the limit
+        # entities move it at runtime and never reach this driver (#1017).
         return cls(
             context.hass,
             battery_config["host"],
             model=battery_config.get("hoymiles_model"),
-            max_charge_power_w=context.max_charge_power_w,
-            max_discharge_power_w=context.max_discharge_power_w,
+            max_charge_power_w=(
+                None if battery_config.get("device_max_charge_power")
+                else context.max_charge_power_w
+            ),
+            max_discharge_power_w=(
+                None if battery_config.get("device_max_discharge_power")
+                else context.max_discharge_power_w
+            ),
         )
 
     def __init__(self, hass: HomeAssistant, device_id: str, *, model: str | None = None,

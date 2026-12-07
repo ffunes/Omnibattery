@@ -15,6 +15,7 @@ assignments right after it); T2.2 moved the per-brand mapping into each driver's
 from __future__ import annotations
 
 from pathlib import Path
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -672,3 +673,47 @@ async def test_indevolt_capabilities_and_forced_off_taper():
     assert capabilities.has_force_mode is False
     assert capabilities.has_alarm_registers is False
     assert coordinator.full_charge_voltage_taper_enabled is False
+
+
+# --------------------------------------------------------------------------- #
+# #1017: the Hoymiles driver does not freeze the user's ceiling.
+# --------------------------------------------------------------------------- #
+
+async def test_hoymiles_user_ceiling_is_the_coordinators_not_the_drivers(monkeypatch):
+    """The form saved 100 W, the limit entities say 800 W, the device allows 800 W."""
+    published = []
+
+    async def publish(hass, topic, payload, qos=0, retain=False):
+        published.append(payload)
+
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.hoymiles.mqtt.async_publish", publish
+    )
+    coordinator = _build_coordinator(_config(
+        "hoymiles", host="device-id-1", port=0, hoymiles_model="hibattery_4020_ac",
+        max_charge_power=100, max_discharge_power=100,
+        user_max_charge_power=800, user_max_discharge_power=800,
+        device_max_charge_power=800, device_max_discharge_power=800,
+    ))
+    coordinator.lock = asyncio.Lock()
+    coordinator.data = {}
+    coordinator.hass.async_create_background_task = lambda coro, name: coro.close()
+    driver = coordinator.driver
+    driver._connected = True
+    driver._handle_power_config(SimpleNamespace(payload='{"min": -800, "max": 800}'))
+
+    assert (await coordinator.apply_power(-800)).net_power_w == -800
+    assert published[-1] == "800"
+    assert (await coordinator.apply_power(800)).net_power_w == 800
+
+    # Lowered on the entity: the coordinator clamps, no reload needed.
+    coordinator.user_max_discharge_power = 300
+    assert (await coordinator.apply_power(-800)).net_power_w == -300
+
+    # Raised again on the entity: reaches the battery, no reload needed.
+    coordinator.user_max_discharge_power = 800
+    assert (await coordinator.apply_power(-800)).net_power_w == -800
+
+    # The device's own envelope still bounds the driver.
+    driver._handle_power_config(SimpleNamespace(payload='{"min": -500, "max": 500}'))
+    assert (await driver.apply_setpoint(-800, read_back=False)).net_power_w == -500
