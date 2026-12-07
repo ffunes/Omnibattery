@@ -729,6 +729,8 @@ class _TimelineCell:
     planned_solar_to_battery_kwh: float | None = None
     planned_grid_to_battery_kwh: float | None = None
     planned_battery_to_home_kwh: float | None = None
+    # The battery's whole planned output: the house's share plus a sale's export.
+    planned_discharge_from_battery_kwh: float | None = None
     planned_grid_to_home_kwh: float | None = None
     planned_solar_to_home_kwh: float | None = None
     planned_stored_energy_end_kwh: float | None = None
@@ -754,6 +756,7 @@ class _TimelineCell:
         self.planned_solar_to_battery_kwh = None
         self.planned_grid_to_battery_kwh = None
         self.planned_battery_to_home_kwh = None
+        self.planned_discharge_from_battery_kwh = None
         self.planned_grid_to_home_kwh = None
         self.planned_solar_to_home_kwh = None
         self.planned_stored_energy_end_kwh = None
@@ -783,6 +786,7 @@ class _TimelineCell:
             "planned_solar_to_battery_kwh": self.planned_solar_to_battery_kwh,
             "planned_grid_to_battery_kwh": self.planned_grid_to_battery_kwh,
             "planned_battery_to_home_kwh": self.planned_battery_to_home_kwh,
+            "planned_discharge_from_battery_kwh": self.planned_discharge_from_battery_kwh,
             "planned_grid_to_home_kwh": self.planned_grid_to_home_kwh,
             "planned_solar_to_home_kwh": self.planned_solar_to_home_kwh,
             "planned_stored_energy_end_kwh": self.planned_stored_energy_end_kwh,
@@ -2450,6 +2454,14 @@ class DailyOperationTimelineManager:
                         ("battery_to_home_kwh", "planned_battery_to_home_kwh"),
                     ),
                     (
+                        "planned_discharge_from_battery_kwh",
+                        (
+                            "discharge_from_battery_kwh",
+                            "planned_discharge_from_battery_kwh",
+                            "battery_to_home_kwh",
+                        ),
+                    ),
+                    (
                         "planned_grid_to_home_kwh",
                         ("grid_to_home_kwh", "planned_grid_to_home_kwh"),
                     ),
@@ -2603,6 +2615,7 @@ class DailyOperationTimelineManager:
                     cell.planned_solar_to_battery_kwh,
                     cell.planned_grid_to_battery_kwh,
                     cell.planned_battery_to_home_kwh,
+                    cell.planned_discharge_from_battery_kwh,
                     cell.planned_grid_to_home_kwh,
                     cell.planned_solar_to_home_kwh,
                     cell.planned_stored_energy_end_kwh,
@@ -2732,6 +2745,7 @@ class DailyOperationTimelineManager:
             "planned_solar_to_battery_kwh",
             "planned_grid_to_battery_kwh",
             "planned_battery_to_home_kwh",
+            "planned_discharge_from_battery_kwh",
             "planned_grid_to_home_kwh",
             "planned_solar_to_home_kwh",
             "planned_stored_energy_end_kwh",
@@ -3298,7 +3312,10 @@ class DailyOperationTimelineManager:
             for index, cell in enumerate(self._cells)
         ]
         planned_discharge_from_battery = [
-            cell.planned_battery_to_home_kwh for cell in self._cells
+            cell.planned_battery_to_home_kwh  # cells stored before the field
+            if cell.planned_discharge_from_battery_kwh is None
+            else cell.planned_discharge_from_battery_kwh
+            for cell in self._cells
         ]
         visible_discharge_from_battery = [
             cell.actual_discharge_from_battery_kwh

@@ -10,6 +10,7 @@
 ### Fixed
 
 - **Daily Operation: no blank quarter in the middle of a planned discharge or charge**: a forecast quarter that moves under 2.5 Wh keeps its colour when the same action runs before and after it.
+- **Daily Operation: a planned sale counts in "Energy from battery"** (#1002): a forecast quarter showed only what the battery gives the house; it now includes the energy sold, and stays a discharge when the sun covers the house. Thanks to @hans-2022.
 
 ## [2.0.0b7] - 2026-12-06
 

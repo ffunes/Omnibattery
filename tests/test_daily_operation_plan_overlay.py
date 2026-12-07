@@ -120,12 +120,27 @@ def test_aware_panel_clock_over_naive_plan_times():
 
 def test_a_room_discharge_draws_its_drop_and_only_the_house_flow():
     """Smart Pre-Discharge in the plan: the line falls by the room the plan
-    makes; the battery covers the house, the exported rest has no field."""
+    makes; the battery covers the house and exports the rest."""
     rows = ((T0, datetime(2026, 11, 10, 0, 15), 0.0, 0.1, -0.6, 0.0),) + ROWS[1:]
     dto = overlay_plan_rows(_dto(), rows, start_kwh=5.0, capacity_kwh=10.0, efficiency=0.8, now=T0)
     a = dto["intervals"][0]
     assert a["soc_end_pct"] == pytest.approx(44.0)
     assert a["battery_to_home_kwh"] == pytest.approx(0.1) and a["grid_to_home_kwh"] == 0.0
+
+
+def test_a_sale_counts_in_the_energy_from_the_battery():
+    """#1002: a 6 kW sale showed only the house's 0.144 kWh in the forecast."""
+    # 0.6 stored out at 0.8 -> 0.48 from the battery: 0.1 to the house, the rest sold.
+    rows = ((T0, datetime(2026, 11, 10, 0, 15), 0.0, 0.1, -0.6, 0.0),) + ROWS[1:]
+    a = overlay_plan_rows(_dto(), rows, start_kwh=5.0, capacity_kwh=10.0, efficiency=0.8, now=T0)["intervals"][0]
+    assert a["discharge_from_battery_kwh"] == pytest.approx(0.48)
+    assert a["discharge_power_w"] == pytest.approx(0.48 / (10 / 60) * 1000.0)
+    assert a["battery_to_home_kwh"] == pytest.approx(0.1)
+    # The sun covers the house: the quarter is still a discharge.
+    rows = ((T0, datetime(2026, 11, 10, 0, 15), 0.3, 0.1, -0.6, 0.0),) + ROWS[1:]
+    a = overlay_plan_rows(_dto(), rows, start_kwh=5.0, capacity_kwh=10.0, efficiency=0.8, now=T0)["intervals"][0]
+    assert a["battery_to_home_kwh"] == 0.0 and a["action_mask"] == 4
+    assert a["discharge_from_battery_kwh"] == pytest.approx(0.48)
 
 
 def _day(now, sun=0.0):

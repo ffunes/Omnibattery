@@ -413,6 +413,16 @@ def test_a_forecast_quarter_of_noise_has_no_colour_today_nor_after_midnight(kwh,
         assert _colours(tomorrow, 96) == expected
 
 
+def test_a_forecast_sale_the_sun_pays_the_house_of_keeps_its_colour():
+    # #1002: nothing to the house, the battery selling.
+    sale = {
+        "planned_action_mask": _series(**{"20": 4}),
+        "battery_to_home_kwh": _series(**{"20": 0.0}),
+        "planned_discharge_from_battery_kwh": _series(**{"20": 1.5}),
+    }
+    assert _colours(sale, 20) == ["discharge"]
+
+
 def test_forecast_noise_inside_a_stretch_of_the_same_action_keeps_its_colour():
     # Sun and house in balance for two quarters, the battery discharging on
     # both sides: the hole read as the battery stopping.

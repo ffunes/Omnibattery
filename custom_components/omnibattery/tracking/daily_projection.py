@@ -558,8 +558,9 @@ def overlay_plan_rows(
         margin_level = margin[end] = moved(margin_level, planned * share)
     # ponytail: flows are net per quarter, from the energy change: a rise is
     # bought from the solar surplus first and the grid for the rest, a fall
-    # covers the house first. A sale's or a delay export's energy has no field,
-    # so the SOC falls (or stays) without a drawn flow.
+    # covers the house first. ``discharge_from_battery_kwh`` is the battery's
+    # whole output, a sale's export included (#1002); ``battery_to_home_kwh``
+    # is the house's share. A delay export has no field.
     by_end = {row[1]: row for row in rows}
     eff = max(efficiency, 1e-9)
 
@@ -594,17 +595,17 @@ def overlay_plan_rows(
         item["solar_forecast_kwh"] = solar * full
         item["consumption_forecast_kwh"] = house * full
         item["charge_to_battery_kwh"] = inn * ratio
-        item["discharge_from_battery_kwh"] = battery_home * ratio
+        item["discharge_from_battery_kwh"] = out * ratio
         hours = left / 3600.0
         item["charge_power_w"] = inn * ratio / hours * 1000.0 if hours > 0.0 else 0.0
-        item["discharge_power_w"] = battery_home * ratio / hours * 1000.0 if hours > 0.0 else 0.0
+        item["discharge_power_w"] = out * ratio / hours * 1000.0 if hours > 0.0 else 0.0
         item["stored_energy_end_kwh"] = after
         item["soc_end_pct"] = item["stored_energy_end_kwh"] / capacity_kwh * 100.0
         item["soc_margin_end_pct"] = margin[end] / capacity_kwh * 100.0
         item["action_mask"] = compose_action_mask(
             solar_charge=solar_battery > 1e-6,
             grid_charge=inn - solar_battery > 1e-6,
-            discharge=battery_home > 1e-6,
+            discharge=out > 1e-6,
         )
         if inn - solar_battery > 1e-6:
             item["grid_charge_decision"] = GRID_CHARGE_SCHEDULED

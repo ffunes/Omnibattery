@@ -1008,6 +1008,22 @@ async def test_fake_persistence_restores_current_day_and_actions():
     assert snapshot["series"]["consumption_actual_kwh"][40] == pytest.approx(0.21)
 
 
+def test_planned_energy_from_the_battery_includes_a_sale():
+    """#1002: the forecast published the house's share as the battery's output."""
+    clock = MutableClock(datetime(2026, 8, 23, 10, 7, tzinfo=MADRID))
+    manager = _manager(clock, FakeStore())
+    manager.rebuild_future_projection(
+        [
+            {"index": 41, "battery_to_home_kwh": 0.1, "discharge_from_battery_kwh": 1.5},
+            {"index": 42, "battery_to_home_kwh": 0.1},
+        ],
+        now=clock(),
+    )
+    operations = manager.build_public_snapshot()["operations"]
+    assert operations["planned_discharge_from_battery_kwh"][41:43] == pytest.approx([1.5, 0.1])
+    assert operations["battery_to_home_kwh"][41:43] == pytest.approx([0.1, 0.1])
+
+
 @pytest.mark.asyncio
 async def test_config_change_restores_actual_activity_and_discards_old_projection():
     """A reload after changing options must not erase earlier operation evidence."""

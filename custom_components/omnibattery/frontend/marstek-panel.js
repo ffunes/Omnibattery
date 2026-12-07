@@ -3551,7 +3551,7 @@ class MarstekVenusPanel extends HTMLElement {
     // progress is still adding up, so it keeps its colours.
     if (status !== "current") {
       const flows = status === "forecast"
-        ? [snapshot.solarToBattery, snapshot.gridToBattery, snapshot.batteryToHome]
+        ? [snapshot.solarToBattery, snapshot.gridToBattery, snapshot.plannedDischargeFromBattery]
         : [snapshot.actualChargeToBattery, snapshot.actualChargeToBattery, snapshot.actualDischargeFromBattery];
       flows.forEach((array, position) => {
         const kwh = this._dailyOperationValueAt(array, index);
