@@ -8834,15 +8834,13 @@ class MarstekVenusPanel extends HTMLElement {
       .sys-grp-title { grid-column: 1 / -1; color: var(--ink); font-size: 13px; font-weight: 600; }
       .sys-grid .ctl-k-lead { color: var(--ink); font-weight: 600; }
       .sys-grid .ctl-k { white-space: normal; overflow-wrap: anywhere; }
-      /* Auto-fit can legitimately make a card ~300px wide. At that point a
-         label/value pair leaves too little room for a usable range input. Stack
-         each pair inside the card instead; container queries keep this correct
-         for viewport, sidebar and user-pinned layouts alike. */
+      /* A narrow card (2 columns on the Control canvas) leaves too little room
+         beside a label for a usable slider, list or value: those take the full
+         line under their label. A switch is small and stays beside it. Container
+         queries keep this correct for viewport, sidebar and card size alike. */
       @container sys-control-card (max-width: 380px) {
-        .sys-grid { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
-        .sys-grid > .ctl-k:not(:first-child) { margin-top: 8px; }
-        .sys-grid > .ctl-toggle { margin-bottom: 4px; }
-        .sys-grid > .ctl-btn { grid-column: 1; }
+        .sys-grid { grid-template-columns: minmax(0, 1fr) auto; }
+        .sys-grid > :is(.ctl-num, .ctl-select, .ctl-sensor) { grid-column: 1 / -1; margin-top: -6px; }
       }
       /* label with a tap/hover detail popover (e.g. time-slot details) */
       .ctl-k-info { cursor: pointer; }
