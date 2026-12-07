@@ -249,7 +249,7 @@ def test_anker_with_pv_compares_the_port_with_the_counters_while_pv_is_idle():
     leg is 10208 against 10262/10264 with PV idle; the 2.0.0 mode compared
     10008 with itself and read 100 %."""
     sensor = _anker_sensor(
-        "DN7M", ac_port_power=0, solar_power=0, battery_soc=50,
+        "DN7M", ac_port_power=0, solar_power=0, battery_power=0, battery_soc=50,
         total_charging_energy=100.0, total_discharging_energy=200.0,
     )
     assert sensor._integrate_mode is False
@@ -257,21 +257,24 @@ def test_anker_with_pv_compares_the_port_with_the_counters_while_pv_is_idle():
     # Night discharge: 5 kWh out of the port, 6 kWh off the counter.
     for _ in range(12):
         data = sensor.coordinator.data
-        _run(sensor, 300, ac_port_power=5000,
+        _run(sensor, 300, ac_port_power=5000, battery_power=-5000,
              total_discharging_energy=data["total_discharging_energy"] + 0.5)
     assert sensor._discharge_dc_kwh == pytest.approx(6.0)
     assert sensor.native_value == pytest.approx((5 / 6) ** 2 * 100, abs=0.01)
 
-    # Sun charging the cells, then standby: neither is booked, not even later.
-    _run(sensor, 3600, solar_power=800, ac_port_power=500, total_charging_energy=103.0)
-    _run(sensor, 600, solar_power=0, ac_port_power=-15, total_charging_energy=103.1)
+    # Sun charging the cells, then the battery idle while the unit draws from
+    # the grid, then port standby: none is booked, not even later.
+    _run(sensor, 3600, solar_power=800, ac_port_power=500, battery_power=300,
+         total_charging_energy=103.0)
+    _run(sensor, 3600, solar_power=0, ac_port_power=-30, battery_power=0)
+    _run(sensor, 600, ac_port_power=-15, battery_power=40, total_charging_energy=103.1)
     assert sensor._charge_dc_kwh == 0.0
     assert sensor._charge_ac_kwh == 0.0
 
     # Grid charge with PV idle: 6 kWh in, 5.4 kWh onto the counter.
     for _ in range(12):
         data = sensor.coordinator.data
-        _run(sensor, 300, ac_port_power=-6000,
+        _run(sensor, 300, ac_port_power=-6000, battery_power=5400,
              total_charging_energy=data["total_charging_energy"] + 0.45)
     assert sensor._charge_dc_kwh == pytest.approx(5.4)
     assert sensor.native_value == pytest.approx(0.9 * (5 / 6) * 100, abs=0.01)
@@ -279,12 +282,13 @@ def test_anker_with_pv_compares_the_port_with_the_counters_while_pv_is_idle():
 
 def test_anker_with_pv_ignores_a_garbled_counter_jump():
     sensor = _anker_sensor(
-        "DN7M", ac_port_power=5000, solar_power=0,
+        "DN7M", ac_port_power=5000, solar_power=0, battery_power=-5000,
         total_charging_energy=100.0, total_discharging_energy=200.0,
     )
+    _run(sensor, 300, total_discharging_energy=200.5)
     _run(sensor, 300, total_discharging_energy=900.0)
 
-    assert sensor._discharge_dc_kwh == 0.0
+    assert sensor._discharge_dc_kwh == pytest.approx(0.5)
 
 
 async def test_anker_does_not_restore_the_2_0_0_buckets(monkeypatch):

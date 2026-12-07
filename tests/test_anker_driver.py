@@ -465,6 +465,39 @@ async def test_read_telemetry_decodes_signed_ac_port_power_from_10208():
     assert "ac_port_power" not in {d["key"] for d in drv.sensor_definitions}
 
 
+async def test_ac_port_power_reaches_coordinator_data_unscaled(monkeypatch):
+    """#706: a key with no entity must still be polled and stored as read, or
+    the efficiency sensor reads unknown forever."""
+    from types import SimpleNamespace
+
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+    from custom_components.omnibattery.infra.coordinator import (
+        MarstekVenusDataUpdateCoordinator,
+    )
+    from tests.test_driver_construction_characterization import ANKER, _build_coordinator
+
+    monkeypatch.setattr(DataUpdateCoordinator, "__init__", lambda *_a, **_k: None)
+    coordinator = _build_coordinator(ANKER)
+    coordinator._is_connected = True
+    coordinator._is_shutting_down = False
+    coordinator.data = {}
+    coordinator._entity_registry = SimpleNamespace(
+        async_get_entity_id=lambda *_a: None, entities={}
+    )
+    block = [0] * 58
+    block[0], block[1] = encode_int32(-1500)
+
+    async def read_input(start, count):
+        return block if start == 10208 else [0] * count
+
+    coordinator.driver._client.async_read_input_block = read_input
+    coordinator.driver._client.async_read_holding_block = AsyncMock(return_value=None)
+    data = await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    assert data["ac_port_power"] == -1500
+
+
 @pytest.mark.asyncio
 async def test_read_telemetry_normalizes_temperature_and_inverter_state():
     client = _fake_client()

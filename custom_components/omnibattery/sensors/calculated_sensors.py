@@ -355,9 +355,15 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
             return
         ac_kwh = abs(ac) * dt / 3_600_000.0
         if self._port_has_pv():
-            # Panels feeding the cells, or standby (it would pile into the charge
-            # side with no counter step behind it): skip.
-            if (data.get("solar_power") or 0.0) > _MPPT_ZERO_W or abs(ac) < _MIN_POWER_W:
+            # Panels feeding the cells (or unknown), or the battery or port idle:
+            # standby draw would pile into the charge side with no counter step.
+            solar = data.get("solar_power")
+            battery = data.get("battery_power")
+            if (
+                solar is None or solar > _MPPT_ZERO_W
+                or battery is None or abs(battery) < _MIN_POWER_W
+                or abs(ac) < _MIN_POWER_W
+            ):
                 return
             if last_counters is None or None in counters or None in last_counters:
                 return
