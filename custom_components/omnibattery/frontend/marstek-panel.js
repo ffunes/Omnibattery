@@ -7520,13 +7520,14 @@ class MarstekVenusPanel extends HTMLElement {
     for (const [c, b] of boxes) {
       c.style.height = `${b.h}px`;
       c.classList.toggle("fixed-h", b.fixed);
-      // A card made taller than its controls shows them centred under its
-      // title: as much space above them as below. A transform, so it moves
-      // nothing that _cardNaturalH and `room` measure.
-      const spare = b.fixed ? b.h - natural.get(c) : 0;
+      // Controls that fit sit centred under the title: as much space above
+      // them as below, whether the card was made taller or only rounded up to
+      // whole rows. A transform, so it moves nothing that _cardNaturalH and
+      // `room` measure. Controls that scroll stay at the top.
+      const spare = b.h - natural.get(c);
       const { above, below } = room.get(c);
       c.querySelector(".bat-ctl-grid").style.translate =
-        spare > 1 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
+        spare >= 0 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
     }
     if (d) {
       const pos = (c) => this._ctlPos.get(c) || { x: 0, y: Infinity };
