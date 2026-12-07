@@ -26,6 +26,22 @@
       "title": "La batterie {battery} ne délivre pas de puissance",
       "description": "{battery} accepte des ordres de charge/décharge depuis {minutes} minutes sans délivrer de puissance ({reason}). Omnibattery la garde hors de la répartition et la réessaie toutes les {cooldown} minutes, le reste du parc couvre donc la maison entre-temps. La batterie elle-même ou sa connexion demande une vérification : contrôlez qu'elle n'est pas en veille sous le contrôle de sa propre application et que la connexion n'est pas saturée. Activer puis désactiver le contrôle manuel de cette batterie la rétablit souvent."
     },
+    "nom_manual_unconfirmed": {
+      "title": "{battery} n'a pas pu être arrêtée",
+      "description": "Omnibattery a demandé à {battery} de passer en Manuel et elle n'affiche pas ce mode : elle peut donc encore se charger ou se décharger d'elle-même. La charge réseau des autres batteries a lieu malgré tout : au pire, {battery} s'y décharge. Omnibattery continue d'essayer et cet avis disparaît de lui-même dès que la batterie affiche Manuel. Vérifiez que l'intégration qui lit {battery} fonctionne et que son entité de mode peut être changée à la main."
+    },
+    "nom_restore_failed": {
+      "title": "{battery} ne repasse pas en NOM",
+      "description": "Vous avez choisi NOM pour {battery} et plusieurs tentatives de bascule ont échoué : elle reste en Manuel et ne fait rien. Omnibattery continue d'essayer et cet avis disparaît de lui-même. Vérifiez que l'intégration qui lit {battery} fonctionne et que son entité de mode peut être changée à la main."
+    },
+    "nom_telemetry_lost": {
+      "title": "La puissance de {battery} est illisible",
+      "description": "{battery} est réglée sur NOM mais Omnibattery n'a plus de lecture de sa puissance depuis plusieurs minutes : elle est maintenue en Manuel. Tant que Manuel n'est pas confirmé non plus, les autres batteries ne se déchargent pas : elles pourraient alimenter une charge invisible. Vérifiez l'intégration qui lit {battery}. Tout revient à la normale de lui-même au retour de la lecture."
+    },
+    "nom_cross_charge": {
+      "title": "{battery} se décharge sans cesse dans une autre batterie",
+      "description": "Au moins trois fois au cours de la dernière heure, {battery} se déchargeait pendant qu'une autre batterie se chargeait, et il a fallu l'arrêter. L'énergie qui passe d'une batterie à l'autre est payée deux fois. Cherchez ce qui commande aussi l'une d'elles : le programme de l'application de la batterie, une automatisation ou deux régulateurs aux objectifs différents sur le même compteur."
+    },
     "configured_sensor_missing": {
       "title": "Un capteur configuré n'existe plus",
       "description": "Omnibattery est configuré avec {sensors}, qui n'existe pas dans Home Assistant. Toutes les fonctions qui le lisent sont inactives. La référence enregistrée est conservée volontairement, car le sélecteur d'entités ne peut pas afficher une entité disparue et effacerait votre réglage en silence : ouvrez Options → Capteurs et choisissez un remplaçant, ou videz le champ une fois l'entité revenue."
@@ -49,6 +65,10 @@
     "slow_main_sensor": {
       "title": "Le capteur de puissance réseau se met à jour trop lentement",
       "description": "Le capteur réseau configuré {sensor} se met à jour environ toutes les {observed_interval} secondes. Des intervalles de {warning_interval} secondes ou plus sont plus lents que recommandé et peuvent réduire la qualité de régulation. Omnibattery suit la dernière mesure jusqu'à ce qu'elle date de plus de {stale_limit} secondes. Utilisez un capteur plus rapide si vous avez besoin d'un contrôle temps réel plus précis."
+    },
+    "planner_fallback": {
+      "title": "Le planificateur de charge est revenu à la sélection des heures les moins chères",
+      "description": "Le planificateur chronologique de charge a échoué ({error}). La charge prédictive continue de fonctionner, mais elle réserve désormais les heures les moins chères sans savoir quand l'énergie est nécessaire, et peut donc charger à des heures inhabituelles. Merci de le signaler sur GitHub avec les diagnostics de l'intégration. Ce message disparaît de lui-même dès que le planificateur refonctionne."
     },
     "price_data_unusable": {
       "title": "Données tarifaires inutilisables",
@@ -80,7 +100,7 @@
           "solar_forecast_remaining_sensor": "Capteur de prévision solaire restante aujourd'hui (recommandé)",
           "solar_production_sensor": "Capteur de production solaire (optionnel)",
           "meter_inverted": "Signe du compteur inversé",
-          "max_contracted_power": "Puissance maximale souscrite (W)",
+          "max_contracted_power": "Import réseau maximal (W)",
           "three_phase_enabled": "Activer la protection de courant triphasée"
         },
         "data_description": {
@@ -91,7 +111,7 @@
           "solar_forecast_remaining_sensor": "Capteur fournissant la production solaire encore attendue aujourd'hui en kWh. Lors de l'enregistrement, il remplace l'ancienne prévision de la journée entière et n'est jamais diminué de la production déjà mesurée.",
           "solar_production_sensor": "Capteur de puissance de production photovoltaïque en temps réel (W/kW) d'un onduleur externe non raccordé aux entrées MPPT de la batterie. Utilisé pour afficher le nœud Solaire dans le diagramme de flux d'énergie du tableau de bord. Laissez vide si vos panneaux alimentent directement le MPPT de la batterie.",
           "meter_inverted": "Activez cette option si votre compteur utilise la convention opposée : positif = exportation, négatif = importation. L'unité (W/kW) est détectée automatiquement.",
-          "max_contracted_power": "Puissance totale souscrite en watts. Le système ne dépassera pas cette limite lors de la charge pour éviter de déclencher le disjoncteur",
+          "max_contracted_power": "Puissance maximale que vous souhaitez tirer du réseau, en watts : votre puissance souscrite (ICP) ou, avec un tarif à capacité, votre pointe mensuelle. La charge depuis le réseau reste en dessous, et la batterie couvre la maison au-delà.",
           "three_phase_enabled": "Enveloppe de sécurité de courant optionnelle pour les installations triphasées ; configurez les capteurs et la phase physique de chaque batterie à l'étape suivante."
         }
       },
@@ -134,7 +154,7 @@
           "brand": "Marque de la batterie"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -191,6 +211,44 @@
           "esphome_device": "L'appareil LilyGo T-CAN485 flashé avec le firmware ESPHome Marstek"
         }
       },
+      "battery_connection_generic_ha": {
+        "title": "Configurer la batterie {battery_num} — Entités Home Assistant",
+        "description": "Indiquez à Omnibattery les entités qu'une autre intégration publie déjà pour la batterie {battery_num}. Omnibattery lit cette batterie et ne fixe jamais sa puissance : l'état de charge et la puissance sont ce qui rend correct le calcul de la consommation du foyer.",
+        "data": {
+          "name": "Nom",
+          "ha_soc_entity": "Capteur d'état de charge",
+          "ha_power_entity": "Capteur de puissance de la batterie",
+          "ha_power_positive_is": "Convention de signe de la puissance",
+          "ha_charge_energy_entities": "Compteurs d'énergie chargée",
+          "ha_discharge_energy_entity": "Compteur d'énergie déchargée",
+          "ha_target_soc_entity": "État de charge cible",
+          "ha_mode_entity": "Entité du mode de fonctionnement",
+          "ha_stale_after_s": "Considérer la télémétrie comme perdue après"
+        },
+        "data_description": {
+          "name": "Nom descriptif pour identifier cette batterie",
+          "ha_soc_entity": "Un capteur indiquant l'état de charge de cette batterie en pourcentage",
+          "ha_power_entity": "Un capteur indiquant la puissance de charge et de décharge, en W ou kW",
+          "ha_power_positive_is": "Si le capteur compte la charge ou la décharge comme positive. Vérifiez-le pendant que la batterie se charge : Kostal et plusieurs autres indiquent la charge en négatif",
+          "ha_charge_energy_entities": "Compteurs totaux facultatifs, en Wh, kWh ou MWh. Choisissez-en plusieurs si la source les sépare, par exemple la charge solaire et celle du réseau ; ils sont additionnés",
+          "ha_discharge_energy_entity": "Énergie totale déchargée, facultative, en Wh, kWh ou MWh. Sans elle, l'énergie est déduite de la puissance mesurée",
+          "ha_target_soc_entity": "État de charge cible ou minimal, facultatif et inscriptible. Il apparaît comme un nombre que vous réglez vous-même ; Omnibattery ne l'écrit jamais de lui-même",
+          "ha_mode_entity": "Sélecteur ou interrupteur facultatif de l'intégration source qui choisit si la batterie régule son propre compteur à zéro (NOM) ou reste au repos. Avec lui, Omnibattery peut arrêter la batterie pendant une charge réseau ou tant qu'un appareil exclu fonctionne. Il ne fixe jamais sa puissance",
+          "ha_stale_after_s": "Combien de temps l'intégration source peut rester muette avant que cette batterie soit considérée injoignable. Augmentez-le pour une interrogation lente. Le silence d'une batterie au repos ne compte pas"
+        }
+      },
+      "battery_mode_generic_ha": {
+        "title": "Batterie {battery_num} — mode de fonctionnement",
+        "description": "Quel état de {entity} signifie que la batterie régule d'elle-même, et lequel qu'elle reste au repos ? La batterie {battery_num} démarre en Manuel ; vous le changez ensuite avec son sélecteur Mode de fonctionnement.",
+        "data": {
+          "ha_mode_nom_option": "NOM (zéro au compteur)",
+          "ha_mode_manual_option": "Manuel (la batterie est au repos)"
+        },
+        "data_description": {
+          "ha_mode_nom_option": "La batterie se charge et se décharge d'elle-même pour garder son compteur à 0 W",
+          "ha_mode_manual_option": "La batterie ne se charge ni ne se décharge"
+        }
+      },
       "battery_limits": {
         "title": "Configurer la batterie {battery_num} — Limites",
         "description": "Entrez les limites de puissance et de SOC pour la batterie {battery_num}.",
@@ -200,7 +258,6 @@
           "max_soc": "SOC maximum (%)",
           "min_soc": "SOC minimum (%)",
           "charge_hysteresis_percent": "Hystérésis de charge (%)",
-          "backup_offgrid_threshold": "Seuil de charge hors réseau de secours (W)",
           "full_charge_voltage_taper_enabled": "Activer la réduction de charge à 100% par tension",
           "battery_capacity_kwh": "Capacité nominale de la batterie (kWh)",
           "battery_phase": "Phase physique de la batterie",
@@ -214,7 +271,6 @@
           "max_soc": "État de charge maximum - la batterie ne se chargera pas au-dessus de cette valeur",
           "min_soc": "État de charge minimum - la batterie ne se déchargera pas en dessous de cette valeur",
           "charge_hysteresis_percent": "Toujours active (minimum 2%). Une fois le maximum atteint, la batterie ne se recharge pas tant que le SOC ne descend pas à (SOC max − hystérésis). Ex : SOC max 100% avec 2% = pas de charge avant 98%.",
-          "backup_offgrid_threshold": "Une charge hors réseau supérieure à cette valeur est traitée comme un événement de secours actif, excluant la batterie du contrôle PD. Augmenter si des charges permanentes (routeur, caméras) sont connectées au port hors réseau.",
           "full_charge_voltage_taper_enabled": "Lorsque la cible est 100%, limite la charge à 200 W à partir de 3.48 V de tension maximale de cellule. Les Venus E s'arrêtent à 3.60 V pour mesurer le déséquilibre après 60 secondes ; les Venus A/D avec des packs couplés continuent à 200 W jusqu'à la coupure du BMS.",
           "battery_capacity_kwh": "Capacité utilisable nominale du pack de batteries. Elle sert à calculer l'énergie stockée et l'efficacité à partir du SOC. Mettez 0 pour une détection automatique sur les modèles/packs compatibles. Saisissez une valeur positive pour remplacer la détection ou si les packs sont inconnus. Sessy requiert sa capacité réelle.",
           "battery_phase": "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
@@ -382,7 +438,7 @@
         "data_description": {
           "start_time": "Heure de début de la fenêtre de charge (ex : 01:00, tarif heures creuses)",
           "end_time": "Heure de fin de la fenêtre de charge (ex : 06:00)",
-          "days": "Jours où la charge depuis le réseau est autorisée",
+          "days": "Jours où la charge depuis le réseau est autorisée. Pour une plage qui franchit minuit, chaque jour sélectionné couvre son petit matin (jusqu'à l'heure de fin) et sa nuit (à partir de l'heure de début).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -396,24 +452,51 @@
           "predictive_charging_mode": "Plage horaire : Charge pendant une fenêtre à tarif heures creuses fixe. Prix dynamique : Sélection quotidienne des heures les moins chères basée sur les prix Nordpool/ENTSO-e. Prix en temps réel : Activation immédiate de la charge quand le prix passe sous le seuil."
         }
       },
+      "td20_config": {
+        "title": "Tarifa 2.0TD (Espagne)",
+        "description": "Saisissez le prix de l'énergie de chaque période de votre contrat, taxes comprises. Les périodes suivent l'horloge : valle 00–08, punta 10–14 et 18–22, llano le reste ; les samedis et dimanches sont valle toute la journée.\n\n**Jours fériés nationaux :** installez l'intégration **Workday** de Home Assistant avec uniquement le pays **Espagne** (sans province, pour exclure les fériés régionaux et locaux), ajoutez *Viernes Santo* dans **Supprimer des jours fériés** (date mobile, non comptée par la 2.0TD) et choisissez son entité ci-dessous. Sans elle, seuls les week-ends comptent comme valle.",
+        "data": {
+          "td20_price_punta": "Prix punta (pointe)",
+          "td20_price_llano": "Prix llano (intermédiaire)",
+          "td20_price_valle": "Prix valle (creuse)",
+          "td20_export_price": "Prix du surplus (optionnel)",
+          "td20_workday_entity": "Entité Workday (optionnel)",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
+          "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
-        "description": "Configurez la charge à prix dynamique. Le système lira les prix horaires de l'électricité et sélectionnera automatiquement les heures les moins chères pour charger.",
+        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
         "data": {
           "price_integration_type": "Type d'intégration de prix",
-          "price_sensor": "Capteur de prix",
-          "export_price_sensor": "Capteur de prix d'injection/revente (optionnel)",
           "export_price_integration_type": "Intégration du prix d'export (optionnel)",
-          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan",
           "solar_forecast_sensor": "Capteur de prévision solaire (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Sélectionnez l'intégration domotique qui fournit les données de prix de l'électricité",
-          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
-          "export_price_sensor": "Capteur fournissant les prix d'injection. Laisser vide pour utiliser la courbe des prix d'import, ce qui est correct lorsque l'injection est rémunérée au prix d'import (net metering).",
-          "export_price_integration_type": "Disposition des attributs du capteur de prix d'export. Laisser vide pour réutiliser l'intégration d'import. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan au prix d'export TTC de l'énergie solaire : le bonus est de 0,02 €/kWh sur le prix hors taxes, puis +10 %. S'applique uniquement entre le lever et le coucher du soleil, et seulement si ce prix plus 0,02 € est positif. L'export depuis la batterie n'est jamais valorisé avec le bonus. Sans effet si l'intégration de prix d'export réellement utilisée n'est pas Zonneplan.",
+          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée différemment de l'import : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laisser vide pour valoriser l'injection au prix d'import (net metering), ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
+        }
+      },
+      "dynamic_pricing_provider": {
+        "title": "Charge à prix dynamique — Capteurs de prix",
+        "description": "Choisissez les capteurs des fournisseurs sélectionnés à l'écran précédent.",
+        "data": {
+          "price_sensor": "Capteur de prix",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
       },
       "realtime_price_config": {
@@ -495,21 +578,19 @@
       },
       "capacity_protection": {
         "title": "Mode écrêtement de pointe",
-        "description": "Si activé, lorsque le SOC de la batterie descend en dessous d'un seuil, le système économise l'énergie en ne déchargeant que pour compenser la consommation dépassant une limite de pointe.",
+        "description": "Si activé, lorsque le SOC de la batterie descend sous un seuil, la batterie garde sa charge restante pour les pointes : elle ne couvre plus la consommation ordinaire et ne couvre que la charge au-dessus de l'import réseau maximal.",
         "data": {
           "configure_capacity_protection": "Activer l'écrêtement de pointe"
         }
       },
       "capacity_protection_config": {
         "title": "Configuration de l'écrêtement de pointe",
-        "description": "Configurez le seuil de SOC en dessous duquel l'écrêtement de pointe s'active et la limite de puissance de pointe. La batterie ne déchargera que pour maintenir l'importation réseau en dessous de la limite.",
+        "description": "Configurez le seuil de SOC en dessous duquel la batterie garde sa charge restante pour les pointes et ne couvre que la consommation au-dessus de l'import réseau maximal.",
         "data": {
-          "capacity_protection_soc_threshold": "Seuil de SOC (%)",
-          "capacity_protection_limit": "Limite de pointe (W)"
+          "capacity_protection_soc_threshold": "Seuil de SOC (%)"
         },
         "data_description": {
-          "capacity_protection_soc_threshold": "Lorsque le SOC moyen des batteries descend en dessous de cette valeur, l'écrêtement de pointe s'active. La batterie cessera de décharger pour la consommation normale et ne couvrira que les pointes au-dessus de la limite.",
-          "capacity_protection_limit": "Seuil de puissance d'importation réseau. Lorsque la consommation de la maison dépasse cette valeur et que l'écrêtement de pointe est actif, la batterie ne décharge que l'excès au-dessus de cette limite."
+          "capacity_protection_soc_threshold": "Lorsque le SOC moyen des batteries descend en dessous de cette valeur, la batterie ne couvre plus la consommation ordinaire et ne couvre que la charge au-dessus de l'import réseau maximal."
         }
       },
       "pd_advanced": {
@@ -543,7 +624,7 @@
           "pd_direction_hysteresis": "Seuil de puissance requis pour basculer entre charge et décharge. Empêche les changements rapides de direction. Plage : 0-200W, par défaut : 60W",
           "pd_min_charge_power": "Puissance minimale pour charger. En dessous de ce seuil, le contrôleur reste en veille au lieu de charger à faible puissance. 0 = désactivé.",
           "pd_min_discharge_power": "Puissance minimale pour décharger. En dessous de ce seuil, le contrôleur reste en veille au lieu de décharger à faible puissance. 0 = désactivé.",
-          "pd_target_grid_power": "Consigne de puissance réseau que le contrôleur régule. Positif = soutirage du réseau (la batterie charge), négatif = injection vers le réseau (la batterie décharge), 0 = bilan nul. La plage d'injection suit la puissance totale configurée de vos batteries, limitée par les limites de puissance système lorsqu'elles sont actives ; la plage de soutirage va jusqu'à votre puissance souscrite si elle est définie, car la maison consomme sur le même compteur. Défaut : 0 W.",
+          "pd_target_grid_power": "Consigne de puissance réseau que le contrôleur régule. Positif = soutirage du réseau (la batterie charge), négatif = injection vers le réseau (la batterie décharge), 0 = bilan nul. Une valeur positive charge depuis le réseau à n'importe quel prix : le Plafond de prix de charge ne la limite pas. La plage d'injection suit la puissance totale configurée de vos batteries, limitée par les limites de puissance système lorsqu'elles sont actives ; la plage de soutirage va jusqu'à votre puissance souscrite si elle est définie, car la maison consomme sur le même compteur. Défaut : 0 W.",
           "enable_system_power_limits": "Si active, les deux curseurs ci-dessous limitent la puissance combinee de charge/decharge de toutes les batteries actives.",
           "system_max_charge_power": "Limite optionnelle pour la puissance de charge combinee de toutes les batteries actives. 0 = desactive; les limites par batterie s'appliquent toujours.",
           "system_max_discharge_power": "Limite optionnelle pour la puissance de decharge combinee de toutes les batteries actives. 0 = desactive; les limites par batterie s'appliquent toujours."
@@ -608,6 +689,18 @@
           "port": "Port HTTP (par défaut 80)"
         }
       },
+      "reconfigure_battery_apsystems_ezhi": {
+        "title": "Reconfigurer la batterie {battery_num} : APsystems EZHI",
+        "description": "Activez d'abord le mode local dans l'application AP EasyPower, puis saisissez l'adresse IP de l'EZHI.",
+        "data": {
+          "name": "Nom",
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de l'EZHI sur votre réseau."
+        }
+      },
       "reconfigure_battery_sessy": {
         "title": "Reconfigurer la batterie {battery_num} — Connexion (Sessy)",
         "description": "Mettez à jour les informations de connexion de la batterie Sessy {battery_num}. Tous les autres réglages sont conservés.",
@@ -638,9 +731,25 @@
           "indevolt_request_speed": "Toute vitesse plus rapide que 5s est à vos risques : c'est à vous de vérifier que votre batterie, Home Assistant et votre réseau peuvent suivre. Sur la page de l'appareil, Intervalle des requêtes (effectif) doit continuer à correspondre à votre choix, et Latence de lecture (P95) et Latence d'écriture (P95) doivent rester bien en dessous de 1s.\n\nVous pouvez essayer : si la batterie répond lentement ou plus du tout, le pilote Indevolt d'Omnibattery revient automatiquement à un rythme plus calme, jusqu'à ce que le temps de réponse soit rétabli."
         }
       },
+      "reconfigure_battery_alphaess": {
+        "title": "Reconfigure battery {battery_num} — Connection (AlphaESS)",
+        "description": "Update connection details for AlphaESS SMILE / Zinvolt battery {battery_num}. All other settings are preserved.",
+        "data": {
+          "name": "Name",
+          "host": "IP Address",
+          "port": "Modbus Port",
+          "slave_id": "Modbus Slave ID"
+        },
+        "data_description": {
+          "name": "Descriptive name to identify this battery",
+          "host": "New IP address of the AlphaESS unit",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave/unit id (default 85)"
+        }
+      },
       "reconfigure_battery_anker": {
         "title": "Reconfigure battery {battery_num} — Connection (Anker)",
-        "description": "Update connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. All other settings are preserved.",
+        "description": "Update connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. All other settings are preserved.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -699,11 +808,49 @@
           "esphome_device": "L'appareil LilyGo T-CAN485 flashé avec le firmware ESPHome Marstek"
         }
       },
+      "reconfigure_battery_generic_ha": {
+        "title": "Reconfigurer la batterie {battery_num} — Home Assistant entities",
+        "description": "Indiquez à Omnibattery les entités qu'une autre intégration publie déjà pour la batterie {battery_num}. Omnibattery lit cette batterie et ne fixe jamais sa puissance : l'état de charge et la puissance sont ce qui rend correct le calcul de la consommation du foyer.",
+        "data": {
+          "name": "Nom",
+          "ha_soc_entity": "Capteur d'état de charge",
+          "ha_power_entity": "Capteur de puissance de la batterie",
+          "ha_power_positive_is": "Convention de signe de la puissance",
+          "ha_charge_energy_entities": "Compteurs d'énergie chargée",
+          "ha_discharge_energy_entity": "Compteur d'énergie déchargée",
+          "ha_target_soc_entity": "État de charge cible",
+          "ha_mode_entity": "Entité du mode de fonctionnement",
+          "ha_stale_after_s": "Considérer la télémétrie comme perdue après"
+        },
+        "data_description": {
+          "name": "Nom descriptif pour identifier cette batterie",
+          "ha_soc_entity": "Un capteur indiquant l'état de charge de cette batterie en pourcentage",
+          "ha_power_entity": "Un capteur indiquant la puissance de charge et de décharge, en W ou kW",
+          "ha_power_positive_is": "Si le capteur compte la charge ou la décharge comme positive. Vérifiez-le pendant que la batterie se charge : Kostal et plusieurs autres indiquent la charge en négatif",
+          "ha_charge_energy_entities": "Compteurs totaux facultatifs, en Wh, kWh ou MWh. Choisissez-en plusieurs si la source les sépare, par exemple la charge solaire et celle du réseau ; ils sont additionnés",
+          "ha_discharge_energy_entity": "Énergie totale déchargée, facultative, en Wh, kWh ou MWh. Sans elle, l'énergie est déduite de la puissance mesurée",
+          "ha_target_soc_entity": "État de charge cible ou minimal, facultatif et inscriptible. Il apparaît comme un nombre que vous réglez vous-même ; Omnibattery ne l'écrit jamais de lui-même",
+          "ha_mode_entity": "Sélecteur ou interrupteur facultatif de l'intégration source qui choisit si la batterie régule son propre compteur à zéro (NOM) ou reste au repos. Avec lui, Omnibattery peut arrêter la batterie pendant une charge réseau ou tant qu'un appareil exclu fonctionne. Il ne fixe jamais sa puissance",
+          "ha_stale_after_s": "Combien de temps l'intégration source peut rester muette avant que cette batterie soit considérée injoignable. Augmentez-le pour une interrogation lente. Le silence d'une batterie au repos ne compte pas"
+        }
+      },
       "restore_backup": {
         "title": "Restaurer la configuration précédente",
         "description": "Une sauvegarde de {count} configuration(s) précédente(s) (connexion, options et réglages) a été trouvée. La restaurer pour tout récupérer sans reconfigurer ? Vos entités et votre historique se reconnecteront automatiquement.",
         "data": {
           "restore": "Restaurer la configuration précédente"
+        }
+      },
+      "battery_connection_apsystems_ezhi": {
+        "title": "Batterie {battery_num} : APsystems EZHI",
+        "description": "Activez d'abord le mode local dans l'application AP EasyPower, puis saisissez l'adresse IP de l'EZHI.",
+        "data": {
+          "name": "Nom",
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de l'EZHI sur votre réseau."
         }
       },
       "battery_connection_sessy": {
@@ -751,9 +898,25 @@
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
       },
+      "battery_connection_alphaess": {
+        "title": "Configure battery {battery_num} — Connection (AlphaESS)",
+        "description": "Enter connection details for AlphaESS SMILE / Zinvolt battery {battery_num}. Modbus TCP must be enabled on the unit. Only one Modbus client can connect at a time, so stop any other Modbus client (for example a script or another integration) first.",
+        "data": {
+          "name": "Name",
+          "host": "IP Address",
+          "port": "Modbus Port",
+          "slave_id": "Modbus Slave ID"
+        },
+        "data_description": {
+          "name": "Descriptive name to identify this battery",
+          "host": "IP address of the AlphaESS unit on your local network",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave/unit id (default 85)"
+        }
+      },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
-        "description": "Enter connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
+        "description": "Enter connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -765,6 +928,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
         }
       }
     },
@@ -778,11 +973,14 @@
       "huawei_solar_missing": "Without direct Modbus writes, Omnibattery controls the battery through the Huawei Solar integration's services — but that integration is not set up here. Install and configure it via HACS, or enable direct writes.",
       "huawei_device_mismatch": "The chosen battery device belongs to a different inverter than the Modbus address points at. With cascaded inverters the readings would come from one unit while the commands landed on another. Check the device and the slave id.",
       "esphome_entities_missing": "Il manque des entités requises à l'appareil ESPHome sélectionné : {missing}. Vérifiez qu'il exécute le firmware marstek-lilygo-rs485 avec les noms d'entités d'origine.",
+      "generic_ha_entities_missing": "Omnibattery n'a pas pu lire ces entités : {missing}. Choisissez des entités qui existent et qui indiquent actuellement un nombre.",
+      "generic_ha_mode_same": "NOM et Manuel doivent être deux états différents.",
+      "generic_ha_mode_unreadable": "Omnibattery n'a pas pu lire les options de cette entité. Choisissez un sélecteur ou un interrupteur disponible en ce moment.",
       "sensor_not_found": "Le capteur de prévision solaire n'existe pas. Vérifiez que le capteur est disponible.",
       "invalid_unit": "Le capteur de prévision solaire doit avoir 'kWh' ou 'Wh' comme unité.",
       "solar_production_sensor_not_found": "Le capteur de production solaire n'existe pas. Vérifiez que le capteur est disponible.",
       "solar_production_invalid_unit": "Le capteur de production solaire doit avoir 'W' ou 'kW' comme unité.",
-      "solar_production_sensor_circular": "Un capteur solaire créé par OmniBattery ne peut pas être réutilisé comme entrée externe de production solaire.",
+      "solar_production_sensor_circular": "Un capteur solaire créé par Omnibattery ne peut pas être réutilisé comme entrée externe de production solaire.",
       "offgrid_sensor_must_differ": "Le capteur de puissance hors réseau doit être différent du capteur réseau normal.",
       "offgrid_sensor_not_found": "Le capteur de puissance hors réseau n'existe pas ou n'est pas disponible.",
       "offgrid_sensor_invalid_unit": "Le capteur de puissance hors réseau doit avoir 'W' ou 'kW' comme unité.",
@@ -802,8 +1000,6 @@
       "no_price_data": "Le capteur sélectionné n'est pas une source de prix compatible. Nord Pool : sélectionnez une entité de l'intégration officielle ou un capteur HACS avec `raw_today`. PVPC nécessite `price_00h` … `price_23h`, CKW une liste `prices`, EPEX une liste `data` et ENTSO-e une liste `prices_today`.",
       "tibber_unavailable": "L'intégration Tibber n'est pas installée, ou son service `tibber.get_prices` est indisponible. Installez et configurez d'abord Tibber.",
       "energyzero_unavailable": "L'intégration EnergyZero n'est pas installée ou son service `energyzero.get_energy_prices` n'est pas disponible. Installez et configurez d'abord EnergyZero.",
-      "export_tibber_unsupported": "Tibber cannot be used for the export price curve: it is service-based and its price cache belongs to the import curve. Choose a sensor-based provider instead.",
-      "export_type_required": "Select the export price integration explicitly. The import curve is service-based, so its type cannot be reused for a sensor.",
       "discharge_below_charge": "Le prix plancher de décharge ne peut pas être inférieur au prix maximal (de charge). Définissez-le égal ou supérieur, ou laissez-le vide pour réutiliser le seuil de charge.",
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
@@ -882,7 +1078,7 @@
           "solar_forecast_remaining_sensor": "Capteur de prévision solaire restante aujourd'hui (recommandé)",
           "solar_production_sensor": "Capteur de production solaire (optionnel)",
           "meter_inverted": "Signe du compteur inversé",
-          "max_contracted_power": "Puissance maximale souscrite (W)",
+          "max_contracted_power": "Import réseau maximal (W)",
           "three_phase_enabled": "Activer la protection de courant triphasée"
         },
         "data_description": {
@@ -893,7 +1089,7 @@
           "solar_forecast_remaining_sensor": "Capteur fournissant la production solaire encore attendue aujourd'hui en kWh. Lors de l'enregistrement, il remplace l'ancienne prévision de la journée entière et n'est jamais diminué de la production déjà mesurée.",
           "solar_production_sensor": "Capteur de puissance de production photovoltaïque en temps réel (W/kW) d'un onduleur externe non raccordé aux entrées MPPT de la batterie. Utilisé pour afficher le nœud Solaire dans le diagramme de flux d'énergie du tableau de bord. Laissez vide si vos panneaux alimentent directement le MPPT de la batterie.",
           "meter_inverted": "Activez cette option si votre compteur utilise la convention opposée : positif = exportation, négatif = importation. L'unité (W/kW) est détectée automatiquement.",
-          "max_contracted_power": "Puissance totale souscrite en watts. Le système ne dépassera pas cette limite lors de la charge pour éviter de déclencher le disjoncteur",
+          "max_contracted_power": "Puissance maximale que vous souhaitez tirer du réseau, en watts : votre puissance souscrite (ICP) ou, avec un tarif à capacité, votre pointe mensuelle. La charge depuis le réseau reste en dessous, et la batterie couvre la maison au-delà.",
           "three_phase_enabled": "Enveloppe de sécurité de courant optionnelle pour les installations triphasées ; configurez les capteurs et la phase physique de chaque batterie à l'étape suivante."
         }
       },
@@ -919,7 +1115,7 @@
           "brand": "Marque de la batterie"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -970,6 +1166,44 @@
           "esphome_device": "L'appareil LilyGo T-CAN485 flashé avec le firmware ESPHome Marstek"
         }
       },
+      "battery_connection_generic_ha": {
+        "title": "Configurer la batterie {battery_num} — Entités Home Assistant",
+        "description": "Indiquez à Omnibattery les entités qu'une autre intégration publie déjà pour la batterie {battery_num}. Omnibattery lit cette batterie et ne fixe jamais sa puissance : l'état de charge et la puissance sont ce qui rend correct le calcul de la consommation du foyer.",
+        "data": {
+          "name": "Nom",
+          "ha_soc_entity": "Capteur d'état de charge",
+          "ha_power_entity": "Capteur de puissance de la batterie",
+          "ha_power_positive_is": "Convention de signe de la puissance",
+          "ha_charge_energy_entities": "Compteurs d'énergie chargée",
+          "ha_discharge_energy_entity": "Compteur d'énergie déchargée",
+          "ha_target_soc_entity": "État de charge cible",
+          "ha_mode_entity": "Entité du mode de fonctionnement",
+          "ha_stale_after_s": "Considérer la télémétrie comme perdue après"
+        },
+        "data_description": {
+          "name": "Nom descriptif pour identifier cette batterie",
+          "ha_soc_entity": "Un capteur indiquant l'état de charge de cette batterie en pourcentage",
+          "ha_power_entity": "Un capteur indiquant la puissance de charge et de décharge, en W ou kW",
+          "ha_power_positive_is": "Si le capteur compte la charge ou la décharge comme positive. Vérifiez-le pendant que la batterie se charge : Kostal et plusieurs autres indiquent la charge en négatif",
+          "ha_charge_energy_entities": "Compteurs totaux facultatifs, en Wh, kWh ou MWh. Choisissez-en plusieurs si la source les sépare, par exemple la charge solaire et celle du réseau ; ils sont additionnés",
+          "ha_discharge_energy_entity": "Énergie totale déchargée, facultative, en Wh, kWh ou MWh. Sans elle, l'énergie est déduite de la puissance mesurée",
+          "ha_target_soc_entity": "État de charge cible ou minimal, facultatif et inscriptible. Il apparaît comme un nombre que vous réglez vous-même ; Omnibattery ne l'écrit jamais de lui-même",
+          "ha_mode_entity": "Sélecteur ou interrupteur facultatif de l'intégration source qui choisit si la batterie régule son propre compteur à zéro (NOM) ou reste au repos. Avec lui, Omnibattery peut arrêter la batterie pendant une charge réseau ou tant qu'un appareil exclu fonctionne. Il ne fixe jamais sa puissance",
+          "ha_stale_after_s": "Combien de temps l'intégration source peut rester muette avant que cette batterie soit considérée injoignable. Augmentez-le pour une interrogation lente. Le silence d'une batterie au repos ne compte pas"
+        }
+      },
+      "battery_mode_generic_ha": {
+        "title": "Batterie {battery_num} — mode de fonctionnement",
+        "description": "Quel état de {entity} signifie que la batterie régule d'elle-même, et lequel qu'elle reste au repos ? La batterie {battery_num} démarre en Manuel ; vous le changez ensuite avec son sélecteur Mode de fonctionnement.",
+        "data": {
+          "ha_mode_nom_option": "NOM (zéro au compteur)",
+          "ha_mode_manual_option": "Manuel (la batterie est au repos)"
+        },
+        "data_description": {
+          "ha_mode_nom_option": "La batterie se charge et se décharge d'elle-même pour garder son compteur à 0 W",
+          "ha_mode_manual_option": "La batterie ne se charge ni ne se décharge"
+        }
+      },
       "battery_limits": {
         "title": "Configurer la batterie {battery_num} — Limites",
         "description": "Modifiez les limites de puissance et de SOC pour la batterie {battery_num}.",
@@ -979,7 +1213,6 @@
           "max_soc": "SOC maximum (%)",
           "min_soc": "SOC minimum (%)",
           "charge_hysteresis_percent": "Hystérésis de charge (%)",
-          "backup_offgrid_threshold": "Seuil de charge hors réseau de secours (W)",
           "full_charge_voltage_taper_enabled": "Activer la réduction de charge à 100% par tension",
           "battery_capacity_kwh": "Capacité nominale de la batterie (kWh)",
           "battery_phase": "Phase physique de la batterie",
@@ -993,7 +1226,6 @@
           "max_soc": "État de charge maximum",
           "min_soc": "État de charge minimum",
           "charge_hysteresis_percent": "Toujours active (minimum 2%). Une fois le maximum atteint, la batterie ne se recharge pas tant que le SOC ne descend pas à (SOC max − hystérésis). Ex : SOC max 100% avec 2% = pas de charge avant 98%.",
-          "backup_offgrid_threshold": "Une charge hors réseau supérieure à cette valeur est traitée comme un événement de secours actif, excluant la batterie du contrôle PD. Augmenter si des charges permanentes (routeur, caméras) sont connectées au port hors réseau.",
           "full_charge_voltage_taper_enabled": "Lorsque la cible est 100%, limite la charge à 200 W à partir de 3.48 V de tension maximale de cellule. Les Venus E s'arrêtent à 3.60 V pour mesurer le déséquilibre après 60 secondes ; les Venus A/D avec des packs couplés continuent à 200 W jusqu'à la coupure du BMS.",
           "battery_capacity_kwh": "Capacité utilisable nominale du pack de batteries. Elle sert à calculer l'énergie stockée et l'efficacité à partir du SOC. Mettez 0 pour une détection automatique sur les modèles/packs compatibles. Saisissez une valeur positive pour remplacer la détection ou si les packs sont inconnus. Sessy requiert sa capacité réelle.",
           "battery_phase": "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
@@ -1105,6 +1337,7 @@
         "title": "Appareil spécial {device_num}",
         "description": "Configurez comment la batterie doit gérer cet appareil.",
         "data": {
+          "remove_device": "Supprimer cet appareil",
           "power_sensor": "Capteur de puissance de l'appareil",
           "activity_sensor": "Capteur appareil actif / charge VE",
           "included_in_consumption": "La consommation est incluse dans le capteur de consommation domestique",
@@ -1117,6 +1350,7 @@
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)"
         },
         "data_description": {
+          "remove_device": "Supprime cet appareil à la validation ; les autres champs de ce formulaire sont ignorés.",
           "power_sensor": "Capteur numérique de puissance (W) de l'appareil. Facultatif pour les chargeurs VE sans télémétrie ; les configurations existantes ayant enregistré ici le capteur d'état restent compatibles.",
           "activity_sensor": "Capteur d'état ou binaire qui passe à 'on' ou indique la charge lorsque l'appareil demande de la puissance. Requis pour le contrôle dynamique et pour un nouveau chargeur VE sans télémétrie.",
           "included_in_consumption": "✓ COCHÉ = Le capteur domestique INCLUT déjà cet appareil → La batterie ne l'alimentera PAS (exclu). ✗ DÉCOCHÉ = Le capteur domestique ne le voit pas → La batterie l'alimentera (additionnel)",
@@ -1161,7 +1395,7 @@
         "data_description": {
           "start_time": "Heure de début de la fenêtre de charge (ex : 01:00, tarif heures creuses)",
           "end_time": "Heure de fin de la fenêtre de charge (ex : 06:00)",
-          "days": "Jours où la charge depuis le réseau est autorisée",
+          "days": "Jours où la charge depuis le réseau est autorisée. Pour une plage qui franchit minuit, chaque jour sélectionné couvre son petit matin (jusqu'à l'heure de fin) et sa nuit (à partir de l'heure de début).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -1175,24 +1409,51 @@
           "predictive_charging_mode": "Plage horaire : Charge pendant une fenêtre à tarif heures creuses fixe. Prix dynamique : Sélection quotidienne des heures les moins chères basée sur les prix Nordpool/ENTSO-e. Prix en temps réel : Activation immédiate de la charge quand le prix passe sous le seuil."
         }
       },
+      "td20_config": {
+        "title": "Tarifa 2.0TD (Espagne)",
+        "description": "Saisissez le prix de l'énergie de chaque période de votre contrat, taxes comprises. Les périodes suivent l'horloge : valle 00–08, punta 10–14 et 18–22, llano le reste ; les samedis et dimanches sont valle toute la journée.\n\n**Jours fériés nationaux :** installez l'intégration **Workday** de Home Assistant avec uniquement le pays **Espagne** (sans province, pour exclure les fériés régionaux et locaux), ajoutez *Viernes Santo* dans **Supprimer des jours fériés** (date mobile, non comptée par la 2.0TD) et choisissez son entité ci-dessous. Sans elle, seuls les week-ends comptent comme valle.",
+        "data": {
+          "td20_price_punta": "Prix punta (pointe)",
+          "td20_price_llano": "Prix llano (intermédiaire)",
+          "td20_price_valle": "Prix valle (creuse)",
+          "td20_export_price": "Prix du surplus (optionnel)",
+          "td20_workday_entity": "Entité Workday (optionnel)",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
+          "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
-        "description": "Configurez la charge à prix dynamique. Le système lira les prix horaires de l'électricité et sélectionnera automatiquement les heures les moins chères pour charger.",
+        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
         "data": {
           "price_integration_type": "Type d'intégration de prix",
-          "price_sensor": "Capteur de prix",
-          "export_price_sensor": "Capteur de prix d'injection/revente (optionnel)",
           "export_price_integration_type": "Intégration du prix d'export (optionnel)",
-          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan",
           "solar_forecast_sensor": "Capteur de prévision solaire (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Sélectionnez l'intégration domotique qui fournit les données de prix de l'électricité",
-          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
-          "export_price_sensor": "Capteur fournissant les prix d'injection. Laisser vide pour utiliser la courbe des prix d'import, ce qui est correct lorsque l'injection est rémunérée au prix d'import (net metering).",
-          "export_price_integration_type": "Disposition des attributs du capteur de prix d'export. Laisser vide pour réutiliser l'intégration d'import. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan au prix d'export TTC de l'énergie solaire : le bonus est de 0,02 €/kWh sur le prix hors taxes, puis +10 %. S'applique uniquement entre le lever et le coucher du soleil, et seulement si ce prix plus 0,02 € est positif. L'export depuis la batterie n'est jamais valorisé avec le bonus. Sans effet si l'intégration de prix d'export réellement utilisée n'est pas Zonneplan.",
+          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée différemment de l'import : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laisser vide pour valoriser l'injection au prix d'import (net metering), ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
+        }
+      },
+      "dynamic_pricing_provider": {
+        "title": "Charge à prix dynamique — Capteurs de prix",
+        "description": "Choisissez les capteurs des fournisseurs sélectionnés à l'écran précédent.",
+        "data": {
+          "price_sensor": "Capteur de prix",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
       },
       "realtime_price_config": {
@@ -1274,21 +1535,19 @@
       },
       "capacity_protection": {
         "title": "Mode écrêtement de pointe",
-        "description": "Si activé, lorsque le SOC de la batterie descend en dessous d'un seuil, le système économise l'énergie en ne déchargeant que pour compenser la consommation dépassant une limite de pointe.",
+        "description": "Si activé, lorsque le SOC de la batterie descend sous un seuil, la batterie garde sa charge restante pour les pointes : elle ne couvre plus la consommation ordinaire et ne couvre que la charge au-dessus de l'import réseau maximal.",
         "data": {
           "configure_capacity_protection": "Activer l'écrêtement de pointe"
         }
       },
       "capacity_protection_config": {
         "title": "Configuration de l'écrêtement de pointe",
-        "description": "Configurez le seuil de SOC en dessous duquel l'écrêtement de pointe s'active et la limite de puissance de pointe. La batterie ne déchargera que pour maintenir l'importation réseau en dessous de la limite.",
+        "description": "Configurez le seuil de SOC en dessous duquel la batterie garde sa charge restante pour les pointes et ne couvre que la consommation au-dessus de l'import réseau maximal.",
         "data": {
-          "capacity_protection_soc_threshold": "Seuil de SOC (%)",
-          "capacity_protection_limit": "Limite de pointe (W)"
+          "capacity_protection_soc_threshold": "Seuil de SOC (%)"
         },
         "data_description": {
-          "capacity_protection_soc_threshold": "Lorsque le SOC moyen des batteries descend en dessous de cette valeur, l'écrêtement de pointe s'active. La batterie cessera de décharger pour la consommation normale et ne couvrira que les pointes au-dessus de la limite.",
-          "capacity_protection_limit": "Seuil de puissance d'importation réseau. Lorsque la consommation de la maison dépasse cette valeur et que l'écrêtement de pointe est actif, la batterie ne décharge que l'excès au-dessus de cette limite."
+          "capacity_protection_soc_threshold": "Lorsque le SOC moyen des batteries descend en dessous de cette valeur, la batterie ne couvre plus la consommation ordinaire et ne couvre que la charge au-dessus de l'import réseau maximal."
         }
       },
       "pd_advanced": {
@@ -1322,7 +1581,7 @@
           "pd_direction_hysteresis": "Seuil de puissance requis pour basculer entre charge et décharge. Empêche les changements rapides de direction. Plage : 0-200W, par défaut : 60W",
           "pd_min_charge_power": "Puissance minimale pour charger. En dessous de ce seuil, le contrôleur reste en veille au lieu de charger à faible puissance. 0 = désactivé.",
           "pd_min_discharge_power": "Puissance minimale pour décharger. En dessous de ce seuil, le contrôleur reste en veille au lieu de décharger à faible puissance. 0 = désactivé.",
-          "pd_target_grid_power": "Consigne de puissance réseau que le contrôleur régule. Positif = soutirage du réseau (la batterie charge), négatif = injection vers le réseau (la batterie décharge), 0 = bilan nul. La plage d'injection suit la puissance totale configurée de vos batteries, limitée par les limites de puissance système lorsqu'elles sont actives ; la plage de soutirage va jusqu'à votre puissance souscrite si elle est définie, car la maison consomme sur le même compteur. Défaut : 0 W.",
+          "pd_target_grid_power": "Consigne de puissance réseau que le contrôleur régule. Positif = soutirage du réseau (la batterie charge), négatif = injection vers le réseau (la batterie décharge), 0 = bilan nul. Une valeur positive charge depuis le réseau à n'importe quel prix : le Plafond de prix de charge ne la limite pas. La plage d'injection suit la puissance totale configurée de vos batteries, limitée par les limites de puissance système lorsqu'elles sont actives ; la plage de soutirage va jusqu'à votre puissance souscrite si elle est définie, car la maison consomme sur le même compteur. Défaut : 0 W.",
           "enable_system_power_limits": "Si active, les deux curseurs ci-dessous limitent la puissance combinee de charge/decharge de toutes les batteries actives.",
           "system_max_charge_power": "Limite optionnelle pour la puissance de charge combinee de toutes les batteries actives. 0 = desactive; les limites par batterie s'appliquent toujours.",
           "system_max_discharge_power": "Limite optionnelle pour la puissance de decharge combinee de toutes les batteries actives. 0 = desactive; les limites par batterie s'appliquent toujours."
@@ -1349,6 +1608,18 @@
           "hourly_balance_max_offset_w": "Décalage de puissance maximal du contrôleur. Le curseur est limité à la puissance de décharge combinée des batteries.",
           "hourly_balance_deadband_wh": "Bande de tolérance autour de l objectif. Aucune correction si le bilan net est dans ±N kWh de l objectif. 0 = correction exacte.",
           "hourly_balance_hysteresis_w": "Variation minimale du décalage nécessaire pour appliquer une nouvelle correction. Évite les micro-ajustements à chaque cycle. 0 = appliquer toujours. Par défaut : 15 W."
+        }
+      },
+      "battery_connection_apsystems_ezhi": {
+        "title": "Batterie {battery_num} : APsystems EZHI",
+        "description": "Activez d'abord le mode local dans l'application AP EasyPower, puis saisissez l'adresse IP de l'EZHI.",
+        "data": {
+          "name": "Nom",
+          "host": "Adresse IP",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Adresse IP de l'EZHI sur votre réseau."
         }
       },
       "battery_connection_sessy": {
@@ -1396,9 +1667,25 @@
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
       },
+      "battery_connection_alphaess": {
+        "title": "Configure battery {battery_num} — Connection (AlphaESS)",
+        "description": "Modify connection details for AlphaESS SMILE / Zinvolt battery {battery_num}. Only one Modbus client can connect at a time.",
+        "data": {
+          "name": "Name",
+          "host": "IP Address",
+          "port": "Modbus Port",
+          "slave_id": "Modbus Slave ID"
+        },
+        "data_description": {
+          "name": "Descriptive name to identify this battery",
+          "host": "IP address of the AlphaESS unit on your local network",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave/unit id (default 85)"
+        }
+      },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
-        "description": "Modify connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
+        "description": "Modify connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -1410,6 +1697,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Configurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
+        "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP locale de l'onduleur Solis",
+          "port": "Port Modbus TCP ; normalement 502",
+          "slave_id": "ID d'unité/esclave Modbus configuré sur l'onduleur"
         }
       }
     },
@@ -1423,11 +1742,14 @@
       "huawei_solar_missing": "Without direct Modbus writes, Omnibattery controls the battery through the Huawei Solar integration's services — but that integration is not set up here. Install and configure it via HACS, or enable direct writes.",
       "huawei_device_mismatch": "The chosen battery device belongs to a different inverter than the Modbus address points at. With cascaded inverters the readings would come from one unit while the commands landed on another. Check the device and the slave id.",
       "esphome_entities_missing": "Il manque des entités requises à l'appareil ESPHome sélectionné : {missing}. Vérifiez qu'il exécute le firmware marstek-lilygo-rs485 avec les noms d'entités d'origine.",
+      "generic_ha_entities_missing": "Omnibattery n'a pas pu lire ces entités : {missing}. Choisissez des entités qui existent et qui indiquent actuellement un nombre.",
+      "generic_ha_mode_same": "NOM et Manuel doivent être deux états différents.",
+      "generic_ha_mode_unreadable": "Omnibattery n'a pas pu lire les options de cette entité. Choisissez un sélecteur ou un interrupteur disponible en ce moment.",
       "sensor_not_found": "Le capteur de prévision solaire n'existe pas. Vérifiez que le capteur est disponible.",
       "invalid_unit": "Le capteur de prévision solaire doit avoir 'kWh' ou 'Wh' comme unité.",
       "solar_production_sensor_not_found": "Le capteur de production solaire n'existe pas. Vérifiez que le capteur est disponible.",
       "solar_production_invalid_unit": "Le capteur de production solaire doit avoir 'W' ou 'kW' comme unité.",
-      "solar_production_sensor_circular": "Un capteur solaire créé par OmniBattery ne peut pas être réutilisé comme entrée externe de production solaire.",
+      "solar_production_sensor_circular": "Un capteur solaire créé par Omnibattery ne peut pas être réutilisé comme entrée externe de production solaire.",
       "offgrid_sensor_must_differ": "Le capteur de puissance hors réseau doit être différent du capteur réseau normal.",
       "offgrid_sensor_not_found": "Le capteur de puissance hors réseau n'existe pas ou n'est pas disponible.",
       "offgrid_sensor_invalid_unit": "Le capteur de puissance hors réseau doit avoir 'W' ou 'kW' comme unité.",
@@ -1447,8 +1769,6 @@
       "no_price_data": "Le capteur sélectionné n'est pas une source de prix compatible. Nord Pool : sélectionnez une entité de l'intégration officielle ou un capteur HACS avec `raw_today`. PVPC nécessite `price_00h` … `price_23h`, CKW une liste `prices`, EPEX une liste `data` et ENTSO-e une liste `prices_today`.",
       "tibber_unavailable": "L'intégration Tibber n'est pas installée, ou son service `tibber.get_prices` est indisponible. Installez et configurez d'abord Tibber.",
       "energyzero_unavailable": "L'intégration EnergyZero n'est pas installée ou son service `energyzero.get_energy_prices` n'est pas disponible. Installez et configurez d'abord EnergyZero.",
-      "export_tibber_unsupported": "Tibber cannot be used for the export price curve: it is service-based and its price cache belongs to the import curve. Choose a sensor-based provider instead.",
-      "export_type_required": "Select the export price integration explicitly. The import curve is service-based, so its type cannot be reused for a sensor.",
       "discharge_below_charge": "Le prix plancher de décharge ne peut pas être inférieur au prix maximal (de charge). Définissez-le égal ou supérieur, ou laissez-le vide pour réutiliser le seuil de charge.",
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
@@ -1456,6 +1776,12 @@
     }
   },
   "selector": {
+    "generic_ha_power_sign": {
+      "options": {
+        "charge": "Les valeurs positives indiquent la charge",
+        "discharge": "Les valeurs positives indiquent la décharge"
+      }
+    },
     "indevolt_request_speed": {
       "options": {
         "maximum": "Maximum : 1s",
@@ -1514,6 +1840,7 @@
         "entsoe": "ENTSO-e (Plateforme de Transparence)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
+        "tarifa_20td": "Tarifa 2.0TD (Espagne, 3 périodes fixes)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basé sur un service)",
         "be_electricity_prices": "BE Electricity Prices (Belgique, tout compris)"
@@ -1524,9 +1851,6 @@
     "switch": {
       "surplus_price_hold": {
         "name": "Retenue de surplus selon le prix"
-      },
-      "discharge_reserve": {
-        "name": "Réserve de décharge"
       },
       "primary_feedforward": {
         "name": "Anticiper la demande réelle"
@@ -1559,7 +1883,16 @@
         "name": "Charge Prédictive"
       },
       "predictive_charging_notifications": {
-        "name": "Notifications de Charge Prédictive"
+        "name": "Notifications : Plan avec Charge"
+      },
+      "notify_plan_info": {
+        "name": "Notifications : Plan Informatif"
+      },
+      "notify_execution": {
+        "name": "Notifications : Exécution"
+      },
+      "notify_modes": {
+        "name": "Notifications : Modes"
       },
       "vacation_mode": {
         "name": "Mode vacances"
@@ -1577,13 +1910,13 @@
         "name": "Limite de décharge par température"
       },
       "weekly_full_charge_delay": {
-        "name": "Retarder la Charge Complète Hebdomadaire"
+        "name": "Charge complète hebdomadaire : attendre le délai de charge"
       },
       "capacity_protection": {
         "name": "Écrêtement de Pointe"
       },
-      "capacity_protection_excluded_devices": {
-        "name": "Écrêtement des Pointes pour Appareils Exclus"
+      "grid_import_window_15min": {
+        "name": "Fenêtre de 15 min d'Import Réseau"
       },
       "backup_function": {
         "name": "Fonction de Secours"
@@ -1646,6 +1979,75 @@
       }
     },
     "sensor": {
+      "max_cell_voltage_pack_id": {
+        "name": "Max Cell Voltage Pack"
+      },
+      "min_cell_voltage_pack_id": {
+        "name": "Min Cell Voltage Pack"
+      },
+      "max_cell_temperature_pack_id": {
+        "name": "Max Cell Temperature Pack"
+      },
+      "min_cell_temperature_pack_id": {
+        "name": "Min Cell Temperature Pack"
+      },
+      "bms_max_charge_current": {
+        "name": "BMS Max Charge Current"
+      },
+      "bms_max_discharge_current": {
+        "name": "BMS Max Discharge Current"
+      },
+      "charge_cutoff_voltage": {
+        "name": "Charge Cutoff Voltage"
+      },
+      "discharge_cutoff_voltage": {
+        "name": "Discharge Cutoff Voltage"
+      },
+      "grid_current": {
+        "name": "Grid Current"
+      },
+      "inverter_efficiency": {
+        "name": "Inverter Efficiency"
+      },
+      "dispatch_power": {
+        "name": "Dispatch Power"
+      },
+      "dispatch_soc": {
+        "name": "Dispatch SOC Target"
+      },
+      "dispatch_mode": {
+        "name": "Dispatch Mode"
+      },
+      "dispatch_duration": {
+        "name": "Dispatch Duration"
+      },
+      "clock_drift": {
+        "name": "Clock Drift"
+      },
+      "battery_current": {
+        "name": "Battery Current"
+      },
+      "battery_module_count": {
+        "name": "Battery Module Count"
+      },
+      "bms_warning_code": {
+        "name": "BMS Warning Code"
+      },
+      "bms_fault_code": {
+        "name": "BMS Fault Code"
+      },
+      "excluded_device_status": {
+        "name": "{device} – État",
+        "state": {
+          "paused": "En pause",
+          "unmeasured": "Pas de mesure de puissance",
+          "idle": "Inactif",
+          "priority": "Priorité (la batterie cède)",
+          "solar_surplus": "Sur surplus solaire",
+          "excluded": "Exclu de la batterie",
+          "covered": "Couvert par la batterie"
+        }
+      },
       "discharge_window": {
         "name": "Fenêtre de Décharge",
         "state": {
@@ -1708,6 +2110,30 @@
       "system_daily_grid_export_energy": {
         "name": "Exportation Réseau Quotidienne"
       },
+      "system_daily_cost": {
+        "name": "Coût du Jour"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Coût du Jour sans Batterie"
+      },
+      "system_daily_savings": {
+        "name": "Économies de la Batterie du Jour"
+      },
+      "system_total_savings": {
+        "name": "Économies Cumulées de la Batterie"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Coût du Jour sans Panneaux ni Batterie"
+      },
+      "system_daily_solar_savings": {
+        "name": "Économies des Panneaux du Jour"
+      },
+      "system_total_solar_savings": {
+        "name": "Économies Cumulées des Panneaux"
+      },
+      "system_savings_history": {
+        "name": "Économies du Mois"
+      },
       "non_responsive_batteries": {
         "name": "Batteries Non Réactives"
       },
@@ -1721,6 +2147,7 @@
           "charge_delayed": "Charge Retardée",
           "surplus_price_hold": "Export du Surplus (Créneau Moins Cher à Venir)",
           "price_reserve_hold": "Charge Réservée pour les Heures Plus Chères",
+          "high_price_discharge": "Vente au Réseau à Prix Élevé",
           "waiting_for_solar": "En Attente du Solaire",
           "charging_to_setpoint": "Charge jusqu'au Seuil",
           "capacity_protection": "Protection de Capacité",
@@ -1728,6 +2155,7 @@
           "capacity_conserving": "Préservation de Capacité",
           "capacity_protection_charging": "Protection de Capacité - Charge",
           "price_discharge_blocked": "Décharge Bloquée par le Prix",
+          "time_slot_floor_hold": "Énergie Réservée pour Après le Créneau Bon Marché",
           "hourly_balance_import": "Solde Horaire - Import",
           "hourly_balance_export": "Solde Horaire - Export",
           "hourly_balance_capped": "Solde Horaire - Limité",
@@ -1750,7 +2178,8 @@
           "idle": "Inactif",
           "disabled": "Désactivé",
           "charging": "Charge à 100%",
-          "complete": "Terminé"
+          "complete": "Terminé",
+          "skipped": "Ignoré : batteries pleines récemment"
         }
       },
       "charge_delay_status": {
@@ -1762,7 +2191,8 @@
           "delayed": "Retardé",
           "charging_allowed": "Charge autorisée",
           "skipped_full_charge_day": "Ignoré – Jour de charge complète",
-          "charging_to_setpoint": "Charge jusqu'au seuil"
+          "charging_to_setpoint": "Charge jusqu'au seuil",
+          "planned": "Planifié par l'optimiseur"
         }
       },
       "high_price_discharge_status": {
@@ -1856,6 +2286,9 @@
       },
       "max_discharge_power": {
         "name": "Puissance max. décharge"
+      },
+      "device_temperature": {
+        "name": "Température de l'onduleur"
       },
       "internal_temperature": {
         "name": "Température Interne"
@@ -2330,6 +2763,9 @@
       "discharging_cutoff_capacity": {
         "name": "Seuil de Fin de Décharge"
       },
+      "hardware_reserve_soc": {
+        "name": "SOC de Secours"
+      },
       "user_work_mode": {
         "name": "Mode de Fonctionnement"
       },
@@ -2452,9 +2888,30 @@
       },
       "input_limit": {
         "name": "Limite d'Entrée"
+      },
+      "battery_current": {
+        "name": "Courant de la batterie"
+      },
+      "battery_voltage_bms": {
+        "name": "Tension de la batterie (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Courant de la batterie (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Courant de charge maximal (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Courant de décharge maximal (BMS)"
+      },
+      "active_power": {
+        "name": "Puissance active CA"
       }
     },
     "binary_sensor": {
+      "dispatch_active": {
+        "name": "Dispatch Active"
+      },
       "indevolt_meter_connected": {
         "name": "Compteur Indevolt connecté"
       },
@@ -2469,6 +2926,9 @@
       },
       "surplus_price_hold_status": {
         "name": "État de la retenue de surplus selon le prix"
+      },
+      "temperature_charge_limit_status": {
+        "name": "État de la limite de charge par température"
       },
       "discharge_reserve_status": {
         "name": "État de la réserve de décharge"
@@ -2574,6 +3034,30 @@
           "l3": "L3"
         }
       },
+      "autonomous_operating_mode": {
+        "name": "Mode de fonctionnement",
+        "state": {
+          "nom": "NOM (zéro au compteur)",
+          "manual": "Manuel (aucune action)"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "État",
+            "state": {
+              "manual": "Manuel",
+              "nom_active": "NOM actif",
+              "nom_pending": "NOM sur le point de reprendre",
+              "nom_suspended_excluded_load": "NOM suspendu : appareil exclu en marche",
+              "nom_suspended_grid_charge": "NOM suspendu : charge réseau",
+              "nom_suspended_global_manual": "NOM suspendu : mode manuel global",
+              "nom_suspended_cross_charge": "NOM suspendu : elle se déchargeait dans une autre batterie",
+              "nom_suspended_import_cap": "NOM suspendu : sa charge dépassait la limite d'import",
+              "nom_suspended_grid_target": "NOM suspendu : import ou export voulu",
+              "degraded": "Mode ou puissance non confirmés"
+            }
+          }
+        }
+      },
       "user_work_mode": {
         "name": "Mode de Fonctionnement",
         "state": {
@@ -2646,9 +3130,6 @@
       "surplus_hold_min_saving": {
         "name": "Économie minimale de retenue du surplus"
       },
-      "discharge_reserve_min_saving": {
-        "name": "Économie minimale de la réserve de décharge"
-      },
       "excluded_device_exclusion_pct": {
         "name": "{device} – % exclu"
       },
@@ -2713,7 +3194,7 @@
         "name": "Puissance maximale de decharge du systeme"
       },
       "max_contracted_power": {
-        "name": "Puissance Contractuelle Max."
+        "name": "Import Réseau Maximal"
       },
       "capacity_protection_soc_threshold": {
         "name": "Écrêtement de Pointe – Seuil SOC"
@@ -2736,26 +3217,20 @@
       "temp_charge_limit_floor_pct": {
         "name": "Puissance de charge minimale"
       },
-      "capacity_protection_limit": {
-        "name": "Écrêtement de Pointe – Limite"
-      },
-      "backup_offgrid_threshold": {
-        "name": "Seuil Offgrid Backup"
-      },
       "charge_hysteresis_percent": {
         "name": "Pourcentage Hystérésis Charge"
       },
-      "predictive_safety_margin_kwh": {
+      "predictive_safety_margin_pct": {
         "name": "Marge de Sécurité Prévision Solaire"
       },
       "negative_injection_threshold": {
-        "name": "Seuil d'injection négative"
+        "name": "Seuil de prix d'injection négatif"
       },
       "predischarge_reserve_soc": {
-        "name": "Réserve de SOC de pré-décharge"
+        "name": "SOC le plus bas de pré-décharge"
       },
       "predictive_min_soc_floor": {
-        "name": "SOC minimum garanti"
+        "name": "Niveau de SOC minimum garanti"
       },
       "battery_capacity": {
         "name": "Capacité de la Batterie"
@@ -2775,6 +3250,9 @@
       "soc_set": {
         "name": "SOC Cible"
       },
+      "target_soc": {
+        "name": "SOC Cible"
+      },
       "min_soc": {
         "name": "SOC Minimum"
       },
@@ -2782,7 +3260,7 @@
         "name": "Puissance Max. de l'Onduleur"
       },
       "max_price_threshold": {
-        "name": "Prix maximum (charge)"
+        "name": "Plafond de prix de charge"
       },
       "discharge_price_threshold": {
         "name": "Prix plancher de décharge"
@@ -2828,6 +3306,14 @@
           "description": "Dernier jour local exclu. Par défaut, seul le jour de début est exclu."
         }
       }
+    },
+    "use_measured_round_trip_efficiency": {
+      "name": "Utiliser le rendement aller-retour mesuré",
+      "description": "Supprime la valeur fixe du rendement aller-retour : le planificateur utilise de nouveau le rendement mesuré sur vos batteries (0,85 tant qu'aucune batterie n'a assez d'historique). L'éditeur de valeur du tableau de bord l'appelle depuis « Utiliser la mesure »."
+    },
+    "use_measured_solar_safety_margin": {
+      "name": "Utiliser la marge de sécurité solaire apprise",
+      "description": "Supprime la valeur fixe de la marge de sécurité de la prévision solaire : le planificateur utilise à nouveau la marge apprise sur les 7 derniers jours (10 % tant qu'il n'y a pas 7 jours). L'éditeur de valeur du tableau de bord l'appelle depuis « Utiliser la mesure »."
     }
   }
 }

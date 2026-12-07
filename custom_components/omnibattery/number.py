@@ -11,10 +11,13 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .pricing.calculations import solar_forecast_shortfalls
 from .const import (
     CONFIG_NUMBER_DEFINITIONS,
     DYNAMIC_BOUNDS_SYSTEM_POWER,
     DYNAMIC_BOUNDS_SYSTEM_POWER_CAP,
+    DYNAMIC_BOUNDS_FLEET_MIN_SOC,
+    FLEET_MIN_SOC_MARGIN_PCT,
     CONF_ENABLE_SYSTEM_POWER_LIMITS,
     CONF_MAX_PRICE_THRESHOLD,
     CONF_DISCHARGE_PRICE_THRESHOLD,
@@ -22,6 +25,7 @@ from .const import (
     CONF_DISCHARGE_PRICE_THRESHOLD_ENABLED,
     effective_price_threshold,
     CONF_MIN_ARBITRAGE_MARGIN,
+    CONF_PREDICTIVE_SAFETY_MARGIN_PCT,
     CONF_ROUND_TRIP_EFFICIENCY,
     DEFAULT_ROUND_TRIP_EFFICIENCY,
     MIN_ROUND_TRIP_EFFICIENCY,
@@ -42,7 +46,6 @@ from .const import (
     DEFAULT_NEGATIVE_INJECTION_THRESHOLD,
     DEFAULT_PREDISCHARGE_RESERVE_SOC,
     CONF_SURPLUS_PRICE_HOLD_ENABLED,
-    CONF_DISCHARGE_RESERVE_ENABLED,
     MIN_CHARGE_HYSTERESIS_PERCENT,
     MAX_CHARGE_HYSTERESIS_PERCENT,
     DOMAIN,
@@ -50,6 +53,19 @@ from .const import (
     effective_system_power,
     total_battery_power,
 )
+from .drivers.base import (
+    KEY_CHARGING_CUTOFF_CAPACITY,
+    KEY_DISCHARGING_CUTOFF_CAPACITY,
+    KEY_MAX_CHARGE_POWER,
+    KEY_MAX_DISCHARGE_POWER,
+    KEY_SET_CHARGE_POWER,
+    KEY_SET_DISCHARGE_POWER,
+    can_take_setpoint,
+    canonical_key,
+    is_observed,
+)
+from .control.pack_soc import effective_min_soc
+from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.manual_control import assert_manual_control
 from .infra.entity_naming import (
@@ -97,7 +113,15 @@ async def async_setup_entry(
     for coordinator in coordinators:
         for definition in coordinator.number_definitions:
             entities.append(MarstekVenusNumber(coordinator, definition))
-        entities.append(MarstekBackupThresholdNumber(coordinator))
+
+        # A battery that takes no power command gets none of the controls below.
+        # Every one of them exists to shape a set-point this integration will
+        # never send: software SOC limits the PD loop would enforce, manual power
+        # targets, soft power ceilings. Creating them would offer the user knobs
+        # that quietly do nothing. Its own driver-declared numbers (the optional
+        # target SOC) are added by the loop above and are unaffected.
+        if is_observed(coordinator):
+            continue
 
         # For batteries without hardware SOC cutoff registers (v3/vA/vD), expose
         # software-enforced max/min SOC as live-editable entities. The PD controller
@@ -110,29 +134,29 @@ async def async_setup_entry(
         # twin is skipped.
         if not coordinator.capabilities.hardware_soc_cutoff:
             register_keys = {d["key"] for d in coordinator.number_definitions}
-            if "charging_cutoff_capacity" not in register_keys:
+            if KEY_CHARGING_CUTOFF_CAPACITY not in register_keys:
                 entities.append(SoftSocLimitNumber(coordinator, "max"))
-            if "discharging_cutoff_capacity" not in register_keys:
+            if KEY_DISCHARGING_CUTOFF_CAPACITY not in register_keys:
                 entities.append(SoftSocLimitNumber(coordinator, "min"))
 
         if coordinator.enable_charge_hysteresis:
-            entities.append(MarstekChargeHysteresisNumber(coordinator))
+            entities.append(ChargeHysteresisNumber(coordinator))
 
         # Drivers without force_mode/set_*_power registers (Zendure) get
         # software manual-power setpoints; the controller applies them via
         # apply_setpoint while global manual mode or individual battery manual
         # ownership is active.
         if coordinator.needs_software_manual_control:
-            entities.append(MarstekManualSetPowerNumber(coordinator, "charge"))
-            entities.append(MarstekManualSetPowerNumber(coordinator, "discharge"))
+            entities.append(ManualSetPowerNumber(coordinator, "charge"))
+            entities.append(ManualSetPowerNumber(coordinator, "discharge"))
 
         # Drivers whose max_charge_power is not a writable register (Zendure
         # chargeMaxLimit telemetry, Anker 10036 read-only sensor) get a software
         # charge-power ceiling under the device/hardware cap.
         if coordinator.needs_software_max_charge:
-            entities.append(MarstekSoftMaxChargeNumber(coordinator))
+            entities.append(SoftMaxChargeNumber(coordinator))
         if coordinator.needs_software_max_discharge:
-            entities.append(MarstekSoftMaxDischargeNumber(coordinator))
+            entities.append(SoftMaxDischargeNumber(coordinator))
 
     # Add config numbers (system-level, PD parameters). Conditional entities are
     # gated on their feature key being present (enabled OR disabled) — the panel
@@ -143,7 +167,6 @@ async def async_setup_entry(
     # dynamic pricing; their sliders would otherwise render on time-slot installs.
     dynamic_pricing_only = {
         CONF_SURPLUS_PRICE_HOLD_ENABLED,
-        CONF_DISCHARGE_RESERVE_ENABLED,
     }
     is_dynamic_pricing = (
         entry.data.get(CONF_PREDICTIVE_CHARGING_MODE) == PREDICTIVE_MODE_DYNAMIC_PRICING
@@ -158,7 +181,7 @@ async def async_setup_entry(
             continue
         if condition in dynamic_pricing_only and not is_dynamic_pricing:
             continue
-        entities.append(MarstekConfigNumberEntity(hass, entry, definition))
+        entities.append(ConfigNumberEntity(hass, entry, definition))
 
     # Dynamic-pricing charge ceiling / discharge floor as live entities (#408),
     # so automations can rewrite them. Scoped to dynamic-pricing mode (the
@@ -167,10 +190,10 @@ async def async_setup_entry(
         entry.data.get("enable_predictive_charging")
         and entry.data.get(CONF_PREDICTIVE_CHARGING_MODE) == PREDICTIVE_MODE_DYNAMIC_PRICING
     ):
-        entities.append(MarstekPriceThresholdNumber(hass, entry, "charge"))
-        entities.append(MarstekPriceThresholdNumber(hass, entry, "discharge"))
-        entities.append(MarstekArbitrageNumber(hass, entry, "margin"))
-        entities.append(MarstekArbitrageNumber(hass, entry, "efficiency"))
+        entities.append(PriceThresholdNumber(hass, entry, "charge"))
+        entities.append(PriceThresholdNumber(hass, entry, "discharge"))
+        entities.append(ArbitrageNumber(hass, entry, "margin"))
+        entities.append(ArbitrageNumber(hass, entry, "efficiency"))
         entities.append(SmartPredischargeNumber(hass, entry, "threshold"))
         entities.append(SmartPredischargeNumber(hass, entry, "reserve"))
 
@@ -217,11 +240,11 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
     def native_max_value(self):
         """Expose the configured max power as the setpoint slider ceiling."""
         key = self.definition["key"]
-        if key == "set_charge_power":
+        if key == KEY_SET_CHARGE_POWER:
             return _effective_setpoint_max(
                 self.coordinator, "charge", self.definition["max"]
             )
-        if key == "set_discharge_power":
+        if key == KEY_SET_DISCHARGE_POWER:
             return _effective_setpoint_max(
                 self.coordinator, "discharge", self.definition["max"]
             )
@@ -237,8 +260,8 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         the options flow (#815). The driver still writes 800 W on the wire.
         """
         if self.definition["key"] in (
-            "max_charge_power",
-            "max_discharge_power",
+            KEY_MAX_CHARGE_POWER,
+            KEY_MAX_DISCHARGE_POWER,
         ) and getattr(self.coordinator, "needs_software_power_cap", False):
             return _SOFTWARE_POWER_CAP_MIN_W
         return self.definition["min"]
@@ -254,7 +277,7 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         """
         key = self.definition["key"]
         if getattr(self.coordinator, "needs_software_power_cap", False):
-            if key == "max_charge_power":
+            if key == KEY_MAX_CHARGE_POWER:
                 return float(
                     getattr(
                         self.coordinator,
@@ -262,7 +285,7 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
                         self.coordinator.user_max_charge_power,
                     )
                 )
-            if key == "max_discharge_power":
+            if key == KEY_MAX_DISCHARGE_POWER:
                 return float(
                     getattr(
                         self.coordinator,
@@ -275,9 +298,9 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         value = self.coordinator.data.get(key)
         if value is None:
             return None
-        if key == "set_charge_power":
+        if key == KEY_SET_CHARGE_POWER:
             return min(float(value), float(self.native_max_value))
-        if key == "set_discharge_power":
+        if key == KEY_SET_DISCHARGE_POWER:
             return min(float(value), float(self.native_max_value))
         return value
 
@@ -290,9 +313,9 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         # The setpoint registers are re-asserted by the control loop every
         # cycle; refuse the write instead of reverting it silently.
         assert_manual_control(self.hass, self.coordinator, key)
-        if key == "set_charge_power":
+        if key == KEY_SET_CHARGE_POWER:
             value = max(0.0, min(float(value), float(self.native_max_value)))
-        elif key == "set_discharge_power":
+        elif key == KEY_SET_DISCHARGE_POWER:
             value = max(0.0, min(float(value), float(self.native_max_value)))
 
         # Convert value using scale factor if needed
@@ -309,14 +332,14 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         # while the polling path also sees the device's hardware cap. Keep the
         # user value current before the write triggers an immediate refresh; the
         # wire value itself remains owned by the driver.
-        if key == "max_charge_power" and getattr(
+        if key == KEY_MAX_CHARGE_POWER and getattr(
             self.coordinator, "needs_software_power_cap", False
         ):
             self.coordinator.user_max_charge_power = int(value)
             self.coordinator.persist_battery_config(
                 "user_max_charge_power", int(value)
             )
-        elif key == "max_discharge_power" and getattr(
+        elif key == KEY_MAX_DISCHARGE_POWER and getattr(
             self.coordinator, "needs_software_power_cap", False
         ):
             self.coordinator.user_max_discharge_power = int(value)
@@ -326,14 +349,14 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
 
         # Write the converted value via the logical control key
         written = await self.coordinator.write_control(key, register_value, do_refresh=True)
-        if key in ("set_charge_power", "set_discharge_power"):
+        if key in (KEY_SET_CHARGE_POWER, KEY_SET_DISCHARGE_POWER):
             # Manual intent for the #477 re-assert (see select force_mode).
             setattr(self.coordinator, f"manual_{key}", int(value))
             self.coordinator.persist_battery_config(f"manual_{key}", int(value))
 
         # Update coordinator attributes immediately for control loop
         # This ensures changes take effect immediately without waiting for scan_interval
-        if self.definition['key'] == 'charging_cutoff_capacity':
+        if self.definition['key'] == KEY_CHARGING_CUTOFF_CAPACITY:
             old_max_soc = self.coordinator.max_soc
             self.coordinator.max_soc = value
             self.coordinator.persist_battery_config("max_soc", int(value))
@@ -350,28 +373,43 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
             _LOGGER.info("%s: Updated max_soc %.1f%% → %.1f%% (immediate sync)",
                          self.coordinator.name, old_max_soc, value)
 
-        elif self.definition['key'] == 'discharging_cutoff_capacity':
+        elif self.definition['key'] == KEY_DISCHARGING_CUTOFF_CAPACITY:
             old_min_soc = self.coordinator.min_soc
             self.coordinator.min_soc = value
             self.coordinator.persist_battery_config("min_soc", int(value))
             _LOGGER.info("%s: Updated min_soc %.1f%% → %.1f%% (immediate sync)",
                          self.coordinator.name, old_min_soc, value)
 
-        elif self.definition['key'] == 'max_charge_power':
+        elif self.definition['key'] == KEY_MAX_CHARGE_POWER:
             old_value = getattr(
                 self.coordinator,
                 "effective_max_charge_power",
                 self.coordinator.max_charge_power,
             )
+            old_configured = getattr(self.coordinator, "configured_max_charge_power", None)
             self.coordinator.configured_max_charge_power = int(value)
             self.coordinator.persist_battery_config("max_charge_power", int(value))
             _LOGGER.info("%s: Updated max_charge_power %dW → %dW (immediate sync)",
                          self.coordinator.name, old_value, int(value))
+            # The plan sizes its grid-charge slots with this limit, but per-battery
+            # limits stay out of predictive_balance_fingerprint (drivers also write
+            # them from the device). A user change re-plans here instead (#978).
+            if old_configured != int(value):
+                entry = getattr(self.coordinator, "_config_entry", None)
+                controller = (
+                    (self.hass.data.get(DOMAIN) or {})
+                    .get(getattr(entry, "entry_id", None), {})
+                    .get("controller")
+                )
+                if controller is not None:
+                    controller.invalidate_predictive_plan(
+                        f"{self.coordinator.name} max charge power changed"
+                    )
 
-        # Zendure exposes the user-facing discharge ceiling as
-        # ``inverse_max_power``; keep it on the same coordinator path as the
+        # A driver that publishes the discharge ceiling under another key declares
+        # it with ``canonical_key``; keep it on the same coordinator path as the
         # canonical ``max_discharge_power`` key used by the control loop.
-        elif self.definition['key'] in ('max_discharge_power', 'inverse_max_power'):
+        elif canonical_key(self.definition) == KEY_MAX_DISCHARGE_POWER:
             old_value = getattr(
                 self.coordinator,
                 "effective_max_discharge_power",
@@ -395,7 +433,7 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
         # Venus E v2/v3 max-power keys hold the 800/2500 W hardware selector in
         # coordinator.data (read as device_max_*); the user value lives in
         # configured_max_* and native_value already shows it.
-        software_capped = key in ("max_charge_power", "max_discharge_power") and getattr(
+        software_capped = key in (KEY_MAX_CHARGE_POWER, KEY_MAX_DISCHARGE_POWER) and getattr(
             self.coordinator, "needs_software_power_cap", False
         )
         if written and not software_capped and isinstance(self.coordinator.data, dict):
@@ -489,7 +527,7 @@ def config_number_bounds(definition: dict, data) -> tuple[float, float]:
     )
 
 
-class MarstekConfigNumberEntity(NumberEntity):
+class ConfigNumberEntity(NumberEntity):
     """Number entity for system-level configuration parameters (PD controller, etc.)."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, definition: dict) -> None:
@@ -516,7 +554,15 @@ class MarstekConfigNumberEntity(NumberEntity):
         self._attr_native_step = definition["step"]
         self._attr_mode = NumberMode.SLIDER
         self._attr_entity_category = EntityCategory.CONFIG
-        self._attr_should_poll = False
+        # The solar safety margin follows a learned value until one is set
+        # (like the efficiency): polled, as that value moves with the days.
+        self._follows_learned = definition["key"] == CONF_PREDICTIVE_SAFETY_MARGIN_PCT
+        # A fleet-bound level is polled too: a minimum SOC changed on the device
+        # reaches the coordinator, not config_entry.data.
+        self._fleet_min_bound = (
+            definition.get("dynamic_bounds") == DYNAMIC_BOUNDS_FLEET_MIN_SOC
+        )
+        self._attr_should_poll = self._follows_learned or self._fleet_min_bound
         self._scale = definition.get("scale", 1)
 
     async def async_added_to_hass(self) -> None:
@@ -543,7 +589,19 @@ class MarstekConfigNumberEntity(NumberEntity):
         capability attributes. Freezing the value in __init__ would only refresh
         on a full platform reload.
         """
-        return config_number_bounds(self._definition, self.entry.data)[0]
+        lo, hi = config_number_bounds(self._definition, self.entry.data)
+        if self._fleet_min_bound:
+            # The highest minimum a commanded battery is configured to keep
+            # (or its hardware holds back), plus the margin; one step under
+            # the maximum at most, so the slider keeps a range.
+            minimums = [
+                effective_min_soc(c)
+                for c in getattr(self._controller(), "coordinators", None) or ()
+                if can_take_setpoint(c)
+            ]
+            if minimums:
+                lo = min(max(minimums) + FLEET_MIN_SOC_MARGIN_PCT, hi - self._definition["step"])
+        return lo
 
     @property
     def native_max_value(self) -> float:
@@ -552,19 +610,42 @@ class MarstekConfigNumberEntity(NumberEntity):
 
     @property
     def native_value(self):
-        """Return the current value from config_entry.data, in display units."""
-        default = self._definition["default"]
-        if callable(default):
-            # The same fleet the controller sizes it to, reported capacities included.
-            controller = (
-                (getattr(self.hass, "data", None) or {}).get(DOMAIN, {})
-                .get(getattr(self.entry, "entry_id", None), {})
-                .get("controller")
-            )
-            reported = getattr(controller, "_reported_battery_capacity_kwh", None)
-            default = default(self.entry.data, reported() if callable(reported) else None)
-        raw = self.entry.data.get(self._key, default)
+        """Return the current value from config_entry.data, in display units.
+
+        Without a stored safety margin the slider shows what the planner
+        uses: the learned one, or the default while there are too few days.
+        """
+        raw = self.entry.data.get(self._key, self._definition["default"])
+        if self._follows_learned and self._key not in self.entry.data:
+            raw = getattr(self._controller(), "_predictive_safety_margin_pct", raw)
         return raw / self._scale
+
+    def _controller(self):
+        return (
+            (getattr(self.hass, "data", None) or {}).get(DOMAIN, {})
+            .get(getattr(self.entry, "entry_id", None), {})
+            .get("controller")
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        """For the safety margin: whether it follows the learned value."""
+        if not self._follows_learned:
+            return None
+        uses_default = self._key not in self.entry.data
+        controller = self._controller()
+        source = getattr(controller, "_predictive_safety_margin_source", "default")
+        tracker = getattr(controller, "_consumption_tracker", None)
+        return {
+            "uses_default": uses_default,
+            # "measured" tags the panel slider; "default" while there is no history.
+            "default_kind": source if uses_default else None,
+            # Shown with a fixed value too, to compare before letting go of it.
+            "learned_pct": getattr(controller, "_predictive_safety_margin_learned_pct", None),
+            "learned_days": len(
+                solar_forecast_shortfalls(getattr(tracker, "_solar_forecast_history", None))
+            ),
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the value in config_entry.data and hot-reload controller."""
@@ -591,7 +672,7 @@ class MarstekConfigNumberEntity(NumberEntity):
         }
 
 
-class MarstekArbitrageNumber(NumberEntity):
+class ArbitrageNumber(NumberEntity):
     """Minimum arbitrage margin and round-trip efficiency for the charge gate.
 
     The margin is unset by default, which leaves grid-charge slot selection
@@ -617,6 +698,9 @@ class MarstekArbitrageNumber(NumberEntity):
         self.entry = entry
         self._kind = kind
         is_margin = kind == "margin"
+        # The measured efficiency moves with the batteries, not with the entry:
+        # polled, so the value shown and its "measured" tag stay current.
+        self._attr_should_poll = not is_margin
         key = CONF_MIN_ARBITRAGE_MARGIN if is_margin else CONF_ROUND_TRIP_EFFICIENCY
         self._conf_key = key
         self._attr_translation_key = key
@@ -642,18 +726,49 @@ class MarstekArbitrageNumber(NumberEntity):
     async def _handle_entry_update(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.async_write_ha_state()
 
+    def _controller(self):
+        return (
+            (getattr(self.hass, "data", None) or {}).get(DOMAIN, {})
+            .get(getattr(self.entry, "entry_id", None), {})
+            .get("controller")
+        )
+
     @property
     def native_value(self):
-        """The margin, 0 while unset (both mean off); efficiency falls back to the default.
+        """The margin, 0 while unset (both mean off); the efficiency in use.
 
         An unset margin used to be ``unknown``, which the panel drops as a
         leftover, so the slider never appeared on installs that had not set
         one. Every reader treats unset and 0 alike (``<= 0`` / ``or 0.0``).
+
+        Without a stored efficiency the slider shows what the engine uses: the
+        measured fleet value, or the default while no battery has enough
+        history.
         """
         if self._kind == "margin":
             value = self.entry.data.get(self._conf_key)
             return 0.0 if value is None else value
-        return self.entry.data.get(self._conf_key, DEFAULT_ROUND_TRIP_EFFICIENCY)
+        stored = self.entry.data.get(self._conf_key)
+        if stored is not None:
+            return stored
+        controller = self._controller()
+        if controller is None:
+            return DEFAULT_ROUND_TRIP_EFFICIENCY
+        return round(effective_round_trip_efficiency(controller)[0], 4)
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        """For the efficiency: whether it follows the measured value."""
+        if self._kind == "margin":
+            return None
+        uses_default = self._conf_key not in self.entry.data
+        controller = self._controller()
+        source = effective_round_trip_efficiency(controller)[1] if controller else "default"
+        return {
+            "uses_default": uses_default,
+            # "measured" tags the panel slider; "default" while there is no history.
+            "default_kind": source if uses_default else None,
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         """Persist to config_entry.data; the controller re-reads on the update listener."""
@@ -674,7 +789,7 @@ class MarstekArbitrageNumber(NumberEntity):
         }
 
 
-class MarstekPriceThresholdNumber(NumberEntity):
+class PriceThresholdNumber(NumberEntity):
     """Live-editable dynamic-pricing charge ceiling / discharge floor (#408).
 
     Mirrors the optional config-flow value into ``config_entry.data`` so an
@@ -937,6 +1052,7 @@ class ExcludedDeviceExclusionPctNumber(NumberEntity):
 
         self._attr_has_entity_name = True
         self._attr_translation_key = "excluded_device_exclusion_pct"
+        self._device_label = friendly
         self._attr_translation_placeholders = {"device": friendly}
         self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}exclusion_pct_{index}"
         self.entity_id = system_entity_id("number", f"exclusion_pct_{index}")
@@ -955,6 +1071,20 @@ class ExcludedDeviceExclusionPctNumber(NumberEntity):
 
     async def _handle_entry_update(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.async_write_ha_state()
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Panel grouping, plus whether the percentage applies at all.
+
+        Only an excluded device (the home sensor includes it) is scaled by
+        this; for an additional device it does nothing, so the panel hides it.
+        """
+        from .switch import excluded_device_attributes
+
+        attrs = excluded_device_attributes(self.entry, self._device_index, self._device_label)
+        if attrs:
+            attrs["applies"] = attrs["type"] == "excluded"
+        return attrs
 
     @property
     def native_value(self) -> float:
@@ -1063,49 +1193,7 @@ class SoftSocLimitNumber(CoordinatorEntity, NumberEntity):
         return self.coordinator.battery_device_info
 
 
-class MarstekBackupThresholdNumber(CoordinatorEntity, NumberEntity):
-    """Number entity for the per-battery backup offgrid load threshold.
-
-    This value has no Modbus register — it is a software-only config parameter
-    stored in config_entry.data and read by the PD controller at runtime.
-    """
-
-    def __init__(self, coordinator: MarstekVenusDataUpdateCoordinator) -> None:
-        """Initialize the entity."""
-        super().__init__(coordinator)
-        self._attr_has_entity_name = True
-        self._attr_translation_key = "backup_offgrid_threshold"
-        self._attr_unique_id = f"{coordinator.device_key}_backup_offgrid_threshold"
-        self.entity_id = english_entity_id("number", coordinator.name, "backup_offgrid_threshold")
-        self._attr_icon = "mdi:transmission-tower-off"
-        self._attr_native_unit_of_measurement = "W"
-        self._attr_native_min_value = 0
-        self._attr_native_max_value = 2500
-        self._attr_native_step = 10
-        self._attr_should_poll = False
-
-    @property
-    def native_value(self) -> float:
-        """Return the current threshold from the coordinator."""
-        return float(self.coordinator.backup_offgrid_threshold)
-
-    async def async_set_native_value(self, value: float) -> None:
-        """Update the threshold on the coordinator and persist it."""
-        self.coordinator.backup_offgrid_threshold = int(value)
-        self.coordinator.persist_battery_config("backup_offgrid_threshold", int(value))
-        _LOGGER.info(
-            "%s: backup_offgrid_threshold updated to %dW",
-            self.coordinator.name, int(value),
-        )
-        self.async_write_ha_state()
-
-    @property
-    def device_info(self):
-        """Return device information."""
-        return self.coordinator.battery_device_info
-
-
-class MarstekManualSetPowerNumber(CoordinatorEntity, NumberEntity):
+class ManualSetPowerNumber(CoordinatorEntity, NumberEntity):
     """Manual charge/discharge power setpoint for drivers without force_mode /
     set_*_power registers (Zendure).
 
@@ -1197,7 +1285,7 @@ class MarstekManualSetPowerNumber(CoordinatorEntity, NumberEntity):
         return self.coordinator.battery_device_info
 
 
-class MarstekSoftMaxChargeNumber(CoordinatorEntity, NumberEntity):
+class SoftMaxChargeNumber(CoordinatorEntity, NumberEntity):
     """Software charge-power ceiling when max_charge_power is not writable
     (Zendure chargeMaxLimit telemetry, Anker input 10036 sensor).
 
@@ -1265,7 +1353,7 @@ class MarstekSoftMaxChargeNumber(CoordinatorEntity, NumberEntity):
         return self.coordinator.battery_device_info
 
 
-class MarstekSoftMaxDischargeNumber(CoordinatorEntity, NumberEntity):
+class SoftMaxDischargeNumber(CoordinatorEntity, NumberEntity):
     """Software discharge-power ceiling when max_discharge_power has no writable
     register (Anker input 10038 sensor, or other telemetry-only drivers).
     """
@@ -1327,7 +1415,7 @@ class MarstekSoftMaxDischargeNumber(CoordinatorEntity, NumberEntity):
         return self.coordinator.battery_device_info
 
 
-class MarstekChargeHysteresisNumber(CoordinatorEntity, NumberEntity):
+class ChargeHysteresisNumber(CoordinatorEntity, NumberEntity):
     """Number entity for the per-battery charge hysteresis percentage.
 
     This value is stored in config_entry.data and read by the PD controller at runtime.

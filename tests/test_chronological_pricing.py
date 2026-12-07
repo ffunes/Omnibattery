@@ -795,20 +795,17 @@ def test_price_threshold_names_the_cheapest_rejected_slot():
     assert plan.cheapest_rejected == (BASE, 0.15, 0.10)
 
 
-def _left_hour_plan(use_at, *, sun_at=None, dull_at=None, **kwargs):
+def _left_hour_plan(use_at, *, sun_at=None, **kwargs):
     # 1 kWh used at 02:00 (import 0.16, left to the grid: 0.16 x 0.82 - 0.06
     # is under every slot) and 1 kWh at ``use_at`` (import 0.40, which repays
     # the 0.15 night slot and the 0.155 slot right after 02:00 alike).  The
     # 0.16 slot only prices 02:00; the threshold keeps it from charging, since
     # while a slot charges the grid covers the house and the 00:00 charge
     # would then reach 18:00 (#834).  ``sun_at`` adds an
-    # interval the sun covers, ``dull_at`` one with forecast solar that does
-    # not cover the house.
+    # interval the sun covers.
     intervals = [_interval(8, 1.0), _interval(use_at, 1.0)]
     if sun_at is not None:
         intervals.append(_interval(sun_at, 0.1, solar=0.5))
-    if dull_at is not None:
-        intervals.append(_interval(dull_at, 0.5, solar=0.5 - 1e-3))
     intervals.sort(key=lambda item: item.start)
     slots = [
         _slot(0, 60, 0.15),
@@ -847,89 +844,10 @@ def test_energy_stored_before_an_hour_left_to_the_grid_is_not_booked_after_it():
     assert plan.deadline_shortfall_kwh == pytest.approx(0.0)
 
 
-def test_the_discharge_reserve_carries_night_energy_to_the_morning():
-    """It keeps the 00:00 charge for 07:00, before the sun covers the house."""
-    plan = _left_hour_plan(28, sun_at=36, reserve_holds=True)
-
-    assert [(a.slot.start.hour, a.slot.price) for a in plan.allocations] == [(0, 0.15)]
-    assert plan.allocated_kwh == pytest.approx(1.0)
-    assert plan.cheaper_to_import_kwh == pytest.approx(1.0)
-
-
 def test_without_the_reserve_the_morning_gets_only_the_later_slot():
     plan = _left_hour_plan(28, sun_at=36)
 
     assert [(a.slot.start.hour, a.slot.price) for a in plan.allocations] == [(2, 0.155)]
-
-
-def test_the_reserve_does_not_carry_night_energy_past_the_sun():
-    """After the sun covers the house the reserve holds nothing back for the
-    evening, so the 00:00 charge is not booked for it."""
-    plan = _left_hour_plan(72, sun_at=36, reserve_holds=True)
-
-    assert all(a.slot.start.hour == 2 for a in plan.allocations)
-    assert plan.allocated_kwh <= 0.425 + 1e-9
-
-
-def test_the_reserve_carries_night_energy_through_a_sunless_day():
-    """Forecast solar, but no interval where the sun covers the house: the
-    reserve keeps the evening in its plan, so the 00:00 charge is held for
-    18:00."""
-    plan = _left_hour_plan(72, dull_at=48, reserve_holds=True)
-
-    assert [(a.slot.start.hour, a.slot.price) for a in plan.allocations] == [(0, 0.15)]
-    assert plan.allocated_kwh == pytest.approx(1.0 + 1e-3)
-    assert plan.cheaper_to_import_kwh == pytest.approx(1.0)
-
-
-def test_a_day_without_any_forecast_solar_does_not_carry_night_energy():
-    """No solar forecast at all (no PV, no forecast, or 0): the reserve plans
-    only to sunrise, so the 00:00 charge is not held for 18:00 and the plan
-    is the one without the reserve."""
-    held = _left_hour_plan(72, reserve_holds=True)
-    plain = _left_hour_plan(72)
-
-    assert [(a.slot.start.hour, a.slot.price) for a in held.allocations] == [(2, 0.155)]
-    assert held.allocated_kwh == pytest.approx(plain.allocated_kwh)
-    assert held.cheaper_to_import_kwh == pytest.approx(plain.cheaper_to_import_kwh)
-
-
-def test_a_sunless_day_does_not_carry_a_charge_from_before_midnight():
-    """Before midnight the reserve plans only to sunrise, so a 22:00 charge is
-    not held through the next day to its evening."""
-    now = BASE - timedelta(hours=2)
-    intervals = [_interval(8, 1.0), _interval(72, 1.0)]
-    slots = [
-        _slot(-120, -105, 0.15),
-        _slot(120, 135, 0.16),
-        _slot(135, 150, 0.155),
-        _slot(1080, 1095, 0.40),
-    ]
-    deadlines = build_energy_deadlines(intervals, usable_initial_kwh=0.0)
-    plan = allocate_price_slots(
-        intervals,
-        deadlines,
-        slots,
-        total_required_kwh=deadlines[-1].required_cumulative_kwh,
-        effective_power_kw=2.0,
-        now=now,
-        horizon_end=BASE + timedelta(hours=20),
-        import_value_efficiency=0.82,
-        import_value_margin=0.06,
-        max_price_threshold=0.155,
-        reserve_holds=True,
-    )
-
-    assert all(a.slot.start.hour == 2 for a in plan.allocations)
-
-
-def test_a_brief_dawn_blip_ends_the_reserve_hold():
-    """held_until is the first interval whose solar covers the house, even a
-    short blip before the morning deadline.  The reserve then no longer carries
-    the 00:00 charge past it (conservative: the morning imports instead)."""
-    plan = _left_hour_plan(28, sun_at=20, reserve_holds=True)
-
-    assert all(a.slot.start.hour != 0 for a in plan.allocations)
 
 
 def test_extended_horizon_plans_tomorrows_charge_while_the_battery_is_full_now():
@@ -1394,6 +1312,29 @@ def test_a_carried_load_larger_than_the_deficit_needs_no_charge():
     assert decision["should_charge"] is False
 
 
+def test_the_carried_load_comes_off_the_deficit_not_the_capped_charge():
+    """00:05 run of 11 Nov 2026 (PR #845): the battery had room for 5.53 kWh of
+    a 33.34 kWh deficit, and the grid would carry 11.75 kWh above the 800 W
+    discharge power over the horizon. Netting the carried load from the capped
+    5.53 booked nothing; 21.59 kWh is still short, so the whole room is still
+    needed. Real-Time Price nets through this function on 2.0.0."""
+    manager = _netting_manager()
+    decision = {
+        "should_charge": True,
+        "planned_grid_charge_kwh": 5.53,
+        "energy_deficit_kwh": 33.34,
+    }
+
+    assert manager._net_grid_carried_load(decision, 11.75, publish=True) == pytest.approx(5.53)
+    assert decision["energy_deficit_kwh"] == pytest.approx(21.59)
+    assert decision["planned_grid_charge_kwh"] == pytest.approx(5.53)
+    assert decision["should_charge"] is True
+
+    # Only when the carried load leaves less than the room does the charge shrink.
+    decision = {"planned_grid_charge_kwh": 5.0, "energy_deficit_kwh": 8.0}
+    assert manager._net_grid_carried_load(decision, 4.0, publish=False) == pytest.approx(4.0)
+
+
 def test_the_carried_load_does_not_shrink_a_floor_or_weekly_gap():
     # A floor deficit is a SOC gap, not load.
     manager = _netting_manager()
@@ -1436,7 +1377,6 @@ def test_without_a_profile_the_carried_load_is_taken_at_the_average_rate():
     assert unknown._grid_carried_load_without_profile(12.0, 10.0) == 0.0
 
 
-
 def test_real_time_price_nets_the_load_above_the_discharge_power():
     """Real-Time Price has no interval plan; it charged for the whole night
     load although an 800 W battery hands out at most 0.8 kW."""
@@ -1461,6 +1401,40 @@ def test_real_time_price_nets_the_load_above_the_discharge_power():
     assert decision["energy_deficit_kwh"] == pytest.approx(7.0)
     assert decision["grid_carried_load_kwh"] == pytest.approx(4.0)
     assert decision["should_charge"] is True
+
+
+def test_real_time_price_caps_the_discharge_power_at_the_system_limit():
+    """#1005: two 800 W batteries under an 850 W system discharge limit hand
+    out 0.85 kW, not 1.6, so 0.35 kW of the 1.2 kW night load stays on the
+    grid; the plan charged for the whole load."""
+    manager = _netting_manager(discharge_w=800.0)
+    controller = manager._controller
+    controller.coordinators.append(SimpleNamespace(
+        data={"battery_soc": 50}, effective_max_discharge_power=800.0,
+    ))
+    controller._configured_system_limit = lambda is_charging: 0 if is_charging else 850
+    now = datetime(2026, 11, 10, 21, 0)
+    manager._now = lambda: now
+
+    async def _decision():
+        return {
+            "should_charge": True,
+            "planned_grid_charge_kwh": 11.0,
+            "energy_deficit_kwh": 11.0,
+            "remaining_consumption_kwh": 12.0,
+            "energy_horizon_end": now + timedelta(hours=10),
+        }
+
+    manager._current_horizon_grid_charging_decision = _decision
+    decision = asyncio.run(manager._realtime_decision())
+
+    assert decision["grid_carried_load_kwh"] == pytest.approx(3.5)
+    assert decision["planned_grid_charge_kwh"] == pytest.approx(7.5)
+
+    controller._configured_system_limit = lambda is_charging: 0  # disabled
+    decision = asyncio.run(manager._realtime_decision())
+    assert decision["grid_carried_load_kwh"] == pytest.approx(0.0)
+    assert decision["planned_grid_charge_kwh"] == pytest.approx(11.0)
 
 def _flat_night_plan(**kwargs):
     # #834: a flat night at 0.41 (left to the grid: 0.41 x 0.80 - 0.05 is
@@ -1515,6 +1489,91 @@ def test_a_night_slot_crossing_hours_left_to_the_grid_is_labelled_with_its_deadl
     assert all(label <= BASE + timedelta(hours=9) for label in labels)
 
 
+def _group_night_plan(*, first_hour=0, peak_price=0.68, early_kwh=0.1, first_price=0.41):
+    # #834: hourly night slots at 0.41 from ``first_hour`` to 06:00 (left to
+    # the grid: 0.41 x 0.80 - 0.05 is under it), each holding 1.5 kW x 0.85 =
+    # 1.275 kWh, less than the 2.0 kWh 06:00-07:00 drains.  A 07:00-09:00
+    # peak (4 kWh) at ``peak_price`` is what repays that drain.
+    consumption = (
+        [early_kwh] * 24 + [0.5] * 4 + [0.5] * 8
+    )
+    intervals = [_interval(i, kwh) for i, kwh in enumerate(consumption)]
+    slots = [
+        _slot(60 * h, 60 * h + 60, first_price if h == first_hour else 0.41)
+        for h in range(first_hour, 6)
+    ] + [
+        _slot(360, 420, 0.50),
+        _slot(420, 540, peak_price),
+    ]
+    deadlines = build_energy_deadlines(intervals, usable_initial_kwh=0.0)
+    return allocate_price_slots(
+        intervals,
+        deadlines,
+        slots,
+        total_required_kwh=deadlines[-1].required_cumulative_kwh,
+        effective_power_kw=1.5,
+        now=BASE,
+        horizon_end=BASE + timedelta(hours=9),
+        import_value_efficiency=0.80,
+        import_value_margin=0.05,
+    )
+
+
+def test_back_to_back_night_slots_bridge_a_drain_no_single_slot_can_hold():
+    """#834: three night slots of 1.275 kWh each cannot hold the 2.0 kWh the
+    06:00 hour drains, but together they repay it before the peak."""
+    plan = _group_night_plan(first_hour=3, early_kwh=0.0)
+
+    assert plan.reason != "cheaper_to_import"
+    assert plan.allocated_kwh > 0.0
+    assert {a.slot.start.hour for a in plan.allocations} <= {3, 4, 5}
+
+
+def test_hours_inside_a_group_slot_are_not_drain():
+    """#834: with the night consumption also left to the grid, only what drains
+    after the last night slot (06:00-07:00, 2.0 kWh) is paid, plus the 4 kWh
+    peak; the night hours inside the group are covered by the grid."""
+    plan = _group_night_plan()
+
+    peak_kwh = 8 * 0.5
+    drain_after_group_kwh = 4 * 0.5
+    assert plan.allocated_kwh == pytest.approx(
+        peak_kwh + drain_after_group_kwh, abs=1e-6
+    )
+    assert all(a.slot.start.hour < 6 for a in plan.allocations)
+
+
+def test_a_group_charge_reaches_the_end_of_the_group():
+    """#834: the drain is counted only after the group's last slot, so what
+    is booked must reach it. Filled cheapest first, the 00:00 slot (0.30) and
+    the next ones would cover the need and leave 05:00-06:00 empty, where the
+    house drains the stored energy uncounted."""
+    plan = _group_night_plan(first_price=0.30)
+
+    by_hour = {a.slot.start.hour: a.planned_battery_kwh for a in plan.allocations}
+    assert by_hour.get(5, 0.0) > 0.0
+    booked = sorted(hour for hour, kwh in by_hour.items() if kwh > 1e-9)
+    assert booked == list(range(booked[0], 6))
+
+
+def test_a_group_is_not_booked_when_the_peak_barely_repays_the_drain():
+    """#834: a 0.412 value against the 0.41 night price cannot repay a drain
+    of 2.0 kWh stored at a loss, grouped or not."""
+    plan = _group_night_plan(first_hour=3, early_kwh=0.0, peak_price=0.5775)
+
+    assert plan.allocated_kwh == 0.0
+    assert plan.reason == "cheaper_to_import"
+
+
+def test_a_rejected_group_stays_rejected_for_every_member():
+    """#834: every member of a rejected group is re-offered in the same
+    deadline; the verdict must not change when the group is evaluated once."""
+    plan = _group_night_plan(peak_price=0.5775)
+
+    assert plan.allocated_kwh == 0.0
+    assert plan.reason == "cheaper_to_import"
+
+
 def test_extended_horizon_total_covers_the_slots_it_books():
     """#838: a 30 kWh deficit to tomorrow midnight, mostly cheaper to import,
     with the battery half full. Capping the total at the room *now* and then
@@ -1564,3 +1623,52 @@ def test_extended_horizon_total_covers_the_slots_it_books():
     assert plan.deadline_required_kwh + plan.flexible_required_kwh == pytest.approx(
         plan.total_required_kwh
     )
+
+
+def _equal_price_quarters(consumption, price_at=lambda index: 0.1):
+    intervals = [_interval(i, kwh) for i, kwh in enumerate(consumption)]
+    slots = [_slot(15 * i, 15 * i + 15, price_at(i)) for i in range(len(consumption))]
+    deadlines = build_energy_deadlines(intervals, 0.0, usable_capacity_kwh=20.0)
+    plan = allocate_price_slots(
+        intervals,
+        deadlines,
+        slots,
+        total_required_kwh=2.0,
+        effective_power_kw=4.0,
+        now=BASE,
+        horizon_end=BASE + timedelta(minutes=15 * len(consumption)),
+        headroom_kwh=20.0,
+        usable_initial_kwh=0.0,
+        grid_carries_load_while_charging=True,
+        grid_ceiling_kw=3.0,
+    )
+    return sorted(allocation.slot.start for allocation in plan.allocations)
+
+
+# House load that clips every other quarter under the 3 kW grid ceiling.
+_CLIPPED_QUARTERS = [0.5, 0.0, 0.5, 0.0] * 2 + [1.0, 0, 0, 0, 1.0]
+
+
+def test_equal_price_quarters_are_booked_back_to_back():
+    """#571/#858: quarters tied on price must not be booked "15 min here, 15
+    there". A later deadline skipped the clipped quarter next to the earlier
+    bookings for a roomier one further on, leaving a gap (an extra relay start).
+    """
+    starts = _equal_price_quarters(_CLIPPED_QUARTERS)
+
+    assert len(starts) > 1
+    assert all(
+        later - earlier == timedelta(minutes=15)
+        for earlier, later in zip(starts, starts[1:])
+    )
+
+
+def test_adjacency_never_overrides_price():
+    """The adjacent quarter only wins a tie: a cheaper one further away is
+    still booked first."""
+    roomy = 5  # 01:15, not adjacent to the earlier bookings
+    starts = _equal_price_quarters(
+        _CLIPPED_QUARTERS, lambda index: 0.099 if index == roomy else 0.1
+    )
+    assert BASE + timedelta(minutes=75) in starts
+    assert BASE + timedelta(minutes=60) not in starts

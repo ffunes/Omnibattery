@@ -15,6 +15,8 @@ All three modes calculate whether energy is missing. The difference is who choos
 
 **Use it if** your tariff has cheaper periods and you want Omnibattery to buy only the energy it expects the home to need.
 
+**No solar panels?** It works too. Without a solar forecast, Omnibattery plans with no sun: it buys in the cheap hours what the home will use in the expensive ones. The price gap must cover the battery's charge and discharge losses.
+
 **You do not need it if** grid energy costs the same all day, you want the battery to charge only from solar, or another energy manager already schedules grid charging.
 
 ## Before you start
@@ -39,11 +41,27 @@ All three modes calculate whether energy is missing. The difference is who choos
 
 When grid charging is needed, Omnibattery targets only the calculated deficit instead of filling every battery to its maximum state of charge (SOC). In a multi-battery system, it shares that target according to each battery's available capacity. Reaching the grid-charge target does not block later solar surplus: the battery can continue in a solar-only state.
 
-Use **Guaranteed Minimum SOC** if the whole-day balance looks sufficient but the battery often reaches its minimum before solar production begins. The switch and number entity set a reserve that must be available before the expected solar start.
+Use **Guaranteed Minimum SOC** if the whole-day balance looks sufficient but the battery often reaches its minimum before solar production begins. The switch turns it on; its value (**Minimum SOC** on the card, default 20%) sets the reserve that must be available before the expected solar start.
 
-Use **Re-evaluate Predictive Charging** after a material forecast or setting change. In Dynamic Pricing it rebuilds the remaining schedule immediately. In Time Slot mode it forces a fresh decision on the next control cycle inside an active charging window; pressing it outside a window does not open one. Real-Time Price has no button because it decides again on every control cycle.
+A setting changed on the predictive-charging card re-plans on the next control cycle by itself. Use **Re-evaluate Predictive Charging** after a change outside Omnibattery, such as a corrected solar forecast or a new price source. In Dynamic Pricing it rebuilds the remaining schedule immediately. In Time Slot mode it forces a fresh decision on the next control cycle inside an active charging window; pressing it outside a window does not open one. Real-Time Price has no button because it decides again on every control cycle.
 
 Turn off **Predictive Charging** to pause all predictive grid charging and its Dynamic Pricing subfeatures.
+
+### The predictive-charging card
+
+The card in the Omnibattery **Control** tab starts with the base rows (switch, status) and then has three headings:
+
+- **Planning**: the solar safety margin and the guaranteed minimum SOC.
+- **Price-based charge & discharge**: the charge price ceiling, the arbitrage margin, the round-trip efficiency, charging at negative prices, **Price-Based Discharge** with its floor, and the Discharge reserve status (on while the plan holds the battery for later).
+- **Grid sale**: High-Price Sale, Surplus Price Hold and smart pre-discharge.
+
+Under a heading each feature is one group, separated by a line: its switch, its settings and its status row. The re-evaluate button closes the card.
+
+- A feature's settings show only while the feature is on; the discharge price floor and its manual switch follow **Price-Based Discharge**.
+- Every setting's tooltip ends with its default, for example "Default: off." or "Default: 0.02 €/kWh.".
+- A price threshold whose manual switch is off reads "Automatic", followed by what applies instead.
+- **Advanced** on the card header shows the fine-tuning settings; with it off, each feature keeps its switch and status.
+- Sliders for a price per kWh cover the usual range in whole cents; type a value to go beyond it.
 
 ## If it does not work
 
@@ -51,10 +69,10 @@ Turn off **Predictive Charging** to pause all predictive grid charging and its D
 |---|---|---|
 | No grid charge is planned | Stored energy and expected solar already cover demand | **Predictive Charging Active** and its decision attributes |
 | Cheap periods appear but charging does not start | The calendar is informational, the quota is already met, or a safety/control rule is active | `charging_needed`, the active mode page, battery SOC limits, and **Integration Status** |
-| The plan reports an energy shortfall | Eligible periods cannot deliver enough energy before it is needed | Charging power, battery capacity, price ceiling, configured windows, and physical blockers |
+| The plan reports an energy shortfall | Eligible periods cannot deliver enough energy before it is needed | Charging power, battery capacity, charge price ceiling, configured windows, and physical blockers |
 | The battery charges too much or too little | The solar or household-demand estimate does not match the remaining day | Forecast sensor type, consumption profile coverage, and **Solar Forecast Safety Margin** |
-| Charging pauses while household load rises | Contracted-power, phase, or capacity protection is preserving the import limit | [Capacity protection](../../features/peak-shaving.md) and [Main grid sensor](../main-sensor.md) |
-| A setting change has no immediate effect | The active plan has not yet been rebuilt | Press **Re-evaluate Predictive Charging** where available |
+| Charging pauses while household load rises | Maximum grid import or phase protection is preserving the import limit | [Capacity protection](../../features/peak-shaving.md) and [Main grid sensor](../main-sensor.md) |
+| A change outside Omnibattery has no effect yet | A corrected forecast or another price source has not been planned in | Press **Re-evaluate Predictive Charging** where available; settings on the card apply by themselves |
 
 ??? "Advanced details"
     ### Energy decision and charge target
@@ -80,17 +98,17 @@ Turn off **Predictive Charging** to pause all predictive grid charging and its D
 
     In a multi-battery fleet, the grid target is distributed in proportion to each battery's gap to its configured maximum SOC. Dynamic Pricing and Time Slot can also assign a quota to each period and transfer missed energy only to later periods that still meet its deadline.
 
-    **Solar Forecast Safety Margin** is subtracted from expected solar once. New installations default to approximately 5% of total configured battery capacity; if capacity is unavailable during setup, the fallback is no margin.
+    **Solar Forecast Safety Margin** is subtracted from expected solar once. It is a share of the forecast sun (default 10 %), so a partial day or a two-day horizon gives up its own share; with no solar forecast there is no margin.
 
     ### Household demand during a charging slot
 
     A predictive period remains responsible for the batteries until it ends or reaches its target. Normal proportional–derivative (PD) control does not immediately take over when household demand rises because grid import can still include the battery's previous charge command.
 
-    The import ceiling is the lower of contracted power and the capacity-protection limit when that feature is enabled. Omnibattery first reduces charging so the house gets the available grid capacity. If the calculation crosses into discharge during an ordinary overshoot, it keeps the smallest effective positive charge and preserves the incremental PD state.
+    The import ceiling is the Maximum grid import. Omnibattery first reduces charging so the house gets the available grid capacity. If the calculation crosses into discharge during an ordinary overshoot, it keeps the smallest effective positive charge and preserves the incremental PD state.
 
     A physical excess becomes an emergency only after three consecutive fresh meter publications confirm it. Emergency protection can then wait for inverter response and discharge only the settled excess. After two fresh samples show at least `max(200 W, 2 × PD deadband)` of available capacity, charging resumes from that margin rather than from maximum battery power.
 
-    For example, with a 2,000 W contracted-power limit and a settled physical household load of 2,800 W, emergency protection requests about 800 W of discharge to keep import near 2,000 W. A short inrush that disappears while telemetry settles does not trigger that discharge.
+    For example, with a 2,000 W Maximum grid import and a settled physical household load of 2,800 W, emergency protection requests about 800 W of discharge to keep import near 2,000 W. A short inrush that disappears while telemetry settles does not trigger that discharge.
 
     `0 W` remains reserved for explicit blockers, battery-management-system (BMS) limits, unavailable batteries, critical telemetry, the end of a period, reached SOC, phase protection, or a confirmed safety emergency. Safety discharge can bypass economic price or solar-curtailment blocks, but it cannot bypass minimum SOC, unavailable or manually controlled batteries, backup/RS-485 restrictions, device and system limits, or phase protection.
 
@@ -100,7 +118,7 @@ Turn off **Predictive Charging** to pause all predictive grid charging and its D
 
     ### Guaranteed minimum SOC
 
-    The total energy balance can be positive while the battery is still projected to empty before solar starts. **Guaranteed Minimum SOC** adds enough energy to preserve the selected floor until effective solar production begins. Dynamic Pricing chooses eligible cheap periods before that deadline; configured price limits and physical blockers still apply, so an impossible guarantee appears as an energy shortfall.
+    The total energy balance can be positive while the battery is still projected to empty before solar starts. **Guaranteed Minimum SOC** adds enough energy to have the selected floor when effective solar production begins; before that the plan may use it in dearer hours and buy it back in cheaper ones. Dynamic Pricing chooses eligible cheap periods before that deadline; configured price limits and physical blockers still apply, so an impossible guarantee appears as an energy shortfall.
 
     Charging stops at the floor when this reserve is the only reason to charge. It re-arms after SOC falls five percentage points below the floor, preventing repeated switching at the boundary.
 
@@ -123,6 +141,18 @@ Turn off **Predictive Charging** to pause all predictive grid charging and its D
 
     Time Slot can notify one hour before a configured period and when charging starts. Dynamic Pricing also checks before future selected periods, during the late-day assessment, after a material SOC drop, and when tomorrow's prices become available. The active mode pages describe the exact behavior.
 
-    To stop these notifications, turn off **Predictive Charging Notifications** (`switch.omnibattery_predictive_charging_notifications`) on the predictive-charging card. Evaluations, the schedule and the decision attributes keep working; only the persistent notifications are skipped, and any evaluation notification currently shown is dismissed. Battery alarm, cell-balance and manual-mode notifications, and the confirmation shown when you turn predictive charging off, are not affected. The switch is on by default.
+    Notifications are grouped in five categories. Four have their own switch on the **Notifications** card of the **Control** tab; Health (alarms and failures) has none, so it is never silenced.
+
+    | Category | Switch | Covers |
+    |---|---|---|
+    | Charge plan | **Notifications: Charge Plan** (`switch.omnibattery_predictive_charging_notifications`) | A scheduled grid charge, charging at negative prices, the SOC floor |
+    | Plan info | **Notifications: Plan Info** (`switch.omnibattery_notify_plan_info`) | No charge needed, cheapest hours, waiting for prices, cheaper to import, no slots, safe mode, postponed |
+    | Execution | **Notifications: Execution** (`switch.omnibattery_notify_execution`) | Charge started, slot confirmed |
+    | Modes | **Notifications: Modes** (`switch.omnibattery_notify_modes`) | Manual mode active, predictive charging turned off, weekly charge without enough sun |
+    | Health | none | Alarms, failures, cells, Indevolt, paused migration |
+
+    Turning a switch off skips that category and dismisses its notifications currently shown. Evaluations, the schedule and the decision attributes keep working. After the update, Plan Info and Execution start with the value the **Charge Plan** switch had; Modes starts on. The Charge Plan, Plan Info and Execution switches exist when predictive charging is configured; Modes is always available. The evening re-evaluation publishes the plan notification, so it follows the plan category (Charge plan or Plan info).
+
+    Notifications use the language of Home Assistant (English, Spanish, Catalan, German, French or Dutch; English otherwise). Persistent notifications are not per user, so every profile sees the server language. Slots on another day show the date, for example `Wed 25 · 05:00–06:00`, in order, and the charge slots of the plan appear in a table (Slot | Price | Energy). The plan notification also shows an estimated saving compared with buying that energy when it is used; it is an estimate based on the plan, not a measure of what finally happened.
 
     ![Predictive charging notification](../../assets/screenshots/configuration/predictive-charging/notification-example.png){ width="500" style="display: block; margin: 0 auto;" }

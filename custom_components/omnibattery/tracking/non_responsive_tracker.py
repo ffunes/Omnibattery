@@ -39,6 +39,11 @@ class NonResponsiveTracker:
         self._cooldown_min = cooldown_min
         # coordinator -> {"fail_count": int, "excluded_at": datetime|None}
         self.batteries: dict[Any, dict] = {}
+        # Batteries whose Repair this run has confirmed cleared or deliberately
+        # kept. The issue is persistent, so one raised before a restart comes back
+        # as active while this object starts empty: nothing here would ever say
+        # that battery recovered, and the stale warning stayed for good.
+        self._repairs_synced: set = set()
 
     @property
     def cooldown_min(self) -> int:
@@ -88,6 +93,7 @@ class NonResponsiveTracker:
     def _record_fail(
         self, coordinator, reason: str, detail: str,
         *, retry_attempted: bool = False, allow_wake_grace: bool = False,
+        comm: bool = False,
     ) -> str | None:
         """Increment the fail counter for a battery and exclude after threshold.
 
@@ -122,6 +128,10 @@ class NonResponsiveTracker:
                 "degraded_since": None,
             },
         )
+        if not comm and info.get("degraded_since") is not None:
+            # The battery took a command and delivered nothing: only a real
+            # delivery may end this spell, not a write that merely went through.
+            info["delivery_fault"] = True
         info["fail_count"] += 1
         info["reason"] = reason
         info["retry_attempted"] = retry_attempted
@@ -143,6 +153,7 @@ class NonResponsiveTracker:
             info["excluded_at"] = dt_util.utcnow()
             if info.get("degraded_since") is None:
                 info["degraded_since"] = info["excluded_at"]
+                info["delivery_fault"] = not comm
             _LOGGER.warning(
                 "[%s] Non-responsive after %d consecutive cycles (reason=%s, "
                 "retry_attempted=%s) — %s. Excluding from pool for %d minutes.",
@@ -183,8 +194,26 @@ class NonResponsiveTracker:
         """
         return self._record_fail(
             coordinator, reason, "Power write/feedback did not complete",
-            retry_attempted=retry_attempted,
+            retry_attempted=retry_attempted, comm=True,
         ) == "excluded"
+
+    def record_write_ok(self, coordinator) -> None:
+        """End a spell that only Modbus/comms failures started.
+
+        A write that goes through (or a battery already sitting at the commanded
+        set-points) proves the link works again. Without this, a spell opened by a
+        short write glitch could only end on a real delivery, so a battery left
+        idle or waiting its turn raised the Repair 30 minutes later (#945). A
+        spell that saw a non-delivery is left alone: a working link says nothing
+        about power actually flowing. Exclusion and fail count are untouched.
+        """
+        info = self.batteries.get(coordinator)
+        if (
+            info
+            and info.get("degraded_since") is not None
+            and not info.get("delivery_fault")
+        ):
+            info["degraded_since"] = None
 
     def set_wake_attempted(self, coordinator, value: bool) -> None:
         """Flag whether a wake nudge was sent at the moment of exclusion."""
@@ -210,6 +239,7 @@ class NonResponsiveTracker:
                 info["degraded_since"] = None
             if info.get("degraded_since") is None:
                 info["reason"] = None
+                info["delivery_fault"] = False
             info["fail_count"] = 0
             info["excluded_at"] = None
             info["retry_attempted"] = False
@@ -228,6 +258,11 @@ class NonResponsiveTracker:
                     coordinator.name,
                 )
 
+    @staticmethod
+    def _issue_id(entry_id: str, coordinator) -> str:
+        device_key = getattr(coordinator, "device_key", None) or coordinator.name
+        return f"battery_not_delivering_{entry_id}_{device_key}"
+
     def excluded_names(self) -> list[str]:
         """Return names of batteries currently excluded due to non-responsive behavior."""
         now = dt_util.utcnow()
@@ -238,23 +273,35 @@ class NonResponsiveTracker:
             and (now - info["excluded_at"]).total_seconds() / 60 < self._cooldown_min
         ]
 
-    def update_repairs(self, hass, entry_id: str) -> None:
+    def update_repairs(self, hass, entry_id: str, coordinators=()) -> None:
         """Raise or resolve a Repair per battery stuck non-delivering.
 
         Called once per control cycle, like the phase limiter's degraded-sensor
         warning, so create and delete both happen in one idempotent place.
+
+        The first cycle of a run also clears whatever an earlier run left behind:
+        the Repair is persistent, so after a restart it is restored as active
+        while this tracker knows nothing about it. A battery that is still stuck
+        raises it again after the usual 30 minutes.
         """
         now = dt_util.utcnow()
+        for coordinator in coordinators:
+            if coordinator in self.batteries or coordinator in self._repairs_synced:
+                continue
+            self._repairs_synced.add(coordinator)
+            ir.async_delete_issue(hass, "omnibattery", self._issue_id(entry_id, coordinator))
         for coordinator, info in self.batteries.items():
             since = info.get("degraded_since")
             stuck = (
                 since is not None
                 and (now - since).total_seconds() >= NON_DELIVERY_REPAIR_AFTER_S
             )
-            if stuck == bool(info.get("repair_raised")):
+            raised = info.get("repair_raised")
+            # None means "not known this run", which is not the same as "not
+            # raised": a persisted issue may exist, so the first look deletes.
+            if raised is not None and stuck == raised:
                 continue
-            device_key = getattr(coordinator, "device_key", None) or coordinator.name
-            issue_id = f"battery_not_delivering_{entry_id}_{device_key}"
+            issue_id = self._issue_id(entry_id, coordinator)
             if stuck:
                 ir.async_create_issue(
                     hass,

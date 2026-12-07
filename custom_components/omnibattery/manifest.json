@@ -4,7 +4,8 @@
   "after_dependencies": [
     "recorder",
     "esphome",
-    "mqtt"
+    "mqtt",
+    "workday"
   ],
   "codeowners": [
     "@ffunes"
@@ -25,9 +26,10 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ffunes/omnibattery/issues",
   "requirements": [
+    "numpy>=1.26.0",
     "pymodbus>=3.8.0"
   ],
-  "version": "1.6.1",
+  "version": "2.0.0",
   "zeroconf": [
     "_modbus._tcp.local."
   ]

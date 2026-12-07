@@ -15,14 +15,13 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import (
     DOMAIN,
     CONF_CAPACITY_PROTECTION_ENABLED,
-    CONF_CAPACITY_PROTECTION_EXCLUDED_DEVICES,
+    CONF_GRID_IMPORT_WINDOW_15MIN,
     CONF_DELAY_SOC_SETPOINT_ENABLED,
     CONF_ENABLE_CHARGE_DELAY,
     CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_TEMP_LIMIT_APPLY_DISCHARGE,
     CONF_ENABLE_HOURLY_BALANCE,
     CONF_SURPLUS_PRICE_HOLD_ENABLED,
-    CONF_DISCHARGE_RESERVE_ENABLED,
     CONF_ENABLE_SYSTEM_POWER_LIMITS,
     CONF_ENABLE_WEEKLY_FULL_CHARGE,
     CONF_ENABLE_WEEKLY_FULL_CHARGE_DELAY,
@@ -35,7 +34,6 @@ from .const import (
     CONF_OFFGRID_MODE_ENABLED,
     CONF_PRIMARY_FEEDFORWARD_ENABLED,
     CONF_PREDICTIVE_CHARGING_OVERRIDDEN,
-    CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED,
     CONF_PREDICTIVE_CHARGING_MODE,
     CONF_PRICE_DISCHARGE_CONTROL,
     CONF_SMART_PREDISCHARGE_ENABLED,
@@ -55,12 +53,24 @@ from .const import (
     CONF_THREE_PHASE_ENABLED,
     NOTIFICATION_ID_PREFIX,
 )
+from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import (
     english_entity_id,
     excluded_device_name,
     system_entity_id,
     SYSTEM_UNIQUE_ID_PREFIX,
+)
+from .notifications import (
+    EXECUTION,
+    MODES,
+    PLAN_CHARGE,
+    PLAN_INFO,
+    async_dismiss,
+    async_notify,
+    async_set_category_enabled,
+    category_enabled,
+    text,
 )
 from .pricing.engine import DynamicPricingEvaluationHorizon
 
@@ -81,14 +91,16 @@ async def async_setup_entry(
     for coordinator in coordinators:
         for definition in coordinator.switch_definitions:
             entities.append(MarstekVenusSwitch(coordinator, definition))
-        if controller:
+        # Allow charge / allow discharge / manual ownership all decide what the
+        # controller may command on this battery. There is nothing to permit or
+        # withhold on one that takes no command.
+        if controller and can_take_setpoint(coordinator):
             entities.append(BatteryAllowChargeSwitch(hass, entry, controller, coordinator))
             entities.append(BatteryAllowDischargeSwitch(hass, entry, controller, coordinator))
             entities.append(BatteryManualModeSwitch(hass, entry, controller, coordinator))
             # Marstek-only cell maintenance: voltage taper needs per-cell
-            # voltages the other brands do not expose in the same way. Same
-            # brand list as the taper option in the config flow.
-            if coordinator.brand not in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt"):
+            # voltages the other brands do not expose in the same way.
+            if coordinator.traits.supports_voltage_taper:
                 entities.append(BatteryFullChargeVoltageTaperSwitch(hass, entry, controller, coordinator))
 
     # Add manual mode switch (system-level, always present)
@@ -142,14 +154,24 @@ async def async_setup_entry(
     # leaving orphaned settings with no toggle (#68).
     if controller and CONF_ENABLE_PREDICTIVE_CHARGING in entry.data:
         entities.append(PredictiveChargingSwitch(hass, entry, controller))
-        # Mute toggle for the evaluation notifications (#141); lives next to the
-        # master switch so it exists on every install that can produce them.
-        entities.append(PredictiveChargingNotificationsSwitch(hass, entry, controller))
+        # Mute toggles for the three predictive-charging notification
+        # categories (#141); next to the master switch so they exist on every
+        # install that can produce them.
+        for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION):
+            entities.append(NotificationCategorySwitch(hass, entry, controller, category))
+
+    # The modes category (manual mode, predictive off, ...) exists without it.
+    if controller:
+        entities.append(NotificationCategorySwitch(hass, entry, controller, MODES))
 
     # Add capacity protection switch (system-level, when configured, regardless of enabled state)
     if controller and CONF_CAPACITY_PROTECTION_ENABLED in entry.data:
         entities.append(CapacityProtectionSwitch(hass, entry, controller))
-        entities.append(CapacityProtectionExcludedDevicesSwitch(hass, entry, controller))
+
+    # The grid import cap is always on (#506), so its 15-min window switch is
+    # not presence-gated; an absent key means the country default.
+    if controller:
+        entities.append(GridImportWindowSwitch(hass, entry, controller))
 
     # Add charge delay switch (system-level, when charge delay is configured)
     has_charge_delay_config = (
@@ -176,10 +198,10 @@ async def async_setup_entry(
     if controller and CONF_ENABLE_HOURLY_BALANCE in entry.data:
         entities.append(HourlyBalanceSwitch(hass, entry, controller))
 
-    # Price-aware export/reserve features. Their keys are backfilled on every
-    # entry at setup, so presence says nothing about the active mode; both
-    # bail out unless the predictive mode is dynamic pricing (see
-    # surplus_price_hold.py, discharge_reserve.py; high-price sale is a select),
+    # Price-aware export features. Their keys are backfilled on every entry at
+    # setup, so presence says nothing about the active mode; they bail out
+    # unless the predictive mode is dynamic pricing (see surplus_price_hold.py;
+    # high-price sale is a select),
     # so on time-slot installs the toggles would be dead
     # rows on the dashboard.
     if (
@@ -188,8 +210,6 @@ async def async_setup_entry(
     ):
         if CONF_SURPLUS_PRICE_HOLD_ENABLED in entry.data:
             entities.append(SurplusPriceHoldSwitch(hass, entry, controller))
-        if CONF_DISCHARGE_RESERVE_ENABLED in entry.data:
-            entities.append(DischargeReserveSwitch(hass, entry, controller))
 
     # Add system power limits switch when the feature is configured. Mirrors the
     # number-platform heuristic so the toggle appears exactly when its sliders do
@@ -256,7 +276,7 @@ class MarstekVenusSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn the switch on."""
-        if self.definition["key"] == "rs485_control_mode":
+        if self.definition["key"] == KEY_RS485_CONTROL_MODE:
             was_off = self.is_on is False
             self.coordinator.set_rs485_user_disabled(False)
 
@@ -294,7 +314,7 @@ class MarstekVenusSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn the switch off."""
-        if self.definition["key"] == "rs485_control_mode":
+        if self.definition["key"] == KEY_RS485_CONTROL_MODE:
             self.coordinator.set_rs485_user_disabled(True)
 
             success = await self.coordinator.set_rs485_control(False)
@@ -633,10 +653,8 @@ class PredictiveChargingSwitch(SwitchEntity):
         new_data[CONF_ENABLE_PREDICTIVE_CHARGING] = True
         new_data[CONF_PREDICTIVE_CHARGING_OVERRIDDEN] = False
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
-        await self.hass.services.async_call(
-            "persistent_notification",
-            "dismiss",
-            {"notification_id": f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"},
+        await async_dismiss(
+            self.hass, f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"
         )
         _LOGGER.info("Predictive charging enabled")
         self.async_write_ha_state()
@@ -662,17 +680,15 @@ class PredictiveChargingSwitch(SwitchEntity):
         new_data[CONF_PREDICTIVE_CHARGING_OVERRIDDEN] = True
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
         if was_grid_charging_active:
-            message = "Predictive grid charging has been paused. Turn the switch back on to resume."
+            message = text(self.hass, "switch.override.paused")
         else:
-            message = "Predictive charging is now disabled. It will not activate when the time slot becomes active."
-        await self.hass.services.async_call(
-            "persistent_notification",
-            "create",
-            {
-                "title": "Predictive Charging Disabled",
-                "message": message,
-                "notification_id": f"{NOTIFICATION_ID_PREFIX}predictive_charging_override",
-            },
+            message = text(self.hass, "switch.override.disabled")
+        await async_notify(
+            self.hass,
+            MODES,
+            f"{NOTIFICATION_ID_PREFIX}predictive_charging_override",
+            text(self.hass, "switch.override.title"),
+            message,
         )
         _LOGGER.info("Predictive charging disabled (overridden)")
         self.async_write_ha_state()
@@ -703,58 +719,42 @@ class PredictiveChargingSwitch(SwitchEntity):
         }
 
 
-# Notification IDs created by the pricing engine for predictive-charging
-# evaluations. The "disabled" confirmation (``predictive_charging_override``) is
-# direct feedback to a user action and is deliberately not muted.
-_PREDICTIVE_EVALUATION_NOTIFICATION_IDS = (
-    f"{NOTIFICATION_ID_PREFIX}predictive_charging_evaluation",
-    f"{NOTIFICATION_ID_PREFIX}predictive_charging_evening_reeval",
-)
+_NOTIFICATION_SWITCHES = {
+    PLAN_CHARGE: ("predictive_charging_notifications", "mdi:bell-ring-outline"),
+    PLAN_INFO: ("notify_plan_info", "mdi:information-outline"),
+    EXECUTION: ("notify_execution", "mdi:play-circle-outline"),
+    MODES: ("notify_modes", "mdi:bell-cog-outline"),
+}
 
 
-class PredictiveChargingNotificationsSwitch(SwitchEntity):
-    """Mute or unmute predictive-charging evaluation notifications (#141).
+class NotificationCategorySwitch(SwitchEntity):
+    """Mute or unmute one notification category (#141).
 
-    ON (default) = the daily/dynamic-pricing evaluation, price-slot start,
-    pre-slot and evening re-evaluation results are posted as persistent
-    notifications, as before.
-    OFF = those notifications are not created. Evaluations, schedules and
-    diagnostics run unchanged; battery alarm, cell-balance and manual-mode
-    notifications are unaffected. Turning it off also dismisses any
-    predictive-charging evaluation notification that is currently shown.
+    One switch per category; alarms and failures have no switch.
     """
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller, category: str) -> None:
         self.hass = hass
         self.entry = entry
         self.controller = controller
+        self._category = category
+        key, icon = _NOTIFICATION_SWITCHES[category]
         self._attr_has_entity_name = True
-        self._attr_translation_key = "predictive_charging_notifications"
-        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}predictive_charging_notifications"
-        self.entity_id = system_entity_id("switch", "predictive_charging_notifications")
-        self._attr_icon = "mdi:bell-ring-outline"
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
+        self.entity_id = system_entity_id("switch", key)
+        self._attr_icon = icon
         self._attr_should_poll = False
 
     @property
     def is_on(self) -> bool:
-        return bool(
-            getattr(self.controller, "predictive_charging_notifications_enabled", True)
-        )
+        return category_enabled(self.hass, self._category)
 
     async def _set_enabled(self, enabled: bool) -> None:
-        self.controller.predictive_charging_notifications_enabled = enabled
-        data = dict(self.entry.data)
-        data[CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED] = enabled
-        self.hass.config_entries.async_update_entry(self.entry, data=data)
-        if not enabled:
-            for notification_id in _PREDICTIVE_EVALUATION_NOTIFICATION_IDS:
-                await self.hass.services.async_call(
-                    "persistent_notification",
-                    "dismiss",
-                    {"notification_id": notification_id},
-                )
+        await async_set_category_enabled(self.hass, self.entry, self._category, enabled)
         _LOGGER.info(
-            "Predictive charging notifications %s",
+            "Notifications %s %s",
+            self._category,
             "enabled" if enabled else "muted",
         )
         self.async_write_ha_state()
@@ -889,9 +889,9 @@ class CapacityProtectionSwitch(SwitchEntity):
         new_data = dict(self.entry.data)
         new_data[CONF_CAPACITY_PROTECTION_ENABLED] = True
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
-        _LOGGER.info("Capacity Protection ENABLED (SOC threshold: %d%%, peak limit: %dW)",
+        _LOGGER.info("Capacity Protection ENABLED (SOC threshold: %d%%, grid import cap: %dW)",
                      self.controller.capacity_protection_soc_threshold,
-                     self.controller.capacity_protection_limit)
+                     self.controller.max_contracted_power)
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs) -> None:
@@ -914,60 +914,41 @@ class CapacityProtectionSwitch(SwitchEntity):
         }
 
 
-class CapacityProtectionExcludedDevicesSwitch(SwitchEntity):
-    """Let peak shaving cover only the above-limit part of excluded demand."""
+class GridImportWindowSwitch(SwitchEntity):
+    """15-min billing window for the grid import cap (#506).
+
+    On: the cap limits the mean import of each local quarter (capacity
+    tariffs, Belgium). Off: it limits every instant (a breaker, Spain).
+    """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
-        """Initialize the excluded-device peak-shaving switch."""
         self.hass = hass
         self.entry = entry
         self.controller = controller
-
         self._attr_has_entity_name = True
-        self._attr_translation_key = "capacity_protection_excluded_devices"
-        self._attr_unique_id = (
-            f"{SYSTEM_UNIQUE_ID_PREFIX}capacity_protection_excluded_devices"
-        )
-        self.entity_id = system_entity_id(
-            "switch", "capacity_protection_excluded_devices"
-        )
-        self._attr_icon = "mdi:transmission-tower-import"
+        self._attr_translation_key = "grid_import_window_15min"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}grid_import_window_15min"
+        self.entity_id = system_entity_id("switch", "grid_import_window_15min")
+        self._attr_icon = "mdi:timer-sand"
         self._attr_should_poll = False
 
     @property
     def is_on(self) -> bool:
-        """Return whether excluded-device peak shaving is enabled."""
-        return self.controller.capacity_protection_excluded_devices
+        return bool(getattr(self.controller, "grid_import_window_enabled", False))
 
-    async def _update_enabled(self, enabled: bool) -> None:
-        """Persist and apply the runtime setting."""
-        self.controller.capacity_protection_excluded_devices = enabled
+    async def _set(self, enabled: bool) -> None:
+        self.controller.grid_import_window_enabled = enabled
         new_data = dict(self.entry.data)
-        new_data[CONF_CAPACITY_PROTECTION_EXCLUDED_DEVICES] = enabled
+        new_data[CONF_GRID_IMPORT_WINDOW_15MIN] = enabled
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
-        _LOGGER.info(
-            "Peak shaving for excluded devices %s",
-            "ENABLED" if enabled else "DISABLED",
-        )
+        _LOGGER.info("Grid import cap 15-min window %s", "ENABLED" if enabled else "DISABLED")
         self.async_write_ha_state()
 
     async def async_turn_on(self, **kwargs) -> None:
-        """Enable peak shaving for excluded devices."""
-        await self._update_enabled(True)
+        await self._set(True)
 
     async def async_turn_off(self, **kwargs) -> None:
-        """Disable peak shaving for excluded devices."""
-        await self._update_enabled(False)
-
-    @property
-    def device_info(self):
-        """Return device information for the system."""
-        return {
-            "identifiers": {(DOMAIN, "marstek_venus_system")},
-            "name": "Omnibattery System",
-            "manufacturer": "Omnibattery",
-            "model": "Multi-Battery System",
-        }
+        await self._set(False)
 
 
 class ChargeDelaySwitch(SwitchEntity):
@@ -1228,6 +1209,27 @@ class WeeklyFullChargeDelaySwitch(SwitchEntity):
         }
 
 
+def excluded_device_attributes(entry: ConfigEntry, index: int, label: str) -> dict:
+    """Attributes every per-device excluded-device entity carries.
+
+    The panel groups a device's rows by ``excluded_device_index``, sorts by
+    ``excluded_device`` and shows ``type``: excluded (the home sensor includes
+    it, the battery does not power it) or additional (the battery covers it).
+    """
+    devices = entry.data.get("excluded_devices", [])
+    if index >= len(devices):
+        return {}
+    device = devices[index]
+    included = device.get("included_in_consumption", True)
+    return {
+        "power_sensor": device.get("power_sensor", ""),
+        "included_in_consumption": included,
+        "type": "excluded" if included else "additional",
+        "excluded_device": label,
+        "excluded_device_index": index,
+    }
+
+
 class ExcludedDeviceEnabledSwitch(SwitchEntity):
     """Switch to enable/disable an individual excluded device at runtime.
 
@@ -1243,6 +1245,7 @@ class ExcludedDeviceEnabledSwitch(SwitchEntity):
 
         device = entry.data.get("excluded_devices", [])[index]
         friendly = excluded_device_name(hass, device)
+        self._device_label = friendly
 
         self._attr_has_entity_name = True
         self._attr_translation_key = "excluded_device_enabled"
@@ -1262,15 +1265,8 @@ class ExcludedDeviceEnabledSwitch(SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Return the power sensor entity as an attribute."""
-        devices = self.entry.data.get("excluded_devices", [])
-        if self._device_index >= len(devices):
-            return {}
-        device = devices[self._device_index]
-        return {
-            "power_sensor": device.get("power_sensor", ""),
-            "included_in_consumption": device.get("included_in_consumption", True),
-        }
+        """The device's power sensor, type, name and index (panel grouping)."""
+        return excluded_device_attributes(self.entry, self._device_index, self._device_label)
 
     async def _update_enabled(self, enabled: bool) -> None:
         """Update enabled state for this device in config_entry.data."""
@@ -1324,6 +1320,7 @@ class ExcludedDeviceSolarSurplusSwitch(SwitchEntity):
 
         device = entry.data.get("excluded_devices", [])[index]
         friendly = excluded_device_name(hass, device)
+        self._device_label = friendly
 
         self._attr_has_entity_name = True
         self._attr_translation_key = "excluded_device_solar_surplus"
@@ -1343,15 +1340,8 @@ class ExcludedDeviceSolarSurplusSwitch(SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Return the power sensor entity as an attribute."""
-        devices = self.entry.data.get("excluded_devices", [])
-        if self._device_index >= len(devices):
-            return {}
-        device = devices[self._device_index]
-        return {
-            "power_sensor": device.get("power_sensor", ""),
-            "included_in_consumption": device.get("included_in_consumption", True),
-        }
+        """The device's power sensor, type, name and index (panel grouping)."""
+        return excluded_device_attributes(self.entry, self._device_index, self._device_label)
 
     async def _update_solar_surplus(self, enabled: bool) -> None:
         """Update allow_solar_surplus for this device in config_entry.data."""
@@ -1400,6 +1390,7 @@ class ExcludedDeviceDynamicPowerControlSwitch(SwitchEntity):
 
         device = entry.data.get("excluded_devices", [])[index]
         friendly = excluded_device_name(hass, device)
+        self._device_label = friendly
 
         self._attr_has_entity_name = True
         self._attr_translation_key = "excluded_device_dynamic_power_control"
@@ -1425,10 +1416,9 @@ class ExcludedDeviceDynamicPowerControlSwitch(SwitchEntity):
             return {}
         device = devices[self._device_index]
         return {
-            "power_sensor": device.get("power_sensor", ""),
+            **excluded_device_attributes(self.entry, self._device_index, self._device_label),
             "activity_sensor": device.get("activity_sensor", ""),
             "allow_solar_surplus": device.get("allow_solar_surplus", False),
-            "included_in_consumption": device.get("included_in_consumption", True),
         }
 
     async def _update_dynamic_power_control(self, enabled: bool) -> None:
@@ -1485,6 +1475,7 @@ class ExcludedDeviceCoverHomeSwitch(SwitchEntity):
 
         device = entry.data.get("excluded_devices", [])[index]
         friendly = excluded_device_name(hass, device)
+        self._device_label = friendly
 
         self._attr_has_entity_name = True
         self._attr_translation_key = "excluded_device_cover_home"
@@ -1510,7 +1501,7 @@ class ExcludedDeviceCoverHomeSwitch(SwitchEntity):
             return {}
         device = devices[self._device_index]
         return {
-            "power_sensor": device.get("power_sensor", ""),
+            **excluded_device_attributes(self.entry, self._device_index, self._device_label),
             "allow_solar_surplus": device.get("allow_solar_surplus", False),
         }
 
@@ -1599,23 +1590,12 @@ class ManualModeSwitch(SwitchEntity):
             except Exception as e:
                 _LOGGER.error("Failed to set %s to 0W: %s", coordinator.name, e)
 
-        await self.hass.services.async_call(
-            "persistent_notification",
-            "create",
-            {
-                "title": "Manual Mode Active",
-                "message": (
-                    "Automatic charge/discharge control is paused. "
-                    "All batteries have been set to idle (0W). "
-                    "You can now manually control each battery using the "
-                    "'Set Forcible Charge/Discharge Power' controls, or — "
-                    "for Anker — select another operating mode in the "
-                    "official Anker Solix integration without OmniBattery "
-                    "reverting it.\n\n"
-                    "Turn off Manual Mode to resume automatic control."
-                ),
-                "notification_id": f"{NOTIFICATION_ID_PREFIX}manual_mode_active",
-            },
+        await async_notify(
+            self.hass,
+            MODES,
+            f"{NOTIFICATION_ID_PREFIX}manual_mode_active",
+            text(self.hass, "switch.manual.title"),
+            text(self.hass, "switch.manual.message"),
         )
         self.async_write_ha_state()
 
@@ -1642,10 +1622,8 @@ class ManualModeSwitch(SwitchEntity):
 
         _LOGGER.info("Manual Mode DISABLED - resuming automatic control")
 
-        await self.hass.services.async_call(
-            "persistent_notification",
-            "dismiss",
-            {"notification_id": f"{NOTIFICATION_ID_PREFIX}manual_mode_active"},
+        await async_dismiss(
+            self.hass, f"{NOTIFICATION_ID_PREFIX}manual_mode_active"
         )
         self.async_write_ha_state()
 
@@ -1725,6 +1703,11 @@ class PrimaryFeedforwardSwitch(SwitchEntity):
     configured away. It is a floor, not a target: the loop may always ask for
     more, and every downstream blocker still has the last word. Off by default.
     """
+
+    # #990: live watts, rewritten every control cycle.
+    _unrecorded_attributes = frozenset(
+        {"uncovered_load_w", "residual_demand_w", "feedforward_w"}
+    )
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         """Initialize the primary-feedforward switch."""
@@ -1972,56 +1955,6 @@ class SurplusPriceHoldSwitch(SwitchEntity):
         new_data[CONF_SURPLUS_PRICE_HOLD_ENABLED] = False
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
         _LOGGER.info("Surplus Price Hold DISABLED")
-        self.async_write_ha_state()
-
-    @property
-    def device_info(self):
-        """Return device information for the system."""
-        return {
-            "identifiers": {(DOMAIN, "marstek_venus_system")},
-            "name": "Omnibattery System",
-            "manufacturer": "Omnibattery",
-            "model": "Multi-Battery System",
-        }
-
-
-class DischargeReserveSwitch(SwitchEntity):
-    """Switch to enable/disable the price-aware discharge reserve."""
-
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
-        """Initialize the discharge reserve switch."""
-        self.hass = hass
-        self.entry = entry
-        self.controller = controller
-
-        self._attr_has_entity_name = True
-        self._attr_translation_key = "discharge_reserve"
-        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}discharge_reserve"
-        self.entity_id = system_entity_id("switch", "discharge_reserve")
-        self._attr_icon = "mdi:battery-lock"
-        self._attr_should_poll = False
-
-    @property
-    def is_on(self) -> bool:
-        """Return True if the price-aware discharge reserve is enabled."""
-        return self.controller.discharge_reserve_enabled
-
-    async def async_turn_on(self, **kwargs) -> None:
-        """Enable the price-aware discharge reserve."""
-        self.controller.discharge_reserve_enabled = True
-        new_data = dict(self.entry.data)
-        new_data[CONF_DISCHARGE_RESERVE_ENABLED] = True
-        self.hass.config_entries.async_update_entry(self.entry, data=new_data)
-        _LOGGER.info("Discharge Reserve ENABLED")
-        self.async_write_ha_state()
-
-    async def async_turn_off(self, **kwargs) -> None:
-        """Disable the price-aware discharge reserve."""
-        self.controller.discharge_reserve_enabled = False
-        new_data = dict(self.entry.data)
-        new_data[CONF_DISCHARGE_RESERVE_ENABLED] = False
-        self.hass.config_entries.async_update_entry(self.entry, data=new_data)
-        _LOGGER.info("Discharge Reserve DISABLED")
         self.async_write_ha_state()
 
     @property

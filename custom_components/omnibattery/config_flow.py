@@ -12,13 +12,11 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.core import callback
-from homeassistant.config_entries import ConfigFlow, OptionsFlow, ConfigEntry
+from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, OptionsFlow, ConfigEntry
 from homeassistant.const import (
     CONF_HOST,
     CONF_NAME,
     CONF_PORT,
-    CONF_USERNAME,
-    CONF_PASSWORD,
 )
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -27,7 +25,6 @@ from homeassistant.helpers.selector import (
     NumberSelectorConfig,
     NumberSelectorMode,
     DeviceSelector,
-    DeviceSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     TimeSelector,
@@ -35,9 +32,6 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     BooleanSelector,
-    TextSelector,
-    TextSelectorConfig,
-    TextSelectorType,
     Selector,
 )
 
@@ -46,6 +40,7 @@ from .infra.mac_tracking import (
     CONF_MAC,
     CONF_TRACK_MAC,
     detect_mac,
+    device_key_for,
     evaluate_lease,
     is_ip_based,
     normalise_mac,
@@ -96,21 +91,14 @@ from .const import (
     CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_DELAY_SOC_SETPOINT_ENABLED,
     CONF_BATTERY_VERSION,
-    CONF_DC_PV_CONNECTED,
     CONF_PRIMARY_BATTERY,
     CONF_SLAVE_ID,
     DEFAULT_SLAVE_ID,
-    CONF_SERIAL_PORT,
-    CONF_RS485_GATEWAY,
-    CONF_INDEVOLT_REQUEST_SPEED,
     DEFAULT_VERSION,
-    REGISTER_MAP,
     MAX_POWER_BY_VERSION,
-    max_power_for_battery_version,
     MAX_BATTERIES,
     CONF_ENABLE_SYSTEM_POWER_LIMITS,
     CONF_CAPACITY_PROTECTION_ENABLED,
-    CONF_CAPACITY_PROTECTION_EXCLUDED_DEVICES,
     CONF_PREDICTIVE_CHARGING_MODE,
     CONF_PRICE_SENSOR,
     CONF_PRICE_INTEGRATION_TYPE,
@@ -130,11 +118,15 @@ from .const import (
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_TIBBER,
+    PRICE_INTEGRATION_TD20,
+    CONF_TD20_PRICE_PUNTA,
+    CONF_TD20_PRICE_LLANO,
+    CONF_TD20_PRICE_VALLE,
+    CONF_TD20_EXPORT_PRICE,
+    CONF_TD20_WORKDAY_ENTITY,
     PRICE_INTEGRATION_ZONNEPLAN,
     PRICE_INTEGRATION_FRANK_ENERGIE,
     CONF_METER_INVERTED,
-    CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
-    DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
     MIN_CHARGE_HYSTERESIS_PERCENT,
     DEFAULT_CHARGE_HYSTERESIS_PERCENT,
     MAX_CHARGE_HYSTERESIS_PERCENT,
@@ -150,26 +142,15 @@ from .const import (
     DEFAULT_SLOT_SOC_MAX_CEILING,
     MAX_TIME_SLOTS,
 )
-from .drivers.base import DriverCapabilities
-from .drivers.esphome import EsphomeEntityDriver
-from .drivers.marstek import MarstekModbusDriver
-from .drivers.zendure import (
-    ZendureLocalDriver,
-    detect_model as _detect_zendure_model,
-    zendure_power_limits as _zendure_power_limits,
-)
-from .drivers.anker import AnkerModbusDriver
-from .drivers.sessy import SessyLocalDriver
-from .drivers.indevolt import IndevoltDriver
-from .drivers.indevolt_settings import SYNCED_PREFIX as INDEVOLT_SYNCED_PREFIX
-from .infra.indevolt_client import DEFAULT_REQUEST_SPEED, REQUEST_SPEED_SLOT_S, IndevoltAuthenticationError
-from .drivers.huawei import HuaweiSolarDriver
-from .drivers.hoymiles import (
-    DEFAULT_HOYMILES_MODEL,
-    HOYMILES_MODEL_PROFILES,
-    HoymilesMqttDriver,
-    hoymiles_capacity_kwh,
-    hoymiles_model_profile,
+from .drivers import registry
+from .drivers.registry import DEFAULT_BRAND
+from .drivers.setup import (
+    FlowKind,
+    ReplacesBattery,
+    SetupContext,
+    is_flow_result,
+    live_coordinator,
+    work_dict,
 )
 from .pricing.nordpool import is_official_nordpool_sensor
 from .pricing.calculations import (
@@ -182,34 +163,6 @@ from .pricing.energyzero import (
     ENERGYZERO_GET_PRICES_SERVICE,
     is_energyzero_sensor,
 )
-
-_ANKER_MAX_POWER_W = 3500
-_SESSY_MAX_CHARGE_POWER_W = 2200
-_SESSY_MAX_DISCHARGE_POWER_W = 1700
-_SESSY_DEFAULT_MIN_SOC = 5
-_INDEVOLT_DEFAULT_PORT = 8080
-_INDEVOLT_DEFAULT_MAX_POWER_W = 2400
-_INDEVOLT_DEFAULT_MIN_SOC = 20  # Indevolt's own default reserve, for a battery that reports none
-_HOYMILES_MODEL_AUTO = "auto"
-
-
-def _hoymiles_model_selector(default: str = _HOYMILES_MODEL_AUTO):
-    """Build the MQTT model selector, retaining automatic discovery by default."""
-    options = [_HOYMILES_MODEL_AUTO, *(profile.key for profile in HOYMILES_MODEL_PROFILES)]
-    return vol.Required("hoymiles_model", default=default), SelectSelector(
-        SelectSelectorConfig(
-            options=options,
-            translation_key="hoymiles_model",
-            mode=SelectSelectorMode.DROPDOWN,
-        )
-    )
-
-
-def _hoymiles_model_hint(user_input: dict[str, Any]) -> str | None:
-    """Return an explicit model override or None for retained-topic discovery."""
-    selected = user_input.get("hoymiles_model", _HOYMILES_MODEL_AUTO)
-    return None if selected == _HOYMILES_MODEL_AUTO else selected
-
 
 def _parse_optional_float(value: Any) -> float | None:
     """Parse a localized optional number while preserving an explicit zero."""
@@ -231,6 +184,7 @@ def _price_integration_options() -> list[str]:
         PRICE_INTEGRATION_ZONNEPLAN,
         PRICE_INTEGRATION_FRANK_ENERGIE,
         PRICE_INTEGRATION_BE_ELECTRICITY,
+        PRICE_INTEGRATION_TD20,
     ]
 
 
@@ -238,13 +192,82 @@ def _price_integration_export_options() -> list[str]:
     """Return the providers usable for the export curve.
 
     Tibber is absent: it is service-based and its cache is keyed on the import
-    sensor, so it cannot supply a second, independent curve.
+    sensor, so it cannot supply a second, independent curve. The 2.0TD tariff
+    has no sensor either; its surplus price is a number in its own step.
     """
     return [
         option
         for option in _price_integration_options()
-        if option != PRICE_INTEGRATION_TIBBER
+        if option not in (PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20)
     ]
+
+
+_TD20_PRICE_KEYS = (CONF_TD20_PRICE_PUNTA, CONF_TD20_PRICE_LLANO, CONF_TD20_PRICE_VALLE)
+
+
+def _suggested(existing: dict[str, Any], key: str) -> dict:
+    """Pre-fill a field without voluptuous restoring the old value when it is cleared."""
+    value = existing.get(key)
+    return {} if value is None or value == "" else {"suggested_value": value}
+
+
+def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> dict:
+    """The export sensor when an export provider was picked, plus Zonneplan's bonus."""
+    if not export_type:
+        return {}
+    fields: dict = {
+        vol.Required(
+            CONF_EXPORT_PRICE_SENSOR,
+            description=_suggested(existing, CONF_EXPORT_PRICE_SENSOR),
+        ): EntitySelector(EntitySelectorConfig(domain="sensor"))
+    }
+    if export_type == PRICE_INTEGRATION_ZONNEPLAN:
+        fields[vol.Optional(
+            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+            default=existing.get(
+                CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+                DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+            ),
+        )] = BooleanSelector()
+    return fields
+
+
+def _td20_schema(existing: dict[str, Any], export_type: str | None = None) -> vol.Schema:
+    """Form of the Spanish 2.0TD tariff: three period prices typed by hand.
+
+    With an export provider the surplus comes from its sensor, so the flat
+    surplus price (which the engine would ignore) gives way to that sensor.
+    """
+    price = NumberSelector(
+        NumberSelectorConfig(
+            min=0, max=2, step="any",
+            mode=NumberSelectorMode.BOX, unit_of_measurement="€/kWh",
+        )
+    )
+
+    schema: dict = {
+        vol.Required(key, description=_suggested(existing, key)): price
+        for key in _TD20_PRICE_KEYS
+    }
+    if not export_type:
+        schema[vol.Optional(
+            CONF_TD20_EXPORT_PRICE, description=_suggested(existing, CONF_TD20_EXPORT_PRICE)
+        )] = price
+    schema[vol.Optional(
+        CONF_TD20_WORKDAY_ENTITY, description=_suggested(existing, CONF_TD20_WORKDAY_ENTITY)
+    )] = EntitySelector(
+        EntitySelectorConfig(domain="binary_sensor", integration="workday")
+    )
+    schema.update(_export_sensor_fields(existing, export_type))
+    return vol.Schema(schema)
+
+
+def _td20_config_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Values to store; a cleared optional field arrives absent and is stored None."""
+    return {
+        key: user_input.get(key)
+        for key in (*_TD20_PRICE_KEYS, CONF_TD20_EXPORT_PRICE, CONF_TD20_WORKDAY_ENTITY)
+    }
 
 
 def _price_integration_type_selector(options: list[str] | None = None) -> SelectSelector:
@@ -314,34 +337,21 @@ def _validate_price_sensor(
     return "no_price_data"
 
 
-def _validate_export_price_input(
-    hass: HomeAssistant, user_input: dict[str, Any], import_integration_type: str
+def _export_sensor_errors(
+    hass: HomeAssistant, user_input: dict[str, Any], export_type: str | None
 ) -> dict[str, str]:
-    """Validate the optional export/feed-in price sensor.
+    """Validate the export sensor asked for the picked export provider.
 
-    Tibber is rejected here on purpose: its slots come from a service poll whose
-    cache is keyed on the import sensor, so it cannot serve a second curve.
+    The Nord Pool service cache belongs to the import curve, so the export
+    sensor must carry real attributes.
     """
-    errors: dict[str, str] = {}
     export_sensor = user_input.get(CONF_EXPORT_PRICE_SENSOR)
-    export_type = user_input.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
-    if not export_sensor:
-        return errors
-    if export_type == PRICE_INTEGRATION_TIBBER:
-        errors[CONF_EXPORT_PRICE_INTEGRATION_TYPE] = "export_tibber_unsupported"
-        return errors
-    effective_type = export_type or import_integration_type
-    if effective_type == PRICE_INTEGRATION_TIBBER:
-        # The import curve is service-based, so an export sensor must say which
-        # attribute layout it uses rather than inheriting an unusable type.
-        errors[CONF_EXPORT_PRICE_INTEGRATION_TYPE] = "export_type_required"
-        return errors
+    if not export_type or not export_sensor:
+        return {}
     error = _validate_price_sensor(
-        hass, export_sensor, effective_type, allow_service_cache=False
+        hass, export_sensor, export_type, allow_service_cache=False
     )
-    if error:
-        errors[CONF_EXPORT_PRICE_SENSOR] = error
-    return errors
+    return {CONF_EXPORT_PRICE_SENSOR: error} if error else {}
 
 
 def _validate_offgrid_power_sensor(
@@ -572,354 +582,32 @@ def _phase_assignment_is_valid(value: Any) -> bool:
 def _soc_selector_limits(
     brand: str, battery_version: str = DEFAULT_VERSION
 ) -> tuple[int, int, int, int, int, int]:
-    """Return minimum and maximum SOC selector bounds and defaults."""
-    max_lo = 80
-    if brand == "zendure":
-        min_lo, min_hi, min_default = 5, 50, 12
-    elif brand == "anker":
-        min_lo, min_hi, min_default = 0, 20, 10
-    elif brand == "sessy":
-        min_lo, min_hi, min_default = 0, 30, _SESSY_DEFAULT_MIN_SOC
-    elif brand == "indevolt":
-        # The minimum SOC is the battery's own reserve, kept in sync both ways
-        # (drivers/indevolt_settings.py). 5% is the API's hard minimum; the
-        # upper bound matches the driver's discharge_cutoff_range, so saving the
-        # form unchanged never clamps (and so rewrites) the device's value.
-        min_lo, min_hi, min_default = 5, 50, _INDEVOLT_DEFAULT_MIN_SOC
-    elif brand == "hoymiles":
-        min_lo, min_hi, min_default = 0, 30, 10
-    elif brand == "huawei":
-        # The inverter keeps its own discharge cutoff as a backstop; this window
-        # is what Omnibattery enforces on top of it.
-        min_lo, min_hi, min_default = 0, 30, 10
-    else:
-        min_lo, min_hi, min_default = 12, 30, 12
-        # v3/vA/vD enforce this in software, so the 30 % of the v2 register
-        # doesn't apply. The form offers what the SOC limit entities offer:
-        # otherwise saving it moves a value set on those entities.
-        if brand == "marstek" and REGISTER_MAP.get(battery_version, {}).get("discharging_cutoff_capacity") is None:
-            min_hi = int(DriverCapabilities.discharge_cutoff_range[1])
-            max_lo = int(DriverCapabilities.charge_cutoff_range[0])
+    """Return minimum and maximum SOC selector bounds and defaults.
 
+    Read from the driver's ``DriverTraits`` (an unregistered brand: the default driver's).
+    """
+    traits = registry.traits_for_brand(brand, {CONF_BATTERY_VERSION: battery_version})
+    min_lo, min_hi, min_default = traits.min_soc_range
     # Omnibattery enforces the charge ceiling in software. Sessy's reported SOC
     # spans 0–100 %, so the standard 100 % ceiling is valid for this driver.
-    return min_lo, min_hi, min_default, max_lo, 100, 100
+    return min_lo, min_hi, min_default, traits.max_soc_low, 100, 100
 
-
-def _indevolt_connection_schema(defaults: dict, battery_num: int) -> vol.Schema:
-    """Connection form shared by setup, options and reconfigure."""
-    return vol.Schema({
-        vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, f"Indevolt {battery_num}")): str,
-        vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
-        vol.Optional(CONF_PORT, default=defaults.get(CONF_PORT, _INDEVOLT_DEFAULT_PORT)): int,
-    })
-
-
-def _indevolt_request_speed_schema(defaults: dict) -> vol.Schema:
-    """Request speed form, the screen after the connection.
-
-    It has a screen of its own so the explanation of the speeds fits above the
-    field instead of disappearing below the fold.
-    """
-    return vol.Schema({
-        vol.Required(CONF_INDEVOLT_REQUEST_SPEED, default=_indevolt_request_speed(defaults)): SelectSelector(
-            SelectSelectorConfig(
-                options=list(REQUEST_SPEED_SLOT_S),
-                translation_key="indevolt_request_speed",
-                mode=SelectSelectorMode.DROPDOWN,
-            )
-        ),
-    })
-
-
-def _indevolt_request_speed(values: dict) -> str:
-    """The battery's request speed; an older entry without one gets the default."""
-    speed = values.get(CONF_INDEVOLT_REQUEST_SPEED)
-    return speed if speed in REQUEST_SPEED_SLOT_S else DEFAULT_REQUEST_SPEED
-
-
-async def _indevolt_probe(user_input: dict) -> tuple[dict, dict] | str:
-    """Probe an Indevolt (read-only): its battery config and probe info, or an error key."""
-    host = (user_input.get(CONF_HOST) or "").strip()
-    port = int(user_input.get(CONF_PORT, _INDEVOLT_DEFAULT_PORT))
-    _LOGGER.info("Probing Indevolt device at %s:%s", host, port)
-    try:
-        info = await IndevoltDriver.probe(host, port)
-    except IndevoltAuthenticationError:
-        # The local API is set to HTTP Digest; Omnibattery uses plain HTTP.
-        return "indevolt_http_digest"
-    except ValueError:
-        return "cannot_connect"
-    if info is None:
-        return "cannot_connect"
-    data = {
-        CONF_NAME: user_input[CONF_NAME],
-        CONF_HOST: host,
-        CONF_PORT: port,
-        "brand": "indevolt",
-    }
-    for source, target in (("max_charge_power", "device_max_charge_power"),
-                           ("max_discharge_power", "device_max_discharge_power")):
-        if info.get(source):
-            data[target] = int(info[source])
-    return data, info
-
-
-def _indevolt_prefill(battery_data: dict, info: dict, stored: dict | None = None) -> None:
-    """Pre-fill the limits form with the reserve, power limits and MAC the battery reports.
-
-    On its first start the driver adopts the battery's own settings and writes
-    nothing (drivers/indevolt_settings.py), so a form value that differs would
-    be replaced without notice. A setting that Omnibattery and the battery
-    already agreed on (``stored``) keeps its configured value.
-    """
-    stored = stored or {}
-    for key, value in (info.get("settings") or {}).items():
-        if stored.get(INDEVOLT_SYNCED_PREFIX + key) is None:
-            battery_data[key] = value
-    if info.get("mac") and not battery_data.get(CONF_MAC):
-        battery_data[CONF_MAC] = info["mac"]
-
-
-def _indevolt_power_ceilings(battery_data: dict) -> tuple[int, int]:
-    """Device-reported power ceilings, or the SF2000's 2400 W before a probe."""
-    return (
-        int(battery_data.get("device_max_charge_power") or _INDEVOLT_DEFAULT_MAX_POWER_W),
-        int(battery_data.get("device_max_discharge_power") or _INDEVOLT_DEFAULT_MAX_POWER_W),
-    )
-
-
-def _hoymiles_apply_probe_caps(
-    battery_data: dict, caps: dict, *, upgrade_legacy_defaults: bool = False
-) -> None:
-    previous_model = battery_data.get("hoymiles_model")
-    detected_model = caps.get("hoymiles_model")
-    if detected_model:
-        battery_data["hoymiles_model"] = detected_model
-    if caps.get("hoymiles_model_label"):
-        battery_data["hoymiles_model_label"] = caps["hoymiles_model_label"]
-    for source, target in (("device_max_charge_power", "device_max_charge_power"),
-                           ("device_max_discharge_power", "device_max_discharge_power")):
-        if isinstance(caps.get(source), (int, float)) and caps[source] > 0:
-            battery_data[target] = int(caps[source])
-
-    capacity = caps.get("battery_capacity_kwh")
-    if (
-        (not isinstance(capacity, (int, float)) or capacity <= 0)
-        and (detected_model or previous_model)
-    ):
-        capacity = hoymiles_capacity_kwh(
-            detected_model or previous_model,
-            battery_data.get("device_max_charge_power"),
-            battery_data.get("device_max_discharge_power"),
-        )
-    if not isinstance(capacity, (int, float)) or capacity <= 0:
-        capacity = None
-
-    # Entries created by the original MS-A2-only flow have no model marker and
-    # persist its 1000 W / 2.24 kWh defaults. When reconfiguration identifies a
-    # different product, replace only those indistinguishable legacy defaults.
-    detected_profile = hoymiles_model_profile(detected_model)
-    if upgrade_legacy_defaults and previous_model is None and detected_profile:
-        for key, device_key, legacy_default, profile_default in (
-            ("max_charge_power", "device_max_charge_power", 1000, detected_profile.max_charge_power_w),
-            ("max_discharge_power", "device_max_discharge_power", 1000, detected_profile.max_discharge_power_w),
-        ):
-            if int(battery_data.get(key, legacy_default) or 0) == legacy_default:
-                battery_data[key] = int(
-                    battery_data.get(device_key) or profile_default
-                )
-        if float(battery_data.get("battery_capacity_kwh", 2.24) or 0) == 2.24:
-            battery_data["battery_capacity_kwh"] = capacity
-    elif "battery_capacity_kwh" not in battery_data and capacity:
-        battery_data["battery_capacity_kwh"] = capacity
-
-
-def _hoymiles_power_ceilings(battery_data: dict) -> tuple[int, int]:
-    profile = hoymiles_model_profile(
-        battery_data.get("hoymiles_model") or DEFAULT_HOYMILES_MODEL
-    )
-    default_charge = profile.max_charge_power_w if profile else 1000
-    default_discharge = profile.max_discharge_power_w if profile else 1000
-    charge_maximum = profile.max_system_charge_power_w if profile else 10000
-    discharge_maximum = profile.max_system_discharge_power_w if profile else 10000
-    return (
-        max(100, min(charge_maximum, int(battery_data.get("device_max_charge_power") or default_charge))),
-        max(100, min(discharge_maximum, int(battery_data.get("device_max_discharge_power") or default_discharge))),
-    )
-
-
-def _hoymiles_capacity_default(battery_data: dict) -> float:
-    capacity = battery_data.get("battery_capacity_kwh")
-    if isinstance(capacity, (int, float)) and capacity > 0:
-        return round(float(capacity), 2)
-    model = battery_data.get("hoymiles_model")
-    if model:
-        return hoymiles_capacity_kwh(
-            model,
-            battery_data.get("device_max_charge_power"),
-            battery_data.get("device_max_discharge_power"),
-        ) or 2.24
-    return 2.24
-
-
-def _anker_apply_probe_caps(battery_data: dict, caps: dict) -> None:
-    """Store Anker hardware ceilings from probe for config seeding."""
-    for src, dst in (
-        ("device_max_charge_power", "device_max_charge_power"),
-        ("device_max_discharge_power", "device_max_discharge_power"),
-    ):
-        if src in caps:
-            battery_data[dst] = int(caps[src])
-
-
-_HUAWEI_MAX_POWER_W = 15000
-
-
-def _huawei_power_ceilings(battery_data: dict) -> tuple[int, int]:
-    """Upper bound the limits form allows for a Huawei battery.
-
-    Registers 37046/37048 report what the battery permits *right now*, and that
-    moves with the pack count — a third pack raises it. Treating a momentary
-    reading as a hard ceiling locks the user out of a figure their installation
-    can genuinely reach, so it serves as the starting value instead.
-
-    What the installation cannot exceed is the inverter's own maximum active
-    power (30075): everything, charge and discharge alike, passes through it.
-    Where that is unknown the probe's own figure stands in, and the constant is
-    only a sanity bound against a malformed reading.
-    """
-    inverter_max = int(battery_data.get("device_inverter_max_power") or 0)
-    charge = int(battery_data.get("device_max_charge_power") or 5000)
-    discharge = int(battery_data.get("device_max_discharge_power") or 5000)
-    return (
-        max(100, min(_HUAWEI_MAX_POWER_W, inverter_max or charge, _HUAWEI_MAX_POWER_W)),
-        max(100, min(_HUAWEI_MAX_POWER_W, inverter_max or discharge, _HUAWEI_MAX_POWER_W)),
-    )
-
-
-def _huawei_inverter_serial(hass, device_id: str) -> str | None:
-    """Serial of the inverter a huawei_solar battery device belongs to.
-
-    The battery device hangs off its inverter via ``via_device``, and
-    huawei_solar identifies that inverter by its serial — the same string the
-    inverter reports over Modbus.
-    """
-    registry = dr.async_get(hass)
-    device = registry.async_get(device_id)
-    if device is None:
-        return None
-    parent = registry.async_get(device.via_device_id) if device.via_device_id else None
-    for candidate in (parent, device):
-        if candidate is None:
-            continue
-        if candidate.serial_number:
-            return candidate.serial_number
-        for domain, identifier in candidate.identifiers:
-            if domain == HUAWEI_SOLAR_DOMAIN:
-                return identifier
-    return None
-
-
-def _huawei_device_matches_inverter(
-    hass: Any,
-    device_id: str | None,
-    serial: str | None,
-    slave_id: int | None,
-) -> bool:
-    """Whether the selected huawei_solar device belongs to the probed inverter.
-
-    Missing serials are treated as unknown rather than contradictory: older
-    huawei_solar versions and some firmware do not expose one. A known
-    disagreement, however, must stop both setup and reconfiguration before the
-    telemetry/command paths can be paired with different inverters.
-    """
-    if not device_id or not serial:
-        return True
-    device_serial = _huawei_inverter_serial(hass, device_id)
-    if not device_serial or serial.upper() in device_serial.upper():
-        return True
-    _LOGGER.warning(
-        "Huawei device %s belongs to inverter %s, but slave %s is %s",
-        device_id, device_serial, slave_id, serial,
-    )
-    return False
-
-
-def _anker_power_ceilings(battery_data: dict) -> tuple[int, int]:
-    """Hardware max charge/discharge from probe, falling back to the static envelope."""
-    charge = int(battery_data.get("device_max_charge_power") or _ANKER_MAX_POWER_W)
-    discharge = int(battery_data.get("device_max_discharge_power") or _ANKER_MAX_POWER_W)
-    return (
-        max(100, min(_ANKER_MAX_POWER_W, charge)),
-        max(100, min(_ANKER_MAX_POWER_W, discharge)),
-    )
-
-
-async def _validate_anker_connection(
-    hass: Any,
-    entry_id: str,
-    host: str,
-    port: int,
-    slave_id: int,
-) -> tuple[bool, dict[str, int]]:
-    """Validate Anker connection without probing an already-active endpoint.
-
-    Reconfigure/options flows run while the entry coordinator still owns its
-    persistent Modbus connection. When that exact Anker endpoint is healthy,
-    its live telemetry is stronger evidence than opening a second connection.
-    A changed or unavailable endpoint still receives a normal probe.
-    """
-    entry_data = getattr(hass, "data", {}).get(DOMAIN, {}).get(entry_id, {})
-    for coordinator in entry_data.get("coordinators", []):
-        if (
-            getattr(coordinator, "brand", None) == "anker"
-            and getattr(coordinator, "host", None) == host
-            and int(getattr(coordinator, "port", 502)) == port
-            and int(getattr(coordinator, "slave_id", DEFAULT_SLAVE_ID)) == slave_id
-            and bool(getattr(coordinator, "is_available", False))
-        ):
-            data = getattr(coordinator, "data", None) or {}
-            caps: dict[str, int] = {}
-            for src, dst in (
-                ("max_charge_power", "device_max_charge_power"),
-                ("max_discharge_power", "device_max_discharge_power"),
-            ):
-                value = data.get(src)
-                if isinstance(value, (int, float)) and int(value) > 0:
-                    caps[dst] = int(value)
-            _LOGGER.info(
-                "Reusing active Anker coordinator for connection validation at "
-                "%s:%s slave %s",
-                host,
-                port,
-                slave_id,
-            )
-            return True, caps
-
-    return await AnkerModbusDriver.probe(host, port, slave_id)
-
-
-def _seed_software_power_limits(merged: dict, brand: str) -> None:
-    """Persist soft-max keys for Zendure (read-only chargeMaxLimit + software ceiling)."""
-    if brand != "zendure":
-        return
-    merged["user_max_charge_power"] = int(merged["max_charge_power"])
 
 _LOGGER = logging.getLogger(__name__)
-
-# The integration that provides the Huawei control services, and the domain it
-# identifies its devices under.
-HUAWEI_SOLAR_DOMAIN = "huawei_solar"
-
-# A Huawei inverter accepts one Modbus connection, so a second client needs a
-# proxy in front. Supplied as a placeholder rather than written into the strings:
-# hassfest rejects a literal URL in a translation.
-_MODBUS_PROXY_URL = "https://github.com/Akulatraxas/ha-modbusproxy"
 
 _ALL_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 # How many predictive-charging windows the user may configure.
 MAX_CHARGING_WINDOWS = 3
+
+
+def _setup_brand(brand: str | None) -> str:
+    """The brand whose ``SETUP`` serves ``brand``: itself, or ``DEFAULT_BRAND`` if unregistered."""
+    return brand if registry.is_registered(brand) else DEFAULT_BRAND
+
+
+def _limits_setup(brand: str):
+    """What the limits step and the slot forms ask: the ``SETUP`` of the brand's driver."""
+    return registry.setup_for(_setup_brand(brand))
 
 
 def _normalize_charging_windows(raw) -> list[dict]:
@@ -1056,9 +744,9 @@ def _battery_hardware_max(bcfg: dict, power_key: str | None = None) -> int:
     charge and discharge ceilings instead, so falling back to the Marstek v2
     value would incorrectly cap their time-slot overrides at 2500 W.
     """
-    version = bcfg.get(CONF_BATTERY_VERSION)
-    if version in MAX_POWER_BY_VERSION:
-        return max_power_for_battery_version(version, bcfg.get("ems_version"))
+    ceiling = registry.driver_class(bcfg.get("brand", DEFAULT_BRAND)).slot_power_ceiling(bcfg)
+    if ceiling is not None:
+        return ceiling
 
     configured_limits: list[int] = []
     keys = (power_key,) if power_key else ("max_charge_power", "max_discharge_power")
@@ -1073,13 +761,6 @@ def _battery_hardware_max(bcfg: dict, power_key: str | None = None) -> int:
         return max(configured_limits)
 
     return int(MAX_POWER_BY_VERSION.get(DEFAULT_VERSION, 2500))
-
-
-def _max_system_hardware_power(battery_configs: list[dict]) -> int:
-    """Highest hardware power cap across configured batteries (W)."""
-    if not battery_configs:
-        return 2500
-    return max(_battery_hardware_max(b) for b in battery_configs)
 
 
 def _scoped_battery_index(scope: str) -> int | None:
@@ -1434,55 +1115,345 @@ def _restore_submitted_values(data_schema: vol.Schema, user_input: dict[str, Any
     return vol.Schema(schema, required=data_schema.required, extra=data_schema.extra)
 
 
+def _wrap_preserving_values(name, method):
+    """The step ``method`` wrapped to restore submitted values in error forms.
+
+    Returns ``None`` when ``method`` is not a step with a ``user_input`` argument
+    or is already wrapped.
+    """
+    # Read parameter names from the code object, not inspect.signature():
+    # on Python 3.14 that evaluates annotations, and inherited HA steps
+    # annotate with TYPE_CHECKING-only names (BluetoothServiceInfoBleak).
+    code = method.__code__
+    params = code.co_varnames[: code.co_argcount]
+    if (
+        not name.startswith("async_step_")
+        or "user_input" not in params
+        or getattr(method, "_preserves_submitted_values", False)
+    ):
+        return None
+
+    # Position of user_input among the args passed after self.
+    position = params.index("user_input") - 1
+
+    @functools.wraps(method)
+    async def wrapped(self, *args, __method=method, __position=position, **kwargs):
+        submitted = kwargs.get(
+            "user_input", args[__position] if len(args) > __position else None
+        )
+        result = await __method(self, *args, **kwargs)
+        if (
+            not isinstance(submitted, dict)
+            or not isinstance(result, dict)
+            or result.get("type") != "form"
+            or not result.get("errors")
+        ):
+            return result
+
+        data_schema = result.get("data_schema")
+        if not isinstance(data_schema, vol.Schema):
+            return result
+        updated = dict(result)
+        updated["data_schema"] = _restore_submitted_values(data_schema, submitted)
+        return updated
+
+    wrapped._preserves_submitted_values = True
+    return wrapped
+
+
 def _preserve_values_in_error_forms(flow_class):
     """Wrap flow steps so validation errors do not discard their submitted values."""
     for name, method in inspect.getmembers(flow_class, inspect.iscoroutinefunction):
-        # Read parameter names from the code object, not inspect.signature():
-        # on Python 3.14 that evaluates annotations, and inherited HA steps
-        # annotate with TYPE_CHECKING-only names (BluetoothServiceInfoBleak).
-        code = method.__code__
-        params = code.co_varnames[: code.co_argcount]
-        if (
-            not name.startswith("async_step_")
-            or "user_input" not in params
-            or getattr(method, "_preserves_submitted_values", False)
-        ):
-            continue
-
-        # Position of user_input among the args passed after self.
-        position = params.index("user_input") - 1
-
-        @functools.wraps(method)
-        async def wrapped(self, *args, __method=method, __position=position, **kwargs):
-            submitted = kwargs.get(
-                "user_input", args[__position] if len(args) > __position else None
-            )
-            result = await __method(self, *args, **kwargs)
-            if (
-                not isinstance(submitted, dict)
-                or not isinstance(result, dict)
-                or result.get("type") != "form"
-                or not result.get("errors")
-            ):
-                return result
-
-            data_schema = result.get("data_schema")
-            if not isinstance(data_schema, vol.Schema):
-                return result
-            updated = dict(result)
-            updated["data_schema"] = _restore_submitted_values(data_schema, submitted)
-            return updated
-
-        wrapped._preserves_submitted_values = True
-        setattr(flow_class, name, wrapped)
+        wrapped = _wrap_preserving_values(name, method)
+        if wrapped is not None:
+            setattr(flow_class, name, wrapped)
     return flow_class
 
 
+def _flow_kind(flow) -> FlowKind:
+    if isinstance(flow, OptionsFlowHandler):
+        return FlowKind.OPTIONS
+    if getattr(flow, "source", None) == SOURCE_RECONFIGURE:
+        return FlowKind.RECONFIGURE
+    return FlowKind.CONFIG
+
+
+def _stored_battery(flow, entry) -> dict | None:
+    if entry is None:
+        return None
+    batteries = entry.data.get("batteries", [])
+    return batteries[flow.battery_index] if flow.battery_index < len(batteries) else None
+
+
+def _live_limits(ctx: SetupContext, brand: str) -> dict:
+    """The limits the loaded battery works with now; empty when it is not loaded.
+
+    The entities change them after setup, and some are only known to the device.
+    """
+    coordinator = ctx.coordinator
+    if coordinator is None or not isinstance(coordinator.driver, registry.driver_class(brand)):
+        return {}
+    live = {
+        "max_charge_power": coordinator.configured_max_charge_power,
+        "max_discharge_power": coordinator.configured_max_discharge_power,
+    }
+    # Elsewhere the SOC limit may be raised for a while (weekly full charge) and
+    # the stored one is the user's; here the device keeps it.
+    if coordinator.traits.device_owns_initial_config:
+        live["max_soc"] = int(coordinator.max_soc)
+        live["min_soc"] = int(coordinator.min_soc)
+    return live
+
+
+def _configured_power(battery: dict, live: dict, key: str, fallback: int) -> int:
+    """The user's power limit: the loaded one, the slider's stored one, the form's."""
+    return int(live.get(key, battery.get(f"user_{key}", battery.get(key, fallback))))
+
+
+def _setup_context(flow, brand: str) -> SetupContext:
+    """The context a brand's step handler receives (built per call; ``work`` persists)."""
+    kind = _flow_kind(flow)
+    if kind is FlowKind.OPTIONS:
+        entry = flow.config_entry
+    elif kind is FlowKind.RECONFIGURE:
+        entry = flow._get_reconfigure_entry()
+    else:
+        entry = None
+    return SetupContext(
+        kind=kind,
+        battery=_stored_battery(flow, entry),
+        entry=entry,
+        coordinator=live_coordinator(flow, entry, flow.battery_index),
+        work=work_dict(flow, brand),
+    )
+
+
+async def _run_driver_step(flow, brand: str, handler, user_input):
+    """Run a generated step: a FlowResult goes back as is, battery data is merged."""
+    ctx = _setup_context(flow, brand)
+    result = await handler(flow, user_input, ctx)
+    if is_flow_result(result):
+        return result
+    if ctx.kind is not FlowKind.RECONFIGURE:
+        flow._current_battery_data.update(result)
+        return await flow.async_step_battery_limits()
+    # Reconfigure: lay the data over the stored battery, then next battery or save.
+    entry = ctx.entry
+    if isinstance(result, ReplacesBattery):
+        updated = dict(result)
+    else:
+        updated = dict(ctx.battery or {})
+        updated.update(result)
+    flow._reconfigure_batteries.append(updated)
+    flow.battery_index += 1
+    if flow.battery_index >= len(entry.data.get("batteries", [])):
+        return flow.async_update_reload_and_abort(
+            entry, data_updates={"batteries": flow._reconfigure_batteries}
+        )
+    return await flow.async_step_reconfigure_battery()
+
+
+# Step id of the shared reconfigure dispatcher (``async_step_reconfigure_battery``).
+# A brand may use it as its own step id; no method is generated over the dispatcher,
+# which runs that handler itself.
+_DISPATCHER_STEP = "reconfigure_battery"
+
+
+def _install_driver_steps(flow_class, setup, brand: str, setter=setattr) -> list[str]:
+    """Generate ``flow_class.async_step_<id>`` for every step of ``setup``.
+
+    Each method is a real coroutine function with a real ``user_input`` parameter
+    (no ``__getattr__``: a missing attribute must keep raising ``AttributeError``).
+    Order: the flow classes are decorated with ``_preserve_values_in_error_forms``
+    when the module is imported, before any brand's steps are installed (see
+    ``_install_registered_driver_steps`` at the end of the module), so the
+    decorator never sees these methods. This function therefore applies the same
+    wrapper itself; were it run before the decorator, the decorator would skip the
+    already-wrapped method. ``setter(cls, name, method)`` lets a test undo the
+    install; the names installed are returned.
+    """
+    installed = []
+    for step_id, handler in setup.steps.items():
+        if step_id == _DISPATCHER_STEP:
+            continue  # the shared dispatcher is a real method; see async_step_reconfigure_battery
+        name = f"async_step_{step_id}"
+
+        async def step(self, user_input=None, __handler=handler, __brand=brand):
+            return await _run_driver_step(self, __brand, __handler, user_input)
+
+        step.__name__ = name
+        step.__qualname__ = f"{flow_class.__name__}.{name}"
+        step.__doc__ = handler.__doc__
+        method = _wrap_preserving_values(name, step) or step
+        setter(flow_class, name, method)
+        installed.append(name)
+    return installed
+
+
+def _brand_selector_options() -> list[dict[str, str]]:
+    """Brand selector options: alphabetical by ``LABEL``, the generic entity driver last."""
+    return [
+        {"value": brand, "label": cls.LABEL}
+        for brand, cls in sorted(
+            registry.DRIVERS.items(),
+            key=lambda item: (item[0] == "generic_ha", item[1].LABEL.casefold()),
+        )
+    ]
+
+
+async def _dispatch_brand_entry(flow, brand: str):
+    """Go to the ``SETUP.entry_step`` of the brand's driver (``DEFAULT_BRAND`` if unregistered)."""
+    brand = _setup_brand(brand)
+    setup = registry.setup_for(brand)
+    work_dict(flow, brand, reset=True)
+    return await getattr(flow, f"async_step_{setup.entry_step}")()
+
+
+class _DynamicPricingSteps:
+    """Dynamic-pricing steps shared by the setup and options flows.
+
+    The first screen picks the import and export providers; the next one asks
+    only what those providers need. Each flow supplies ``_pricing_existing``
+    (the stored values to pre-fill) and ``_pricing_finish``. Only the price
+    sources live here: thresholds and limits are dashboard entities.
+    """
+
+    async def async_step_dynamic_pricing_config(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Pick the import price provider and, optionally, an export one."""
+        errors: dict[str, str] = {}
+        existing = self._pricing_existing()
+
+        if user_input is not None:
+            integration_type = user_input[CONF_PRICE_INTEGRATION_TYPE]
+            # Cleared select fields arrive absent, which is what clears the export curve.
+            export_type = user_input.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+            if integration_type == PRICE_INTEGRATION_TIBBER and not self.hass.services.has_service(
+                "tibber", "get_prices"
+            ):
+                errors[CONF_PRICE_INTEGRATION_TYPE] = "tibber_unavailable"
+            forecast_sensor = _resolve_forecast_sensor(self.hass, existing, user_input, errors)
+            if not errors:
+                self.config_data.update({
+                    "enable_predictive_charging": True,
+                    CONF_PREDICTIVE_CHARGING_MODE: PREDICTIVE_MODE_DYNAMIC_PRICING,
+                    CONF_PRICE_INTEGRATION_TYPE: integration_type,
+                    CONF_EXPORT_PRICE_INTEGRATION_TYPE: export_type,
+                    CONF_SOLAR_FORECAST_SENSOR: forecast_sensor,
+                    "charging_time_slot": None,
+                })
+                if integration_type == PRICE_INTEGRATION_TD20:
+                    return await self.async_step_td20_config()
+                if integration_type == PRICE_INTEGRATION_TIBBER and not export_type:
+                    # Service-based and no export curve: nothing left to ask.
+                    self.config_data[CONF_PRICE_SENSOR] = None
+                    self.config_data[CONF_EXPORT_PRICE_SENSOR] = None
+                    return await self._pricing_finish()
+                return await self.async_step_dynamic_pricing_provider()
+
+        # Only an entry with an export sensor has an export curve. One saved
+        # before the export provider was mandatory reused the import layout for
+        # that sensor, so show that layout explicitly.
+        default_export_type = (
+            existing.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+            or existing.get(CONF_PRICE_INTEGRATION_TYPE)
+            if existing.get(CONF_EXPORT_PRICE_SENSOR)
+            else None
+        )
+        schema: dict = {
+            vol.Required(
+                CONF_PRICE_INTEGRATION_TYPE,
+                default=existing.get(CONF_PRICE_INTEGRATION_TYPE, PRICE_INTEGRATION_NORDPOOL),
+            ): _price_integration_type_selector(),
+            vol.Optional(
+                CONF_EXPORT_PRICE_INTEGRATION_TYPE,
+                description=_suggested(
+                    {CONF_EXPORT_PRICE_INTEGRATION_TYPE: default_export_type},
+                    CONF_EXPORT_PRICE_INTEGRATION_TYPE,
+                ),
+            ): _price_integration_type_selector(_price_integration_export_options()),
+        }
+        if not _has_global_forecast_sensor(existing):
+            schema[vol.Optional(
+                "solar_forecast_sensor",
+                description=_suggested(existing, "solar_forecast_sensor"),
+            )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
+        return self.async_show_form(
+            step_id="dynamic_pricing_config",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+        )
+
+    async def async_step_dynamic_pricing_provider(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Ask the sensors of the providers picked on the previous screen."""
+        integration_type = self.config_data[CONF_PRICE_INTEGRATION_TYPE]
+        export_type = self.config_data.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            if integration_type != PRICE_INTEGRATION_TIBBER:
+                error = _validate_price_sensor(
+                    self.hass, user_input[CONF_PRICE_SENSOR], integration_type
+                )
+                if error:
+                    errors[CONF_PRICE_SENSOR] = error
+            errors.update(_export_sensor_errors(self.hass, user_input, export_type))
+            if not errors:
+                self.config_data[CONF_PRICE_SENSOR] = user_input.get(CONF_PRICE_SENSOR)
+                self._store_export_sensor(user_input)
+                return await self._pricing_finish()
+
+        existing = self._pricing_existing()
+        schema: dict = {}
+        if integration_type != PRICE_INTEGRATION_TIBBER:
+            schema[vol.Required(
+                CONF_PRICE_SENSOR, description=_suggested(existing, CONF_PRICE_SENSOR)
+            )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
+        schema.update(_export_sensor_fields(existing, export_type))
+        return self.async_show_form(
+            step_id="dynamic_pricing_provider",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+        )
+
+    async def async_step_td20_config(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Spanish 2.0TD tariff: period prices, surplus price and Workday entity."""
+        export_type = self.config_data.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _export_sensor_errors(self.hass, user_input, export_type)
+            if not errors:
+                self.config_data.update(_td20_config_from_input(user_input))
+                self.config_data[CONF_PRICE_SENSOR] = None
+                self._store_export_sensor(user_input)
+                return await self._pricing_finish()
+        return self.async_show_form(
+            step_id="td20_config",
+            data_schema=_td20_schema(self._pricing_existing(), export_type),
+            errors=errors,
+        )
+
+    def _store_export_sensor(self, user_input: dict[str, Any]) -> None:
+        """Store the export sensor; absent means no export curve, so it is cleared."""
+        self.config_data[CONF_EXPORT_PRICE_SENSOR] = user_input.get(CONF_EXPORT_PRICE_SENSOR)
+        if CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED in user_input:
+            self.config_data[CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED] = user_input[
+                CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED
+            ]
+
+
 @_preserve_values_in_error_forms
-class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMAIN):
+class MarstekVenusConfigFlow(
+    _DynamicPricingSteps, LegacyDomainMigrationMixin, ConfigFlow, domain=DOMAIN
+):
     """Handle a config flow for Omnibattery."""
 
-    VERSION = 16
+    VERSION = 22
 
     def __init__(self):
         """Initialize the config flow."""
@@ -1494,63 +1465,6 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         self._current_battery_data = {}  # Stores connection data between battery steps
         self._pending_slot_step_a: dict | None = None  # Buffer between slot step A and step B
         self._restore_declined = False  # Set when user skips the config-backup restore
-
-    async def _test_connection(
-        self,
-        host: str,
-        port: int,
-        version: str = "v2",
-        slave_id: int = DEFAULT_SLAVE_ID,
-        brand: str = "marstek",
-        serial_port: str | None = None,
-        username: str = "",
-        password: str = "",
-    ) -> bool:
-        """Test connection to a battery.
-
-        ``username`` and ``password`` are only read for Sessy, whose local API
-        can require authentication: probing it with empty credentials returns a
-        refusal that is indistinguishable from an absent device (#289).
-        """
-        self._last_marstek_ems_version = None
-        if brand == "zendure":
-            _LOGGER.info("Probing Zendure device at %s:%s", host, port)
-            result, _ = await ZendureLocalDriver.probe(host, port)
-        elif brand == "sessy":
-            _LOGGER.info("Probing Sessy device at %s:%s", host, port)
-            result = await SessyLocalDriver.probe(host, port, username, password)
-        elif brand == "anker":
-            _LOGGER.info("Probing Anker Solarbank at %s:%s slave %s", host, port, slave_id)
-            result, _ = await AnkerModbusDriver.probe(host, port, slave_id)
-        elif brand == "indevolt":
-            _LOGGER.info("Probing Indevolt device at %s:%s", host, port)
-            try:
-                result = await IndevoltDriver.probe(host, port) is not None
-            except (IndevoltAuthenticationError, ValueError):
-                # A local API set to HTTP Digest, or a reply that is not an
-                # Indevolt's, does not count as this battery answering.
-                result = False
-        elif serial_port:
-            _LOGGER.info("Probing Marstek %s over serial %s slave %s", version, serial_port, slave_id)
-            if version == "vD":
-                result, self._last_marstek_ems_version = await MarstekModbusDriver.probe_details(
-                    host, port, version, slave_id, serial_port=serial_port
-                )
-            else:
-                result = await MarstekModbusDriver.probe(
-                    host, port, version, slave_id, serial_port=serial_port
-                )
-        else:
-            _LOGGER.info("Probing Marstek %s at %s:%s slave %s", version, host, port, slave_id)
-            if version == "vD":
-                result, self._last_marstek_ems_version = await MarstekModbusDriver.probe_details(
-                    host, port, version, slave_id
-                )
-            else:
-                result = await MarstekModbusDriver.probe(host, port, version, slave_id)
-        if not result:
-            _LOGGER.error("Failed to connect to %s:%s (brand=%s)", host, port, brand)
-        return result
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -1636,7 +1550,7 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                     vol.Required("max_contracted_power", default=7000):
                         NumberSelector(
                             NumberSelectorConfig(
-                                min=1000, max=20000, step=100, mode=NumberSelectorMode.BOX
+                                min=500, max=20000, step=100, mode=NumberSelectorMode.BOX
                             )
                         ),
                     vol.Optional(CONF_SOLAR_FORECAST_SENSOR):
@@ -1742,574 +1656,19 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         if user_input is not None:
             brand = user_input["brand"]
             self._current_battery_data = {"brand": brand}
-            if brand == "zendure":
-                return await self.async_step_battery_connection_zendure()
-            if brand == "esphome":
-                return await self.async_step_battery_connection_esphome()
-            if brand == "anker":
-                return await self.async_step_battery_connection_anker()
-            if brand == "hoymiles":
-                return await self.async_step_battery_connection_hoymiles()
-            if brand == "sessy":
-                return await self.async_step_battery_connection_sessy()
-            if brand == "indevolt":
-                return await self.async_step_battery_connection_indevolt()
-            if brand == "huawei":
-                return await self.async_step_battery_connection_huawei()
-            return await self.async_step_battery_connection()
+            return await _dispatch_brand_entry(self, brand)
 
         return self.async_show_form(
             step_id="battery_brand",
             data_schema=vol.Schema(
                 {
-                    vol.Required("brand", default="marstek"):
+                    vol.Required("brand", default=DEFAULT_BRAND):
                         SelectSelector(SelectSelectorConfig(
-                            options=[
-                                {"value": "marstek", "label": "Marstek Venus"},
-                                {"value": "zendure", "label": "Zendure SolarFlow"},
-                                {"value": "esphome", "label": "Marstek via LilyGo RS485 (ESPHome)"},
-                                {"value": "anker", "label": "Anker SOLIX Solarbank Max AC / 4 E5000 Pro"},
-                                {"value": "sessy", "label": "Sessy"},
-                                {"value": "indevolt", "label": "Indevolt SolidFlex / PowerFlex"},
-                                {"value": "hoymiles", "label": "Hoymiles MQTT"},
-                                {"value": "huawei", "label": "Huawei SUN2000 + LUNA2000"},
-                            ],
+                            options=_brand_selector_options(),
                             mode=SelectSelectorMode.DROPDOWN,
                         )),
                 }
             ),
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Step 3b (Marstek): Connection details and battery model."""
-        errors = {}
-        battery_num = self.battery_index + 1
-
-        if user_input is not None:
-            battery_version = user_input.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
-            slave_id = user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
-            serial_port = (user_input.get(CONF_SERIAL_PORT) or "").strip()
-            rs485_gateway = bool(user_input.get(CONF_RS485_GATEWAY, False))
-            host = (user_input.get(CONF_HOST) or "").strip()
-            is_serial = bool(serial_port)
-
-            if not is_serial and not host:
-                # No IP and no serial port: nothing to connect to.
-                errors["base"] = "host_or_serial_required"
-            else:
-                if is_serial:
-                    # Serial has no IP:port; the path doubles as the battery's
-                    # identity (device_key, naming). port stays a placeholder.
-                    host = serial_port
-                    port = user_input.get(CONF_PORT, 502)
-                else:
-                    port = user_input[CONF_PORT]
-
-                connection_result = await self._test_connection(
-                    host,
-                    port,
-                    battery_version,
-                    slave_id,
-                    brand="marstek",
-                    serial_port=serial_port or None,
-                )
-                if not connection_result:
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._current_battery_data.update({
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        CONF_SERIAL_PORT: serial_port,
-                        CONF_RS485_GATEWAY: rs485_gateway,
-                        CONF_SLAVE_ID: slave_id,
-                        CONF_BATTERY_VERSION: battery_version,
-                        "brand": "marstek",
-                        "ems_version": getattr(self, "_last_marstek_ems_version", None),
-                    })
-                    return await self.async_step_battery_limits()
-
-        return self.async_show_form(
-            step_id="battery_connection",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=f"Marstek Venus {battery_num}"): str,
-                    vol.Optional(CONF_HOST): str,
-                    vol.Optional(CONF_PORT, default=502): int,
-                    vol.Optional(CONF_SERIAL_PORT): str,
-                    vol.Optional(CONF_RS485_GATEWAY, default=False): bool,
-                    vol.Required(CONF_SLAVE_ID, default=DEFAULT_SLAVE_ID):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                    vol.Required(CONF_BATTERY_VERSION, default=DEFAULT_VERSION):
-                        SelectSelector(SelectSelectorConfig(
-                            options=[
-                                {"value": "v2", "label": "Ev2"},
-                                {"value": "v3", "label": "Ev3"},
-                                {"value": "vA", "label": "A"},
-                                {"value": "vD", "label": "D"},
-                            ],
-                            mode=SelectSelectorMode.DROPDOWN,
-                        )),
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection_zendure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Step 3b (Zendure): Connection details for a Zendure SolarFlow device."""
-        errors = {}
-        battery_num = self.battery_index + 1
-
-        if user_input is not None:
-            host = user_input[CONF_HOST]
-            port = int(user_input.get(CONF_PORT, 80))
-            ok, product = await ZendureLocalDriver.probe(host, port)
-            if not ok:
-                errors["base"] = "cannot_connect"
-            else:
-                self._current_battery_data.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    CONF_HOST: host,
-                    CONF_PORT: port,
-                    "brand": "zendure",
-                    "zendure_model": _detect_zendure_model(product),
-                })
-                return await self.async_step_battery_limits()
-
-        return self.async_show_form(
-            step_id="battery_connection_zendure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=f"Zendure SolarFlow {battery_num}"): str,
-                    vol.Required(CONF_HOST): str,
-                    vol.Optional(CONF_PORT, default=80): int,
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection_esphome(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Step 3b (ESPHome): pick the LilyGo/ESPHome device bridging the battery."""
-        errors = {}
-        placeholders: dict[str, str] = {"battery_num": str(self.battery_index + 1)}
-
-        if user_input is not None:
-            device_id = user_input["esphome_device"]
-            _, missing = EsphomeEntityDriver.resolve(self.hass, device_id)
-            if missing:
-                errors["base"] = "esphome_entities_missing"
-                placeholders["missing"] = ", ".join(missing)
-            else:
-                self._current_battery_data.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    # The registry device id doubles as the battery identity
-                    # (device_key, persistence matching); there is no IP:port.
-                    CONF_HOST: device_id,
-                    CONF_PORT: 0,
-                    "brand": "esphome",
-                    "esphome_device_id": device_id,
-                })
-                return await self.async_step_battery_limits()
-
-        return self.async_show_form(
-            step_id="battery_connection_esphome",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=f"Marstek Venus {self.battery_index + 1}"): str,
-                    vol.Required("esphome_device"):
-                        DeviceSelector(DeviceSelectorConfig(integration="esphome")),
-                }
-            ),
-            errors=errors,
-            description_placeholders=placeholders,
-        )
-
-    async def async_step_battery_connection_sessy(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Sessy through its local dongle HTTP API."""
-        errors = {}
-        if user_input is not None:
-            host, port = user_input[CONF_HOST], int(user_input.get(CONF_PORT, 80))
-            username = user_input[CONF_USERNAME]
-            password = user_input[CONF_PASSWORD]
-            _LOGGER.info("Probing Sessy device at %s:%s", host, port)
-            if await SessyLocalDriver.probe(host, port, username, password):
-                self._current_battery_data.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    CONF_HOST: host,
-                    CONF_PORT: port,
-                    CONF_USERNAME: username,
-                    CONF_PASSWORD: password,
-                    "brand": "sessy",
-                })
-                return await self.async_step_battery_limits()
-            errors["base"] = "cannot_connect"
-        return self.async_show_form(step_id="battery_connection_sessy", data_schema=vol.Schema({
-            vol.Required(CONF_NAME, default=f"Sessy {self.battery_index + 1}"): str,
-            vol.Required(CONF_HOST): str,
-            vol.Optional(CONF_PORT, default=80): int,
-            vol.Required(CONF_USERNAME): str,
-            vol.Required(CONF_PASSWORD): TextSelector(
-                TextSelectorConfig(type=TextSelectorType.PASSWORD)
-            ),
-        }), errors=errors, description_placeholders={"battery_num": str(self.battery_index + 1)})
-
-    async def async_step_battery_connection_indevolt(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure an Indevolt battery through its local HTTP API (read-only probe)."""
-        errors = {}
-        battery_num = self.battery_index + 1
-        if user_input is not None:
-            probed = await _indevolt_probe(user_input)
-            if isinstance(probed, str):
-                errors["base"] = probed
-            else:
-                data, info = probed
-                self._current_battery_data.update(data)
-                _indevolt_prefill(self._current_battery_data, info)
-                if not info["realtime_mode"]:
-                    return await self.async_step_indevolt_mode_notice()
-                return await self.async_step_indevolt_request_speed()
-        return self.async_show_form(
-            step_id="battery_connection_indevolt",
-            data_schema=_indevolt_connection_schema(user_input or {}, battery_num),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_indevolt_mode_notice(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Realtime mode is required; setup continues and control starts once it is set."""
-        if user_input is not None:
-            return await self.async_step_indevolt_request_speed()
-        return self.async_show_form(
-            step_id="indevolt_mode_notice",
-            data_schema=vol.Schema({}),
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
-        )
-
-    async def async_step_indevolt_request_speed(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Choose how fast Omnibattery may send requests to the Indevolt battery."""
-        if user_input is not None:
-            self._current_battery_data[CONF_INDEVOLT_REQUEST_SPEED] = _indevolt_request_speed(user_input)
-            return await self.async_step_battery_limits()
-        return self.async_show_form(
-            step_id="indevolt_request_speed",
-            data_schema=_indevolt_request_speed_schema(self._current_battery_data),
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
-        )
-
-    async def async_step_battery_connection_huawei(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Huawei SUN2000 + LUNA2000.
-
-        Control takes one of two paths. By default set-points go through the
-        Huawei Solar integration's services, which address the battery by
-        device. With direct Modbus writes the driver addresses the inverter
-        itself and needs nothing from that integration — which is why the device
-        field is optional and only checked when it is actually used.
-        """
-        errors = {}
-        battery_num = self.battery_index + 1
-        entry = getattr(self, "config_entry", None)
-        current_batteries = entry.data.get("batteries", []) if entry else []
-        current_battery = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-
-        if user_input is not None:
-            host = (user_input[CONF_HOST] or "").strip()
-            port = int(user_input.get(CONF_PORT, 502))
-            raw_slave = user_input.get(CONF_SLAVE_ID)
-            slave_id = None if raw_slave in (None, "") else int(raw_slave)
-            device_id = user_input.get("huawei_battery_device") or ""
-            direct_write = bool(user_input.get("huawei_direct_write", False))
-            self._huawei_pending = {
-                CONF_NAME: user_input[CONF_NAME],
-                CONF_HOST: host,
-                CONF_PORT: port,
-                "huawei_battery_device_id": device_id,
-                "huawei_direct_write": direct_write,
-            }
-            if not direct_write and not device_id:
-                # Without direct writes every set-point is a service call, and
-                # those address the battery by device. A missing integration is
-                # a different problem than an unanswered question, so say which.
-                errors["huawei_battery_device"] = (
-                    "huawei_device_required"
-                    if self.hass.config_entries.async_entries(HUAWEI_SOLAR_DOMAIN)
-                    else "huawei_solar_missing"
-                )
-            elif slave_id is not None:
-                _LOGGER.info(
-                    "Probing Huawei inverter at %s:%s (slave %s)", host, port, slave_id
-                )
-                ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                    self.hass, host, port, slave_id
-                )
-                if ok:
-                    result = await self._huawei_store(
-                        slave_id, model, max_charge, max_discharge, serial,
-                        inverter_max, errors,
-                    )
-                    if result is not None:
-                        return result
-                else:
-                    # An id that does not answer is a guess worth replacing, not
-                    # a reason to send the user away.
-                    result = await self._huawei_search(host, port, errors)
-                    if result is not None:
-                        return result
-            else:
-                result = await self._huawei_search(host, port, errors)
-                if result is not None:
-                    return result
-
-        return self.async_show_form(
-            step_id="battery_connection_huawei",
-            data_schema=self._huawei_schema(current_battery, battery_num),
-            errors=errors,
-            description_placeholders={
-                "battery_num": str(battery_num),
-                "proxy_url": _MODBUS_PROXY_URL,
-            },
-        )
-
-    async def _huawei_search(self, host: str, port: int, errors: dict) -> FlowResult | None:
-        """Look for inverters on the bus; returns None when nothing usable was found.
-
-        One match is taken straight away. Several mean a cascade, which only the
-        user can resolve — a battery belongs to one of them.
-        """
-        _LOGGER.info("Scanning %s:%s for Huawei inverters", host, port)
-        found = await HuaweiSolarDriver.scan_slave_ids(self.hass, host, port)
-        with_battery = [candidate for candidate in found if candidate[2]]
-        if len(with_battery) == 1:
-            sid = with_battery[0][0]
-            ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                self.hass, host, port, sid
-            )
-            if ok:
-                _LOGGER.info("Found a Huawei battery on slave %s", sid)
-                # A mismatch leaves its own error behind and must not be
-                # papered over by the scan verdict below.
-                return await self._huawei_store(
-                    sid, model, max_charge, max_discharge, serial, inverter_max, errors
-                )
-        if len(with_battery) > 1:
-            self._huawei_candidates = with_battery
-            return await self.async_step_battery_connection_huawei_slave()
-        # A reachable inverter with no SOC means no battery is attached, which is
-        # a different mistake than an unreachable address.
-        errors["base"] = "no_battery" if found else "cannot_connect"
-        return None
-
-    async def async_step_battery_connection_huawei_slave(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Pick which inverter on the bus this battery belongs to."""
-        candidates = getattr(self, "_huawei_candidates", [])
-        if user_input is not None:
-            slave_id = int(user_input[CONF_SLAVE_ID])
-            pending = self._huawei_pending
-            ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                self.hass, pending[CONF_HOST], pending[CONF_PORT], slave_id
-            )
-            errors: dict[str, str] = {}
-            if ok:
-                result = await self._huawei_store(
-                    slave_id, model, max_charge, max_discharge, serial, inverter_max,
-                    errors, "base",
-                )
-                if result is not None:
-                    return result
-            return self.async_show_form(
-                step_id="battery_connection_huawei_slave",
-                data_schema=self._huawei_slave_schema(candidates),
-                errors=errors or {"base": "cannot_connect"},
-                description_placeholders={"count": str(len(candidates))},
-            )
-
-        return self.async_show_form(
-            step_id="battery_connection_huawei_slave",
-            data_schema=self._huawei_slave_schema(candidates),
-            description_placeholders={"count": str(len(candidates))},
-        )
-
-    async def _huawei_store(
-        self, slave_id, model, max_charge, max_discharge, serial, inverter_max,
-        errors, error_key: str = "huawei_battery_device",
-    ) -> FlowResult | None:
-        """Commit a validated Huawei battery, or refuse a mismatched pairing.
-
-        On the service path the battery is named twice over: once as a Modbus
-        address and once as a device in the registry. Nothing forces those to be
-        the same inverter, and on a cascade they easily are not — telemetry would
-        then come from one unit while the commands went to another. The inverter
-        serial shows up on both sides, so the pairing can be checked. Returns
-        None with ``errors`` filled when it does not hold.
-        """
-        device_id = self._huawei_pending.get("huawei_battery_device_id")
-        if not _huawei_device_matches_inverter(
-            self.hass, device_id, serial, slave_id
-        ):
-            errors[error_key] = "huawei_device_mismatch"
-            return None
-        self._current_battery_data.update({
-            **self._huawei_pending,
-            CONF_SLAVE_ID: slave_id,
-            "brand": "huawei",
-            "huawei_model": model,
-        })
-        if max_charge:
-            self._current_battery_data["device_max_charge_power"] = int(max_charge)
-        if max_discharge:
-            self._current_battery_data["device_max_discharge_power"] = int(max_discharge)
-        if inverter_max:
-            self._current_battery_data["device_inverter_max_power"] = int(inverter_max)
-        # An EMMA on the same bus carries the installation's grid meter. Finding
-        # it here means a user with one gets a grid reading fast enough to
-        # control against without configuring anything.
-        emma = await HuaweiSolarDriver.find_emma_slave_id(
-            self.hass, self._huawei_pending[CONF_HOST], self._huawei_pending[CONF_PORT]
-        )
-        if emma is not None:
-            self._current_battery_data["huawei_emma_slave_id"] = emma
-        # What the battery reports today is the sensible starting value; the
-        # form's ceiling is wider, because adding a pack raises it.
-        for key, probed in (
-            ("max_charge_power", max_charge),
-            ("max_discharge_power", max_discharge),
-        ):
-            if probed and not self._current_battery_data.get(key):
-                self._current_battery_data[key] = int(probed)
-        return await self.async_step_battery_limits()
-
-    @staticmethod
-    def _huawei_slave_schema(candidates: list) -> vol.Schema:
-        return vol.Schema({
-            vol.Required(CONF_SLAVE_ID, default=str(candidates[0][0]) if candidates else "1"):
-                SelectSelector(SelectSelectorConfig(
-                    options=[
-                        {"value": str(sid), "label": f"{model} — Slave {sid}"}
-                        for sid, model, _battery in candidates
-                    ],
-                    mode=SelectSelectorMode.LIST,
-                )),
-        })
-
-    @staticmethod
-    def _huawei_schema(current_battery: dict, battery_num: int) -> vol.Schema:
-        """Form for a Huawei battery.
-
-        The battery device is optional because it is only needed for the service
-        control path; with direct writes the driver addresses the inverter over
-        Modbus and needs nothing from huawei_solar. Requiring it there would make
-        the form impossible to submit on an installation that does not run that
-        integration at all. Which of the two is missing is checked on submit.
-        """
-        return vol.Schema({
-            vol.Required(
-                CONF_NAME,
-                default=current_battery.get(CONF_NAME, f"Huawei LUNA2000 {battery_num}"),
-            ): str,
-            vol.Required(CONF_HOST, default=current_battery.get(CONF_HOST, "")): str,
-            vol.Optional(CONF_PORT, default=current_battery.get(CONF_PORT, 502)): int,
-            # No default: an empty field means "go and find it". The id is not
-            # derivable, so prefilling a guess would only invite the user to
-            # accept a wrong one.
-            # A selector, not a bare vol.Any: the frontend is handed a
-            # serialised schema, and vol.Any has no serialised form — a form
-            # containing one cannot be drawn at all.
-            vol.Optional(
-                CONF_SLAVE_ID,
-                description={"suggested_value": current_battery.get(CONF_SLAVE_ID)},
-            ): NumberSelector(
-                NumberSelectorConfig(min=0, max=247, step=1, mode=NumberSelectorMode.BOX)
-            ),
-            vol.Optional(
-                "huawei_direct_write",
-                default=current_battery.get("huawei_direct_write", False),
-            ): bool,
-            vol.Optional(
-                "huawei_battery_device",
-                description={
-                    "suggested_value": current_battery.get("huawei_battery_device_id")
-                },
-            ): DeviceSelector(
-                DeviceSelectorConfig(integration=HUAWEI_SOLAR_DOMAIN, model="Batteries")
-            ),
-        })
-
-    async def async_step_battery_connection_hoymiles(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Hoymiles battery through Home Assistant's MQTT broker."""
-        errors = {}
-        if user_input is not None:
-            device_id = user_input["device_id"].strip()
-            ok, caps = await HoymilesMqttDriver.probe(
-                self.hass,
-                device_id,
-                model_hint=_hoymiles_model_hint(user_input),
-            )
-            if not ok:
-                errors["base"] = caps.get("error", "cannot_connect")
-            else:
-                self._current_battery_data.update({CONF_NAME: user_input[CONF_NAME], CONF_HOST: device_id,
-                    CONF_PORT: 0, "device_id": device_id, "brand": "hoymiles"})
-                _hoymiles_apply_probe_caps(self._current_battery_data, caps)
-                return await self.async_step_battery_limits()
-        model_field, model_selector = _hoymiles_model_selector()
-        return self.async_show_form(step_id="battery_connection_hoymiles", data_schema=vol.Schema({
-            vol.Required(CONF_NAME, default=f"Hoymiles {self.battery_index + 1}"): str,
-            vol.Required("device_id"): str,
-            model_field: model_selector,
-        }), errors=errors, description_placeholders={"battery_num": str(self.battery_index + 1)})
-
-
-    async def async_step_battery_connection_anker(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Step 3b (Anker): Connection details for Solarbank Max AC / 4 E5000 Pro."""
-        errors = {}
-        battery_num = self.battery_index + 1
-
-        if user_input is not None:
-            host = user_input[CONF_HOST]
-            port = int(user_input.get(CONF_PORT, 502))
-            slave_id = int(user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID))
-            ok, caps = await AnkerModbusDriver.probe(host, port, slave_id)
-            if not ok:
-                errors["base"] = "cannot_connect"
-            else:
-                self._current_battery_data.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    CONF_HOST: host,
-                    CONF_PORT: port,
-                    CONF_SLAVE_ID: slave_id,
-                    "brand": "anker",
-                })
-                _anker_apply_probe_caps(self._current_battery_data, caps)
-                return await self.async_step_battery_limits()
-
-        return self.async_show_form(
-            step_id="battery_connection_anker",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=f"Anker Solarbank {battery_num}"): str,
-                    vol.Required(CONF_HOST): str,
-                    vol.Optional(CONF_PORT, default=502): int,
-                    vol.Required(CONF_SLAVE_ID, default=DEFAULT_SLAVE_ID):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                }
-            ),
-            errors=errors,
             description_placeholders={"battery_num": str(battery_num)},
         )
 
@@ -2319,29 +1678,10 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         """Step 3c: Power and SOC limits for the current battery."""
         errors: dict[str, str] = {}
         battery_num = self.battery_index + 1
-        brand = self._current_battery_data.get("brand", "marstek")
-        if brand == "zendure":
-            max_charge_power, max_discharge_power = _zendure_power_limits(
-                self._current_battery_data.get("zendure_model", "2400ac_pro")
-            )
-        elif brand == "anker":
-            max_charge_power, max_discharge_power = _anker_power_ceilings(
-                self._current_battery_data
-            )
-        elif brand == "sessy":
-            max_charge_power = _SESSY_MAX_CHARGE_POWER_W
-            max_discharge_power = _SESSY_MAX_DISCHARGE_POWER_W
-        elif brand == "indevolt":
-            max_charge_power, max_discharge_power = _indevolt_power_ceilings(self._current_battery_data)
-        elif brand == "hoymiles":
-            max_charge_power, max_discharge_power = _hoymiles_power_ceilings(self._current_battery_data)
-        elif brand == "huawei":
-            max_charge_power, max_discharge_power = _huawei_power_ceilings(self._current_battery_data)
-        else:
-            battery_version = self._current_battery_data.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
-            max_charge_power = max_discharge_power = max_power_for_battery_version(
-                battery_version, self._current_battery_data.get("ems_version")
-            )
+        brand = self._current_battery_data.get("brand", DEFAULT_BRAND)
+        limits = _limits_setup(brand)
+        ctx = _setup_context(self, brand)
+        max_charge_power, max_discharge_power = limits.power_ceilings(self._current_battery_data)
         (
             soc_min_lo,
             soc_min_hi,
@@ -2361,39 +1701,22 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                 user_input = None
             else:
                 merged = dict(self._current_battery_data)
-                if brand == "anker":
-                    # Power caps are device sensors (10036/10038), not setup inputs.
-                    charge_w, discharge_w = _anker_power_ceilings(self._current_battery_data)
-                    merged["max_charge_power"] = charge_w
-                    merged["max_discharge_power"] = discharge_w
-                else:
-                    merged["max_charge_power"] = int(user_input["max_charge_power"])
-                    merged["max_discharge_power"] = int(user_input["max_discharge_power"])
-                merged["max_soc"] = int(user_input["max_soc"])
-                merged["min_soc"] = int(user_input["min_soc"])
+                # The form may not offer some of them (the brand's hook sets them).
+                for key in ("max_charge_power", "max_discharge_power", "max_soc", "min_soc"):
+                    if key in user_input:
+                        merged[key] = int(user_input[key])
                 if self.config_data.get(CONF_THREE_PHASE_ENABLED):
                     merged[CONF_BATTERY_PHASE] = normalize_battery_phase(phase)
-                _seed_software_power_limits(merged, brand)
+                limits.finalize_limits(merged, user_input, self._current_battery_data, ctx)
                 # Hysteresis is mandatory; floor the percent against SOC drift.
                 merged["enable_charge_hysteresis"] = True
                 merged["charge_hysteresis_percent"] = max(
                     MIN_CHARGE_HYSTERESIS_PERCENT,
-                    int(user_input.get("charge_hysteresis_percent", DEFAULT_CHARGE_HYSTERESIS_PERCENT)),
+                    int(user_input.get(
+                        "charge_hysteresis_percent",
+                        merged.get("charge_hysteresis_percent", DEFAULT_CHARGE_HYSTERESIS_PERCENT),
+                    )),
                 )
-                merged["backup_offgrid_threshold"] = int(user_input.get("backup_offgrid_threshold", 50))
-                merged[CONF_DC_PV_CONNECTED] = bool(
-                    user_input.get(CONF_DC_PV_CONNECTED, True)
-                ) if merged.get(CONF_BATTERY_VERSION) in ("vA", "vD") else False
-                merged[CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED] = (
-                    False if brand in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt")
-                    else user_input.get(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED)
-                )
-                if brand in ("zendure", "sessy", "hoymiles"):
-                    capacity_default = (
-                        _hoymiles_capacity_default(self._current_battery_data)
-                        if brand == "hoymiles" else 0.0
-                    )
-                    merged["battery_capacity_kwh"] = round(float(user_input.get("battery_capacity_kwh", capacity_default)), 2)
                 _apply_mac_tracking(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
@@ -2404,21 +1727,20 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
                 return await self.async_step_battery_brand()
 
         _schema: dict = {}
-        if brand != "anker":
-            default_charge = max(
-                100,
-                min(max_charge_power, int(self._current_battery_data.get("max_charge_power", max_charge_power))),
-            )
-            default_discharge = max(
-                100,
-                min(max_discharge_power, int(self._current_battery_data.get("max_discharge_power", max_discharge_power))),
-            )
-            _schema[vol.Required("max_charge_power", default=default_charge)] = NumberSelector(
-                NumberSelectorConfig(min=100, max=max_charge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
-            )
-            _schema[vol.Required("max_discharge_power", default=default_discharge)] = NumberSelector(
-                NumberSelectorConfig(min=100, max=max_discharge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
-            )
+        default_charge = max(
+            100,
+            min(max_charge_power, int(self._current_battery_data.get("max_charge_power", max_charge_power))),
+        )
+        default_discharge = max(
+            100,
+            min(max_discharge_power, int(self._current_battery_data.get("max_discharge_power", max_discharge_power))),
+        )
+        _schema[vol.Required("max_charge_power", default=default_charge)] = NumberSelector(
+            NumberSelectorConfig(min=100, max=max_charge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
+        )
+        _schema[vol.Required("max_discharge_power", default=default_discharge)] = NumberSelector(
+            NumberSelectorConfig(min=100, max=max_discharge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
+        )
         _schema.update({
             vol.Required("max_soc", default=soc_max_default):
                 NumberSelector(NumberSelectorConfig(min=soc_max_lo, max=soc_max_hi, step=1, mode=NumberSelectorMode.SLIDER)),
@@ -2428,31 +1750,8 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
             ): NumberSelector(NumberSelectorConfig(min=soc_min_lo, max=soc_min_hi, step=1, mode=NumberSelectorMode.SLIDER)),
             vol.Required("charge_hysteresis_percent", default=DEFAULT_CHARGE_HYSTERESIS_PERCENT):
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
-            vol.Required("backup_offgrid_threshold", default=50):
-                NumberSelector(NumberSelectorConfig(min=0, max=2500, step=10, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)),
         })
-        if (
-            brand == "marstek"
-            and self._current_battery_data.get(CONF_BATTERY_VERSION) in ("vA", "vD")
-        ):
-            _schema[vol.Required(CONF_DC_PV_CONNECTED, default=True)] = BooleanSelector()
-        if brand not in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt"):
-            _schema[vol.Required(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, default=DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED)] = bool
-        if brand == "sessy":
-            # Sessy does not report a nominal capacity or identifiable packs.
-            _schema[vol.Required("battery_capacity_kwh")] = NumberSelector(
-                NumberSelectorConfig(min=0.01, max=100, step=0.01, unit_of_measurement="kWh", mode=NumberSelectorMode.BOX)
-            )
-        elif brand in ("zendure", "hoymiles"):
-            _schema[
-                vol.Optional(
-                    "battery_capacity_kwh",
-                    default=(_hoymiles_capacity_default(self._current_battery_data)
-                             if brand == "hoymiles" else 0.0),
-                )
-            ] = NumberSelector(
-                NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="kWh", mode=NumberSelectorMode.BOX)
-            )
+        _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
         if self.config_data.get(CONF_THREE_PHASE_ENABLED):
             # Keep the established L1 suggestion for a brand-new setup while
             # allowing the explicit Unassigned option when needed.
@@ -2838,137 +2137,6 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
             errors=errors,
         )
 
-    async def async_step_dynamic_pricing_config(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Step 11b: Configure dynamic pricing predictive grid charging.
-
-        Only the price sources live here: they need validating against
-        ``hass.states`` and a platform reload. Thresholds, feature toggles and
-        every power/SOC limit are dashboard entities writing the same keys.
-        """
-        errors: dict[str, str] = {}
-        existing_config = self.config_data
-
-        if user_input is not None:
-            try:
-                integration_type = user_input[CONF_PRICE_INTEGRATION_TYPE]
-                price_sensor = user_input.get(CONF_PRICE_SENSOR)
-
-                # Tibber has no price sensor - it polls the tibber.get_prices service.
-                if integration_type == PRICE_INTEGRATION_TIBBER:
-                    price_sensor = None
-                    if not self.hass.services.has_service("tibber", "get_prices"):
-                        errors[CONF_PRICE_INTEGRATION_TYPE] = "tibber_unavailable"
-                elif not price_sensor:
-                    errors[CONF_PRICE_SENSOR] = "sensor_not_found"
-                else:
-                    error = _validate_price_sensor(
-                        self.hass, price_sensor, integration_type
-                    )
-                    if error:
-                        errors[CONF_PRICE_SENSOR] = error
-
-                errors.update(
-                    _validate_export_price_input(self.hass, user_input, integration_type)
-                )
-                forecast_sensor = _resolve_forecast_sensor(
-                    self.hass, existing_config, user_input, errors
-                )
-
-                if not errors:
-                    self.config_data["enable_predictive_charging"] = True
-                    self.config_data[CONF_PREDICTIVE_CHARGING_MODE] = PREDICTIVE_MODE_DYNAMIC_PRICING
-                    self.config_data[CONF_PRICE_INTEGRATION_TYPE] = integration_type
-                    self.config_data[CONF_PRICE_SENSOR] = price_sensor
-                    self.config_data[CONF_SOLAR_FORECAST_SENSOR] = forecast_sensor
-                    self.config_data["charging_time_slot"] = None
-                    # Cleared entity/select fields arrive absent, so read them
-                    # straight from the submission rather than falling back to
-                    # the stored value - that is what makes the clear button work.
-                    self.config_data[CONF_EXPORT_PRICE_SENSOR] = user_input.get(
-                        CONF_EXPORT_PRICE_SENSOR
-                    )
-                    self.config_data[CONF_EXPORT_PRICE_INTEGRATION_TYPE] = user_input.get(
-                        CONF_EXPORT_PRICE_INTEGRATION_TYPE
-                    )
-                    self.config_data[CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED] = user_input.get(
-                        CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                        existing_config.get(
-                            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                            DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                        ),
-                    )
-                    return await self._finish_setup()
-            except Exception as e:
-                _LOGGER.error("Error validating dynamic pricing config: %s", e)
-                errors["base"] = "unknown"
-
-        form_input = user_input or {}
-        default_integration = form_input.get(
-            CONF_PRICE_INTEGRATION_TYPE,
-            existing_config.get(CONF_PRICE_INTEGRATION_TYPE, PRICE_INTEGRATION_NORDPOOL),
-        )
-        default_sensor = form_input.get(
-            CONF_PRICE_SENSOR, existing_config.get(CONF_PRICE_SENSOR, "")
-        )
-        default_export_sensor = (
-            form_input.get(CONF_EXPORT_PRICE_SENSOR)
-            if user_input is not None
-            else existing_config.get(CONF_EXPORT_PRICE_SENSOR)
-        )
-        default_export_type = (
-            form_input.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
-            if user_input is not None
-            else existing_config.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
-        )
-
-        schema_dict: dict = {
-            vol.Required(CONF_PRICE_INTEGRATION_TYPE, default=default_integration):
-                _price_integration_type_selector(),
-            # Optional: not used by Tibber, which polls the tibber.get_prices service.
-            vol.Optional(CONF_PRICE_SENSOR, default=default_sensor if default_sensor else vol.UNDEFINED):
-                EntitySelector(EntitySelectorConfig(domain="sensor")),
-        }
-        # Clearable: suggested_value pre-fills without voluptuous restoring the
-        # old value when the field is emptied.
-        schema_dict[vol.Optional(
-            CONF_EXPORT_PRICE_SENSOR,
-            description={"suggested_value": default_export_sensor} if default_export_sensor else {},
-        )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
-        schema_dict[vol.Optional(
-            CONF_EXPORT_PRICE_INTEGRATION_TYPE,
-            description={"suggested_value": default_export_type} if default_export_type else {},
-        )] = _price_integration_type_selector(_price_integration_export_options())
-        # Always shown: the provider is picked in this same form, so hiding it
-        # until Zonneplan is saved meant a second visit. The engine ignores it
-        # unless the export curve is Zonneplan.
-        schema_dict[vol.Optional(
-            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-            default=form_input.get(
-                CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                existing_config.get(
-                    CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                    DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                ),
-            ),
-        )] = BooleanSelector()
-        if not _has_global_forecast_sensor(existing_config):
-            default_forecast = (
-                form_input.get("solar_forecast_sensor")
-                if user_input is not None
-                else existing_config.get("solar_forecast_sensor", "")
-            )
-            schema_dict[vol.Optional(
-                "solar_forecast_sensor",
-                description={"suggested_value": default_forecast} if default_forecast else {},
-            )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
-        return self.async_show_form(
-            step_id="dynamic_pricing_config",
-            data_schema=vol.Schema(schema_dict),
-            errors=errors,
-        )
-
     async def async_step_realtime_price_config(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -3025,6 +2193,12 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
             errors=errors,
         )
 
+    def _pricing_existing(self) -> dict[str, Any]:
+        return self.config_data
+
+    async def _pricing_finish(self) -> FlowResult:
+        return await self._finish_setup()
+
     async def _finish_setup(self) -> FlowResult:
         """Finish setup: dashboard-configurable features start present but disabled.
 
@@ -3042,7 +2216,6 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         self.config_data.setdefault(CONF_DELAY_SOC_SETPOINT_ENABLED, False)
         self.config_data.setdefault(CONF_ENABLE_TEMP_CHARGE_LIMIT, False)
         self.config_data.setdefault(CONF_CAPACITY_PROTECTION_ENABLED, False)
-        self.config_data.setdefault(CONF_CAPACITY_PROTECTION_EXCLUDED_DEVICES, False)
         self.config_data.setdefault(CONF_ENABLE_HOURLY_BALANCE, False)
         self.config_data.setdefault(CONF_ENABLE_SYSTEM_POWER_LIMITS, False)
         self.config_data.setdefault(CONF_THREE_PHASE_ENABLED, DEFAULT_THREE_PHASE_ENABLED)
@@ -3069,11 +2242,8 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         slave 1, `{host}_{port}_{slave}` otherwise); the device identifier is
         `(DOMAIN, device_key)`. Both are rewritten in place.
         """
-        def _device_key(host: str, port: int, slave: int) -> str:
-            return f"{host}_{port}" if slave == 1 else f"{host}_{port}_{slave}"
-
-        old_device_id = _device_key(old_host, old_port, old_slave)
-        new_device_id = _device_key(new_host, new_port, new_slave)
+        old_device_id = device_key_for(old_host, old_port, old_slave)
+        new_device_id = device_key_for(new_host, new_port, new_slave)
         old_prefix = f"{old_device_id}_"
         new_prefix = f"{new_device_id}_"
 
@@ -3107,680 +2277,33 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
     async def async_step_reconfigure_battery(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Update connection settings for each battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
+        """Update connection settings for each battery during reconfiguration.
 
-        if current.get("brand", "marstek") == "zendure":
-            return await self.async_step_reconfigure_battery_zendure(user_input)
-        if current.get("brand", "marstek") == "esphome":
-            return await self.async_step_reconfigure_battery_esphome(user_input)
-        if current.get("brand", "marstek") == "anker":
-            return await self.async_step_reconfigure_battery_anker(user_input)
-        if current.get("brand", "marstek") == "sessy":
-            return await self.async_step_reconfigure_battery_sessy(user_input)
-        if current.get("brand", "marstek") == "indevolt":
-            return await self.async_step_reconfigure_battery_indevolt(user_input)
-        if current.get("brand", "marstek") == "hoymiles":
-            return await self.async_step_reconfigure_battery_hoymiles(user_input)
-        if current.get("brand", "marstek") == "huawei":
-            return await self.async_step_reconfigure_battery_huawei(user_input)
-
-        errors = {}
-
-        if user_input is not None:
-            battery_version = user_input.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
-            slave_id = user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
-            serial_port = (user_input.get(CONF_SERIAL_PORT) or "").strip()
-            rs485_gateway = bool(user_input.get(CONF_RS485_GATEWAY, False))
-            new_host = (user_input.get(CONF_HOST) or "").strip()
-            is_serial = bool(serial_port)
-
-            if is_serial:
-                new_host = serial_port  # path doubles as identity (see add flow)
-                new_port = user_input.get(CONF_PORT, 502)
-            else:
-                new_port = user_input.get(CONF_PORT, 502)
-
-            if not is_serial and not new_host:
-                errors["base"] = "host_or_serial_required"
-            elif not await self._test_connection(
-                new_host, new_port, battery_version, slave_id,
-                serial_port=serial_port or None,
-            ):
-                errors["base"] = "cannot_connect"
-            else:
-                old_host = current.get(CONF_HOST)
-                old_port = current.get(CONF_PORT)
-                old_slave = current.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
-
-                if (
-                    old_host
-                    and old_port
-                    and (old_host != new_host or old_port != new_port or old_slave != slave_id)
-                ):
-                    self._migrate_battery_registry_ids(
-                        entry, old_host, old_port, new_host, new_port, old_slave, slave_id
-                    )
-
-                updated = dict(current)
-                updated[CONF_NAME] = user_input[CONF_NAME]
-                updated[CONF_HOST] = new_host
-                updated[CONF_PORT] = new_port
-                updated[CONF_SERIAL_PORT] = serial_port
-                updated[CONF_RS485_GATEWAY] = rs485_gateway
-                updated[CONF_SLAVE_ID] = slave_id
-                updated[CONF_BATTERY_VERSION] = battery_version
-                updated["ems_version"] = getattr(
-                    self, "_last_marstek_ems_version", None
-                )
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-
-                if self.battery_index >= len(current_batteries):
-                    return self.async_update_reload_and_abort(
-                        entry,
-                        data_updates={"batteries": self._reconfigure_batteries},
-                    )
-                return await self.async_step_reconfigure_battery()
-
-        defaults = {
-            CONF_NAME: current.get(CONF_NAME, f"Marstek Venus {battery_num}"),
-            CONF_HOST: current.get(CONF_HOST, ""),
-            CONF_PORT: current.get(CONF_PORT, 502),
-            CONF_SERIAL_PORT: current.get(CONF_SERIAL_PORT, ""),
-            CONF_RS485_GATEWAY: current.get(CONF_RS485_GATEWAY, False),
-            CONF_SLAVE_ID: current.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
-            CONF_BATTERY_VERSION: current.get(CONF_BATTERY_VERSION, DEFAULT_VERSION),
-        }
-        # A serial battery stores its path in CONF_HOST too; don't prefill the IP
-        # field with the device path.
-        host_default = "" if defaults[CONF_SERIAL_PORT] else defaults[CONF_HOST]
-
-        return self.async_show_form(
-            step_id="reconfigure_battery",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Optional(CONF_HOST, default=host_default): str,
-                    vol.Optional(CONF_PORT, default=defaults[CONF_PORT]): int,
-                    vol.Optional(CONF_SERIAL_PORT, default=defaults[CONF_SERIAL_PORT]): str,
-                    vol.Optional(CONF_RS485_GATEWAY, default=defaults[CONF_RS485_GATEWAY]): bool,
-                    vol.Required(CONF_SLAVE_ID, default=defaults[CONF_SLAVE_ID]):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                    vol.Required(
-                        CONF_BATTERY_VERSION, default=defaults[CONF_BATTERY_VERSION]
-                    ): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[
-                                {"value": "v2", "label": "Ev2"},
-                                {"value": "v3", "label": "Ev3"},
-                                {"value": "vA", "label": "A"},
-                                {"value": "vD", "label": "D"},
-                            ],
-                            mode=SelectSelectorMode.DROPDOWN,
-                        )
-                    ),
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_reconfigure_battery_zendure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update connection settings for a Zendure battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        errors = {}
-
-        if user_input is not None:
-            new_host = user_input[CONF_HOST]
-            new_port = user_input[CONF_PORT]
-            ok, product = await ZendureLocalDriver.probe(new_host, new_port)
-            if not ok:
-                errors["base"] = "cannot_connect"
-            else:
-                old_host = current.get(CONF_HOST)
-                old_port = current.get(CONF_PORT)
-
-                if old_host and old_port and (old_host != new_host or old_port != new_port):
-                    self._migrate_battery_registry_ids(
-                        entry, old_host, old_port, new_host, new_port
-                    )
-
-                updated = dict(current)
-                updated[CONF_NAME] = user_input[CONF_NAME]
-                updated[CONF_HOST] = new_host
-                updated[CONF_PORT] = new_port
-                updated["zendure_model"] = _detect_zendure_model(product)
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-
-                if self.battery_index >= len(current_batteries):
-                    return self.async_update_reload_and_abort(
-                        entry,
-                        data_updates={"batteries": self._reconfigure_batteries},
-                    )
-                return await self.async_step_reconfigure_battery()
-
-        defaults = {
-            CONF_NAME: current.get(CONF_NAME, f"Zendure SolarFlow {battery_num}"),
-            CONF_HOST: current.get(CONF_HOST, ""),
-            CONF_PORT: current.get(CONF_PORT, 80),
-        }
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_zendure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Required(CONF_HOST, default=defaults[CONF_HOST]): str,
-                    vol.Required(CONF_PORT, default=defaults[CONF_PORT]): int,
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_reconfigure_battery_sessy(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update connection settings for a Sessy battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        errors = {}
-
-        if user_input is not None:
-            new_host = user_input[CONF_HOST]
-            new_port = int(user_input.get(CONF_PORT, 80))
-            username = user_input[CONF_USERNAME]
-            password = user_input[CONF_PASSWORD]
-            _LOGGER.info("Probing Sessy device at %s:%s", new_host, new_port)
-            if not await SessyLocalDriver.probe(
-                new_host, new_port, username, password
-            ):
-                errors["base"] = "cannot_connect"
-            else:
-                old_host = current.get(CONF_HOST)
-                old_port = current.get(CONF_PORT)
-                if old_host and old_port and (old_host != new_host or old_port != new_port):
-                    self._migrate_battery_registry_ids(
-                        entry, old_host, old_port, new_host, new_port
-                    )
-
-                updated = dict(current)
-                updated.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    CONF_HOST: new_host,
-                    CONF_PORT: new_port,
-                    CONF_USERNAME: username,
-                    CONF_PASSWORD: password,
-                    "brand": "sessy",
-                })
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-                if self.battery_index >= len(current_batteries):
-                    return self.async_update_reload_and_abort(
-                        entry, data_updates={"batteries": self._reconfigure_batteries}
-                    )
-                return await self.async_step_reconfigure_battery()
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_sessy",
-            data_schema=vol.Schema({
-                vol.Required(CONF_NAME, default=current.get(CONF_NAME, f"Sessy {battery_num}")): str,
-                vol.Required(CONF_HOST, default=current.get(CONF_HOST, "")): str,
-                vol.Required(CONF_PORT, default=current.get(CONF_PORT, 80)): int,
-                vol.Required(
-                    CONF_USERNAME, default=current.get(CONF_USERNAME, "")
-                ): str,
-                vol.Required(
-                    CONF_PASSWORD, default=current.get(CONF_PASSWORD, "")
-                ): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                ),
-            }),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_reconfigure_battery_indevolt(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update connection settings for an Indevolt battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        errors = {}
-
-        if user_input is not None:
-            probed = await _indevolt_probe(user_input)
-            if isinstance(probed, str):
-                errors["base"] = probed
-            else:
-                data, _info = probed
-                self._reconfigure_indevolt = {**current, **data}
-                return await self.async_step_reconfigure_battery_indevolt_request_speed()
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_indevolt",
-            data_schema=_indevolt_connection_schema(user_input or current, battery_num),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_reconfigure_battery_indevolt_request_speed(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update the request speed of an Indevolt battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        current = current_batteries[self.battery_index]
-        updated = self._reconfigure_indevolt
-
-        if user_input is not None:
-            updated[CONF_INDEVOLT_REQUEST_SPEED] = _indevolt_request_speed(user_input)
-            # Migrated only now, so leaving the flow on this screen changes nothing.
-            old_host = current.get(CONF_HOST)
-            old_port = current.get(CONF_PORT)
-            if old_host and old_port and (old_host != updated[CONF_HOST] or old_port != updated[CONF_PORT]):
-                self._migrate_battery_registry_ids(
-                    entry, old_host, old_port, updated[CONF_HOST], updated[CONF_PORT]
-                )
-            self._reconfigure_batteries.append(updated)
-            self.battery_index += 1
-            if self.battery_index >= len(current_batteries):
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={"batteries": self._reconfigure_batteries}
-                )
-            return await self.async_step_reconfigure_battery()
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_indevolt_request_speed",
-            data_schema=_indevolt_request_speed_schema(updated),
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
-        )
-
-    async def async_step_reconfigure_battery_esphome(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update the ESPHome bridge device for a battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        errors = {}
-        placeholders: dict[str, str] = {"battery_num": str(battery_num)}
-
-        if user_input is not None:
-            device_id = user_input["esphome_device"]
-            _, missing = EsphomeEntityDriver.resolve(self.hass, device_id)
-            if missing:
-                errors["base"] = "esphome_entities_missing"
-                placeholders["missing"] = ", ".join(missing)
-            else:
-                old_host = current.get(CONF_HOST)
-                old_port = current.get(CONF_PORT)
-                if old_host and old_host != device_id:
-                    self._migrate_battery_registry_ids(
-                        entry, old_host, old_port, device_id, 0
-                    )
-
-                updated = dict(current)
-                updated[CONF_NAME] = user_input[CONF_NAME]
-                updated[CONF_HOST] = device_id
-                updated[CONF_PORT] = 0
-                updated["esphome_device_id"] = device_id
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-
-                if self.battery_index >= len(current_batteries):
-                    return self.async_update_reload_and_abort(
-                        entry,
-                        data_updates={"batteries": self._reconfigure_batteries},
-                    )
-                return await self.async_step_reconfigure_battery()
-
-        schema: dict = {
-            vol.Required(CONF_NAME, default=current.get(CONF_NAME, f"Marstek Venus {battery_num}")): str,
-        }
-        current_device = current.get("esphome_device_id")
-        if current_device:
-            schema[vol.Required("esphome_device", default=current_device)] = DeviceSelector(
-                DeviceSelectorConfig(integration="esphome")
-            )
-        else:
-            schema[vol.Required("esphome_device")] = DeviceSelector(
-                DeviceSelectorConfig(integration="esphome")
-            )
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_esphome",
-            data_schema=vol.Schema(schema),
-            errors=errors,
-            description_placeholders=placeholders,
-        )
-
-
-    async def async_step_reconfigure_battery_anker(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Update connection settings for an Anker battery during reconfiguration."""
-        entry = self._get_reconfigure_entry()
-        current_batteries = entry.data.get("batteries", [])
-        battery_num = self.battery_index + 1
-        current = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        errors = {}
-
-        if user_input is not None:
-            new_host = user_input[CONF_HOST]
-            new_port = int(user_input.get(CONF_PORT, 502))
-            slave_id = int(user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID))
-            ok, _ = await _validate_anker_connection(
-                self.hass,
-                entry.entry_id,
-                new_host,
-                new_port,
-                slave_id,
-            )
-            if not ok:
-                errors["base"] = "cannot_connect"
-            else:
-                old_host = current.get(CONF_HOST)
-                old_port = current.get(CONF_PORT)
-
-                if old_host and old_port and (old_host != new_host or old_port != new_port):
-                    self._migrate_battery_registry_ids(
-                        entry, old_host, old_port, new_host, new_port
-                    )
-
-                updated = dict(current)
-                updated[CONF_NAME] = user_input[CONF_NAME]
-                updated[CONF_HOST] = new_host
-                updated[CONF_PORT] = new_port
-                updated[CONF_SLAVE_ID] = slave_id
-                updated["brand"] = "anker"
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-
-                if self.battery_index >= len(current_batteries):
-                    return self.async_update_reload_and_abort(
-                        entry,
-                        data_updates={"batteries": self._reconfigure_batteries},
-                    )
-                return await self.async_step_reconfigure_battery()
-
-        defaults = {
-            CONF_NAME: current.get(CONF_NAME, f"Anker Solarbank {battery_num}"),
-            CONF_HOST: current.get(CONF_HOST, ""),
-            CONF_PORT: current.get(CONF_PORT, 502),
-            CONF_SLAVE_ID: current.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
-        }
-
-        return self.async_show_form(
-            step_id="reconfigure_battery_anker",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Required(CONF_HOST, default=defaults[CONF_HOST]): str,
-                    vol.Required(CONF_PORT, default=defaults[CONF_PORT]): int,
-                    vol.Required(CONF_SLAVE_ID, default=defaults[CONF_SLAVE_ID]):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_reconfigure_battery_huawei(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Update a Huawei battery's connection without asking Marstek questions.
-
-        Without this branch the reconfigure flow offered the Marstek form and
-        probe: a battery version, a slave id meaning something else, and no way
-        to reach the fields this brand actually needs.
+        The dispatcher: runs the reconfigure step of the stored battery's brand
+        (an unregistered brand, or none, is served by ``DEFAULT_BRAND``). A brand
+        whose reconfigure step id is this method's own (Marstek) has its handler
+        run directly, since no method is generated over this one.
         """
         entry = self._get_reconfigure_entry()
-        current = entry.data.get("batteries", [])[self.battery_index]
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            host = (user_input[CONF_HOST] or "").strip()
-            port = int(user_input.get(CONF_PORT, 502))
-            raw_slave = user_input.get(CONF_SLAVE_ID)
-            slave_id = None if raw_slave in (None, "") else int(raw_slave)
-            device_id = user_input.get("huawei_battery_device") or ""
-            direct_write = bool(user_input.get("huawei_direct_write", False))
-
-            if not direct_write and not device_id:
-                errors["huawei_battery_device"] = (
-                    "huawei_device_required"
-                    if self.hass.config_entries.async_entries(HUAWEI_SOLAR_DOMAIN)
-                    else "huawei_solar_missing"
-                )
-            else:
-                found = slave_id
-                cascade = []
-                if found is None:
-                    candidates = await HuaweiSolarDriver.scan_slave_ids(self.hass, host, port)
-                    with_battery = [candidate for candidate in candidates if candidate[2]]
-                    if len(with_battery) > 1:
-                        # A cascade is not a failure to connect; only the user
-                        # can say which inverter this battery belongs to.
-                        cascade = with_battery
-                    elif with_battery:
-                        found = with_battery[0][0]
-                ok, model, max_charge, max_discharge, serial, inverter_max = (
-                    await HuaweiSolarDriver.probe(self.hass, host, port, found)
-                    if found is not None
-                    else (False, None, None, None, None, None)
-                )
-                if cascade:
-                    self._huawei_candidates = cascade
-                    self._huawei_pending = {
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        "huawei_battery_device_id": device_id,
-                        "huawei_direct_write": direct_write,
-                    }
-                    self._huawei_reconfigure_current = current
-                    return await self.async_step_reconfigure_battery_huawei_slave()
-                if not ok:
-                    errors["base"] = "cannot_connect"
-                elif not _huawei_device_matches_inverter(
-                    self.hass, device_id, serial, found
-                ):
-                    # Same check the setup flow makes: telemetry and commands
-                    # must reach the same inverter, which a cascade can break.
-                    errors["huawei_battery_device"] = "huawei_device_mismatch"
-                else:
-                    return await self._huawei_reconfigure_store(
-                        entry, current, user_input, host, port, found,
-                        model, max_charge, max_discharge, inverter_max,
-                    )
-        return self.async_show_form(
-            step_id="reconfigure_battery_huawei",
-            data_schema=self._huawei_schema(current, self.battery_index + 1),
-            errors=errors,
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
+        current_batteries = entry.data.get("batteries", [])
+        current = (
+            current_batteries[self.battery_index]
+            if self.battery_index < len(current_batteries)
+            else {}
         )
 
-    async def async_step_reconfigure_battery_huawei_slave(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Pick which inverter of a cascade this battery belongs to."""
-        candidates = getattr(self, "_huawei_candidates", [])
-        if user_input is not None:
-            entry = self._get_reconfigure_entry()
-            current = self._huawei_reconfigure_current
-            pending = self._huawei_pending
-            slave_id = int(user_input[CONF_SLAVE_ID])
-            ok, model, max_charge, max_discharge, serial, inverter_max = (
-                await HuaweiSolarDriver.probe(
-                    self.hass, pending[CONF_HOST], pending[CONF_PORT], slave_id
-                )
-            )
-            if ok:
-                if not _huawei_device_matches_inverter(
-                    self.hass,
-                    pending.get("huawei_battery_device_id"),
-                    serial,
-                    slave_id,
-                ):
-                    # The selected device is not editable on the cascade form;
-                    # return to the Huawei form so the user can choose the
-                    # matching device or switch to direct writes.
-                    return self.async_show_form(
-                        step_id="reconfigure_battery_huawei",
-                        data_schema=self._huawei_schema(
-                            current, self.battery_index + 1
-                        ),
-                        errors={"huawei_battery_device": "huawei_device_mismatch"},
-                        description_placeholders={
-                            "battery_num": str(self.battery_index + 1)
-                        },
-                    )
-                return await self._huawei_reconfigure_store(
-                    entry, current, pending, pending[CONF_HOST], pending[CONF_PORT],
-                    slave_id, model, max_charge, max_discharge, inverter_max,
-                )
-            return self.async_show_form(
-                step_id="reconfigure_battery_huawei_slave",
-                data_schema=self._huawei_slave_schema(candidates),
-                errors={"base": "cannot_connect"},
-                description_placeholders={"count": str(len(candidates))},
-            )
-        return self.async_show_form(
-            step_id="reconfigure_battery_huawei_slave",
-            data_schema=self._huawei_slave_schema(candidates),
-            description_placeholders={"count": str(len(candidates))},
-        )
+        brand = _setup_brand(current.get("brand", DEFAULT_BRAND))
+        setup = registry.setup_for(brand)
+        if setup is None or not setup.reconfigure_entry_step:
+            brand = DEFAULT_BRAND
+            setup = registry.setup_for(brand)
+        if user_input is None:
+            work_dict(self, brand, reset=True)
+        step = setup.reconfigure_entry_step
+        if step == _DISPATCHER_STEP:
+            return await _run_driver_step(self, brand, setup.steps[step], user_input)
+        return await getattr(self, f"async_step_{step}")(user_input)
 
-    async def _huawei_reconfigure_store(
-        self, entry, current, values, host, port, slave_id,
-        model, max_charge, max_discharge, inverter_max,
-    ) -> FlowResult:
-        """Write the updated battery back, carrying its history with it."""
-        old_host = current.get(CONF_HOST)
-        old_port = current.get(CONF_PORT, 502)
-        old_slave = current.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
-        # The slave id is part of a battery's identity, so changing it renames
-        # every entity and the device itself unless the registry follows.
-        if old_host and (old_host != host or old_port != port or old_slave != slave_id):
-            self._migrate_battery_registry_ids(
-                entry, old_host, old_port, host, port, old_slave, slave_id
-            )
-
-        device_id = (
-            values.get("huawei_battery_device_id")
-            or values.get("huawei_battery_device")
-            or ""
-        )
-        updated = dict(current)
-        updated.update({
-            CONF_NAME: values[CONF_NAME],
-            CONF_HOST: host,
-            CONF_PORT: port,
-            CONF_SLAVE_ID: slave_id,
-            "brand": "huawei",
-            "huawei_battery_device_id": device_id,
-            "huawei_direct_write": bool(values.get("huawei_direct_write", False)),
-            "huawei_model": model,
-        })
-        if max_charge:
-            updated["device_max_charge_power"] = int(max_charge)
-        if max_discharge:
-            updated["device_max_discharge_power"] = int(max_discharge)
-        if inverter_max:
-            updated["device_inverter_max_power"] = int(inverter_max)
-
-        # Re-detect rather than carry over: pointed at a different endpoint, a
-        # remembered unit id would have the driver reading a grid meter that is
-        # not there, or worse, some other device answering on that id.
-        emma = await HuaweiSolarDriver.find_emma_slave_id(self.hass, host, port)
-        if emma is not None:
-            updated["huawei_emma_slave_id"] = emma
-        else:
-            updated.pop("huawei_emma_slave_id", None)
-
-        self._reconfigure_batteries.append(updated)
-        self.battery_index += 1
-        if self.battery_index >= len(entry.data.get("batteries", [])):
-            return self.async_update_reload_and_abort(
-                entry, data_updates={"batteries": self._reconfigure_batteries}
-            )
-        return await self.async_step_reconfigure_battery()
-
-    async def async_step_reconfigure_battery_hoymiles(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Update the MQTT device id without asking for broker credentials."""
-        entry = self._get_reconfigure_entry()
-        current = entry.data.get("batteries", [])[self.battery_index]
-        errors = {}
-        if user_input is not None:
-            device_id = user_input["device_id"].strip()
-            ok, caps = await HoymilesMqttDriver.probe(
-                self.hass,
-                device_id,
-                model_hint=_hoymiles_model_hint(user_input),
-            )
-            if not ok:
-                errors["base"] = caps.get("error", "cannot_connect")
-            else:
-                old_host, old_port = current.get(CONF_HOST), current.get(CONF_PORT, 0)
-                if old_host and old_host != device_id:
-                    self._migrate_battery_registry_ids(entry, old_host, old_port, device_id, 0)
-                updated = dict(current)
-                updated.update({CONF_NAME: user_input[CONF_NAME], CONF_HOST: device_id, CONF_PORT: 0,
-                                "device_id": device_id, "brand": "hoymiles"})
-                _hoymiles_apply_probe_caps(
-                    updated, caps, upgrade_legacy_defaults=True
-                )
-                self._reconfigure_batteries.append(updated)
-                self.battery_index += 1
-                if self.battery_index >= len(entry.data.get("batteries", [])):
-                    return self.async_update_reload_and_abort(entry, data_updates={"batteries": self._reconfigure_batteries})
-                return await self.async_step_reconfigure_battery()
-        model_field, model_selector = _hoymiles_model_selector(
-            current.get("hoymiles_model", _HOYMILES_MODEL_AUTO)
-        )
-        return self.async_show_form(step_id="reconfigure_battery_hoymiles", data_schema=vol.Schema({
-            vol.Required(CONF_NAME, default=current.get(CONF_NAME, "Hoymiles")): str,
-            vol.Required("device_id", default=current.get("device_id", current.get(CONF_HOST, ""))): str,
-            model_field: model_selector,
-        }), errors=errors, description_placeholders={"battery_num": str(self.battery_index + 1)})
 
     @staticmethod
     @callback
@@ -3827,16 +2350,17 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
         return _is_reachable
 
     async def _async_probe_battery_endpoint(self, battery: dict, host: str) -> bool:
-        """Open a connection to ``host`` using this battery's stored settings."""
-        return await self._test_connection(
-            host,
-            battery.get(CONF_PORT),
-            battery.get(CONF_BATTERY_VERSION, DEFAULT_VERSION),
-            battery.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
-            brand=battery.get("brand", "marstek"),
-            username=battery.get(CONF_USERNAME, ""),
-            password=battery.get(CONF_PASSWORD, ""),
-        )
+        """Re-probe ``host`` with the driver of this battery's brand.
+
+        A brand the registry does not know is probed like the default one, as it
+        always was.
+        """
+        brand = battery.get("brand", DEFAULT_BRAND)
+        setup = registry.setup_for(brand) or registry.setup_for(DEFAULT_BRAND)
+        result = await setup.reprobe(self.hass, battery, host)
+        if not result:
+            _LOGGER.error("Failed to connect to %s:%s (brand=%s)", host, battery.get(CONF_PORT), brand)
+        return result
 
     async def _async_probe_candidate(
         self, entry: ConfigEntry, index: int, battery: dict, host: str
@@ -3932,7 +2456,7 @@ class MarstekVenusConfigFlow(LegacyDomainMigrationMixin, ConfigFlow, domain=DOMA
 
 
 @_preserve_values_in_error_forms
-class OptionsFlowHandler(OptionsFlow):
+class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize options flow."""
         # NOTE: Do NOT set self.config_entry - it's a read-only property from OptionsFlow base class
@@ -3942,81 +2466,18 @@ class OptionsFlowHandler(OptionsFlow):
         self.battery_index = 0
         self.time_slots = []
         self.excluded_devices = []
+        # Position of the stored device the next form edits; it runs ahead of
+        # len(excluded_devices) once a device is removed.
+        self._excluded_cursor = 0
         self._current_battery_data = {}  # Stores connection data between battery steps
         self._pending_slot_step_a: dict | None = None  # Buffer between slot step A and step B
         _LOGGER.info("OptionsFlowHandler initialized successfully for entry: %s", config_entry.entry_id)
 
+    def _pricing_existing(self) -> dict[str, Any]:
+        return {**self.config_entry.data, **self.config_data}
 
-    async def _test_connection(
-        self,
-        host: str,
-        port: int,
-        version: str = "v2",
-        slave_id: int = DEFAULT_SLAVE_ID,
-        brand: str = "marstek",
-        serial_port: str | None = None,
-    ) -> bool:
-        """Test connection to a battery.
-
-        For Zendure: simple HTTP probe (no single-slot constraint).
-        For Marstek: temporarily closes any existing coordinator connection to
-        free the single Modbus TCP slot (or the serial port), probes, then
-        reconnects. ``serial_port`` probes over Modbus RTU instead of TCP (#350).
-        """
-        self._last_marstek_ems_version = None
-        if brand == "zendure":
-            _LOGGER.info("Probing Zendure device at %s:%s", host, port)
-            ok, _ = await ZendureLocalDriver.probe(host, port)
-            return ok
-
-        if brand == "anker":
-            _LOGGER.info("Probing Anker Solarbank at %s:%s slave %s", host, port, slave_id)
-            ok, _ = await AnkerModbusDriver.probe(host, port, slave_id)
-            return ok
-
-        # Marstek: handle single-connection-slot constraint.
-        entry_data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id, {})
-        coordinators = entry_data.get("coordinators", [])
-        existing_coordinator = None
-        for coordinator in coordinators:
-            if coordinator.host == host and coordinator.slave_id == slave_id:
-                existing_coordinator = coordinator
-                break
-
-        if existing_coordinator is not None:
-            _LOGGER.info(
-                "Reusing coordinator for %s (version=%s) - closing connection for test",
-                host, existing_coordinator.battery_version
-            )
-            async with existing_coordinator.lock:
-                await existing_coordinator.driver.close()
-                await asyncio.sleep(0.5)
-                if version == "vD":
-                    result, self._last_marstek_ems_version = await MarstekModbusDriver.probe_details(
-                        host, port, version, slave_id, serial_port=serial_port
-                    )
-                else:
-                    result = await MarstekModbusDriver.probe(
-                        host, port, version, slave_id, serial_port=serial_port
-                    )
-                await asyncio.sleep(0.3)
-                await existing_coordinator.driver.connect()
-                if result:
-                    _LOGGER.info("Test connection to %s successful, coordinator reconnected", host)
-                else:
-                    _LOGGER.warning("Test connection to %s failed after closing coordinator", host)
-                return result
-        else:
-            _LOGGER.info("No existing coordinator for %s - opening new connection", host)
-            if version == "vD":
-                result, self._last_marstek_ems_version = await MarstekModbusDriver.probe_details(
-                    host, port, version, slave_id, serial_port=serial_port
-                )
-            else:
-                result = await MarstekModbusDriver.probe(
-                    host, port, version, slave_id, serial_port=serial_port
-                )
-            return result
+    async def _pricing_finish(self) -> FlowResult:
+        return await self._save_and_finish()
 
     async def _save_and_finish(self) -> FlowResult:
         """Merge config_data into existing entry data, save, and reload."""
@@ -4188,7 +2649,7 @@ class OptionsFlowHandler(OptionsFlow):
                     vol.Required("max_contracted_power", default=current_max_power):
                         NumberSelector(
                             NumberSelectorConfig(
-                                min=1000, max=20000, step=100, mode=NumberSelectorMode.BOX
+                                min=500, max=20000, step=100, mode=NumberSelectorMode.BOX
                             )
                         ),
                     vol.Optional(CONF_SOLAR_FORECAST_SENSOR, description={"suggested_value": current_forecast} if current_forecast else {}):
@@ -4335,7 +2796,7 @@ class OptionsFlowHandler(OptionsFlow):
             if self.battery_index < len(current_batteries)
             else {}
         )
-        current_brand = current_battery.get("brand", "marstek")
+        current_brand = current_battery.get("brand", DEFAULT_BRAND)
 
         if user_input is not None:
             brand = user_input["brand"]
@@ -4346,21 +2807,7 @@ class OptionsFlowHandler(OptionsFlow):
                 CONF_TRACK_MAC: current_battery.get(CONF_TRACK_MAC, False),
                 CONF_MAC: current_battery.get(CONF_MAC, ""),
             }
-            if brand == "zendure":
-                return await self.async_step_battery_connection_zendure()
-            if brand == "esphome":
-                return await self.async_step_battery_connection_esphome()
-            if brand == "anker":
-                return await self.async_step_battery_connection_anker()
-            if brand == "sessy":
-                return await self.async_step_battery_connection_sessy()
-            if brand == "indevolt":
-                return await self.async_step_battery_connection_indevolt()
-            if brand == "huawei":
-                return await self.async_step_battery_connection_huawei()
-            if brand == "hoymiles":
-                return await self.async_step_battery_connection_hoymiles()
-            return await self.async_step_battery_connection()
+            return await _dispatch_brand_entry(self, brand)
 
         return self.async_show_form(
             step_id="battery_brand",
@@ -4368,678 +2815,11 @@ class OptionsFlowHandler(OptionsFlow):
                 {
                     vol.Required("brand", default=current_brand):
                         SelectSelector(SelectSelectorConfig(
-                            options=[
-                                {"value": "marstek", "label": "Marstek Venus"},
-                                {"value": "zendure", "label": "Zendure SolarFlow"},
-                                {"value": "esphome", "label": "Marstek via LilyGo RS485 (ESPHome)"},
-                                {"value": "anker", "label": "Anker SOLIX Solarbank Max AC / 4 E5000 Pro"},
-                                {"value": "sessy", "label": "Sessy"},
-                                {"value": "indevolt", "label": "Indevolt SolidFlex / PowerFlex"},
-                                {"value": "hoymiles", "label": "Hoymiles MQTT"},
-                                {"value": "huawei", "label": "Huawei SUN2000 + LUNA2000"},
-                            ],
+                            options=_brand_selector_options(),
                             mode=SelectSelectorMode.DROPDOWN,
                         )),
                 }
             ),
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure connection details for a Marstek battery."""
-        errors = {}
-
-        try:
-            battery_num = self.battery_index + 1
-            current_batteries = self.config_entry.data.get("batteries", [])
-
-            if user_input is not None:
-                battery_version = user_input.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
-                slave_id = user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
-                serial_port = (user_input.get(CONF_SERIAL_PORT) or "").strip()
-                rs485_gateway = bool(user_input.get(CONF_RS485_GATEWAY, False))
-                host = (user_input.get(CONF_HOST) or "").strip()
-                is_serial = bool(serial_port)
-
-                if is_serial:
-                    # Serial has no IP:port; the path doubles as identity (see add flow).
-                    host = serial_port
-                    port = user_input.get(CONF_PORT, 502)
-                else:
-                    port = user_input.get(CONF_PORT, 502)
-
-                if not is_serial and not host:
-                    errors["base"] = "host_or_serial_required"
-                elif not await self._test_connection(
-                    host, port, battery_version, slave_id,
-                    brand="marstek", serial_port=serial_port or None,
-                ):
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._current_battery_data.update({
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        CONF_SERIAL_PORT: serial_port,
-                        CONF_RS485_GATEWAY: rs485_gateway,
-                        CONF_SLAVE_ID: slave_id,
-                        CONF_BATTERY_VERSION: battery_version,
-                        "brand": "marstek",
-                        "ems_version": getattr(self, "_last_marstek_ems_version", None),
-                    })
-                    return await self.async_step_battery_limits()
-
-            if self.battery_index < len(current_batteries):
-                current_battery = current_batteries[self.battery_index]
-                defaults = {
-                    CONF_NAME: current_battery.get(CONF_NAME, f"Marstek Venus {battery_num}"),
-                    CONF_HOST: current_battery.get(CONF_HOST, ""),
-                    CONF_PORT: current_battery.get(CONF_PORT, 502),
-                    CONF_SERIAL_PORT: current_battery.get(CONF_SERIAL_PORT, ""),
-                    CONF_RS485_GATEWAY: current_battery.get(CONF_RS485_GATEWAY, False),
-                    CONF_SLAVE_ID: current_battery.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
-                    CONF_BATTERY_VERSION: current_battery.get(CONF_BATTERY_VERSION, DEFAULT_VERSION),
-                }
-            else:
-                defaults = {
-                    CONF_NAME: f"Marstek Venus {battery_num}",
-                    CONF_HOST: "",
-                    CONF_PORT: 502,
-                    CONF_SERIAL_PORT: "",
-                    CONF_RS485_GATEWAY: False,
-                    CONF_SLAVE_ID: DEFAULT_SLAVE_ID,
-                    CONF_BATTERY_VERSION: DEFAULT_VERSION,
-                }
-        except Exception as e:
-            _LOGGER.error("Error in options flow battery_connection step: %s", e, exc_info=True)
-            return self.async_abort(reason="unknown_error")
-
-        # A serial battery stores its path in CONF_HOST too; don't prefill the IP
-        # field with the device path.
-        host_default = "" if defaults[CONF_SERIAL_PORT] else defaults[CONF_HOST]
-
-        return self.async_show_form(
-            step_id="battery_connection",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Optional(CONF_HOST, default=host_default): str,
-                    vol.Optional(CONF_PORT, default=defaults[CONF_PORT]): int,
-                    vol.Optional(CONF_SERIAL_PORT, default=defaults[CONF_SERIAL_PORT]): str,
-                    vol.Optional(CONF_RS485_GATEWAY, default=defaults[CONF_RS485_GATEWAY]): bool,
-                    vol.Required(CONF_SLAVE_ID, default=defaults[CONF_SLAVE_ID]):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                    vol.Required(CONF_BATTERY_VERSION, default=defaults[CONF_BATTERY_VERSION]):
-                        SelectSelector(SelectSelectorConfig(
-                            options=[
-                                {"value": "v2", "label": "Ev2"},
-                                {"value": "v3", "label": "Ev3"},
-                                {"value": "vA", "label": "A"},
-                                {"value": "vD", "label": "D"},
-                            ],
-                            mode=SelectSelectorMode.DROPDOWN,
-                        )),
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection_zendure(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure connection details for a Zendure SolarFlow device."""
-        errors = {}
-
-        try:
-            battery_num = self.battery_index + 1
-            current_batteries = self.config_entry.data.get("batteries", [])
-
-            if user_input is not None:
-                host = user_input[CONF_HOST]
-                port = int(user_input.get(CONF_PORT, 80))
-                ok, product = await ZendureLocalDriver.probe(host, port)
-                if not ok:
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._current_battery_data.update({
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        "brand": "zendure",
-                        "zendure_model": _detect_zendure_model(product),
-                    })
-                    return await self.async_step_battery_limits()
-
-            if self.battery_index < len(current_batteries):
-                current_battery = current_batteries[self.battery_index]
-                defaults = {
-                    CONF_NAME: current_battery.get(CONF_NAME, f"Zendure SolarFlow {battery_num}"),
-                    CONF_HOST: current_battery.get(CONF_HOST, ""),
-                    CONF_PORT: current_battery.get(CONF_PORT, 80),
-                }
-            else:
-                defaults = {
-                    CONF_NAME: f"Zendure SolarFlow {battery_num}",
-                    CONF_HOST: "",
-                    CONF_PORT: 80,
-                }
-        except Exception as e:
-            _LOGGER.error("Error in options flow battery_connection_zendure step: %s", e, exc_info=True)
-            return self.async_abort(reason="unknown_error")
-
-        return self.async_show_form(
-            step_id="battery_connection_zendure",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Required(CONF_HOST, default=defaults[CONF_HOST]): str,
-                    vol.Optional(CONF_PORT, default=defaults[CONF_PORT]): int,
-                }
-            ),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection_sessy(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Sessy through its local dongle HTTP API."""
-        errors = {}
-        battery_num = self.battery_index + 1
-        current_batteries = self.config_entry.data.get("batteries", [])
-        current_battery = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-
-        if user_input is not None:
-            host = user_input[CONF_HOST]
-            port = int(user_input.get(CONF_PORT, 80))
-            username = user_input[CONF_USERNAME]
-            password = user_input[CONF_PASSWORD]
-            _LOGGER.info("Probing Sessy device at %s:%s", host, port)
-            if await SessyLocalDriver.probe(host, port, username, password):
-                self._current_battery_data.update({
-                    CONF_NAME: user_input[CONF_NAME],
-                    CONF_HOST: host,
-                    CONF_PORT: port,
-                    CONF_USERNAME: username,
-                    CONF_PASSWORD: password,
-                    "brand": "sessy",
-                })
-                return await self.async_step_battery_limits()
-            errors["base"] = "cannot_connect"
-
-        return self.async_show_form(
-            step_id="battery_connection_sessy",
-            data_schema=vol.Schema({
-                vol.Required(
-                    CONF_NAME,
-                    default=current_battery.get(CONF_NAME, f"Sessy {battery_num}"),
-                ): str,
-                vol.Required(CONF_HOST, default=current_battery.get(CONF_HOST, "")): str,
-                vol.Optional(CONF_PORT, default=current_battery.get(CONF_PORT, 80)): int,
-                vol.Required(
-                    CONF_USERNAME,
-                    default=current_battery.get(CONF_USERNAME, ""),
-                ): str,
-                vol.Required(
-                    CONF_PASSWORD,
-                    default=current_battery.get(CONF_PASSWORD, ""),
-                ): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                ),
-            }),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_battery_connection_esphome(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Pick the LilyGo/ESPHome device bridging a Marstek battery."""
-        errors = {}
-        battery_num = self.battery_index + 1
-        placeholders: dict[str, str] = {"battery_num": str(battery_num)}
-
-        try:
-            current_batteries = self.config_entry.data.get("batteries", [])
-
-            if user_input is not None:
-                device_id = user_input["esphome_device"]
-                _, missing = EsphomeEntityDriver.resolve(self.hass, device_id)
-                if missing:
-                    errors["base"] = "esphome_entities_missing"
-                    placeholders["missing"] = ", ".join(missing)
-                else:
-                    self._current_battery_data.update({
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: device_id,
-                        CONF_PORT: 0,
-                        "brand": "esphome",
-                        "esphome_device_id": device_id,
-                    })
-                    return await self.async_step_battery_limits()
-
-            if self.battery_index < len(current_batteries):
-                current_battery = current_batteries[self.battery_index]
-                defaults = {
-                    CONF_NAME: current_battery.get(CONF_NAME, f"Marstek Venus {battery_num}"),
-                    "esphome_device": current_battery.get("esphome_device_id"),
-                }
-            else:
-                defaults = {
-                    CONF_NAME: f"Marstek Venus {battery_num}",
-                    "esphome_device": None,
-                }
-        except Exception as e:
-            _LOGGER.error("Error in options flow battery_connection_esphome step: %s", e, exc_info=True)
-            return self.async_abort(reason="unknown_error")
-
-        device_selector = DeviceSelector(DeviceSelectorConfig(integration="esphome"))
-        schema: dict = {vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str}
-        if defaults["esphome_device"]:
-            schema[vol.Required("esphome_device", default=defaults["esphome_device"])] = device_selector
-        else:
-            schema[vol.Required("esphome_device")] = device_selector
-
-        return self.async_show_form(
-            step_id="battery_connection_esphome",
-            data_schema=vol.Schema(schema),
-            errors=errors,
-            description_placeholders=placeholders,
-        )
-
-
-    async def async_step_battery_connection_indevolt(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure an Indevolt battery through its local HTTP API (read-only probe)."""
-        errors = {}
-        battery_num = self.battery_index + 1
-        current_batteries = self.config_entry.data.get("batteries", [])
-        current_battery = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        if user_input is not None:
-            probed = await _indevolt_probe(user_input)
-            if isinstance(probed, str):
-                errors["base"] = probed
-            else:
-                data, info = probed
-                self._current_battery_data.update(data)
-                _indevolt_prefill(self._current_battery_data, info, current_battery)
-                if not info["realtime_mode"]:
-                    return await self.async_step_indevolt_mode_notice()
-                return await self.async_step_indevolt_request_speed()
-        return self.async_show_form(
-            step_id="battery_connection_indevolt",
-            data_schema=_indevolt_connection_schema(user_input or current_battery, battery_num),
-            errors=errors,
-            description_placeholders={"battery_num": str(battery_num)},
-        )
-
-    async def async_step_indevolt_mode_notice(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Realtime mode is required; setup continues and control starts once it is set."""
-        if user_input is not None:
-            return await self.async_step_indevolt_request_speed()
-        return self.async_show_form(
-            step_id="indevolt_mode_notice",
-            data_schema=vol.Schema({}),
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
-        )
-
-    async def async_step_indevolt_request_speed(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Choose how fast Omnibattery may send requests to the Indevolt battery."""
-        if user_input is not None:
-            self._current_battery_data[CONF_INDEVOLT_REQUEST_SPEED] = _indevolt_request_speed(user_input)
-            return await self.async_step_battery_limits()
-        current_batteries = self.config_entry.data.get("batteries", [])
-        current_battery = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-        return self.async_show_form(
-            step_id="indevolt_request_speed",
-            data_schema=_indevolt_request_speed_schema(current_battery),
-            description_placeholders={"battery_num": str(self.battery_index + 1)},
-        )
-
-    async def async_step_battery_connection_huawei(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Huawei SUN2000 + LUNA2000.
-
-        Control takes one of two paths. By default set-points go through the
-        Huawei Solar integration's services, which address the battery by
-        device. With direct Modbus writes the driver addresses the inverter
-        itself and needs nothing from that integration — which is why the device
-        field is optional and only checked when it is actually used.
-        """
-        errors = {}
-        battery_num = self.battery_index + 1
-        entry = getattr(self, "config_entry", None)
-        current_batteries = entry.data.get("batteries", []) if entry else []
-        current_battery = (
-            current_batteries[self.battery_index]
-            if self.battery_index < len(current_batteries)
-            else {}
-        )
-
-        if user_input is not None:
-            host = (user_input[CONF_HOST] or "").strip()
-            port = int(user_input.get(CONF_PORT, 502))
-            raw_slave = user_input.get(CONF_SLAVE_ID)
-            slave_id = None if raw_slave in (None, "") else int(raw_slave)
-            device_id = user_input.get("huawei_battery_device") or ""
-            direct_write = bool(user_input.get("huawei_direct_write", False))
-            self._huawei_pending = {
-                CONF_NAME: user_input[CONF_NAME],
-                CONF_HOST: host,
-                CONF_PORT: port,
-                "huawei_battery_device_id": device_id,
-                "huawei_direct_write": direct_write,
-            }
-            if not direct_write and not device_id:
-                # Without direct writes every set-point is a service call, and
-                # those address the battery by device. A missing integration is
-                # a different problem than an unanswered question, so say which.
-                errors["huawei_battery_device"] = (
-                    "huawei_device_required"
-                    if self.hass.config_entries.async_entries(HUAWEI_SOLAR_DOMAIN)
-                    else "huawei_solar_missing"
-                )
-            elif slave_id is not None:
-                _LOGGER.info(
-                    "Probing Huawei inverter at %s:%s (slave %s)", host, port, slave_id
-                )
-                ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                    self.hass, host, port, slave_id
-                )
-                if ok:
-                    result = await self._huawei_store(
-                        slave_id, model, max_charge, max_discharge, serial,
-                        inverter_max, errors,
-                    )
-                    if result is not None:
-                        return result
-                else:
-                    # An id that does not answer is a guess worth replacing, not
-                    # a reason to send the user away.
-                    result = await self._huawei_search(host, port, errors)
-                    if result is not None:
-                        return result
-            else:
-                result = await self._huawei_search(host, port, errors)
-                if result is not None:
-                    return result
-
-        return self.async_show_form(
-            step_id="battery_connection_huawei",
-            data_schema=self._huawei_schema(current_battery, battery_num),
-            errors=errors,
-            description_placeholders={
-                "battery_num": str(battery_num),
-                "proxy_url": _MODBUS_PROXY_URL,
-            },
-        )
-
-    async def _huawei_search(self, host: str, port: int, errors: dict) -> FlowResult | None:
-        """Look for inverters on the bus; returns None when nothing usable was found.
-
-        One match is taken straight away. Several mean a cascade, which only the
-        user can resolve — a battery belongs to one of them.
-        """
-        _LOGGER.info("Scanning %s:%s for Huawei inverters", host, port)
-        found = await HuaweiSolarDriver.scan_slave_ids(self.hass, host, port)
-        with_battery = [candidate for candidate in found if candidate[2]]
-        if len(with_battery) == 1:
-            sid = with_battery[0][0]
-            ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                self.hass, host, port, sid
-            )
-            if ok:
-                _LOGGER.info("Found a Huawei battery on slave %s", sid)
-                # A mismatch leaves its own error behind and must not be
-                # papered over by the scan verdict below.
-                return await self._huawei_store(
-                    sid, model, max_charge, max_discharge, serial, inverter_max, errors
-                )
-        if len(with_battery) > 1:
-            self._huawei_candidates = with_battery
-            return await self.async_step_battery_connection_huawei_slave()
-        # A reachable inverter with no SOC means no battery is attached, which is
-        # a different mistake than an unreachable address.
-        errors["base"] = "no_battery" if found else "cannot_connect"
-        return None
-
-    async def async_step_battery_connection_huawei_slave(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Pick which inverter on the bus this battery belongs to."""
-        candidates = getattr(self, "_huawei_candidates", [])
-        if user_input is not None:
-            slave_id = int(user_input[CONF_SLAVE_ID])
-            pending = self._huawei_pending
-            ok, model, max_charge, max_discharge, serial, inverter_max = await HuaweiSolarDriver.probe(
-                self.hass, pending[CONF_HOST], pending[CONF_PORT], slave_id
-            )
-            errors: dict[str, str] = {}
-            if ok:
-                result = await self._huawei_store(
-                    slave_id, model, max_charge, max_discharge, serial, inverter_max,
-                    errors, "base",
-                )
-                if result is not None:
-                    return result
-            return self.async_show_form(
-                step_id="battery_connection_huawei_slave",
-                data_schema=self._huawei_slave_schema(candidates),
-                errors=errors or {"base": "cannot_connect"},
-                description_placeholders={"count": str(len(candidates))},
-            )
-
-        return self.async_show_form(
-            step_id="battery_connection_huawei_slave",
-            data_schema=self._huawei_slave_schema(candidates),
-            description_placeholders={"count": str(len(candidates))},
-        )
-
-    async def _huawei_store(
-        self, slave_id, model, max_charge, max_discharge, serial, inverter_max,
-        errors, error_key: str = "huawei_battery_device",
-    ) -> FlowResult | None:
-        """Commit a validated Huawei battery, or refuse a mismatched pairing.
-
-        On the service path the battery is named twice over: once as a Modbus
-        address and once as a device in the registry. Nothing forces those to be
-        the same inverter, and on a cascade they easily are not — telemetry would
-        then come from one unit while the commands went to another. The inverter
-        serial shows up on both sides, so the pairing can be checked. Returns
-        None with ``errors`` filled when it does not hold.
-        """
-        device_id = self._huawei_pending.get("huawei_battery_device_id")
-        if not _huawei_device_matches_inverter(
-            self.hass, device_id, serial, slave_id
-        ):
-            errors[error_key] = "huawei_device_mismatch"
-            return None
-        self._current_battery_data.update({
-            **self._huawei_pending,
-            CONF_SLAVE_ID: slave_id,
-            "brand": "huawei",
-            "huawei_model": model,
-        })
-        if max_charge:
-            self._current_battery_data["device_max_charge_power"] = int(max_charge)
-        if max_discharge:
-            self._current_battery_data["device_max_discharge_power"] = int(max_discharge)
-        if inverter_max:
-            self._current_battery_data["device_inverter_max_power"] = int(inverter_max)
-        # An EMMA on the same bus carries the installation's grid meter. Finding
-        # it here means a user with one gets a grid reading fast enough to
-        # control against without configuring anything.
-        emma = await HuaweiSolarDriver.find_emma_slave_id(
-            self.hass, self._huawei_pending[CONF_HOST], self._huawei_pending[CONF_PORT]
-        )
-        if emma is not None:
-            self._current_battery_data["huawei_emma_slave_id"] = emma
-        # What the battery reports today is the sensible starting value; the
-        # form's ceiling is wider, because adding a pack raises it.
-        for key, probed in (
-            ("max_charge_power", max_charge),
-            ("max_discharge_power", max_discharge),
-        ):
-            if probed and not self._current_battery_data.get(key):
-                self._current_battery_data[key] = int(probed)
-        return await self.async_step_battery_limits()
-
-    @staticmethod
-    def _huawei_slave_schema(candidates: list) -> vol.Schema:
-        return vol.Schema({
-            vol.Required(CONF_SLAVE_ID, default=str(candidates[0][0]) if candidates else "1"):
-                SelectSelector(SelectSelectorConfig(
-                    options=[
-                        {"value": str(sid), "label": f"{model} — Slave {sid}"}
-                        for sid, model, _battery in candidates
-                    ],
-                    mode=SelectSelectorMode.LIST,
-                )),
-        })
-
-    @staticmethod
-    def _huawei_schema(current_battery: dict, battery_num: int) -> vol.Schema:
-        """Form for a Huawei battery.
-
-        The battery device is optional because it is only needed for the service
-        control path; with direct writes the driver addresses the inverter over
-        Modbus and needs nothing from huawei_solar. Requiring it there would make
-        the form impossible to submit on an installation that does not run that
-        integration at all. Which of the two is missing is checked on submit.
-        """
-        return vol.Schema({
-            vol.Required(
-                CONF_NAME,
-                default=current_battery.get(CONF_NAME, f"Huawei LUNA2000 {battery_num}"),
-            ): str,
-            vol.Required(CONF_HOST, default=current_battery.get(CONF_HOST, "")): str,
-            vol.Optional(CONF_PORT, default=current_battery.get(CONF_PORT, 502)): int,
-            # No default: an empty field means "go and find it". The id is not
-            # derivable, so prefilling a guess would only invite the user to
-            # accept a wrong one.
-            # A selector, not a bare vol.Any: the frontend is handed a
-            # serialised schema, and vol.Any has no serialised form — a form
-            # containing one cannot be drawn at all.
-            vol.Optional(
-                CONF_SLAVE_ID,
-                description={"suggested_value": current_battery.get(CONF_SLAVE_ID)},
-            ): NumberSelector(
-                NumberSelectorConfig(min=0, max=247, step=1, mode=NumberSelectorMode.BOX)
-            ),
-            vol.Optional(
-                "huawei_direct_write",
-                default=current_battery.get("huawei_direct_write", False),
-            ): bool,
-            vol.Optional(
-                "huawei_battery_device",
-                description={
-                    "suggested_value": current_battery.get("huawei_battery_device_id")
-                },
-            ): DeviceSelector(
-                DeviceSelectorConfig(integration=HUAWEI_SOLAR_DOMAIN, model="Batteries")
-            ),
-        })
-
-    async def async_step_battery_connection_hoymiles(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure a Hoymiles MQTT device id in the options flow."""
-        errors = {}
-        current_batteries = self.config_entry.data.get("batteries", [])
-        current = current_batteries[self.battery_index] if self.battery_index < len(current_batteries) else {}
-        if user_input is not None:
-            device_id = user_input["device_id"].strip()
-            ok, caps = await HoymilesMqttDriver.probe(
-                self.hass,
-                device_id,
-                model_hint=_hoymiles_model_hint(user_input),
-            )
-            if not ok:
-                errors["base"] = caps.get("error", "cannot_connect")
-            else:
-                self._current_battery_data.update({CONF_NAME: user_input[CONF_NAME], CONF_HOST: device_id,
-                    CONF_PORT: 0, "device_id": device_id, "brand": "hoymiles"})
-                _hoymiles_apply_probe_caps(
-                    self._current_battery_data,
-                    caps,
-                    upgrade_legacy_defaults=bool(current),
-                )
-                return await self.async_step_battery_limits()
-        model_field, model_selector = _hoymiles_model_selector(
-            current.get("hoymiles_model", _HOYMILES_MODEL_AUTO)
-        )
-        return self.async_show_form(step_id="battery_connection_hoymiles", data_schema=vol.Schema({
-            vol.Required(CONF_NAME, default=current.get(CONF_NAME, f"Hoymiles {self.battery_index + 1}")): str,
-            vol.Required("device_id", default=current.get("device_id", current.get(CONF_HOST, ""))): str,
-            model_field: model_selector,
-        }), errors=errors, description_placeholders={"battery_num": str(self.battery_index + 1)})
-
-    async def async_step_battery_connection_anker(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure connection details for an Anker Solarbank Max AC / 4 E5000 Pro."""
-        errors = {}
-
-        try:
-            battery_num = self.battery_index + 1
-            current_batteries = self.config_entry.data.get("batteries", [])
-
-            if user_input is not None:
-                host = user_input[CONF_HOST]
-                port = int(user_input.get(CONF_PORT, 502))
-                slave_id = int(user_input.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID))
-                ok, caps = await _validate_anker_connection(
-                    self.hass,
-                    self.config_entry.entry_id,
-                    host,
-                    port,
-                    slave_id,
-                )
-                if not ok:
-                    errors["base"] = "cannot_connect"
-                else:
-                    self._current_battery_data.update({
-                        CONF_NAME: user_input[CONF_NAME],
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        CONF_SLAVE_ID: slave_id,
-                        "brand": "anker",
-                    })
-                    _anker_apply_probe_caps(self._current_battery_data, caps)
-                    return await self.async_step_battery_limits()
-
-            if self.battery_index < len(current_batteries):
-                current_battery = current_batteries[self.battery_index]
-                defaults = {
-                    CONF_NAME: current_battery.get(CONF_NAME, f"Anker Solarbank {battery_num}"),
-                    CONF_HOST: current_battery.get(CONF_HOST, ""),
-                    CONF_PORT: current_battery.get(CONF_PORT, 502),
-                    CONF_SLAVE_ID: current_battery.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
-                }
-            else:
-                defaults = {
-                    CONF_NAME: f"Anker Solarbank {battery_num}",
-                    CONF_HOST: "",
-                    CONF_PORT: 502,
-                    CONF_SLAVE_ID: DEFAULT_SLAVE_ID,
-                }
-        except Exception as e:
-            _LOGGER.error("Error in options flow battery_connection_anker step: %s", e, exc_info=True)
-            return self.async_abort(reason="unknown_error")
-
-        return self.async_show_form(
-            step_id="battery_connection_anker",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): str,
-                    vol.Required(CONF_HOST, default=defaults[CONF_HOST]): str,
-                    vol.Optional(CONF_PORT, default=defaults[CONF_PORT]): int,
-                    vol.Required(CONF_SLAVE_ID, default=defaults[CONF_SLAVE_ID]):
-                        vol.All(NumberSelector(NumberSelectorConfig(min=1, max=247, step=1, mode=NumberSelectorMode.BOX)), vol.Coerce(int)),
-                }
-            ),
-            errors=errors,
             description_placeholders={"battery_num": str(battery_num)},
         )
 
@@ -5048,29 +2828,10 @@ class OptionsFlowHandler(OptionsFlow):
         errors: dict[str, str] = {}
         try:
             battery_num = self.battery_index + 1
-            brand = self._current_battery_data.get("brand", "marstek")
-            if brand == "zendure":
-                max_charge_power, max_discharge_power = _zendure_power_limits(
-                    self._current_battery_data.get("zendure_model", "2400ac_pro")
-                )
-            elif brand == "anker":
-                max_charge_power, max_discharge_power = _anker_power_ceilings(
-                    self._current_battery_data
-                )
-            elif brand == "sessy":
-                max_charge_power = _SESSY_MAX_CHARGE_POWER_W
-                max_discharge_power = _SESSY_MAX_DISCHARGE_POWER_W
-            elif brand == "indevolt":
-                max_charge_power, max_discharge_power = _indevolt_power_ceilings(self._current_battery_data)
-            elif brand == "hoymiles":
-                max_charge_power, max_discharge_power = _hoymiles_power_ceilings(self._current_battery_data)
-            elif brand == "huawei":
-                max_charge_power, max_discharge_power = _huawei_power_ceilings(self._current_battery_data)
-            else:
-                battery_version = self._current_battery_data.get(CONF_BATTERY_VERSION, DEFAULT_VERSION)
-                max_charge_power = max_discharge_power = max_power_for_battery_version(
-                    battery_version, self._current_battery_data.get("ems_version")
-                )
+            brand = self._current_battery_data.get("brand", DEFAULT_BRAND)
+            limits = _limits_setup(brand)
+            ctx = _setup_context(self, brand)
+            max_charge_power, max_discharge_power = limits.power_ceilings(self._current_battery_data)
             (
                 soc_min_lo,
                 soc_min_hi,
@@ -5102,41 +2863,28 @@ class OptionsFlowHandler(OptionsFlow):
                     merged.update(self._current_battery_data)
                 else:
                     merged = dict(self._current_battery_data)
-                if brand == "anker":
-                    charge_w, discharge_w = _anker_power_ceilings(merged)
-                    merged["max_charge_power"] = charge_w
-                    merged["max_discharge_power"] = discharge_w
-                else:
-                    merged["max_charge_power"] = int(user_input["max_charge_power"])
-                    merged["max_discharge_power"] = int(user_input["max_discharge_power"])
-                merged["max_soc"] = int(user_input["max_soc"])
-                merged["min_soc"] = int(user_input["min_soc"])
+                # The form may not offer some of them (the brand's hook sets them).
+                for key in ("max_charge_power", "max_discharge_power", "max_soc", "min_soc"):
+                    if key in user_input:
+                        merged[key] = int(user_input[key])
+                        # The slider's value, when it has one, wins at setup.
+                        if f"user_{key}" in merged:
+                            merged[f"user_{key}"] = merged[key]
                 if self.config_entry.data.get(
                     CONF_THREE_PHASE_ENABLED,
                     self.config_data.get(CONF_THREE_PHASE_ENABLED, DEFAULT_THREE_PHASE_ENABLED),
                 ):
                     merged[CONF_BATTERY_PHASE] = normalize_battery_phase(phase)
-                _seed_software_power_limits(merged, brand)
+                limits.finalize_limits(merged, user_input, self._current_battery_data, ctx)
                 # Hysteresis is mandatory; floor the percent against SOC drift.
                 merged["enable_charge_hysteresis"] = True
                 merged["charge_hysteresis_percent"] = max(
                     MIN_CHARGE_HYSTERESIS_PERCENT,
-                    int(user_input.get("charge_hysteresis_percent", DEFAULT_CHARGE_HYSTERESIS_PERCENT)),
+                    int(user_input.get(
+                        "charge_hysteresis_percent",
+                        merged.get("charge_hysteresis_percent", DEFAULT_CHARGE_HYSTERESIS_PERCENT),
+                    )),
                 )
-                merged["backup_offgrid_threshold"] = int(user_input.get("backup_offgrid_threshold", 50))
-                merged[CONF_DC_PV_CONNECTED] = bool(
-                    user_input.get(CONF_DC_PV_CONNECTED, True)
-                ) if merged.get(CONF_BATTERY_VERSION) in ("vA", "vD") else False
-                merged[CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED] = (
-                    False if brand in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt")
-                    else user_input.get(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED)
-                )
-                if brand in ("zendure", "sessy", "hoymiles"):
-                    capacity_default = (
-                        _hoymiles_capacity_default(self._current_battery_data)
-                        if brand == "hoymiles" else 0.0
-                    )
-                    merged["battery_capacity_kwh"] = round(float(user_input.get("battery_capacity_kwh", capacity_default)), 2)
                 _apply_mac_tracking(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
@@ -5150,28 +2898,15 @@ class OptionsFlowHandler(OptionsFlow):
             if self.battery_index < len(current_batteries):
                 current_battery = dict(current_batteries[self.battery_index])
                 current_battery.update(self._current_battery_data)
+                live = _live_limits(ctx, brand)
                 defaults = {
-                    "max_charge_power": min(current_battery.get("max_charge_power", max_charge_power), max_charge_power),
-                    "max_discharge_power": min(current_battery.get("max_discharge_power", max_discharge_power), max_discharge_power),
-                    "max_soc": current_battery.get("max_soc", soc_max_default),
-                    "min_soc": current_battery.get("min_soc", soc_min_default),
+                    "max_charge_power": min(_configured_power(current_battery, live, "max_charge_power", max_charge_power), max_charge_power),
+                    "max_discharge_power": min(_configured_power(current_battery, live, "max_discharge_power", max_discharge_power), max_discharge_power),
+                    "max_soc": live.get("max_soc", current_battery.get("max_soc", soc_max_default)),
+                    "min_soc": live.get("min_soc", current_battery.get("min_soc", soc_min_default)),
                     "charge_hysteresis_percent": max(
                         MIN_CHARGE_HYSTERESIS_PERCENT,
                         int(current_battery.get("charge_hysteresis_percent", DEFAULT_CHARGE_HYSTERESIS_PERCENT)),
-                    ),
-                    "backup_offgrid_threshold": current_battery.get("backup_offgrid_threshold", 50),
-                    CONF_DC_PV_CONNECTED: current_battery.get(
-                        CONF_DC_PV_CONNECTED,
-                        current_battery.get(CONF_BATTERY_VERSION) in ("vA", "vD"),
-                    ),
-                    CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED: current_battery.get(
-                        CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
-                        DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
-                    ),
-                    "battery_capacity_kwh": current_battery.get(
-                        "battery_capacity_kwh",
-                        _hoymiles_capacity_default(self._current_battery_data)
-                        if brand == "hoymiles" else 0.0,
                     ),
                     CONF_BATTERY_PHASE: normalize_battery_phase(
                         current_battery.get(CONF_BATTERY_PHASE, PHASE_UNASSIGNED)
@@ -5196,15 +2931,6 @@ class OptionsFlowHandler(OptionsFlow):
                     "max_soc": soc_max_default,
                     "min_soc": self._current_battery_data.get("min_soc", soc_min_default),
                     "charge_hysteresis_percent": DEFAULT_CHARGE_HYSTERESIS_PERCENT,
-                    "backup_offgrid_threshold": 50,
-                    CONF_DC_PV_CONNECTED: self._current_battery_data.get(
-                        CONF_BATTERY_VERSION
-                    ) in ("vA", "vD"),
-                    CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED: DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
-                    "battery_capacity_kwh": (
-                        _hoymiles_capacity_default(self._current_battery_data)
-                        if brand == "hoymiles" else 0.0
-                    ),
                     CONF_BATTERY_PHASE: PHASE_UNASSIGNED,
                 }
         except Exception as e:
@@ -5212,13 +2938,12 @@ class OptionsFlowHandler(OptionsFlow):
             return self.async_abort(reason="unknown_error")
 
         _schema: dict = {}
-        if brand != "anker":
-            _schema[vol.Required("max_charge_power", default=defaults["max_charge_power"])] = NumberSelector(
-                NumberSelectorConfig(min=100, max=max_charge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
-            )
-            _schema[vol.Required("max_discharge_power", default=defaults["max_discharge_power"])] = NumberSelector(
-                NumberSelectorConfig(min=100, max=max_discharge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
-            )
+        _schema[vol.Required("max_charge_power", default=defaults["max_charge_power"])] = NumberSelector(
+            NumberSelectorConfig(min=min(100, defaults["max_charge_power"]), max=max_charge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
+        )
+        _schema[vol.Required("max_discharge_power", default=defaults["max_discharge_power"])] = NumberSelector(
+            NumberSelectorConfig(min=min(100, defaults["max_discharge_power"]), max=max_discharge_power, step=50, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)
+        )
         _schema.update({
             vol.Required("max_soc", default=max(soc_max_lo, min(soc_max_hi, defaults["max_soc"]))):
                 NumberSelector(NumberSelectorConfig(min=soc_max_lo, max=soc_max_hi, step=1, mode=NumberSelectorMode.SLIDER)),
@@ -5226,35 +2951,8 @@ class OptionsFlowHandler(OptionsFlow):
                 NumberSelector(NumberSelectorConfig(min=soc_min_lo, max=soc_min_hi, step=1, mode=NumberSelectorMode.SLIDER)),
             vol.Required("charge_hysteresis_percent", default=defaults["charge_hysteresis_percent"]):
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
-            vol.Required("backup_offgrid_threshold", default=defaults["backup_offgrid_threshold"]):
-                NumberSelector(NumberSelectorConfig(min=0, max=2500, step=10, unit_of_measurement="W", mode=NumberSelectorMode.SLIDER)),
         })
-        if (
-            brand == "marstek"
-            and self._current_battery_data.get(CONF_BATTERY_VERSION) in ("vA", "vD")
-        ):
-            _schema[
-                vol.Required(
-                    CONF_DC_PV_CONNECTED,
-                    default=defaults[CONF_DC_PV_CONNECTED],
-                )
-            ] = BooleanSelector()
-        if brand not in ("zendure", "anker", "sessy", "hoymiles", "huawei", "indevolt"):
-            _schema[vol.Required(CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED, default=defaults[CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED])] = bool
-        if brand == "sessy":
-            saved_capacity = float(defaults["battery_capacity_kwh"])
-            capacity_field = (
-                vol.Required("battery_capacity_kwh", default=saved_capacity)
-                if saved_capacity > 0
-                else vol.Required("battery_capacity_kwh")
-            )
-            _schema[capacity_field] = NumberSelector(
-                NumberSelectorConfig(min=0.01, max=100, step=0.01, unit_of_measurement="kWh", mode=NumberSelectorMode.BOX)
-            )
-        elif brand in ("zendure", "hoymiles"):
-            _schema[vol.Optional("battery_capacity_kwh", default=defaults["battery_capacity_kwh"])] = NumberSelector(
-                NumberSelectorConfig(min=0, max=100, step=0.01, unit_of_measurement="kWh", mode=NumberSelectorMode.BOX)
-            )
+        _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
         if self.config_entry.data.get(
             CONF_THREE_PHASE_ENABLED,
             self.config_data.get(CONF_THREE_PHASE_ENABLED, DEFAULT_THREE_PHASE_ENABLED),
@@ -5418,6 +3116,7 @@ class OptionsFlowHandler(OptionsFlow):
             if user_input.get("configure_excluded_devices", False):
                 # Reset excluded_devices list to start fresh
                 self.excluded_devices = []
+                self._excluded_cursor = 0
                 return await self.async_step_add_excluded_device()
             else:
                 self.config_data["excluded_devices"] = []
@@ -5444,6 +3143,10 @@ class OptionsFlowHandler(OptionsFlow):
     ) -> FlowResult:
         """Add an excluded device configuration."""
         errors: dict[str, str] = {}
+        if user_input is not None and user_input.get("remove_device"):
+            # Drop the stored device at this position and move on to the next.
+            self._excluded_cursor += 1
+            return await self.async_step_add_more_excluded_devices()
         if user_input is not None:
             ev_no_telemetry = user_input.get("ev_charger_no_telemetry", False)
             dynamic_power_control = user_input.get("dynamic_power_control", False)
@@ -5486,7 +3189,7 @@ class OptionsFlowHandler(OptionsFlow):
             # replacing the device at this position must not inherit a disabled
             # state the user cannot see here, let alone change.
             stored = self.config_entry.data.get("excluded_devices", [])
-            index = len(self.excluded_devices)
+            index = self._excluded_cursor
             previous = stored[index] if index < len(stored) else {}
             identity_field = (
                 "power_sensor" if previous.get("power_sensor") else "activity_sensor"
@@ -5495,6 +3198,7 @@ class OptionsFlowHandler(OptionsFlow):
             if previous_id and previous_id == excluded_device.get(identity_field):
                 excluded_device = {**previous, **excluded_device}
             self.excluded_devices.append(excluded_device)
+            self._excluded_cursor += 1
 
             # Check if user wants to add more devices (max 4)
             if len(self.excluded_devices) < 4:
@@ -5505,9 +3209,10 @@ class OptionsFlowHandler(OptionsFlow):
 
         # Load existing excluded devices if available and not yet added
         current_devices = self.config_entry.data.get("excluded_devices", [])
-        device_num = len(self.excluded_devices)
+        device_num = self._excluded_cursor
+        editing_stored = device_num < len(current_devices)
 
-        if device_num < len(current_devices):
+        if editing_stored:
             current_device = current_devices[device_num]
             default_sensor = current_device.get("power_sensor", "")
             default_included = current_device.get("included_in_consumption", True)
@@ -5538,32 +3243,26 @@ class OptionsFlowHandler(OptionsFlow):
             default_remaining_presence = ""
 
         device_num += 1
-        power_sensor_field = (
-            vol.Optional("power_sensor", default=default_sensor)
-            if default_sensor
-            else vol.Optional("power_sensor")
+        # Suggested, not default: the frontend drops a cleared field and a
+        # voluptuous default would put the stored sensor back (#975).
+        prefill = {
+            "power_sensor": default_sensor,
+            "activity_sensor": default_activity_sensor,
+            "remaining_demand_sensor": default_remaining_demand,
+            "remaining_demand_presence_sensor": default_remaining_presence,
+        }
+        power_sensor_field, activity_sensor_field, remaining_demand_field, remaining_presence_field = (
+            vol.Optional(key, description=_suggested(prefill, key)) for key in prefill
         )
-        activity_sensor_field = (
-            vol.Optional("activity_sensor", default=default_activity_sensor)
-            if default_activity_sensor
-            else vol.Optional("activity_sensor")
-        )
-        remaining_demand_field = (
-            vol.Optional("remaining_demand_sensor", default=default_remaining_demand)
-            if default_remaining_demand
-            else vol.Optional("remaining_demand_sensor")
-        )
-        remaining_presence_field = (
-            vol.Optional(
-                "remaining_demand_presence_sensor", default=default_remaining_presence
-            )
-            if default_remaining_presence
-            else vol.Optional("remaining_demand_presence_sensor")
+        # Only a stored device can be removed; a new one is just not added.
+        remove_field = (
+            {vol.Optional("remove_device", default=False): bool} if editing_stored else {}
         )
         return self.async_show_form(
             step_id="add_excluded_device",
             data_schema=vol.Schema(
                 {
+                    **remove_field,
                     power_sensor_field:
                         EntitySelector(EntitySelectorConfig(domain="sensor")),
                     activity_sensor_field:
@@ -5609,7 +3308,7 @@ class OptionsFlowHandler(OptionsFlow):
 
         # Check if there are more existing devices to show
         existing_devices = self.config_entry.data.get("excluded_devices", [])
-        has_more_existing = len(self.excluded_devices) < len(existing_devices)
+        has_more_existing = self._excluded_cursor < len(existing_devices)
 
         return self.async_show_form(
             step_id="add_more_excluded_devices",
@@ -5728,137 +3427,6 @@ class OptionsFlowHandler(OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_dynamic_pricing_config(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Configure dynamic pricing predictive grid charging in options flow.
-
-        Only the price sources live here: they need validating against
-        ``hass.states`` and a platform reload. Thresholds, feature toggles and
-        every power/SOC limit are dashboard entities writing the same keys.
-        """
-        errors: dict[str, str] = {}
-        existing_config = self.config_entry.data
-
-        if user_input is not None:
-            try:
-                integration_type = user_input[CONF_PRICE_INTEGRATION_TYPE]
-                price_sensor = user_input.get(CONF_PRICE_SENSOR)
-
-                # Tibber has no price sensor - it polls the tibber.get_prices service.
-                if integration_type == PRICE_INTEGRATION_TIBBER:
-                    price_sensor = None
-                    if not self.hass.services.has_service("tibber", "get_prices"):
-                        errors[CONF_PRICE_INTEGRATION_TYPE] = "tibber_unavailable"
-                elif not price_sensor:
-                    errors[CONF_PRICE_SENSOR] = "sensor_not_found"
-                else:
-                    error = _validate_price_sensor(
-                        self.hass, price_sensor, integration_type
-                    )
-                    if error:
-                        errors[CONF_PRICE_SENSOR] = error
-
-                errors.update(
-                    _validate_export_price_input(self.hass, user_input, integration_type)
-                )
-                forecast_sensor = _resolve_forecast_sensor(
-                    self.hass, existing_config, user_input, errors
-                )
-
-                if not errors:
-                    self.config_data["enable_predictive_charging"] = True
-                    self.config_data[CONF_PREDICTIVE_CHARGING_MODE] = PREDICTIVE_MODE_DYNAMIC_PRICING
-                    self.config_data[CONF_PRICE_INTEGRATION_TYPE] = integration_type
-                    self.config_data[CONF_PRICE_SENSOR] = price_sensor
-                    self.config_data[CONF_SOLAR_FORECAST_SENSOR] = forecast_sensor
-                    self.config_data["charging_time_slot"] = None
-                    # Cleared entity/select fields arrive absent, so read them
-                    # straight from the submission rather than falling back to
-                    # the stored value - that is what makes the clear button work.
-                    self.config_data[CONF_EXPORT_PRICE_SENSOR] = user_input.get(
-                        CONF_EXPORT_PRICE_SENSOR
-                    )
-                    self.config_data[CONF_EXPORT_PRICE_INTEGRATION_TYPE] = user_input.get(
-                        CONF_EXPORT_PRICE_INTEGRATION_TYPE
-                    )
-                    self.config_data[CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED] = user_input.get(
-                        CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                        existing_config.get(
-                            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                            DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                        ),
-                    )
-                    return await self._save_and_finish()
-            except Exception as e:
-                _LOGGER.error("Error validating dynamic pricing config: %s", e)
-                errors["base"] = "unknown"
-
-        form_input = user_input or {}
-        default_integration = form_input.get(
-            CONF_PRICE_INTEGRATION_TYPE,
-            existing_config.get(CONF_PRICE_INTEGRATION_TYPE, PRICE_INTEGRATION_NORDPOOL),
-        )
-        default_sensor = form_input.get(
-            CONF_PRICE_SENSOR, existing_config.get(CONF_PRICE_SENSOR, "")
-        )
-        default_export_sensor = (
-            form_input.get(CONF_EXPORT_PRICE_SENSOR)
-            if user_input is not None
-            else existing_config.get(CONF_EXPORT_PRICE_SENSOR)
-        )
-        default_export_type = (
-            form_input.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
-            if user_input is not None
-            else existing_config.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
-        )
-
-        schema_dict: dict = {
-            vol.Required(CONF_PRICE_INTEGRATION_TYPE, default=default_integration):
-                _price_integration_type_selector(),
-            # Optional: not used by Tibber, which polls the tibber.get_prices service.
-            vol.Optional(CONF_PRICE_SENSOR, default=default_sensor if default_sensor else vol.UNDEFINED):
-                EntitySelector(EntitySelectorConfig(domain="sensor")),
-        }
-        # Clearable: suggested_value pre-fills without voluptuous restoring the
-        # old value when the field is emptied.
-        schema_dict[vol.Optional(
-            CONF_EXPORT_PRICE_SENSOR,
-            description={"suggested_value": default_export_sensor} if default_export_sensor else {},
-        )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
-        schema_dict[vol.Optional(
-            CONF_EXPORT_PRICE_INTEGRATION_TYPE,
-            description={"suggested_value": default_export_type} if default_export_type else {},
-        )] = _price_integration_type_selector(_price_integration_export_options())
-        # Always shown: the provider is picked in this same form, so hiding it
-        # until Zonneplan is saved meant a second visit. The engine ignores it
-        # unless the export curve is Zonneplan.
-        schema_dict[vol.Optional(
-            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-            default=form_input.get(
-                CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                existing_config.get(
-                    CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                    DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
-                ),
-            ),
-        )] = BooleanSelector()
-        if not _has_global_forecast_sensor(existing_config):
-            default_forecast = (
-                form_input.get("solar_forecast_sensor")
-                if user_input is not None
-                else existing_config.get("solar_forecast_sensor", "")
-            )
-            schema_dict[vol.Optional(
-                "solar_forecast_sensor",
-                description={"suggested_value": default_forecast} if default_forecast else {},
-            )] = EntitySelector(EntitySelectorConfig(domain="sensor"))
-        return self.async_show_form(
-            step_id="dynamic_pricing_config",
-            data_schema=vol.Schema(schema_dict),
-            errors=errors,
-        )
-
     async def async_step_realtime_price_config(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -5914,3 +3482,14 @@ class OptionsFlowHandler(OptionsFlow):
             data_schema=vol.Schema(schema_dict),
             errors=errors,
         )
+
+
+def _install_registered_driver_steps() -> None:
+    """Generate the flow steps of every registered brand that declares a SETUP."""
+    for brand, driver in registry.DRIVERS.items():
+        if driver.SETUP is not None:
+            for flow_class in (MarstekVenusConfigFlow, OptionsFlowHandler):
+                _install_driver_steps(flow_class, driver.SETUP, brand)
+
+
+_install_registered_driver_steps()

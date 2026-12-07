@@ -10,7 +10,7 @@ worth of power. Its bounds now follow the *configured* system power envelope:
 narrowed by the optional system-wide cap when that feature is on.
 
 Same lightweight style as ``test_price_threshold_number.py``: ``SimpleNamespace``
-stand-ins for hass/entry, no HA runtime. ``MarstekConfigNumberEntity.__init__``
+stand-ins for hass/entry, no HA runtime. ``ConfigNumberEntity.__init__``
 only calls the pure ``system_entity_id`` helper, so direct construction is safe,
 and every case asserts through the real properties rather than the bare helper.
 """
@@ -33,7 +33,7 @@ from custom_components.omnibattery.const import (
     effective_system_power,
     total_battery_power,
 )
-from custom_components.omnibattery.number import MarstekConfigNumberEntity
+from custom_components.omnibattery.number import ConfigNumberEntity
 
 TARGET_DEF = next(
     d for d in CONFIG_NUMBER_DEFINITIONS if d["key"] == CONF_TARGET_GRID_POWER
@@ -52,7 +52,7 @@ def _bat(charge, discharge):
 
 
 def _entity(data, definition=TARGET_DEF):
-    return MarstekConfigNumberEntity(
+    return ConfigNumberEntity(
         SimpleNamespace(), SimpleNamespace(data=data), definition
     )
 
@@ -260,7 +260,11 @@ def test_other_config_numbers_keep_their_authored_bounds(definition):
 
 
 def test_dynamic_power_bounds_are_marked_for_target_and_system_caps():
-    marked = [d for d in CONFIG_NUMBER_DEFINITIONS if d.get("dynamic_bounds")]
+    marked = [
+        d for d in CONFIG_NUMBER_DEFINITIONS
+        if d.get("dynamic_bounds")
+        in (DYNAMIC_BOUNDS_SYSTEM_POWER, DYNAMIC_BOUNDS_SYSTEM_POWER_CAP)
+    ]
     assert {d["key"] for d in marked} == {
         CONF_TARGET_GRID_POWER,
         CONF_SYSTEM_MAX_CHARGE_POWER,

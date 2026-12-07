@@ -57,6 +57,8 @@ CONTEXT_DYNAMIC_PRICE = 4
 CONTEXT_TIME_SLOT = 8
 CONTEXT_REALTIME_PRICE = 16
 CONTEXT_HOURLY_BALANCE = 32
+# The integration blocks discharge to keep stored energy for later.
+CONTEXT_BATTERY_HOLD = 64
 CONTEXT_NONE = 0
 CONTEXT_MASK_ALL = (
     CONTEXT_SETPOINT
@@ -65,6 +67,7 @@ CONTEXT_MASK_ALL = (
     | CONTEXT_TIME_SLOT
     | CONTEXT_REALTIME_PRICE
     | CONTEXT_HOURLY_BALANCE
+    | CONTEXT_BATTERY_HOLD
 )
 
 STATE_PAST = "past"
@@ -112,6 +115,7 @@ CONTEXT_NAMES = {
     CONTEXT_TIME_SLOT: "time_slot",
     CONTEXT_REALTIME_PRICE: "realtime_price",
     CONTEXT_HOURLY_BALANCE: "hourly_balance",
+    CONTEXT_BATTERY_HOLD: "battery_hold",
 }
 _CONTEXT_ALIASES = {
     "setpoint": CONTEXT_SETPOINT,
@@ -128,6 +132,7 @@ _CONTEXT_ALIASES = {
     "hourly_balance": CONTEXT_HOURLY_BALANCE,
     "hourly_net_balance": CONTEXT_HOURLY_BALANCE,
     "net_balance": CONTEXT_HOURLY_BALANCE,
+    "battery_hold": CONTEXT_BATTERY_HOLD,
 }
 
 
@@ -1072,7 +1077,6 @@ def simulate_battery_projection(
     grid_charge_decisions: Any = None,
     charge_availability: Any = None,
     charge_ceiling_pct: Any = None,
-    discharge_reserve_kwh: Any = None,
     discharge_reserve_fn: Callable[[datetime, float, float], float | None]
     | None = None,
     system_charge_power_w: float | None = None,
@@ -1094,14 +1098,12 @@ def simulate_battery_projection(
     interval in which charging is permitted.  Optional ``charge_ceiling_pct``
     values raise a battery's max SOC for that interval (a weekly full charge
     due later in the horizon); they never lower it, and the charge-hysteresis
-    latch does not apply while raised.  Optional ``discharge_reserve_kwh``
-    values are the stored energy above the batteries' floors that the discharge
-    reserve keeps for later, dearer slots: discharge in that interval leaves at
-    least that much in the fleet.  Optional ``discharge_reserve_fn`` asks the
-    reserve itself, with ``(interval start, usable kWh, free space kWh)`` as
-    the projection has them after the interval's charge, so energy that only
-    arrives later is held too; a number it returns replaces that interval's
-    ``discharge_reserve_kwh``, None keeps it.  It must not have side effects.
+    latch does not apply while raised.  Optional ``discharge_reserve_fn`` gives
+    the stored energy above the batteries' floors kept for later in an interval
+    (the plan's holds, a weekly hold, a Time Slot window), from ``(interval
+    start, usable kWh, free space kWh)`` as the projection has them after the
+    interval's charge; discharge there leaves at least that much in the fleet,
+    None keeps nothing.  It must not have side effects.
     System-wide charge/discharge
     limits cap the aggregate AC-side flow in each interval in addition to every
     battery's own power limit.
@@ -1357,9 +1359,9 @@ def simulate_battery_projection(
 
         # Run discharge after all charge allocation.  A given battery cannot
         # charge and discharge in the same interval, but distinct batteries
-        # may still coexist in opposite directions.  Energy the discharge
-        # reserve keeps for a later slot is not spent here.
-        reserve_floor = _metadata_value(discharge_reserve_kwh, index, interval_list)
+        # may still coexist in opposite directions.  Energy kept for a later
+        # slot is not spent here.
+        reserve_floor = None
         if discharge_reserve_fn is not None and interval.start is not None:
             usable = sum(
                 max(0.0, states[key] - values["minimum"])
@@ -1483,6 +1485,19 @@ def simulate_battery_projection(
         context = _metadata_value(context_masks, index, interval_list)
         if context is None:
             context = interval.context_mask
+        # The reserve, not the power or an empty battery, left this house
+        # load to the grid: the battery is held on purpose.
+        if (
+            reserve_floor is not None
+            and grid_to_battery <= _EPSILON
+            and grid_to_home > _EPSILON
+            and reserve_room <= _EPSILON
+            and any(
+                states[key] - values["minimum"] > _EPSILON
+                for key, values in per_battery.items()
+            )
+        ):
+            context = int(context or 0) | CONTEXT_BATTERY_HOLD
         action_mask = compose_action_mask(
             solar_charge=solar_to_battery > _EPSILON,
             grid_charge=grid_to_battery > _EPSILON,
@@ -2376,6 +2391,7 @@ __all__ = [
     "CONTEXT_CHARGE_DELAY",
     "CONTEXT_DYNAMIC_PRICE",
     "CONTEXT_HOURLY_BALANCE",
+    "CONTEXT_BATTERY_HOLD",
     "CONTEXT_MASK_ALL",
     "CONTEXT_NAMES",
     "CONTEXT_NONE",

@@ -20,10 +20,12 @@ from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.const import (
     CHARGE_EFFICIENCY,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
+    PREDICTIVE_MODE_TIME_SLOT,
 )
 from custom_components.omnibattery.pricing import PriceSlot
 from custom_components.omnibattery.pricing.engine import PricingManager
 from custom_components.omnibattery.tracking.consumption_profile import ConsumptionForecast
+from tests.conftest import _FakeMarstekDriver
 
 
 class _Coord:
@@ -31,6 +33,7 @@ class _Coord:
         self.min_soc = min_soc
         self.max_soc = max_soc
         self.data = {"battery_soc": soc, "battery_total_energy": capacity_kwh}
+        self.driver = _FakeMarstekDriver()
 
 
 async def _noop():
@@ -49,7 +52,7 @@ def _ctrl(coords, floor, *, solar="50.0", consumption=2.0):
         predictive_charging_enabled=True,
         predictive_charging_overridden=False,
         coordinators=list(coords),
-        _predictive_safety_margin_kwh=0.0,
+        _predictive_safety_margin_pct=0.0,
         _predictive_min_soc_floor=floor,
         _predictive_min_soc_floor_enabled=floor > 0,
         _daily_consumption_history=[],
@@ -599,7 +602,7 @@ def _floor_manager(soc, *extra_socs, floor=20.0):
         config_entry=SimpleNamespace(data={}, options={}),
         _consumption_tracker=tracker,
         solar_profile_mode="off",
-        _predictive_safety_margin_kwh=0.0,
+        _predictive_safety_margin_pct=0.0,
         _predictive_min_soc_floor=floor,
         _predictive_min_soc_floor_enabled=True,
         _active_time_slot_quota_kwh=None,
@@ -665,7 +668,7 @@ def test_lower_soc_at_window_start_asks_for_more_energy():
 def _held_floor_decision(soc, limit_w):
     manager = _floor_manager(soc)
     manager._controller._is_capacity_protection_soc_limited = lambda: True
-    manager._controller.capacity_protection_limit = limit_w
+    manager._controller.max_contracted_power = limit_w
     return manager._apply_time_slot_chronological_plan(
         {
             "should_charge": False,
@@ -686,12 +689,13 @@ def test_peak_shaving_hold_does_not_project_an_overnight_floor_charge():
 
 
 def test_peak_shaving_hold_still_counts_load_above_the_limit():
-    # 362 W load against a 50 W limit: the battery still shaves 312 W all
-    # night, which drains 45% past the 20% floor before sunrise.
+    # 362 W load against a 50 W cap: the battery still shaves 312 W all
+    # night, which drains 45% past the 20% floor before sunrise. The cap is
+    # also the grid import cap (#506), so it limits the charge that could
+    # answer the floor; only the floor projection is asserted here.
     decision = _held_floor_decision(45.0, limit_w=50)
 
     assert decision["floor_active"] is True
-    assert decision["should_charge"] is True
 
 
 def _no_discharge_floor_decision(scope):
@@ -829,7 +833,7 @@ def test_floor_below_the_band_charges_even_when_the_fleet_gap_is_small():
     """
     manager = _floor_manager(28.0, 33.0, floor=35.0)
     manager._controller._is_capacity_protection_soc_limited = lambda: True
-    manager._controller.capacity_protection_limit = 3600
+    manager._controller.max_contracted_power = 3600
     decision = manager._apply_time_slot_chronological_plan(
         {
             "should_charge": False,
@@ -943,6 +947,35 @@ def test_the_plan_publishes_the_total_less_the_grid_carried_load():
     assert decision["planned_grid_charge_kwh"] == pytest.approx(10.0 - carried, abs=1e-3)
 
 
+@pytest.mark.parametrize("system_limit_w, expected_w", [(850, 850), (0, 1600)])
+def test_the_plan_caps_the_discharge_power_at_the_system_limit(system_limit_w, expected_w):
+    """#1005: two 800 W batteries under an 850 W system discharge limit hand
+    out 850 W, not 1600; a disabled limit (0) leaves the sum."""
+    manager = _floor_manager(45.0, 45.0)
+    manager._controller._predictive_min_soc_floor_enabled = False
+    for coord in manager._controller.coordinators:
+        coord.effective_max_discharge_power = 800.0
+    manager._controller._configured_system_limit = (
+        lambda is_charging: 0 if is_charging else system_limit_w
+    )
+    decision = {
+        "should_charge": True,
+        "avg_consumption_kwh": _FLOOR_BASE_KW * 24,
+        "energy_deficit_kwh": 10.0,
+        "planned_grid_charge_kwh": 10.0,
+        "excluded_demand_claim_kwh": 0.0,
+    }
+
+    manager._build_chronological_plan(
+        now=datetime(2026, 9, 11, 1, 0, tzinfo=_FLOOR_TZ),
+        slots=[],
+        decision_data=decision,
+        price_ceiling=None,
+    )
+
+    assert decision["battery_discharge_limit_w"] == expected_w
+
+
 def test_daytime_no_discharge_window_credits_only_the_solar_surplus(monkeypatch):
     # Battery may not discharge 11:00-17:00, but the house still eats solar
     # first: only the surplus may be projected as battery charge.
@@ -1008,7 +1041,6 @@ def _shaving_floor_decision(threshold, *, held=False, floor=20.0):
     if threshold is not None:
         controller.capacity_protection_enabled = True
         controller.capacity_protection_soc_threshold = threshold
-        controller.capacity_protection_limit = 14000  # never caps the grid charge
         controller._is_capacity_protection_soc_limited = lambda: held
         controller._planning_floor_soc = (
             lambda c: ChargeDischargeController._planning_floor_soc(controller, c)
@@ -1052,15 +1084,11 @@ def test_peak_shaving_hold_keeps_min_soc_floor_for_the_projection():
     assert held["active_slot_energy_target_kwh"] < unheld["active_slot_energy_target_kwh"]
 
 
-@pytest.mark.parametrize(
-    ("margin", "reserve_on", "expected"),
-    [(0.05, True, True), (0.05, False, False), (0.0, True, False)],
-)
-def test_the_plan_knows_whether_the_discharge_reserve_holds_energy(
-    margin, reserve_on, expected
-):
-    # The reserve lets a valued deadline be served across an hour left to the
-    # grid, so it only matters while deadlines are valued (margin on).
+@pytest.mark.parametrize(("margin", "reserve_on"), [(0.05, True), (0.05, False), (0.0, False)])
+def test_dynamic_pricing_lets_the_plan_hold_without_the_reserve_switch(margin, reserve_on):
+    # #888: the optimizer may hold whenever deadlines are valued (always, in
+    # Dynamic Pricing: a zero margin means round-trip losses only), whatever
+    # the old switch says; the previous allocator never holds (D2).
     now = datetime(2026, 9, 11, 1, 0, tzinfo=_FLOOR_TZ)
     slots = [
         PriceSlot(now + timedelta(hours=h), now + timedelta(hours=h + 1), 0.40)
@@ -1091,7 +1119,46 @@ def test_the_plan_knows_whether_the_discharge_reserve_holds_energy(
         price_ceiling=None,
     )
 
-    assert requests[0].reserve_holds is expected
+    assert requests[0].hold_allowed is True
+
+
+@pytest.mark.parametrize(
+    ("mode", "efficiency"),
+    [(PREDICTIVE_MODE_DYNAMIC_PRICING, 0.85), (PREDICTIVE_MODE_TIME_SLOT, None)],
+)
+def test_zero_margin_values_deadlines_in_dynamic_pricing_only(mode, efficiency):
+    # Margin 0 means "round-trip losses only" in Dynamic Pricing; Time Slot
+    # prices are synthetic and never valued.
+    now = datetime(2026, 9, 11, 1, 0, tzinfo=_FLOOR_TZ)
+    slots = [
+        PriceSlot(now + timedelta(hours=h), now + timedelta(hours=h + 1), 0.40)
+        for h in range(5)
+    ]
+    manager = _floor_manager(25.0)
+    manager._controller.min_arbitrage_margin = 0.0
+    manager._controller.predictive_charging_mode = mode
+    manager._controller.round_trip_efficiency = 0.85
+    requests = []
+    evaluate = manager.evaluate_chronological_projection
+    manager.evaluate_chronological_projection = lambda request: (
+        requests.append(request) or evaluate(request)
+    )
+
+    manager._build_chronological_plan(
+        now=now,
+        slots=slots,
+        decision_data={
+            "should_charge": True,
+            "avg_consumption_kwh": _FLOOR_BASE_KW * 24,
+            "energy_deficit_kwh": 1.25,
+            "planned_grid_charge_kwh": 1.25,
+            "excluded_demand_claim_kwh": 0.0,
+        },
+        price_ceiling=None,
+    )
+
+    assert requests[0].import_value_efficiency == efficiency
+    assert requests[0].import_value_margin == 0.0
 
 
 def test_the_plan_sizes_its_slots_with_the_power_the_fleet_averages():
@@ -1103,7 +1170,8 @@ def test_the_plan_sizes_its_slots_with_the_power_the_fleet_averages():
 
     def power_w(with_limits):
         if with_limits:
-            manager._controller._battery_power_limit = lambda _c, _charging: 750.0
+            for coordinator in manager._controller.coordinators:
+                coordinator.effective_max_charge_power = 750
         decision = {
             "should_charge": True,
             "avg_consumption_kwh": _FLOOR_BASE_KW * 24,
@@ -1121,3 +1189,35 @@ def test_the_plan_sizes_its_slots_with_the_power_the_fleet_averages():
     room = [(100.0 - 20.0) / 100.0 * _FLOOR_CAP, (100.0 - 80.0) / 100.0 * _FLOOR_CAP]
     assert power_w(True) == round(sum(room) / (room[0] / 0.75) * 1000.0)
     assert power_w(True) < 1500
+
+
+def test_dynamic_pricing_sizes_energy_that_fits_now_with_the_room_of_now():
+    """#984 weighs the room each battery has after the fleet drains; energy
+    that fits in the room of now drains nothing, so the 20 % / 80 % fleet
+    keeps the average of the emptier battery, as in Time Slot."""
+    manager = _floor_manager(20.0, 80.0)
+    controller = manager._controller
+    controller._predictive_min_soc_floor_enabled = False
+    controller.predictive_charging_mode = PREDICTIVE_MODE_DYNAMIC_PRICING
+    controller.min_arbitrage_margin = 0.0
+    controller.round_trip_efficiency = 0.85
+    for coordinator in controller.coordinators:
+        coordinator.effective_max_charge_power = 750
+    room = [(100.0 - 20.0) / 100.0 * _FLOOR_CAP, (100.0 - 80.0) / 100.0 * _FLOOR_CAP]
+    decision = {
+        "should_charge": True,
+        "avg_consumption_kwh": _FLOOR_BASE_KW * 24,
+        "energy_deficit_kwh": sum(room),
+        "planned_grid_charge_kwh": sum(room),
+        "excluded_demand_claim_kwh": 0.0,
+    }
+    manager._build_chronological_plan(
+        now=datetime(2026, 9, 11, 1, 0, tzinfo=_FLOOR_TZ),
+        slots=[],
+        decision_data=decision,
+        price_ceiling=None,
+    )
+
+    assert decision["battery_charge_power_w"] == round(
+        sum(room) / (room[0] / 0.75) * 1000.0
+    )

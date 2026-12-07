@@ -1,5 +1,157 @@
 # Changelog
 
+## [2.0.0] - 2026-12-07
+
+> [!WARNING]
+> **Read before upgrading: you may have to change things**
+> - **Peak Shaving Limit is gone** (#506): **Max contracted power** is now **Maximum Grid Import** (same entity), always on (500 W minimum) and it also caps grid charging. On upgrade it takes the lower of the two values if Peak Shaving was on: **check it**. A "peaks only" setup (limit below the contracted power, #523, #843) must now set the cap itself to that value. **Re-import the Peak Shaving Limit Sync blueprint.**
+> - **Removed entities, update automations, scripts and dashboards that use them**: Peak Shaving Limit, Discharge Reserve (switch) and Discharge Reserve Minimum Saving (#888), Backup Offgrid Threshold (#660), Peak Shaving for Excluded Devices (#949). `number.omnibattery_predictive_safety_margin_kwh` is now `number.omnibattery_predictive_safety_margin_pct` (#828): a stored 0 stays 0 %, any other value gives way to the learned margin.
+> - **SOC levels have a new minimum**: see the breaking change below.
+> - **Notifications**: titles now read "Area: state"; automations that match the old English titles must be updated (IDs do not change, so the blueprints keep working). The plan notification folds its table in `<details>`/`<summary>` tags: **update the Telegram blueprint**.
+> - **Predictive Charging attributes in Dynamic Pricing**: `decision_reason` says what the plan buys, and the deadline and shortfall attributes are empty (see Changed). Automations reading them must be updated.
+> - **Backup port** (#660, #540): a load on it no longer takes the battery out of automatic control. To run the whole house from the backup port, turn on the battery's **Manual Control**.
+> - **No way back to 1.6.x without a backup**: the configuration is migrated (version 16 → 22) and 1.6.x cannot load it. Make a Home Assistant backup first.
+
+> [!IMPORTANT]
+> **The battery will behave differently**
+> - **Above Maximum Grid Import the battery discharges** even when price control, the plan, a no-discharge time slot, a weekly charge hold or an EV charger pause would keep it idle (#506).
+> - **Dynamic Pricing has a new planner**: charge, hold, sale, negative-price charge, pre-discharge and charge delay are decided in one plan; expect different slots than in 1.6.
+> - **Dynamic Pricing holds the battery for dearer hours, for everyone** (#888): no switch any more.
+> - **Minimum Arbitrage Margin at 0 now means "losses only"** (#858): a slot is charged only if it pays for the round-trip losses, so expect fewer charges.
+> - **Guaranteed Minimum SOC is a level to have at sunrise** (#1001): without a Charge Price Ceiling the missing energy is bought in the cheapest hours before the sun, not at once at any price.
+> - **Belgium: Grid Import 15-min Window is on by default** (#506): the cap limits each quarter's mean import, not the instant power.
+> - **Time Slot with several windows** charges for the load up to the next window, not up to midnight (#611).
+> - **Weekly Full Charge skips a battery that was full in the last 3 days**.
+> - **Zendure AC models go to full standby after 15 minutes idle** (#633).
+> - **An excluded device's activity sensor must read an exact word** (#975): *on*, *Charging*, *Cargando*, *Laden*...; anything else, like *Charging (solar)*, reads as not charging.
+
+### ⚠️ Breaking Change — SOC levels start 5 points above the batteries' minimum SOC
+
+Guaranteed Minimum SOC, Peak Shaving SOC Threshold and Charge Delay SOC Setpoint no longer start at a fixed 20, 20 and 12 %: their minimum is now the highest minimum SOC set on your batteries plus 5 points. Guaranteed Minimum SOC and Charge Delay SOC Setpoint now move in 1 % steps.
+
+**Check your automations and scripts.** One that sets these levels below the new minimum now fails with an "outside valid range" error, and the level keeps its previous value. A value already stored below the minimum keeps working until you change it.
+
+### Added
+
+- ⚠️ **15-minute window for the grid import cap** (#506): with **Grid Import 15-min Window** on (default in Belgium), Maximum Grid Import limits each local quarter's mean import, as capacity tariffs bill it, measured from your grid sensor (it must be the billing meter); a short spike passes while the quarter has budget left. **Peak Shaving Active** shows `window_valid`, `window_import_kwh` and `window_cap_w`.
+- **AlphaESS SMILE / Zinvolt driver** (PR#1003): local Modbus TCP control, including Zinvolt-branded units, without the vendor cloud. Thanks to @bochelork.
+- **APsystems EZHI driver** (PR#936): over the EZHI's local HTTP API (enable Local Mode in the AP EasyPower app). Thanks to @funonwheels.
+- **Anker SOLIX Solarbank Max** (PR#952): the DC-coupled Max with PV input is recognised and gets its solar power sensor; it used to show up as a Max AC. Thanks to @funonwheels.
+- **Zonneplan Nexus (Solis) driver** (PR#1004): local Modbus TCP control of the Solis S6-EH3P10K-H-ZP inside the Nexus; the Zonneplan dongle must be physically removed. Thanks to @Arnoudd.
+- **Read-only batteries through Home Assistant entities** (#823, PR#915): new brand *Other battery via Home Assistant entities*, for a battery another integration already reports. Its power counts in the home consumption and its SOC and capacity in the system totals; Omnibattery never commands it and leaves it out of the plans and the savings, and the other batteries charge from the real sun only, not from its discharge. It cannot be paused, so it may discharge into a grid charge of the others. Thanks to @benediktarnold and @michailVS22.
+- **NOM / Manual for a battery that regulates on its own**: give a read-only battery an operating mode entity and it gets an **Operating Mode** select; NOM covers the house first and Omnibattery the rest, and it rests during grid charges and while an excluded device runs. Starts in Manual.
+- **Tarifa 2.0TD (Spain) price provider**: Dynamic Pricing for fixed three-period contracts with no price sensor; enter the punta, llano and valle prices and, optionally, the surplus price. Install Home Assistant's Workday integration (country Spain, no province, *Viernes Santo* removed) so national holidays count as valle.
+- **Cost of the day with and without the battery**: with a price source, a *Savings today* card in the Overview (in place of *SOC · today*) shows what the day cost, what it would have cost with no battery and with no panels, and what each saved, by day and by calendar month; with a solar production sensor, also what they saved together. With Hourly Net Balance on, each hour is settled on its net energy. A negative battery saving says when stored sun is the reason. Not a bill.
+- **Weekly Full Charge says whether today's sun can reach 100 %** (#876): its sensor carries `solar_sufficient` with the kWh still needed and the net solar left; with Predictive Charging off, a notification warns once when the sun falls short, and the new **Weekly Full Charge Grid Boost** blueprint can then charge from the grid until the run ends.
+- **Remove a single special device** (#975): each device's form in the options has a *Remove this device* switch. Thanks to @bertsmelik.
+- **Temperature Charge Limit Status**: new entity and card row, on while a battery's charge power is throttled by temperature (PR#924). Thanks to @anorakophobia.
+- **Status per excluded device**: new entity and card row saying what Omnibattery does with each excluded device (PR#927). Thanks to @anorakophobia.
+
+### Changed
+
+- ⚠️ **Dynamic Pricing: one planner decides it all**: grid charge, holds, High-Price Sale (*surplus + arbitrage*, with export prices), negative-price charge, Smart Pre-Discharge (with an export price sensor), Surplus Price Hold and Charge Delay. It weighs each slot's price against what the stored energy saves later, with the round-trip losses both ways, books exactly what the batteries stop at, sizes each slot by what fits when it starts, and runs in the background. On a Weekly Full Charge day it reaches 100 % once by the window's end at the lowest cost.
+- ⚠️ **Dynamic Pricing holds the battery when using it later is cheaper** (#888): a normal decision of the plan, for everyone (each new hold costs the planner 1 c, so it does not flip). The Discharge Reserve switch and its minimum saving are gone; Discharge Reserve Status shows the plan's hold, and the ones still ahead in `upcoming_holds`.
+- ⚠️ **The round-trip losses always count** (#858): with **Minimum Arbitrage Margin** at 0 or empty (the default), a slot is charged only when the energy is worth more later than it costs now after the losses; a margin above 0 adds profit on top. Weekly Full Charge, Guaranteed Minimum SOC and slots at or below 0 are not affected.
+- **Guaranteed Minimum SOC is a level to have at sunrise** (#1001, #957, #834): without a Charge Price Ceiling the plan buys what is missing in the cheapest hours before the sun and no longer holds the battery at it all night; with a ceiling it discharges under the floor in hours dearer than buying that energy back at the ceiling. A battery below it no longer loses it in the evening plan. Thanks to @MichielVM88 and @trolli-ch.
+- **Fewer charger stops** (#899, #571, #858): each grid charge start costs the planner 1 c (never shown in the cost) and slots at one price are booked back to back, so a charge runs in one block; on nine days of real 15-minute prices, 4.4 starts per plan down to 1.7.
+- **Re-plans follow the battery, not every 5 points**: the SOC-drop re-evaluation fires when the SOC falls 3 points below what the plan projected (it could re-plan 18 times in an evening), and 3 points above re-plan too, at most hourly and never during a charge slot. The late-day re-evaluation rebuilds the plan like every other one (#409, #472); its own notification and 0.3 kWh minimum are gone.
+- ⚠️ **One grid import cap, all day, above price and schedule** (#506, #483): **Maximum Grid Import** applies at any SOC, with or without Peak Shaving. Grid charging stays under it (a manual charge too, except on a Marstek driven by its own registers), and above it the battery discharges even while price control, a hold of the plan, a no-discharge time slot, a weekly charge hold or an EV charger pause would keep it idle; minimum SOC, temperature, an offline battery, phase limits, **Allow Discharge** and the Smart Pre-Discharge reserve still win. Peak Shaving keeps its switch and SOC threshold as a reserve for the load above the cap. **Peak Shaving Active** gains `grid_import_cap_active`, `cap_requested_w` and `cap_delivered_w`, and a warning is logged when the meter stays above the cap for 30 s. The **Peak Shaving Limit Sync** blueprint writes into Maximum Grid Import, never below a minimum peak (2500 W by default).
+- **Excluded devices always count against Maximum Grid Import** (#949): the *Peak Shaving for Excluded Devices* switch is gone; with Peak Shaving on, a planned grid charge counts them too. Thanks to @Wimpie-ccc.
+- ⚠️ **Backup Function no longer takes a battery out of automatic control** (#660, #540), on any brand; Backup Offgrid Threshold is removed. Only a Huawei inverter that reports going off-grid is still left out during the outage.
+- ⚠️ **Solar Forecast Safety Margin is a % of the forecast sun, learned from its misses** (#828): 0–50 %; with no value set it follows the 80th percentile of how far the day's first forecast fell short over the last 7 usable days (10 % until there are 7, first looked for in the Recorder). A set value stays; "Use measured" in the panel goes back to the learned one. Each day gives up its own margin, and High-Price Sale's own kWh cushion is gone. The room kept before negative-price hours uses the set value or 10 %, never the learned one.
+- ⚠️ **Time Slot plans up to the next cheap window** (#611): with several windows, a window's charge covers the load until the next one starts, never past the next sunrise, counting only the sun expected before then. A single window keeps the midnight horizon.
+- **Real-Time Price plans up to sunrise**: a cheap afternoon or evening period now also covers the night.
+- **Predictive charging on a new install assumes a daily use of 80 % of the fleet's capacity** until a week of consumption has been learned (it was 5 kWh whatever the home).
+- **Changing a battery's max charge power re-plans** (#978): grid-charge slots are sized with the new limit at once.
+- **Dynamic Pricing setup in two screens**: the import and (optional) export price providers first, then only what they need; the Zonneplan export bonus shows only for a Zonneplan export curve.
+- **Predictive Charging status attributes follow the plan in Dynamic Pricing**: `decision_reason` says what the plan buys and why (e.g. *Plan: 1.70 kWh from the grid (ok)*); `deadline_required_kwh`, `flexible_required_kwh`, `deadline_shortfall_kwh`, `total_shortfall_kwh` and `energy_deadlines` are empty; what the plan buys is `planned_grid_charge_kwh`.
+- **Integration Status shows the sale into a price peak**: *Selling to Grid at High Price* (`high_price_discharge`) instead of *Discharging*.
+- **Notifications by category, in Home Assistant's language**: **Charge plan** (the old Predictive Charging Notifications switch, now only for plans with a charge), **Plan info**, **Execution** and **Modes** switches in a new Notifications card in the Control tab; alarms, faults and cell alerts cannot be muted. Titles read "Area: state" (e.g. *Manual Mode: active*). Languages: en, es, ca, de, fr, nl.
+- **The plan notification is easier to read** (#971, #690, #1002): charges, holds and the hours the battery is empty in one table in time order, folded under *Plan by slot*, with icons, a cost column and a total; battery, sun, house, sales, room for the sun and power limits in tables, with a column per day when the plan reaches tomorrow; an estimate of what the plan saves; "Min SOC floor" in the title when the floor booked a charge. It is sent again only when the plan changes. Thanks to @vdiele and @hans-2022.
+- **Daily Operation draws the Dynamic Pricing plan itself** (#1002, PR#964): the plan's battery level and charges, quarter by quarter up to its last price, from the live SOC. Dotted *Solar with margin* and *SOC with solar margin* lines show the sun the plan counts on, a grid charge the plain forecast would not need is hatched *Grid charge if the sun falls short*, a planned sale counts in *Energy from battery*, and the hours the plan holds the battery are hatched *Battery held in reserve*. Thanks to @anorakophobia and @hans-2022.
+- ⚠️ **Weekly Full Charge skips a battery that was full in the last 3 days**: the others still charge to 100 %; when every battery was full the sensor reads *Skipped*.
+- **Zendure AC models go to full standby after 15 minutes idle** (#633), as the Gielz zenSDK package does to cut the inverter's idle draw; the next charge or discharge wakes it. Thanks to @kastanjepoffer.
+- **Round-Trip Efficiency shows the measured value in use**, tagged "measured", until you set one; "Use measured" or `omnibattery.use_measured_round_trip_efficiency` goes back to it (PR#926). Thanks to @anorakophobia.
+- **Entity names follow the panel's labels** (PR#925): e.g. Charge Price Ceiling (was Max Price Threshold (Charge)); entity IDs do not change. Thanks to @anorakophobia.
+- **Panel: settings grouped per feature and per device**, every tooltip states its default, and clearer tooltips (PR#925). Thanks to @anorakophobia.
+- **Control tab is a free canvas**: each card takes whole grid columns and rows and sits right under the card above it; in Arrange mode, drag a card to move it and its corner to resize it. Replaces the Columns/Rows grid.
+- **Battery brands in alphabetical order** in the setup wizard and the docs, with "Other battery via Home Assistant entities" last.
+- **Smaller Home Assistant database** (#990): the status, three-phase protection, consumption profile, home consumption and other diagnostic sensors no longer store their fast-changing attributes in the history; states and live attributes are unchanged. Thanks to @Nieass.
+- **Target Grid Power help warns about grid charging** (#875): a positive value charges from the grid at any price, and the Charge Price Ceiling doesn't limit it.
+- **Less work per control cycle**: the planner is about 2.5 times faster, the price sensor is parsed once per horizon until the prices or the quarter change, Real-Time Price reuses its decision while nothing it reads moves, and the per-cycle predictive log lines are DEBUG.
+- **Works without solar panels, now in the docs**: the battery charges in cheap hours and covers the home in expensive ones.
+
+### Fixed
+
+- **The plan respects the system discharge power limit** (#1005): with the system limit below the batteries' sum, the plan, High-Price Sale and Smart Pre-Discharge counted on the full sum and bought too much from the grid. Thanks to @aljenk.
+- **Zonneplan: the sun bonus pays battery export too** (#326, #997, PR#986), worked out on bare EPEX; from 1 January 2027 export is valued at bare EPEX plus the bonus in daylight. Thanks to @TvdBrink, @devries104-rgb and @OggVorbis.
+- **High-Price Sale no longer sells on its own right after a reload** (#1000), before the startup plan is ready. Thanks to @FutureCow.
+- **Time Slot keeps what a weekly charge window bought** (#1006) instead of spending it in the same window; once the weekly charge completes, the window re-plans its usual floor.
+- **Time Slot holds the energy for after the window from the moment it opens** (#938); Integration Status shows *Holding Energy for After the Cheap Slot*.
+- **Predictive charging plans at the batteries' configured charge power** (#984): a battery warm or in its top-of-charge taper when the plan was made no longer shrinks later slots, and a full battery counts with the room it will have once drained. Thanks to @ssorgatem.
+- **Grid charges no longer bought too early or undone** (#958): Net Balance counts what the plan buys, sells or holds towards the hour's target (new `deliberate_wh` attribute); equal-price hours charge at the end of the run; when the battery is ahead of the plan in the hour before a grid charge, the plan is rebuilt so the charge shrinks or is dropped. Thanks to @ssorgatem.
+- **The *Predictive Charging: STARTED* notice no longer outlives its slot** (#955): it gives way to the plan whenever the slot ends, and shows the slot's energy (*Charging 0.10 kWh in this slot*) instead of the contracted power. Thanks to @ssorgatem.
+- **A night charge for the morning before the sun is no longer dropped an hour before it starts** by a check that weighed the whole day's sun.
+- **Dynamic Pricing: a night re-evaluation no longer drops the charge for the morning peak** (#834): back-to-back night slots pay the drain before the peak once, as a group. Thanks to @Varashi for the analysis and approach.
+- **Dynamic Pricing: the plan sees tomorrow morning without a dated solar forecast** (#834): tomorrow's sun comes from a mature learned solar profile; without one, the plan runs to tomorrow's solar noon counting no sun.
+- **Dynamic Pricing at midnight**: with tomorrow's prices already known the 00:05 plan also looks past tomorrow's sunrise, the new day is reset before any re-evaluation, the plan's holds no longer lapse from 00:00 to 00:05, and "Solar forecast · 00:05" is today's forecast only. Thanks to @anorakophobia.
+- **Dynamic Pricing: a night charge no longer books more than the battery holds**, and a charge capped by the room or the charger no longer stops short.
+- **Dynamic Pricing: a charge with sun in the same quarter is no longer judged dear**: the arbitrage margin counts only the energy bought from the grid.
+- **Dynamic Pricing: an energy balance that looks sufficient no longer vetoes the plan** when the battery runs empty before sunrise.
+- **Dynamic Pricing: the daily average price covers the whole day** (#569), so the automatic discharge threshold no longer moves with the evaluation time or a restart.
+- **Predictive charging re-plans after three more changes**: the discharge price threshold, price-based discharge control and a fleet-wide No-Discharge Time Slot.
+- **A failing charge planner is no longer silent** (#365, #678): it raises a Repair and logs the error once; the Repair clears itself when the planner works again.
+- **A small solar forecast revision re-plans**: with dated periods, 0.1 kWh of movement in the rest of today and tomorrow re-plans, at most every 30 minutes (it took 1.5 kWh of today, at most 4 times a day).
+- **A grid-charge slot no longer raises the import peak it regulates** (#683): it starts with the headroom the house leaves, waits for the meter before steering, hands over to peak shaving sooner and drops its minimum charge to 0 W while the grid is above the limit.
+- **Peak Shaving: a "peaks only" threshold also holds a full battery** (#913, PR#916). Thanks to @Couponslegrand.
+- **A Weekly Full Charge that can't reach 100 % no longer holds the battery** (#880, PR#973) while the house runs on the grid; it charges what it can and waits for the next run. Thanks to @syphernl.
+- **Weekly Full Charge plans for a battery under the Temperature Charge Limit**, at the power the limit allows. Thanks to @anorakophobia.
+- **Weekly Full Charge slots show `weekly_full`, not `deficit`** (PR#969), in `selected_hours` and the diagnostics. Thanks to @anorakophobia.
+- **Weekly Full Charge: reserved slots no longer vanish** when Smart Pre-Discharge finds a curtailment risk window.
+- **Plan card on a day the sun covers**: it says no grid charge is needed instead of *nothing can be stored now*.
+- **Negative-price charging**: a moment with no battery available no longer drops the plan, and on a Weekly Full Charge day it plans to 100 %.
+- **High-Price Sale (*Surplus only*) sells the part of the surplus the sun can refill** (#943) instead of nothing. Thanks to @TvdBrink.
+- **High-Price Sale no longer sells energy the house needs before sunrise**: each hour gets only its own share of today's sun, and the sale reads the charge plan's solar projection, excluded devices and safety margin included.
+- **Charge Delay, Surplus Hold and Smart Pre-Discharge read the house and the sun better**: the sun an excluded device takes no longer counts towards filling the battery, and the daytime and night load follow the learned profile.
+- **Real-Time Price**: a load above the battery's discharge power no longer zeroes the planned charge (PR#845, thanks to @pocketware), the charge stops when the price threshold disappears, and it charges again later in the same cheap period.
+- **Daily Operation**: a quarter is coloured only when its action moves at least 2.5 Wh, with no blank quarter inside a planned stretch (#853, PR#894); a past quarter with no measurement no longer shows the plan (#853); the house forecast no longer drops to 0 while the battery is held; it stops at the Peak Shaving SOC threshold (#941); a Time Slot window is drawn as the battery behaves in it; the solar forecast is drawn without the safety margin; *Until setpoint* marks only the quarters where the battery charges; and the Summary tab redraws the chart only when it changes. Thanks to @Sjoedzj and @Varashi.
+- **Daily energy sensors no longer step back after a restart** (#956): the totals are saved when Home Assistant stops. **Consumption Profile Capture** no longer has a state class; its old statistics can be deleted in Developer Tools → Statistics. Thanks to @cmseasy.
+- **"Today", prices and schedules follow Home Assistant's time zone** (#898, PR#932), not the host's. Thanks to @anorakophobia.
+- **A switched-off Venus A or D no longer reloads the whole entry every ~50 s** (#934). Thanks to @vdiele and @anorakophobia.
+- **No false "not delivering" Repair after a short write glitch** (#945). Thanks to @Misterzeh.
+- **A battery tapering on cell voltage below 99 % is no longer marked non-responsive** (PR#871). Thanks to @anorakophobia.
+- **A Repair raised before a restart is cleared once the fault is gone** (PR#851). Thanks to @sphings79.
+- **Relay cooldown no longer loops on a small leftover load** (#909): it holds at most the power already flowing. Thanks to @jvanschie.
+- **PD no longer stays idle while importing just above the Direction Hysteresis** (#849).
+- **Manual battery control can be turned off with RS485 control off** (#895).
+- **A battery under manual control or observed**: the others no longer feed its charge when the sun goes or an excluded device runs, Maximum Grid Import counts it, and its solar charging no longer makes them charge from the grid.
+- **The options form keeps the limits set with the sliders** instead of reopening with old ones.
+- **A battery that is not a Marstek no longer follows a stored Marstek version** (SOC decimals, DC PV input, balance cutoff, IP tracking, Time Slot slider range).
+- **Excluded devices** (#975): the activity sensor reads the whole state (*Ready to Charge* counted as charging and held the battery all night), and emptying a sensor in the options no longer puts the old one back. Thanks to @bertsmelik.
+- **Removing an excluded device no longer leaves orphaned entities behind** (PR#927). Thanks to @anorakophobia.
+- **Zendure 4000 Mix Pro MPPT inputs count as solar** (#942). Thanks to @xzaz.
+- **Zendure 3000/4000 Mix AC+: PV on the PV-IN AC port counts as solar** (#529), with `pvacSwitch` on. If your Solar Production sensor already includes that inverter, take it out or it counts twice.
+- **Zendure: the charge no longer stops at mid SOC because of one high cell** (#884): a Zendure's own BMS decides the top.
+- **Zendure: grid charging works with a load on the off-grid port** (#882). Thanks to @gew55.
+- **Zendure status LEDs stay on**: Omnibattery re-asserts them every 20 minutes.
+- **A SolarFlow 2400 Pro at its minimum SOC gives its panels to the house** (#848) instead of charging from them while the house imports.
+- **Anker: combined units on one IP can use their full power** (#646): Max charge/discharge power goes up to what the system reports (at most 14000 W); the default stays 3500 W.
+- **Anker: the app's backup reserve is a discharge floor** (#939); new **Backup Power SOC** diagnostic sensor. Thanks to @Rene-63.
+- **Huawei: the backup power SOC (47102) is a discharge floor** (PR#852); new **Backup Power SOC** diagnostic sensor. Thanks to @sphings79.
+- **Efficiency**: Hoymiles measures the battery's DC side from voltage × current (#625), Anker's battery-side counters no longer feed the arbitrage efficiency (#706), and the sensor shows unknown instead of 100 % when the lifetime counters don't add up (#613).
+- **Forecast.Solar periods keep their full hour** (#855, PR#856).
+- **Summary: status rows of a switched-off feature read "Disabled"** (PR#930), and the German Weekly Full Charge and Charge Delay status read "Inaktiv" while idle (PR#929). Thanks to @anorakophobia.
+- **Panel: two tooltips were wrong or missing**: the excluded devices' Enabled switch and "Re-evaluate now". Thanks to @anorakophobia.
+- **Docs links**: the site's own URLs used `/omnibattery/` instead of `/Omnibattery/` and led to a 404.
+
+### Internal
+
+- Battery drivers are registered in one place: a new brand is added in `drivers/registry.py` with its own setup module, and the shared code, config flow included, no longer branches on brand or model.
+- The pricing engine reads the time from one injectable clock, and reported nights run as data-file regression scenarios (`tests/scenarios/`).
+- The inputs of the chronological charge planner (consumption shape, solar timeline, idle intervals, Time Slot windows, fleet state, weekly reservation, guaranteed floor) are pure functions in `pricing/plan_inputs.py`.
+- An invariant sweep holds the Dynamic Pricing planner to rules over a grid of generic nights (more load never books less, the published charge matches the slots, a re-evaluation keeps the plan, nothing is booked without room): `pytest -m sweep -n auto`, run by the `.githooks/pre-merge-commit` hook when a merge touches the predictive code (`git config core.hooksPath .githooks`). Known findings, with their reason, live in `tests/sweep_known.json`.
+- Tests: a hung test fails after 5 minutes (`timeout = 300`), and the pre-merge hook runs one sweep case in eleven (`OMNI_SWEEP_SAMPLE=11`, under a minute); `pytest -m sweep -n auto` still runs them all.
+
 ## [1.6.1] - 2026-11-17
 
 ### Changed
@@ -34,7 +186,7 @@
 
 ### Added
 
-- **Indevolt SolidFlex / PowerFlex support** (#491): driver over the battery's local HTTP API for SolidFlex 2000, SolidFlex 3000 AC and PowerFlex 2000 (tested), plus PowerFlex 3000, SolidFlex/PowerFlex 1200 and SolidFlex 3600 (same API). Controls the battery in Realtime mode only and never changes the working mode; a per-battery request speed (Conservative 5 s by default, down to 1 s) backs off by itself when the battery answers slowly. See [Indevolt SolidFlex / PowerFlex](site-docs/configuration/batteries/indevolt.md).
+- **Indevolt SolidFlex / PowerFlex support** (#491): driver over the battery's local HTTP API for SolidFlex 2000, SolidFlex 3000 AC and PowerFlex 2000 (tested), plus PowerFlex 3000, SolidFlex/PowerFlex 1200 and SolidFlex 3600 (same API). Controls the battery in Realtime mode only and never changes the working mode; a per-battery request speed (Conservative 5 s by default, down to 1 s) backs off by itself when the battery answers slowly. See [Indevolt SolidFlex / PowerFlex](https://ffunes.github.io/Omnibattery/configuration/batteries/indevolt/).
 - **Dynamic Pricing plans across tomorrow once its prices are published** (#710): with tomorrow's prices and a dated solar forecast (Energy dashboard), the charge planner looks up to the sunrise after tomorrow, so tonight's slots are weighed against tomorrow's solar and evening peak. Only slots before the next sunrise are scheduled.
 - **New Dynamic Pricing sources**: Frank Energie (NL, PR#696, thanks to @GruttePier013), EnergyZero (NL, PR#705, thanks to @mhspelt) and BE Electricity Prices (Belgium, all contract kinds including time-of-use such as ENGIE Empower Flextime, no template sensor needed, thanks to @pulsarz).
 - **Predictive Charging Notifications switch** (#141): `switch.omnibattery_predictive_charging_notifications` (on by default) mutes the predictive-charging evaluation notifications; evaluations, schedules and diagnostics are unchanged. Battery alarm, cell-balance and manual-mode notifications are not affected. Thanks to @Reinvented0.

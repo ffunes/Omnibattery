@@ -1,8 +1,8 @@
 """Dynamic pricing package.
 
 Holds the price data model and pure price-math/parsing helpers extracted from
-``ChargeDischargeController``. The runtime engine (``engine.PricingManager``) and
-notifications live in submodules.
+``ChargeDischargeController``. The runtime engine (``engine.PricingManager``) lives in a
+submodule; notification formatters live in ``notifications.plan``.
 """
 from collections import namedtuple
 from dataclasses import dataclass, field
@@ -14,6 +14,25 @@ PriceSlot = namedtuple("PriceSlot", ["start", "end", "price"])
 SLOT_PURPOSE_DEFICIT = "deficit"
 SLOT_PURPOSE_NEGATIVE_PRICE = "negative_price"
 SLOT_PURPOSE_COMBINED = "combined"
+# Shown only (the status attributes and diagnostics): a deficit slot the
+# optimizer charges while a weekly full charge is still pending. Control keeps
+# the slot's own purpose (``slot_purposes``).
+SLOT_PURPOSE_WEEKLY_FULL = "weekly_full"
+
+
+def shown_slot_purpose(controller, schedule, slot) -> str:
+    """The purpose shown for a selected slot: ``weekly_full`` for a deficit
+    slot the plan charges towards a pending weekly full charge, else its own."""
+    purpose = (
+        schedule.purpose_for(slot)
+        if hasattr(schedule, "purpose_for")
+        else SLOT_PURPOSE_DEFICIT
+    )
+    if purpose == SLOT_PURPOSE_DEFICIT and slot in (
+        getattr(controller, "_dp_plan_weekly_charges", None) or ()
+    ):
+        return SLOT_PURPOSE_WEEKLY_FULL
+    return purpose
 
 
 @dataclass
@@ -44,6 +63,11 @@ class DynamicPricingSchedule:
     slot_cost_energy_kwh: dict = field(default_factory=dict)
     slot_deadlines: dict = field(default_factory=dict)
     slot_plan_kinds: dict = field(default_factory=dict)
+    # 2.0.0 optimizer plans: slots that charge until they end (the target asks
+    # one SOC step more than ``slot_energy_targets_kwh``), and the efficiency
+    # the slot energies were sized with. None = the previous allocator.
+    slot_charge_to_end: frozenset = frozenset()
+    plan_charge_efficiency: float | None = None
     chronological_planning_active: bool = False
     chronological_source: str | None = None
     solar_timeline_source: str | None = None
@@ -83,6 +107,8 @@ __all__ = [
     "SLOT_PURPOSE_DEFICIT",
     "SLOT_PURPOSE_NEGATIVE_PRICE",
     "SLOT_PURPOSE_COMBINED",
+    "SLOT_PURPOSE_WEEKLY_FULL",
+    "shown_slot_purpose",
     "BatterySnapshot",
     "CurtailmentPlan",
     "PreDischargeSlot",

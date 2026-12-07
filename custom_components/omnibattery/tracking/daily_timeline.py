@@ -90,6 +90,8 @@ CONTEXT_DYNAMIC_PRICE = 4
 CONTEXT_TIME_SLOT = 8
 CONTEXT_REALTIME_PRICE = 16
 CONTEXT_HOURLY_BALANCE = 32
+# The integration blocks discharge to keep stored energy for later.
+CONTEXT_BATTERY_HOLD = 64
 CONTEXT_MASK_ALL = (
     CONTEXT_SETPOINT
     | CONTEXT_CHARGE_DELAY
@@ -97,6 +99,7 @@ CONTEXT_MASK_ALL = (
     | CONTEXT_TIME_SLOT
     | CONTEXT_REALTIME_PRICE
     | CONTEXT_HOURLY_BALANCE
+    | CONTEXT_BATTERY_HOLD
 )
 
 GRID_CHARGE_NOT_APPLICABLE = "not_applicable"
@@ -173,6 +176,7 @@ _CONTEXT_NAME_TO_MASK = {
     "hourly_balance": CONTEXT_HOURLY_BALANCE,
     "hourly_net_balance": CONTEXT_HOURLY_BALANCE,
     "net_balance": CONTEXT_HOURLY_BALANCE,
+    "battery_hold": CONTEXT_BATTERY_HOLD,
 }
 CONTEXT_NAMES = {
     CONTEXT_SETPOINT: "setpoint",
@@ -181,6 +185,7 @@ CONTEXT_NAMES = {
     CONTEXT_TIME_SLOT: "time_slot",
     CONTEXT_REALTIME_PRICE: "realtime_price",
     CONTEXT_HOURLY_BALANCE: "hourly_balance",
+    CONTEXT_BATTERY_HOLD: "battery_hold",
 }
 
 
@@ -724,10 +729,13 @@ class _TimelineCell:
     planned_solar_to_battery_kwh: float | None = None
     planned_grid_to_battery_kwh: float | None = None
     planned_battery_to_home_kwh: float | None = None
+    # The battery's whole planned output: the house's share plus a sale's export.
+    planned_discharge_from_battery_kwh: float | None = None
     planned_grid_to_home_kwh: float | None = None
     planned_solar_to_home_kwh: float | None = None
     planned_stored_energy_end_kwh: float | None = None
     planned_soc_end_pct: float | None = None
+    planned_soc_margin_end_pct: float | None = None
     actual_delay_until: str | None = None
     planned_delay_until: str | None = None
     actual_source: str | None = None
@@ -748,10 +756,12 @@ class _TimelineCell:
         self.planned_solar_to_battery_kwh = None
         self.planned_grid_to_battery_kwh = None
         self.planned_battery_to_home_kwh = None
+        self.planned_discharge_from_battery_kwh = None
         self.planned_grid_to_home_kwh = None
         self.planned_solar_to_home_kwh = None
         self.planned_stored_energy_end_kwh = None
         self.planned_soc_end_pct = None
+        self.planned_soc_margin_end_pct = None
         self.planned_delay_until = None
         self.planned_source = None
         self.planned_slot = None
@@ -776,10 +786,12 @@ class _TimelineCell:
             "planned_solar_to_battery_kwh": self.planned_solar_to_battery_kwh,
             "planned_grid_to_battery_kwh": self.planned_grid_to_battery_kwh,
             "planned_battery_to_home_kwh": self.planned_battery_to_home_kwh,
+            "planned_discharge_from_battery_kwh": self.planned_discharge_from_battery_kwh,
             "planned_grid_to_home_kwh": self.planned_grid_to_home_kwh,
             "planned_solar_to_home_kwh": self.planned_solar_to_home_kwh,
             "planned_stored_energy_end_kwh": self.planned_stored_energy_end_kwh,
             "planned_soc_end_pct": self.planned_soc_end_pct,
+            "planned_soc_margin_end_pct": self.planned_soc_margin_end_pct,
             "actual_delay_until": self.actual_delay_until,
             "planned_delay_until": self.planned_delay_until,
             "actual_source": self.actual_source,
@@ -2217,6 +2229,7 @@ class DailyOperationTimelineManager:
             "discharge_from_battery_kwh",
             "stored_energy_end_kwh",
             "soc_end_pct",
+            "soc_margin_end_pct",
             "charge_power_w",
             "discharge_power_w",
         ):
@@ -2441,6 +2454,14 @@ class DailyOperationTimelineManager:
                         ("battery_to_home_kwh", "planned_battery_to_home_kwh"),
                     ),
                     (
+                        "planned_discharge_from_battery_kwh",
+                        (
+                            "discharge_from_battery_kwh",
+                            "planned_discharge_from_battery_kwh",
+                            "battery_to_home_kwh",
+                        ),
+                    ),
+                    (
                         "planned_grid_to_home_kwh",
                         ("grid_to_home_kwh", "planned_grid_to_home_kwh"),
                     ),
@@ -2451,6 +2472,10 @@ class DailyOperationTimelineManager:
                     (
                         "planned_soc_end_pct",
                         ("soc_end_pct", "stored_soc_end_pct", "planned_soc_end_pct"),
+                    ),
+                    (
+                        "planned_soc_margin_end_pct",
+                        ("soc_margin_end_pct", "planned_soc_margin_end_pct"),
                     ),
                 ):
                     setattr(
@@ -2590,10 +2615,12 @@ class DailyOperationTimelineManager:
                     cell.planned_solar_to_battery_kwh,
                     cell.planned_grid_to_battery_kwh,
                     cell.planned_battery_to_home_kwh,
+                    cell.planned_discharge_from_battery_kwh,
                     cell.planned_grid_to_home_kwh,
                     cell.planned_solar_to_home_kwh,
                     cell.planned_stored_energy_end_kwh,
                     cell.planned_soc_end_pct,
+                    cell.planned_soc_margin_end_pct,
                     cell.planned_delay_until,
                     cell.planned_source,
                     cell.planned_slot,
@@ -2718,10 +2745,12 @@ class DailyOperationTimelineManager:
             "planned_solar_to_battery_kwh",
             "planned_grid_to_battery_kwh",
             "planned_battery_to_home_kwh",
+            "planned_discharge_from_battery_kwh",
             "planned_grid_to_home_kwh",
             "planned_solar_to_home_kwh",
             "planned_stored_energy_end_kwh",
             "planned_soc_end_pct",
+            "planned_soc_margin_end_pct",
         ):
             setattr(cell, name, _finite_non_negative(raw.get(name)))
         for name in (
@@ -3138,18 +3167,22 @@ class DailyOperationTimelineManager:
         planned_grid: list[str] = []
         visible_grid: list[str] = []
         delay_until: list[str | None] = []
+        # A past quarter shows only what was measured, never the plan (#853).
+        past = self._current_index
         for index, cell in enumerate(self._cells):
             actual_grid.append(cell.actual_grid_charge_decision)
             planned_grid.append(cell.planned_grid_charge_decision)
             visible_grid.append(
                 cell.actual_grid_charge_decision
-                if index <= self._current_index and cell.actual_grid_charge_decision
-                != GRID_CHARGE_NOT_APPLICABLE
+                if index < past
+                or (index == past and cell.actual_grid_charge_decision
+                    != GRID_CHARGE_NOT_APPLICABLE)
                 else cell.planned_grid_charge_decision
             )
             delay_until.append(
                 cell.actual_delay_until
-                if index <= self._current_index and cell.actual_delay_until is not None
+                if index < past
+                or (index == past and cell.actual_delay_until is not None)
                 else cell.planned_delay_until
             )
 
@@ -3250,13 +3283,15 @@ class DailyOperationTimelineManager:
         }
         visible_charge_power = [
             cell.actual_charge_power_w
-            if index <= self._current_index and cell.actual_charge_power_w is not None
+            if index < past
+            or (index == past and cell.actual_charge_power_w is not None)
             else cell.planned_charge_power_w
             for index, cell in enumerate(self._cells)
         ]
         visible_discharge_power = [
             cell.actual_discharge_power_w
-            if index <= self._current_index and cell.actual_discharge_power_w is not None
+            if index < past
+            or (index == past and cell.actual_discharge_power_w is not None)
             else cell.planned_discharge_power_w
             for index, cell in enumerate(self._cells)
         ]
@@ -3277,7 +3312,10 @@ class DailyOperationTimelineManager:
             for index, cell in enumerate(self._cells)
         ]
         planned_discharge_from_battery = [
-            cell.planned_battery_to_home_kwh for cell in self._cells
+            cell.planned_battery_to_home_kwh  # cells stored before the field
+            if cell.planned_discharge_from_battery_kwh is None
+            else cell.planned_discharge_from_battery_kwh
+            for cell in self._cells
         ]
         visible_discharge_from_battery = [
             cell.actual_discharge_from_battery_kwh
@@ -3365,6 +3403,9 @@ class DailyOperationTimelineManager:
                 "solar_to_home_kwh": [cell.planned_solar_to_home_kwh for cell in self._cells],
                 "stored_energy_end_kwh": [cell.planned_stored_energy_end_kwh for cell in self._cells],
                 "soc_end_pct": [cell.planned_soc_end_pct for cell in self._cells],
+                "soc_margin_end_pct": [
+                    cell.planned_soc_margin_end_pct for cell in self._cells
+                ],
                 "observed_seconds_by_action": observed_totals,
                 "observed_seconds_by_action_by_interval": action_durations,
                 "actual_source": [cell.actual_source for cell in self._cells],
@@ -3416,6 +3457,7 @@ __all__ = [
     "CONTEXT_CHARGE_DELAY",
     "CONTEXT_DYNAMIC_PRICE",
     "CONTEXT_HOURLY_BALANCE",
+    "CONTEXT_BATTERY_HOLD",
     "CONTEXT_MASK_ALL",
     "CONTEXT_NAMES",
     "CONTEXT_NONE",

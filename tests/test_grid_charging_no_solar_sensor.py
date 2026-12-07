@@ -17,6 +17,7 @@ import asyncio
 from types import SimpleNamespace
 
 from custom_components.omnibattery import ChargeDischargeController
+from tests.conftest import _FakeMarstekDriver
 
 
 class _Coord:
@@ -24,6 +25,7 @@ class _Coord:
         self.min_soc = min_soc
         self.max_soc = max_soc
         self.data = {"battery_soc": soc, "battery_total_energy": capacity_kwh}
+        self.driver = _FakeMarstekDriver()
 
 
 def _consumption(value):
@@ -45,7 +47,7 @@ def _ctrl_no_solar(*, consumption=2.0):
         predictive_charging_enabled=True,
         predictive_charging_overridden=False,
         coordinators=[_Coord(soc=50.0, capacity_kwh=10.0)],
-        _predictive_safety_margin_kwh=0.0,
+        _predictive_safety_margin_pct=0.0,
         _predictive_min_soc_floor=0.0,
         _predictive_min_soc_floor_enabled=False,
         _daily_consumption_history=[],

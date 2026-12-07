@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.omnibattery import ChargeDischargeController
+from tests.conftest import _FakeMarstekDriver
 from custom_components.omnibattery.pricing.daily_timeline import (
     BatteryProjectionInput,
     ProjectionIntervalInput,
@@ -128,7 +129,11 @@ def _runtime_controller(coordinators, *, grid_active=False, solar_power_kw=None)
 
 def test_runtime_diary_detects_dc_coupled_solar_charge_while_ac_is_exporting():
     coordinator = SimpleNamespace(
-        capabilities=SimpleNamespace(has_mppt_pv=True, has_solar_telemetry=True),
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(
+            has_mppt_pv=True,
+            mppt_power_keys=("mppt1_power", "mppt2_power", "mppt3_power", "mppt4_power"),
+            has_solar_telemetry=True),
         data={
             "ac_power": 265,
             "mppt1_power": 405,
@@ -151,7 +156,11 @@ def test_runtime_diary_detects_dc_coupled_solar_charge_while_ac_is_exporting():
 
 def test_runtime_diary_composes_grid_and_dc_solar_charge():
     coordinator = SimpleNamespace(
-        capabilities=SimpleNamespace(has_mppt_pv=True, has_solar_telemetry=True),
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(
+            has_mppt_pv=True,
+            mppt_power_keys=("mppt1_power", "mppt2_power", "mppt3_power", "mppt4_power"),
+            has_solar_telemetry=True),
         data={"ac_power": -200, "mppt1_power": 800},
     )
     controller = _runtime_controller([coordinator], grid_active=True)
@@ -167,6 +176,7 @@ def test_runtime_diary_composes_grid_and_dc_solar_charge():
 def test_runtime_diary_anker_aggregate_pv_is_not_added_to_pack_power():
     # Anker SB4: ac_power = -pack power, which already includes PV (#738).
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=True),
         data={"ac_power": -300, "solar_power": 500},
     )
@@ -182,6 +192,7 @@ def test_runtime_diary_anker_aggregate_pv_is_not_added_to_pack_power():
 
 def test_runtime_diary_ignores_max_ac_derived_solar_for_charge_source():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(
             has_mppt_pv=False, has_solar_telemetry=False
         ),
@@ -199,12 +210,14 @@ def test_runtime_diary_ignores_max_ac_derived_solar_for_charge_source():
 def test_runtime_diary_keeps_charge_history_without_inventing_solar():
     coordinators = [
         SimpleNamespace(
+            driver=_FakeMarstekDriver(),
             capabilities=SimpleNamespace(
                 has_mppt_pv=False, has_solar_telemetry=False
             ),
             data={"battery_power": 1000},
         ),
         SimpleNamespace(
+            driver=_FakeMarstekDriver(),
             capabilities=SimpleNamespace(
                 has_mppt_pv=False, has_solar_telemetry=False
             ),
@@ -224,6 +237,7 @@ def test_runtime_diary_keeps_charge_history_without_inventing_solar():
 
 def test_runtime_diary_classifies_ac_charge_from_live_external_solar():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(
             has_mppt_pv=False, has_solar_telemetry=False
         ),
@@ -242,6 +256,7 @@ def test_runtime_diary_classifies_ac_charge_from_live_external_solar():
 
 def test_runtime_diary_keeps_grid_label_during_post_window_ac_tail_at_night():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(
             has_mppt_pv=False, has_solar_telemetry=False
         ),
@@ -260,6 +275,7 @@ def test_runtime_diary_keeps_grid_label_during_post_window_ac_tail_at_night():
 
 def test_runtime_diary_classifies_grid_charge_from_hourly_balance():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
         data={"ac_power": -600},
     )
@@ -280,6 +296,7 @@ def test_runtime_diary_classifies_grid_charge_from_hourly_balance():
 
 def test_runtime_diary_classifies_discharge_from_hourly_balance():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
         data={"ac_power": 600},
     )
@@ -296,6 +313,68 @@ def test_runtime_diary_classifies_discharge_from_hourly_balance():
     assert decision["action_mask"] == ACTION_DISCHARGE
     assert decision["context_mask"] & CONTEXT_HOURLY_BALANCE
     assert decision["hourly_balance_active"] is True
+
+
+@pytest.mark.parametrize(
+    ("blockers", "ac_power", "held"),
+    [
+        # Idle under the Time Slot floor: the integration keeps the energy.
+        ({"time_slot_floor_hold": {}}, 0, True),
+        # Idle for another reason (minimum SOC) is not a reserve.
+        ({"min_soc": {}}, 0, False),
+        # A battery that moves is drawn by what it does.
+        ({"time_slot_floor_hold": {}}, 600, False),
+        ({}, 0, False),
+    ],
+)
+def test_runtime_diary_marks_a_battery_the_integration_holds(blockers, ac_power, held):
+    from custom_components.omnibattery.tracking.daily_timeline import (
+        CONTEXT_BATTERY_HOLD,
+    )
+
+    coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
+        data={"ac_power": ac_power},
+    )
+    controller = _runtime_controller([coordinator])
+    controller._global_discharge_blockers = blockers
+
+    decision = ChargeDischargeController._daily_operation_runtime_decision(
+        controller, datetime(2026, 8, 24, 0, 15, tzinfo=MADRID)
+    )
+
+    assert bool(decision["context_mask"] & CONTEXT_BATTERY_HOLD) is held
+
+
+@pytest.mark.parametrize(
+    ("source", "ac_power", "held"),
+    [
+        # The price reserve is set on each battery, not on the system.
+        ("price_reserve", 0, True),
+        ("min_soc", 0, False),
+        ("price_reserve", 600, False),
+    ],
+)
+def test_runtime_diary_marks_a_hold_set_on_one_battery(source, ac_power, held):
+    from custom_components.omnibattery.tracking.daily_timeline import (
+        CONTEXT_BATTERY_HOLD,
+    )
+
+    coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
+        data={"ac_power": ac_power},
+    )
+    controller = _runtime_controller([coordinator])
+    controller._global_discharge_blockers = {}
+    controller._battery_discharge_blockers = {"battery": {source: {}}}
+
+    decision = ChargeDischargeController._daily_operation_runtime_decision(
+        controller, datetime(2026, 8, 24, 0, 15, tzinfo=MADRID)
+    )
+
+    assert bool(decision["context_mask"] & CONTEXT_BATTERY_HOLD) is held
 
 
 @pytest.mark.parametrize(
@@ -338,6 +417,7 @@ def test_runtime_diary_ignores_stale_delay_on_weekly_full_charge_day():
 
 def test_runtime_diary_omits_delay_and_setpoint_context_on_weekly_full_charge_day():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
         data={"battery_power": 1000},
     )
@@ -358,6 +438,7 @@ def test_runtime_diary_omits_delay_and_setpoint_context_on_weekly_full_charge_da
 
 def test_runtime_diary_omits_setpoint_context_when_charge_delay_is_off():
     coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
         capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
         data={"battery_power": 1000},
     )
@@ -396,6 +477,7 @@ def test_runtime_delay_boundary_is_removed_when_delay_stops():
 def test_runtime_diary_reports_capacity_weighted_total_soc():
     coordinators = [
         SimpleNamespace(
+            driver=_FakeMarstekDriver(),
             capabilities=SimpleNamespace(
                 has_mppt_pv=False, has_solar_telemetry=False
             ),
@@ -406,6 +488,7 @@ def test_runtime_diary_reports_capacity_weighted_total_soc():
             },
         ),
         SimpleNamespace(
+            driver=_FakeMarstekDriver(),
             capabilities=SimpleNamespace(
                 has_mppt_pv=False, has_solar_telemetry=False
             ),
@@ -481,6 +564,35 @@ def test_projection_ceiling_follows_pending_weekly_full_charge(weekly_active, ex
     inputs = ChargeDischargeController._daily_operation_battery_inputs(controller)
 
     assert inputs[0].max_soc_pct == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("threshold", "held", "expected"),
+    [(25, False, 25), (25, True, 12), (90, False, 12)],
+)
+def test_projection_floor_is_the_plan_floor(threshold, held, expected):
+    """#941: peak shaving's SOC band is not drained by normal load, unless
+    peak shaving already holds the battery or its threshold is at max SOC."""
+    coordinator = SimpleNamespace(
+        name="battery",
+        min_soc=12,
+        max_soc=90,
+        max_charge_power=2000,
+        max_discharge_power=2000,
+        data={"battery_total_energy": 10, "battery_soc": 80},
+    )
+    controller = SimpleNamespace(
+        coordinators=[coordinator],
+        _daily_operation_float=ChargeDischargeController._daily_operation_float,
+        _is_battery_manual_owned=lambda coordinator: False,
+        capacity_protection_enabled=True,
+        capacity_protection_soc_threshold=threshold,
+        _is_capacity_protection_soc_limited=lambda: held,
+    )
+
+    inputs = ChargeDischargeController._daily_operation_battery_inputs(controller)
+
+    assert inputs[0].min_soc_pct == pytest.approx(expected)
 
 
 def test_projection_starts_from_measured_soc_now_instead_of_replaying_the_day():
@@ -894,6 +1006,22 @@ async def test_fake_persistence_restores_current_day_and_actions():
     assert snapshot["operations"]["soc_pct"][40] == pytest.approx(56.5)
     assert snapshot["series"]["solar_actual_kwh"][40] == pytest.approx(0.42)
     assert snapshot["series"]["consumption_actual_kwh"][40] == pytest.approx(0.21)
+
+
+def test_planned_energy_from_the_battery_includes_a_sale():
+    """#1002: the forecast published the house's share as the battery's output."""
+    clock = MutableClock(datetime(2026, 8, 23, 10, 7, tzinfo=MADRID))
+    manager = _manager(clock, FakeStore())
+    manager.rebuild_future_projection(
+        [
+            {"index": 41, "battery_to_home_kwh": 0.1, "discharge_from_battery_kwh": 1.5},
+            {"index": 42, "battery_to_home_kwh": 0.1},
+        ],
+        now=clock(),
+    )
+    operations = manager.build_public_snapshot()["operations"]
+    assert operations["planned_discharge_from_battery_kwh"][41:43] == pytest.approx([1.5, 0.1])
+    assert operations["battery_to_home_kwh"][41:43] == pytest.approx([0.1, 0.1])
 
 
 @pytest.mark.asyncio
@@ -1371,3 +1499,59 @@ def test_batched_routine_change_keeps_an_earlier_immediate_notification():
     manager.end_update_batch()
 
     assert seen == [True, False]
+
+
+def test_a_past_quarter_without_measurement_does_not_show_the_plan():
+    # #853 point 7: HA was down during 10:15-10:30; the quarter is history
+    # now, so its power, decision and delay are unknown, not the plan's.
+    clock = MutableClock(datetime(2026, 8, 23, 10, 7, tzinfo=MADRID))
+    manager = _manager(clock)
+    manager.rebuild_future_projection(
+        [
+            {
+                "index": 41,
+                "action_mask": ACTION_GRID_CHARGE,
+                "grid_charge_decision": GRID_CHARGE_SCHEDULED,
+                "charge_power_w": 1200.0,
+                "discharge_power_w": 300.0,
+                "delay_until": datetime(2026, 8, 23, 11, 0, tzinfo=MADRID),
+            }
+        ],
+        mode="dynamic_pricing",
+    )
+    ops = manager.build_public_snapshot()["operations"]
+    assert ops["charge_power_w"][41] == pytest.approx(1200)  # still future
+
+    clock.value = datetime(2026, 8, 23, 10, 31, tzinfo=MADRID)
+    manager.refresh_actual_partial(consumption_kwh=0.1, solar_kwh=0.0, coverage_s=60)
+    ops = manager.build_public_snapshot()["operations"]
+    assert ops["charge_power_w"][41] is None
+    assert ops["discharge_power_w"][41] is None
+    assert ops["delay_until"][41] is None
+    assert ops["grid_charge_decision"][41] != GRID_CHARGE_SCHEDULED
+
+
+def test_the_margin_soc_line_reaches_the_snapshot_today_and_after_midnight():
+    clock = MutableClock(datetime(2026, 8, 23, 10, 7, tzinfo=MADRID))
+    manager = _manager(clock)
+    manager.rebuild_future_projection(
+        {
+            "intervals": [{"index": 41, "soc_end_pct": 72.5, "soc_margin_end_pct": 61.0}],
+            "extended_intervals": [
+                {
+                    "extension_index": 0,
+                    "start": "2026-08-24T00:00:00+02:00",
+                    "end": "2026-08-24T00:15:00+02:00",
+                    "soc_end_pct": 48.5,
+                    "soc_margin_end_pct": 40.0,
+                },
+            ],
+        },
+        mode="dynamic_pricing",
+    )
+
+    snapshot = manager.build_public_snapshot()
+
+    assert snapshot["operations"]["soc_margin_end_pct"][41] == pytest.approx(61.0)
+    assert snapshot["operations"]["soc_margin_end_pct"][42] is None
+    assert snapshot["extended_projection"][0]["soc_margin_end_pct"] == pytest.approx(40.0)

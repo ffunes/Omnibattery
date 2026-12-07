@@ -12,15 +12,19 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
+from .infra.clock import local_now
 from .const import (
     DOMAIN,
     CONF_CAPACITY_PROTECTION_ENABLED,
+    CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_ENABLE_PREDICTIVE_CHARGING,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
 )
+from .drivers.base import can_take_setpoint
 from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
+from .pricing import shown_slot_purpose
 from .solar_forecast import read_solar_forecast_kwh
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,8 +45,11 @@ async def async_setup_entry(
         for definition in coordinator.binary_sensor_definitions:
             entities.append(MarstekVenusBinarySensor(coordinator, definition))
 
-        # Add charge hysteresis sensor for batteries with hysteresis enabled
-        if coordinator.enable_charge_hysteresis:
+        # Add charge hysteresis sensor for batteries with hysteresis enabled.
+        # Hysteresis holds a battery off charging after it reaches max SOC, so it
+        # describes a charge command. A battery that receives none has no
+        # hysteresis to report, whatever the stored flag says.
+        if coordinator.enable_charge_hysteresis and can_take_setpoint(coordinator):
             entities.append(ChargeHysteresisActiveSensor(coordinator))
 
     # Keep predictive diagnostics registered while the master switch is off so
@@ -57,6 +64,10 @@ async def async_setup_entry(
     # Add capacity protection status sensor (system-level, when configured, regardless of enabled state)
     if controller and CONF_CAPACITY_PROTECTION_ENABLED in entry.data:
         entities.append(CapacityProtectionStatusSensor(hass, entry, controller))
+
+    # Temperature charge limit status, under the same condition as its switch
+    if controller and CONF_ENABLE_TEMP_CHARGE_LIMIT in entry.data:
+        entities.append(TemperatureChargeLimitStatusSensor(hass, entry, controller))
 
     async_add_entities(entities)
 
@@ -185,8 +196,9 @@ class CapacityProtectionStatusSensor(BinarySensorEntity):
     # While protection is active these numerics change every poll; keep the
     # on/off state + action/threshold in history, drop the per-cycle churn.
     _unrecorded_attributes = frozenset({
-        "avg_soc", "peak_limit_w", "estimated_house_load_w",
+        "avg_soc", "estimated_house_load_w",
         "original_target_w", "adjusted_target_w",
+        "cap_requested_w", "cap_delivered_w", "window_import_kwh", "window_cap_w",
     })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
@@ -215,12 +227,18 @@ class CapacityProtectionStatusSensor(BinarySensorEntity):
         status = self.controller._capacity_protection_status
         return {
             "enabled": self.controller.capacity_protection_enabled,
-            "excluded_devices_enabled": (
-                self.controller.capacity_protection_excluded_devices
-            ),
+            # #506: whether the grid import cap is acting, what the battery
+            # must deliver to keep the meter under it, and what it delivers.
+            "grid_import_cap_active": status.get("grid_import_cap_active", False),
+            "cap_requested_w": status.get("cap_requested_w", 0),
+            "cap_delivered_w": status.get("cap_delivered_w", 0),
+            # 15-min window mode: this quarter's import, the import allowed for
+            # the rest of it, and whether the quarter is trusted yet.
+            "window_valid": status.get("window_valid", False),
+            "window_import_kwh": status.get("window_import_kwh"),
+            "window_cap_w": status.get("window_cap_w"),
             "avg_soc": status.get("avg_soc"),
             "soc_threshold": status.get("soc_threshold"),
-            "peak_limit_w": status.get("peak_limit"),
             "estimated_house_load_w": status.get("estimated_house_load"),
             "action": status.get("action"),
             "original_target_w": status.get("original_target"),
@@ -295,14 +313,15 @@ class SurplusPriceHoldSensor(BinarySensorEntity):
 
 
 class DischargeReserveSensor(BinarySensorEntity):
-    """Diagnostic state for the price-aware discharge reserve.
+    """Diagnostic state of the plan's holds (#888).
 
-    ``on`` means part of the stored energy is being kept back because a dearer
-    hour is still ahead today. The reserve itself is published as
-    ``reserve_soc_pct``: everything above it stays available right now.
+    ``on`` while the Dynamic Pricing plan holds a battery in this slot, so the
+    grid carries the house and the stored energy is kept for a dearer hour.
+    The attributes give the held slot, where the run of held slots ends, and
+    the guard that released a hold, if any, and the runs still ahead.
     """
 
-    _unrecorded_attributes = frozenset({"reserved_slots", "claims"})
+    _unrecorded_attributes = frozenset({"upcoming_holds"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         self.hass = hass
@@ -318,28 +337,96 @@ class DischargeReserveSensor(BinarySensorEntity):
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def _status(self) -> dict:
-        manager = getattr(self.controller, "_discharge_reserve_mgr", None)
+        return dict(getattr(self.controller, "_plan_hold_status", None) or {})
+
+    @property
+    def is_on(self) -> bool:
+        """The plan holds a battery now (a ``price_reserve`` block, #888)."""
+        return bool(self._status().get("held_batteries"))
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return self._status()
+
+    @property
+    def device_info(self):
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
+class TemperatureChargeLimitStatusSensor(BinarySensorEntity):
+    """On while a battery's charge power is derated by its temperature.
+
+    The derate itself (``TemperatureChargeLimitManager``) only showed as an
+    attribute of the integration status, and only while the feature was on.
+    Per battery: the power it may take as a percentage of normal
+    (``derate_pct``), its temperature and the limit and band; plus the
+    hottest battery. An unknown temperature never derates (fail-safe), so it
+    reads as not derated here too.
+    """
+
+    # #990: live temperatures change every poll.
+    _unrecorded_attributes = frozenset({"batteries", "hottest_temperature"})
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.controller = controller
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "temperature_charge_limit_status"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}temperature_charge_limit_status"
+        self.entity_id = system_entity_id("binary_sensor", "temperature_charge_limit_status")
+        self._attr_device_class = "running"
+        self._attr_icon = "mdi:thermometer-alert"
+        self._attr_should_poll = True
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def _status(self) -> dict:
+        manager = getattr(self.controller, "_temp_limit_mgr", None)
         return manager.get_status() if manager is not None else {}
 
     @property
     def is_on(self) -> bool:
-        try:
-            return float(self._status().get("reserve_soc_pct", 0.0) or 0.0) > 0.0
-        except (TypeError, ValueError):
-            return False
+        return any(battery.get("derating") for battery in self._status().values())
 
     @property
     def extra_state_attributes(self) -> dict:
-        attrs = {
-            "enabled": bool(
-                getattr(self.controller, "discharge_reserve_enabled", False)
-            ),
-            "min_saving": getattr(
-                self.controller, "discharge_reserve_min_saving", None
-            ),
+        status = self._status()
+        enabled = bool(getattr(self.controller, "temp_charge_limit_enabled", False))
+        batteries = {}
+        hottest, hottest_temp = None, None
+        for name, battery in status.items():
+            try:
+                temp = float(battery.get("internal_temperature"))
+            except (TypeError, ValueError):
+                temp = None
+            batteries[name] = {
+                # 100 unless the limit is really applied (feature off → no derate).
+                "derate_pct": (
+                    round(float(battery.get("derate_factor", 1.0)) * 100.0, 1)
+                    if battery.get("derating")
+                    else 100.0
+                ),
+                "internal_temperature": temp,
+                "derating": bool(battery.get("derating")),
+            }
+            if temp is not None and (hottest_temp is None or temp > hottest_temp):
+                hottest, hottest_temp = name, temp
+        first = next(iter(status.values()), {})
+        return {
+            "enabled": enabled,
+            "limit_c": first.get("limit_c"),
+            "band_c": first.get("band_c"),
+            "floor_pct": first.get("floor_pct"),
+            "discharge_derated_too": bool(first.get("apply_discharge")),
+            "hottest_battery": hottest,
+            "hottest_temperature": hottest_temp,
+            "batteries": batteries,
         }
-        attrs.update(self._status())
-        return attrs
 
     @property
     def device_info(self):
@@ -359,6 +446,11 @@ class CurtailmentStatusSensor(BinarySensorEntity):
         "selected_discharge_slots",
         "target_soc_by_battery",
         "charge_limit_reasons",
+        # #990: rewritten on every evaluation
+        "evaluation_time",
+        "active_export_target_w", "solar_reserve_remaining_kwh",
+        "opportunistic_space_available_kwh", "opportunistic_charge_limit_w",
+        "current_headroom_kwh", "headroom_deficit_kwh",
     })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
@@ -422,8 +514,8 @@ class CurtailmentStatusSensor(BinarySensorEntity):
             "inverter_curtailment_required": None,
         }
         if plan is None:
-            return attrs
-        now = datetime.now()
+            return self._plan_room_attrs(attrs)
+        now = local_now()
         next_window = next(
             (slot.start.isoformat() for slot in plan.risk_slots if slot.end > now),
             None,
@@ -484,6 +576,34 @@ class CurtailmentStatusSensor(BinarySensorEntity):
             attrs["inverter_curtailment_required"] = (
                 runtime_status == "protected_window" and headroom_deficit > 1e-6
             )
+        return self._plan_room_attrs(attrs)
+
+    def _plan_room_attrs(self, attrs: dict) -> dict:
+        """With the optimizer deciding, its risk windows and room slots replace
+        the module's (whose plan stays for the headroom diagnostics)."""
+        pricing = getattr(self.controller, "_pricing_mgr", None)
+        room = pricing._plan_room() if pricing is not None else None
+        if room is None:
+            return attrs
+        now = local_now()
+        risk = sorted(room.risk, key=lambda slot: slot.start)
+        attrs.update({
+            "decided_by": "plan",
+            "next_window": next((slot.start.isoformat() for slot in risk if slot.end > now), None),
+            "risk_slots": [
+                {"start": slot.start.isoformat(), "end": slot.end.isoformat(), "price": slot.price}
+                for slot in risk
+            ],
+            "selected_discharge_slots": [
+                {
+                    "start": slot.start.isoformat(),
+                    "end": slot.end.isoformat(),
+                    "price": slot.price,
+                    "power_w": round(power_kw * 1000.0),
+                }
+                for slot, (power_kw, _level) in sorted(room.orders.items(), key=lambda x: x[0].start)
+            ],
+        })
         return attrs
 
     @property
@@ -594,7 +714,6 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["solar_forecast_source"] = self.controller.solar_forecast_source
 
         attrs["max_contracted_power"] = self.controller.max_contracted_power
-        attrs["icp_excluded_protection_w"] = round(getattr(self.controller, "_icp_excluded_protection_w", 0.0))
 
         # Home consumption diagnostics: home power is always derived
         # (grid + battery AC + solar); the household sensor was removed.
@@ -761,6 +880,12 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
                 "round_trip_efficiency_source": effective_round_trip_efficiency(
                     self.controller
                 )[1],
+                "solar_safety_margin_pct_used": getattr(
+                    self.controller, "_predictive_safety_margin_pct", None
+                ),
+                "solar_safety_margin_source": getattr(
+                    self.controller, "_predictive_safety_margin_source", None
+                ),
                 "chronological_plan_reason": _chronological_value(
                     "chronological_plan_reason"
                 ),
@@ -780,6 +905,20 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             shadow_source = _chronological_value("solar_shadow_selected_source")
             if shadow_source is not None:
                 attrs["solar_shadow_selected_source"] = shadow_source
+            if decision.get("planner") == "optimizer":
+                # The old balance's reason and the allocator's deadlines say
+                # what this plan does not do; the plan has no deadlines.
+                # ``energy_deficit_kwh`` stays the energy balance: what the
+                # plan buys is ``planned_grid_charge_kwh``.
+                attrs["decision_reason"] = "Plan: {:.2f} kWh from the grid ({})".format(
+                    float(decision.get("planned_grid_charge_kwh") or 0.0),
+                    _chronological_value("chronological_plan_reason"),
+                )
+                for key in (
+                    "deadline_required_kwh", "flexible_required_kwh",
+                    "deadline_shortfall_kwh", "total_shortfall_kwh", "energy_deadlines",
+                ):
+                    attrs[key] = None
 
         schedule = getattr(self.controller, "_dynamic_pricing_schedule", None)
         if schedule is not None and getattr(schedule, "chronological_planning_active", False):
@@ -822,7 +961,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             try:
                 forecast = read_solar_forecast_kwh(self.hass, self.controller)
                 if forecast is not None:
-                    now = datetime.now()
+                    now = local_now()
                     remaining = self.controller._pricing_mgr._remaining_solar_today_kwh(now)
                     attrs["remaining_solar_kwh"] = round(max(0.0, float(remaining)), 2)
             except (AttributeError, TypeError, ValueError):
@@ -891,11 +1030,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
                     "start": s.start.isoformat(),
                     "end": s.end.isoformat(),
                     "price": s.price,
-                    "purpose": (
-                        schedule.purpose_for(s)
-                        if hasattr(schedule, "purpose_for")
-                        else "deficit"
-                    ),
+                    "purpose": shown_slot_purpose(self.controller, schedule, s),
                 }
                 for s in schedule.selected_slots
             ]

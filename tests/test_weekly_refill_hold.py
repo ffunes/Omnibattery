@@ -34,6 +34,7 @@ def _fixed_now(monkeypatch):
             return NOW
 
     monkeypatch.setattr(pricing_engine, "datetime", FixedDateTime)
+    monkeypatch.setattr(pricing_engine, "local_now", FixedDateTime.now)
 
 
 def _slot(hour, minute, price):
@@ -181,18 +182,19 @@ def test_the_projection_holds_the_same_intervals():
     assert hold(NOW.replace(hour=21, minute=0), 3.0, 5.0) is None  # after the run
 
 
-def test_the_timeline_floor_prefers_the_weekly_hold_over_the_reserve():
+def test_the_timeline_floor_prefers_the_weekly_hold_over_the_plan_s_holds():
     manager, _blocks = _manager()
+    held = _slot(18, 15, 0.30)
     controller = SimpleNamespace(
         _pricing_mgr=manager,
-        _discharge_reserve_mgr=SimpleNamespace(
-            projected_reserve_fn=lambda: (lambda _start, _usable, _free: 0.5)
-        ),
+        _dp_plan_holds=frozenset({held}),
+        _discharge_reserve_mgr=SimpleNamespace(dynamic_pricing_active=lambda: True),
     )
     floor = ChargeDischargeController._daily_operation_reserve_floor(controller)
 
     assert floor(NOW.replace(minute=45), 3.0, 5.0) == 3.0
-    assert floor(NOW.replace(hour=18, minute=0), 3.0, 5.0) == 0.5
+    assert floor(NOW.replace(hour=18, minute=0), 2.0, 5.0) == 0.0  # neither holds
+    assert floor(held.start, 2.0, 5.0) == 2.0  # the plan holds it
 
 
 def test_safety_paths_may_still_discharge_through_the_hold():
@@ -220,3 +222,58 @@ def test_safety_paths_may_still_discharge_through_the_hold():
         )
         is False
     )
+
+
+# --- The optimizer's plan decides the weekly hold (step 4, D-5) -------------
+
+HELD = [_slot(17, 30, 0.588), _slot(17, 45, 0.587)]  # NOW = 17:40 falls in the second
+
+
+def _planned(holds, **kwargs):
+    manager, blocks = _manager(**kwargs)
+    manager._controller._dp_plan_weekly_holds = frozenset(holds)
+    return manager, blocks
+
+
+def test_with_the_plan_the_battery_is_held_in_its_held_slots_only():
+    # The threshold would not hold at 0.80 (it pays); the plan holds anyway.
+    manager, blocks = _planned(HELD, current=0.80)
+    manager.apply_weekly_refill_hold()
+    assert blocks[GAP] == {"origin": "plan"}
+    # Outside the held slots nothing is held, whatever the threshold says.
+    manager, blocks = _planned([_slot(18, 0, 0.75)], current=0.50)
+    manager.apply_weekly_refill_hold()
+    assert GAP not in blocks
+    # While a charge slot runs the charge owns the battery.
+    manager, blocks = _planned(HELD, in_slot=True)
+    manager.apply_weekly_refill_hold()
+    assert GAP not in blocks
+
+
+def test_with_the_plan_a_full_battery_keeps_still_in_held_and_charge_slots():
+    manager, blocks = _planned(HELD, full=("Marstek",))
+    manager.apply_weekly_refill_hold()
+    assert _full_hold("Marstek") in blocks and _full_hold("Zendure") not in blocks
+    manager, blocks = _planned([], full=("Marstek",), in_slot=True)
+    manager.apply_weekly_refill_hold()
+    assert _full_hold("Marstek") in blocks
+    # Neither held nor charging: it covers the house (the plan chose that).
+    manager, blocks = _planned([], full=("Marstek",))
+    manager.apply_weekly_refill_hold()
+    assert _full_hold("Marstek") not in blocks
+
+
+def test_the_plan_s_holds_count_only_while_the_weekly_charge_is_pending():
+    manager, blocks = _planned(HELD, pending=False)
+    manager.apply_weekly_refill_hold()
+    assert GAP not in blocks
+    assert manager.weekly_refill_hold_fn() is None
+
+
+def test_the_projection_draws_the_plan_s_weekly_holds():
+    manager, _blocks = _planned(HELD)
+    hold = manager.weekly_refill_hold_fn()
+    assert hold(NOW.replace(minute=35), 3.0, 1.0) == 3.0
+    assert hold(NOW.replace(hour=19, minute=0), 3.0, 1.0) is None
+    # Full: nothing left to keep for.
+    assert hold(NOW.replace(minute=35), 3.0, 0.0) is None

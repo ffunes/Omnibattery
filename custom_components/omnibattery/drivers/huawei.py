@@ -52,12 +52,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import replace
 from typing import Optional
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from ..infra.huawei_modbus_client import (
+from .huawei_client import (
     HuaweiModbusClient,
     decode_i16,
     decode_i32,
@@ -65,9 +66,12 @@ from ..infra.huawei_modbus_client import (
     decode_u16,
     decode_u32,
 )
+from .huawei_flow import HUAWEI_SETUP
 from .base import (
     BatteryDriver,
     DriverCapabilities,
+    DriverContext,
+    DriverTraits,
     ReadGroup,
     SetpointResult,
     TelemetrySnapshot,
@@ -96,6 +100,7 @@ _REG_FORCIBLE_DISCHARGE_POWER = 47249  # u32, W
 _REG_FORCIBLE_MODE = 47100             # u16, see the constants above
 _REG_CHARGE_CUTOFF = 47081             # u16, tenths of a percent
 _REG_DISCHARGE_CUTOFF = 47082          # u16, tenths of a percent
+_REG_BACKUP_RESERVE = 47102            # u16, tenths of a percent
 _TARGET_MODE_TIME = 0
 
 # A string carries voltage when there is light on it and collapses in the dark,
@@ -259,6 +264,13 @@ _BLOCK_STATE3 = (32003, 2, "medium", {
 # to 24 strings; four is where the battery panel's MPPT card stops, so reading
 # further would produce entities nothing displays.
 _MAX_PV_STRINGS = 4
+
+
+def _pv_string_keys(count: int) -> tuple[str, ...]:
+    """The ``mppt<n>_power`` keys published for ``count`` wired PV strings."""
+    return tuple(f"mppt{index}_power" for index in range(1, count + 1))
+
+
 _BLOCK_STRINGS = (32016, _MAX_PV_STRINGS * 2, "high", {
     key: (offset, kind, scale)
     for index in range(1, _MAX_PV_STRINGS + 1)
@@ -272,6 +284,14 @@ _BLOCK_CONFIG = (47081, 7, "low", {
     "discharging_cutoff_capacity": (1, "u16", 0.1),
     "user_work_mode": (5, "u16", 1),
     "charge_from_grid": (6, "u16", 1),
+})
+# Backup power SOC (47102, tenths of a percent): the share of the battery the
+# inverter holds back for the backup output. It never discharges into the house
+# below it, whatever the discharge cutoff says, so the control layer treats it as
+# a floor. Only models with a backup box answer this register; on the others the
+# read fails and the key is simply absent, which means no floor.
+_BLOCK_BACKUP_RESERVE = (47102, 1, "low", {
+    "hardware_reserve_soc": (0, "u16", 0.1),
 })
 _BLOCK_FORCIBLE_MODE = (47100, 1, "medium", {
     "force_mode": (0, "u16", 1),
@@ -325,7 +345,7 @@ _BLOCK_PACK3 = (38284, 25, "very_low", {
 _BLOCKS = (
     _BLOCK_LIVE, _BLOCK_PV, _BLOCK_STATE3, _BLOCK_STRINGS,
     _BLOCK_FORCIBLE_MODE, _BLOCK_FORCIBLE_POWER,
-    _BLOCK_DAILY, _BLOCK_LIMITS, _BLOCK_TOTALS, _BLOCK_CONFIG,
+    _BLOCK_DAILY, _BLOCK_LIMITS, _BLOCK_TOTALS, _BLOCK_CONFIG, _BLOCK_BACKUP_RESERVE,
     _BLOCK_CAPACITY, _BLOCK_STRING_COUNT, _BLOCK_RATING, _BLOCK_MODEL, _BLOCK_SERIAL,
     _BLOCK_STORAGE_SW, _BLOCK_INVERTER_SW, _BLOCK_STORAGE_MODEL,
     _BLOCK_PACK1, _BLOCK_PACK2, _BLOCK_PACK3,
@@ -354,6 +374,7 @@ _INVALID_RAW = {
 # bounds that hold for any SUN2000, checked after scaling.
 _PERCENT_KEYS = frozenset({
     "battery_soc", "charging_cutoff_capacity", "discharging_cutoff_capacity",
+    "hardware_reserve_soc",
 })
 # Deliberately far above any SUN2000: this catches a decode fault, it does not
 # second-guess the inverter. The largest three-phase model is two orders below.
@@ -438,6 +459,7 @@ SENSOR_DEFINITIONS = [
     {"key": "max_discharge_power", "name": "Max Discharge Power", "unit": "W", "device_class": "power", "state_class": "measurement", "scale": 1, "precision": 0, "category": "diagnostic", "scan_interval": "low", "enabled_by_default": False},
     {"key": "charging_cutoff_capacity", "name": "Charging Cutoff SOC", "unit": "%", "state_class": "measurement", "scale": 1, "precision": 1, "category": "diagnostic", "scan_interval": "low", "enabled_by_default": False},
     {"key": "discharging_cutoff_capacity", "name": "Discharging Cutoff SOC", "unit": "%", "state_class": "measurement", "scale": 1, "precision": 1, "category": "diagnostic", "scan_interval": "low", "enabled_by_default": False},
+    {"key": "hardware_reserve_soc", "name": "Backup Power SOC", "unit": "%", "state_class": "measurement", "scale": 1, "precision": 1, "category": "diagnostic", "scan_interval": "low", "enabled_by_default": True},
     {"key": "inverter_state", "name": "Storage Status", "data_type": "char", "icon": "mdi:state-machine", "category": "diagnostic", "scan_interval": "high", "enabled_by_default": True},
     {"key": "user_work_mode", "name": "Working Mode", "data_type": "char", "icon": "mdi:cog-outline", "category": "diagnostic", "scan_interval": "low", "enabled_by_default": True},
     {"key": "inverter_max_power", "name": "Inverter Max AC Power", "unit": "W", "device_class": "power", "state_class": "measurement", "scale": 1, "precision": 0, "category": "diagnostic", "scan_interval": "very_low", "enabled_by_default": True},
@@ -450,6 +472,30 @@ SENSOR_DEFINITIONS = [
 
 class HuaweiSolarDriver(BatteryDriver):
     """One Huawei inverter's attached LUNA2000, read natively and driven by service."""
+
+    BRAND = "huawei"
+    SETUP = HUAWEI_SETUP
+    TRAITS = DriverTraits(supports_voltage_taper=False, min_soc_range=(0, 30, 10))
+    LABEL = "Huawei SUN2000 + LUNA2000"
+    MANUFACTURER = "Huawei"
+    DEFAULT_MODEL = "Venus"
+
+    @classmethod
+    def from_config(cls, battery_config, context: DriverContext) -> "HuaweiSolarDriver":
+        # Telemetry is read natively over Modbus; set-points go out through the
+        # huawei_solar integration, which owns the battery device named here.
+        # Both halves address the same inverter.
+        return cls(
+            context.hass,
+            battery_config["host"],
+            port=battery_config["port"],
+            slave_id=battery_config.get("slave_id", 1),
+            battery_device_id=battery_config.get("huawei_battery_device_id") or "",
+            direct_write=battery_config.get("huawei_direct_write", False),
+            emma_slave_id=battery_config.get("huawei_emma_slave_id"),
+            max_charge_power_w=context.max_charge_power_w,
+            max_discharge_power_w=context.max_discharge_power_w,
+        )
 
     def __init__(
         self,
@@ -531,6 +577,7 @@ class HuaweiSolarDriver(BatteryDriver):
             max_charge_power_w=max_charge_power_w,
             max_discharge_power_w=max_discharge_power_w,
             has_mppt_pv=False,
+            mppt_power_keys=_pv_string_keys(self._pv_strings),
             has_alarm_registers=False,
             has_rs485_control=False,
             has_energy_counters=True,
@@ -822,6 +869,9 @@ class HuaweiSolarDriver(BatteryDriver):
 
         if snapshot.get("pv_string_count") is not None:
             self._pv_strings = max(0, min(_MAX_PV_STRINGS, int(snapshot["pv_string_count"])))
+            self._capabilities = replace(
+                self._capabilities, mppt_power_keys=_pv_string_keys(self._pv_strings)
+            )
         for index in range(1, _MAX_PV_STRINGS + 1):
             volts = snapshot.pop(f"pv{index}_voltage", None)
             amps = snapshot.pop(f"pv{index}_current", None)
@@ -1353,6 +1403,18 @@ class HuaweiSolarDriver(BatteryDriver):
             return None
         return max(0, ceiling - non_battery_ac)
 
+    def on_backup_power(self, data: dict) -> bool:
+        # A hybrid inverter reports going off-grid; it must not take commands
+        # through a power cut.
+        return data.get("backup_function") == "Off-grid"
+
+    @property
+    def manual_control_by_registers(self) -> bool:
+        # The capability is True (the hybrid inverter has a forcible-charge
+        # register) but no force_mode select / set_*_power number is published,
+        # so manual control is asserted by software, as before.
+        return False
+
     def net_power_from_data(self, data: dict) -> Optional[int]:
         mode = data.get("force_mode")
         charge = data.get("set_charge_power")
@@ -1375,6 +1437,9 @@ class HuaweiSolarDriver(BatteryDriver):
             # cycle, so they must keep being polled even with their entities off.
             "inverter_max_power", "inverter_ac_power", "battery_power",
             "charging_cutoff_capacity", "discharging_cutoff_capacity",
+            # The backup power SOC is a discharge floor for the control layer; it
+            # has to keep being polled whatever the user does with the sensor.
+            "hardware_reserve_soc",
             # Inputs of the PV gate (see _update_pv_gate). Without these the
             # gate cannot form a verdict at all: the harvest reads as absent, so
             # the verdict stays at its initial "not lit" and the driver commands
@@ -1513,12 +1578,6 @@ class HuaweiSolarDriver(BatteryDriver):
             self._last_written_w = None
             self._last_write_monotonic = 0.0
         return ok
-
-    async def set_rs485_control(self, enable: bool) -> bool:
-        return False
-
-    async def get_rs485_control(self) -> Optional[bool]:
-        return None
 
     # --- config-flow probe ---------------------------------------------------
 

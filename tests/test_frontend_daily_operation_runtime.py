@@ -30,13 +30,17 @@ const scenario = JSON.parse(fs.readFileSync(0, 'utf8'));
 const panel = Object.create(Panel.prototype);
 const entityId = 'sensor.test_daily_operation_timeline';
 const attrs = { local_date: '2026-10-05', current_index: 8, current_progress: 0.5, ...scenario.attrs };
+// Other entities of the integration: { entity_id: { key, state } }.
+const others = Object.entries(scenario.entities || {});
 panel._panelConfig = {};
 panel._hass = {
   states: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, state: scenario.state || 'ready', attributes: attrs },
+    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, state: e.state, attributes: {} }])),
   },
   entities: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, platform: 'omnibattery', translation_key: 'daily_operation_timeline' },
+    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, platform: 'omnibattery', translation_key: e.key }])),
   },
   devices: {}, config: { time_zone: 'UTC' },
   locale: { language: 'en', time_zone: 'server', time_format: '24' },
@@ -50,7 +54,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend solarMarginLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -59,7 +63,7 @@ ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast price'
+  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast socMargin solarMargin price'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -74,12 +78,16 @@ if (scenario.first !== 'timeline') panel._patchDailyOperationTimeline();
 process.stdout.write(JSON.stringify({
   snapshot: snapshot ? { hasValues: snapshot.hasValues, unavailable: snapshot.unavailable, currentIndex: snapshot.currentIndex } : null,
   items,
+  tooltips: snapshot ? items.map(item => panel._dailyOperationTooltipHTML(snapshot, item)) : [],
+  solarMarginLegendHidden: ref.solarMarginLegend.hidden,
   cells: indexes.map(index => ({
     className: ref.cells[index].className, toggles: ref.cells[index].toggles,
+    background: ref.cells[index].style.backgroundImage || null,
     aria: ref.cells[index].attributes['aria-label'] || null,
     delayHidden: ref.cells[index].querySelector('.daily-op-delay-mark').hidden,
     setpointHidden: ref.cells[index].querySelector('.daily-op-setpoint-mark').hidden,
   })),
+  gridStandbyLegendHidden: ref.gridStandbyLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
@@ -264,6 +272,23 @@ def test_weekly_bypass_suppresses_delay_and_setpoint_marks(delay):
     )
 
 
+def test_the_setpoint_mark_shows_only_on_the_quarters_that_charge():
+    # 4 Dec 2026: with a 75 % setpoint the plan never reached, every quarter of
+    # the day carried the mark, the night with the battery held included.
+    result = _run(
+        {
+            "actual_context_mask": _series(**{"5": 1, "6": 1, "7": 1}),
+            "planned_context_mask": _series(**{"9": 1, "10": 1}),
+            "actual_action_mask": _series(**{"6": 1, "7": 4}),
+            "planned_action_mask": _series(**{"9": 2}),
+        },
+        indexes=[5, 6, 7, 9, 10],
+    )
+    # Idle, solar charge, discharge; then a planned grid charge and a planned idle.
+    assert [item["setpoint"] for item in result["items"]] == [False, True, False, True, False]
+    assert [cell["setpointHidden"] for cell in result["cells"]] == [True, False, True, False, True]
+
+
 def test_interval_delay_is_preserved_without_a_top_level_delay_payload():
     result = _run({"delay_until": _series(**{"7": "02:00", "9": "04:00"})})
     assert [item["delay"] for item in result["items"]] == [True, False, True, False]
@@ -335,3 +360,147 @@ def test_flat_price_shows_one_label_at_the_line():
     result = _run({"price_per_kwh": _series(**{"7": 0.2, "8": 0.2, "9": 0.2})})
     assert result["priceScale"]["highTop"] == "98px"
     assert result["priceScale"]["lowHidden"] is True
+
+
+def test_a_held_battery_cell_is_hatched_and_named():
+    """The class alone drew nothing: the cell's inline background wins over
+    any stylesheet rule, so the hatch has to be set there."""
+    result = _run(
+        {
+            "actual_context_mask": _series(**{"7": 64}),
+            "solar_actual_kwh": _series(**{"7": 0}),
+            "consumption_actual_kwh": _series(**{"7": 0.1}),
+        }
+    )
+    held, current = result["cells"][0], result["cells"][1]
+
+    assert held["className"] == "daily-op-cell daily-op-base-hold"
+    assert "var(--daily-op-hold)" in held["background"]
+    assert "Battery held in reserve" in held["aria"]
+    assert current["background"] == "none"
+
+
+def _colours(status_arrays, index, **extra):
+    result = _run({**status_arrays, **extra}, indexes=[index])
+    return result["items"][0]["actions"]
+
+
+@pytest.mark.parametrize("kwh,shown", [(0.000944, False), (0.0024, False), (0.0025, True), (0.01, True)])
+def test_a_past_quarter_of_noise_has_no_colour(kwh, shown):
+    # Issue #853: 60 s at 56 W coloured the whole quarter.
+    charge = {"actual_action_mask": _series(**{"7": 2}), "actual_charge_to_battery_kwh": _series(**{"7": kwh})}
+    discharge = {"actual_action_mask": _series(**{"7": 4}), "actual_discharge_from_battery_kwh": _series(**{"7": kwh})}
+    assert _colours(charge, 7) == (["grid"] if shown else [])
+    assert _colours(discharge, 7) == (["discharge"] if shown else [])
+
+
+def test_a_past_quarter_without_energy_data_keeps_its_colour():
+    assert _colours({"actual_action_mask": _series(**{"7": 4})}, 7) == ["discharge"]
+
+
+def test_the_quarter_in_progress_keeps_its_colour_while_it_adds_up():
+    arrays = {"actual_action_mask": _series(**{"8": 4}), "actual_discharge_from_battery_kwh": _series(**{"8": 0.001})}
+    assert _colours(arrays, 8) == ["discharge"]
+
+
+@pytest.mark.parametrize("kwh,shown", [(0.001, False), (0.2, True)])
+def test_a_forecast_quarter_of_noise_has_no_colour_today_nor_after_midnight(kwh, shown):
+    for mask, name, key in ((1, "solar", "solar_to_battery_kwh"), (2, "grid", "grid_to_battery_kwh"), (4, "discharge", "battery_to_home_kwh")):
+        expected = [name] if shown else []
+        today = {"planned_action_mask": _series(**{"20": mask}), key: _series(**{"20": kwh})}
+        assert _colours(today, 20) == expected
+        tomorrow = {"extended_projection": [{"extension_index": 0, "action_mask": mask, key: kwh}]}
+        assert _colours(tomorrow, 96) == expected
+
+
+def test_a_forecast_sale_the_sun_pays_the_house_of_keeps_its_colour():
+    # #1002: nothing to the house, the battery selling.
+    sale = {
+        "planned_action_mask": _series(**{"20": 4}),
+        "battery_to_home_kwh": _series(**{"20": 0.0}),
+        "planned_discharge_from_battery_kwh": _series(**{"20": 1.5}),
+    }
+    assert _colours(sale, 20) == ["discharge"]
+
+
+def test_forecast_noise_inside_a_stretch_of_the_same_action_keeps_its_colour():
+    # Sun and house in balance for two quarters, the battery discharging on
+    # both sides: the hole read as the battery stopping.
+    def plan(**kwh):
+        return {
+            "planned_action_mask": _series(**{index: 4 for index in kwh}),
+            "battery_to_home_kwh": _series(**kwh),
+        }
+
+    inside = plan(**{"20": 0.1, "21": 0.0001, "22": 0.001, "23": 0.1})
+    assert _colours(inside, 21) == ["discharge"]
+    assert _colours(inside, 22) == ["discharge"]
+    # The stretch has to be real on both sides.
+    assert _colours(plan(**{"20": 0.1, "21": 0.0001}), 21) == []
+    assert _colours(plan(**{"21": 0.0001, "22": 0.1}), 21) == []
+    # A quarter with no planned discharge breaks the stretch.
+    assert _colours(plan(**{"19": 0.1, "21": 0.0001, "22": 0.1}), 21) == []
+
+
+@pytest.mark.parametrize(("margin", "drawn"), [((55, 70), True), ((60, 80.4), False)])
+def test_the_margin_soc_line_is_drawn_only_where_it_differs(margin, drawn):
+    result = _run(
+        {
+            "operations": {
+                "actual_soc_pct": _series(**{"8": 50}),
+                "planned_soc_pct": _series(**{"9": 60, "10": 80}),
+                "soc_margin_end_pct": _series(**{"9": margin[0], "10": margin[1]}),
+            }
+        },
+        first="timeline",
+    )
+    assert bool(result["paths"]["socForecast"])
+    assert bool(result["paths"]["socMargin"]) is drawn
+
+
+@pytest.mark.parametrize(("switch", "drawn"), [("on", True), ("off", False)])
+def test_the_margin_solar_line_is_the_forecast_less_the_margin_while_predictive_plans(switch, drawn):
+    result = _run(
+        {
+            "solar_forecast_kwh": _series(**{"9": 0.4, "10": 0.2}),
+            "operations": {
+                "planned_soc_pct": _series(**{"9": 60, "10": 80}),
+                "soc_margin_end_pct": _series(**{"9": 50, "10": 80.4}),
+            },
+        },
+        entities={
+            "switch.predictive": {"key": "predictive_charging", "state": switch},
+            "number.margin": {"key": "predictive_safety_margin_pct", "state": "25"},
+        },
+        indexes=[8, 9, 10],
+        first="timeline",
+    )
+    now, ahead, close = result["items"]
+    assert now["solarMargin"] is None
+    assert ahead["solarMargin"] == (pytest.approx(0.3) if drawn else None)
+    assert bool(result["paths"]["solarMargin"]) is drawn
+    assert result["solarMarginLegendHidden"] is not drawn
+    assert ("Solar with margin" in result["tooltips"][1]) is drawn
+    assert ("Solar with margin: " in result["cells"][1]["aria"]) is drawn
+    # The SOC row needs no switch: its line comes from the plan itself.
+    assert "SOC with solar margin" in result["tooltips"][1]
+    assert "SOC with solar margin" not in result["tooltips"][2]
+
+
+@pytest.mark.parametrize(("mask", "standby"), [(0, True), (2, False)])
+def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby):
+    # 30 Nov 2026: the plan kept 0.1 kWh at 16:00 for a day 35 % short of sun;
+    # on the drawn forecast the battery was full by then and nothing showed.
+    result = _run(
+        {
+            "operations": {
+                "planned_action_mask": _series(**{"9": mask}),
+                "planned_grid_charge_decision": _series(**{"9": "scheduled"}),
+            }
+        },
+        first="timeline",
+    )
+    assert result["items"][2]["gridStandby"] is standby
+    assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
+    assert result["gridStandbyLegendHidden"] is not standby
+    assert result["items"][1]["gridStandby"] is False

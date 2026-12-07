@@ -67,7 +67,59 @@ def test_remaining_solar_distribution_is_renormalized_over_future_slots():
         slots, 1.81, solar_fraction, normalize_future=True
     )
 
-    assert sum(distributed.values()) == pytest.approx(1.81)
+    # Horizon stops at 11:00 (before sunset): only its share of the rest of today.
+    assert sum(distributed.values()) == pytest.approx(1.81 * (2 / 6) / 0.5)
+
+
+def _sun_7_to_17(hour: float) -> float:
+    return max(0.0, min(1.0, (hour - 7.0) / 10.0))
+
+
+def _hourly(start: datetime, count: int) -> list[PriceSlot]:
+    return [
+        PriceSlot(start + timedelta(hours=i), start + timedelta(hours=i + 1), 0.2)
+        for i in range(count)
+    ]
+
+
+def test_remaining_solar_not_piled_into_horizon_that_stops_before_sunset():
+    slots = _hourly(DAY + timedelta(hours=3), 5)  # 03:00-08:00
+
+    distributed = distribute_solar_forecast(
+        slots, 2.8, _sun_7_to_17, normalize_future=True
+    )
+
+    assert distributed[slots[-1]] == pytest.approx(0.28)
+    assert sum(distributed.values()) < 2.8
+
+
+def test_remaining_solar_ignores_next_day_slots_and_zero_rest():
+    night = _hourly(DAY + timedelta(hours=22), 10)  # 22:00 -> 08:00 tomorrow
+    assert all(
+        v == 0.0
+        for v in distribute_solar_forecast(
+            night, 1.0, _sun_7_to_17, normalize_future=True
+        ).values()
+    )
+
+    slots = _hourly(DAY + timedelta(hours=14), 18)  # 14:00 -> 08:00 tomorrow
+    distributed = distribute_solar_forecast(
+        slots, 1.0, _sun_7_to_17, normalize_future=True
+    )
+    assert distributed[slots[-1]] == 0.0
+    today = sum(v for s, v in distributed.items() if s.start.date() == DAY.date())
+    assert today == pytest.approx(1.0)
+
+
+def test_remaining_solar_unchanged_when_horizon_covers_rest_of_day():
+    slots = _hourly(DAY + timedelta(hours=14), 3)  # 14:00-17:00
+
+    distributed = distribute_solar_forecast(
+        slots, 1.5, _sun_7_to_17, normalize_future=True
+    )
+
+    assert sum(distributed.values()) == pytest.approx(1.5)
+    assert all(v == pytest.approx(0.5) for v in distributed.values())
 
 
 def test_remaining_consumption_distribution_covers_future_horizon():
@@ -205,7 +257,7 @@ def test_headroom_sufficient_protects_without_selecting_discharge():
     assert plan.selected_discharge_slots == []
 
 
-def test_existing_headroom_and_kwh_margin_are_accounted_for():
+def test_existing_headroom_and_margin_are_accounted_for():
     risk = _slot(12, -0.05)
     slots = [_slot(11, 0.25), risk]
     base = dict(
@@ -220,11 +272,67 @@ def test_existing_headroom_and_kwh_margin_are_accounted_for():
         now=DAY,
     )
 
-    plan = plan_curtailment(**base, headroom_margin_kwh=0.85)
+    # 50 % of the risk slot's 2 kWh of sun, at the charge efficiency (0.85).
+    plan = plan_curtailment(**base, headroom_margin_pct=50.0)
 
+    assert plan.headroom_margin_kwh == pytest.approx(0.85)
     assert plan.required_headroom_kwh == pytest.approx(2.55)
     assert plan.current_headroom_kwh == pytest.approx(1.0)
     assert plan.status == "planned"
+
+
+def _margin_case(*, minutes, sun, pct, consumption=0.5):
+    """Case A of the plan: 5 kWh fleet at 50 %, 2.5 kW of charge."""
+    slots = [_slot(11, 0.25), _slot(13, -0.05, minutes=minutes)]
+    risk = slots[-1]
+    return plan_curtailment(
+        price_slots=slots,
+        solar_forecast_kwh=30.0,
+        daily_consumption_kwh=10.0,
+        batteries=[_battery(soc=50.0, capacity=5.0, power=2500.0)],
+        charge_power_w=2500.0,
+        solar_by_slot={slots[0]: 3.0, risk: sun},
+        consumption_by_slot={slot: consumption for slot in slots},
+        max_export_power_w=2000.0,
+        headroom_margin_pct=pct,
+        now=DAY,
+    )
+
+
+def test_margin_is_a_share_of_the_risk_slots_sun_not_of_the_day():
+    """15 min of 1 kWh sun: 10 % adds 0.1 kWh, not 10 % of the day's 30."""
+    without = _margin_case(minutes=15, sun=1.0, pct=0.0)
+    plan = _margin_case(minutes=15, sun=1.0, pct=10.0)
+
+    assert plan.headroom_margin_kwh == pytest.approx(0.1 * 0.85)
+    assert plan.required_headroom_kwh == pytest.approx(
+        without.required_headroom_kwh + 0.1 * 0.85
+    )
+
+
+def test_margin_stops_at_what_the_battery_can_charge_in_the_slot():
+    """1 h with 3.5 kWh of surplus already fills the 2.5 kWh the battery can
+    take in that hour: more sun needs no more room."""
+    without = _margin_case(minutes=60, sun=4.0, pct=0.0)
+    plan = _margin_case(minutes=60, sun=4.0, pct=10.0)
+
+    assert plan.headroom_margin_kwh == pytest.approx(0.0)
+    assert plan.required_headroom_kwh == pytest.approx(without.required_headroom_kwh)
+
+
+def test_no_sun_in_the_risk_slots_means_no_margin():
+    """A negative price with no forecast surplus is not a risk slot at all."""
+    plan = _margin_case(minutes=60, sun=0.0, pct=50.0)
+
+    assert plan.headroom_margin_kwh == 0.0
+    assert plan.required_headroom_kwh == 0.0
+
+
+@pytest.mark.parametrize("pct", [float("nan"), float("inf")])
+def test_invalid_margin_fails_safe(pct):
+    plan = _margin_case(minutes=60, sun=4.0, pct=pct)
+
+    assert (plan.status, plan.reason) == ("fail_safe", "invalid_headroom_margin")
 
 
 def test_multiple_risk_windows_choose_the_most_expensive_previous_slots():

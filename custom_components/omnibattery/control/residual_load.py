@@ -46,7 +46,12 @@ from ..const import (
     SURPLUS_GUARD_HYSTERESIS_W,
     SURPLUS_GUARD_MIN_HOLD_S,
 )
-from ..drivers.base import DELIVERED_AC_POWER_KEY, has_connected_mppt_pv
+from ..drivers.base import (
+    AC_PORT_FIRST,
+    AC_PORT_FIRST_NO_CELL,
+    can_take_setpoint,
+    has_connected_mppt_pv,
+)
 from ..energy import effective_total_discharging_energy
 
 _LOGGER = logging.getLogger(__name__)
@@ -77,16 +82,9 @@ def _battery_ac_power_w(coordinator):
     """
     if not getattr(coordinator, "is_available", False) or not coordinator.data:
         return None
-    delivered = coordinator.data.get(DELIVERED_AC_POWER_KEY)
-    if delivered is not None:
-        return -float(delivered)
-    ac = coordinator.data.get("ac_power")
-    if ac is not None:
-        return float(ac)
-    battery_power = coordinator.data.get("battery_power")
-    if battery_power is None or has_connected_mppt_pv(coordinator):
-        return None
-    return -float(battery_power)
+    order = AC_PORT_FIRST_NO_CELL if has_connected_mppt_pv(coordinator) else AC_PORT_FIRST
+    contribution = coordinator.driver.ac_contribution_w(coordinator.data, order)
+    return None if contribution is None else -contribution
 
 
 def uncovered_load_w(controller, grid_w):
@@ -159,10 +157,17 @@ def _is_manual_owned(controller, coordinator) -> bool:
 
 
 def automatic_batteries(controller) -> list:
-    """The batteries the distribution will actually command."""
+    """The batteries the distribution will actually command.
+
+    Note what this does *not* touch: :func:`uncovered_load_w` still counts every
+    configured battery, observed ones included. Their power is exactly the term
+    that reconstruction needs -- leaving it out is the defect this capability was
+    added to fix. Only the ladder of batteries to command is narrowed here.
+    """
     return [
         coordinator for coordinator in getattr(controller, "coordinators", [])
         if not _is_manual_owned(controller, coordinator)
+        and can_take_setpoint(coordinator)
     ]
 
 

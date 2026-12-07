@@ -21,16 +21,21 @@ from time import monotonic
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
-from .pack_soc import control_vmax, soc_vs_ceiling
+from ..infra.clock import local_now
+from .charge_delay import _PROVISIONAL_ZERO_HOLD_HOUR, _energy_needed_kwh
+from .pack_soc import cell_voltage_profile, control_vmax, soc_vs_ceiling
 from ..const import (
     DISCHARGE_ENGAGE_GRACE_S,
     DOMAIN,
-    NORMAL_BALANCE_BMS_CUTOFF_VERSIONS,
     NORMAL_BALANCE_RECAL_CUTOFF_CYCLES,
-    NORMAL_BALANCE_TAPER_CELL_VOLTAGE,
+    NOTIFICATION_ID_PREFIX,
     WEEKDAY_MAP,
 )
+from ..drivers.base import InverterStatus, can_take_setpoint
+from ..notifications import MODES, dismiss, notify, text
+from ..solar_forecast import read_remaining_solar_kwh
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -38,8 +43,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# Inverter state raw value for "Standby" (BMS has cut off, no active charge/discharge).
-_INVERTER_STATE_STANDBY = 1
 # Battery power below this (W) is treated as "not charging" for BMS-cutoff detection.
 _BMS_CUTOFF_POWER_W = 10
 # Refusal samples (one per control cycle) required before declaring completion at
@@ -51,6 +54,11 @@ _BMS_CUTOFF_REQUIRED_CYCLES = NORMAL_BALANCE_RECAL_CUTOFF_CYCLES
 # controller's clock, not by reading age: a driver that serves a cached device
 # state makes every poll look fresh.
 _BMS_CUTOFF_CONFIRM_S = 10
+_OUTLOOK_NOTIFICATION_ID = f"{NOTIFICATION_ID_PREFIX}weekly_full_charge_solar"
+_OUTLOOK_KEYS = ("solar_sufficient", "energy_needed_kwh", "net_solar_kwh")
+# A battery that reached 100% on one of this many days before the target day
+# keeps its normal ceiling that week.
+_SKIP_RECENT_FULL_DAYS = 3
 
 
 class WeeklyFullChargeManager:
@@ -77,6 +85,8 @@ class WeeklyFullChargeManager:
         # Edge-trigger guard so the "already completed" debug line logs once per
         # completion, not once per is_active() call (called per-battery per-cycle).
         self._already_complete_logged = False
+        # Battery name -> the last day it reached 100% (persisted).
+        self._last_full: dict[str, date] = {}
 
     def _create_background_task(self, coroutine, name: str) -> asyncio.Task | None:
         """Create persistence work through the owning entry controller."""
@@ -149,6 +159,9 @@ class WeeklyFullChargeManager:
                 # Individual manual mode owns the battery. Freeze its cutoff
                 # evidence so weekly charge cannot classify or reconfigure it.
                 continue
+            if not can_take_setpoint(c):
+                # Same reasoning, permanently: no command, no cutoff evidence.
+                continue
             if not c.data:
                 self._bms_cutoff_counts[c.name] = 0
                 continue
@@ -164,11 +177,14 @@ class WeeklyFullChargeManager:
             # packs are still filling, so a lull in acceptance during a handover
             # would be counted as a cutoff at 89% SOC.
             vmax = control_vmax(c)
-            in_taper_zone = vmax is not None and vmax >= NORMAL_BALANCE_TAPER_CELL_VOLTAGE
+            in_taper_zone = (
+                vmax is not None
+                and vmax >= cell_voltage_profile(c).taper_entry_v
+            )
             if soc >= 99 or in_taper_zone:
                 power = c.data.get("battery_power", None)
                 inv_state = c.data.get("inverter_state", None)
-                is_zendure = getattr(c, "brand", None) == "zendure"
+                inverter = c.driver.inverter_status(c.data)
                 # A real top-of-charge cutoff only counts when we are actually
                 # commanding the battery to charge but it refuses (≤10 W +
                 # Standby). A battery that is merely idle — not allocated charge
@@ -182,11 +198,15 @@ class WeeklyFullChargeManager:
                     and commanded > _BMS_CUTOFF_POWER_W
                     and power <= _BMS_CUTOFF_POWER_W
                     and (
-                        inv_state == _INVERTER_STATE_STANDBY
+                        inverter is InverterStatus.STANDBY
                         # Zendure's local API has no inverter_state field.  Its
                         # commanded setpoint is the equivalent idle guard, and
                         # the SOC >= 99 gate above prevents lower-SOC false hits.
-                        or (is_zendure and inv_state is None and soc >= 99)
+                        or (
+                            c.traits.cutoff_without_inverter_state
+                            and inv_state is None
+                            and soc >= 99
+                        )
                     )
                 )
                 if cutoff and now - charge_commanded_at[c.name] < self._engage_grace_s(c):
@@ -270,6 +290,11 @@ class WeeklyFullChargeManager:
         """
         if getattr(coordinator, "battery_manual_mode_enabled", False):
             return False
+        if not can_take_setpoint(coordinator):
+            # Never charged, so never "full": a battery Omnibattery only
+            # observes must not hold the weekly run open waiting for a top of
+            # charge this integration is not driving towards.
+            return False
         if not coordinator.data:
             return False
         # The least full pack decides on a coupled-pack battery: its aggregate
@@ -346,6 +371,81 @@ class WeeklyFullChargeManager:
         end = self._sunrise_on(local.date())
         return end is not None and local < end
 
+    def run_date(self, now: datetime | None = None) -> date:
+        """The target day the skip verdict counts from: today on the target
+        day, yesterday in the night after it, otherwise the next one. Fixed
+        through the whole run, so the verdict does not move during it."""
+        now = now or local_now()
+        local = now.replace(tzinfo=None) if now.tzinfo else now
+        today = local.date()
+        if self.in_overnight_extension(local):
+            return today - timedelta(days=1)
+        target_weekday = WEEKDAY_MAP[self._controller.weekly_full_charge_day]
+        return today + timedelta(days=(target_weekday - today.weekday()) % 7)
+
+    @staticmethod
+    def _recently_full(last_full: date | None, run: date) -> bool:
+        return last_full is not None and (
+            run - timedelta(days=_SKIP_RECENT_FULL_DAYS) <= last_full <= run - timedelta(days=1)
+        )
+
+    def skips(self, coordinator: Any) -> bool:
+        """True when this battery keeps its normal ceiling this week: it
+        reached 100% on one of the 3 days before the target day. The force
+        button charges every battery."""
+        last_full = getattr(self, "_last_full", None)
+        if not last_full or getattr(self._controller, "_force_full_charge", False):
+            return False
+        seen = last_full.get(getattr(coordinator, "name", None))
+        return seen is not None and self._recently_full(seen, self.run_date())
+
+    def fleet_skips(self) -> bool:
+        """True when every battery the run would charge skips it."""
+        if not getattr(self, "_last_full", None):
+            return False
+        batteries = [
+            c
+            for c in getattr(self._controller, "coordinators", None) or ()
+            if not getattr(c, "battery_manual_mode_enabled", False) and can_take_setpoint(c)
+        ]
+        return bool(batteries) and all(self.skips(c) for c in batteries)
+
+    def _record_full(self) -> None:
+        """Note the batteries at 100% today. ``soc_vs_ceiling``, not
+        ``is_battery_full``: a BMS cutoff far below 100% (#884) is the battery
+        that needs the weekly charge."""
+        last_full = self.__dict__.setdefault("_last_full", {})
+        now = local_now()
+        today = now.date()
+        changed = False
+        for c in getattr(self._controller, "coordinators", None) or ():
+            data = getattr(c, "data", None)
+            if not data or soc_vs_ceiling(c, data.get("battery_soc") or 0) < 100:
+                continue
+            seen = last_full.get(c.name)
+            if seen == today:
+                continue
+            run = self.run_date(now)
+            if today >= run and self._recently_full(seen, run):
+                # A skipped battery its sun fills during the run stays
+                # skipped: the run must not start in the middle of the day.
+                continue
+            last_full[c.name] = today
+            changed = True
+        if changed:
+            self._create_background_task(
+                self.save_state(), "omnibattery_weekly_charge_state_save"
+            )
+
+    def _skipped_status(self) -> dict:
+        """``{battery: {"skipped_last_full": day}}`` for the status sensor."""
+        last_full = getattr(self, "_last_full", None) or {}
+        return {
+            c.name: {"skipped_last_full": last_full[c.name].isoformat()}
+            for c in getattr(self._controller, "coordinators", None) or ()
+            if self.skips(c)
+        }
+
     def is_active(self) -> bool:
         """Check if weekly full charge is currently active.
 
@@ -353,6 +453,7 @@ class WeeklyFullChargeManager:
         - Feature is enabled
         - It is the selected day, or the night after it before sunrise
         - NOT all batteries have reached 100% yet
+        - At least one battery did not reach 100% in the 3 days before it
 
         Also handles the end of that window to reset the flags.
         """
@@ -365,7 +466,7 @@ class WeeklyFullChargeManager:
         if not ctrl.weekly_full_charge_complete:
             self._already_complete_logged = False
 
-        now = datetime.now()
+        now = local_now()
         current_weekday = now.weekday()
         target_weekday = WEEKDAY_MAP[ctrl.weekly_full_charge_day]
 
@@ -395,6 +496,7 @@ class WeeklyFullChargeManager:
             ctrl._force_full_charge = False
             ctrl._weekly_charge_status["state"] = "Idle"
             ctrl._weekly_charge_status.pop("completion_reason", None)
+            self._clear_solar_outlook()
             # Save the cleared state asynchronously (don't await to avoid blocking)
             self._create_background_task(
                 self.save_state(), "omnibattery_weekly_charge_state_save"
@@ -418,8 +520,114 @@ class WeeklyFullChargeManager:
                 self._already_complete_logged = True
             return False
 
+        status = ctrl._weekly_charge_status
+        if self.fleet_skips():
+            # Every battery reached 100% in the last days: no run this week.
+            status["state"] = "Skipped"
+            return False
+        if status.get("state") == "Skipped":
+            status["state"] = "Idle"
+
         # Active: on target day and not yet complete
         return True
+
+    def update_solar_outlook(self, batteries: list) -> None:
+        """Will today's remaining sun alone fill ``batteries`` to 100%? (#876)
+
+        Publishes ``solar_sufficient`` (absent = unknown) and the kWh behind it
+        on the weekly status sensor, so an automation can buy the gap from the
+        grid, and notifies once per run while Predictive Charging, the only
+        built-in grid path, is off. Bare balance, no safety factor: False means
+        the forecast does not cover the gap. Recomputed only when the remaining
+        forecast moves by more than 0.25 kWh.
+        """
+        ctrl = self._controller
+        now = dt_util.now()
+        # After the target day, "remaining today" is tomorrow's sun: keep the verdict.
+        if self.in_overnight_extension(now):
+            return
+        forecast = read_remaining_solar_kwh(ctrl.hass, ctrl, now=now, update_controller=False)
+        if forecast.source == "fallback":
+            return  # no forecast sensor, or briefly unavailable: keep the last verdict
+        solar_kwh = forecast.remaining_kwh
+        now_h = now.hour + now.minute / 60.0
+        if solar_kwh <= 1e-9 and now_h < _PROVISIONAL_ZERO_HOLD_HOUR:
+            return  # the provider has not published today's budget yet (#457)
+        cached = getattr(self, "_outlook_forecast_kwh", None)
+        if cached is not None and abs(solar_kwh - cached) <= 0.25:
+            return
+        tracker = ctrl._consumption_tracker
+        if ctrl._solar_t_start is not None:
+            t_end = tracker.estimate_t_end()
+        else:
+            # No solar start yet: before the morning's detection, and all day
+            # with Charge Delay off, which is what detects it. Use the sunrise,
+            # as the detection's own fallback does.
+            sunrise = tracker.calculate_sunrise()
+            if sunrise is None:
+                return  # no location, or polar night/day: try again next cycle
+            t_end = 2 * tracker.calculate_solar_noon() - sunrise
+        self._outlook_forecast_kwh = solar_kwh
+
+        # Same inputs as the charge delay's solar balance (charge_delay.py).
+        delay = ctrl._charge_delay_mgr
+        solar_kwh -= delay._excluded_claim_kwh(solar_kwh)
+        profile = delay._profile_forecast_between(now_h, t_end)
+        if profile is not None:
+            consumption_kwh = profile.energy_kwh
+        else:
+            window_h = tracker.get_consumption_window_hours_per_day()
+            consumption_kwh = (
+                tracker.get_avg_daily_consumption()
+                * tracker.consumption_window_hours_in_range(now_h, t_end)
+                / window_h
+                if window_h > 0 and t_end > now_h
+                else 0.0
+            )
+        needed_kwh = max(0.0, _energy_needed_kwh(batteries, 100))
+        net_kwh = solar_kwh - consumption_kwh
+        sufficient = needed_kwh <= 0 or net_kwh >= needed_kwh
+        status = ctrl._weekly_charge_status
+        changed = status.get("solar_sufficient") != sufficient
+        status.update(
+            solar_sufficient=sufficient,
+            energy_needed_kwh=round(needed_kwh, 2),
+            net_solar_kwh=round(net_kwh, 2),
+        )
+        _LOGGER.log(
+            logging.INFO if changed else logging.DEBUG,
+            "Weekly Full Charge: solar outlook net=%.2f kWh vs needed=%.2f kWh -> %s",
+            net_kwh, needed_kwh, "sufficient" if sufficient else "insufficient",
+        )
+        notified = getattr(self, "_outlook_notified", False)
+        if sufficient and notified:
+            # A late or revised forecast now covers the gap: the warning is wrong.
+            # The flag stays set, so a forecast hovering at the edge warns once a run.
+            dismiss(ctrl.hass, _OUTLOOK_NOTIFICATION_ID)
+        if sufficient or notified or ctrl.predictive_charging_enabled:
+            return
+        self._outlook_notified = True
+        notify(
+            ctrl.hass,
+            MODES,
+            _OUTLOOK_NOTIFICATION_ID,
+            text(ctrl.hass, "weekly.title"),
+            text(
+                ctrl.hass,
+                "weekly.not_enough_solar",
+                net=net_kwh,
+                needed=needed_kwh,
+            ),
+        )
+
+    def _clear_solar_outlook(self) -> None:
+        """Drop the run's solar verdict and its notification."""
+        for key in _OUTLOOK_KEYS:
+            self._controller._weekly_charge_status.pop(key, None)
+        self._outlook_forecast_kwh = None
+        if getattr(self, "_outlook_notified", False):
+            self._outlook_notified = False
+            dismiss(self._controller.hass, _OUTLOOK_NOTIFICATION_ID)
 
     async def load_state(self) -> None:
         """Load persisted weekly charge state from storage.
@@ -437,12 +645,23 @@ class WeeklyFullChargeManager:
                 _LOGGER.debug("Weekly Full Charge: No persisted state found")
                 return
 
-            today_iso = date.today().isoformat()
+            # Outside the run's own state below: the history decides next week.
+            last_full = self.__dict__.setdefault("_last_full", {})
+            last_full.clear()
+            stored_full = data.get("last_full")
+            for name, day in (stored_full.items() if isinstance(stored_full, dict) else ()):
+                try:
+                    last_full[str(name)] = date.fromisoformat(day)
+                except (TypeError, ValueError):
+                    continue
+
+            now = local_now()
+            today = now.date()
             stored_date = data.get("date")
             # A run saved on the target day carries on in the night after it.
-            same_run = stored_date == today_iso or (
-                stored_date == (date.today() - timedelta(days=1)).isoformat()
-                and self.in_overnight_extension(datetime.now())
+            same_run = stored_date == today.isoformat() or (
+                stored_date == (today - timedelta(days=1)).isoformat()
+                and self.in_overnight_extension(now)
             )
 
             # Only restore state if saved on the same calendar date (prevents last week's
@@ -492,7 +711,7 @@ class WeeklyFullChargeManager:
                     )
                 else:
                     _LOGGER.debug("Weekly Full Charge: Stored state is from %s, today is %s - ignoring",
-                                  stored_date, today_iso)
+                                  stored_date, today.isoformat())
 
         except Exception as e:
             _LOGGER.error("Weekly Full Charge: Failed to load persisted state: %s", e)
@@ -504,14 +723,18 @@ class WeeklyFullChargeManager:
             return
 
         try:
-            now = datetime.now()
+            now = local_now()
             data = {
                 "complete": ctrl.weekly_full_charge_complete,
                 "registers_written": ctrl.weekly_full_charge_registers_written,
                 "state": ctrl._weekly_charge_status.get("state", "Idle"),
                 "restore_pending": bool(getattr(ctrl, "_weekly_charge_needs_restore", False)),
                 "saved_max_soc": dict(getattr(ctrl, "_weekly_charge_saved_max_soc", {})),
-                "date": date.today().isoformat(),
+                "last_full": {
+                    name: day.isoformat()
+                    for name, day in (getattr(self, "_last_full", None) or {}).items()
+                },
+                "date": now.date().isoformat(),
                 "timestamp": now.isoformat(),
                 # Delay state (bundled in the same store for legacy reasons)
                 "delay_unlocked": ctrl._charge_delay_unlocked,
@@ -551,7 +774,9 @@ class WeeklyFullChargeManager:
         config may be older, because the device's own Target SOC entity writes
         only the device.
         """
-        if "soc_set" in (getattr(coordinator, "data", None) or {}):
+        if coordinator.driver.device_max_soc(
+            getattr(coordinator, "data", None) or {}
+        ) is not None:
             try:
                 live = int(getattr(coordinator, "max_soc", 100))
             except (TypeError, ValueError):
@@ -584,6 +809,8 @@ class WeeklyFullChargeManager:
         for coordinator in ctrl.coordinators:
             if getattr(coordinator, "battery_manual_mode_enabled", False):
                 continue
+            if not can_take_setpoint(coordinator):
+                continue
             if ctrl._is_backup_function_active(coordinator):
                 continue
             if not coordinator.capabilities.hardware_soc_cutoff:
@@ -591,6 +818,11 @@ class WeeklyFullChargeManager:
                     "%s: No hardware cutoff to restore (software-enforced battery)",
                     coordinator.name,
                 )
+                continue
+            if saved and coordinator.name not in saved:
+                # Never raised to 100% (the run skipped it): nothing to put
+                # back. With no saved values at all (older state) every
+                # battery goes back to its configured ceiling.
                 continue
 
             original_max_soc = saved.get(
@@ -641,6 +873,7 @@ class WeeklyFullChargeManager:
         # Always tick BMS-cutoff counters unconditionally — _get_available_batteries()
         # reads is_battery_full() later in the same cycle for the normal max_soc=100% case.
         self.tick_bms_cutoff()
+        self._record_full()
 
         # Mid-charge abort: day changed (or feature disabled) while registers were already at 100%.
         # Restore hardware cutoff to max_soc before anything else.
@@ -659,15 +892,20 @@ class WeeklyFullChargeManager:
                 ctrl._weekly_charge_status.pop("completion_reason", None)
             await self.save_state()
 
-        if not ctrl.weekly_full_charge_enabled and not ctrl._force_full_charge:
-            return
-        if not self.is_active():
+        if (
+            not ctrl.weekly_full_charge_enabled and not ctrl._force_full_charge
+        ) or not self.is_active():
+            # A verdict left behind would keep an automation buying from the grid.
+            self._clear_solar_outlook()
+            if ctrl._weekly_charge_status.get("state") == "Skipped":
+                ctrl._weekly_charge_status["batteries"] = self._skipped_status()
             return
 
         automatic_batteries = [
             coordinator
             for coordinator in ctrl.coordinators
             if not getattr(coordinator, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(coordinator)
         ]
         if not automatic_batteries:
             # Do not mark a weekly run as active when every battery is owned by
@@ -675,12 +913,19 @@ class WeeklyFullChargeManager:
             # returns to the automatic pool.
             ctrl._weekly_charge_status["state"] = "Idle"
             ctrl._weekly_charge_status.pop("completion_reason", None)
+            self._clear_solar_outlook()
             return
+
+        # Before the delay gate below: the verdict must not wait for a charge attempt.
+        # A skipped battery is not part of the run: no 100% cutoff, no place
+        # in its balance or in its completion.
+        self.update_solar_outlook([c for c in automatic_batteries if not self.skips(c)])
 
         # Check if unified charge delay is active - if so, don't write registers yet
         # Skip delay logic when force button was pressed
         if (ctrl.charge_delay_enabled and not ctrl._charge_delay_unlocked
-                and not ctrl._force_full_charge and not ctrl._balance_monitor_overrides_delay()):
+                and not ctrl._force_full_charge and not ctrl._balance_monitor_overrides_delay()
+                and not getattr(ctrl, "_weekly_delay_released", False)):
             return  # Delay is handled by _is_charge_delayed() in _is_operation_allowed()
 
         # Write register 44000 to 100% on first activation (v2 only - v3 uses software enforcement).
@@ -693,8 +938,10 @@ class WeeklyFullChargeManager:
             coordinator.name
             for coordinator in ctrl.coordinators
             if not getattr(coordinator, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(coordinator)
             and not ctrl._is_backup_function_active(coordinator)
             and coordinator.capabilities.hardware_soc_cutoff
+            and not self.skips(coordinator)
         }
         need_write = (
             not ctrl.weekly_full_charge_registers_written
@@ -709,6 +956,10 @@ class WeeklyFullChargeManager:
                 _LOGGER.info("Weekly Full Charge: Activating for compatible batteries")
             for coordinator in ctrl.coordinators:
                 if getattr(coordinator, "battery_manual_mode_enabled", False):
+                    continue
+                if not can_take_setpoint(coordinator):
+                    continue
+                if self.skips(coordinator):
                     continue
                 if ctrl._is_backup_function_active(coordinator):
                     _LOGGER.debug("%s: Skipping weekly full charge - backup function is active", coordinator.name)
@@ -769,11 +1020,17 @@ class WeeklyFullChargeManager:
         # seen latch) or has a hardware/BMS full signal.  The 60-second delta-V
         # measurement in MaxSocChargeManager.handle_measurement continues as a
         # diagnostic but no longer gates completion.
+        # An observed battery is left out of the completion test. The run ends
+        # when every battery Omnibattery *charges* has reached the top; one it
+        # cannot charge would never report full, and the run would stay pending
+        # until the next sunrise cancelled it.
         batteries_with_data = [
             c
             for c in ctrl.coordinators
             if c.data
             and not getattr(c, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(c)
+            and not self.skips(c)
         ]
         all_batteries_full = bool(batteries_with_data) and all(
             self.is_battery_full(c)
@@ -789,7 +1046,10 @@ class WeeklyFullChargeManager:
             for c in ctrl.coordinators
             if c.data
             and not getattr(c, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(c)
         }
+        for name, skipped in self._skipped_status().items():
+            ctrl._weekly_charge_status["batteries"].setdefault(name, {}).update(skipped)
 
         if all_batteries_full and not ctrl.weekly_full_charge_complete:
             await self._complete_weekly_charge("all_batteries_full")
@@ -801,9 +1061,18 @@ class WeeklyFullChargeManager:
         ctrl.weekly_full_charge_complete = True
         ctrl._weekly_charge_status["state"] = "Complete"
         ctrl._weekly_charge_status["completion_reason"] = reason
+        self._clear_solar_outlook()
+        # D-9: the plan in force charges to 100 % and holds for the run;
+        # re-plan now with max_soc (the configuration-change trigger, no settle).
+        ctrl._dp_config_dirty = True
+        ctrl._dp_config_dirty_at = 0.0
         completion_batteries: dict = {}
         for coordinator in ctrl.coordinators:
             if getattr(coordinator, "battery_manual_mode_enabled", False):
+                continue
+            if not can_take_setpoint(coordinator):
+                continue
+            if self.skips(coordinator):
                 continue
             data = coordinator.data or {}
             soc = data.get("battery_soc")
@@ -832,6 +1101,7 @@ class WeeklyFullChargeManager:
         if measurement_state is not None:
             for coordinator in ctrl.coordinators:
                 data = coordinator.data or {}
+                profile = cell_voltage_profile(coordinator)
                 try:
                     vmax = float(data.get("max_cell_voltage"))
                 except (TypeError, ValueError):
@@ -840,15 +1110,15 @@ class WeeklyFullChargeManager:
                     ctrl, "_normal_balance_voltage_tapered", {}
                 ).get(coordinator, False)
                 in_taper_zone = (
-                    vmax is not None
-                    and vmax >= NORMAL_BALANCE_TAPER_CELL_VOLTAGE
+                    profile is not None
+                    and vmax is not None
+                    and vmax >= profile.taper_entry_v
                 )
                 if (
                     self._bms_cutoff_counts.get(coordinator.name, 0)
                     >= _BMS_CUTOFF_REQUIRED_CYCLES
                     and (
-                        getattr(coordinator, "battery_version", None)
-                        in NORMAL_BALANCE_BMS_CUTOFF_VERSIONS
+                        coordinator.traits.bms_owns_top_cutoff
                         or in_taper_zone
                         or taper_latched
                     )
@@ -874,6 +1144,10 @@ class WeeklyFullChargeManager:
         measured = getattr(ctrl, "_normal_balance_last_delta_v", {})
         for coordinator in ctrl.coordinators:
             if getattr(coordinator, "battery_manual_mode_enabled", False):
+                continue
+            if not can_take_setpoint(coordinator):
+                continue
+            if self.skips(coordinator):
                 continue
             if (
                 measurement_state is not None
@@ -910,6 +1184,11 @@ class WeeklyFullChargeManager:
         # Re-enable hysteresis for batteries that have it configured.
         for coordinator in ctrl.coordinators:
             if getattr(coordinator, "battery_manual_mode_enabled", False):
+                continue
+            if not can_take_setpoint(coordinator):
+                continue
+            if self.skips(coordinator):
+                # Latched at its present SOC it would not charge again.
                 continue
             if coordinator.enable_charge_hysteresis:
                 coordinator._hysteresis_active = True

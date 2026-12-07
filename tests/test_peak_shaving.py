@@ -8,14 +8,15 @@ import pytest
 from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.const import (
     CONFIG_NUMBER_DEFINITIONS,
-    CONF_CAPACITY_PROTECTION_LIMIT,
+    CONF_MAX_CONTRACTED_POWER,
 )
+from tests.conftest import _FakeMarstekDriver
 
 
-def test_peak_shaving_limit_supports_20_kw():
+def test_grid_import_cap_supports_20_kw():
     definition = next(
         item for item in CONFIG_NUMBER_DEFINITIONS
-        if item["key"] == CONF_CAPACITY_PROTECTION_LIMIT
+        if item["key"] == CONF_MAX_CONTRACTED_POWER
     )
 
     assert definition["max"] == 20000
@@ -25,10 +26,9 @@ def test_peak_shaving_limit_supports_20_kw():
 def _controller(*, previous_power: float):
     ctrl = object.__new__(ChargeDischargeController)
     ctrl.capacity_protection_enabled = True
-    ctrl.capacity_protection_excluded_devices = False
     ctrl.capacity_protection_soc_threshold = 25
-    ctrl.capacity_protection_limit = 3000
-    ctrl.coordinators = [SimpleNamespace(data={"battery_soc": 24})]
+    ctrl.max_contracted_power = 3000
+    ctrl.coordinators = [SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 24})]
     ctrl._non_responsive = SimpleNamespace(is_excluded=lambda _c: False)
     ctrl.previous_power = previous_power
     ctrl._excluded_included_adjustment = 0.0
@@ -79,25 +79,10 @@ def test_solar_surplus_charge_remains_allowed():
     assert ctrl._capacity_protection_status["action"] == "charging"
 
 
-def test_excluded_devices_switch_is_backward_compatible_when_off():
+def test_excluded_devices_cover_only_demand_above_the_cap():
+    # The grid import cap covers excluded devices (#506, #949).
     ctrl = _controller(previous_power=0.0)
-    ctrl.coordinators = [SimpleNamespace(data={"battery_soc": 80})]
-    ctrl._excluded_included_adjustment = 4000.0
-
-    target, sensor = ctrl._apply_capacity_protection(
-        1000.0, active_target=0.0
-    )
-
-    assert target == 0.0
-    assert sensor == 1000.0
-    assert ctrl._capacity_protection_active is False
-    assert ctrl._capacity_protection_status["action"] == "idle"
-
-
-def test_excluded_devices_switch_covers_only_demand_above_peak_limit():
-    ctrl = _controller(previous_power=0.0)
-    ctrl.coordinators = [SimpleNamespace(data={"battery_soc": 80})]
-    ctrl.capacity_protection_excluded_devices = True
+    ctrl.coordinators = [SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 80})]
     ctrl._excluded_included_adjustment = 4000.0
 
     target, sensor = ctrl._apply_capacity_protection(
@@ -107,14 +92,13 @@ def test_excluded_devices_switch_covers_only_demand_above_peak_limit():
     assert target == 0.0
     assert sensor == 2000.0
     assert ctrl._capacity_protection_active is True
-    assert ctrl._capacity_protection_status["action"] == "shaving_excluded"
+    assert ctrl._capacity_protection_status["action"] == "shaving"
     assert ctrl._capacity_protection_status["excluded_peak_excess"] == 1000
 
 
-def test_excluded_devices_switch_preserves_normal_home_coverage():
+def test_excluded_devices_cap_preserves_normal_home_coverage():
     ctrl = _controller(previous_power=-2000.0)
-    ctrl.coordinators = [SimpleNamespace(data={"battery_soc": 80})]
-    ctrl.capacity_protection_excluded_devices = True
+    ctrl.coordinators = [SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 80})]
     ctrl._excluded_included_adjustment = 4000.0
 
     target, sensor = ctrl._apply_capacity_protection(
@@ -123,13 +107,12 @@ def test_excluded_devices_switch_preserves_normal_home_coverage():
 
     assert target == 0.0
     assert sensor == 0.0
-    assert ctrl._capacity_protection_status["action"] == "shaving_excluded"
+    assert ctrl._capacity_protection_status["action"] == "shaving"
 
 
-def test_excluded_devices_below_peak_limit_keep_normal_exclusion():
+def test_excluded_devices_below_the_cap_keep_normal_exclusion():
     ctrl = _controller(previous_power=0.0)
-    ctrl.coordinators = [SimpleNamespace(data={"battery_soc": 80})]
-    ctrl.capacity_protection_excluded_devices = True
+    ctrl.coordinators = [SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 80})]
     ctrl._excluded_included_adjustment = 2500.0
 
     target, sensor = ctrl._apply_capacity_protection(
@@ -143,7 +126,7 @@ def test_excluded_devices_below_peak_limit_keep_normal_exclusion():
 
 # --- Issue #803: a non-responsive battery's stale SOC must not be averaged in ---
 
-# House load of 321.4 W with a battery discharging 500 W: below the peak limit
+# House load of 321.4 W with a battery discharging 500 W: below the grid import cap
 # but above the normal target, so peak shaving holds the fleet instead of
 # discharging it (the "conserving" action).
 STALE_SOC_HOUSE_LOAD = -178.6
@@ -154,8 +137,8 @@ def _stale_soc_fleet(*, threshold: float = 35):
     """Two batteries: one unreachable at 89%, one live at 12% (#803)."""
     ctrl = _controller(previous_power=STALE_SOC_PREVIOUS_POWER)
     ctrl.capacity_protection_soc_threshold = threshold
-    dead = SimpleNamespace(data={"battery_soc": 89})
-    live = SimpleNamespace(data={"battery_soc": 12})
+    dead = SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 89})
+    live = SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 12})
     ctrl.coordinators = [dead, live]
     return ctrl, dead, live
 
@@ -206,8 +189,8 @@ def test_unavailable_battery_stale_soc_is_left_out_of_the_average():
     ctrl = _controller(previous_power=STALE_SOC_PREVIOUS_POWER)
     ctrl.capacity_protection_soc_threshold = 35
     ctrl.coordinators = [
-        SimpleNamespace(data={"battery_soc": 89}, is_available=False),
-        SimpleNamespace(data={"battery_soc": 12}),
+        SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 89}, is_available=False),
+        SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 12}),
     ]
 
     ctrl._apply_capacity_protection(
@@ -238,8 +221,8 @@ def test_responsive_fleet_still_averages_every_battery():
     ctrl = _controller(previous_power=STALE_SOC_PREVIOUS_POWER)
     ctrl.capacity_protection_soc_threshold = 35
     ctrl.coordinators = [
-        SimpleNamespace(data={"battery_soc": 89}),
-        SimpleNamespace(data={"battery_soc": 12}),
+        SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 89}),
+        SimpleNamespace(driver=_FakeMarstekDriver(), max_soc=100, data={"battery_soc": 12}),
     ]
 
     ctrl._apply_capacity_protection(
@@ -250,3 +233,125 @@ def test_responsive_fleet_still_averages_every_battery():
     assert ctrl._capacity_protection_status["action"] == "idle"
     assert ctrl._is_capacity_protection_soc_limited() is False
 
+
+
+# --- Issue #913: a threshold at max SOC is "peaks only" at full SOC too ---
+
+
+def _fleet(*socs_and_max, threshold, previous_power=0.0):
+    ctrl = _controller(previous_power=previous_power)
+    ctrl.capacity_protection_soc_threshold = threshold
+    ctrl.coordinators = [
+        SimpleNamespace(driver=_FakeMarstekDriver(), data={"battery_soc": soc}, max_soc=top)
+        for soc, top in socs_and_max
+    ]
+    return ctrl
+
+
+@pytest.mark.parametrize("grid,target,action", [
+    (450, 450, "conserving"), (4600, 3000, "shaving"), (-300, 0, "charging"),
+])
+@pytest.mark.parametrize("soc,top,threshold", [
+    (65, 100, 100), (99, 100, 100), (100, 100, 100), (95, 95, 95), (100, 95, 95),
+])
+def test_peaks_only_holds_at_full_soc(soc, top, threshold, grid, target, action):
+    ctrl = _fleet((soc, top), threshold=threshold)
+    actual, sensor = ctrl._apply_capacity_protection(grid, active_target=0)
+    assert (actual, sensor) == (target, grid)
+    assert ctrl._capacity_protection_status["action"] == action
+    assert ctrl._is_capacity_protection_soc_limited() is True
+
+
+@pytest.mark.parametrize("threshold,held", [(95, True), (94, False)])
+def test_peaks_only_mixed_max_soc(threshold, held):
+    ctrl = _fleet((90, 90), (100, 100), threshold=threshold)
+    ctrl._apply_capacity_protection(450, active_target=0)
+    assert (ctrl._capacity_protection_status["action"] == "conserving") is held
+    assert ctrl._is_capacity_protection_soc_limited() is held
+
+
+@pytest.mark.parametrize("reason", ["empty", "unavailable", "manual", "nonresponsive", "calibrating"])
+def test_peaks_only_stays_idle_without_a_controllable_battery(reason):
+    ctrl = _fleet((100, 100), threshold=100)
+    battery = ctrl.coordinators[0]
+    if reason == "empty":
+        ctrl.coordinators = []
+    elif reason == "unavailable":
+        battery.is_available = False
+    elif reason == "manual":
+        battery.battery_manual_mode_enabled = True
+    elif reason == "nonresponsive":
+        ctrl._non_responsive = _non_responsive(battery)
+    else:
+        battery.driver.is_self_managed = lambda _data: True
+    target, _ = ctrl._apply_capacity_protection(450, active_target=0)
+    assert target == 0
+    assert ctrl._capacity_protection_active is False
+    assert ctrl._is_capacity_protection_soc_limited() is False
+
+
+def test_ordinary_threshold_still_releases_at_equality():
+    ctrl = _fleet((25, 100), threshold=25)
+    assert ctrl._apply_capacity_protection(450, active_target=0)[0] == 0
+    assert ctrl._is_capacity_protection_soc_limited() is False
+
+
+async def test_v22_removes_the_excluded_devices_switch():
+    # #949: the switch did nothing outside a planned grid charge; its key and
+    # entity go, so no dead control stays on the panel.
+    from unittest.mock import patch
+
+    from custom_components.omnibattery import async_migrate_entry
+
+    removed = []
+    registry = SimpleNamespace(
+        async_get_entity_id=lambda domain, _d, uid: (
+            "switch.old" if (domain, uid) == (
+                "switch", "marstek_venus_system_capacity_protection_excluded_devices"
+            ) else None
+        ),
+        async_remove=removed.append,
+    )
+    entry = SimpleNamespace(
+        version=21, entry_id="entry", options={},
+        data={"capacity_protection_excluded_devices": True},
+    )
+
+    def update(entry_, *, data, version=None, **_):
+        entry_.data, entry_.version = data, version
+
+    hass = SimpleNamespace(config_entries=SimpleNamespace(
+        async_entries=lambda _d: [], async_update_entry=update,
+    ))
+    with patch.multiple(
+        "homeassistant.helpers.entity_registry",
+        async_get=lambda _h: registry,
+        async_entries_for_config_entry=lambda _r, _e: [],
+    ):
+        assert await async_migrate_entry(hass, entry) is True
+
+    assert entry.version == 22
+    assert "capacity_protection_excluded_devices" not in entry.data
+    assert removed == ["switch.old"]
+
+
+def test_planned_grid_charge_counts_excluded_load_for_peak_shaving():
+    # #949: an excluded 2000 W load with the house at 150 W is 2150 W, over the
+    # 2000 W cap, so the planned charge hands over. The switch used to leave
+    # the excluded part out (150 W: keep charging).
+    ctrl = object.__new__(ChargeDischargeController)
+    ctrl.capacity_protection_enabled = True
+    ctrl.max_contracted_power = 2000.0
+    ctrl.deadband = 0.0
+    ctrl._excluded_included_adjustment = 2000.0
+    ctrl._measured_battery_power = lambda: 0.0
+    ctrl._predictive_hard_limit_samples = 0
+
+    def confirmed():
+        return ctrl._predictive_hard_limit_confirmed(
+            sensor_filtered=2150.0, target_power=2000.0,
+            has_fresh_publication=True, sensor_within_stale_tolerance=True,
+        )
+
+    assert confirmed() is False  # first sample
+    assert confirmed() is True

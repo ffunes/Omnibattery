@@ -26,6 +26,22 @@
       "title": "Batterij {battery} levert geen vermogen",
       "description": "{battery} neemt al {minutes} minuten laad-/ontlaadopdrachten aan zonder vermogen te leveren ({reason}). Omnibattery houdt hem buiten de verdeling en probeert het elke {cooldown} minuten opnieuw, zodat de rest van de vloot het huis ondertussen dekt. De batterij zelf of de verbinding ermee heeft aandacht nodig: controleer of hij niet in stand-by staat onder besturing van zijn eigen app en of de verbinding niet overbelast is. Handmatige batterijbesturing voor die batterij aan- en weer uitzetten herstelt hem vaak."
     },
+    "nom_manual_unconfirmed": {
+      "title": "{battery} kon niet worden stilgezet",
+      "description": "Omnibattery heeft {battery} gevraagd naar Handmatig te gaan en ze toont die modus niet; ze kan dus nog zelf laden of ontladen. Laden van het net van de andere batterijen gaat toch door: in het ergste geval ontlaadt {battery} daarin. Omnibattery blijft het proberen en deze melding verdwijnt vanzelf zodra de batterij Handmatig toont. Controleer of de integratie die {battery} leest werkt en of haar modusentiteit met de hand te wijzigen is."
+    },
+    "nom_restore_failed": {
+      "title": "{battery} gaat niet terug naar NOM",
+      "description": "Je hebt NOM gekozen voor {battery} en meerdere pogingen om te schakelen zijn mislukt; ze blijft in Handmatig en doet niets. Omnibattery blijft het proberen en deze melding verdwijnt vanzelf. Controleer of de integratie die {battery} leest werkt en of haar modusentiteit met de hand te wijzigen is."
+    },
+    "nom_telemetry_lost": {
+      "title": "Het vermogen van {battery} is niet leesbaar",
+      "description": "{battery} staat op NOM, maar Omnibattery heeft al enkele minuten geen vermogensmeting en houdt haar daarom in Handmatig. Zolang Handmatig ook niet is bevestigd, ontladen de andere batterijen niet: ze zouden een lading kunnen voeden die niemand ziet. Controleer de integratie die {battery} leest. Alles herstelt vanzelf zodra de meting terugkomt."
+    },
+    "nom_cross_charge": {
+      "title": "{battery} ontlaadt steeds weer in een andere batterij",
+      "description": "Minstens drie keer in het afgelopen uur ontlaadde {battery} terwijl een andere batterij laadde, en moest ze worden stilgezet. Energie die van batterij naar batterij gaat, wordt dubbel betaald. Zoek naar iets anders dat een van beide aanstuurt: het schema in de app van de batterij, een automatisering of twee regelaars met verschillende doelen op dezelfde meter."
+    },
     "configured_sensor_missing": {
       "title": "Geconfigureerde sensor bestaat niet meer",
       "description": "Omnibattery is geconfigureerd met {sensors}, die niet in Home Assistant bestaat. Alle functies die hem uitlezen zijn inactief. De opgeslagen verwijzing blijft bewust bewaard, omdat de entiteitskiezer een verdwenen entiteit niet kan tonen en je instelling stilzwijgend zou wissen: open Opties → Sensoren en kies een vervanger, of maak het veld leeg zodra de entiteit terug is."
@@ -49,6 +65,10 @@
     "slow_main_sensor": {
       "title": "De netvermogenssensor werkt te langzaam bij",
       "description": "De geconfigureerde netsensor {sensor} werkt ongeveer elke {observed_interval} seconden bij. Intervallen van {warning_interval} seconden of meer zijn trager dan aanbevolen en kunnen de regelkwaliteit verminderen. Omnibattery volgt de laatste meting totdat deze ouder is dan {stale_limit} seconden. Gebruik een snellere sensor als u een nauwkeurigere realtime regeling nodig hebt."
+    },
+    "planner_fallback": {
+      "title": "De laadplanner is teruggevallen op de keuze van de goedkoopste uren",
+      "description": "De chronologische laadplanner is mislukt ({error}). Voorspellend laden blijft werken, maar boekt nu de goedkoopste uren zonder te weten wanneer de energie nodig is, en kan dus op vreemde tijden laden. Meld dit op GitHub met de diagnostiek van de integratie. Dit bericht verdwijnt vanzelf zodra de planner weer werkt."
     },
     "price_data_unusable": {
       "title": "Prijsdata onbruikbaar",
@@ -80,7 +100,7 @@
           "solar_forecast_remaining_sensor": "Sensor resterende zonneprognose vandaag (aanbevolen)",
           "solar_production_sensor": "Zonneproductiesensor (optioneel)",
           "meter_inverted": "Meterteken omgekeerd",
-          "max_contracted_power": "Maximaal gecontracteerd vermogen (W)",
+          "max_contracted_power": "Maximale netafname (W)",
           "three_phase_enabled": "Driefasige stroombeveiliging inschakelen"
         },
         "data_description": {
@@ -91,7 +111,7 @@
           "solar_forecast_remaining_sensor": "Sensor met de vandaag nog verwachte zonneproductie in kWh. Bij opslaan vervangt deze de verouderde prognose voor de hele dag en wordt nooit verminderd met reeds gemeten productie.",
           "solar_production_sensor": "Realtime PV-productievermogenssensor (W/kW) van een externe omvormer die niet via de MPPT-ingangen van de batterij loopt. Wordt gebruikt om de Zon-node in het energiestroomdiagram van het dashboard te tonen. Laat leeg als je panelen rechtstreeks de MPPT van de batterij voeden.",
           "meter_inverted": "Schakel deze optie in als uw meter de omgekeerde conventie gebruikt: positief = export, negatief = import. De eenheid (W/kW) wordt automatisch gedetecteerd.",
-          "max_contracted_power": "Totaal gecontracteerd vermogen in watt. Het systeem overschrijdt deze limiet niet bij het laden om het uitvallen van de zekering te voorkomen",
+          "max_contracted_power": "Maximaal vermogen dat u uit het net wilt afnemen, in watt: uw gecontracteerde vermogen (ICP) of, met een capaciteitstarief, uw maandpiek. Laden vanaf het net blijft eronder en de batterij dekt het huis erboven.",
           "three_phase_enabled": "Optionele stroomveiligheidsenvelop voor driefasige installaties; configureer sensoren en de fysieke batterijfase in de volgende stap."
         }
       },
@@ -134,7 +154,7 @@
           "brand": "Batterijmerk"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -191,6 +211,44 @@
           "esphome_device": "Het LilyGo T-CAN485-apparaat geflasht met de Marstek ESPHome-firmware"
         }
       },
+      "battery_connection_generic_ha": {
+        "title": "Batterij {battery_num} instellen — Home Assistant-entiteiten",
+        "description": "Wijs Omnibattery de entiteiten aan die een andere integratie al publiceert voor batterij {battery_num}. Omnibattery leest deze batterij en stelt haar vermogen nooit in: laadtoestand en vermogen maken de berekening van het huisverbruik kloppend.",
+        "data": {
+          "name": "Naam",
+          "ha_soc_entity": "Laadtoestandsensor",
+          "ha_power_entity": "Batterijvermogensensor",
+          "ha_power_positive_is": "Tekenconventie van het vermogen",
+          "ha_charge_energy_entities": "Tellers geladen energie",
+          "ha_discharge_energy_entity": "Teller ontladen energie",
+          "ha_target_soc_entity": "Gewenste laadtoestand",
+          "ha_mode_entity": "Entiteit voor de bedrijfsmodus",
+          "ha_stale_after_s": "Telemetrie als verloren beschouwen na"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam om deze batterij te herkennen",
+          "ha_soc_entity": "Een sensor die de laadtoestand van deze batterij in procenten meldt",
+          "ha_power_entity": "Een sensor die laad- en ontlaadvermogen in W of kW meldt",
+          "ha_power_positive_is": "Of de sensor laden of ontladen als positief telt. Controleer het terwijl de batterij laadt: Kostal en enkele andere melden laden als negatief",
+          "ha_charge_energy_entities": "Optionele totaaltellers, in Wh, kWh of MWh. Kies er meerdere als de bron ze splitst, bijvoorbeeld laden uit zon en uit het net; ze worden opgeteld",
+          "ha_discharge_energy_entity": "Optionele totaal ontladen energie, in Wh, kWh of MWh. Zonder deze wordt de energie afgeleid uit het gemeten vermogen",
+          "ha_target_soc_entity": "Optionele schrijfbare gewenste of minimale laadtoestand. Verschijnt als een getal dat je zelf instelt; Omnibattery schrijft het nooit uit zichzelf",
+          "ha_mode_entity": "Optionele select of schakelaar van de bronintegratie die bepaalt of de batterij haar eigen meter op nul regelt (NOM) of rust. Daarmee kan Omnibattery de batterij stilzetten tijdens laden van het net of zolang een uitgesloten apparaat draait. Het vermogen wordt nooit ingesteld",
+          "ha_stale_after_s": "Hoe lang de bronintegratie mag zwijgen voordat deze batterij als onbereikbaar geldt. Verhoog het bij een trage poller. Stilte terwijl de batterij rust telt niet mee"
+        }
+      },
+      "battery_mode_generic_ha": {
+        "title": "Batterij {battery_num} — bedrijfsmodus",
+        "description": "Welke status van {entity} betekent dat de batterij zelf regelt, en welke dat ze rust? Batterij {battery_num} start in Handmatig; later wijzig je dat met haar selectie Bedrijfsmodus.",
+        "data": {
+          "ha_mode_nom_option": "NOM (nul op de meter)",
+          "ha_mode_manual_option": "Handmatig (de batterij rust)"
+        },
+        "data_description": {
+          "ha_mode_nom_option": "De batterij laadt en ontlaadt zelf om haar meter op 0 W te houden",
+          "ha_mode_manual_option": "De batterij laadt en ontlaadt niet"
+        }
+      },
       "battery_limits": {
         "title": "Batterij {battery_num} configureren — Limieten",
         "description": "Voer vermogen- en SOC-limieten in voor batterij {battery_num}.",
@@ -200,7 +258,6 @@
           "max_soc": "Maximale SOC (%)",
           "min_soc": "Minimale SOC (%)",
           "charge_hysteresis_percent": "Laadhysterese (%)",
-          "backup_offgrid_threshold": "Drempelwaarde backup offgrid-belasting (W)",
           "full_charge_voltage_taper_enabled": "100%-lading op spanning begrenzen",
           "battery_capacity_kwh": "Nominale batterijcapaciteit (kWh)",
           "battery_phase": "Fysieke batterijfase",
@@ -214,7 +271,6 @@
           "max_soc": "Maximale laadtoestand - batterij laadt niet boven deze waarde",
           "min_soc": "Minimale laadtoestand - batterij ontlaadt niet onder deze waarde",
           "charge_hysteresis_percent": "Altijd aan (minimaal 2%). Na het bereiken van het maximum laadt de batterij pas weer als de SOC daalt naar (Max SOC − hysterese). Bijv.: Max SOC 100% met 2% = geen laden tot 98%.",
-          "backup_offgrid_threshold": "Een offgrid-belasting boven deze waarde wordt behandeld als een actieve back-upgebeurtenis en sluit de batterij uit van PD-regeling. Verhoog dit als er permanente lasten (router, camera's) op de offgrid-poort zijn aangesloten.",
           "full_charge_voltage_taper_enabled": "Wanneer het doel 100% is, wordt laden vanaf 3.48 V maximale celspanning beperkt tot 200 W. Venus E-modellen stoppen bij 3.60 V om de onbalans na 60 seconden te meten; Venus A/D met gekoppelde packs blijven laden op 200 W totdat de BMS uitschakelt.",
           "battery_capacity_kwh": "Nominale bruikbare capaciteit van het batterijpakket. Deze wordt gebruikt om opgeslagen energie en efficiëntie uit SOC te berekenen. Stel 0 in voor automatische detectie van ondersteunde batterijmodellen/pakketten. Voer een positieve waarde in om de detectie te overschrijven of als de pakketten onbekend zijn. Voor Sessy is de werkelijke capaciteit verplicht.",
           "battery_phase": "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
@@ -382,7 +438,7 @@
         "data_description": {
           "start_time": "Starttijd van het laadvenster (bijv. 01:00, daltarief)",
           "end_time": "Eindtijd van het laadvenster (bijv. 06:00)",
-          "days": "Dagen waarop netladen is toegestaan",
+          "days": "Dagen waarop netladen is toegestaan. Bij een venster dat over middernacht heen loopt, dekt elke geselecteerde dag zijn vroege ochtend (tot de eindtijd) en zijn nacht (vanaf de starttijd).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
         }
       },
@@ -396,24 +452,51 @@
           "predictive_charging_mode": "Tijdslot: Laden tijdens een vast daltariefvenster. Dynamische prijs: Dagelijkse selectie van de goedkoopste uren op basis van Nordpool/ENTSO-e prijzen. Realtimeprijs: Onmiddellijke activering van het laden wanneer de prijs onder de drempel daalt."
         }
       },
+      "td20_config": {
+        "title": "Tarifa 2.0TD (Spanje)",
+        "description": "Vul de energieprijs van elke periode van je contract in, inclusief belastingen. De perioden volgen de klok: valle 00–08, punta 10–14 en 18–22, llano de rest; zaterdag en zondag zijn de hele dag valle.\n\n**Nationale feestdagen:** installeer de Home Assistant-integratie **Workday** met alleen het land **Spanje** (zonder provincie, zodat regionale en lokale feestdagen buiten beschouwing blijven), voeg *Viernes Santo* toe bij **Feestdagen verwijderen** (wisselende datum, telt niet voor 2.0TD) en kies hieronder de entiteit. Zonder die integratie tellen alleen weekenden als valle.",
+        "data": {
+          "td20_price_punta": "Prijs punta (piek)",
+          "td20_price_llano": "Prijs llano (midden)",
+          "td20_price_valle": "Prijs valle (dal)",
+          "td20_export_price": "Overschotprijs (optioneel)",
+          "td20_workday_entity": "Workday-entiteit (optioneel)",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
+          "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
-        "description": "Configureer dynamische prijslading. Het systeem leest uurlijkse stroomprijzen en selecteert automatisch de goedkoopste uren om te laden.",
+        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
         "data": {
           "price_integration_type": "Prijsintegratie",
-          "price_sensor": "Prijssensor",
-          "export_price_sensor": "Sensor voor teruglever-/exportprijs (optioneel)",
           "export_price_integration_type": "Integratie voor de exportprijs (optioneel)",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
           "solar_forecast_sensor": "Zonnevoorspellingssensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecteer de domoticaintegratie die stroomprijs gegevens levert",
-          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
-          "export_price_sensor": "Sensor met de terugleverprijzen. Laat leeg om de importprijscurve te gebruiken; dat klopt wanneer teruglevering tegen de importprijs wordt vergoed (salderen).",
-          "export_price_integration_type": "Attribuutindeling van de exportprijssensor. Laat leeg om de importintegratie te hergebruiken. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd. Heeft geen effect tenzij de effectieve exportprijsintegratie Zonneplan is.",
+          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode.",
+          "export_price_integration_type": "Alleen als teruglevering anders wordt vergoed dan afname: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Laat leeg om teruglevering tegen de importprijs te waarderen (salderen), of met Tarifa 2.0TD tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
+        }
+      },
+      "dynamic_pricing_provider": {
+        "title": "Dynamische prijslading — Prijssensoren",
+        "description": "Kies de sensoren van de leveranciers die je in het vorige scherm hebt gekozen.",
+        "data": {
+          "price_sensor": "Prijssensor",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "realtime_price_config": {
@@ -495,21 +578,19 @@
       },
       "capacity_protection": {
         "title": "Piekbegrenzing",
-        "description": "Indien ingeschakeld, als de batterij-SOC onder een drempel daalt, spaart het systeem energie door alleen te ontladen om verbruik boven een pieklimiet te compenseren.",
+        "description": "Indien ingeschakeld, bewaart de batterij als de SOC onder een drempel daalt haar resterende lading voor pieken: ze dekt het gewone verbruik niet meer en alleen de belasting boven de maximale netafname.",
         "data": {
           "configure_capacity_protection": "Piekbegrenzing inschakelen"
         }
       },
       "capacity_protection_config": {
         "title": "Piekbegrenzing configuratie",
-        "description": "Configureer de SOC-drempel waaronder de piekbegrenzing activeert en de piekstroomlimiet. De batterij ontlaadt alleen om de netimport onder de pieklimiet te houden.",
+        "description": "Configureer de SOC-drempel waaronder de batterij haar resterende lading bewaart voor pieken en alleen het verbruik boven de maximale netafname dekt.",
         "data": {
-          "capacity_protection_soc_threshold": "SOC-drempel (%)",
-          "capacity_protection_limit": "Pieklimiet (W)"
+          "capacity_protection_soc_threshold": "SOC-drempel (%)"
         },
         "data_description": {
-          "capacity_protection_soc_threshold": "Wanneer de gemiddelde batterij-SOC onder deze waarde daalt, wordt de piekbegrenzing geactiveerd. De batterij stopt met ontladen voor normaal verbruik en dekt alleen pieken boven de limiet.",
-          "capacity_protection_limit": "Netimport vermogensdrempel. Wanneer het huisverbruik deze waarde overschrijdt en de piekbegrenzing actief is, ontlaadt de batterij alleen het overschot boven deze limiet."
+          "capacity_protection_soc_threshold": "Wanneer de gemiddelde batterij-SOC onder deze waarde daalt, dekt de batterij het gewone verbruik niet meer en alleen de belasting boven de maximale netafname."
         }
       },
       "pd_advanced": {
@@ -543,7 +624,7 @@
           "pd_direction_hysteresis": "Vermogensdrempel vereist om te schakelen tussen laden en ontladen. Voorkomt snelle richtingsveranderingen. Bereik: 0-200W, standaard: 60W",
           "pd_min_charge_power": "Minimaal vermogen om te laden. Onder deze drempel blijft de regelaar inactief in plaats van laden op laag vermogen. 0 = uitgeschakeld.",
           "pd_min_discharge_power": "Minimaal vermogen om te ontladen. Onder deze drempel blijft de regelaar inactief in plaats van ontladen op laag vermogen. 0 = uitgeschakeld.",
-          "pd_target_grid_power": "Netvermogen-setpoint waarop de regelaar regelt. Positief = afname van het net (batterij laadt), negatief = teruglevering aan het net (batterij ontlaadt), 0 = netto nul. Het terugleverbereik volgt het totaal geconfigureerde batterijvermogen, begrensd door de systeemvermogenslimieten wanneer die actief zijn; het afnamebereik loopt tot je gecontracteerd vermogen als dat is ingesteld, omdat het huis via dezelfde meter afneemt. Standaard: 0 W.",
+          "pd_target_grid_power": "Netvermogen-setpoint waarop de regelaar regelt. Positief = afname van het net (batterij laadt), negatief = teruglevering aan het net (batterij ontlaadt), 0 = netto nul. Een positieve waarde laadt tegen elke prijs van het net: het Laadprijsplafond begrenst dit niet. Het terugleverbereik volgt het totaal geconfigureerde batterijvermogen, begrensd door de systeemvermogenslimieten wanneer die actief zijn; het afnamebereik loopt tot je gecontracteerd vermogen als dat is ingesteld, omdat het huis via dezelfde meter afneemt. Standaard: 0 W.",
           "enable_system_power_limits": "Wanneer ingeschakeld beperken de twee sliders hieronder het gecombineerde laad-/ontlaadvermogen van alle actieve batterijen.",
           "system_max_charge_power": "Optionele limiet voor gecombineerd laadvermogen van alle actieve batterijen. 0 = uitgeschakeld; limieten per batterij blijven gelden.",
           "system_max_discharge_power": "Optionele limiet voor gecombineerd ontlaadvermogen van alle actieve batterijen. 0 = uitgeschakeld; limieten per batterij blijven gelden."
@@ -608,6 +689,18 @@
           "port": "HTTP-poort (standaard 80)"
         }
       },
+      "reconfigure_battery_apsystems_ezhi": {
+        "title": "Batterij {battery_num} opnieuw configureren: APsystems EZHI",
+        "description": "Schakel eerst de lokale modus in de AP EasyPower-app in en voer daarna het IP-adres van de EZHI in.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Poort"
+        },
+        "data_description": {
+          "host": "IP-adres van de EZHI in je netwerk."
+        }
+      },
       "reconfigure_battery_sessy": {
         "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Sessy)",
         "description": "Werk de verbindingsgegevens voor de Sessy-batterij {battery_num} bij. Alle overige instellingen blijven behouden.",
@@ -638,9 +731,25 @@
           "indevolt_request_speed": "Elke snelheid sneller dan 5s is op eigen risico: je bent zelf verantwoordelijk om te controleren of je batterij, Home Assistant en netwerk het kunnen bijhouden. Op de apparaatpagina hoort Verzoekinterval (effectief) gelijk te blijven aan je keuze, en horen Leeslatentie (P95) en Schrijflatentie (P95) ruim onder 1s te blijven.\n\nUitproberen kan: antwoordt de batterij traag of niet, dan schakelt de Indevolt-driver van Omnibattery automatisch terug naar een rustiger tempo, totdat de reactiesnelheid weer hersteld is."
         }
       },
+      "reconfigure_battery_alphaess": {
+        "title": "Batterij {battery_num} opnieuw instellen — Verbinding (AlphaESS)",
+        "description": "Werk de verbindingsgegevens bij voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Alle andere instellingen blijven behouden.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "Nieuw IP-adres van de AlphaESS-unit",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
+      },
       "reconfigure_battery_anker": {
         "title": "Reconfigure battery {battery_num} — Connection (Anker)",
-        "description": "Update connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. All other settings are preserved.",
+        "description": "Update connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. All other settings are preserved.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -699,11 +808,49 @@
           "esphome_device": "Het LilyGo T-CAN485-apparaat geflasht met de Marstek ESPHome-firmware"
         }
       },
+      "reconfigure_battery_generic_ha": {
+        "title": "Batterij {battery_num} opnieuw configureren — Home Assistant entities",
+        "description": "Wijs Omnibattery de entiteiten aan die een andere integratie al publiceert voor batterij {battery_num}. Omnibattery leest deze batterij en stelt haar vermogen nooit in: laadtoestand en vermogen maken de berekening van het huisverbruik kloppend.",
+        "data": {
+          "name": "Naam",
+          "ha_soc_entity": "Laadtoestandsensor",
+          "ha_power_entity": "Batterijvermogensensor",
+          "ha_power_positive_is": "Tekenconventie van het vermogen",
+          "ha_charge_energy_entities": "Tellers geladen energie",
+          "ha_discharge_energy_entity": "Teller ontladen energie",
+          "ha_target_soc_entity": "Gewenste laadtoestand",
+          "ha_mode_entity": "Entiteit voor de bedrijfsmodus",
+          "ha_stale_after_s": "Telemetrie als verloren beschouwen na"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam om deze batterij te herkennen",
+          "ha_soc_entity": "Een sensor die de laadtoestand van deze batterij in procenten meldt",
+          "ha_power_entity": "Een sensor die laad- en ontlaadvermogen in W of kW meldt",
+          "ha_power_positive_is": "Of de sensor laden of ontladen als positief telt. Controleer het terwijl de batterij laadt: Kostal en enkele andere melden laden als negatief",
+          "ha_charge_energy_entities": "Optionele totaaltellers, in Wh, kWh of MWh. Kies er meerdere als de bron ze splitst, bijvoorbeeld laden uit zon en uit het net; ze worden opgeteld",
+          "ha_discharge_energy_entity": "Optionele totaal ontladen energie, in Wh, kWh of MWh. Zonder deze wordt de energie afgeleid uit het gemeten vermogen",
+          "ha_target_soc_entity": "Optionele schrijfbare gewenste of minimale laadtoestand. Verschijnt als een getal dat je zelf instelt; Omnibattery schrijft het nooit uit zichzelf",
+          "ha_mode_entity": "Optionele select of schakelaar van de bronintegratie die bepaalt of de batterij haar eigen meter op nul regelt (NOM) of rust. Daarmee kan Omnibattery de batterij stilzetten tijdens laden van het net of zolang een uitgesloten apparaat draait. Het vermogen wordt nooit ingesteld",
+          "ha_stale_after_s": "Hoe lang de bronintegratie mag zwijgen voordat deze batterij als onbereikbaar geldt. Verhoog het bij een trage poller. Stilte terwijl de batterij rust telt niet mee"
+        }
+      },
       "restore_backup": {
         "title": "Vorige configuratie herstellen",
         "description": "Er is een back-up van {count} vorige configuratie(s) (verbinding, opties en afstemming) gevonden. Herstellen om alles terug te krijgen zonder opnieuw in te stellen? Je entiteiten en geschiedenis worden automatisch opnieuw verbonden.",
         "data": {
           "restore": "Vorige configuratie herstellen"
+        }
+      },
+      "battery_connection_apsystems_ezhi": {
+        "title": "Batterij {battery_num}: APsystems EZHI",
+        "description": "Schakel eerst de lokale modus in de AP EasyPower-app in en voer daarna het IP-adres van de EZHI in.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Poort"
+        },
+        "data_description": {
+          "host": "IP-adres van de EZHI in je netwerk."
         }
       },
       "battery_connection_sessy": {
@@ -751,9 +898,25 @@
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
       },
+      "battery_connection_alphaess": {
+        "title": "Batterij {battery_num} instellen — Verbinding (AlphaESS)",
+        "description": "Vul de verbindingsgegevens in voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Modbus TCP moet op de unit aan staan. Er kan maar één Modbus-client tegelijk verbinden, dus stop eerst andere Modbus-clients (bijvoorbeeld een script of een andere integratie).",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "IP-adres van de AlphaESS-unit in je lokale netwerk",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
+      },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
-        "description": "Enter connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
+        "description": "Enter connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -765,6 +928,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterij {battery_num} configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
         }
       }
     },
@@ -778,11 +973,14 @@
       "huawei_solar_missing": "Without direct Modbus writes, Omnibattery controls the battery through the Huawei Solar integration's services — but that integration is not set up here. Install and configure it via HACS, or enable direct writes.",
       "huawei_device_mismatch": "The chosen battery device belongs to a different inverter than the Modbus address points at. With cascaded inverters the readings would come from one unit while the commands landed on another. Check the device and the slave id.",
       "esphome_entities_missing": "Het geselecteerde ESPHome-apparaat mist vereiste entiteiten: {missing}. Zorg dat het de marstek-lilygo-rs485-firmware met de originele entiteitsnamen draait.",
+      "generic_ha_entities_missing": "Omnibattery kon deze entiteiten niet lezen: {missing}. Kies entiteiten die bestaan en op dit moment een getal melden.",
+      "generic_ha_mode_same": "NOM en Handmatig moeten twee verschillende statussen zijn.",
+      "generic_ha_mode_unreadable": "Omnibattery kon de opties van deze entiteit niet lezen. Kies een select of schakelaar die nu beschikbaar is.",
       "sensor_not_found": "Zonnevoorspellingssensor bestaat niet. Controleer of de sensor beschikbaar is.",
       "invalid_unit": "Zonnevoorspellingssensor moet 'kWh' of 'Wh' als eenheid hebben.",
       "solar_production_sensor_not_found": "Zonneproductiesensor bestaat niet. Controleer of de sensor beschikbaar is.",
       "solar_production_invalid_unit": "Zonneproductiesensor moet 'W' of 'kW' als eenheid hebben.",
-      "solar_production_sensor_circular": "Een door OmniBattery gemaakte zonnesensor kan niet opnieuw als externe zonneproductie-invoer worden gebruikt.",
+      "solar_production_sensor_circular": "Een door Omnibattery gemaakte zonnesensor kan niet opnieuw als externe zonneproductie-invoer worden gebruikt.",
       "offgrid_sensor_must_differ": "De off-grid vermogenssensor moet verschillen van de normale netsensor.",
       "offgrid_sensor_not_found": "De off-grid vermogenssensor bestaat niet of is niet beschikbaar.",
       "offgrid_sensor_invalid_unit": "De off-grid vermogenssensor moet 'W' of 'kW' als eenheid hebben.",
@@ -802,8 +1000,6 @@
       "no_price_data": "De geselecteerde sensor is geen ondersteunde prijsbron. Nord Pool: selecteer een entiteit van de officiële integratie of een HACS-sensor met `raw_today`. PVPC vereist `price_00h` … `price_23h`, CKW een `prices`-lijst, EPEX een `data`-lijst en ENTSO-e een `prices_today`-lijst.",
       "tibber_unavailable": "De Tibber-integratie is niet geïnstalleerd, of de service `tibber.get_prices` is niet beschikbaar. Installeer en configureer eerst Tibber.",
       "energyzero_unavailable": "De EnergyZero-integratie is niet geïnstalleerd of de service `energyzero.get_energy_prices` is niet beschikbaar. Installeer en configureer eerst EnergyZero.",
-      "export_tibber_unsupported": "Tibber cannot be used for the export price curve: it is service-based and its price cache belongs to the import curve. Choose a sensor-based provider instead.",
-      "export_type_required": "Select the export price integration explicitly. The import curve is service-based, so its type cannot be reused for a sensor.",
       "discharge_below_charge": "De ontlaad-prijsondergrens mag niet lager zijn dan de maximale (laad)prijsdrempel. Stel deze gelijk of hoger in, of laat leeg om de laaddrempel te hergebruiken.",
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
@@ -882,7 +1078,7 @@
           "solar_forecast_remaining_sensor": "Sensor resterende zonneprognose vandaag (aanbevolen)",
           "solar_production_sensor": "Zonneproductiesensor (optioneel)",
           "meter_inverted": "Meterteken omgekeerd",
-          "max_contracted_power": "Maximaal gecontracteerd vermogen (W)",
+          "max_contracted_power": "Maximale netafname (W)",
           "three_phase_enabled": "Driefasige stroombeveiliging inschakelen"
         },
         "data_description": {
@@ -893,7 +1089,7 @@
           "solar_forecast_remaining_sensor": "Sensor met de vandaag nog verwachte zonneproductie in kWh. Bij opslaan vervangt deze de verouderde prognose voor de hele dag en wordt nooit verminderd met reeds gemeten productie.",
           "solar_production_sensor": "Realtime PV-productievermogenssensor (W/kW) van een externe omvormer die niet via de MPPT-ingangen van de batterij loopt. Wordt gebruikt om de Zon-node in het energiestroomdiagram van het dashboard te tonen. Laat leeg als je panelen rechtstreeks de MPPT van de batterij voeden.",
           "meter_inverted": "Schakel deze optie in als uw meter de omgekeerde conventie gebruikt: positief = export, negatief = import. De eenheid (W/kW) wordt automatisch gedetecteerd.",
-          "max_contracted_power": "Totaal gecontracteerd vermogen in watt. Het systeem overschrijdt deze limiet niet bij het laden om het uitvallen van de zekering te voorkomen",
+          "max_contracted_power": "Maximaal vermogen dat u uit het net wilt afnemen, in watt: uw gecontracteerde vermogen (ICP) of, met een capaciteitstarief, uw maandpiek. Laden vanaf het net blijft eronder en de batterij dekt het huis erboven.",
           "three_phase_enabled": "Optionele stroomveiligheidsenvelop voor driefasige installaties; configureer sensoren en de fysieke batterijfase in de volgende stap."
         }
       },
@@ -919,7 +1115,7 @@
           "brand": "Batterijmerk"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -970,6 +1166,44 @@
           "esphome_device": "Het LilyGo T-CAN485-apparaat geflasht met de Marstek ESPHome-firmware"
         }
       },
+      "battery_connection_generic_ha": {
+        "title": "Batterij {battery_num} instellen — Home Assistant-entiteiten",
+        "description": "Wijs Omnibattery de entiteiten aan die een andere integratie al publiceert voor batterij {battery_num}. Omnibattery leest deze batterij en stelt haar vermogen nooit in: laadtoestand en vermogen maken de berekening van het huisverbruik kloppend.",
+        "data": {
+          "name": "Naam",
+          "ha_soc_entity": "Laadtoestandsensor",
+          "ha_power_entity": "Batterijvermogensensor",
+          "ha_power_positive_is": "Tekenconventie van het vermogen",
+          "ha_charge_energy_entities": "Tellers geladen energie",
+          "ha_discharge_energy_entity": "Teller ontladen energie",
+          "ha_target_soc_entity": "Gewenste laadtoestand",
+          "ha_mode_entity": "Entiteit voor de bedrijfsmodus",
+          "ha_stale_after_s": "Telemetrie als verloren beschouwen na"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam om deze batterij te herkennen",
+          "ha_soc_entity": "Een sensor die de laadtoestand van deze batterij in procenten meldt",
+          "ha_power_entity": "Een sensor die laad- en ontlaadvermogen in W of kW meldt",
+          "ha_power_positive_is": "Of de sensor laden of ontladen als positief telt. Controleer het terwijl de batterij laadt: Kostal en enkele andere melden laden als negatief",
+          "ha_charge_energy_entities": "Optionele totaaltellers, in Wh, kWh of MWh. Kies er meerdere als de bron ze splitst, bijvoorbeeld laden uit zon en uit het net; ze worden opgeteld",
+          "ha_discharge_energy_entity": "Optionele totaal ontladen energie, in Wh, kWh of MWh. Zonder deze wordt de energie afgeleid uit het gemeten vermogen",
+          "ha_target_soc_entity": "Optionele schrijfbare gewenste of minimale laadtoestand. Verschijnt als een getal dat je zelf instelt; Omnibattery schrijft het nooit uit zichzelf",
+          "ha_mode_entity": "Optionele select of schakelaar van de bronintegratie die bepaalt of de batterij haar eigen meter op nul regelt (NOM) of rust. Daarmee kan Omnibattery de batterij stilzetten tijdens laden van het net of zolang een uitgesloten apparaat draait. Het vermogen wordt nooit ingesteld",
+          "ha_stale_after_s": "Hoe lang de bronintegratie mag zwijgen voordat deze batterij als onbereikbaar geldt. Verhoog het bij een trage poller. Stilte terwijl de batterij rust telt niet mee"
+        }
+      },
+      "battery_mode_generic_ha": {
+        "title": "Batterij {battery_num} — bedrijfsmodus",
+        "description": "Welke status van {entity} betekent dat de batterij zelf regelt, en welke dat ze rust? Batterij {battery_num} start in Handmatig; later wijzig je dat met haar selectie Bedrijfsmodus.",
+        "data": {
+          "ha_mode_nom_option": "NOM (nul op de meter)",
+          "ha_mode_manual_option": "Handmatig (de batterij rust)"
+        },
+        "data_description": {
+          "ha_mode_nom_option": "De batterij laadt en ontlaadt zelf om haar meter op 0 W te houden",
+          "ha_mode_manual_option": "De batterij laadt en ontlaadt niet"
+        }
+      },
       "battery_limits": {
         "title": "Batterij {battery_num} configureren — Limieten",
         "description": "Wijzig vermogen- en SOC-limieten voor batterij {battery_num}.",
@@ -979,7 +1213,6 @@
           "max_soc": "Maximale SOC (%)",
           "min_soc": "Minimale SOC (%)",
           "charge_hysteresis_percent": "Laadhysterese (%)",
-          "backup_offgrid_threshold": "Drempelwaarde backup offgrid-belasting (W)",
           "full_charge_voltage_taper_enabled": "100%-lading op spanning begrenzen",
           "battery_capacity_kwh": "Nominale batterijcapaciteit (kWh)",
           "battery_phase": "Fysieke batterijfase",
@@ -993,7 +1226,6 @@
           "max_soc": "Maximale laadtoestand",
           "min_soc": "Minimale laadtoestand",
           "charge_hysteresis_percent": "Altijd aan (minimaal 2%). Na het bereiken van het maximum laadt de batterij pas weer als de SOC daalt naar (Max SOC − hysterese). Bijv.: Max SOC 100% met 2% = geen laden tot 98%.",
-          "backup_offgrid_threshold": "Een offgrid-belasting boven deze waarde wordt behandeld als een actieve back-upgebeurtenis en sluit de batterij uit van PD-regeling. Verhoog dit als er permanente lasten (router, camera's) op de offgrid-poort zijn aangesloten.",
           "full_charge_voltage_taper_enabled": "Wanneer het doel 100% is, wordt laden vanaf 3.48 V maximale celspanning beperkt tot 200 W. Venus E-modellen stoppen bij 3.60 V om de onbalans na 60 seconden te meten; Venus A/D met gekoppelde packs blijven laden op 200 W totdat de BMS uitschakelt.",
           "battery_capacity_kwh": "Nominale bruikbare capaciteit van het batterijpakket. Deze wordt gebruikt om opgeslagen energie en efficiëntie uit SOC te berekenen. Stel 0 in voor automatische detectie van ondersteunde batterijmodellen/pakketten. Voer een positieve waarde in om de detectie te overschrijven of als de pakketten onbekend zijn. Voor Sessy is de werkelijke capaciteit verplicht.",
           "battery_phase": "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
@@ -1105,6 +1337,7 @@
         "title": "Speciaal apparaat {device_num}",
         "description": "Configureer hoe de batterij dit apparaat moet beheren.",
         "data": {
+          "remove_device": "Dit apparaat verwijderen",
           "power_sensor": "Vermogenssensor apparaat",
           "activity_sensor": "Apparaat actief / EV-laadsensor",
           "included_in_consumption": "Verbruik is opgenomen in huisverbruikssensor",
@@ -1117,6 +1350,7 @@
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)"
         },
         "data_description": {
+          "remove_device": "Verwijdert dit apparaat bij het opslaan; de overige velden van dit formulier worden genegeerd.",
           "power_sensor": "Numerieke vermogenssensor (W) van het apparaat. Optioneel voor EV-laders zonder telemetrie; bestaande configuraties met de statussensor in dit veld blijven ondersteund.",
           "activity_sensor": "Status- of binaire sensor die 'on' of een laadstatus meldt wanneer het apparaat vermogen vraagt. Vereist voor dynamische vermogensregeling en voor een nieuwe EV-lader zonder telemetrie.",
           "included_in_consumption": "✓ AANGEVINKT = Huissensor bevat dit apparaat AL → Batterij zal het NIET voeden (uitgesloten). ✗ NIET AANGEVINKT = Huissensor ziet het niet → Batterij zal het voeden (extra)",
@@ -1161,7 +1395,7 @@
         "data_description": {
           "start_time": "Starttijd van het laadvenster (bijv. 01:00, daltarief)",
           "end_time": "Eindtijd van het laadvenster (bijv. 06:00)",
-          "days": "Dagen waarop netladen is toegestaan",
+          "days": "Dagen waarop netladen is toegestaan. Bij een venster dat over middernacht heen loopt, dekt elke geselecteerde dag zijn vroege ochtend (tot de eindtijd) en zijn nacht (vanaf de starttijd).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
         }
       },
@@ -1175,24 +1409,51 @@
           "predictive_charging_mode": "Tijdslot: Laden tijdens een vast daltariefvenster. Dynamische prijs: Dagelijkse selectie van de goedkoopste uren op basis van Nordpool/ENTSO-e prijzen. Realtimeprijs: Onmiddellijke activering van het laden wanneer de prijs onder de drempel daalt."
         }
       },
+      "td20_config": {
+        "title": "Tarifa 2.0TD (Spanje)",
+        "description": "Vul de energieprijs van elke periode van je contract in, inclusief belastingen. De perioden volgen de klok: valle 00–08, punta 10–14 en 18–22, llano de rest; zaterdag en zondag zijn de hele dag valle.\n\n**Nationale feestdagen:** installeer de Home Assistant-integratie **Workday** met alleen het land **Spanje** (zonder provincie, zodat regionale en lokale feestdagen buiten beschouwing blijven), voeg *Viernes Santo* toe bij **Feestdagen verwijderen** (wisselende datum, telt niet voor 2.0TD) en kies hieronder de entiteit. Zonder die integratie tellen alleen weekenden als valle.",
+        "data": {
+          "td20_price_punta": "Prijs punta (piek)",
+          "td20_price_llano": "Prijs llano (midden)",
+          "td20_price_valle": "Prijs valle (dal)",
+          "td20_export_price": "Overschotprijs (optioneel)",
+          "td20_workday_entity": "Workday-entiteit (optioneel)",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
+          "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
-        "description": "Configureer dynamische prijslading. Het systeem leest uurlijkse stroomprijzen en selecteert automatisch de goedkoopste uren om te laden.",
+        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
         "data": {
           "price_integration_type": "Prijsintegratie",
-          "price_sensor": "Prijssensor",
-          "export_price_sensor": "Sensor voor teruglever-/exportprijs (optioneel)",
           "export_price_integration_type": "Integratie voor de exportprijs (optioneel)",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
           "solar_forecast_sensor": "Zonnevoorspellingssensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecteer de domoticaintegratie die stroomprijs gegevens levert",
-          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
-          "export_price_sensor": "Sensor met de terugleverprijzen. Laat leeg om de importprijscurve te gebruiken; dat klopt wanneer teruglevering tegen de importprijs wordt vergoed (salderen).",
-          "export_price_integration_type": "Attribuutindeling van de exportprijssensor. Laat leeg om de importintegratie te hergebruiken. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs van zonnestroom inclusief belastingen: de bonus is €0,02/kWh bovenop de prijs exclusief belastingen, daarna +10%. Geldt alleen tussen zonsopkomst en zonsondergang en alleen als die prijs plus €0,02 positief is. Export vanuit de accu wordt nooit met de bonus gewaardeerd. Heeft geen effect tenzij de effectieve exportprijsintegratie Zonneplan is.",
+          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode.",
+          "export_price_integration_type": "Alleen als teruglevering anders wordt vergoed dan afname: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Laat leeg om teruglevering tegen de importprijs te waarderen (salderen), of met Tarifa 2.0TD tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
+        }
+      },
+      "dynamic_pricing_provider": {
+        "title": "Dynamische prijslading — Prijssensoren",
+        "description": "Kies de sensoren van de leveranciers die je in het vorige scherm hebt gekozen.",
+        "data": {
+          "price_sensor": "Prijssensor",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
       "realtime_price_config": {
@@ -1274,21 +1535,19 @@
       },
       "capacity_protection": {
         "title": "Piekbegrenzing",
-        "description": "Indien ingeschakeld, als de batterij-SOC onder een drempel daalt, spaart het systeem energie door alleen te ontladen om verbruik boven een pieklimiet te compenseren.",
+        "description": "Indien ingeschakeld, bewaart de batterij als de SOC onder een drempel daalt haar resterende lading voor pieken: ze dekt het gewone verbruik niet meer en alleen de belasting boven de maximale netafname.",
         "data": {
           "configure_capacity_protection": "Piekbegrenzing inschakelen"
         }
       },
       "capacity_protection_config": {
         "title": "Piekbegrenzing configuratie",
-        "description": "Configureer de SOC-drempel waaronder de piekbegrenzing activeert en de piekstroomlimiet. De batterij ontlaadt alleen om de netimport onder de pieklimiet te houden.",
+        "description": "Configureer de SOC-drempel waaronder de batterij haar resterende lading bewaart voor pieken en alleen het verbruik boven de maximale netafname dekt.",
         "data": {
-          "capacity_protection_soc_threshold": "SOC-drempel (%)",
-          "capacity_protection_limit": "Pieklimiet (W)"
+          "capacity_protection_soc_threshold": "SOC-drempel (%)"
         },
         "data_description": {
-          "capacity_protection_soc_threshold": "Wanneer de gemiddelde batterij-SOC onder deze waarde daalt, wordt de piekbegrenzing geactiveerd. De batterij stopt met ontladen voor normaal verbruik en dekt alleen pieken boven de limiet.",
-          "capacity_protection_limit": "Netimport vermogensdrempel. Wanneer het huisverbruik deze waarde overschrijdt en de piekbegrenzing actief is, ontlaadt de batterij alleen het overschot boven deze limiet."
+          "capacity_protection_soc_threshold": "Wanneer de gemiddelde batterij-SOC onder deze waarde daalt, dekt de batterij het gewone verbruik niet meer en alleen de belasting boven de maximale netafname."
         }
       },
       "pd_advanced": {
@@ -1322,7 +1581,7 @@
           "pd_direction_hysteresis": "Vermogensdrempel vereist om te schakelen tussen laden en ontladen. Voorkomt snelle richtingsveranderingen. Bereik: 0-200W, standaard: 60W",
           "pd_min_charge_power": "Minimaal vermogen om te laden. Onder deze drempel blijft de regelaar inactief in plaats van laden op laag vermogen. 0 = uitgeschakeld.",
           "pd_min_discharge_power": "Minimaal vermogen om te ontladen. Onder deze drempel blijft de regelaar inactief in plaats van ontladen op laag vermogen. 0 = uitgeschakeld.",
-          "pd_target_grid_power": "Netvermogen-setpoint waarop de regelaar regelt. Positief = afname van het net (batterij laadt), negatief = teruglevering aan het net (batterij ontlaadt), 0 = netto nul. Het terugleverbereik volgt het totaal geconfigureerde batterijvermogen, begrensd door de systeemvermogenslimieten wanneer die actief zijn; het afnamebereik loopt tot je gecontracteerd vermogen als dat is ingesteld, omdat het huis via dezelfde meter afneemt. Standaard: 0 W.",
+          "pd_target_grid_power": "Netvermogen-setpoint waarop de regelaar regelt. Positief = afname van het net (batterij laadt), negatief = teruglevering aan het net (batterij ontlaadt), 0 = netto nul. Een positieve waarde laadt tegen elke prijs van het net: het Laadprijsplafond begrenst dit niet. Het terugleverbereik volgt het totaal geconfigureerde batterijvermogen, begrensd door de systeemvermogenslimieten wanneer die actief zijn; het afnamebereik loopt tot je gecontracteerd vermogen als dat is ingesteld, omdat het huis via dezelfde meter afneemt. Standaard: 0 W.",
           "enable_system_power_limits": "Wanneer ingeschakeld beperken de twee sliders hieronder het gecombineerde laad-/ontlaadvermogen van alle actieve batterijen.",
           "system_max_charge_power": "Optionele limiet voor gecombineerd laadvermogen van alle actieve batterijen. 0 = uitgeschakeld; limieten per batterij blijven gelden.",
           "system_max_discharge_power": "Optionele limiet voor gecombineerd ontlaadvermogen van alle actieve batterijen. 0 = uitgeschakeld; limieten per batterij blijven gelden."
@@ -1349,6 +1608,18 @@
           "hourly_balance_max_offset_w": "Maximale vermogensverschuiving van de regelaar. Het schuifregelaarmaximum is de gecombineerde ontlaadvermogens van alle batterijen.",
           "hourly_balance_deadband_wh": "Tolerantieband rondom het doel. Geen correctie als het nettosaldo binnen ±N kWh van het doel valt. 0 = exacte correctie.",
           "hourly_balance_hysteresis_w": "Minimale verandering in de verschuiving vereist voordat een nieuwe correctie wordt toegepast. Voorkomt micro-aanpassingen elke cyclus. 0 = altijd toepassen. Standaard: 15 W."
+        }
+      },
+      "battery_connection_apsystems_ezhi": {
+        "title": "Batterij {battery_num}: APsystems EZHI",
+        "description": "Schakel eerst de lokale modus in de AP EasyPower-app in en voer daarna het IP-adres van de EZHI in.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Poort"
+        },
+        "data_description": {
+          "host": "IP-adres van de EZHI in je netwerk."
         }
       },
       "battery_connection_sessy": {
@@ -1396,9 +1667,25 @@
         "description": "{count} inverters with a battery answered on this Modbus endpoint. Huawei inverters can be cascaded — pick the one this battery belongs to. For a second battery, add another entry with the other slave id.",
         "data": {"slave_id": "Inverter"}
       },
+      "battery_connection_alphaess": {
+        "title": "Batterij {battery_num} instellen — Verbinding (AlphaESS)",
+        "description": "Wijzig de verbindingsgegevens voor AlphaESS SMILE / Zinvolt-batterij {battery_num}. Er kan maar één Modbus-client tegelijk verbinden.",
+        "data": {
+          "name": "Naam",
+          "host": "IP-adres",
+          "port": "Modbus-poort",
+          "slave_id": "Modbus slave-ID"
+        },
+        "data_description": {
+          "name": "Beschrijvende naam voor deze batterij",
+          "host": "IP-adres van de AlphaESS-unit in je lokale netwerk",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus slave/unit-ID (standaard 85)"
+        }
+      },
       "battery_connection_anker": {
         "title": "Configure battery {battery_num} — Connection (Anker)",
-        "description": "Modify connection details for Anker SOLIX Solarbank Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
+        "description": "Modify connection details for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro battery {battery_num}. Enable Modbus TCP under Third-Party Control in the Anker app first. Only one Modbus client can connect at a time.",
         "data": {
           "name": "Name",
           "host": "IP Address",
@@ -1410,6 +1697,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_solis_nexus": {
+        "title": "Batterij {battery_num} configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
+        }
+      },
+      "reconfigure_battery_solis_nexus": {
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Zonneplan Nexus)",
+        "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "Het lokale IP-adres van de Solis-omvormer",
+          "port": "Modbus TCP-poort; normaal 502",
+          "slave_id": "Modbus-unit-/slave-ID die op de omvormer is ingesteld"
         }
       }
     },
@@ -1423,11 +1742,14 @@
       "huawei_solar_missing": "Without direct Modbus writes, Omnibattery controls the battery through the Huawei Solar integration's services — but that integration is not set up here. Install and configure it via HACS, or enable direct writes.",
       "huawei_device_mismatch": "The chosen battery device belongs to a different inverter than the Modbus address points at. With cascaded inverters the readings would come from one unit while the commands landed on another. Check the device and the slave id.",
       "esphome_entities_missing": "Het geselecteerde ESPHome-apparaat mist vereiste entiteiten: {missing}. Zorg dat het de marstek-lilygo-rs485-firmware met de originele entiteitsnamen draait.",
+      "generic_ha_entities_missing": "Omnibattery kon deze entiteiten niet lezen: {missing}. Kies entiteiten die bestaan en op dit moment een getal melden.",
+      "generic_ha_mode_same": "NOM en Handmatig moeten twee verschillende statussen zijn.",
+      "generic_ha_mode_unreadable": "Omnibattery kon de opties van deze entiteit niet lezen. Kies een select of schakelaar die nu beschikbaar is.",
       "sensor_not_found": "Zonnevoorspellingssensor bestaat niet. Controleer of de sensor beschikbaar is.",
       "invalid_unit": "Zonnevoorspellingssensor moet 'kWh' of 'Wh' als eenheid hebben.",
       "solar_production_sensor_not_found": "Zonneproductiesensor bestaat niet. Controleer of de sensor beschikbaar is.",
       "solar_production_invalid_unit": "Zonneproductiesensor moet 'W' of 'kW' als eenheid hebben.",
-      "solar_production_sensor_circular": "Een door OmniBattery gemaakte zonnesensor kan niet opnieuw als externe zonneproductie-invoer worden gebruikt.",
+      "solar_production_sensor_circular": "Een door Omnibattery gemaakte zonnesensor kan niet opnieuw als externe zonneproductie-invoer worden gebruikt.",
       "offgrid_sensor_must_differ": "De off-grid vermogenssensor moet verschillen van de normale netsensor.",
       "offgrid_sensor_not_found": "De off-grid vermogenssensor bestaat niet of is niet beschikbaar.",
       "offgrid_sensor_invalid_unit": "De off-grid vermogenssensor moet 'W' of 'kW' als eenheid hebben.",
@@ -1447,8 +1769,6 @@
       "no_price_data": "De geselecteerde sensor is geen ondersteunde prijsbron. Nord Pool: selecteer een entiteit van de officiële integratie of een HACS-sensor met `raw_today`. PVPC vereist `price_00h` … `price_23h`, CKW een `prices`-lijst, EPEX een `data`-lijst en ENTSO-e een `prices_today`-lijst.",
       "tibber_unavailable": "De Tibber-integratie is niet geïnstalleerd, of de service `tibber.get_prices` is niet beschikbaar. Installeer en configureer eerst Tibber.",
       "energyzero_unavailable": "De EnergyZero-integratie is niet geïnstalleerd of de service `energyzero.get_energy_prices` is niet beschikbaar. Installeer en configureer eerst EnergyZero.",
-      "export_tibber_unsupported": "Tibber cannot be used for the export price curve: it is service-based and its price cache belongs to the import curve. Choose a sensor-based provider instead.",
-      "export_type_required": "Select the export price integration explicitly. The import curve is service-based, so its type cannot be reused for a sensor.",
       "discharge_below_charge": "De ontlaad-prijsondergrens mag niet lager zijn dan de maximale (laad)prijsdrempel. Stel deze gelijk of hoger in, of laat leeg om de laaddrempel te hergebruiken.",
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
@@ -1456,6 +1776,12 @@
     }
   },
   "selector": {
+    "generic_ha_power_sign": {
+      "options": {
+        "charge": "Positieve waarden betekenen laden",
+        "discharge": "Positieve waarden betekenen ontladen"
+      }
+    },
     "indevolt_request_speed": {
       "options": {
         "maximum": "Maximaal: 1s",
@@ -1514,6 +1840,7 @@
         "entsoe": "ENTSO-e (Transparency Platform)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
+        "tarifa_20td": "Tarifa 2.0TD (Spanje, 3 vaste perioden)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (servicegebaseerd)",
         "be_electricity_prices": "BE Electricity Prices (België, all-in)"
@@ -1524,9 +1851,6 @@
     "switch": {
       "surplus_price_hold": {
         "name": "Prijsrem zonne-overschot"
-      },
-      "discharge_reserve": {
-        "name": "Ontlaadreserve"
       },
       "primary_feedforward": {
         "name": "Werkelijke vraag vooruitsturen"
@@ -1559,7 +1883,16 @@
         "name": "Voorspellend Laden"
       },
       "predictive_charging_notifications": {
-        "name": "Meldingen Voorspellend Laden"
+        "name": "Meldingen: Plan met Laden"
+      },
+      "notify_plan_info": {
+        "name": "Meldingen: Plan-info"
+      },
+      "notify_execution": {
+        "name": "Meldingen: Uitvoering"
+      },
+      "notify_modes": {
+        "name": "Meldingen: Modi"
       },
       "vacation_mode": {
         "name": "Vakantiemodus"
@@ -1577,13 +1910,13 @@
         "name": "Temperatuurbegrenzing ontladen"
       },
       "weekly_full_charge_delay": {
-        "name": "Wekelijkse Volledige Lading Vertragen"
+        "name": "Wekelijkse volledige lading: wachten op laadvertraging"
       },
       "capacity_protection": {
         "name": "Piekbegrenzing"
       },
-      "capacity_protection_excluded_devices": {
-        "name": "Piekbegrenzing voor Uitgesloten Apparaten"
+      "grid_import_window_15min": {
+        "name": "15-minutenvenster Netafname"
       },
       "backup_function": {
         "name": "Back-upfunctie"
@@ -1646,6 +1979,75 @@
       }
     },
     "sensor": {
+      "max_cell_voltage_pack_id": {
+        "name": "Pack hoogste celspanning"
+      },
+      "min_cell_voltage_pack_id": {
+        "name": "Pack laagste celspanning"
+      },
+      "max_cell_temperature_pack_id": {
+        "name": "Pack hoogste celtemperatuur"
+      },
+      "min_cell_temperature_pack_id": {
+        "name": "Pack laagste celtemperatuur"
+      },
+      "bms_max_charge_current": {
+        "name": "BMS max. laadstroom"
+      },
+      "bms_max_discharge_current": {
+        "name": "BMS max. ontlaadstroom"
+      },
+      "charge_cutoff_voltage": {
+        "name": "Laad-afschakelspanning"
+      },
+      "discharge_cutoff_voltage": {
+        "name": "Ontlaad-afschakelspanning"
+      },
+      "grid_current": {
+        "name": "Netstroom"
+      },
+      "inverter_efficiency": {
+        "name": "Rendement omvormer"
+      },
+      "dispatch_power": {
+        "name": "Dispatch-vermogen"
+      },
+      "dispatch_soc": {
+        "name": "Dispatch SOC-doel"
+      },
+      "dispatch_mode": {
+        "name": "Dispatch-modus"
+      },
+      "dispatch_duration": {
+        "name": "Dispatch-duur"
+      },
+      "clock_drift": {
+        "name": "Afwijking systeemklok"
+      },
+      "battery_current": {
+        "name": "Batterijstroom"
+      },
+      "battery_module_count": {
+        "name": "Aantal batterijmodules"
+      },
+      "bms_warning_code": {
+        "name": "BMS-waarschuwingscode"
+      },
+      "bms_fault_code": {
+        "name": "BMS-foutcode"
+      },
+      "excluded_device_status": {
+        "name": "{device} – Status",
+        "state": {
+          "paused": "Gepauzeerd",
+          "unmeasured": "Geen vermogensmeting",
+          "idle": "Inactief",
+          "priority": "Voorrang (batterij wijkt)",
+          "solar_surplus": "Op zonne-overschot",
+          "excluded": "Uitgesloten van de batterij",
+          "covered": "Gedekt door de batterij"
+        }
+      },
       "discharge_window": {
         "name": "Ontlaadvenster",
         "state": {
@@ -1708,6 +2110,30 @@
       "system_daily_grid_export_energy": {
         "name": "Dagelijkse Netexport"
       },
+      "system_daily_cost": {
+        "name": "Kosten Vandaag"
+      },
+      "system_daily_cost_without_battery": {
+        "name": "Kosten Vandaag zonder Batterij"
+      },
+      "system_daily_savings": {
+        "name": "Besparing Batterij Vandaag"
+      },
+      "system_total_savings": {
+        "name": "Totale Besparing Batterij"
+      },
+      "system_daily_cost_without_solar": {
+        "name": "Kosten Vandaag zonder Zonnepanelen of Batterij"
+      },
+      "system_daily_solar_savings": {
+        "name": "Besparing Zonnepanelen Vandaag"
+      },
+      "system_total_solar_savings": {
+        "name": "Totale Besparing Zonnepanelen"
+      },
+      "system_savings_history": {
+        "name": "Besparing Deze Maand"
+      },
       "non_responsive_batteries": {
         "name": "Niet-reagerende Batterijen"
       },
@@ -1721,6 +2147,7 @@
           "charge_delayed": "Lading Vertraagd",
           "surplus_price_hold": "Overschot Terugleveren (Goedkoper Moment Verwacht)",
           "price_reserve_hold": "Lading Vasthouden voor Duurdere Uren",
+          "high_price_discharge": "Verkopen aan Net bij Hoge Prijs",
           "waiting_for_solar": "Wachten op Zon",
           "charging_to_setpoint": "Laden naar Instelpunt",
           "capacity_protection": "Capaciteitsbescherming",
@@ -1728,6 +2155,7 @@
           "capacity_conserving": "Capaciteit Behouden",
           "capacity_protection_charging": "Capaciteitsbescherming - Laden",
           "price_discharge_blocked": "Ontladen Geblokkeerd door Prijs",
+          "time_slot_floor_hold": "Energie Vasthouden voor na het Goedkope Tijdslot",
           "hourly_balance_import": "Uurbalans - Importeren",
           "hourly_balance_export": "Uurbalans - Exporteren",
           "hourly_balance_capped": "Uurbalans - Begrensd",
@@ -1750,7 +2178,8 @@
           "idle": "Inactief",
           "disabled": "Uitgeschakeld",
           "charging": "Laden naar 100%",
-          "complete": "Voltooid"
+          "complete": "Voltooid",
+          "skipped": "Overgeslagen: batterijen recent vol"
         }
       },
       "charge_delay_status": {
@@ -1762,7 +2191,8 @@
           "delayed": "Vertraagd",
           "charging_allowed": "Laden toegestaan",
           "skipped_full_charge_day": "Overgeslagen – Vollaaddag",
-          "charging_to_setpoint": "Laden tot setpoint"
+          "charging_to_setpoint": "Laden tot setpoint",
+          "planned": "Gepland door de optimalisatie"
         }
       },
       "high_price_discharge_status": {
@@ -1856,6 +2286,9 @@
       },
       "max_discharge_power": {
         "name": "Max. Ontlaadvermogen"
+      },
+      "device_temperature": {
+        "name": "Omvormertemperatuur"
       },
       "internal_temperature": {
         "name": "Interne Temperatuur"
@@ -2330,6 +2763,9 @@
       "discharging_cutoff_capacity": {
         "name": "Ontlaadafkapgrens"
       },
+      "hardware_reserve_soc": {
+        "name": "Back-up-SOC"
+      },
       "user_work_mode": {
         "name": "Werkmodus"
       },
@@ -2452,9 +2888,30 @@
       },
       "input_limit": {
         "name": "Ingangslimiet"
+      },
+      "battery_current": {
+        "name": "Batterijstroom"
+      },
+      "battery_voltage_bms": {
+        "name": "Batterijspanning (BMS)"
+      },
+      "battery_current_bms": {
+        "name": "Batterijstroom (BMS)"
+      },
+      "battery_charge_limit_bms": {
+        "name": "Maximale laadstroom (BMS)"
+      },
+      "battery_discharge_limit_bms": {
+        "name": "Maximale ontlaadstroom (BMS)"
+      },
+      "active_power": {
+        "name": "Actief AC-vermogen"
       }
     },
     "binary_sensor": {
+      "dispatch_active": {
+        "name": "Dispatch actief"
+      },
       "indevolt_meter_connected": {
         "name": "Indevolt-meter verbonden"
       },
@@ -2469,6 +2926,9 @@
       },
       "surplus_price_hold_status": {
         "name": "Status prijsrem zonne-overschot"
+      },
+      "temperature_charge_limit_status": {
+        "name": "Status temperatuurbegrenzing laden"
       },
       "discharge_reserve_status": {
         "name": "Status ontlaadreserve"
@@ -2574,6 +3034,30 @@
           "l3": "L3"
         }
       },
+      "autonomous_operating_mode": {
+        "name": "Bedrijfsmodus",
+        "state": {
+          "nom": "NOM (nul op de meter)",
+          "manual": "Handmatig (geen actie)"
+        },
+        "state_attributes": {
+          "status": {
+            "name": "Status",
+            "state": {
+              "manual": "Handmatig",
+              "nom_active": "NOM actief",
+              "nom_pending": "NOM komt zo terug",
+              "nom_suspended_excluded_load": "NOM onderbroken: uitgesloten apparaat draait",
+              "nom_suspended_grid_charge": "NOM onderbroken: laden van het net",
+              "nom_suspended_global_manual": "NOM onderbroken: algemene handmatige modus",
+              "nom_suspended_cross_charge": "NOM onderbroken: ontlaadde in een andere batterij",
+              "nom_suspended_import_cap": "NOM onderbroken: haar lading ging over de importlimiet",
+              "nom_suspended_grid_target": "NOM onderbroken: bewust afnemen of terugleveren",
+              "degraded": "Modus of vermogen niet bevestigd"
+            }
+          }
+        }
+      },
       "user_work_mode": {
         "name": "Werkmodus",
         "state": {
@@ -2646,9 +3130,6 @@
       "surplus_hold_min_saving": {
         "name": "Minimale besparing overschotrem"
       },
-      "discharge_reserve_min_saving": {
-        "name": "Minimale besparing ontlaadreserve"
-      },
       "excluded_device_exclusion_pct": {
         "name": "{device} – Uitsluiting %"
       },
@@ -2713,7 +3194,7 @@
         "name": "Maximaal systeemontlaadvermogen"
       },
       "max_contracted_power": {
-        "name": "Max. Gecontracteerd Vermogen"
+        "name": "Maximale Netafname"
       },
       "capacity_protection_soc_threshold": {
         "name": "Piekbegrenzing – SOC Drempel"
@@ -2736,26 +3217,20 @@
       "temp_charge_limit_floor_pct": {
         "name": "Minimaal laadvermogen"
       },
-      "capacity_protection_limit": {
-        "name": "Piekbegrenzing Limiet"
-      },
-      "backup_offgrid_threshold": {
-        "name": "Backup Offgrid Drempel"
-      },
       "charge_hysteresis_percent": {
         "name": "Laadhysterese Percentage"
       },
-      "predictive_safety_margin_kwh": {
+      "predictive_safety_margin_pct": {
         "name": "Veiligheidsmarge Zonneprognose"
       },
       "negative_injection_threshold": {
-        "name": "Drempelwaarde negatieve teruglevering"
+        "name": "Drempel negatieve terugleverprijs"
       },
       "predischarge_reserve_soc": {
-        "name": "SOC-reserve voor voorontladen"
+        "name": "Laagste SOC bij voorontladen"
       },
       "predictive_min_soc_floor": {
-        "name": "Gegarandeerde minimale SOC"
+        "name": "Niveau gegarandeerde minimale SOC"
       },
       "battery_capacity": {
         "name": "Batterijcapaciteit"
@@ -2775,6 +3250,9 @@
       "soc_set": {
         "name": "Doel-SOC"
       },
+      "target_soc": {
+        "name": "Doel-SOC"
+      },
       "min_soc": {
         "name": "Minimale SOC"
       },
@@ -2782,7 +3260,7 @@
         "name": "Max. Omvormervermogen"
       },
       "max_price_threshold": {
-        "name": "Maximale prijs (laden)"
+        "name": "Laadprijsplafond"
       },
       "discharge_price_threshold": {
         "name": "Ontlaad-prijsondergrens"
@@ -2828,6 +3306,14 @@
           "description": "Laatste lokale dag die wordt uitgesloten. Zonder opgave wordt alleen de startdag uitgesloten."
         }
       }
+    },
+    "use_measured_round_trip_efficiency": {
+      "name": "Gemeten retourrendement gebruiken",
+      "description": "Verwijdert een vaste waarde van het retourrendement: de planner gebruikt weer het rendement dat op je batterijen is gemeten (0,85 totdat een batterij genoeg historie heeft). De waarde-editor van het dashboard roept dit aan via “Gemeten waarde gebruiken”."
+    },
+    "use_measured_solar_safety_margin": {
+      "name": "Geleerde zonne-veiligheidsmarge gebruiken",
+      "description": "Verwijdert een vaste veiligheidsmarge van de zonneprognose: de planner gebruikt weer de marge die uit de laatste 7 dagen is geleerd (10 % tot er 7 dagen zijn). De waarde-editor van het dashboard roept deze aan via “Gemeten waarde gebruiken”."
     }
   }
 }

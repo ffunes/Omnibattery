@@ -1,8 +1,8 @@
 """Anker SOLIX Solarbank Modbus TCP driver.
 
-Implements :class:`BatteryDriver` for Solarbank Max AC, Solarbank 4 E5000 Pro,
-and Solarbank XE AC over Modbus TCP (identical register map; identity differs
-only by product code).
+Implements :class:`BatteryDriver` for Solarbank Max AC, Solarbank Max,
+Solarbank 4 E5000 Pro, and Solarbank XE AC over Modbus TCP (identical register
+map; identity differs only by product code).
 
 Register map source of truth (FC03/FC04 batch ranges and write addresses):
 https://raw.githubusercontent.com/anker-charging/ha-anker-solix-official/refs/heads/main/custom_components/anker_solix_official/config/8fcbb87c685781b1d70d784a79eb923098955df2aaf199095ce7767bb70b913d.yaml
@@ -10,6 +10,9 @@ https://raw.githubusercontent.com/anker-charging/ha-anker-solix-official/refs/he
 
 https://raw.githubusercontent.com/anker-charging/ha-anker-solix-official/refs/heads/main/custom_components/anker_solix_official/config/58f0132b5f7979b2cfa43a0eb1fca770053288032386ff6a4da5ed2d72d4ea35.yaml
 (Solarbank 4 E5000 Pro — same map below ``product_info``)
+
+https://raw.githubusercontent.com/anker-charging/ha-anker-solix-official/refs/heads/main/custom_components/anker_solix_official/config/482b2e95c3aaf78b871f463a71ba7f4fc87f9181872ac6168a90ad198fa3853a.yaml
+(Solarbank Max, DC-coupled with PV input — same map, different product codes)
 
 Sign conventions:
   Omnibattery net power: +charge / −discharge
@@ -23,16 +26,20 @@ import logging
 from dataclasses import replace
 from typing import Optional
 
-from ..infra.anker_modbus_client import AnkerModbusClient
-from ..infra.modbus_client import decode_registers
+from .anker_client import AnkerModbusClient
+from ..infra.modbus_helpers import decode_registers
 from .base import (
     BatteryDriver,
     DriverCapabilities,
+    DriverContext,
+    DriverReconciliation,
+    DriverTraits,
     DELIVERED_AC_POWER_KEY,
     ReadGroup,
     SetpointResult,
     TelemetrySnapshot,
 )
+from .anker_flow import ANKER_SETUP, _ANKER_MAX_POWER_W
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,9 +59,9 @@ _DEVICE_MODEL_REG_COUNT = 5
 _ADDR_DEVICE_SN = 10100
 _DEVICE_SN_REG_COUNT = 12
 
-# Family continuous envelope (Max AC). Live caps come from 10036/10038; this is
-# only an upper clamp so peak/aggregate readings cannot inflate PD limits.
-_HW_MAX_POWER_W = 3500
+# Upper clamp on 10036/10038 (see anker_flow). The EFFECTIVE limit is
+# min(register, user-configured max), and the configured value defaults to 3500 W.
+_HW_MAX_POWER_W = _ANKER_MAX_POWER_W
 # A setpoint at least this large counts as "latched" for the 0 W glitch filter.
 # Not a hardware floor: 10071 accepts any value from 0 W (#734).
 _GLITCH_LATCH_MIN_W = 100
@@ -63,20 +70,25 @@ _GLITCH_LATCH_MIN_W = 100
 _ZERO_POWER_GLITCH_POLLS = 3
 _ZERO_POWER_GLITCH_W = 50
 
-# Official product_code_mapping (Max AC YAML + E5000 Pro YAML).
+# Official product_code_mapping (Max AC YAML + E5000 Pro YAML + Max YAML).
 _PRODUCT_LABELS: dict[str, str] = {
     "DN7M": "Solarbank 4 E5000 Pro",
     "DPM4": "Solarbank 4 E5000 Pro",
     "DMWH": "Solarbank Max AC",
     "DMXU": "Solarbank Max AC",
     "E25H": "Solarbank Max AC",
+    "DMY6": "Solarbank Max",
+    "DN9U": "Solarbank Max",
+    "DPTK": "Solarbank Max",
     "DNMS": "Solarbank XE AC",
     "DPP4": "Solarbank XE AC",
     "DNN3": "Solarbank XE AC",
 }
 _MAX_AC_PRODUCT_CODES = frozenset({"DMWH", "DMXU", "E25H"})
+# Solarbank Max: DC-coupled, PV input (MPPT). Official product_code_mapping.
+_MAX_PRODUCT_CODES = frozenset({"DMY6", "DN9U", "DPTK"})
 _XE_AC_PRODUCT_CODES = frozenset({"DNMS", "DPP4", "DNN3"})
-_INDEPENDENT_PV_PRODUCT_CODES = frozenset({"DN7M", "DPM4"})
+_INDEPENDENT_PV_PRODUCT_CODES = frozenset({"DN7M", "DPM4"}) | _MAX_PRODUCT_CODES
 _PV_SOURCE_FIELD_KEYS = frozenset({"pv_power", "third_party_pv_power"})
 _DEFAULT_MODEL_LABEL = "Solarbank Max AC"
 
@@ -146,6 +158,12 @@ _FIELD_SPECS: list[dict] = [
     {"key": "charging_cutoff_capacity", "address": 60000, "register_type": "holding",
      "data_type": "uint16", "count": 1},
     {"key": "discharging_cutoff_capacity", "address": 60001, "register_type": "holding",
+     "data_type": "uint16", "count": 1},
+    # Backup reserve set in the Anker app (#939): the firmware will not discharge
+    # below it while 60003 is 1. Read-only here; feeds hardware_reserve_soc.
+    {"key": "backup_reserve_soc", "address": 60002, "register_type": "holding",
+     "data_type": "uint16", "count": 1},
+    {"key": "backup_soc_enable", "address": 60003, "register_type": "holding",
      "data_type": "uint16", "count": 1},
 ]
 
@@ -238,6 +256,11 @@ SENSOR_DEFINITIONS: list[dict] = [
     {"key": "pv_total_generation", "name": "PV Total Generation", "unit": "kWh",
      "device_class": "energy", "state_class": "total_increasing", "scale": 0.1,
      "precision": 2, "scan_interval": "low", "enabled_by_default": True},
+    # Same key and name as Huawei's backup power SOC: the discharge floor the
+    # hardware holds back for itself (0 while the app's backup reserve is off).
+    {"key": "hardware_reserve_soc", "name": "Backup Power SOC", "unit": "%",
+     "state_class": "measurement", "scale": 1, "precision": 0,
+     "category": "diagnostic", "scan_interval": "medium", "enabled_by_default": True},
 ]
 
 NUMBER_DEFINITIONS: list[dict] = [
@@ -299,7 +322,28 @@ def _label_for_product_code(code: Optional[str]) -> str:
 
 
 class AnkerModbusDriver(BatteryDriver):
-    """Modbus TCP driver for Anker SOLIX Solarbank Max AC / 4 E5000 Pro / XE AC."""
+    """Modbus TCP driver for Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro / XE AC."""
+
+    BRAND = "anker"
+    SETUP = ANKER_SETUP
+    TRAITS = DriverTraits(
+        supports_voltage_taper=False, ip_addressed=True, min_soc_range=(0, 20, 10)
+    )
+    LABEL = "Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro"
+    MANUFACTURER = "Anker"
+    DEFAULT_MODEL = "Solarbank Max AC"
+
+    @classmethod
+    def from_config(cls, battery_config, context: DriverContext) -> "AnkerModbusDriver":
+        return cls(
+            battery_config["host"],
+            battery_config["port"],
+            battery_config.get("slave_id", 1),
+            max_charge_power_w=context.max_charge_power_w,
+            max_discharge_power_w=context.max_discharge_power_w,
+            rated_charge_w=int(battery_config.get("device_max_charge_power") or 0),
+            rated_discharge_w=int(battery_config.get("device_max_discharge_power") or 0),
+        )
 
     def __init__(
         self,
@@ -310,6 +354,8 @@ class AnkerModbusDriver(BatteryDriver):
         client: Optional[AnkerModbusClient] = None,
         max_charge_power_w: int = _HW_MAX_POWER_W,
         max_discharge_power_w: int = _HW_MAX_POWER_W,
+        rated_charge_w: int = 0,
+        rated_discharge_w: int = 0,
     ) -> None:
         self._host = host
         self._port = port
@@ -321,6 +367,10 @@ class AnkerModbusDriver(BatteryDriver):
         self._product_code: Optional[str] = None
         self._dynamic_max_charge_w = _HW_MAX_POWER_W
         self._dynamic_max_discharge_w = _HW_MAX_POWER_W
+        # Highest 10036/10038 seen, seeded from the persisted device cap so a
+        # restart does not drop the ceiling to the first (possibly derated) read.
+        self._rated_charge_w = min(_HW_MAX_POWER_W, max(0, rated_charge_w))
+        self._rated_discharge_w = min(_HW_MAX_POWER_W, max(0, rated_discharge_w))
         # User limits are enforced upstream; capability envelope is hardware max.
         _ = (max_charge_power_w, max_discharge_power_w)
 
@@ -341,6 +391,7 @@ class AnkerModbusDriver(BatteryDriver):
             setpoint_confirm_reliable=False,
             delivered_power_reliable=False,
             actuator_latency_s=1.0,
+            lifetime_counters_ac=False,  # 10262/10264 count DC to DC (#706)
         )
 
     @property
@@ -349,9 +400,29 @@ class AnkerModbusDriver(BatteryDriver):
         return self._product_code in _MAX_AC_PRODUCT_CODES
 
     @property
+    def is_solarbank_max(self) -> bool:
+        """Whether the connected unit is a (DC-coupled) Solarbank Max SKU."""
+        return self._product_code in _MAX_PRODUCT_CODES
+
+    @property
     def is_solarbank_xe_ac(self) -> bool:
         """Whether the connected unit is a Solarbank XE AC SKU."""
         return self._product_code in _XE_AC_PRODUCT_CODES
+
+    def reconcile(
+        self, data, *, reason, state=None
+    ) -> DriverReconciliation | None:
+        """Drop PV fields a model without independent PV must not keep.
+
+        A reconnect can refine the identity after an earlier poll, and the
+        coordinator merges snapshots instead of expiring keys, so a stale
+        compatible-model reading could otherwise reach totals or the dashboard.
+        """
+        if reason not in ("connect", "read_group") or self.has_independent_pv:
+            return None
+        return DriverReconciliation(
+            drop_keys=("solar_power", "pv_power", "third_party_pv_power")
+        )
 
     @property
     def has_independent_pv(self) -> bool:
@@ -360,10 +431,22 @@ class AnkerModbusDriver(BatteryDriver):
         The official map uses the same 10002/10004 fields for these AC families,
         but those values are derived from the battery's own AC/P1 calculation on
         Max AC and XE AC. Only the explicitly verified Solarbank 4 E5000 Pro
-        codes are classified as an independent PV source. Unknown SKUs use the
-        external-sensor-only path until a new product is explicitly classified.
+        codes and the DC-coupled Solarbank Max codes are classified as an
+        independent PV source. Unknown SKUs use the external-sensor-only path
+        until a new product is explicitly classified.
         """
         return self._product_code in _INDEPENDENT_PV_PRODUCT_CODES
+
+    @property
+    def allows_aggregate_solar(self) -> bool:
+        """Only independent-PV SKUs publish a real aggregate PV value."""
+        return self.has_independent_pv
+
+    OBSOLETE_ENTITY_LEGACY_PREFIXES = True
+
+    def obsolete_entity_suffixes(self) -> tuple[str, ...]:
+        """Models without an independent PV source never own ``solar_power``."""
+        return () if self.has_independent_pv else ("solar_power",)
 
     def _field_specs_for_model(self) -> list[dict]:
         """Return the register fields that are meaningful for this model."""
@@ -570,17 +653,10 @@ class AnkerModbusDriver(BatteryDriver):
                     product_code = _extract_product_code(value)
                     if product_code:
                         self._set_product_code(product_code)
-                if field["key"] == "max_charge_power" and isinstance(value, (int, float)):
-                    # Cap at the static family envelope so peak/aggregate readings
-                    # (e.g. 7000 W) do not inflate the PD clamp beyond continuous
-                    # rating; live 10036/10038 still set the effective device cap.
-                    capped = max(0, min(_HW_MAX_POWER_W, int(value)))
-                    snapshot[field["key"]] = capped or _HW_MAX_POWER_W
-                    self._dynamic_max_charge_w = snapshot[field["key"]]
-                if field["key"] == "max_discharge_power" and isinstance(value, (int, float)):
-                    capped = max(0, min(_HW_MAX_POWER_W, int(value)))
-                    snapshot[field["key"]] = capped or _HW_MAX_POWER_W
-                    self._dynamic_max_discharge_w = snapshot[field["key"]]
+                if field["key"] in ("max_charge_power", "max_discharge_power") and isinstance(
+                    value, (int, float)
+                ):
+                    snapshot[field["key"]] = self._track_power_cap(field["key"], int(value))
 
         # Register 10015 is shared across Solarbank SKUs but only field-verified on
         # DMWH. Units that do not implement SoH may answer 0 instead of omitting the
@@ -667,6 +743,16 @@ class AnkerModbusDriver(BatteryDriver):
             and isinstance(pv_power, (int, float))
         ):
             snapshot[DELIVERED_AC_POWER_KEY] = int(battery_power) - int(pv_power)
+        # ponytail: no 0x8007 capability read (bits 2/3), as 60000/60001 aren't
+        # gated on bits 0/1 either. Assumes firmware without 60002/60003 answers
+        # zeros in the batch (enable=0 = no reserve); add the one-shot FC04 read
+        # at connect if a unit ever reports a non-zero 60003 without the feature.
+        enable = snapshot.get("backup_soc_enable")
+        if isinstance(enable, (int, float)):
+            reserve = snapshot.get("backup_reserve_soc")
+            snapshot["hardware_reserve_soc"] = (
+                reserve if int(enable) == 1 and isinstance(reserve, (int, float)) else 0
+            )
         temperature = snapshot.get("temperature")
         if isinstance(temperature, (int, float)):
             snapshot["internal_temperature"] = temperature
@@ -689,6 +775,34 @@ class AnkerModbusDriver(BatteryDriver):
         return await self._client.async_write_register(
             _ADDR_OPERATING_MODE, _OPERATING_MODE_THIRD_PARTY
         )
+
+    def _track_power_cap(self, key: str, value: int) -> int:
+        """Clamp setpoints to the live reading; publish the highest one seen.
+
+        10036/10038 move with the system's state: three combined units read
+        5138/3608 W, not 10500 (#646). Publishing each read would drag the Max
+        power sliders and the planner's ceiling with it and rewrite the config
+        entry on every change, so the published ceiling is the highest reading.
+        A 0 is a missing answer: the last live clamp stands.
+        """
+        live = max(0, min(_HW_MAX_POWER_W, value))
+        if key == "max_charge_power":
+            if live:
+                self._dynamic_max_charge_w = live
+            self._rated_charge_w = max(self._rated_charge_w, live)
+            return self._rated_charge_w or _HW_MAX_POWER_W
+        if live:
+            self._dynamic_max_discharge_w = live
+        self._rated_discharge_w = max(self._rated_discharge_w, live)
+        return self._rated_discharge_w or _HW_MAX_POWER_W
+
+    def dynamic_charge_limit_w(self, data: dict) -> Optional[int]:
+        """The live 10036 reading, so the controller never allocates past the clamp."""
+        return self._dynamic_max_charge_w
+
+    def dynamic_discharge_limit_w(self, data: dict) -> Optional[int]:
+        """The live 10038 reading, so the controller never allocates past the clamp."""
+        return self._dynamic_max_discharge_w
 
     def _clamp_net_power(self, net_power_w: int) -> int:
         """Clamp to the live hardware envelope."""
@@ -765,6 +879,11 @@ class AnkerModbusDriver(BatteryDriver):
         self._client.unit_id = self._slave_id
         return await self._client.async_write_register(address, int(value))
 
+    def ac_register_power_w(self, data: dict):
+        # ``ac_power`` is +discharge / -charge; the query speaks +charge.
+        value = data.get("ac_power")
+        return None if value is None else -float(value)
+
     def net_power_from_data(self, data: dict) -> Optional[int]:
         try:
             mode = int(round(float(data["operating_mode"])))
@@ -784,6 +903,10 @@ class AnkerModbusDriver(BatteryDriver):
             "max_discharge_power",
             "charging_cutoff_capacity",
             "discharging_cutoff_capacity",
+            # Sources of hardware_reserve_soc, a discharge floor for the control
+            # layer (#939). Same 60000-60003 batch, so no extra read.
+            "backup_reserve_soc",
+            "backup_soc_enable",
             "operating_mode",
             "commanded_net_power",
             # Sources for normalized control telemetry. Keep polling them even if

@@ -1,9 +1,9 @@
 site_name: Omnibattery
 site_description: Home Assistant custom integration for monitoring and controlling multiple home-battery brands
 site_author: ffunes
-site_url: https://ffunes.github.io/omnibattery/
-repo_url: https://github.com/ffunes/omnibattery
-repo_name: ffunes/omnibattery
+site_url: https://ffunes.github.io/Omnibattery/
+repo_url: https://github.com/ffunes/Omnibattery
+repo_name: ffunes/Omnibattery
 edit_uri: edit/main/site-docs/
 
 docs_dir: site-docs
@@ -49,9 +49,9 @@ plugins:
   - redirects:
       redirect_maps:
         blueprints.md: automations/blueprints.md
-        es/blueprints.md: https://ffunes.github.io/omnibattery/es/automations/blueprints/
+        es/blueprints.md: https://ffunes.github.io/Omnibattery/es/automations/blueprints/
         reference/shelly-pro-3em-mqtt-script.md: hardware/shelly-pro-3em-mqtt-script.md
-        es/reference/shelly-pro-3em-mqtt-script.md: https://ffunes.github.io/omnibattery/es/hardware/shelly-pro-3em-mqtt-script/
+        es/reference/shelly-pro-3em-mqtt-script.md: https://ffunes.github.io/Omnibattery/es/hardware/shelly-pro-3em-mqtt-script/
   - i18n:
       docs_structure: suffix
       languages:
@@ -83,6 +83,10 @@ plugins:
             Indevolt: Indevolt
             Hoymiles MQTT: Hoymiles MQTT
             Huawei: Huawei
+            Zonneplan Nexus (Solis): Zonneplan Nexus (Solis)
+            APsystems EZHI: APsystems EZHI
+            AlphaESS / Zinvolt: AlphaESS / Zinvolt
+            Other: Otras
             Hoymiles MS-A2 setup: Instalación de Hoymiles MS-A2
             Time slots: Franjas horarias
             Large loads and EV chargers: Cargas grandes y cargadores VE
@@ -108,6 +112,7 @@ plugins:
             Cell balance monitor: Monitor de equilibrio de celdas
             Multiple batteries: Varias baterías
             Daily operation timeline: Cronología diaria
+            Battery savings: Ahorro de la batería
             Hardware and meters: Hardware y medidores
             Shelly Pro 3EM MQTT scripts: Scripts MQTT para Shelly Pro 3EM
             Automations: Automatizaciones
@@ -169,14 +174,18 @@ nav:
           - Three-phase current protection: configuration/three-phase.md
       - Your battery:
           - Choose a brand: configuration/batteries/index.md
-          - Marstek: configuration/batteries/marstek.md
-          - ESPHome / LilyGo: configuration/batteries/esphome-lilygo.md
-          - Zendure: configuration/batteries/zendure.md
+          - AlphaESS / Zinvolt: configuration/batteries/alphaess.md
           - Anker SOLIX: configuration/batteries/anker.md
-          - Sessy: configuration/batteries/sessy.md
-          - Indevolt: configuration/batteries/indevolt.md
+          - APsystems EZHI: configuration/batteries/apsystems-ezhi.md
           - Hoymiles MQTT: configuration/batteries/hoymiles.md
           - Huawei: configuration/batteries/huawei.md
+          - Indevolt: configuration/batteries/indevolt.md
+          - Marstek: configuration/batteries/marstek.md
+          - ESPHome / LilyGo: configuration/batteries/esphome-lilygo.md
+          - Sessy: configuration/batteries/sessy.md
+          - Zendure: configuration/batteries/zendure.md
+          - Zonneplan Nexus (Solis): configuration/batteries/solis-nexus.md
+          - Other: configuration/batteries/generic-ha.md
           - Hoymiles MS-A2 setup: configuration/hoymiles-ms-a2.md
       - Time slots: configuration/time-slots.md
       - Large loads and EV chargers:
@@ -202,6 +211,7 @@ nav:
           - Cell balance monitor: features/cell-balance-monitor.md
       - Multiple batteries: features/multi-battery.md
       - Daily operation timeline: features/daily-operation-timeline.md
+      - Battery savings: features/battery-savings.md
   - Hardware and meters:
       - Shelly Pro 3EM MQTT scripts: hardware/shelly-pro-3em-mqtt-script.md
   - Automations:

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from custom_components.omnibattery.drivers.base import ReadGroup
+from custom_components.omnibattery.drivers.base import CRITICAL_CONTROL_KEYS, ReadGroup
 from custom_components.omnibattery.infra.coordinator import (
     MarstekVenusDataUpdateCoordinator,
 )
@@ -31,6 +31,8 @@ def _coordinator(
         read_groups=[critical_group, other_group],
         read_telemetry=read_telemetry,
         control_dependency_keys=set(),
+        critical_control_keys=CRITICAL_CONTROL_KEYS,
+        active_alarms=lambda data: [],
     )
     registry = SimpleNamespace(
         async_get_entity_id=lambda *args: None,
@@ -50,7 +52,6 @@ def _coordinator(
         _is_shutting_down=False,
         _suspension_reset_time=None,
         _last_update_times={},
-        _key_update_times={},
         _critical_group_failures={},
         boost_fast_poll_until=0.0,
         lock=asyncio.Lock(),
@@ -101,6 +102,33 @@ async def test_aggregate_and_critical_failures_trigger_only_one_reconnect():
         await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
 
     coordinator.async_reconnect_fresh.assert_awaited_once()
+
+
+async def test_a_snapshot_of_only_none_is_not_an_answer():
+    """#934: a Marstek that answers nothing still hands back the pack slots its
+    probe wrote off, purged to None. That counted as a read, so a Venus A that
+    started switched off "recovered" every third poll and reloaded the entry."""
+    coordinator, _ = _coordinator(critical_succeeds=False)
+    coordinator._consecutive_failures = 2
+    coordinator.data = {"temperature": 25}
+    coordinator.reload_entry_when_reachable = True  # started unreachable
+    coordinator._config_entry = SimpleNamespace(entry_id="abc")
+    coordinator.hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_schedule_reload=Mock()), data={}
+    )
+
+    async def purge_only(keys):
+        return dict.fromkeys(keys)
+
+    coordinator.driver.read_telemetry = purge_only
+
+    await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    assert coordinator._consecutive_failures == 3
+    assert coordinator._is_connected is False
+    assert coordinator.data["temperature"] is None  # the purge still lands
+    coordinator.hass.config_entries.async_schedule_reload.assert_not_called()
+    assert coordinator.reload_entry_when_reachable is True
 
 
 async def test_configured_capacity_is_injected_for_drivers_without_nominal_capacity():
@@ -156,6 +184,8 @@ def _power_limit_coordinator(
         read_groups=[group],
         read_telemetry=read_telemetry,
         control_dependency_keys=set(),
+        critical_control_keys=CRITICAL_CONTROL_KEYS,
+        active_alarms=lambda data: [],
     )
     registry = SimpleNamespace(
         async_get_entity_id=lambda *args: None,
@@ -177,7 +207,6 @@ def _power_limit_coordinator(
         _is_shutting_down=False,
         _suspension_reset_time=None,
         _last_update_times={},
-        _key_update_times={},
         _critical_group_failures={},
         boost_fast_poll_until=0.0,
         lock=asyncio.Lock(),
@@ -248,6 +277,8 @@ async def test_lifetime_energy_totals_are_dependencies_for_derived_daily_energy(
         read_groups=[total_group],
         read_telemetry=AsyncMock(return_value={"total_charging_energy": 49100}),
         control_dependency_keys=set(),
+        critical_control_keys=CRITICAL_CONTROL_KEYS,
+        active_alarms=lambda data: [],
     )
     disabled_entry = SimpleNamespace(disabled=True, disabled_by="user")
     registry = SimpleNamespace(
@@ -270,7 +301,6 @@ async def test_lifetime_energy_totals_are_dependencies_for_derived_daily_energy(
         _is_shutting_down=False,
         _suspension_reset_time=None,
         _last_update_times={},
-        _key_update_times={},
         _critical_group_failures={},
         boost_fast_poll_until=0.0,
         lock=asyncio.Lock(),

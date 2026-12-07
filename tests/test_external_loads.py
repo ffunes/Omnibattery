@@ -429,6 +429,37 @@ def test_activity_languages_are_shared_by_dynamic_and_no_telemetry(activity_stat
     assert no_telemetry_loads.check_ev_charger_state() == (True, False)
 
 
+@pytest.mark.parametrize(
+    "activity_state",
+    [
+        # SmartEVSE text states while the car is not drawing (#975).
+        "Ready to Charge",
+        "Charging stopped",
+        "Charging stopped - No Power Available",
+        # Negatives that contain a charging word.
+        "Not charging",
+        "Discharging",
+        "Ontladen",
+        "Entladen",
+        "Scarica",
+    ],
+)
+def test_activity_states_match_whole_not_by_substring(activity_state):
+    """A state that merely contains a charging word is not charging (#975)."""
+    state = _state(activity_state)
+    dynamic_loads = _controller(
+        [_dynamic_device(activity_sensor="sensor.ev_state")],
+        {"sensor.dev": _state(0), "sensor.ev_state": state},
+    )
+    no_telemetry_loads = _controller(
+        [_ev_device(activity_sensor="sensor.ev_state")],
+        {"sensor.ev_state": state},
+    )
+
+    assert dynamic_loads.refresh_dynamic_power_control()["charge_blocked"] is False
+    assert no_telemetry_loads.check_ev_charger_state() == (False, False)
+
+
 def test_dynamic_control_first_load_starts_initial_yield():
     loads = _controller(
         [_dynamic_device()],
@@ -1244,3 +1275,25 @@ def test_without_a_presence_entity_nothing_changes():
         {"sensor.demand": _state(6.5, unit="kWh")},
     )
     assert loads.claimable_solar_demand_kwh() == pytest.approx(6.5)
+
+
+# ----------------------------------------------------------------------
+# unmetered_power_w  (what the grid sensor misses of the billing meter)
+# ----------------------------------------------------------------------
+
+def test_unmetered_power_is_the_devices_outside_the_home_sensor():
+    loads = _controller(
+        [
+            _device(power_sensor="sensor.in"),
+            _device(power_sensor="sensor.out", included_in_consumption=False),
+            # Paused for the battery, still drawing from the meter.
+            _device(power_sensor="sensor.off", included_in_consumption=False, enabled=False),
+            _device(power_sensor="sensor.gone", included_in_consumption=False),
+        ],
+        states={
+            "sensor.in": _state(500),
+            "sensor.out": _state(1.2, unit="kW"),
+            "sensor.off": _state(300),
+        },
+    )
+    assert loads.unmetered_power_w() == 1500.0

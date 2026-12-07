@@ -6,7 +6,7 @@ repair issue, which gates load-bearing pricing features.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -21,8 +21,9 @@ from custom_components.omnibattery.const import (
 )
 from custom_components.omnibattery.config_flow import (
     _price_integration_export_options,
-    _validate_export_price_input,
+    _export_sensor_errors,
 )
+from custom_components.omnibattery.infra.clock import local_now
 from custom_components.omnibattery.pricing import calculations
 from custom_components.omnibattery.pricing.engine import PricingManager
 
@@ -33,7 +34,7 @@ EXPORT_SENSOR = "sensor.export_price"
 
 def _raw_today(prices: list[float]) -> dict:
     """Build a Nordpool-style attribute payload for today."""
-    start = datetime.now().replace(minute=0, second=0, microsecond=0)
+    start = local_now().replace(minute=0, second=0, microsecond=0)
     return {
         "raw_today": [
             {
@@ -114,7 +115,7 @@ def test_export_curve_falls_back_to_the_import_curve_when_unset():
     states = {IMPORT_SENSOR: SimpleNamespace(state="0.1", attributes=_raw_today([0.1, 0.2]))}
     manager = PricingManager(_hass(states), _controller())
 
-    horizon = datetime.now() + timedelta(hours=12)
+    horizon = local_now() + timedelta(hours=12)
     assert manager.get_future_export_price_slots(horizon) == manager.get_future_price_slots(horizon)
 
 
@@ -125,7 +126,7 @@ def test_export_curve_reads_its_own_sensor():
     }
     manager = PricingManager(_hass(states), _controller(export_price_sensor=EXPORT_SENSOR))
 
-    slots = manager.get_future_export_price_slots(datetime.now() + timedelta(hours=12))
+    slots = manager.get_future_export_price_slots(local_now() + timedelta(hours=12))
 
     assert slots
     assert {slot.price for slot in slots} == {0.10}
@@ -166,7 +167,7 @@ def test_export_curve_uses_the_import_provider_type_when_unset():
     )
     manager = PricingManager(_hass(states), controller)
 
-    slots = manager.get_future_export_price_slots(datetime.now() + timedelta(hours=12))
+    slots = manager.get_future_export_price_slots(local_now() + timedelta(hours=12))
 
     assert {slot.price for slot in slots} == {0.05}
 
@@ -181,36 +182,13 @@ def test_tibber_is_not_offered_as_an_export_provider():
     assert PRICE_INTEGRATION_NORDPOOL in _price_integration_export_options()
 
 
-def test_no_export_sensor_is_valid():
-    assert _validate_export_price_input(_hass({}), {}, PRICE_INTEGRATION_NORDPOOL) == {}
-
-
-def test_tibber_is_rejected_for_the_export_curve():
-    errors = _validate_export_price_input(
-        _hass({}),
-        {
-            "export_price_sensor": EXPORT_SENSOR,
-            "export_price_integration_type": PRICE_INTEGRATION_TIBBER,
-        },
-        PRICE_INTEGRATION_NORDPOOL,
-    )
-
-    assert errors == {"export_price_integration_type": "export_tibber_unsupported"}
-
-
-def test_export_type_is_required_when_the_import_curve_is_service_based():
-    errors = _validate_export_price_input(
-        _hass({}),
-        {"export_price_sensor": EXPORT_SENSOR},
-        PRICE_INTEGRATION_TIBBER,
-    )
-
-    assert errors == {"export_price_integration_type": "export_type_required"}
+def test_no_export_provider_asks_for_no_sensor():
+    assert _export_sensor_errors(_hass({}), {}, None) == {}
 
 
 def test_export_sensor_without_price_data_is_rejected():
     states = {EXPORT_SENSOR: SimpleNamespace(state="0.1", attributes={})}
-    errors = _validate_export_price_input(
+    errors = _export_sensor_errors(
         _hass(states),
         {"export_price_sensor": EXPORT_SENSOR},
         PRICE_INTEGRATION_NORDPOOL,
@@ -220,7 +198,7 @@ def test_export_sensor_without_price_data_is_rejected():
 
 
 def test_missing_export_sensor_entity_is_rejected():
-    errors = _validate_export_price_input(
+    errors = _export_sensor_errors(
         _hass({}),
         {"export_price_sensor": EXPORT_SENSOR},
         PRICE_INTEGRATION_NORDPOOL,
@@ -231,7 +209,7 @@ def test_missing_export_sensor_entity_is_rejected():
 
 def test_valid_export_sensor_passes():
     states = {EXPORT_SENSOR: SimpleNamespace(state="0.1", attributes=_raw_today([0.1]))}
-    errors = _validate_export_price_input(
+    errors = _export_sensor_errors(
         _hass(states),
         {"export_price_sensor": EXPORT_SENSOR},
         PRICE_INTEGRATION_NORDPOOL,
@@ -248,7 +226,7 @@ def test_an_official_nordpool_sensor_is_rejected_for_the_export_curve():
     original = config_flow.is_official_nordpool_sensor
     config_flow.is_official_nordpool_sensor = lambda *_args, **_kwargs: True
     try:
-        errors = _validate_export_price_input(
+        errors = _export_sensor_errors(
             _hass(states),
             {"export_price_sensor": EXPORT_SENSOR},
             PRICE_INTEGRATION_NORDPOOL,
@@ -275,7 +253,7 @@ def test_the_export_fallback_leaves_the_import_health_status_alone():
     assert healthy_status.startswith("ok")
 
     # A horizon in the past yields no slots but says nothing about feed health.
-    assert manager.get_future_export_price_slots(datetime.now() - timedelta(days=1)) == []
+    assert manager.get_future_export_price_slots(local_now() - timedelta(days=1)) == []
     assert controller._price_data_status == healthy_status
 
 
@@ -285,5 +263,5 @@ def test_the_export_fallback_still_reports_a_real_import_fault():
     controller = _controller(_price_data_status="ok (24 slots)")
     manager = PricingManager(_hass(states), controller)
 
-    assert manager.get_future_export_price_slots(datetime.now() + timedelta(hours=12)) == []
+    assert manager.get_future_export_price_slots(local_now() + timedelta(hours=12)) == []
     assert controller._price_data_status != "ok (24 slots)"

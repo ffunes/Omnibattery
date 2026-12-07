@@ -30,9 +30,16 @@ from astral.sun import noon as astral_noon, sunrise as astral_sunrise, sunset as
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from ..const import DEFAULT_BASE_CONSUMPTION_KWH, DOMAIN
+from ..infra.clock import local_now
+from ..const import DEFAULT_BASE_CONSUMPTION_KWH, DOMAIN, MISSING_DAY_FLEET_SHARE
 from ..infra.entity_naming import is_omnibattery_solar_entity
-from ..drivers.base import DELIVERED_AC_POWER_KEY, has_connected_mppt_pv
+from ..pricing.calculations import SOLAR_MARGIN_HISTORY_DAYS, refresh_solar_safety_margin
+from ..drivers.base import (
+    AC_PORT_FIRST,
+    can_take_setpoint,
+    has_connected_mppt_pv,
+    mppt_power_keys,
+)
 from .backfill import BackfillToken, RecorderBackfillCoordinator, local_day_bounds
 from .consumption_profile import (
     ConsumptionForecast,
@@ -80,20 +87,13 @@ def coordinator_ac_power_w(coordinator: Any) -> float | None:
     data = getattr(coordinator, "data", None)
     if not data:
         return None
-    value = data.get(DELIVERED_AC_POWER_KEY)
-    if value is not None:
-        value = -value
-    else:
-        value = data.get("ac_power")
-    if value is None:
-        battery_power = data.get("battery_power")
-        if battery_power is None:
-            return None
-        value = -battery_power
     try:
-        parsed = float(value)
+        contribution = coordinator.driver.ac_contribution_w(data, AC_PORT_FIRST)
     except (TypeError, ValueError):
         return None
+    if contribution is None:
+        return None
+    parsed = -contribution
     return parsed if math.isfinite(parsed) else None
 
 
@@ -130,12 +130,48 @@ def home_balance_is_suspicious(
     return balance_w < HOME_CONSUMPTION_MIN_BALANCE_W
 
 
+# 15-minute billing window (#506 step 4).
+_WINDOW_S = 900.0
+_WINDOW_GUARD_S = 30.0  # meter clock drift tolerated at a quarter boundary
+
+
+def grid_import_window_default(country: str | None) -> bool:
+    """Default of the window switch: on where the bill is a 15-min mean (BE)."""
+    return country == "BE"
+
+
+def grid_window_cap_w(
+    cap_w: float, quarter_start: datetime, sample_at: datetime, import_kwh: float
+) -> float:
+    """Import allowed for the rest of the quarter so its mean stays <= ``cap_w``.
+
+    Within the guard band at either end it never exceeds ``cap_w``: the
+    meter's own quarter may be a few seconds off ours. Past the quarter end
+    (a stale sample) the configured value holds.
+    """
+    elapsed = (sample_at - quarter_start).total_seconds()
+    remaining = _WINDOW_S - elapsed
+    if remaining <= 0:
+        return cap_w
+    allowed = max(0.0, (cap_w * _WINDOW_S - import_kwh * 3.6e6) / remaining)
+    if elapsed < _WINDOW_GUARD_S or remaining < _WINDOW_GUARD_S:
+        allowed = min(allowed, cap_w)
+    return allowed
+
+
 class ConsumptionTracker:
     """Manages consumption history, accumulators and solar timing."""
 
     # Re-entrancy guard for ``_vacation_baseline_kw``; see the note there.
     # Class-level so instances built without ``__init__`` still have it.
     _vacation_baseline_running = False
+
+    # Grid import of the current local quarter (#506). Not persisted: after a
+    # restart the quarter is untrusted until the next boundary.
+    window_quarter: datetime | None = None
+    window_import_kwh: float = 0.0
+    window_sample_at: datetime | None = None
+    window_valid: bool = False
 
     def __init__(
         self,
@@ -161,6 +197,11 @@ class ConsumptionTracker:
         self._accumulator_store: Store = Store(
             hass, 1, f"{DOMAIN}.{config_entry.entry_id}.accumulators"
         )
+        # Closed days for the learned solar safety margin (see
+        # pricing.calculations.learned_solar_margin_pct), and today's share.
+        self._solar_forecast_history: list[dict] = []
+        self._daily_solar_curtailed_h = 0.0
+        self._daily_solar_forecast_full = False
         self._daily_energy_store: Store = Store(
             hass, 1, f"{DOMAIN}.{config_entry.entry_id}.daily_energy"
         )
@@ -454,7 +495,7 @@ class ConsumptionTracker:
                 midnight = datetime.combine(today, time.min, tzinfo=dt_util.now().tzinfo)
                 prior = self._consumption_profile.forecast_energy_between(
                     midnight + timedelta(hours=1), midnight + timedelta(hours=5),
-                    exclude_charging_windows=False, fallback="legacy_daily",
+                    fallback="legacy_daily",
                 )
                 if prior.source == "profile" and prior.energy_kwh > 0:
                     return prior.energy_kwh / 4.0, "prior_night_profile"
@@ -468,7 +509,7 @@ class ConsumptionTracker:
                        datetime.combine(day + timedelta(days=1), time.min, tzinfo=dt_util.now().tzinfo))]
         if history:
             return sum(history) / len(history) / 24.0, "daily_history"
-        return DEFAULT_BASE_CONSUMPTION_KWH / 24.0, "default"
+        return self._missing_day_kwh() / 24.0, "default"
 
     def vacation_diagnostics(self) -> dict[str, Any]:
         baseline_kw, source = self._vacation_baseline_kw()
@@ -488,7 +529,7 @@ class ConsumptionTracker:
         """Single forecast API: learned profile normally, constant baseline away."""
         if not self.is_vacation_active():
             return self._consumption_profile.forecast_energy_between(
-                start, end, exclude_charging_windows=False, fallback=fallback
+                start, end, fallback=fallback
             )
         seconds = max(0.0, end.timestamp() - start.timestamp())
         baseline_kw, source = self._vacation_baseline_kw()
@@ -659,7 +700,7 @@ class ConsumptionTracker:
         """Persist the solar start marker without leaking Store exceptions."""
         try:
             await self._solar_t_start_store.async_save({
-                "date": date.today().isoformat(),
+                "date": local_now().date().isoformat(),
                 "t_start": self._controller._solar_t_start,
             })
         except Exception as exc:  # noqa: BLE001
@@ -671,7 +712,7 @@ class ConsumptionTracker:
             data = await self._solar_t_start_store.async_load()
             if not data:
                 return
-            if data.get("date") == date.today().isoformat() and data.get("t_start") is not None:
+            if data.get("date") == local_now().date().isoformat() and data.get("t_start") is not None:
                 self._controller._solar_t_start = data["t_start"]
                 _LOGGER.info(
                     "Charge Delay: Restored solar T_start=%.2fh from storage (HA restart)",
@@ -714,9 +755,9 @@ class ConsumptionTracker:
             if not data:
                 return
             stored_date_str = data.get("date")
-            if not stored_date_str or stored_date_str != date.today().isoformat():
+            if not stored_date_str or stored_date_str != local_now().date().isoformat():
                 return
-            today = date.today()
+            today = local_now().date()
             ctrl = self._controller
             if data.get("consumption_scope") != CONSUMPTION_HISTORY_SCOPE:
                 # The old same-day accumulator may exclude hours inside a
@@ -766,8 +807,11 @@ class ConsumptionTracker:
         if not math.isfinite(value) or value < 0.0:
             return False
 
-        today = date.today()
+        today = local_now().date()
         ctrl = self._controller
+        # Before yesterday's forecast is overwritten: the midnight evaluation
+        # can run ahead of the daily reset.
+        self._close_solar_forecast_day()
         if (
             ctrl._daily_solar_forecast_initial_date == today
             and ctrl._daily_solar_forecast_initial_kwh is not None
@@ -776,8 +820,44 @@ class ConsumptionTracker:
 
         ctrl._daily_solar_forecast_initial_date = today
         ctrl._daily_solar_forecast_initial_kwh = round(value, 4)
+        # A whole-day figure only while nothing was produced yet: a first
+        # capture later in the day is what is left of it.
+        produced = ctrl._daily_solar_energy_kwh if ctrl._daily_solar_energy_date == today else 0.0
+        self._daily_solar_forecast_full = produced < 0.05
         self.save_daily_energy()
         return True
+
+    def _close_solar_forecast_day(self) -> None:
+        """Keep a finished day's forecast and sun for the learned margin.
+
+        Called by both the forecast capture and the daily reset, whichever
+        comes first after midnight; the day is kept once, and only when its
+        forecast and its sun are of the same day.
+        """
+        ctrl = self._controller
+        day = getattr(ctrl, "_daily_solar_energy_date", None)
+        forecast = getattr(ctrl, "_daily_solar_forecast_initial_kwh", None)
+        if (
+            day is None
+            or day == local_now().date()
+            or forecast is None
+            or getattr(ctrl, "_daily_solar_forecast_initial_date", None) != day
+        ):
+            return
+        history = getattr(self, "_solar_forecast_history", None)
+        if history is None:
+            history = self._solar_forecast_history = []
+        if any(record.get("date") == day.isoformat() for record in history):
+            return
+        history.append({
+            "date": day.isoformat(),
+            "forecast_kwh": round(float(forecast), 4),
+            "actual_kwh": round(float(ctrl._daily_solar_energy_kwh), 4),
+            "curtailed_h": round(float(getattr(self, "_daily_solar_curtailed_h", 0.0)), 3),
+            "full": bool(getattr(self, "_daily_solar_forecast_full", False)),
+        })
+        del history[:-SOLAR_MARGIN_HISTORY_DAYS]
+        refresh_solar_safety_margin(ctrl)
 
     async def async_save_daily_energy(self) -> None:
         """Await-able persist of the daily energy totals (used on unload)."""
@@ -786,7 +866,7 @@ class ConsumptionTracker:
         # has something worth saving (import/export); the date is keyed to today.
         try:
             await self._daily_energy_store.async_save({
-                "date": date.today().isoformat(),
+                "date": local_now().date().isoformat(),
                 "solar_kwh": round(ctrl._daily_solar_energy_kwh, 4),
                 "home_kwh": round(ctrl._daily_home_energy_kwh, 4),
                 "grid_import_kwh": round(ctrl._daily_grid_import_energy_kwh, 4),
@@ -797,6 +877,15 @@ class ConsumptionTracker:
                     if ctrl._daily_solar_forecast_initial_date is not None
                     else None
                 ),
+                "solar_forecast_initial_full": bool(
+                    getattr(self, "_daily_solar_forecast_full", False)
+                ),
+                "solar_curtailed_h": round(
+                    float(getattr(self, "_daily_solar_curtailed_h", 0.0)), 3
+                ),
+                "solar_forecast_history": list(
+                    getattr(self, "_solar_forecast_history", None) or ()
+                ),
             })
         except Exception as e:
             _LOGGER.error("Failed to save daily energy: %s", e)
@@ -806,9 +895,20 @@ class ConsumptionTracker:
         ctrl = self._controller
         try:
             data = await self._daily_energy_store.async_load()
-            if not data or data.get("date") != date.today().isoformat():
+            if not data:
                 return
-            today = date.today()
+            # The closed days outlive the day they were saved on. A stale
+            # day's own totals are not added to them: they may be partial.
+            self._solar_forecast_history = [
+                record
+                for record in data.get("solar_forecast_history") or ()
+                if isinstance(record, dict)
+            ][-SOLAR_MARGIN_HISTORY_DAYS:]
+            refresh_solar_safety_margin(ctrl)
+            if data.get("date") != local_now().date().isoformat():
+                return
+            today = local_now().date()
+            self._daily_solar_curtailed_h = float(data.get("solar_curtailed_h") or 0.0)
             ctrl._daily_solar_energy_kwh = float(data.get("solar_kwh", 0.0))
             ctrl._daily_solar_energy_date = today
             ctrl._daily_home_energy_kwh = float(data.get("home_kwh", 0.0))
@@ -826,6 +926,9 @@ class ConsumptionTracker:
                 if value is not None and math.isfinite(value) and value >= 0.0:
                     ctrl._daily_solar_forecast_initial_kwh = value
                     ctrl._daily_solar_forecast_initial_date = today
+                    self._daily_solar_forecast_full = bool(
+                        data.get("solar_forecast_initial_full")
+                    )
             _LOGGER.info(
                 "Restored daily energy totals from storage: solar=%.2f kWh, home=%.2f kWh, "
                 "grid import=%.2f kWh, grid export=%.2f kWh",
@@ -842,14 +945,16 @@ class ConsumptionTracker:
     def handle_daily_energy_reset(self) -> None:
         """Reset the exact daily solar/home totals at local-midnight rollover."""
         ctrl = self._controller
-        today = date.today()
+        today = local_now().date()
         if ctrl._daily_solar_energy_date != today:
+            self._close_solar_forecast_day()
             if ctrl._daily_solar_energy_date is not None:
                 _LOGGER.info(
                     "Daily solar energy reset (was %.2f kWh for %s)",
                     ctrl._daily_solar_energy_kwh, ctrl._daily_solar_energy_date,
                 )
             ctrl._daily_solar_energy_kwh = 0.0
+            self._daily_solar_curtailed_h = 0.0
             self._daily_solar_last_time = None
             self._daily_solar_last_power_kw = None
             ctrl._daily_solar_energy_date = today
@@ -879,13 +984,14 @@ class ConsumptionTracker:
         if ctrl._daily_solar_forecast_initial_date != today:
             ctrl._daily_solar_forecast_initial_kwh = None
             ctrl._daily_solar_forecast_initial_date = today
+            self._daily_solar_forecast_full = False
 
     def _read_power_kw(self, entity_id: str) -> Optional[float]:
         """Read a power entity and return its value in kW, or None if unusable."""
         if is_omnibattery_solar_entity(self._hass, entity_id):
             if not getattr(self, "_solar_self_reference_warned", False):
                 _LOGGER.error(
-                    "Ignoring invalid solar production sensor %s: an OmniBattery "
+                    "Ignoring invalid solar production sensor %s: an Omnibattery "
                     "solar output cannot be reused as an external input",
                     entity_id,
                 )
@@ -941,9 +1047,7 @@ class ConsumptionTracker:
             mppt_w = 0.0
             seen = False
             pv_keys = (
-                ("mppt1_power", "mppt2_power", "mppt3_power", "mppt4_power")
-                if has_mppt
-                else ("solar_power",)
+                mppt_power_keys(coordinator) if has_mppt else ("solar_power",)
             )
             for key in pv_keys:
                 value = coordinator.data.get(key)
@@ -1071,6 +1175,13 @@ class ConsumptionTracker:
             if dt_hours > 0:
                 avg_kw = (self._daily_solar_last_power_kw + power_kw) / 2.0
                 self._controller._daily_solar_energy_kwh += avg_kw * dt_hours
+                # Time the solar profile saw the sun held back (batteries full,
+                # no export): such a day says nothing about the forecast.
+                # ponytail: only known while the solar profile is on.
+                if getattr(self._solar_profile, "_runtime_curtailment_active", False):
+                    self._daily_solar_curtailed_h = (
+                        getattr(self, "_daily_solar_curtailed_h", 0.0) + dt_hours
+                    )
         self._daily_solar_last_time = now
         self._daily_solar_last_power_kw = power_kw
 
@@ -1219,14 +1330,16 @@ class ConsumptionTracker:
         self._daily_home_last_time = now
         self._daily_home_last_power_kw = power_kw
 
-    async def accumulate_daily_grid_energy(self) -> None:
+    async def accumulate_daily_grid_energy(self, now: datetime | None = None) -> None:
         """Integrate the net grid meter → exact daily import/export kWh.
 
         Sign convention of the consumption sensor: positive = importing from the
         grid, negative = exporting to it. Each half integrates separately so the
-        panel can show both totals.
+        panel can show both totals. The import half also feeds the 15-min
+        window (``update_grid_window``); export never discounts it.
         """
         ctrl = self._controller
+        local_now = now or dt_util.now()
         # Use the same meter transform as the PD loop so a user-inverted meter
         # (meter_inverted) keeps the +import / -export convention; otherwise the
         # import and export totals would be swapped.
@@ -1234,15 +1347,19 @@ class ConsumptionTracker:
         if grid_w is None:
             self._daily_grid_last_time = None
             self._daily_grid_last_power_kw = None
+            self.update_grid_window(local_now, None, None)
             return
         power_kw = grid_w / 1000.0
         now = monotonic()
+        imported_kwh = 0.0
+        interval_s = None
         # Trapezoidal rule with zero-crossing split: when the meter sign flips
         # between samples (import↔export), the interval is split at the crossing so
         # each half is booked to the correct side instead of misclassifying the
         # whole interval by the start sample's sign.
         if self._daily_grid_last_time is not None and self._daily_grid_last_power_kw is not None:
             dt_hours = (now - self._daily_grid_last_time) / 3600.0
+            interval_s = dt_hours * 3600.0
             if dt_hours > 0:
                 prev_kw = self._daily_grid_last_power_kw
                 curr_kw = power_kw
@@ -1250,6 +1367,7 @@ class ConsumptionTracker:
                     kwh = (prev_kw + curr_kw) / 2.0 * dt_hours
                     if kwh >= 0:
                         ctrl._daily_grid_import_energy_kwh += kwh
+                        imported_kwh += kwh
                     else:
                         ctrl._daily_grid_export_energy_kwh += -kwh
                 else:
@@ -1260,18 +1378,68 @@ class ConsumptionTracker:
                     kwh_second = curr_kw / 2.0 * dt_second
                     if kwh_first >= 0:
                         ctrl._daily_grid_import_energy_kwh += kwh_first
+                        imported_kwh += kwh_first
                     else:
                         ctrl._daily_grid_export_energy_kwh += -kwh_first
                     if kwh_second >= 0:
                         ctrl._daily_grid_import_energy_kwh += kwh_second
+                        imported_kwh += kwh_second
                     else:
                         ctrl._daily_grid_export_energy_kwh += -kwh_second
         self._daily_grid_last_time = now
         self._daily_grid_last_power_kw = power_kw
+        self.update_grid_window(local_now, imported_kwh, interval_s)
+
+    def update_grid_window(
+        self, now: datetime, import_kwh: float | None, interval_s: float | None
+    ) -> None:
+        """Add one meter interval to the current local quarter's import.
+
+        ``import_kwh`` None is a missing meter reading; ``interval_s`` None is
+        a sample with no live previous one (start, reload, after a gap). An
+        interval that crosses a boundary counts whole for the new quarter (one
+        sample of error, inside the guard band); the new quarter is trusted
+        only when that interval was live and no longer than the guard band.
+        """
+        if import_kwh is None:
+            self.window_valid = False
+            return
+        quarter = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+        if quarter != self.window_quarter:
+            self.window_valid = (
+                self.window_quarter is not None
+                and interval_s is not None
+                and interval_s <= _WINDOW_GUARD_S
+            )
+            self.window_quarter = quarter
+            self.window_import_kwh = 0.0
+        elif interval_s is None:
+            # Restarted mid-quarter: what came before this sample is unknown.
+            self.window_valid = False
+        self.window_import_kwh += import_kwh
+        self.window_sample_at = now
 
     # ------------------------------------------------------------------
     # Consumption history queries
     # ------------------------------------------------------------------
+
+    def _missing_day_kwh(self) -> float:
+        """Value assumed for a day without real data: a share of the fleet's
+        capacity, or the default while capacity is unknown. Never stored; the
+        history keeps its DEFAULT sentinels."""
+        capacity = sum(
+            (c.data.get("battery_total_energy") or 0)
+            for c in getattr(self._controller, "coordinators", []) if c.data
+        )
+        return capacity * MISSING_DAY_FLEET_SHARE if capacity > 0 else DEFAULT_BASE_CONSUMPTION_KWH
+
+    def _history_values(self) -> list[float]:
+        """History values with each sentinel day replaced by the missing-day value."""
+        missing = self._missing_day_kwh()
+        return [
+            missing if c == DEFAULT_BASE_CONSUMPTION_KWH else c
+            for _, c in self._controller._daily_consumption_history
+        ]
 
     def get_avg_daily_consumption(self) -> float:
         """Get average daily consumption from history, with fallback."""
@@ -1279,9 +1447,8 @@ class ConsumptionTracker:
             return self._vacation_baseline_kw()[0] * 24.0
         history = self._controller._daily_consumption_history
         if history:
-            total = sum(c for _, c in history)
-            return total / len(history)
-        return DEFAULT_BASE_CONSUMPTION_KWH
+            return sum(self._history_values()) / len(history)
+        return self._missing_day_kwh()
 
     async def get_dynamic_base_consumption(self) -> float:
         """Get dynamic base consumption from the 7-day average of daily home consumption.
@@ -1301,21 +1468,21 @@ class ConsumptionTracker:
         # must remain a pure in-memory fallback and never wait on Recorder.
         # Calculate average from history
         if len(ctrl._daily_consumption_history) == 0:
+            fallback = self._missing_day_kwh()
             _LOGGER.warning(
-                "No consumption history, using fallback: %.1f kWh",
-                DEFAULT_BASE_CONSUMPTION_KWH,
+                "No consumption history, using fallback: %.1f kWh", fallback,
             )
-            return DEFAULT_BASE_CONSUMPTION_KWH
+            return fallback
 
-        total = sum(consumption for _, consumption in ctrl._daily_consumption_history)
+        total = sum(self._history_values())
         average = total / len(ctrl._daily_consumption_history)
 
         if average <= 0:
+            fallback = self._missing_day_kwh()
             _LOGGER.warning(
-                "Average consumption is 0, using fallback: %.1f kWh",
-                DEFAULT_BASE_CONSUMPTION_KWH,
+                "Average consumption is 0, using fallback: %.1f kWh", fallback,
             )
-            return DEFAULT_BASE_CONSUMPTION_KWH
+            return fallback
 
         real_count = sum(
             1 for _, c in ctrl._daily_consumption_history if c != DEFAULT_BASE_CONSUMPTION_KWH
@@ -1339,7 +1506,7 @@ class ConsumptionTracker:
         not make the household or battery inactive. Every calendar day therefore
         belongs in the consumption history.
         """
-        before = before or date.today()
+        before = before or local_now().date()
         return [before - timedelta(days=offset) for offset in range(1, n + 1)]
 
     def _home_consumption_entity_id(self) -> Optional[str]:
@@ -1527,8 +1694,91 @@ class ConsumptionTracker:
             "legacy_consumption", self._async_backfill_legacy_history
         )
         self.start_solar_profile_backfill()
+        self._backfill_coordinator.submit(
+            "solar_margin", self._async_backfill_solar_forecast_history
+        )
 
         await asyncio.sleep(0)
+
+    async def _async_backfill_solar_forecast_history(self, token: BackfillToken) -> bool:
+        """Fill the learned margin's missing days from the Recorder.
+
+        Without it the margin stays at the default for the first week. A day's
+        forecast is the forecast sensor's last value in its first hour (no sun
+        yet, so the remaining figure is the whole day's); its sun is the top
+        of the Daily Solar Energy sensor. Days the Recorder no longer holds,
+        or whose forecast did not update in that hour, are left out.
+        """
+        from homeassistant.helpers import entity_registry as er
+
+        from ..solar_forecast import _state_kwh, get_configured_solar_forecast_sensor
+
+        ctrl = self._controller
+        forecast_entity = get_configured_solar_forecast_sensor(
+            ctrl, "remaining"
+        ) or get_configured_solar_forecast_sensor(ctrl, "today")
+        actual_entity = er.async_get(self._hass).async_get_entity_id(
+            "sensor", DOMAIN, "marstek_venus_system_daily_solar_energy"
+        )
+        if not forecast_entity or not actual_entity:
+            return False
+        history = self._solar_forecast_history
+        known = {record.get("date") for record in history}
+        configured_timezone = getattr(
+            getattr(self._hass, "config", None), "time_zone", None
+        )
+        local_tz = dt_util.get_time_zone(configured_timezone) or dt_util.UTC
+        today = self._now_for_backfill().date()
+        added = 0
+        for day in self._recent_history_days(SOLAR_MARGIN_HISTORY_DAYS, before=today):
+            if day.isoformat() in known:
+                continue
+            if not token.is_valid():
+                return False
+            day_start = local_day_bounds(day, local_tz)[0]
+            forecast = None
+            for state in await self._query_recorder_day(token, forecast_entity, day) or ():
+                updated = getattr(state, "last_updated", None)
+                # After the day started: the state carried over from the day
+                # before is stamped at the start itself.
+                if (
+                    isinstance(updated, datetime)
+                    and day_start < updated < day_start + timedelta(hours=1)
+                    and _state_kwh(state) is not None
+                ):
+                    forecast = _state_kwh(state)
+            if forecast is None:
+                continue
+            # Again without the carried-over state: it is yesterday's total.
+            produced = [
+                _state_kwh(state)
+                for state in await self._query_recorder_day(token, actual_entity, day) or ()
+                if isinstance(getattr(state, "last_updated", None), datetime)
+                and state.last_updated > day_start
+                and _state_kwh(state) is not None
+            ]
+            if not produced:
+                continue
+            history.append({
+                "date": day.isoformat(),
+                "forecast_kwh": round(forecast, 4),
+                "actual_kwh": round(max(produced), 4),
+                # ponytail: the Recorder does not say whether the sun was held back.
+                "curtailed_h": 0.0,
+                "full": True,
+            })
+            added += 1
+        if not token.is_valid():
+            return False
+        if added:
+            history.sort(key=lambda record: str(record.get("date")))
+            del history[:-SOLAR_MARGIN_HISTORY_DAYS]
+            refresh_solar_safety_margin(ctrl)
+            self.save_daily_energy()
+            _LOGGER.info(
+                "Solar safety margin: %d day(s) restored from the Recorder", added
+            )
+        return bool(added)
 
     async def _async_backfill_legacy_history(self, token: BackfillToken) -> bool:
         """Rebuild the legacy daily history under the shared Recorder queue."""
@@ -1698,7 +1948,7 @@ class ConsumptionTracker:
         """
         ctrl = self._controller
 
-        today = date.today()
+        today = local_now().date()
         day_start = datetime.combine(today, time.min, tzinfo=dt_util.now().tzinfo)
         if self._period_intersects(day_start, day_start + timedelta(days=1)):
             ctrl._daily_consumption_history = [
@@ -1770,7 +2020,7 @@ class ConsumptionTracker:
         Returns solar noon as a float hour (e.g. 13.25 = 13:15).
         Cached per date to handle DST transitions.
         """
-        target_date = for_date or datetime.now().date()
+        target_date = for_date or local_now().date()
         if target_date in self._solar_noon_cache:
             return self._solar_noon_cache[target_date]
 
@@ -1800,7 +2050,7 @@ class ConsumptionTracker:
             if config.latitude is None:
                 return None
 
-            target_date = for_date or datetime.now().date()
+            target_date = for_date or local_now().date()
             observer = Observer(latitude=config.latitude, longitude=config.longitude)
             return self._local_hours(
                 astral_sunrise(observer, target_date, tzinfo=ZoneInfo(config.time_zone)),
@@ -1816,7 +2066,7 @@ class ConsumptionTracker:
             if config.latitude is None:
                 return None
 
-            target_date = for_date or datetime.now().date()
+            target_date = for_date or local_now().date()
             observer = Observer(latitude=config.latitude, longitude=config.longitude)
             return self._local_hours(
                 astral_sunset(observer, target_date, tzinfo=ZoneInfo(config.time_zone)),
@@ -1849,7 +2099,7 @@ class ConsumptionTracker:
         if ctrl._solar_t_start is not None:
             return  # Already detected today
 
-        now = datetime.now()
+        now = local_now()
         if now.hour < 7:
             return  # Too early, any export is likely from nocturnal grid charging
 
@@ -1897,7 +2147,7 @@ class ConsumptionTracker:
         t_end = 2 * solar_noon - ctrl._solar_t_start
 
         # Dynamic extension: if current time is past T_end but batteries still charging
-        now = datetime.now()
+        now = local_now()
         now_h = now.hour + now.minute / 60.0
         if now_h > t_end:
             any_charging = any(
@@ -1952,8 +2202,9 @@ class ConsumptionTracker:
         if ctrl._weekly_charge_mgr.is_active():
             return 100
 
-        if ctrl.coordinators:
-            return round(sum(c.max_soc for c in ctrl.coordinators) / len(ctrl.coordinators))
+        batteries = [c for c in ctrl.coordinators if can_take_setpoint(c)]
+        if batteries:
+            return round(sum(c.max_soc for c in batteries) / len(batteries))
         return 100
 
     # ------------------------------------------------------------------
@@ -1969,7 +2220,7 @@ class ConsumptionTracker:
         """
         ctrl = self._controller
 
-        today = date.today()
+        today = local_now().date()
         if ctrl._household_accumulator_date != today:
             if ctrl._household_accumulator_date is not None:
                 _LOGGER.info(

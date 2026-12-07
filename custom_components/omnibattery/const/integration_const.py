@@ -1,8 +1,9 @@
 """Integration-level configuration constants for Omnibattery."""
+from datetime import datetime
 
 DOMAIN = "omnibattery"
 
-# Prefix for every persistent_notification this integration creates/dismisses.
+# Prefix for every persistent notification this integration creates/dismisses.
 # Lets automations (e.g. the Telegram-forwarding blueprint) reliably select only
 # our notifications by ID. All notification_id values MUST start with this.
 NOTIFICATION_ID_PREFIX = "marstek_venus_"
@@ -46,11 +47,6 @@ SERIAL_BAUDRATE = 115200
 # spacing to MESSAGE_WAIT_MS_RS485_GATEWAY for any Marstek firmware version.
 CONF_RS485_GATEWAY = "rs485_gateway"
 
-# Per-battery Indevolt request speed (maximum / fast / normal / conservative): how
-# often the driver may talk to the battery. The slot per speed, the default and
-# the floors live in infra/indevolt_client.py; backoff applies on top of every speed.
-CONF_INDEVOLT_REQUEST_SPEED = "indevolt_request_speed"
-
 # Maximum power (W) per battery version — used by config_flow to set slider limits
 MAX_POWER_BY_VERSION = {
     "v2": 2500,
@@ -59,32 +55,6 @@ MAX_POWER_BY_VERSION = {
     "vD": 2500,
 }
 DEFAULT_VERSION = "v2"
-
-VENUS_D_2500W_MIN_EMS_VERSION = 149
-VENUS_D_LEGACY_MAX_POWER_W = 2200
-
-
-def max_power_for_battery_version(
-    battery_version: str,
-    ems_version: object = None,
-) -> int:
-    """Return the safe per-battery power ceiling for a Marstek model/FW.
-
-    Venus D accepts 2500 W only from EMS firmware 149 onward.  Unknown Venus D
-    firmware is treated conservatively until register 30200 has been read.
-    """
-    default = int(MAX_POWER_BY_VERSION.get(battery_version, 2500))
-    if battery_version != "vD":
-        return default
-    try:
-        firmware = int(float(ems_version))
-    except (TypeError, ValueError):
-        return VENUS_D_LEGACY_MAX_POWER_W
-    return (
-        default
-        if firmware >= VENUS_D_2500W_MIN_EMS_VERSION
-        else VENUS_D_LEGACY_MAX_POWER_W
-    )
 
 # Maximum number of independently controllable battery devices in one entry.
 # Keep the aggregate system-power slider envelope in sync with the largest
@@ -128,6 +98,11 @@ CONF_VACATION_MODE_ENABLED = "vacation_mode_enabled"
 # current behaviour. Battery alarm, cell-balance, manual-mode and the
 # predictive-charging "disabled" confirmation are not affected.
 CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED = "predictive_charging_notifications_enabled"
+# Other notification categories. A missing plan-info/execution key follows the
+# key above (existing installs keep their choice); a missing modes key is True.
+CONF_NOTIFY_PLAN_INFO_ENABLED = "notify_plan_info_enabled"
+CONF_NOTIFY_EXECUTION_ENABLED = "notify_execution_enabled"
+CONF_NOTIFY_MODES_ENABLED = "notify_modes_enabled"
 CONF_CHARGING_TIME_SLOT = "charging_time_slot"
 CONF_SOLAR_FORECAST_SENSOR = "solar_forecast_sensor"
 # Explicit post-now forecast.  The old key remains a whole-day ``today`` value
@@ -241,16 +216,18 @@ MAX_TIME_SLOTS = 8
 
 # Default base consumption fallback (kWh/day)
 DEFAULT_BASE_CONSUMPTION_KWH = 5.0  # Fallback when no consumption history available
+# A home typically uses about one battery's worth a day; the value assumed for a
+# day without real data, used only until real days are learned.
+MISSING_DAY_FLEET_SHARE = 0.8
 
-# Predictive charging / anti-curtailment safety margin.
-# How much the solar forecast is distrusted: this many kWh are subtracted from
-# it before predictive charging decides whether to charge, and the same margin
-# reserves anti-curtailment headroom in Dynamic Pricing. 0.0 is the sentinel
-# for "no margin" and also the fallback when the fleet's capacity is unknown
-# (see default_predictive_safety_margin_kwh() below: the margin used while
-# none is stored, sized to the fleet's configured or reported capacity).
+# Predictive charging / anti-curtailment safety margin: how much of the solar
+# forecast is distrusted, as a share of the forecast sun each place plans
+# against (0-50 %): kWh = pct / 100 x that sun, so a partial day or a two-day
+# horizon gives up its own share. No sun forecast means no margin.
+# The kWh key survives only for the v19 -> v20 migration that drops it.
 CONF_PREDICTIVE_SAFETY_MARGIN_KWH = "predictive_safety_margin_kwh"
-DEFAULT_PREDICTIVE_SAFETY_MARGIN_KWH = 0.0
+CONF_PREDICTIVE_SAFETY_MARGIN_PCT = "predictive_safety_margin_pct"
+DEFAULT_PREDICTIVE_SAFETY_MARGIN_PCT = 10.0
 
 # Legacy key, kept only for the v13->v14 migration that drops it. It inflated
 # the already-computed deficit, so it scaled inversely to the solar risk it
@@ -278,6 +255,10 @@ FLOOR_HYSTERESIS_PCT = 5
 CONF_ENABLE_WEEKLY_FULL_CHARGE = "enable_weekly_full_charge"
 CONF_MANUAL_MODE_ENABLED = "manual_mode_enabled"
 CONF_BATTERY_MANUAL_MODE_ENABLED = "battery_manual_mode_enabled"
+# Native mode the user asked of a battery that regulates on its own ("nom" or
+# "manual"). Unrelated to the manual ownership above: that one hands a battery
+# that does take setpoints to the user.
+CONF_AUTONOMOUS_REQUESTED_MODE = "autonomous_requested_mode"
 CONF_PREDICTIVE_CHARGING_OVERRIDDEN = "predictive_charging_overridden"
 CONF_WEEKLY_FULL_CHARGE_DAY = "weekly_full_charge_day"
 CONF_ENABLE_WEEKLY_FULL_CHARGE_DELAY = "enable_weekly_full_charge_delay"
@@ -295,17 +276,9 @@ BALANCE_STORAGE_VERSION = 1
 # settled WAIT_MEASURE interval. The integration reads its own coordinator
 # telemetry when handling this event; the blueprint does not provide voltages.
 EVENT_BLUEPRINT_BALANCE_MEASUREMENT_READY = "omnibattery_balance_measurement_ready"
-# Marstek cells ship from the factory with a sizeable top-of-charge imbalance
-# (commonly ~170-180 mV). At 3.55 V the LiFePO4 curve is very steep, so this
-# factory spread is normal — not a fault. The status thresholds below are
-# absolute raw-delta values chosen to sit above that factory baseline, so a
-# fresh battery reads green. The baseline offset is subtracted only in the
-# rising-trend magnitude gate, so steady factory-level readings do not trip a
-# trend alert (slope is unaffected — subtracting a constant does not change it).
-BALANCE_BASELINE_OFFSET_MV = 180  # mV — factory top-of-charge imbalance, used by the trend gate
-BALANCE_THRESHOLD_YELLOW = 200    # mV — raw delta above this: yellow
-BALANCE_THRESHOLD_ORANGE = 230    # mV — raw delta above this: orange
-BALANCE_THRESHOLD_RED = 250       # mV — raw delta above this: red
+# The factory-spread offset and the yellow/orange/red thresholds belong to the
+# driver: see ``drivers.base.BalanceBaseline`` and
+# ``DriverCapabilities.balance_baseline``.
 BALANCE_HISTORY_MAX = 52         # ~1 year of weekly readings
 BALANCE_RED_CONSECUTIVE_ALERT = 2
 BALANCE_TREND_ALERT_AVG_MV = 40.0   # baseline-corrected avg must exceed this (raw avg > 220 mV) to fire a rising-trend alert
@@ -315,12 +288,11 @@ BALANCE_NOTIFY_COOLDOWN_DAYS = 7    # min days between cell-imbalance notificati
 # When enabled per battery, slow charging only while the target is 100% and
 # cells enter the top voltage range. This is voltage-only; SOC is intentionally
 # ignored because some batteries report it unreliably near the top.
-NORMAL_BALANCE_TAPER_CELL_VOLTAGE = 3.48
-# Hysteresis: taper latch releases only after cell drops this far below entry.
-# Prevents oscillation: at low taper power the cell can relax below 3.48 V but not
-# to 3.44 V, so the latch stays active until the battery is meaningfully discharged.
-NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE = 3.44
-NORMAL_BALANCE_PAUSE_CELL_VOLTAGE = 3.60
+# The cell-voltage levels (taper entry 3.48 V, latch exit 3.44 V, pause 3.60 V,
+# retry 3.57 V) belong to the driver: see ``drivers.base.CellVoltageProfile`` and
+# ``DriverCapabilities.cell_voltage_profile``. The exit level is a hysteresis: at
+# low taper power the cell can relax below the entry but not to the exit, so the
+# latch stays active until the battery is meaningfully discharged.
 NORMAL_BALANCE_CHARGE_POWER_W = 200
 NORMAL_BALANCE_MEASURE_WAIT_SECONDS = 60
 # Venus A/D can expose several coupled packs through one inverter. Their top
@@ -345,10 +317,8 @@ NORMAL_BALANCE_RECAL_SOC_THRESHOLD = 99        # %: below this, make one best-ef
 NORMAL_BALANCE_RECAL_CUTOFF_POWER_W = 10       # W: charge collapsed (BMS terminated)
 NORMAL_BALANCE_RECAL_CUTOFF_CYCLES = 5         # consecutive cycles to confirm the BMS cutoff
 NORMAL_BALANCE_RECAL_INVERTER_STANDBY = 1      # inverter_state raw value for Standby
-INVERTER_STATE_AC_BYPASS = 6                  # inverter_state raw value for Bypass (grid passed through to the backup port)
 # After a cutoff above the pause voltage, allow one extra 200 W charge when the
-# cell has relaxed to this voltage.  The retry is deliberately one-shot.
-NORMAL_BALANCE_RECAL_RETRY_CELL_VOLTAGE = 3.57
+# cell has relaxed to the profile's retry voltage.  The retry is deliberately one-shot.
 
 # BMS low-SOC discharge cutoff (low-SOC counterpart to NORMAL_BALANCE_RECAL_*).
 # Below this SOC the BMS may refuse to discharge on its own (protective cutoff,
@@ -519,8 +489,11 @@ PD_QUALITY_RESTART_SETTLE_S = float(DISCHARGE_ENGAGE_GRACE_S)
 # ~15 minutes while SOC climbed 99% -> 100%, inverter never reporting
 # Standby. That gap was recorded as non-delivery and drove wake nudges
 # (RS485 re-assert) despite SOC genuinely still rising. Matches
-# tick_bms_cutoff's own taper-zone gate so both treat the same SOC band as
-# "possibly tapering".
+# tick_bms_cutoff's own taper-zone gate so both treat the same band as
+# "possibly tapering": this SOC, or below it the top cell at the driver's
+# taper_entry_v. A BMS that tapers on cell voltage starts
+# earlier (a Zendure SolarFlow 2400 AC+ from 93% SOC, down to 5% of the
+# command at 97%).
 HIGH_SOC_CHARGE_TAPER_FLOOR = 99  # %: at/above this, judge charge non-delivery as a possible taper first
 
 # Bound on the exemption above: a battery that gets physically stuck in the
@@ -641,7 +614,6 @@ T_START_FALLBACK_HOUR = 11  # If no T_start by 11:00, unlock immediately
 
 EVENING_REEVAL_HOURS_BEFORE_TEND = 1.5  # Trigger evening re-evaluation 1.5h before estimated T_end
 EVENING_REEVAL_FALLBACK_HOUR = 16.0     # Fallback trigger hour when T_start was never detected
-EVENING_DEFICIT_THRESHOLD_KWH = 0.3    # Minimum deficit to bother scheduling evening charging
 
 # Excluded-device solar claim re-evaluation: an EV session starting or ending
 # moves how much of the remaining forecast the battery may count on.
@@ -651,9 +623,9 @@ EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY = 4  # Cap on claim-driven re-evaluations per
 
 # Solar forecast re-evaluation: a provider that revises the remaining forecast
 # during the day invalidates the balance the 00:05 plan was built on.
-SOLAR_FORECAST_REEVAL_KWH = 1.5           # Forecast change (either direction) that warrants a re-plan
+SOLAR_FORECAST_REEVAL_KWH = 1.5           # Forecast change (either direction) that warrants a re-plan (no dated periods)
+SOLAR_FORECAST_PERIOD_REEVAL_KWH = 0.1    # The same for a forecast with dated periods, compared hour by hour
 SOLAR_FORECAST_REEVAL_COOLDOWN_MIN = 30   # Minimum minutes between two forecast-driven re-evaluations
-SOLAR_FORECAST_REEVAL_MAX_PER_DAY = 4     # Cap on forecast-driven re-evaluations per day
 SOLAR_FORECAST_DAILY_RETRY_LIMIT = 3      # Deferrals while the forecast sensor still reads zero (last ladder call plans)
 
 # Weekday mapping (mon=0, sun=6, matches datetime.weekday())
@@ -666,10 +638,10 @@ WEEKDAY_MAP = {
 CONF_CAPACITY_PROTECTION_ENABLED = "capacity_protection_enabled"
 CONF_CAPACITY_PROTECTION_EXCLUDED_DEVICES = "capacity_protection_excluded_devices"
 CONF_CAPACITY_PROTECTION_SOC_THRESHOLD = "capacity_protection_soc_threshold"
-CONF_CAPACITY_PROTECTION_LIMIT = "capacity_protection_limit"
+# 15-min billing window for the grid import cap (#506); absent = country default.
+CONF_GRID_IMPORT_WINDOW_15MIN = "grid_import_window_15min"
 
 DEFAULT_CAPACITY_PROTECTION_SOC = 30
-DEFAULT_CAPACITY_PROTECTION_LIMIT = 2500
 
 # PD Controller Advanced Configuration Keys
 CONF_PD_KP = "pd_controller_kp"
@@ -817,8 +789,13 @@ def effective_battery_power_limits(battery) -> tuple[int, int]:
 
 def total_battery_power(data) -> tuple[int, int]:
     """Return summed static effective (charge_w, discharge_w) limits."""
-    batteries = data.get("batteries") or []
-    limits = [effective_battery_power_limits(battery) for battery in batteries]
+    from ..drivers.registry import traits_for_brand  # the drivers import this package
+
+    limits = [
+        effective_battery_power_limits(battery)
+        for battery in data.get("batteries") or []
+        if traits_for_brand(battery.get("brand"), battery).takes_power_setpoint
+    ]
     return (
         sum(charge_w for charge_w, _ in limits),
         sum(discharge_w for _, discharge_w in limits),
@@ -873,37 +850,6 @@ def effective_system_power(data) -> tuple[int, int]:
         min(charge_w, charge_cap) if charge_cap else charge_w,
         min(discharge_w, discharge_cap) if discharge_cap else discharge_w,
     )
-
-
-def total_battery_capacity_kwh(data, reported_kwh=None) -> float:
-    """Return the fleet's capacity in kWh: each battery's configured value, or what it reports.
-
-    A battery without a configured capacity -- one whose driver reads it (Marstek
-    over Modbus) or one left at 0 for auto-detection (Zendure, Hoymiles) -- counts
-    with ``reported_kwh[name]``, the capacity its coordinator reports, when known.
-    """
-    reported_kwh = reported_kwh or {}
-    total = 0.0
-    for battery in data.get("batteries") or []:
-        configured = float(battery.get("battery_capacity_kwh", 0.0) or 0.0)
-        if configured <= 0:
-            configured = float(reported_kwh.get(battery.get("name")) or 0.0)
-        total += max(0.0, configured)
-    return total
-
-
-def default_predictive_safety_margin_kwh(data, reported_kwh=None) -> float:
-    """Return ~5% of the fleet's total capacity, or the no-margin sentinel.
-
-    Mirrors ``default_high_price_discharge_max_power()``: the only forecast
-    buffer that means anything is sized to the fleet actually configured.
-    Falls back to ``DEFAULT_PREDICTIVE_SAFETY_MARGIN_KWH`` (0.0, no margin)
-    when no battery capacity can be determined yet.
-    """
-    capacity_kwh = total_battery_capacity_kwh(data, reported_kwh)
-    if capacity_kwh <= 0:
-        return DEFAULT_PREDICTIVE_SAFETY_MARGIN_KWH
-    return round(capacity_kwh * 0.05, 2)
 
 
 # PD Tuning Profiles
@@ -1032,19 +978,6 @@ DEFAULT_SURPLUS_PRICE_HOLD_ENABLED = False
 CONF_SURPLUS_HOLD_MIN_SAVING = "surplus_hold_min_saving"
 DEFAULT_SURPLUS_HOLD_MIN_SAVING = 0.02
 
-# Price-aware discharge reserve.  The price_discharge blocker asks whether the
-# current hour is cheap; it never asks whether the dearer hours still ahead need
-# the energy that is in the battery.  This reserve raises each battery's
-# discharge floor by the energy those hours claim, and leaves everything above
-# it available for self-consumption now.  Dynamic pricing only, off by default.
-CONF_DISCHARGE_RESERVE_ENABLED = "discharge_reserve_enabled"
-DEFAULT_DISCHARGE_RESERVE_ENABLED = False
-# Advantage (currency/kWh) a later hour must have over the current one before
-# its demand may claim stored energy.  Keeps the floor from chattering on
-# rounding differences, and prices in the wear of the extra cycle.
-CONF_DISCHARGE_RESERVE_MIN_SAVING = "discharge_reserve_min_saving"
-DEFAULT_DISCHARGE_RESERVE_MIN_SAVING = 0.05
-
 # Deliberate export into a price peak (#270).  Sells only energy that a later,
 # dearer hour would otherwise buy from the grid, so the house never ends up
 # importing what it just sold.  Dynamic pricing only, off by default.
@@ -1091,6 +1024,8 @@ CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED = "zonneplan_export_bonus_enabled"
 DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED = False
 ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
+ZONNEPLAN_VAT_RATE = 0.21
+DUTCH_NET_METERING_END_DATE = datetime(2027, 1, 1)
 
 PREDICTIVE_MODE_TIME_SLOT = "time_slot"
 PREDICTIVE_MODE_DYNAMIC_PRICING = "dynamic_pricing"
@@ -1117,6 +1052,15 @@ PRICE_INTEGRATION_FRANK_ENERGIE = "frank_energie"
 # renaudallard/homeassistant_be_electricity_prices: all-in Belgian prices for
 # every supplier contract (fixed, variable, time-of-use, dynamic).
 PRICE_INTEGRATION_BE_ELECTRICITY = "be_electricity_prices"
+# Spanish 2.0TD fixed three-period contract: no sensor and no price service,
+# the user types the punta/llano/valle prices and the periods come from the
+# clock (plus Home Assistant's Workday integration for national holidays).
+PRICE_INTEGRATION_TD20 = "tarifa_20td"
+CONF_TD20_PRICE_PUNTA = "td20_price_punta"
+CONF_TD20_PRICE_LLANO = "td20_price_llano"
+CONF_TD20_PRICE_VALLE = "td20_price_valle"
+CONF_TD20_EXPORT_PRICE = "td20_export_price"
+CONF_TD20_WORKDAY_ENTITY = "td20_workday_entity"
 
 # Tibber and the official Nord Pool integration are service-based rather than
 # forecast-attribute based. How stale either cache may get before a refresh.
@@ -1128,6 +1072,10 @@ NORDPOOL_REFRESH_MINUTES = 60
 # at runtime; the authored min/max become the fallback.
 DYNAMIC_BOUNDS_SYSTEM_POWER = "system_power"
 DYNAMIC_BOUNDS_SYSTEM_POWER_CAP = "system_power_cap"
+# Fleet-wide SOC levels: lower bound = the highest minimum SOC configured on a
+# commanded battery plus the margin; nearer to it the level reserves nothing.
+DYNAMIC_BOUNDS_FLEET_MIN_SOC = "fleet_min_soc"
+FLEET_MIN_SOC_MARGIN_PCT = 5
 
 # Configuration Number Definitions (for config entities exposed in the UI)
 CONFIG_NUMBER_DEFINITIONS = [
@@ -1274,15 +1222,16 @@ CONFIG_NUMBER_DEFINITIONS = [
         "power_direction": "discharge",
     },
     {
+        # The one grid import cap (#506): always present, it limits grid
+        # charging and makes the battery cover the import above it.
         "key": CONF_MAX_CONTRACTED_POWER,
-        "name": "Max Contracted Power",
-        "min": 1000,
+        "name": "Maximum Grid Import",
+        "min": 500,
         "max": 20000,
         "step": 100,
         "unit": "W",
         "default": 7000,
         "icon": "mdi:transmission-tower",
-        "condition": CONF_ENABLE_PREDICTIVE_CHARGING,
     },
     {
         "key": CONF_DELAY_SAFETY_MARGIN_MIN,
@@ -1312,9 +1261,10 @@ CONFIG_NUMBER_DEFINITIONS = [
         "name": "Charge Delay SOC Setpoint",
         "min": 12,
         "max": 90,
-        "step": 5,
+        "step": 1,
         "unit": "%",
         "default": DEFAULT_DELAY_SOC_SETPOINT,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-charging-50",
         "condition": CONF_DELAY_SOC_SETPOINT_ENABLED,
     },
@@ -1326,31 +1276,18 @@ CONFIG_NUMBER_DEFINITIONS = [
         "step": 1,
         "unit": "%",
         "default": DEFAULT_CAPACITY_PROTECTION_SOC,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-alert-variant-outline",
         "condition": CONF_CAPACITY_PROTECTION_ENABLED,
     },
     {
-        "key": CONF_CAPACITY_PROTECTION_LIMIT,
-        "name": "Capacity Protection Peak Limit",
-        "min": 500,
-        "max": 20000,
-        "step": 100,
-        "unit": "W",
-        "default": DEFAULT_CAPACITY_PROTECTION_LIMIT,
-        "icon": "mdi:flash-alert",
-        "condition": CONF_CAPACITY_PROTECTION_ENABLED,
-    },
-    {
-        "key": CONF_PREDICTIVE_SAFETY_MARGIN_KWH,
+        "key": CONF_PREDICTIVE_SAFETY_MARGIN_PCT,
         "name": "Solar Forecast Safety Margin",
-        "min": 0.0,
-        "max": 20.0,
-        "step": 0.1,
-        "unit": "kWh",
-        # Callable default: the slider must show the same 5%-of-capacity value
-        # the controller falls back to, or a new entry reads 0.0 on the panel
-        # while the engine hedges with something else.
-        "default": default_predictive_safety_margin_kwh,
+        "min": 0,
+        "max": 50,
+        "step": 1,
+        "unit": "%",
+        "default": DEFAULT_PREDICTIVE_SAFETY_MARGIN_PCT,
         "icon": "mdi:solar-power-variant",
         "condition": CONF_ENABLE_PREDICTIVE_CHARGING,
     },
@@ -1359,9 +1296,10 @@ CONFIG_NUMBER_DEFINITIONS = [
         "name": "Guaranteed Minimum SOC",
         "min": 20.0,
         "max": 90.0,
-        "step": 5.0,
+        "step": 1.0,
         "unit": "%",
         "default": DEFAULT_PREDICTIVE_MIN_SOC_FLOOR,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-arrow-up",
         "condition": CONF_ENABLE_PREDICTIVE_CHARGING,
     },
@@ -1375,17 +1313,6 @@ CONFIG_NUMBER_DEFINITIONS = [
         "default": DEFAULT_SURPLUS_HOLD_MIN_SAVING,
         "icon": "mdi:transmission-tower-export",
         "condition": CONF_SURPLUS_PRICE_HOLD_ENABLED,
-    },
-    {
-        "key": CONF_DISCHARGE_RESERVE_MIN_SAVING,
-        "name": "Discharge Reserve Minimum Saving",
-        "min": 0.0,
-        "max": 1.0,
-        "step": 0.001,
-        "unit": "/kWh",
-        "default": DEFAULT_DISCHARGE_RESERVE_MIN_SAVING,
-        "icon": "mdi:cash-minus",
-        "condition": CONF_DISCHARGE_RESERVE_ENABLED,
     },
     {
         "key": CONF_HOURLY_BALANCE_TARGET_NET_WH,

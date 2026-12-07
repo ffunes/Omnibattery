@@ -10,9 +10,12 @@ import logging
 import math
 from datetime import datetime, timedelta
 
+from ..infra.clock import local_now
 from . import PriceSlot
 from ..const import (
     CHARGE_EFFICIENCY,
+    CONF_PREDICTIVE_SAFETY_MARGIN_PCT,
+    DEFAULT_PREDICTIVE_SAFETY_MARGIN_PCT,
     DEFAULT_ROUND_TRIP_EFFICIENCY,
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_ENTSOE,
@@ -23,6 +26,8 @@ from ..const import (
     PRICE_INTEGRATION_NORDPOOL,
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_ZONNEPLAN,
+    ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
+    ZONNEPLAN_VAT_RATE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -245,10 +250,11 @@ def parse_pvpc_prices(attrs: dict) -> list:
     once PVPC publishes them (around 20:00).
     Returns list[PriceSlot] in local time.
     """
-    from datetime import date as _date, time as _time
+    from datetime import time as _time
 
     slots = []
-    today = _date.today()
+    # Home Assistant's date: the attributes are that day's hours (#898).
+    today = local_now().date()
     for prefix, target_date in (
         ("price_", today),
         ("price_next_day_", today + timedelta(days=1)),
@@ -266,6 +272,35 @@ def parse_pvpc_prices(attrs: dict) -> list:
             start = datetime.combine(target_date, _time(hour=hour, minute=0))
             end = start + timedelta(hours=1)
             slots.append(PriceSlot(start=start, end=end, price=price))
+    return slots
+
+
+def td20_price_slots(
+    days, punta: float, llano: float, valle: float, workdays: dict | None = None
+) -> list:
+    """Hourly slots of a Spanish 2.0TD three-period contract for ``days``.
+
+    Working days: valle 00-08, punta 10-14 and 18-22, llano the rest. Saturdays,
+    Sundays and holidays are valle all day. ``workdays`` maps a date to the
+    Workday integration's answer; a date it lacks counts as a working day
+    unless it is a weekend. Returns list[PriceSlot] in local time, like PVPC.
+    """
+    from datetime import time as _time
+
+    # ponytail: peninsula/Balearic/Canary clock hours only; Ceuta and Melilla
+    # run one hour later and would need their own table.
+    slots = []
+    for day in days:
+        working = day.weekday() < 5 and (workdays or {}).get(day, True)
+        for hour in range(24):
+            if not working or hour < 8:
+                price = valle
+            elif 10 <= hour < 14 or 18 <= hour < 22:
+                price = punta
+            else:
+                price = llano
+            start = datetime.combine(day, _time(hour=hour))
+            slots.append(PriceSlot(start=start, end=start + timedelta(hours=1), price=price))
     return slots
 
 
@@ -404,6 +439,20 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
             _LOGGER.debug("Dynamic pricing: invalid Zonneplan forecast entry %s: %s", entry, exc)
     return sorted(slots.values(), key=lambda slot: slot.start)
+
+
+def zonneplan_bare_epex(price_tax_excluded: float) -> float:
+    """Derive the bare EPEX day-ahead price in EUR/kWh from Zonneplan's tax-excluded price.
+
+    Zonneplan's ``price_tax_excluded`` attribute excludes government energy tax
+    but includes 21% VAT and the €0.02/kWh purchase fee (inkoopvergoeding):
+        price_tax_excluded = 1.21 * EPEX + 0.02
+    So bare EPEX is:
+        EPEX = (price_tax_excluded - 0.02) / 1.21
+    """
+    return (price_tax_excluded - ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH) / (
+        1 + ZONNEPLAN_VAT_RATE
+    )
 
 
 def parse_frank_energie_prices(attrs: dict) -> list:
@@ -731,6 +780,35 @@ def fleet_charge_power_kw(
     return energy / elapsed if elapsed > 0.0 else None
 
 
+def room_after_drain_kwh(
+    batteries: list[tuple[float, float, float]],
+    energy_kwh: float,
+) -> list[float]:
+    """Room each battery has once the fleet has drained to store ``energy_kwh``.
+
+    ``batteries`` holds ``(room_kwh, full_room_kwh, capacity_kwh)``, the full
+    room being floor to ceiling. Energy beyond the room now fits only after the
+    batteries discharge; each is assumed to lose the same SOC points, which
+    keeps an uneven fleet uneven (never sized above its summed power).
+    """
+    rooms = [max(0.0, room) for room, _full, _cap in batteries]
+    fulls = [max(room, full) for room, (_r, full, _cap) in zip(rooms, batteries)]
+    drain = max(0.0, min(energy_kwh, sum(fulls)) - sum(rooms))
+    open_ = [i for i, (_r, _f, cap) in enumerate(batteries) if cap > 0.0 and rooms[i] < fulls[i]]
+    while drain > 1e-9 and open_:
+        capacity = sum(batteries[i][2] for i in open_)
+        step = min(
+            [drain / capacity]
+            + [(fulls[i] - rooms[i]) / batteries[i][2] for i in open_]
+        )
+        for i in open_:
+            added = step * batteries[i][2]
+            rooms[i] += added
+            drain -= added
+        open_ = [i for i in open_ if rooms[i] < fulls[i] - 1e-9]
+    return rooms
+
+
 def calculate_planned_grid_charge_kwh(
     deficit_kwh: float,
     battery_headroom_kwh: float,
@@ -993,10 +1071,9 @@ def slot_arbitrage_ceilings(
 
     A slot kept by the pairing gets the best value of any later slot as its
     ceiling, which is at or above its own price; a slot left out gets
-    ``-inf``. Returns None when the gate is disabled.
+    ``-inf``. A margin of 0 or None counts only the round-trip losses.
     """
-    if min_arbitrage_margin is None or min_arbitrage_margin <= 0:
-        return None
+    min_arbitrage_margin = max(0.0, float(min_arbitrage_margin or 0.0))
     ordered = sorted(slots, key=lambda s: s.start)
 
     def value(slot) -> float:
@@ -1021,6 +1098,9 @@ def slot_arbitrage_ceilings(
     best_later = float("-inf")
     for slot in reversed(ordered):
         ceilings[slot.start] = best_later if slot.start in bought else float("-inf")
+        if slot.price <= 0:
+            # Stored energy that cost nothing (or paid) never loses to an import.
+            ceilings[slot.start] = max(ceilings[slot.start], 0.0)
         best_later = max(best_later, value(slot))
     return ceilings
 
@@ -1035,14 +1115,14 @@ def effective_charge_ceilings(
     """Return ``(slot_ceilings, reported_arbitrage_ceiling)``.
 
     ``slot_ceilings`` maps ``slot.start`` to the stricter of the static and the
-    slot's own arbitrage ceiling, and is None when the gate is off (callers then
-    use the static ``max_price_threshold`` alone). Pass it to
+    slot's own arbitrage ceiling, and is None only without price data (callers
+    then use the static ``max_price_threshold`` alone). Pass it to
     ``select_cheapest_hours`` / the chronological planner next to the static
     threshold.
 
     ``reported_arbitrage_ceiling`` is for notifications: the highest finite
     arbitrage ceiling of any remaining slot, i.e. no slot is allowed above it.
-    It is None when the gate is off or no slot has an arbitrage value. It
+    It is None without price data or when no slot has an arbitrage value. It
     constrains nothing when the static ceiling is lower, so callers that explain
     a decision must compare the two.
 
@@ -1050,18 +1130,17 @@ def effective_charge_ceilings(
     estimate needs are by definition above the static ceiling.
     """
     if now is None:
-        now = datetime.now()
+        now = local_now()
     future_slots = [s for s in slots if s.end > now]
 
+    min_arbitrage_margin = max(0.0, float(min_arbitrage_margin or 0.0))
     arb = slot_arbitrage_ceilings(
         future_slots, min_arbitrage_margin, round_trip_efficiency
     )
-    if arb is None:
-        return None, None
     if not future_slots:
         _LOGGER.warning(
-            "Dynamic pricing: arbitrage margin enabled but no price data to "
-            "estimate discharge value, skipping the margin check"
+            "Dynamic pricing: no price data to estimate the discharge value, "
+            "skipping the per-slot arbitrage ceilings"
         )
         return None, None
     finite = [c for c in arb.values() if c != float("-inf")]
@@ -1102,7 +1181,7 @@ def select_cheapest_hours(
         Sorted (by start time) list of selected PriceSlot
     """
     if now is None:
-        now = datetime.now()
+        now = local_now()
 
     # Remove past slots
     future_slots = [s for s in slots if s.end > now]
@@ -1174,7 +1253,7 @@ def select_cheapest_slots_by_duration(
     granularity.  The threshold comparison is inclusive.
     """
     if now is None:
-        now = datetime.now()
+        now = local_now()
     if hours_needed <= 0:
         return []
 
@@ -1198,3 +1277,108 @@ def select_cheapest_slots_by_duration(
         if accumulated_h >= hours_needed:
             break
     return sorted(selected, key=lambda item: item.start)
+
+
+# The learned safety margin: how far the day's first solar forecast fell
+# short of the sun that came, over the last days.
+SOLAR_MARGIN_HISTORY_DAYS = 14
+# The margin reads the last usable days of that history only: with all 14 a
+# bad week held it for two. The rest is kept so that a day left out (batteries
+# full, a late first forecast) does not send it back to the default.
+SOLAR_MARGIN_WINDOW_DAYS = 7
+SOLAR_MARGIN_MIN_DAYS = 7
+SOLAR_MARGIN_PERCENTILE = 0.80
+SOLAR_MARGIN_MAX_PCT = 50.0
+SOLAR_MARGIN_MIN_FORECAST_KWH = 1.0
+SOLAR_MARGIN_MAX_CURTAILED_H = 0.5
+
+
+def solar_forecast_shortfalls(history) -> list[float]:
+    """The % each usable day of ``history`` fell short of its forecast (0 when
+    it did not), for its last ``SOLAR_MARGIN_HISTORY_DAYS`` records.
+
+    A day is left out when its forecast was not a whole-day one (``full``),
+    was too small to compare, no sun was measured at all (no telemetry is not
+    a 100 % miss) or the batteries were full for a while: curtailed sun is not
+    a forecast error.
+    """
+    out = []
+    for record in list(history or ())[-SOLAR_MARGIN_HISTORY_DAYS:]:
+        try:
+            forecast = float(record["forecast_kwh"])
+            actual = float(record["actual_kwh"])
+            curtailed = float(record.get("curtailed_h") or 0.0)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if (
+            not record.get("full")
+            or not (math.isfinite(forecast) and math.isfinite(actual))
+            or forecast < SOLAR_MARGIN_MIN_FORECAST_KWH
+            or actual <= 0.0
+            or curtailed >= SOLAR_MARGIN_MAX_CURTAILED_H
+        ):
+            continue
+        out.append(max(0.0, (forecast - actual) / forecast * 100.0))
+    return out
+
+
+def learned_solar_margin_pct(history) -> float | None:
+    """The safety margin the last days ask for: the 80th percentile of the
+    forecast's shortfall over the last ``SOLAR_MARGIN_WINDOW_DAYS`` usable days,
+    a whole % up to 50. None with too few of them.
+
+    A percentile, not the mean: the margin is there for the days the forecast
+    misses, and the mean leaves half of them uncovered.
+    """
+    shortfalls = sorted(solar_forecast_shortfalls(history)[-SOLAR_MARGIN_WINDOW_DAYS:])
+    if len(shortfalls) < SOLAR_MARGIN_MIN_DAYS:
+        return None
+    position = SOLAR_MARGIN_PERCENTILE * (len(shortfalls) - 1)
+    low = int(position)
+    high = min(low + 1, len(shortfalls) - 1)
+    value = shortfalls[low] + (shortfalls[high] - shortfalls[low]) * (position - low)
+    return float(round(min(SOLAR_MARGIN_MAX_PCT, value)))
+
+
+def refresh_solar_safety_margin(controller) -> None:
+    """Set the safety margin the controller plans with, and where it is from.
+
+    A stored value is used as given. Without one the learned margin applies,
+    and the default only while there are too few days to learn from.
+
+    ``_solar_headroom_margin_pct`` never follows the learned value: the room
+    kept before negative-price hours covers sun *above* the forecast, which a
+    forecast that falls short does not ask for.
+    """
+    data = getattr(getattr(controller, "config_entry", None), "data", None) or {}
+    stored = data.get(CONF_PREDICTIVE_SAFETY_MARGIN_PCT)
+    tracker = getattr(controller, "_consumption_tracker", None)
+    learned = learned_solar_margin_pct(getattr(tracker, "_solar_forecast_history", None))
+    controller._predictive_safety_margin_learned_pct = learned
+    if stored is not None:
+        value, source = stored, "configured"
+    elif learned is not None:
+        value, source = learned, "measured"
+    else:
+        value, source = DEFAULT_PREDICTIVE_SAFETY_MARGIN_PCT, "default"
+    controller._predictive_safety_margin_pct = value
+    controller._predictive_safety_margin_source = source
+    controller._solar_headroom_margin_pct = (
+        stored if stored is not None else DEFAULT_PREDICTIVE_SAFETY_MARGIN_PCT
+    )
+
+
+def solar_safety_margin_kwh(pct, solar_kwh) -> float:
+    """The safety margin in kWh: ``pct`` % of ``solar_kwh``.
+
+    ``solar_kwh`` is the forecast sun the caller plans against. No usable sun
+    (None, not finite, <= 0) or no usable % means no margin.
+    """
+    try:
+        pct = float(pct or 0.0)
+        sun = float(solar_kwh)
+    except (TypeError, ValueError):
+        return 0.0
+    if not (math.isfinite(pct) and math.isfinite(sun)) or pct <= 0.0 or sun <= 0.0:
+        return 0.0
+    return pct / 100.0 * sun

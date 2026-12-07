@@ -55,8 +55,10 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     | `predictive_charging_active` | Se ha configurado carga predictiva |
     | `curtailment_status`, `surplus_price_hold_status`, `discharge_reserve_status`, `high_price_discharge_status` | Función de Precio dinámico pertinente disponible |
     | `capacity_protection_active` | Protección de capacidad configurada |
+    | `temperature_charge_limit_status` (sensor binario) | Límite de carga por temperatura configurado |
     | `weekly_full_charge` | Carga completa semanal activada |
     | `charge_delay_status` | Retraso de carga configurado |
+    | `excluded_device_status_<n>` | Uno por dispositivo excluido configurado |
     | `system_alarm_status` | Al menos una batería expone registros de alarma |
 
 ??? "Números del sistema"
@@ -64,20 +66,21 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     Los controles de funciones aparecen solo cuando se configura esa función o modo de precio.
 
     - Control PD: `pd_controller_kp`, `pd_controller_kd`, `pd_controller_deadband`, `pd_controller_max_power_change`, `pd_controller_direction_hysteresis`, `pd_min_charge_power`, `pd_min_discharge_power`, `pd_relay_cooldown`, `pd_min_cycle_interval`, `pd_target_grid_power`, `no_pd_command_delay`
-    - Límites de flota: `system_max_charge_power`, `system_max_discharge_power`, `max_contracted_power`
-    - Protección de capacidad: `capacity_protection_limit`, `capacity_protection_soc_threshold`
+    - Límites de flota: `system_max_charge_power`, `system_max_discharge_power`
+    - Máximo de importación de red: `max_contracted_power` (siempre presente; 500–20,000 W; su modo de facturación de 15 minutos es el interruptor `grid_import_window_15min` de abajo)
+    - Protección de capacidad: `capacity_protection_soc_threshold`
     - Retraso de carga: `delay_safety_margin_min`, `charge_delay_balance_deadband_kwh`, `delay_soc_setpoint`
     - Temperatura: `temp_charge_limit_c`, `temp_charge_limit_band_c`, `temp_charge_limit_floor_pct`
-    - Carga predictiva: `predictive_safety_margin_kwh`, `predictive_min_soc_floor`
-    - Precio dinámico: `max_price_threshold`, `discharge_price_threshold`, `min_arbitrage_margin`, `round_trip_efficiency`, `negative_injection_threshold`, `predischarge_reserve_soc`, `surplus_hold_min_saving`, `discharge_reserve_min_saving`
+    - Carga predictiva: `predictive_safety_margin_pct`, `predictive_min_soc_floor`
+    - Precio dinámico: `max_price_threshold`, `discharge_price_threshold`, `min_arbitrage_margin`, `round_trip_efficiency`, `negative_injection_threshold`, `predischarge_reserve_soc`, `surplus_hold_min_saving`
     - Balance neto horario: `hourly_balance_target_net_wh`, `hourly_balance_max_offset_w`, `hourly_balance_deadband_wh`, `hourly_balance_hysteresis_w`
     - Carga excluida: `excluded_device_exclusion_pct`, uno por cada dispositivo compatible configurado
 
 ??? "Interruptores del sistema"
 
-    - Opciones de controlador siempre disponibles: `manual_mode`, `no_pd_mode`, `three_phase_protection`, `weekly_full_charge_enabled`, `vacation_mode`
-    - Funciones condicionales: `offgrid_mode`, `primary_feedforward`, `system_power_limits`, `predictive_charging`, `predictive_charging_notifications`, `min_soc_floor_enabled`, `charge_delay`, `delay_soc_setpoint_enabled`, `weekly_full_charge_delay`, `temp_charge_limit`, `temp_charge_limit_discharge`, `capacity_protection`, `capacity_protection_excluded_devices`, `hourly_balance`
-    - Controles de precios: `price_discharge_control`, `smart_predischarge`, `negative_price_charging`, `surplus_price_hold`, `discharge_reserve`
+    - Opciones de controlador siempre disponibles: `manual_mode`, `no_pd_mode`, `three_phase_protection`, `weekly_full_charge_enabled`, `vacation_mode`, `notify_modes`, `grid_import_window_15min` (Ventana de 15 min de Importación de Red, ver [Peak shaving](../features/peak-shaving.es.md#ventana-de-15-minutos))
+    - Funciones condicionales: `offgrid_mode`, `primary_feedforward`, `system_power_limits`, `predictive_charging`, `predictive_charging_notifications`, `notify_plan_info`, `notify_execution`, `min_soc_floor_enabled`, `charge_delay`, `delay_soc_setpoint_enabled`, `weekly_full_charge_delay`, `temp_charge_limit`, `temp_charge_limit_discharge`, `capacity_protection`, `hourly_balance`
+    - Controles de precios: `price_discharge_control`, `smart_predischarge`, `negative_price_charging`, `surplus_price_hold`
     - Controles generados: `time_slot` para cada franja horaria configurada; `excluded_device_enabled`, `excluded_device_solar_surplus`, `excluded_device_dynamic_power_control` y `excluded_device_cover_home` para cada dispositivo excluido aplicable
     - Compatibilidad con automatización externa: `automation_charging_active`
 
@@ -138,11 +141,12 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
     | Número | `set_charge_power`, `set_discharge_power` | Control por registro o control manual mediante software |
     | Número | `max_charge_power`, `max_discharge_power`, `inverse_max_power` | Límite de hardware o software admitido |
     | Número | `charging_cutoff_capacity`, `discharging_cutoff_capacity`, `charge_to_soc`, `soc_set`, `min_soc` | Corte de hardware o límite de software, según el controlador |
-    | Número | `backup_offgrid_threshold`, `charge_hysteresis_percent`, `battery_capacity` | Controlador/configuración pertinente |
+    | Número | `charge_hysteresis_percent`, `battery_capacity` | Controlador/configuración pertinente |
     | Interruptor | `battery_allow_charge`, `battery_allow_discharge`, `battery_manual_mode` | Cada batería controlada |
     | Interruptor | `full_charge_voltage_taper` | Telemetría de celdas compatible |
     | Interruptor | `backup_function`, `rs485_control_mode`, `lamp_switch` | El controlador expone el control |
     | Selector | `force_mode`, `grid_off_mode`, `user_work_mode` | El controlador expone el control |
+    | Selector | `autonomous_operating_mode` (`nom`, `manual`) | Batería leída mediante entidades de Home Assistant con entidad de modo de operación. El estado es lo que has pedido; `effective_mode`, `status`, `suspended`, `suspension_causes`, `last_change`, `last_error` y `failed_attempts` son atributos |
     | Botón | `reset_device` | El controlador expone la orden |
 
 ## Atributos de estado y diagnóstico
@@ -159,7 +163,7 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
     | `manual_batteries` | Baterías bajo control manual |
     | `non_responsive_batteries` | Baterías excluidas tras fallos de comunicación o entrega |
     | `balance_hold_batteries` | Baterías retenidas por protección de balance de celdas |
-    | `backup_cooldown_batteries` | Baterías retenidas tras actividad de salida de respaldo |
+    | `backup_cooldown_batteries` | Inversores Huawei retenidos durante y después de un corte de red |
     | `ev_chargers_active`, `ev_pause_until` | Exclusiones y pausas de cargadores activos |
     | `hourly_balance_status`, `hourly_balance_offset_w`, `hourly_balance_net_kwh` | Estado del controlador de balance neto |
     | `temperature_charge_limit` | Decisión actual de límite térmico |
@@ -176,7 +180,7 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
 
     | Atributo | Significado |
     |---|---|
-    | `trigger_1_budget_kwh` | Energía de batería que **Venta a precio alto** (*Solo excedente* o superior) puede vender tras reservar la necesidad prevista hasta el amanecer y el margen de seguridad |
+    | `trigger_1_budget_kwh` | Energía de batería que **Venta a precio alto** (*Solo excedente* o superior) puede vender tras reservar la necesidad prevista hasta el amanecer (con la solar menos el margen de seguridad), reducida a la parte que la solar de mañana puede reponer |
     | `refill_price` | Precio de exportación de referencia para que la solar rellene la batería mañana |
     | `trigger_1_reason` | Por qué la exportación de excedente está activa o inactiva |
     | `surplus_export_enabled` | Si **Venta a precio alto** está en *Solo excedente* o superior |

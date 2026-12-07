@@ -71,6 +71,32 @@ def test_no_energy_or_no_room_has_no_average():
 
 
 # ----------------------------------------------------------------------
+# The room the slots open with (#984)
+# ----------------------------------------------------------------------
+
+
+def test_energy_that_fits_now_keeps_the_room_of_now():
+    rooms = calculations.room_after_drain_kwh([(4.1, 4.5, 5.12), (1.0, 4.5, 5.12)], 5.1)
+    assert rooms == pytest.approx([4.1, 1.0])
+
+
+def test_energy_beyond_the_room_drains_every_battery_the_same_soc_points():
+    rooms = calculations.room_after_drain_kwh([(0.1, 4.5, 5.12), (0.0, 4.5, 2.56)], 3.1)
+    assert sum(rooms) == pytest.approx(3.1)
+    assert (rooms[0] - 0.1) / 5.12 == pytest.approx(rooms[1] / 2.56)
+
+
+def test_a_battery_drained_to_its_floor_passes_the_rest_on():
+    rooms = calculations.room_after_drain_kwh([(4.0, 4.1, 5.12), (1.0, 4.1, 5.12)], 6.0)
+    assert rooms == pytest.approx([4.1, 1.9])
+
+
+def test_no_more_than_floor_to_ceiling_is_ever_room():
+    rooms = calculations.room_after_drain_kwh([(0.1, 4.5, 5.12), (0.0, 4.5, 5.12)], 50.0)
+    assert rooms == pytest.approx([4.5, 4.5])
+
+
+# ----------------------------------------------------------------------
 # The plan
 # ----------------------------------------------------------------------
 
@@ -142,19 +168,93 @@ def test_slots_sized_at_the_fleet_average_fill_both_batteries():
 # ----------------------------------------------------------------------
 
 
-def _manager(limits: dict | None):
-    controller = SimpleNamespace()
-    if limits is not None:
-        controller._battery_power_limit = lambda coordinator, charging: limits[coordinator]
+def _manager():
+    controller = SimpleNamespace(
+        # This cycle's limit: the taper of now, which the plan must not read.
+        _battery_power_limit=lambda _coordinator, _charging: 200,
+    )
     return PricingManager(SimpleNamespace(), controller)
 
 
-def test_the_engine_reads_each_battery_s_charge_limit():
-    """The limit carries the temperature derate and the taper of that moment."""
-    manager = _manager({"small": 2400, "large": 1800})
-    power = manager._fleet_charge_power_kw(["small", "large"], [4.25, 7.18], 11.43)
+def test_the_engine_reads_each_battery_s_configured_charge_power():
+    small = SimpleNamespace(effective_max_charge_power=2400)
+    large = SimpleNamespace(effective_max_charge_power=1800)
+    power = _manager()._fleet_charge_power_kw([small, large], [4.25, 7.18], 11.43)
     assert power == pytest.approx(11.43 / (7.18 / 1.8))
 
 
-def test_without_a_per_battery_limit_the_summed_power_stays():
-    assert _manager(None)._fleet_charge_power_kw(["small"], [4.25], 4.0) is None
+def test_without_a_per_battery_power_the_summed_power_stays():
+    assert _manager()._fleet_charge_power_kw([SimpleNamespace()], [4.25], 4.0) is None
+
+
+
+
+@pytest.mark.parametrize("socs", [(98.0, 100.0), (98.0, 99.0)])
+def test_a_fleet_near_full_now_sizes_tonight_s_slots_at_its_full_power(socs):
+    """#984: the plan was made with both batteries near the top, one charging
+    its last percent at the 200 W taper. The fleet average read that live
+    200 W and the room of that moment, so every night slot was sized at
+    0.2 kW x 0.875 = 0.175 kWh and the 2.5 kW fleet booked 12 hours for under
+    3 kWh. By the night the taper is gone and both batteries have drained."""
+    from custom_components.omnibattery.const import PREDICTIVE_MODE_DYNAMIC_PRICING
+    from custom_components.omnibattery.tracking.consumption_profile import (
+        ConsumptionForecast,
+    )
+    from tests.test_min_soc_floor import _FLOOR_TZ, _floor_manager
+
+    manager = _floor_manager(*socs)
+    controller = manager._controller
+    controller._predictive_min_soc_floor_enabled = False
+    controller.max_contracted_power = 2500.0
+    controller.planning_charge_capacity = 2500.0
+    controller.predictive_charging_mode = PREDICTIVE_MODE_DYNAMIC_PRICING
+    controller.min_arbitrage_margin = 0.0
+    controller.round_trip_efficiency = 0.76
+    tapering = controller.coordinators[0]
+    for coordinator in controller.coordinators:
+        coordinator.effective_max_charge_power = 1250
+    # What the controller reports this cycle: the taper on the one charging.
+    controller._battery_power_limit = lambda c, _charging: 200 if c is tapering else 1250
+    # 1 kW of load and no sun left: the batteries are empty before the night.
+    controller._consumption_tracker.forecast_consumption_between = (
+        lambda start, end, *, fallback="legacy_daily": ConsumptionForecast(
+            (end - start).total_seconds() / 3600.0, [0.25] * 96, "profile", True
+        )
+    )
+    manager._solar_timeline_input = lambda now, data, *, horizon_end: SimpleNamespace(
+        remaining_kwh=0.0,
+        periods=None,
+        temporal_shape=None,
+        original_source="remaining_sensor",
+        conversion="none",
+        source="remaining",
+    )
+
+    now = datetime(2026, 12, 2, 13, 0, tzinfo=_FLOOR_TZ)
+    slots = [
+        PriceSlot(
+            now + timedelta(hours=h),
+            now + timedelta(hours=h + 1),
+            0.079 if 11 <= h < 19 else 0.116,
+        )
+        for h in range(30)
+    ]
+    decision = {
+        "should_charge": True,
+        "avg_consumption_kwh": 20.0,
+        "energy_deficit_kwh": 10.0,
+        "planned_grid_charge_kwh": 10.0,
+        "excluded_demand_claim_kwh": 0.0,
+    }
+    plan = manager._build_chronological_plan(
+        now=now,
+        slots=slots,
+        decision_data=decision,
+        price_ceiling=None,
+        planning_end=now + timedelta(hours=30),
+    )
+
+    assert decision["battery_charge_power_w"] == 2500
+    assert max(a.planned_battery_kwh for a in plan.allocations) > 0.2 * CHARGE_EFFICIENCY
+    # All of it in the cheap night, none at 0.116 before or after it.
+    assert {a.slot.price for a in plan.allocations} == {0.079}

@@ -24,6 +24,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .infra.clock import local_now
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .const import (
     DOMAIN,
@@ -41,13 +42,24 @@ from .const import (
     DEFAULT_SLOT_ALLOW_DISCHARGE,
 )
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
-from .drivers.base import has_connected_mppt_pv
+from .drivers.base import (
+    KEY_BATTERY_SOC,
+    KEY_TOTAL_DISCHARGING_ENERGY,
+    can_take_setpoint,
+    has_connected_mppt_pv,
+)
 from .energy import (
     BACKUP_DISCHARGING_ENERGY_KEY,
     effective_total_discharging_energy,
 )
 from .tracking.consumption_profile import INTERVAL_COUNT, INTERVAL_MINUTES
 from .sensors.aggregate_sensors import AGGREGATE_SENSOR_DEFINITIONS, SYSTEM_BATTERY_CELL_POWER_DEFINITION, MarstekVenusAggregateSensor, DailyGridAtMinSocSensor, SystemAlarmSensor, PdControlQualitySensor
+from .sensors.savings_sensors import (
+    SAVINGS_SENSOR_KINDS,
+    SOLAR_SAVINGS_SENSOR_KINDS,
+    SavingsHistorySensor,
+    SavingsSensor,
+)
 from .sensors.calculated_sensors import (
     MarstekVenusEfficiencySensor,
     MarstekVenusStoredEnergySensor,
@@ -57,7 +69,7 @@ from .sensors.calculated_sensors import (
     SyntheticEnergySensor,
     CumulativeDailyEnergySensor,
     SyntheticCapacitySensor,
-    ZendurePackSensor,
+    PackFieldSensor,
     SYNTHETIC_ENERGY_SENSOR_DEFINITIONS,
     CUMULATIVE_DAILY_ENERGY_SENSOR_DEFINITIONS,
 )
@@ -73,38 +85,27 @@ def _remove_obsolete_solar_entities(
     """Remove PV entities that no longer belong to the configured topology.
 
     Entity setup is additive from Home Assistant's point of view: omitting a
-    definition on reload does not remove an old registry entry. Clean model-
-    incompatible Anker solar entities and Venus A/D calculated PV entities when
-    the user declares that no panels are connected.
+    definition on reload does not remove an old registry entry. Each driver
+    names the entity suffixes its detected model and topology no longer own.
     """
     from homeassistant.helpers import entity_registry as er
 
     registry = er.async_get(hass)
     for coordinator in coordinators:
-        if (
-            getattr(coordinator, "brand", None) == "marstek"
-            and getattr(coordinator.capabilities, "has_mppt_pv", False)
-            and not has_connected_mppt_pv(coordinator)
-        ):
-            for suffix in ("solar_power", "battery_cell_power"):
-                unique_id = f"{coordinator.device_key}_{suffix}"
-                entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+        driver = coordinator.driver
+        prefixes = (
+            (coordinator.device_key, coordinator.host, coordinator.name)
+            if driver.OBSOLETE_ENTITY_LEGACY_PREFIXES
+            else (coordinator.device_key,)
+        )
+        for suffix in driver.obsolete_entity_suffixes():
+            for prefix in prefixes:
+                entity_id = registry.async_get_entity_id(
+                    "sensor", DOMAIN, f"{prefix}_{suffix}"
+                )
                 registered = registry.async_get(entity_id) if entity_id else None
                 if registered and registered.config_entry_id == config_entry.entry_id:
                     registry.async_remove(entity_id)
-        if getattr(coordinator, "brand", None) != "anker":
-            continue
-        if getattr(getattr(coordinator, "driver", None), "has_independent_pv", False):
-            continue
-        for unique_id in (
-            f"{coordinator.device_key}_solar_power",
-            f"{coordinator.host}_solar_power",
-            f"{coordinator.name}_solar_power",
-        ):
-            entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
-            registered = registry.async_get(entity_id) if entity_id else None
-            if registered and registered.config_entry_id == config_entry.entry_id:
-                registry.async_remove(entity_id)
 
     # The system aggregate is only meaningful when at least one connected
     # battery contributes independent PV. Existing installations may still
@@ -189,13 +190,13 @@ async def async_setup_entry(
         # not energy counters — Sessy/Hoymiles have counters but no capacity.
         if not getattr(coordinator.capabilities, "has_nominal_capacity", True):
             entities.append(SyntheticCapacitySensor(coordinator))
-        pack_specs = getattr(coordinator.driver, "pack_field_specs", None)
+        pack_specs = coordinator.driver.pack_field_specs
         if pack_specs:
             data = coordinator.data or {}
             pack_count = sum(1 for i in range(1, 33) if f"pack{i}_soc" in data)
             for pack_index in range(1, pack_count + 1):
                 for spec in pack_specs:
-                    entities.append(ZendurePackSensor(coordinator, pack_index, spec))
+                    entities.append(PackFieldSensor(coordinator, pack_index, spec))
         # DC-coupled PV total + solar-corrected battery power exist only on
         # units that expose independent DC-coupled PV telemetry. Venus D/A
         # exposes individual MPPT inputs. Verified Anker E5000 entities expose
@@ -223,6 +224,9 @@ async def async_setup_entry(
 
     if controller:
         entities.append(ActiveBatteriesSensor(hass, entry, controller, coordinators))
+        # one status per excluded device, like its switches
+        for index in range(len(entry.data.get("excluded_devices", []))):
+            entities.append(ExcludedDeviceStatusSensor(hass, entry, controller, index))
 
     # Add the three-phase protection status and per-phase diagnostic sensor.
     if controller:
@@ -298,6 +302,16 @@ async def async_setup_entry(
     if controller and getattr(controller, "consumption_sensor", None):
         entities.append(DailyGridImportEnergySensor(controller))
         entities.append(DailyGridExportEnergySensor(controller))
+    # Cost of the day with and without the battery: only with a price source.
+    savings = getattr(controller, "_savings_tracker", None)
+    if savings is not None:
+        kinds = list(SAVINGS_SENSOR_KINDS)
+        if savings.has_solar:
+            kinds += SOLAR_SAVINGS_SENSOR_KINDS
+        entities.extend(
+            SavingsSensor(controller, savings, kind, hass.config.currency) for kind in kinds
+        )
+        entities.append(SavingsHistorySensor(savings, hass.config.currency))
 
     # Quarter-hour household profile.  It is diagnostic-only and remains
     # available even while it is learning; control consumers explicitly inspect
@@ -352,7 +366,7 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
             return None
         key = self.definition["key"]
         value = self.coordinator.data.get(key)
-        if key == "total_discharging_energy":
+        if key == KEY_TOTAL_DISCHARGING_ENERGY:
             corrected = effective_total_discharging_energy(self.coordinator.data)
             if corrected is not None:
                 value = round(corrected, self.definition.get("precision", 2))
@@ -399,7 +413,7 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
         (Marstek version / Zendure product) rides along here on the always-present
         battery_soc entity the panel already reads.
         """
-        if self.definition["key"] == "total_discharging_energy":
+        if self.definition["key"] == KEY_TOTAL_DISCHARGING_ENERGY:
             backup = self.coordinator.data.get(BACKUP_DISCHARGING_ENERGY_KEY)
             if backup is None:
                 return None
@@ -409,13 +423,14 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
                 ),
                 "backup_discharging_energy": backup,
             }
-        if self.definition["key"] != "battery_soc":
+        if self.definition["key"] != KEY_BATTERY_SOC:
             return None
         model = getattr(self.coordinator.driver, "model_label", None)
         attributes = {"model": model} if model else {}
+        attributes["aggregate_solar"] = self.coordinator.driver.allows_aggregate_solar
         if getattr(self.coordinator.capabilities, "has_mppt_pv", False):
             attributes["dc_pv_connected"] = has_connected_mppt_pv(self.coordinator)
-        return attributes or None
+        return attributes
 
     @property
     def device_info(self):
@@ -455,7 +470,7 @@ class DischargeWindowSensor(SensorEntity):
         if not enabled_slots:
             return "no_slots"
 
-        now = datetime.now()
+        now = local_now()
         current_time = now.time()
         current_day = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][now.weekday()]
 
@@ -486,7 +501,7 @@ class DischargeWindowSensor(SensorEntity):
 
         # Find active slot number
         from datetime import datetime, time as dt_time
-        now = datetime.now()
+        now = local_now()
         current_time = now.time()
         current_day = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][now.weekday()]
         active_slot = None
@@ -539,6 +554,10 @@ class DischargeWindowSensor(SensorEntity):
 class ActiveBatteriesSensor(SensorEntity):
     """Diagnostic sensor showing which batteries are currently active in load sharing."""
 
+    # #990: per-battery SOC and energy keys carry the battery name, so only
+    # MATCH_ALL (HA 2024.7+) covers them. The state already names who is active.
+    _unrecorded_attributes = frozenset({MATCH_ALL})
+
     def __init__(
         self, hass: HomeAssistant, entry: ConfigEntry, controller, coordinators: list
     ) -> None:
@@ -583,6 +602,7 @@ class ActiveBatteriesSensor(SensorEntity):
         automatic = [
             c.name for c in self._coordinators
             if not getattr(c, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(c)
         ]
 
         attrs = {
@@ -594,6 +614,9 @@ class ActiveBatteriesSensor(SensorEntity):
             "charge_active": len(charge),
             "charge_batteries": [c.name for c in charge],
         }
+        mode_manager = getattr(self.controller, "_autonomous_mode_mgr", None)
+        if mode_manager is not None:
+            attrs.update(mode_manager.pool_attributes())
 
         # Add per-battery SOC and lifetime energy for context
         for c in self._coordinators:
@@ -622,6 +645,13 @@ class ActiveBatteriesSensor(SensorEntity):
 
 class ThreePhaseProtectionSensor(SensorEntity):
     """Diagnostic sensor showing the live three-phase protection envelope."""
+
+    # #990: per-phase currents change every poll, one attributes row each.
+    # Nothing reads attribute history; MATCH_ALL needs HA 2024.7+, the names
+    # cover older cores.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "phases", "limited_batteries", "limited_battery_details"}
+    )
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         """Initialize the three-phase protection status sensor."""
@@ -747,6 +777,7 @@ class WeeklyFullChargeSensor(SensorEntity):
             "Disabled": "disabled",
             "Charging to 100%": "charging",
             "Complete": "complete",
+            "Skipped": "skipped",
         }.get(state, "idle")
 
     @property
@@ -762,6 +793,10 @@ class WeeklyFullChargeSensor(SensorEntity):
         batteries = self._controller._weekly_charge_status.get("batteries")
         if batteries:
             attrs["batteries"] = batteries
+        # Solar outlook of an active run (#876); absent while unknown.
+        for key in ("solar_sufficient", "energy_needed_kwh", "net_solar_kwh"):
+            if key in self._controller._weekly_charge_status:
+                attrs[key] = self._controller._weekly_charge_status[key]
         return attrs
 
     @property
@@ -921,6 +956,7 @@ class IntegrationStatusSensor(SensorEntity):
             for coordinator in c.coordinators
             if getattr(coordinator, "is_available", True)
             and not getattr(coordinator, "battery_manual_mode_enabled", False)
+            and can_take_setpoint(coordinator)
         ]
         if not coordinators:
             return False
@@ -949,7 +985,6 @@ class IntegrationStatusSensor(SensorEntity):
         action = c._capacity_protection_status.get("action")
         return {
             "shaving": "peak_shaving",
-            "shaving_excluded": "peak_shaving",
             "conserving": "capacity_conserving",
             "charging": "capacity_protection_charging",
         }.get(action, "capacity_protection")
@@ -1048,9 +1083,17 @@ class IntegrationStatusSensor(SensorEntity):
         if capacity_state:
             return capacity_state
 
+        # Deliberate export into a price peak (#270). The manager only reports
+        # "active" once its own guards (peak shaving, blockers) let it export.
+        high_price_mgr = getattr(c, "_high_price_discharge_mgr", None)
+        if high_price_mgr is not None and high_price_mgr.get_status().get("state") == "active":
+            return "high_price_discharge"
+
         discharge_blockers = c.get_discharge_blockers()
         if "price_discharge" in discharge_blockers:
             return "price_discharge_blocked"
+        if "time_slot_floor_hold" in discharge_blockers:
+            return "time_slot_floor_hold"
 
         # Per-battery, so it is not in the global registry above.
         if self._price_reserve_batteries():
@@ -1084,6 +1127,28 @@ class IntegrationStatusSensor(SensorEntity):
             return "discharging"
         return "balanced"
 
+    # #990: setpoint and hourly-balance numbers change every control cycle,
+    # one attributes row each. The state keeps its history; nothing reads
+    # attribute history. MATCH_ALL needs HA 2024.7+, the names cover older cores.
+    _unrecorded_attributes = frozenset(
+        {
+            MATCH_ALL,
+            "setpoint_active",
+            "previous_power_w",
+            "setpoint_offsets",
+            "setpoint_overrides",
+            "capacity_protection",
+            "hourly_balance_offset_w",
+            "hourly_balance_theoretical_offset_w",
+            "hourly_balance_net_kwh",
+            "hourly_balance_remaining_min",
+            "temperature_charge_limit",
+            "normal_balance_protection",
+            "battery_charge_blockers",
+            "battery_discharge_blockers",
+        }
+    )
+
     @property
     def extra_state_attributes(self) -> dict:
         """Return current controller details for diagnostics."""
@@ -1100,12 +1165,16 @@ class IntegrationStatusSensor(SensorEntity):
             "automatic_batteries": [
                 coordinator.name for coordinator in c.coordinators
                 if not getattr(coordinator, "battery_manual_mode_enabled", False)
+                and can_take_setpoint(coordinator)
             ],
             "grid_charging_active": c.grid_charging_active,
             "price_based_discharge_blocked": c._price_based_discharge_blocked,
             "charge_blocked": c.is_charge_effectively_blocked(),
             "discharge_blocked": c.is_discharge_effectively_blocked(),
         }
+        mode_manager = getattr(c, "_autonomous_mode_mgr", None)
+        if mode_manager is not None:
+            attrs.update(mode_manager.pool_attributes())
         charge_blockers = c.get_charge_blockers()
         if charge_blockers:
             attrs["charge_blockers"] = charge_blockers
@@ -1522,6 +1591,7 @@ def _timeline_projection_extension(value: object) -> list[dict[str, object]]:
         "discharge_from_battery_kwh",
         "stored_energy_end_kwh",
         "soc_end_pct",
+        "soc_margin_end_pct",
         "charge_power_w",
         "discharge_power_w",
     }
@@ -2207,6 +2277,11 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
                 _timeline_energy,
                 None,
             ),
+            "soc_margin_end_pct": _timeline_array(
+                _timeline_find(source, ("soc_margin_end_pct",), operations),
+                _timeline_soc,
+                None,
+            ),
             "observed_seconds_by_action": observed,
             "observed_seconds_by_action_by_interval": _timeline_duration_series(
                 raw_observed_by_interval
@@ -2247,6 +2322,71 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
             )
         ),
     }
+
+
+EXCLUDED_DEVICE_STATES = [
+    "paused", "unmeasured", "idle", "priority", "solar_surplus", "excluded", "covered",
+]
+
+
+class ExcludedDeviceStatusSensor(SensorEntity):
+    """What Omnibattery does with one excluded device right now.
+
+    The handling is computed every control cycle (``ExternalLoads``) but was
+    only visible in diagnostics. States: paused, unmeasured, idle, priority
+    (dynamic power control yielding), solar_surplus, excluded, covered.
+    Attributes carry the device's power, the adjustment applied (positive:
+    kept from the battery; negative: added for the battery to cover), the
+    dynamic-power-control phase and blocks, and the panel grouping.
+    """
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = EXCLUDED_DEVICE_STATES
+    _attr_should_poll = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller, index: int) -> None:
+        from .infra.entity_naming import excluded_device_name
+
+        self.hass = hass
+        self.entry = entry
+        self.controller = controller
+        self._device_index = index
+        device = entry.data.get("excluded_devices", [])[index]
+        self._device_label = excluded_device_name(hass, device)
+        self._attr_translation_key = "excluded_device_status"
+        self._attr_translation_placeholders = {"device": self._device_label}
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}excluded_device_status_{index}"
+        self.entity_id = system_entity_id("sensor", f"excluded_device_status_{index}")
+        self._attr_icon = "mdi:information-outline"
+
+    def _state(self):
+        loads = getattr(self.controller, "_external_loads", None)
+        if loads is None:
+            return "idle", {}
+        return loads.device_state(self._device_index)
+
+    @property
+    def native_value(self) -> str:
+        return self._state()[0]
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        from .switch import excluded_device_attributes
+
+        attrs = excluded_device_attributes(self.entry, self._device_index, self._device_label)
+        attrs.update(self._state()[1])
+        return attrs
+
+    @property
+    def device_info(self):
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
 
 
 class DailyOperationTimelineSensor(SensorEntity):
@@ -2480,6 +2620,11 @@ class ConsumptionProfileSensor(SensorEntity):
         forecast = self._forecast()
         return round(forecast.energy_kwh, 3) if forecast is not None else None
 
+    # #990: the 96-value profile and the remaining kWh change through the day.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "hourly_profile_kwh", "interval_profile_kwh", "expected_remaining_kwh"}
+    )
+
     @property
     def extra_state_attributes(self) -> dict:
         forecast = self._forecast()
@@ -2529,13 +2674,14 @@ class ConsumptionProfileCaptureSensor(SensorEntity):
     """Live raw energy captured for the current profile day.
 
     The value is a daily accumulated total and resets at the next local day.
+    No state class: a Recorder backfill can rewrite today's intervals, so the
+    value is not strictly increasing (#956), and it is only a diagnostic.
     """
 
     _attr_has_entity_name = True
     _attr_translation_key = "consumption_profile_capture"
     _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}consumption_profile_capture"
     _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = "kWh"
     _attr_suggested_display_precision = 3
     _attr_icon = "mdi:chart-timeline-variant-shimmer"
@@ -2562,6 +2708,11 @@ class ConsumptionProfileCaptureSensor(SensorEntity):
     def native_value(self) -> float | None:
         capture = self._capture()
         return round(capture["energy_kwh"], 3) if capture is not None else None
+
+    # #990: the capture arrays change as the day accumulates.
+    _unrecorded_attributes = frozenset(
+        {MATCH_ALL, "hourly_capture_kwh", "interval_capture_kwh", "interval_coverage_s"}
+    )
 
     @property
     def extra_state_attributes(self) -> dict:

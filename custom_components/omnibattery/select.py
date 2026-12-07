@@ -32,6 +32,12 @@ from .const import (
     normalize_battery_phase,
     pd_profile_from_params,
 )
+from .drivers.base import (
+    KEY_FORCE_MODE,
+    NativeOperatingMode,
+    is_observed,
+    supports_nom_mode,
+)
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .infra.manual_control import assert_manual_control
@@ -50,17 +56,30 @@ async def async_setup_entry(
 
     # Add Modbus register selects (per battery)
     for coordinator in coordinators:
+        for definition in coordinator.select_definitions:
+            entities.append(MarstekVenusSelect(coordinator, definition))
+
+        controller = hass.data[DOMAIN][entry.entry_id].get("controller")
+        if supports_nom_mode(coordinator) and controller is not None:
+            entities.append(
+                BatteryAutonomousModeSelect(coordinator, controller._autonomous_mode_mgr)
+            )
+
+        # A battery that takes no power command is never allocated to, so the
+        # phase limiter has nothing to limit on it and there is no set-point for
+        # a software force mode to shape.
+        if is_observed(coordinator):
+            continue
+
         # Physical phase is metadata for the safety limiter, not a battery
         # register. It remains available as a live selector whenever the global
         # protection switch is on.
         entities.append(BatteryPhaseSelect(hass, entry, coordinator))
-        for definition in coordinator.select_definitions:
-            entities.append(MarstekVenusSelect(coordinator, definition))
         # Drivers without a force_mode register (Zendure) get a software force
         # mode; the controller applies it via apply_setpoint while global manual
         # mode or this battery's individual manual ownership is active.
         if coordinator.needs_software_manual_control:
-            entities.append(MarstekManualForceModeSelect(coordinator))
+            entities.append(ManualForceModeSelect(coordinator))
 
     # Add weekly full charge day select (system-level, always present: the enable
     # switch is always available, so the day must be pickable before enabling —
@@ -158,6 +177,49 @@ class BatteryPhaseSelect(CoordinatorEntity, SelectEntity):
         return self.coordinator.battery_device_info
 
 
+class BatteryAutonomousModeSelect(CoordinatorEntity, SelectEntity):
+    """Native mode of a battery that regulates on its own.
+
+    Shows what the user asked for. What the battery does and why NOM is held off
+    are in the attributes.
+    """
+
+    def __init__(self, coordinator: MarstekVenusDataUpdateCoordinator, manager) -> None:
+        """Initialize the operating mode selector."""
+        super().__init__(coordinator)
+        self._manager = manager
+
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "autonomous_operating_mode"
+        self._attr_unique_id = f"{coordinator.device_key}_autonomous_operating_mode"
+        self.entity_id = english_entity_id(
+            "select", coordinator.name, "autonomous_operating_mode"
+        )
+        self._attr_options = [mode.value for mode in NativeOperatingMode]
+        self._attr_icon = "mdi:home-lightning-bolt-outline"
+        self._attr_should_poll = False
+
+    @property
+    def current_option(self) -> str:
+        """Return the mode the user asked for."""
+        return self._manager.requested(self.coordinator).value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Return the effective mode and what is holding NOM off."""
+        return self._manager.snapshot(self.coordinator)
+
+    async def async_select_option(self, option: str) -> None:
+        """Store the choice and let the manager act on it."""
+        await self._manager.async_set_requested_mode(self.coordinator, option)
+        self.async_write_ha_state()
+
+    @property
+    def device_info(self):
+        """Return device information for the battery."""
+        return self.coordinator.battery_device_info
+
+
 class MarstekVenusSelect(CoordinatorEntity, SelectEntity):
     """Representation of a Marstek Venus select."""
 
@@ -204,7 +266,7 @@ class MarstekVenusSelect(CoordinatorEntity, SelectEntity):
         assert_manual_control(self.hass, self.coordinator, self.definition["key"])
         value = self._options_map[option]
         await self.coordinator.write_control(self.definition["key"], value, do_refresh=True)
-        if self.definition["key"] == "force_mode":
+        if self.definition["key"] == KEY_FORCE_MODE:
             # Remember the intent: some v3 firmwares drop forced mode during a
             # Modbus stall and the manual loop re-asserts it (issue #477).
             self.coordinator.manual_force_mode = option
@@ -360,6 +422,9 @@ class ChargePrioritySelect(_BatteryNameSelect):
     loses the least to conversion.
     """
 
+    # #990: the live order and its hours change through the day.
+    _unrecorded_attributes = frozenset({"order", "hours_to_full"})
+
     _conf_key = CONF_CHARGE_PRIORITY
     _default = DEFAULT_CHARGE_PRIORITY
     _attr_translation_key = "charge_priority"
@@ -460,7 +525,7 @@ class PdTuningProfileSelect(SelectEntity):
 MANUAL_FORCE_MODE_OPTIONS = ["None", "Charge", "Discharge"]
 
 
-class MarstekManualForceModeSelect(CoordinatorEntity, SelectEntity):
+class ManualForceModeSelect(CoordinatorEntity, SelectEntity):
     """Software force mode for drivers without a force_mode register.
 
     Stores the choice on the coordinator; while the global Manual Mode switch or
@@ -510,7 +575,7 @@ class MarstekManualForceModeSelect(CoordinatorEntity, SelectEntity):
         else:
             # Stop the active manual command once. The controller deliberately
             # does not reassert 0 W on later idle cycles, so Anker users can then
-            # select another Solix operating mode without OmniBattery reverting it.
+            # select another Solix operating mode without Omnibattery reverting it.
             await self.coordinator.apply_power(0, read_back=False)
             await self.coordinator.async_request_refresh()
             self.coordinator.commanded_charge_power = 0

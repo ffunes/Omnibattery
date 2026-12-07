@@ -15,8 +15,10 @@ Transport: aiohttp polling.
 
 Control mapping (net_power_w sign: +charge / -discharge, same as Marstek convention):
   net > 0  → acMode=1 (charge from grid), inputLimit=power,  smartMode=1
+             (smartMode=0 while the off-grid port is on, see apply_setpoint)
   net < 0  → acMode=2 (discharge to home), outputLimit=|power|, smartMode=1
   net == 0 → acMode=2, outputLimit=0, smartMode=1
+             (after 15 min held idle: full standby, see _DEEP_STANDBY_AFTER_S)
 
 smartMode=1 on a write keeps the setpoint in RAM instead of flash, so the per-cycle
 real-time PD writes don't wear the flash. It obeys the commanded acMode and holds the
@@ -39,19 +41,27 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from dataclasses import replace
 from typing import Any, Optional
 
 import aiohttp
 
 from .base import (
+    KEY_MAX_DISCHARGE_POWER,
     BatteryDriver,
     DriverCapabilities,
+    DriverContext,
+    DriverReconciliation,
+    DriverTraits,
     DELIVERED_AC_POWER_KEY,
+    LFP_CELL_VOLTAGE_PROFILE,
     ReadGroup,
+    ReconcileState,
     SetpointResult,
     TelemetrySnapshot,
 )
+from .zendure_flow import ZENDURE_SETUP
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +114,9 @@ _MODEL_POWER_LIMITS: dict[str, tuple[int, int]] = {
 _SOLAR_MPPT_KEYS: frozenset[str] = frozenset({
     "solar_power", "mppt1_power", "mppt2_power", "mppt3_power", "mppt4_power",
 })
+_MPPT_POWER_KEYS: tuple[str, ...] = (
+    "mppt1_power", "mppt2_power", "mppt3_power", "mppt4_power",
+)
 _AC_COUPLED_MODELS: frozenset[str] = frozenset({
     ZENDURE_MODEL_1600AC_PLUS,
     ZENDURE_MODEL_2400AC_PLUS,
@@ -119,6 +132,30 @@ _AGGREGATE_PV_MODELS: frozenset[str] = frozenset({
     # SolarFlow 2400 Pro has DC PV inputs reported as solarInputPower (#630).
     ZENDURE_MODEL_2400AC_PRO,
 })
+# Models proven on hardware to send panel power straight to the house when
+# commanded to discharge at min SOC (#848).
+_FLOOR_PASSTHROUGH_MODELS: frozenset[str] = frozenset({ZENDURE_MODEL_2400AC_PRO})
+# Estimate of the panel power the unit itself keeps while passing through.
+_FLOOR_PASSTHROUGH_MARGIN_W = 20
+# AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
+# unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
+# 800's DC PV: into the pack first, the rest out of the AC port.
+_PV_IN_AC_MODELS: frozenset[str] = frozenset({
+    ZENDURE_MODEL_3000MIX_AC_PLUS,
+    ZENDURE_MODEL_4000MIX_AC_PLUS,
+})
+
+
+def _has_solar(model: str, pv_in: bool) -> bool:
+    return model in _AGGREGATE_PV_MODELS or (pv_in and model in _PV_IN_AC_MODELS)
+
+
+def _excluded_sensor_keys(model: str, pv_in: bool) -> frozenset[str]:
+    if model not in _AC_COUPLED_MODELS:
+        return frozenset()
+    if pv_in and model in _PV_IN_AC_MODELS:
+        return frozenset(_MPPT_POWER_KEYS)
+    return _SOLAR_MPPT_KEYS
 
 # Zendure API property name → logical coordinator key.
 _PROP_TO_KEY: dict[str, str] = {
@@ -174,6 +211,20 @@ _KEY_TO_PROP: dict[str, str] = {v: k for k, v in _PROP_TO_KEY.items()}
 _AC_MODE_CHARGE = 1
 _AC_MODE_DISCHARGE = 2
 
+# #633: holding a 0 W setpoint keeps the inverter awake (~19 W). After this long
+# held idle, write the Gielz1986 zenSDK "full standby" (smartMode=0, both limits
+# 0); the next setpoint wakes it, since it carries smartMode=1. Measured on a
+# 2400 AC+: state held, bundled 200 W discharge echoed in ~1 s, power at ~7 s.
+# ponytail: fixed delay, no option; add one if someone needs another value.
+_DEEP_STANDBY_AFTER_S = 15 * 60
+_DEEP_STANDBY_PAYLOAD = {"smartMode": 0, "outputLimit": 0, "inputLimit": 0}
+
+# The firmware turns the status LEDs off after a while (seen on hw: on at 30 min,
+# off by ~78) while the report keeps lampSwitch=1. Re-writing lampSwitch=1 with
+# smartMode=1 lights them again without a flash write (hw 2026-11-24).
+# ponytail: fixed period under the shortest seen on-time; tune if LEDs still drop.
+_LAMP_REFRESH_S = 20 * 60
+
 # socSet / minSoc are deci-percent on the device (1000 = 100.0%), unlike the
 # whole-percent entity definitions and the rest of the integration. Converted on
 # read (÷10) and write (×10). Confirmed on a 2400 AC+: writing socSet=100 set the
@@ -192,7 +243,7 @@ def _decikelvin_to_c(raw: float) -> float:
 
 # Per-pack telemetry from packData[] is exposed as `pack{N}_{suffix}` logical
 # keys (N is 1-based). They are not in SENSOR_DEFINITIONS — the platform builds
-# one ZendurePackSensor per (pack, spec) from PACK_FIELD_SPECS at setup, sized to
+# one PackFieldSensor per (pack, spec) from PACK_FIELD_SPECS at setup, sized to
 # the real pack count — so the driver pre-scales the values here (the coordinator
 # only scales keys that have a definition). Matches this regex; preserved through
 # the read_telemetry key filter even though no definition lists them.
@@ -230,7 +281,7 @@ def _reported_capacity_kwh(packs: list[dict], pack_count: int | None) -> float |
     return round(sum(capacities), 2)
 
 # Numeric per-pack sensor fields. Each becomes a sensor entity per pack; sn /
-# model / state ride along as attributes on the SoC sensor (see ZendurePackSensor).
+# model / state ride along as attributes on the SoC sensor (see PackFieldSensor).
 PACK_FIELD_SPECS: list[dict] = [
     {"suffix": "soc",              "name": "SOC",              "unit": "%",  "device_class": "battery",     "precision": 0, "icon": "mdi:battery"},
     {"suffix": "voltage",          "name": "Voltage",          "unit": "V",  "device_class": "voltage",     "precision": 2},
@@ -320,6 +371,7 @@ NUMBER_DEFINITIONS: list[dict] = [
      "device_class": "battery", "min": 5,    "max": 50,  "step": 1,
      "scale": 1, "precision": 0, "scan_interval": "low",  "enabled_by_default": True},
     {"key": "inverse_max_power","name": "Max Inverter Output",  "unit": "W",
+     "canonical_key": KEY_MAX_DISCHARGE_POWER,
      "device_class": "power",   "min": 100,  "max": 2400,"step": 10,
      "scale": 1, "precision": 0, "scan_interval": "low",  "enabled_by_default": True},
 ]
@@ -364,6 +416,128 @@ def _number_definitions_for_model(model: str) -> list[dict]:
 class ZendureLocalDriver(BatteryDriver):
     """Local HTTP driver for a single Zendure SolarFlow device."""
 
+    BRAND = "zendure"
+    SETUP = ZENDURE_SETUP
+    TRAITS = DriverTraits(
+        supports_voltage_taper=False,
+        device_owns_initial_config=True,
+        ip_addressed=True,
+        cutoff_without_inverter_state=True,
+        capacity_field="optional",
+        min_soc_range=(5, 50, 12),
+    )
+    LABEL = "Zendure SolarFlow"
+    MANUFACTURER = "Zendure"
+    DEFAULT_MODEL = "Zendure"
+
+    @classmethod
+    def from_config(cls, battery_config, context: DriverContext) -> "ZendureLocalDriver":
+        # Zendure's caps are read-only device traits, not writable registers. The
+        # capability must stay the hardware ceiling (driver default) - feeding the
+        # user-tunable max_charge_power here would trap the soft-max slider's
+        # native_max at the saved value and re-clamp the apply path below it. The
+        # user's runtime ceiling is enforced via coordinator.max_charge_power
+        # instead (soft-max entity + device chargeMaxLimit sync).
+        return cls(
+            battery_config["host"],
+            port=battery_config["port"],
+            model=battery_config.get("zendure_model", ZENDURE_MODEL_2400AC_PRO),
+        )
+
+    def coordinator_attributes(self) -> dict:
+        return {"zendure_model": self._model}
+
+    def reconcile(
+        self, data, *, reason, state: ReconcileState | None = None
+    ) -> DriverReconciliation | None:
+        """Promote a legacy entry to the detected model; follow the device's values."""
+        if state is None:
+            return None
+        if reason == "connect":
+            return self._reconcile_detected_model(state)
+        if reason == "poll":
+            return self._reconcile_reported_limits(data, state)
+        return None
+
+    def _reconcile_detected_model(
+        self, state: ReconcileState
+    ) -> DriverReconciliation | None:
+        detected_model = self.model_key
+        if not detected_model:
+            return None
+        caps = self._capabilities
+        model_changed = detected_model != state.attributes.get("zendure_model")
+        charge_cap_changed = state.device_max_charge_power != caps.max_charge_power_w
+        discharge_cap_changed = (
+            state.device_max_discharge_power != caps.max_discharge_power_w
+        )
+        if not (model_changed or charge_cap_changed or discharge_cap_changed):
+            return None
+        persist: dict = {}
+        if model_changed:
+            persist["zendure_model"] = detected_model
+        if charge_cap_changed:
+            persist["device_max_charge_power"] = caps.max_charge_power_w
+        if discharge_cap_changed:
+            persist["device_max_discharge_power"] = caps.max_discharge_power_w
+        return DriverReconciliation(
+            device_max_charge_power=(
+                caps.max_charge_power_w if charge_cap_changed else None
+            ),
+            device_max_discharge_power=(
+                caps.max_discharge_power_w if discharge_cap_changed else None
+            ),
+            attributes={"zendure_model": detected_model} if model_changed else {},
+            persist=persist,
+            definitions_changed=model_changed,
+            message=(
+                "Synchronized Zendure device profile %s (%d W charge / %d W discharge)"
+                % (detected_model, caps.max_charge_power_w, caps.max_discharge_power_w)
+            ),
+        )
+
+    def _reconcile_reported_limits(
+        self, data, state: ReconcileState
+    ) -> DriverReconciliation | None:
+        """Adopt inverseMaxPower as the discharge cap, soc_set/min_soc as SOC limits."""
+        if not data:
+            return None
+        configured_discharge = None
+        persist: dict = {}
+        message = None
+        reported_limit = data.get("inverse_max_power")
+        if reported_limit is not None:
+            try:
+                reported_limit = int(reported_limit)
+            except (TypeError, ValueError):
+                reported_limit = 0
+            if (
+                reported_limit > 0
+                and reported_limit != state.configured_max_discharge_power
+            ):
+                configured_discharge = reported_limit
+                persist["max_discharge_power"] = reported_limit
+                message = "Synchronized Zendure inverseMaxPower %d W → %d W" % (
+                    min(
+                        state.device_max_discharge_power,
+                        state.configured_max_discharge_power,
+                    ),
+                    min(state.device_max_discharge_power, reported_limit),
+                )
+        # Registerless: the device SOC ceiling/floor are soc_set / min_soc, not
+        # charging_/discharging_cutoff_capacity, so adopt them as max_soc/min_soc.
+        max_soc = int(data["soc_set"]) if "soc_set" in data else None
+        min_soc = int(data["min_soc"]) if "min_soc" in data else None
+        if configured_discharge is None and max_soc is None and min_soc is None:
+            return None
+        return DriverReconciliation(
+            configured_max_discharge_power=configured_discharge,
+            max_soc=max_soc,
+            min_soc=min_soc,
+            persist=persist,
+            message=message,
+        )
+
     def __init__(
         self,
         host: str,
@@ -387,6 +561,14 @@ class ZendureLocalDriver(BatteryDriver):
         self._session: Optional[aiohttp.ClientSession] = session
         self._connected = False
         self._shutting_down = False
+        # gridOffMode normal (0) or economy (1); refreshed on every poll (#882).
+        self._offgrid_port_on = False
+        # PV-IN AC switched on (pvacSwitch=1, #529); refreshed on every report.
+        self._pv_in = False
+        # Monotonic start of the current held-idle stretch (#633), None if not idle.
+        self._idle_since: float | None = None
+        # Monotonic time of the last status-LED refresh, None until the first poll.
+        self._lamp_refreshed_at: float | None = None
         self._sn: Optional[str] = None  # populated from first GET response
         self._product: Optional[str] = None  # device model from the report root
         self._model = model
@@ -405,7 +587,10 @@ class ZendureLocalDriver(BatteryDriver):
                 default_discharge_power if max_discharge_power_w is None else max_discharge_power_w
             ),
             has_mppt_pv=model in _MPPT_MODELS,
-            has_solar_telemetry=model in _AGGREGATE_PV_MODELS,
+            mppt_power_keys=(
+                () if model in _AC_COUPLED_MODELS else _MPPT_POWER_KEYS
+            ),
+            has_solar_telemetry=_has_solar(model, self._pv_in),
             has_alarm_registers=True,    # faultLevel + is_error
             has_rs485_control=False,
             has_energy_counters=False,   # no kWh / capacity in the report; synthesised
@@ -414,9 +599,10 @@ class ZendureLocalDriver(BatteryDriver):
             setpoint_confirm_reliable=False,  # HTTP report echoes the previous limit for ~2 s
             independent_power_planes=False,  # AC and cell power read identical (#556)
             actuator_latency_s=3.0,      # HTTP write + ~2-3 s engage/echo latency
+            cell_voltage_profile=LFP_CELL_VOLTAGE_PROFILE,  # publishes max_cell_voltage
         )
 
-        _excluded = _SOLAR_MPPT_KEYS if model in _AC_COUPLED_MODELS else frozenset()
+        _excluded = _excluded_sensor_keys(model, self._pv_in)
         _sensor_defs = [d for d in SENSOR_DEFINITIONS if d["key"] not in _excluded]
         _number_defs = _number_definitions_for_model(model)
 
@@ -478,8 +664,8 @@ class ZendureLocalDriver(BatteryDriver):
         """Numeric per-pack sensor fields (see PACK_FIELD_SPECS).
 
         The sensor platform reads this back to build one entity per (pack, field),
-        sized to the live pack count. Absent on the Marstek driver, so the platform
-        getattr's it and skips per-pack entities for brands that don't expose packs.
+        sized to the live pack count. Empty on the base class, so brands that
+        don't expose packs get no per-pack entities.
         """
         return PACK_FIELD_SPECS
 
@@ -522,6 +708,7 @@ class ZendureLocalDriver(BatteryDriver):
         self._sn = data.get("sn")
         self._product = data.get("product")
         self._update_model_from_product(self._product)
+        self._update_pv_in(data.get("properties", {}))
         self._connected = True
         _LOGGER.info("Connected to Zendure device at %s (sn=%s)", self._base_url, self._sn)
         return True
@@ -560,8 +747,11 @@ class ZendureLocalDriver(BatteryDriver):
         if self._product is None:
             self._product = data.get("product")
         self._update_model_from_product(self._product)
+        self._update_pv_in(data.get("properties", {}))
 
         snapshot = self._snapshot_from_report(data)
+        await self._maybe_deep_standby(data.get("properties", {}))
+        await self._maybe_refresh_lamp(data.get("properties", {}))
 
         if keys is not None:
             # max_charge_power is a control attribute (it drives PD allocation),
@@ -576,6 +766,65 @@ class ZendureLocalDriver(BatteryDriver):
 
         return snapshot
 
+    async def _maybe_deep_standby(self, props: dict) -> None:
+        """Full standby once the device has held a 0 W setpoint for 15 min (#633).
+
+        Judged on the fresh report, so it also arms after a restart. Only the
+        plain idle hold of an AC-only unit qualifies: no pack or solar power, off-grid port off
+        (#882 loads), not calibrating. Once written the report shows smartMode=0,
+        which ends the stretch, so it fires once per idle period.
+        """
+        held_idle = (
+            not self._shutting_down
+            # ponytail: AC-only units, as in Gielz's package; whether PV keeps
+            # charging in full standby is untested, extend once someone checks.
+            and self._model in _AC_COUPLED_MODELS
+            and not self._pv_in
+            and props.get("acMode") == _AC_MODE_DISCHARGE
+            and props.get("outputLimit") == 0
+            and props.get("smartMode") == 1
+            and not props.get("packInputPower")
+            and not props.get("outputPackPower")
+            and not props.get("solarInputPower")
+            and not self._offgrid_port_on
+            and props.get("socStatus") != 1
+        )
+        if not held_idle:
+            self._idle_since = None
+            return
+        now = time.monotonic()
+        if self._idle_since is None:
+            self._idle_since = now
+            return
+        if now - self._idle_since < _DEEP_STANDBY_AFTER_S:
+            return
+        self._idle_since = None
+        if await self._post_write(dict(_DEEP_STANDBY_PAYLOAD)):
+            _LOGGER.info("Zendure %s: idle 15 min, full standby", self._base_url)
+
+    async def _maybe_refresh_lamp(self, props: dict) -> None:
+        """Re-assert lampSwitch=1 every 20 min so the firmware keeps the LEDs lit.
+
+        Skipped while the user has them off, in smartMode=0 (full standby or a
+        #882 off-grid charge: a smartMode=1 write would undo either) and with
+        the off-grid port on.
+        """
+        if (
+            self._shutting_down
+            or props.get("lampSwitch") != 1
+            or props.get("smartMode") != 1
+            or self._offgrid_port_on
+        ):
+            return
+        now = time.monotonic()
+        if self._lamp_refreshed_at is None:
+            self._lamp_refreshed_at = now
+            return
+        if now - self._lamp_refreshed_at < _LAMP_REFRESH_S:
+            return
+        self._lamp_refreshed_at = now
+        await self._post_write({"lampSwitch": 1, "smartMode": 1})
+
     def _snapshot_from_report(self, data: dict) -> TelemetrySnapshot:
         """Map a /properties/report payload to a logical-key snapshot.
 
@@ -584,6 +833,7 @@ class ZendureLocalDriver(BatteryDriver):
         synthesised battery_power stay in one place.
         """
         props = data.get("properties", {})
+        self._offgrid_port_on = props.get("gridOffMode") in (0, 1)
         snapshot: TelemetrySnapshot = {}
         for prop, key in _PROP_TO_KEY.items():
             if prop in props:
@@ -597,6 +847,16 @@ class ZendureLocalDriver(BatteryDriver):
         for key in _DECIPERCENT_KEYS:
             if snapshot.get(key) is not None:
                 snapshot[key] = snapshot[key] / 10
+
+        # PV-IN AC (#529): the inverter on that port is gridOffPower2, negative
+        # while it delivers. solarInputPower is the DC input, always 0 here.
+        if self._pv_in and self._model in _PV_IN_AC_MODELS:
+            pv_in_w = props.get("gridOffPower2")
+            snapshot["solar_power"] = (
+                max(0, -pv_in_w)
+                if isinstance(pv_in_w, (int, float)) and not isinstance(pv_in_w, bool)
+                else None
+            )
 
         # hyperTmp is deci-Kelvin (zenSDK); the offset can't ride the entity
         # scale, so convert here (entity scale is 1).
@@ -712,16 +972,41 @@ class ZendureLocalDriver(BatteryDriver):
                 else default_discharge_power
             ),
             has_mppt_pv=detected in _MPPT_MODELS,
-            has_solar_telemetry=detected in _AGGREGATE_PV_MODELS,
+            mppt_power_keys=(
+                () if detected in _AC_COUPLED_MODELS else _MPPT_POWER_KEYS
+            ),
+            has_solar_telemetry=_has_solar(detected, self._pv_in),
         )
 
         # The AC+ profile omits DC MPPT entities; the Pro profile exposes them.
         # Rebuild the definitions/read group so promotion remains correct if an
         # entry was instantiated with the old generic profile.
-        excluded = _SOLAR_MPPT_KEYS if detected in _AC_COUPLED_MODELS else frozenset()
+        self._rebuild_definitions()
+
+    def _update_pv_in(self, props: dict) -> None:
+        """Follow pvacSwitch: PV-IN AC counts as solar only while it is on (#529).
+
+        A Mix AC+ with nothing on PV-IN must not become a permanent 0 W solar
+        source. Entities are created at setup (connect() runs first), so a later
+        switch change shows its solar entity after a reload.
+        """
+        if "pvacSwitch" not in props:
+            return
+        pv_in = props["pvacSwitch"] == 1
+        if pv_in == self._pv_in:
+            return
+        self._pv_in = pv_in
+        self._capabilities = replace(
+            self._capabilities,
+            has_solar_telemetry=_has_solar(self._model, pv_in),
+        )
+        self._rebuild_definitions()
+
+    def _rebuild_definitions(self) -> None:
+        excluded = _excluded_sensor_keys(self._model, self._pv_in)
         sensor_defs = [d for d in SENSOR_DEFINITIONS if d["key"] not in excluded]
         self._definitions["sensor"] = sensor_defs
-        number_defs = _number_definitions_for_model(detected)
+        number_defs = _number_definitions_for_model(self._model)
         self._definitions["number"] = number_defs
         self._definitions["all"] = (
             sensor_defs
@@ -758,10 +1043,24 @@ class ZendureLocalDriver(BatteryDriver):
         write_control) send smartMode=0 so they commit to flash and survive
         reboots — smartMode is sticky, so they can't rely on omitting it (the
         power loop leaves the device in smartMode=1).
+
+        Exception (#882, verified on a 2400 AC+): with the off-grid port in
+        normal or economy mode and a load on it, a smartMode=1 charge goes to
+        bypass (pass=3): the grid feeds only the off-grid load and the pack
+        gets 0 W. The same write with smartMode=0 charges. So a charge sends
+        smartMode=0 while the port is on, at the cost of a likely flash write
+        per charge setpoint change (RAM vs flash is not observable through the
+        API). Discharge with smartMode=1 is unaffected.
         """
+        # A new command restarts the idle count: the report still echoes the
+        # previous setpoint for ~2 s, so a poll in between must not look idle.
+        self._idle_since = None
         if net_power_w > 0:
             power = min(net_power_w, self._capabilities.max_charge_power_w)
-            payload: dict[str, Any] = {"acMode": _AC_MODE_CHARGE, "inputLimit": power, "smartMode": 1}
+            payload: dict[str, Any] = {
+                "acMode": _AC_MODE_CHARGE, "inputLimit": power,
+                "smartMode": 0 if self._offgrid_port_on else 1,
+            }
             applied_net = power
         elif net_power_w < 0:
             power = min(-net_power_w, self._capabilities.max_discharge_power_w)
@@ -859,6 +1158,26 @@ class ZendureLocalDriver(BatteryDriver):
         limit = data.get("output_limit")
         return -int(limit) if limit is not None else None
 
+    def is_self_managed(self, data: dict) -> bool:
+        # socStatus 1 = the device is calibrating its SOC and ignores setpoints.
+        return data.get("soc_status") == 1
+
+    def device_max_soc(self, data: dict) -> float | None:
+        if "soc_set" not in data:
+            return None
+        value = data["soc_set"]
+        # A published-but-unknown Target SOC (None) still counts as "the device
+        # keeps its own ceiling"; 0.0 is the placeholder for that case.
+        return 0.0 if value is None else float(value)
+
+    def floor_passthrough_w(self, data: dict) -> Optional[int]:
+        if self._model not in _FLOOR_PASSTHROUGH_MODELS:
+            return None
+        solar = data.get("solar_power")
+        if not isinstance(solar, (int, float)) or isinstance(solar, bool):
+            return None
+        return max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+
     @property
     def control_dependency_keys(self) -> frozenset:
         # ac_mode + input/output_limit feed net_power_from_data, which the
@@ -867,7 +1186,8 @@ class ZendureLocalDriver(BatteryDriver):
         # control dependencies they would never be polled, net_power_from_data
         # would always return None, the skip would never fire, and the device
         # would be rewritten every PD cycle for nothing.
-        return frozenset({"ac_mode", "input_limit", "output_limit"})
+        # solar_power feeds floor_passthrough_w even with its entity disabled.
+        return frozenset({"ac_mode", "input_limit", "output_limit", "solar_power"})
 
     # --- concrete methods (not on BatteryDriver ABC) ------------------------
     # These mirror the Marstek-side concrete API so the coordinator can call
@@ -902,10 +1222,6 @@ class ZendureLocalDriver(BatteryDriver):
         return await self._post_write(
             {"acMode": _AC_MODE_DISCHARGE, "outputLimit": 0, "smartMode": 1}
         )
-
-    async def set_rs485_control(self, enable: bool) -> bool:
-        """No-op: Zendure has no RS485 control mode."""
-        return False
 
     # --- internal HTTP helpers ----------------------------------------------
 
