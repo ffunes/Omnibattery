@@ -43,7 +43,7 @@ Omnibattery puede coordinar marcas compatibles en la misma instalación. Consult
 
 -   :material-currency-eur: **Cargar cuando la energía de red tiene sentido**
 
-    Usa franjas horarias o precios de electricidad para comprar solo la energía que previsiblemente necesitará tu casa.
+    Usa franjas horarias o precios de electricidad para comprar solo la energía que previsiblemente necesitará tu casa. No hacen falta placas solares: la batería se carga en las horas baratas y cubre la casa en las caras.
 
 -   :material-battery-sync: **Coordinar varias baterías**
 

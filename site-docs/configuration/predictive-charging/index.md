@@ -15,6 +15,8 @@ All three modes calculate whether energy is missing. The difference is who choos
 
 **Use it if** your tariff has cheaper periods and you want Omnibattery to buy only the energy it expects the home to need.
 
+**No solar panels?** It works too. Without a solar forecast, Omnibattery plans with no sun: it buys in the cheap hours what the home will use in the expensive ones. The price gap must cover the battery's charge and discharge losses.
+
 **You do not need it if** grid energy costs the same all day, you want the battery to charge only from solar, or another energy manager already schedules grid charging.
 
 ## Before you start

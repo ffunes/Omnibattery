@@ -43,7 +43,7 @@ Omnibattery can coordinate supported brands in the same installation. Check the 
 
 -   :material-currency-eur: **Charge when grid energy makes sense**
 
-    Use time windows or electricity prices to buy only the energy your home is expected to need.
+    Use time windows or electricity prices to buy only the energy your home is expected to need. No solar panels needed: the battery charges in the cheap hours and covers the home in the expensive ones.
 
 -   :material-battery-sync: **Coordinate several batteries**
 

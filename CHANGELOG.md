@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Works without solar panels, now in the docs**: README, docs home and predictive charging page; the battery charges in cheap hours and covers the home in expensive ones.
+
 ## [2.0.0b7] - 2026-12-06
 
 ### Added

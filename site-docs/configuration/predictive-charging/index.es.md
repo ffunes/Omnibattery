@@ -15,6 +15,8 @@ Los tres modos calculan si falta energía. La diferencia es quién decide cuánd
 
 **Úsalo si…** tu tarifa tiene periodos más baratos y quieres que Omnibattery compre solo la energía que espera que necesite la vivienda.
 
+**¿No tienes placas solares?** También funciona. Sin previsión solar, Omnibattery planifica sin sol: compra en las horas baratas lo que la vivienda gastará en las caras. La diferencia de precio tiene que cubrir las pérdidas de carga y descarga de la batería.
+
 **No lo necesitas si…** la energía de la red cuesta lo mismo todo el día, quieres que la batería cargue solo con solar o ya hay otro gestor energético que programa la carga desde red.
 
 ## Antes de empezar
