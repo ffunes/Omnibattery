@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.core import State
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from custom_components.omnibattery.drivers import AnkerModbusDriver
 from custom_components.omnibattery.sensors.calculated_sensors import (
     MarstekVenusEfficiencySensor,
 )
@@ -161,3 +165,143 @@ def test_zendure_pv_keeps_lifetime_counter_efficiency(model):
     })
 
     assert sensor._integrate_mode is False
+
+
+class _AnkerCoordinator(SimpleNamespace):
+    """Capabilities stay live, as on the real coordinator (the SKU can change)."""
+
+    @property
+    def capabilities(self):
+        return self.driver.capabilities
+
+
+def _anker_sensor(product_code, **data):
+    driver = AnkerModbusDriver("1.2.3.4", 502, 1, client=AsyncMock())
+    driver._set_product_code(product_code)
+    coordinator = _AnkerCoordinator(
+        name="Anker", device_key="anker_1", driver=driver, data=dict(data)
+    )
+    sensor = MarstekVenusEfficiencySensor(coordinator, {
+        "key": "round_trip_efficiency_total",
+        "dependency_keys": {
+            "charge": "total_charging_energy",
+            "discharge": "total_discharging_energy",
+        },
+    })
+    sensor._accumulate()  # seeds the baselines
+    return sensor
+
+
+def _run(sensor, seconds, **data):
+    """Feed one reading held for ``seconds``, in 300 s samples (under the gap limit)."""
+    sensor.coordinator.data.update(data)
+    for _ in range(int(seconds // 300)):
+        sensor._last_mono -= 300.0
+        sensor._accumulate()
+
+
+def test_anker_without_pv_measures_the_round_trip_at_the_ac_port():
+    """#706: on a Max AC every kWh in and out crosses 10208, standby included;
+    the SOC change settles the endpoints."""
+    sensor = _anker_sensor(
+        "DMWH", ac_port_power=0, battery_soc=20, battery_total_energy=5.0
+    )
+    assert sensor._integrate_mode is False
+
+    _run(sensor, 1800, ac_port_power=-5000)  # half the charge
+    assert sensor.native_value is None       # under one battery's worth
+    _run(sensor, 1800, battery_soc=100)      # SOC 20 -> 100: 4 kWh kept
+    assert sensor._charge_ac_kwh == pytest.approx(5.0)
+    assert sensor.native_value == pytest.approx(80.0)
+
+    _run(sensor, 3600, ac_port_power=-10)    # standby draw: no floor without PV
+    _run(sensor, 3600, ac_port_power=3600, battery_soc=20)
+
+    assert sensor._charge_ac_kwh == pytest.approx(5.01)
+    assert sensor._discharge_ac_kwh == pytest.approx(3.6)
+    assert sensor._stored_kwh == pytest.approx(0.0)
+    assert sensor.native_value == pytest.approx(3.6 / 5.01 * 100, abs=0.01)
+    assert sensor.extra_state_attributes["method"] == "ac_port"
+
+
+def test_anker_without_pv_skips_a_gap_on_both_sides():
+    sensor = _anker_sensor(
+        "DMWH", ac_port_power=-5000, battery_soc=20, battery_total_energy=5.0
+    )
+    sensor.coordinator.data["battery_soc"] = 60
+    sensor._last_mono -= 700.0  # HA stalled: neither the AC nor the SOC move is booked
+    sensor._accumulate()
+
+    assert sensor._charge_ac_kwh == 0.0
+    assert sensor._stored_kwh == 0.0
+
+
+def test_anker_above_100_percent_reads_unknown():
+    """A wrong 10208 sign or a counter fault must not come back as 100 %."""
+    sensor = _anker_sensor("DMWH", battery_total_energy=5.0)
+    sensor._charge_ac_kwh, sensor._discharge_ac_kwh = 5.0, 6.0
+
+    assert sensor.native_value is None
+
+
+def test_anker_with_pv_compares_the_port_with_the_counters_while_pv_is_idle():
+    """#706: a Solarbank 4 / Max charges its cells from the panels too, so each
+    leg is 10208 against 10262/10264 with PV idle; the 2.0.0 mode compared
+    10008 with itself and read 100 %."""
+    sensor = _anker_sensor(
+        "DN7M", ac_port_power=0, solar_power=0, battery_soc=50,
+        total_charging_energy=100.0, total_discharging_energy=200.0,
+    )
+    assert sensor._integrate_mode is False
+
+    # Night discharge: 5 kWh out of the port, 6 kWh off the counter.
+    for _ in range(12):
+        data = sensor.coordinator.data
+        _run(sensor, 300, ac_port_power=5000,
+             total_discharging_energy=data["total_discharging_energy"] + 0.5)
+    assert sensor._discharge_dc_kwh == pytest.approx(6.0)
+    assert sensor.native_value == pytest.approx((5 / 6) ** 2 * 100, abs=0.01)
+
+    # Sun charging the cells, then standby: neither is booked, not even later.
+    _run(sensor, 3600, solar_power=800, ac_port_power=500, total_charging_energy=103.0)
+    _run(sensor, 600, solar_power=0, ac_port_power=-15, total_charging_energy=103.1)
+    assert sensor._charge_dc_kwh == 0.0
+    assert sensor._charge_ac_kwh == 0.0
+
+    # Grid charge with PV idle: 6 kWh in, 5.4 kWh onto the counter.
+    for _ in range(12):
+        data = sensor.coordinator.data
+        _run(sensor, 300, ac_port_power=-6000,
+             total_charging_energy=data["total_charging_energy"] + 0.45)
+    assert sensor._charge_dc_kwh == pytest.approx(5.4)
+    assert sensor.native_value == pytest.approx(0.9 * (5 / 6) * 100, abs=0.01)
+
+
+def test_anker_with_pv_ignores_a_garbled_counter_jump():
+    sensor = _anker_sensor(
+        "DN7M", ac_port_power=5000, solar_power=0,
+        total_charging_energy=100.0, total_discharging_energy=200.0,
+    )
+    _run(sensor, 300, total_discharging_energy=900.0)
+
+    assert sensor._discharge_dc_kwh == 0.0
+
+
+async def test_anker_does_not_restore_the_2_0_0_buckets(monkeypatch):
+    """2.0.0 stored Anker buckets with AC equal to DC (~100 %): start over."""
+    monkeypatch.setattr(CoordinatorEntity, "async_added_to_hass", AsyncMock())
+    buckets = {"charge_ac_kwh": 9.0, "charge_dc_kwh": 9.0,
+               "discharge_ac_kwh": 8.0, "discharge_dc_kwh": 8.0}
+
+    sensor = _anker_sensor("DN7M")
+    sensor.async_get_last_state = AsyncMock(return_value=State("sensor.x", "100", buckets))
+    await sensor.async_added_to_hass()
+    assert sensor._charge_ac_kwh == 0.0
+
+    sensor = _anker_sensor("DN7M")
+    sensor.async_get_last_state = AsyncMock(return_value=State(
+        "sensor.x", "80", {**buckets, "method": "ac_port", "stored_kwh": 1.5}
+    ))
+    await sensor.async_added_to_hass()
+    assert sensor._charge_ac_kwh == 9.0
+    assert sensor._stored_kwh == 1.5

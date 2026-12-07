@@ -19,7 +19,12 @@ from ..energy import (
     BACKUP_DAILY_DISCHARGING_ENERGY_KEY,
     effective_total_discharging_energy,
 )
-from ..drivers.base import BATTERY_DC_POWER_KEY, DELIVERED_AC_POWER_KEY, mppt_power_keys
+from ..drivers.base import (
+    AC_PORT_POWER_KEY,
+    BATTERY_DC_POWER_KEY,
+    DELIVERED_AC_POWER_KEY,
+    mppt_power_keys,
+)
 from ..infra.coordinator import MarstekVenusDataUpdateCoordinator
 from ..infra.entity_naming import english_entity_id
 from ..tracking.backfill import local_day_bounds
@@ -36,6 +41,14 @@ _MPPT_ZERO_W = 10.0
 # Ignore samples where either plane is near idle: standby self-consumption and
 # zero-crossings carry no useful conversion information and would just add noise.
 _MIN_POWER_W = 20.0
+
+# Battery-side counters move in 0.1 kWh steps: a leg measured against them needs
+# this much before one step is ~2 % of it (#706).
+_MIN_COUNTER_KWH = 5.0
+
+# Marks buckets measured at the AC port. The ones 2.0.0 stored for Anker compared
+# 10008 with itself (~100 %) and must not be restored (#706).
+_PORT_METHOD = "ac_port"
 
 
 async def async_setup_entry(
@@ -58,6 +71,9 @@ async def async_setup_entry(
 
 class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Representation of a Marstek Venus efficiency sensor."""
+
+    # Unit that meters its own AC port (Anker 10208, #706).
+    _port_metered = False
 
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict
@@ -88,12 +104,14 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         # accurate hardware counters; only capabilities marked as independent PV
         # use integration.
         capabilities = getattr(coordinator, "capabilities", None)
+        self._port_metered = bool(getattr(capabilities, "ac_port_metered", False))
         self._integrate_mode = bool(
             (
                 getattr(capabilities, "has_mppt_pv", False)
                 or getattr(capabilities, "has_solar_telemetry", False)
             )
             and getattr(capabilities, "independent_power_planes", True)
+            and not self._port_metered
         )
         # Energy on each plane, split by direction (kWh), MPPT=0 windows only.
         self._charge_ac_kwh = 0.0      # AC drawn while charging the cells
@@ -101,6 +119,11 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         self._discharge_ac_kwh = 0.0   # AC delivered while discharging
         self._discharge_dc_kwh = 0.0   # DC extracted while discharging
         self._last_mono: float | None = None
+        # AC-port mode: SOC change booked between samples (units without PV), and
+        # the last SOC / counters seen.
+        self._stored_kwh = 0.0
+        self._last_soc = None
+        self._last_counters = None
         # Lets the controller read the integrated legs (not in coordinator.data).
         coordinator.efficiency_sensor = self
 
@@ -119,6 +142,8 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
     @property
     def native_value(self):
         """Return round-trip efficiency (%)."""
+        if self._port_metered:
+            return self._port_round_trip()
         if self._integrate_mode:
             charge_eff, discharge_eff = self._leg_efficiencies()
             # A DC-coupled-PV unit (Venus A/D) charges its cells through the
@@ -159,14 +184,62 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
             return None
         return round(ratio * 100, 2)
 
+    def _port_has_pv(self) -> bool:
+        # Read per sample: the SKU, and so whether it has PV, can be learnt after setup.
+        return bool(getattr(self.coordinator.capabilities, "has_solar_telemetry", False))
+
+    def _port_round_trip(self):
+        """Round trip (%) measured at the AC port (#706), None until trustworthy.
+
+        Without PV every kWh in and out crosses the port, so their ratio is the
+        round trip, standby included; the SOC change settles the endpoints. With
+        PV the panels also charge the cells, so each leg compares the port with
+        the battery-side counters while PV is idle.
+        """
+        if self._port_has_pv():
+            charge = (
+                self._charge_dc_kwh / self._charge_ac_kwh
+                if self._charge_dc_kwh >= _MIN_COUNTER_KWH and self._charge_ac_kwh > 0
+                else None
+            )
+            discharge = (
+                self._discharge_ac_kwh / self._discharge_dc_kwh
+                if self._discharge_dc_kwh >= _MIN_COUNTER_KWH
+                else None
+            )
+            if charge is None and discharge is None:
+                return None
+            # As in the dual-plane mode, one leg stands in for the other until
+            # both are measured (charge needs a grid charge with PV idle).
+            charge = charge if charge is not None else discharge
+            discharge = discharge if discharge is not None else charge
+            ratio = charge * discharge
+        else:
+            capacity = (self.coordinator.data or {}).get("battery_total_energy") or 0
+            # Wait for a battery's worth of charge, so SOC steps are small against it.
+            if capacity <= 0 or self._charge_ac_kwh < capacity:
+                return None
+            ratio = (self._discharge_ac_kwh + self._stored_kwh) / self._charge_ac_kwh
+        # Outside (0, 100 %] means a wrong sign or a counter fault: unknown, not 100 %.
+        return round(ratio * 100, 2) if 0 < ratio <= 1.0 else None
+
     @property
     def extra_state_attributes(self):
-        """Expose per-leg efficiency and integrated energy (vA/vD only).
+        """Expose per-leg efficiency and integrated energy (vA/vD and AC-port units).
 
         The energy buckets survive restarts; the leg efficiencies give partial
         visibility before a full round trip (e.g. a unit that only discharges at
         night surfaces its discharge efficiency while round-trip stays None).
         """
+        if self._port_metered:
+            return {
+                "method": _PORT_METHOD,
+                "charge_ac_kwh": round(self._charge_ac_kwh, 4),
+                "discharge_ac_kwh": round(self._discharge_ac_kwh, 4),
+                "charge_dc_kwh": round(self._charge_dc_kwh, 4),
+                "discharge_dc_kwh": round(self._discharge_dc_kwh, 4),
+                "stored_kwh": round(self._stored_kwh, 4),
+            }
         if not self._integrate_mode:
             return None
         charge_eff, discharge_eff = self._leg_efficiencies()
@@ -182,17 +255,21 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
     async def async_added_to_hass(self) -> None:
         """Restore integrated energy counters on startup."""
         await super().async_added_to_hass()
-        if not self._integrate_mode:
+        if not (self._integrate_mode or self._port_metered):
             return
         last = await self.async_get_last_state()
-        if last is not None:
-            try:
-                self._charge_ac_kwh = float(last.attributes.get("charge_ac_kwh") or 0.0)
-                self._charge_dc_kwh = float(last.attributes.get("charge_dc_kwh") or 0.0)
-                self._discharge_ac_kwh = float(last.attributes.get("discharge_ac_kwh") or 0.0)
-                self._discharge_dc_kwh = float(last.attributes.get("discharge_dc_kwh") or 0.0)
-            except (TypeError, ValueError):
-                pass
+        if last is None:
+            return
+        if self._port_metered and last.attributes.get("method") != _PORT_METHOD:
+            return  # buckets from before the AC-port measure (#706): start over
+        try:
+            self._charge_ac_kwh = float(last.attributes.get("charge_ac_kwh") or 0.0)
+            self._charge_dc_kwh = float(last.attributes.get("charge_dc_kwh") or 0.0)
+            self._discharge_ac_kwh = float(last.attributes.get("discharge_ac_kwh") or 0.0)
+            self._discharge_dc_kwh = float(last.attributes.get("discharge_dc_kwh") or 0.0)
+            self._stored_kwh = float(last.attributes.get("stored_kwh") or 0.0)
+        except (TypeError, ValueError):
+            pass
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -202,6 +279,9 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
 
     def _accumulate(self) -> None:
         """Integrate AC- and DC-plane energy by direction, while PV is idle."""
+        if self._port_metered:
+            self._accumulate_port()
+            return
         if not self._integrate_mode:
             return
         data = self.coordinator.data
@@ -254,6 +334,48 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         else:            # discharging the cells: DC extracted, AC delivered
             self._discharge_ac_kwh += ac_kwh
             self._discharge_dc_kwh += dc_kwh
+
+    def _accumulate_port(self) -> None:
+        """Integrate the AC port by direction (#706); with PV, the counters as DC side."""
+        data = self.coordinator.data
+        if not data:
+            return
+        ac = data.get(AC_PORT_POWER_KEY)  # +out / -in
+        soc = data.get("battery_soc")
+        counters = (data.get("total_charging_energy"), data.get("total_discharging_energy"))
+        now = time.monotonic()
+        # Every baseline moves on every sample, so a skipped span is never booked.
+        last, self._last_mono = self._last_mono, now
+        last_soc, self._last_soc = self._last_soc, soc
+        last_counters, self._last_counters = self._last_counters, counters
+        if last is None or ac is None:
+            return
+        dt = now - last
+        if dt <= 0 or dt > _MAX_INTEGRATION_GAP_S:
+            return
+        ac_kwh = abs(ac) * dt / 3_600_000.0
+        if self._port_has_pv():
+            # Panels feeding the cells, or standby (it would pile into the charge
+            # side with no counter step behind it): skip.
+            if (data.get("solar_power") or 0.0) > _MPPT_ZERO_W or abs(ac) < _MIN_POWER_W:
+                return
+            if last_counters is None or None in counters or None in last_counters:
+                return
+            charged = counters[0] - last_counters[0]
+            discharged = counters[1] - last_counters[1]
+            # A reset, or a garbled 32-bit read far beyond what the port moved.
+            if charged < 0 or discharged < 0 or charged + discharged > 0.2 + 2 * ac_kwh:
+                return
+            self._charge_dc_kwh += charged
+            self._discharge_dc_kwh += discharged
+        else:
+            capacity = data.get("battery_total_energy")
+            if soc is not None and last_soc is not None and capacity:
+                self._stored_kwh += (soc - last_soc) / 100.0 * capacity
+        if ac < 0:
+            self._charge_ac_kwh += ac_kwh
+        else:
+            self._discharge_ac_kwh += ac_kwh
 
     @property
     def device_info(self):

@@ -52,6 +52,8 @@ El mapa de registros común proporciona estado de carga (SOC), potencia de bater
 
     Los códigos de producto Solarbank 4 E5000 Pro exponen una fuente solar independiente. Los campos solares de Max AC y XE AC se obtienen del cálculo propio de CA de la batería y se excluyen del total solar de Omnibattery.
 
+    **Round-Trip Efficiency Total** se mide en el puerto de CA (registro de entrada `10208`): los contadores de vida útil `10262`/`10264` cuentan en el lado de la batería, así que su cociente no es la ida y vuelta de CA. En Max AC y XE AC es la energía que sale por el puerto dividida por la que entra, con el consumo en reposo incluido y corregida por el cambio de SOC; aparece como desconocida hasta que se ha cargado el equivalente a una batería completa. En los modelos con solar independiente, cada sentido compara el puerto con los contadores mientras los paneles no producen; aparece como desconocida hasta contar 5 kWh en un sentido. La energía de la salida de respaldo no se cuenta, así que una carga en ella hace que marque de menos. Todavía no se usa como eficiencia medida para el arbitraje.
+
     En el panel, la sección **Health & cells** de la tarjeta de batería muestra temperatura interna y SoH cuando están disponibles. Las filas de tensión y celdas se omiten cuando el driver no tiene entidades correspondientes, por lo que las tarjetas Anker no muestran marcadores de posición vacíos.
 
     Para controles compartidos en tiempo de ejecución y límites del sistema, consulta [Elige la conexión de tu batería](index.md).

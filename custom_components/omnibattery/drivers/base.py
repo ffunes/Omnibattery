@@ -58,6 +58,11 @@ DELIVERED_AC_POWER_KEY = "ac_delivered_power"
 # sensor uses it as the DC plane when present.
 BATTERY_DC_POWER_KEY = "battery_dc_power"
 
+# Power the unit meters at its own AC port, independent of ``battery_power``:
+# +out to the house/grid, -in (Anker 10208, #706). Only the efficiency sensor
+# reads it.
+AC_PORT_POWER_KEY = "ac_port_power"
+
 # --- canonical keys ----------------------------------------------------------
 # Logical keys the platforms treat specially. They are the vocabulary the first
 # drivers (Marstek registers) gave to the entities, and a driver that wants the
@@ -441,6 +446,10 @@ class DriverCapabilities:
     # so their ratio is the cell efficiency and not the AC round trip (Anker,
     # #706). Such a ratio must not feed the arbitrage efficiency. Defaults True.
     lifetime_counters_ac: bool = True
+
+    # True if the driver publishes AC_PORT_POWER_KEY: the efficiency sensor then
+    # measures the round trip at the AC port (#706).
+    ac_port_metered: bool = False
 
     # Approximate physical response time (seconds) after issuing a setpoint. The
     # zero-cross guard uses it to avoid commanding the opposite direction while

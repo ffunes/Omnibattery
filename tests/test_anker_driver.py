@@ -447,6 +447,25 @@ async def test_max_ac_drops_derived_pv_source_but_keeps_device_counter():
 
 
 @pytest.mark.asyncio
+async def test_read_telemetry_decodes_signed_ac_port_power_from_10208():
+    """#706: 10208 ("AC Output") is the AC port, +out / -in, read in the block
+    that already holds the energy counters."""
+    client = _fake_client()
+    buf = [0] * 58  # 10208-10265
+    buf[0], buf[1] = encode_int32(-1500)
+    client.async_read_input_block = AsyncMock(return_value=buf)
+
+    drv = _driver(client=client)
+    drv._set_product_code("DMWH")
+    snap = await drv.read_telemetry(["ac_port_power"])
+
+    client.async_read_input_block.assert_awaited_once_with(10208, 58)
+    assert snap["ac_port_power"] == -1500
+    assert drv.capabilities.ac_port_metered is True
+    assert "ac_port_power" not in {d["key"] for d in drv.sensor_definitions}
+
+
+@pytest.mark.asyncio
 async def test_read_telemetry_normalizes_temperature_and_inverter_state():
     client = _fake_client()
 

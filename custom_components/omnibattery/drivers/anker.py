@@ -34,6 +34,7 @@ from .base import (
     DriverContext,
     DriverReconciliation,
     DriverTraits,
+    AC_PORT_POWER_KEY,
     DELIVERED_AC_POWER_KEY,
     ReadGroup,
     SetpointResult,
@@ -147,6 +148,10 @@ _FIELD_SPECS: list[dict] = [
      "data_type": "int32", "count": 2},
     {"key": "temperature", "address": 10156, "register_type": "input",
      "data_type": "int16", "count": 1},
+    # "AC Output" in the official map, signed since anker#38: +out / -in at the
+    # AC port. No entity; the efficiency sensor integrates it (#706).
+    {"key": AC_PORT_POWER_KEY, "address": 10208, "register_type": "input",
+     "data_type": "int32", "count": 2},
     {"key": "battery_total_energy", "address": 10250, "register_type": "input",
      "data_type": "uint32", "count": 2},
     {"key": "total_charging_energy", "address": 10262, "register_type": "input",
@@ -392,6 +397,7 @@ class AnkerModbusDriver(BatteryDriver):
             delivered_power_reliable=False,
             actuator_latency_s=1.0,
             lifetime_counters_ac=False,  # 10262/10264 count DC to DC (#706)
+            ac_port_metered=True,  # 10208
         )
 
     @property

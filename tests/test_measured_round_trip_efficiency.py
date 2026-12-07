@@ -52,6 +52,15 @@ def test_battery_side_counters_do_not_feed_the_arbitrage():
     assert measured_battery_efficiency(battery) == pytest.approx(0.93)
 
 
+def test_ac_port_measure_does_not_feed_the_arbitrage_yet():
+    """#706: Anker's 10208 legs are unverified on hardware; valid legs stay out."""
+    battery = integrated(0.9, 0.9)
+    battery.capabilities = SimpleNamespace(
+        has_solar_telemetry=True, independent_power_planes=True, ac_port_metered=True
+    )
+    assert measured_battery_efficiency(battery) is None
+
+
 def ctrl(coordinators, configured=None):
     return SimpleNamespace(round_trip_efficiency=configured, coordinators=coordinators)
 
