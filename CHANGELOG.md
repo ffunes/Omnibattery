@@ -5,7 +5,7 @@
 ### Fixed
 
 - **Anker: Round-Trip Efficiency Total is measured at the AC port** (#706): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Thanks to @Rene-63.
-- **Hoymiles: the Max Charge/Discharge Power entities can raise the limit again** (#1017): a battery set up with a lower limit kept charging and discharging at that value after the entities were raised. Thanks to @hbl2bk.
+- **Hoymiles: the Max Charge/Discharge Power entities can raise the limit** (#1017): a battery set up with a lower limit kept charging and discharging at that value after the entities were raised. Thanks to @hbl2bk.
 
 ## [2.0.0] - 2026-12-07
 

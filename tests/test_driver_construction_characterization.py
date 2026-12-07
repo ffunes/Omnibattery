@@ -701,6 +701,10 @@ async def test_hoymiles_user_ceiling_is_the_coordinators_not_the_drivers(monkeyp
     driver = coordinator.driver
     driver._connected = True
     driver._handle_power_config(SimpleNamespace(payload='{"min": -800, "max": 800}'))
+    # Setup re-asserts the form's values; they must not come back as the ceiling.
+    await coordinator.apply_config(
+        max_soc_pct=100, min_soc_pct=10, max_charge_power_w=100, max_discharge_power_w=100
+    )
 
     assert (await coordinator.apply_power(-800)).net_power_w == -800
     assert published[-1] == "800"
@@ -717,3 +721,24 @@ async def test_hoymiles_user_ceiling_is_the_coordinators_not_the_drivers(monkeyp
     # The device's own envelope still bounds the driver.
     driver._handle_power_config(SimpleNamespace(payload='{"min": -500, "max": 500}'))
     assert (await driver.apply_setpoint(-800, read_back=False)).net_power_w == -500
+
+
+async def test_hoymiles_bounds_on_the_stored_envelope_until_discovery_arrives(monkeypatch):
+    """Two MS-A2 units (2000 W): not the 1000 W of one unit while discovery is pending."""
+    async def publish(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.hoymiles.mqtt.async_publish", publish
+    )
+    coordinator = _build_coordinator(_config(
+        "hoymiles", host="device-id-1", port=0, hoymiles_model="ms_a2",
+        device_max_charge_power=2000, device_max_discharge_power=2000,
+    ))
+    coordinator.lock = asyncio.Lock()
+    coordinator.data = {}
+    coordinator.hass.async_create_background_task = lambda coro, name: coro.close()
+    coordinator.driver._connected = True
+
+    assert (await coordinator.apply_power(2000)).net_power_w == 2000
+    assert (await coordinator.apply_power(-2000)).net_power_w == -2000
