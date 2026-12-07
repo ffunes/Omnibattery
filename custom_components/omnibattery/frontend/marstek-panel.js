@@ -3555,7 +3555,18 @@ class MarstekVenusPanel extends HTMLElement {
         : [snapshot.actualChargeToBattery, snapshot.actualChargeToBattery, snapshot.actualDischargeFromBattery];
       flows.forEach((array, position) => {
         const kwh = this._dailyOperationValueAt(array, index);
-        if (kwh != null && kwh < DAILY_OPERATION_ACTION_MIN_KWH) mask &= ~(1 << position);
+        if (kwh == null || kwh >= DAILY_OPERATION_ACTION_MIN_KWH) return;
+        // Forecast noise inside a stretch of the same planned action keeps its
+        // colour: sun and house in balance is not the battery stopping.
+        const bit = 1 << position;
+        const bounded = (step) => {
+          for (let i = index + step; ((this._dailyOperationMaskAt(snapshot.plannedMask, i) || 0) & bit) !== 0; i += step) {
+            const near = this._dailyOperationValueAt(array, i);
+            if (near == null || near >= DAILY_OPERATION_ACTION_MIN_KWH) return true;
+          }
+          return false;
+        };
+        if (!(status === "forecast" && bounded(-1) && bounded(1))) mask &= ~bit;
       });
     }
     if (snapshot.isSkipped[index]) mask = 0;

@@ -413,6 +413,25 @@ def test_a_forecast_quarter_of_noise_has_no_colour_today_nor_after_midnight(kwh,
         assert _colours(tomorrow, 96) == expected
 
 
+def test_forecast_noise_inside_a_stretch_of_the_same_action_keeps_its_colour():
+    # Sun and house in balance for two quarters, the battery discharging on
+    # both sides: the hole read as the battery stopping.
+    def plan(**kwh):
+        return {
+            "planned_action_mask": _series(**{index: 4 for index in kwh}),
+            "battery_to_home_kwh": _series(**kwh),
+        }
+
+    inside = plan(**{"20": 0.1, "21": 0.0001, "22": 0.001, "23": 0.1})
+    assert _colours(inside, 21) == ["discharge"]
+    assert _colours(inside, 22) == ["discharge"]
+    # The stretch has to be real on both sides.
+    assert _colours(plan(**{"20": 0.1, "21": 0.0001}), 21) == []
+    assert _colours(plan(**{"21": 0.0001, "22": 0.1}), 21) == []
+    # A quarter with no planned discharge breaks the stretch.
+    assert _colours(plan(**{"19": 0.1, "21": 0.0001, "22": 0.1}), 21) == []
+
+
 @pytest.mark.parametrize(("margin", "drawn"), [((55, 70), True), ((60, 80.4), False)])
 def test_the_margin_soc_line_is_drawn_only_where_it_differs(margin, drawn):
     result = _run(
