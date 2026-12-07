@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **Control tab is a free canvas**: each card keeps its own width and height and sits right under the card above it, so a tall card no longer leaves gaps. In Arrange mode, drag a card to move it and drag its corner to resize it; a card shorter than its controls scrolls. Replaces the Columns/Rows grid.
+- **Control tab is a free canvas**: each card takes whole grid columns and rows and sits right under the card above it, so a tall card no longer leaves gaps. In Arrange mode, drag a card to move it and drag its corner to resize it; a card shorter than its controls scrolls. Replaces the Columns/Rows grid.
 
 ## [2.0.0b7] - 2026-12-06
 

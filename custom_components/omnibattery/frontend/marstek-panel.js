@@ -1366,12 +1366,17 @@ const DEFAULT_SYS_ORDER = (() => {
   return out;
 })();
 
-// Control canvas (see _packCanvas). Default card width: four cards side by side
-// on a 4K screen at 125 % scaling (3072 px) with HA's sidebar open, with slack.
-const CTL_CARD_W = 660;
+// Control canvas grid (see _gridBox). A column step and a row step each include
+// the gap between cards. Default card: 4 columns (662 px), so four sit side by
+// side on a 4K screen at 125 % (3072 px) with HA's sidebar open (16 columns).
+// Rows of 40 px: a card with one switch is 3 rows; rounding a card up to whole
+// rows leaves at most ~37 px spare at its foot.
+const CTL_COL = 170;
+const CTL_ROW = 40;
 const CTL_GAP = 18; // = --gap
-const CTL_MIN_W = 300;
-const CTL_MIN_H = 120;
+const CTL_CARD_COLS = 4;
+const CTL_MIN_COLS = 2;
+const CTL_MIN_ROWS = 3;
 
 // Control-tab help text, sourced verbatim from the options-flow data_description
 // (strings.json / translations). Keyed by section tk or entity translation_key.
@@ -7374,20 +7379,50 @@ class MarstekVenusPanel extends HTMLElement {
     return el;
   }
 
-  // --- Control-tab canvas (cards keep their own size; persisted per browser) --
-  _ctlGeoKey() { return "omnibattery:control-cards"; }
-  /** Saved size and place per card: { [tk]: { x, w, h } } in px. No `w` = the
-   *  default width, no `h` = as tall as its controls, no `x` = the default
-   *  column whose cards end highest. The vertical place is never saved: it
-   *  follows from the order (control-order) and the heights. */
+  // --- Control-tab canvas (cards on a grid of columns and rows; per browser) --
+  _ctlGeoKey() { return "omnibattery:control-grid"; }
+  /** Saved place and size per card: { [tk]: { c, w, h } } in columns and rows.
+   *  No `w` = the default 4 columns, no `h` = as many rows as its controls need,
+   *  no `c` = the default column whose cards end highest. The vertical place is
+   *  never saved: it follows from the order (control-order) and the heights.
+   *  A layout saved in px by the first canvas version is converted once. */
   _loadCtlGeo() {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlGeoKey()));
-      return v && typeof v === "object" ? v : {};
+      if (v && typeof v === "object") return v;
+      const px = JSON.parse(localStorage.getItem("omnibattery:control-cards"));
+      if (!px || typeof px !== "object") return {};
+      const geo = {};
+      for (const [tk, g] of Object.entries(px)) {
+        geo[tk] = {};
+        if (Number.isFinite(g.x)) geo[tk].c = Math.round(g.x / CTL_COL);
+        if (Number.isFinite(g.w)) geo[tk].w = Math.round((g.w + CTL_GAP) / CTL_COL);
+        if (Number.isFinite(g.h)) geo[tk].h = Math.round((g.h + CTL_GAP) / CTL_ROW);
+      }
+      localStorage.setItem(this._ctlGeoKey(), JSON.stringify(geo));
+      localStorage.removeItem("omnibattery:control-cards");
+      return geo;
     } catch { return {}; }
   }
   _saveCtlGeo() {
     try { localStorage.setItem(this._ctlGeoKey(), JSON.stringify(this._ctlGeo)); } catch { /* private mode */ }
+  }
+
+  /** A card's box in px on a panel `width` px wide, from its saved place and
+   *  size `g` (see _loadCtlGeo) and the height its controls need. Sizes are
+   *  whole columns and rows. A saved height is kept even when the controls need
+   *  more (they scroll) or less. A panel narrower than one default card shows
+   *  every card full width in one column (`folded`). */
+  _gridBox(g, naturalH, width) {
+    const int = (v, min) => (Number.isInteger(v) && v >= min ? v : null);
+    const fixed = int(g.h, CTL_MIN_ROWS);
+    const rows = fixed || Math.max(CTL_MIN_ROWS, Math.ceil((naturalH + CTL_GAP) / CTL_ROW));
+    const box = { h: rows * CTL_ROW - CTL_GAP, rows, fixed: !!fixed };
+    const cols = Math.floor((width + CTL_GAP) / CTL_COL);
+    if (cols < CTL_CARD_COLS) return { ...box, x: 0, w: width, folded: true };
+    const w = Math.min(int(g.w, CTL_MIN_COLS) || CTL_CARD_COLS, cols);
+    const c = int(g.c, 0);
+    return { ...box, x: c == null ? null : Math.min(c, cols - w) * CTL_COL, w: w * CTL_COL - CTL_GAP, folded: false };
   }
 
   /** Place cards in order. Each item is { x, w, h } in px (x null = no saved
@@ -7398,7 +7433,7 @@ class MarstekVenusPanel extends HTMLElement {
    *  takes the default column whose cards end highest. Returns [{ x, y, w, h }]. */
   _packCanvas(items, width) {
     const placed = [];
-    const step = CTL_CARD_W + CTL_GAP;
+    const step = CTL_CARD_COLS * CTL_COL;
     const cols = Math.max(1, Math.floor((width + CTL_GAP) / step));
     const floor = (x, w) => placed.reduce((y, p) =>
       (x < p.x + p.w + CTL_GAP && p.x < x + w + CTL_GAP ? Math.max(y, p.y + p.h + CTL_GAP) : y), 0);
@@ -7407,10 +7442,9 @@ class MarstekVenusPanel extends HTMLElement {
       let x = it.x == null ? null : Math.max(0, Math.min(it.x, width - w));
       if (x == null) {
         let best = Infinity;
-        for (let c = 0; c < cols; c++) {
-          const cx = Math.min(c * step, width - w);
-          const y = floor(cx, w);
-          if (y < best) { best = y; x = cx; }
+        for (let c = 0; c < cols && (c === 0 || c * step + w <= width); c++) {
+          const y = floor(c * step, w);
+          if (y < best) { best = y; x = c * step; }
         }
       }
       placed.push({ x, y: floor(x, w), w, h: it.h });
@@ -7418,8 +7452,15 @@ class MarstekVenusPanel extends HTMLElement {
     return placed;
   }
 
+  /** Height the card needs to show all its controls, whatever height it has. */
+  _cardNaturalH(card) {
+    const grid = card.querySelector(".bat-ctl-grid");
+    const pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
+    return grid.offsetTop + grid.scrollHeight + pad + card.offsetHeight - card.clientHeight;
+  }
+
   /** Turn the card stack into the canvas: _layoutCanvas places the cards, and
-   *  re-runs whenever the panel width or a card's height changes (a feature
+   *  re-runs whenever the panel width or a card's controls change (a feature
    *  switch shows its sliders, Advanced, a new device). */
   _initCanvas(cv) {
     cv.classList.add("ctl-canvas");
@@ -7428,12 +7469,12 @@ class MarstekVenusPanel extends HTMLElement {
     this._ctlPos = new Map();
     this._ctlDrag = null;
     // Observers run before paint, so the cards never show piled at the top-left.
-    // .main for the width (its height is fixed); not the canvas, whose height
-    // the layout itself sets.
+    // .main for the width (its height is fixed); each card's controls for the
+    // height they need (the card itself has a set height, so it can't tell).
     this._ctlRO = new ResizeObserver(() => this._layoutCanvas());
     if (this._main) this._ctlRO.observe(this._main);
     for (const card of cv.querySelectorAll(":scope > .card")) {
-      this._ctlRO.observe(card);
+      this._ctlRO.observe(card.querySelector(".bat-ctl-grid"));
       this._wireCanvasCard(card);
     }
     cv.addEventListener("dragover", (e) => {
@@ -7442,29 +7483,15 @@ class MarstekVenusPanel extends HTMLElement {
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
       const r = cv.getBoundingClientRect();
-      const w = d.card.offsetWidth;
-      const cands = [0, cv.clientWidth - w];
-      for (let c = 1; c * (CTL_CARD_W + CTL_GAP) < cv.clientWidth; c++) cands.push(c * (CTL_CARD_W + CTL_GAP));
-      for (const [c, p] of this._ctlPos) {
-        if (c !== d.card) cands.push(p.x, p.x + p.w + CTL_GAP, p.x - w - CTL_GAP, p.x + p.w - w);
-      }
-      d.x = this._snapTo(e.clientX - r.left - d.dx, cands);
+      d.c = Math.max(0, Math.round((e.clientX - r.left - d.dx) / CTL_COL));
+      d.x = d.c * CTL_COL;
       d.y = e.clientY - r.top - d.dy;
       this._layoutCanvas();
     });
     cv.addEventListener("drop", (e) => e.preventDefault());
   }
 
-  /** `v` pulled onto the nearest of `cands` within 32 px (aligning edges by eye
-   *  is fiddly), else left where it is. */
-  _snapTo(v, cands) {
-    let best = v;
-    let dist = 32;
-    for (const c of cands) if (Math.abs(c - v) < dist) { dist = Math.abs(c - v); best = c; }
-    return Math.round(best);
-  }
-
-  /** Size and place every visible card: width/height from the saved geometry,
+  /** Size and place every visible card: width and height from _gridBox,
    *  position from _packCanvas in DOM order (= the saved order). While a card
    *  is dragged it takes the slot under the pointer: it goes before the first
    *  card that sits lower (or level and further right), and is drawn there,
@@ -7473,17 +7500,19 @@ class MarstekVenusPanel extends HTMLElement {
     const cv = this._ctlCanvas;
     const width = cv && cv.isConnected ? cv.clientWidth : 0;
     if (!width) return; // view left, or not attached yet
-    const geo = this._ctlGeo;
-    const num = (v, min) => (Number.isFinite(v) && v >= min ? v : null);
-    let cards = [...cv.children].filter((c) => c.classList.contains("card"));
-    for (const c of cards) {
-      const g = geo[c.dataset.tk] || {};
-      const h = num(g.h, CTL_MIN_H);
-      c.style.width = `${Math.min(num(g.w, CTL_MIN_W) || CTL_CARD_W, width)}px`;
-      c.style.height = h ? `${h}px` : "";
-      c.classList.toggle("fixed-h", !!h);
-    }
     const d = this._ctlDrag;
+    const geo = (c) => {
+      const g = this._ctlGeo[c.dataset.tk] || {};
+      return d && c === d.card ? { ...g, c: d.c } : g;
+    };
+    let cards = [...cv.children].filter((c) => c.classList.contains("card"));
+    // widths first: the height the controls need depends on them
+    for (const c of cards) c.style.width = `${this._gridBox(geo(c), 0, width).w}px`;
+    const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), this._cardNaturalH(c), width)]));
+    for (const [c, b] of boxes) {
+      c.style.height = `${b.h}px`;
+      c.classList.toggle("fixed-h", b.fixed);
+    }
     if (d) {
       const pos = (c) => this._ctlPos.get(c) || { x: 0, y: Infinity };
       const before = (a, b) => a.y - b.y || a.x - b.x;
@@ -7492,11 +7521,7 @@ class MarstekVenusPanel extends HTMLElement {
       others.splice(at < 0 ? others.length : at, 0, d.card);
       cards = d.order = others;
     }
-    const placed = this._packCanvas(cards.map((c) => ({
-      x: d && c === d.card ? d.x : num((geo[c.dataset.tk] || {}).x, 0),
-      w: c.offsetWidth,
-      h: c.offsetHeight,
-    })), width);
+    const placed = this._packCanvas(cards.map((c) => boxes.get(c)), width);
     this._ctlPos = new Map(cards.map((c, i) => [c, placed[i]]));
     cards.forEach((c, i) => {
       c.style.left = `${placed[i].x}px`;
@@ -7506,23 +7531,28 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   /** Pin every card's current column before a drag or resize, so a card with
-   *  no saved place doesn't hop to another column mid-gesture. */
-  _pinCanvasX() {
+   *  no saved place doesn't hop to another column mid-gesture. Not while the
+   *  panel shows one column: that would pin every card to column 0. */
+  _pinCanvasCols() {
+    if (this._gridBox({}, 0, this._ctlCanvas.clientWidth).folded) return;
     for (const [c, p] of this._ctlPos) {
       const g = (this._ctlGeo[c.dataset.tk] ||= {});
-      if (!Number.isFinite(g.x)) g.x = p.x;
+      if (!Number.isInteger(g.c)) g.c = Math.round(p.x / CTL_COL);
     }
   }
 
   /** Move (drag the card) and resize (drag the corner grip) for one canvas
-   *  card, both only in arrange mode. Saved when the gesture ends. */
+   *  card, both only in arrange mode, in whole columns and rows. Saved when the
+   *  gesture ends. */
   _wireCanvasCard(card) {
+    const folded = () => this._gridBox({}, 0, this._ctlCanvas.clientWidth).folded;
     card.addEventListener("dragstart", (e) => {
       if (!this._arrangeMode) { e.preventDefault(); return; }
-      this._pinCanvasX();
+      this._pinCanvasCols();
       const r = card.getBoundingClientRect();
       const p = this._ctlPos.get(card) || { x: 0, y: 0 };
-      this._ctlDrag = { card, dx: e.clientX - r.left, dy: e.clientY - r.top, x: p.x, y: p.y };
+      this._ctlDrag = { card, dx: e.clientX - r.left, dy: e.clientY - r.top,
+        c: Math.round(p.x / CTL_COL), x: p.x, y: p.y };
       card.classList.add("dragging");
       e.dataTransfer.effectAllowed = "move";
       try { e.dataTransfer.setData("text/plain", card.dataset.tk || ""); } catch { /* old browsers */ }
@@ -7532,7 +7562,7 @@ class MarstekVenusPanel extends HTMLElement {
       this._ctlDrag = null;
       card.classList.remove("dragging");
       if (!d || d.card !== card) return; // the view was rebuilt mid-drag
-      (this._ctlGeo[card.dataset.tk] ||= {}).x = this._ctlPos.get(card).x;
+      if (!folded()) (this._ctlGeo[card.dataset.tk] ||= {}).c = Math.round(this._ctlPos.get(card).x / CTL_COL);
       // DOM order = packing order (and keyboard order), saved as control-order
       if (d.order) for (const c of d.order) this._ctlCanvas.appendChild(c);
       this._saveCtlOrder(this._ctlCanvas);
@@ -7548,30 +7578,48 @@ class MarstekVenusPanel extends HTMLElement {
       e.preventDefault();
       card.draggable = false; // a grip drag resizes; it must not move the card
       grip.setPointerCapture(e.pointerId);
-      this._pinCanvasX();
+      this._pinCanvasCols();
       const g = (this._ctlGeo[card.dataset.tk] ||= {});
-      const grid = card.querySelector(".bat-ctl-grid");
       const sx = e.clientX;
       const sy = e.clientY;
       const sw = card.offsetWidth;
-      const sh = card.offsetHeight;
+      const startH = g.h;
+      const startRows = Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW);
+      // the size in columns × rows, shown while resizing
+      const size = document.createElement("span");
+      size.className = "ctl-size";
+      const show = () => {
+        size.textContent = `${Math.round((card.offsetWidth + CTL_GAP) / CTL_COL)} × ` +
+          `${Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW)}`;
+      };
+      card.appendChild(size);
+      show();
       const move = (ev) => {
         const width = this._ctlCanvas.clientWidth;
-        const left = this._ctlPos.get(card).x;
-        const cands = [width, left + CTL_CARD_W];
-        for (const [c, p] of this._ctlPos) if (c !== card) cands.push(p.x + p.w, p.x - CTL_GAP);
-        const right = this._snapTo(left + sw + ev.clientX - sx, cands);
-        g.w = Math.max(CTL_MIN_W, Math.min(right, width) - left);
-        card.style.width = `${g.w}px`;
-        // as tall as its controls, or taller: back to the automatic height
-        const full = card.offsetHeight - grid.clientHeight + grid.scrollHeight;
-        const h = Math.max(CTL_MIN_H, Math.round(sh + ev.clientY - sy));
-        g.h = h < full ? h : undefined;
+        if (!folded()) {
+          const free = Math.floor((width + CTL_GAP) / CTL_COL) - Math.round(this._ctlPos.get(card).x / CTL_COL);
+          const cols = Math.round((sw + ev.clientX - sx + CTL_GAP) / CTL_COL);
+          g.w = Math.max(CTL_MIN_COLS, Math.min(cols, free));
+        }
+        // The height changes only once the pointer has moved a whole row:
+        // narrowing a card must not pin its height (its controls may then
+        // stack and need more). Asking for exactly what the controls need
+        // stores nothing, so the card keeps following them.
+        const dRows = Math.round((ev.clientY - sy) / CTL_ROW);
+        if (!dRows) g.h = startH;
+        else {
+          card.style.width = `${this._gridBox(g, 0, width).w}px`;
+          const need = this._gridBox({ ...g, h: undefined }, this._cardNaturalH(card), width).rows;
+          const rows = Math.max(CTL_MIN_ROWS, startRows + dRows);
+          g.h = rows === need ? undefined : rows;
+        }
         this._layoutCanvas();
+        show();
       };
       grip.addEventListener("pointermove", move);
       grip.addEventListener("lostpointercapture", () => {
         grip.removeEventListener("pointermove", move);
+        size.remove();
         card.draggable = !!this._arrangeMode;
         this._saveCtlGeo();
       }, { once: true });
@@ -8734,8 +8782,15 @@ class MarstekVenusPanel extends HTMLElement {
       .sys-stack.ctl-canvas { display: block; position: relative; }
       .ctl-canvas > .card { position: absolute; display: flex; flex-direction: column;
         transition: left 0.18s ease, top 0.18s ease; }
-      .ctl-canvas > .card.fixed-h > .bat-ctl-grid { min-height: 0; overflow-y: auto; padding-right: 6px;
-        scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+      /* every card's controls reserve the scrollbar's room, so they wrap the
+         same whether they scroll or not (and the height they need doesn't
+         change when they start to); only a card with a set height shrinks them */
+      .ctl-canvas > .card > .bat-ctl-grid { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
+        scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+      .ctl-canvas > .card.fixed-h > .bat-ctl-grid { flex-shrink: 1; min-height: 0; }
+      .ctl-size { position: absolute; right: 36px; bottom: 8px; padding: 2px 8px; border-radius: 999px;
+        background: var(--bg-2); border: 1px solid var(--accent-line); color: var(--ink);
+        font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
       .ctl-resize { display: none; position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px;
         place-items: center; color: var(--ink-dim); cursor: nwse-resize; touch-action: none;
         --mdc-icon-size: 18px; }
