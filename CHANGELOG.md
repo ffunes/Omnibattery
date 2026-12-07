@@ -5,6 +5,7 @@
 ### Changed
 
 - **Works without solar panels, now in the docs**: README, docs home and predictive charging page; the battery charges in cheap hours and covers the home in expensive ones.
+- **Control tab is a free canvas**: each card takes whole grid columns and rows and sits right under the card above it, so a tall card no longer leaves gaps. In Arrange mode, drag a card to move it and drag its corner to resize it; a card shorter than its controls scrolls; otherwise they sit centred in it. Replaces the Columns/Rows grid.
 
 ## [2.0.0b7] - 2026-12-06
 
