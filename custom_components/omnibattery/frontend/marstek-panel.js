@@ -7508,10 +7508,25 @@ class MarstekVenusPanel extends HTMLElement {
     let cards = [...cv.children].filter((c) => c.classList.contains("card"));
     // widths first: the height the controls need depends on them
     for (const c of cards) c.style.width = `${this._gridBox(geo(c), 0, width).w}px`;
-    const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), this._cardNaturalH(c), width)]));
+    const natural = new Map(cards.map((c) => [c, this._cardNaturalH(c)]));
+    // space between the title and the controls, and under the controls when
+    // the card is exactly as tall as they need (its bottom padding)
+    const room = new Map(cards.map((c) => {
+      const head = c.querySelector(".card-head");
+      const above = c.querySelector(".bat-ctl-grid").offsetTop - head.offsetTop - head.offsetHeight;
+      return [c, { above, below: parseFloat(getComputedStyle(c).paddingBottom) || 0 }];
+    }));
+    const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), natural.get(c), width)]));
     for (const [c, b] of boxes) {
       c.style.height = `${b.h}px`;
       c.classList.toggle("fixed-h", b.fixed);
+      // A card made taller than its controls shows them centred under its
+      // title: as much space above them as below. A transform, so it moves
+      // nothing that _cardNaturalH and `room` measure.
+      const spare = b.fixed ? b.h - natural.get(c) : 0;
+      const { above, below } = room.get(c);
+      c.querySelector(".bat-ctl-grid").style.translate =
+        spare > 1 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
     }
     if (d) {
       const pos = (c) => this._ctlPos.get(c) || { x: 0, y: Infinity };
