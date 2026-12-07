@@ -1072,6 +1072,10 @@ NORDPOOL_REFRESH_MINUTES = 60
 # at runtime; the authored min/max become the fallback.
 DYNAMIC_BOUNDS_SYSTEM_POWER = "system_power"
 DYNAMIC_BOUNDS_SYSTEM_POWER_CAP = "system_power_cap"
+# Fleet-wide SOC levels: lower bound = the highest minimum SOC configured on a
+# commanded battery plus the margin; nearer to it the level reserves nothing.
+DYNAMIC_BOUNDS_FLEET_MIN_SOC = "fleet_min_soc"
+FLEET_MIN_SOC_MARGIN_PCT = 5
 
 # Configuration Number Definitions (for config entities exposed in the UI)
 CONFIG_NUMBER_DEFINITIONS = [
@@ -1257,9 +1261,10 @@ CONFIG_NUMBER_DEFINITIONS = [
         "name": "Charge Delay SOC Setpoint",
         "min": 12,
         "max": 90,
-        "step": 5,
+        "step": 1,
         "unit": "%",
         "default": DEFAULT_DELAY_SOC_SETPOINT,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-charging-50",
         "condition": CONF_DELAY_SOC_SETPOINT_ENABLED,
     },
@@ -1271,6 +1276,7 @@ CONFIG_NUMBER_DEFINITIONS = [
         "step": 1,
         "unit": "%",
         "default": DEFAULT_CAPACITY_PROTECTION_SOC,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-alert-variant-outline",
         "condition": CONF_CAPACITY_PROTECTION_ENABLED,
     },
@@ -1290,9 +1296,10 @@ CONFIG_NUMBER_DEFINITIONS = [
         "name": "Guaranteed Minimum SOC",
         "min": 20.0,
         "max": 90.0,
-        "step": 5.0,
+        "step": 1.0,
         "unit": "%",
         "default": DEFAULT_PREDICTIVE_MIN_SOC_FLOOR,
+        "dynamic_bounds": DYNAMIC_BOUNDS_FLEET_MIN_SOC,
         "icon": "mdi:battery-arrow-up",
         "condition": CONF_ENABLE_PREDICTIVE_CHARGING,
     },

@@ -16,6 +16,8 @@ from .const import (
     CONFIG_NUMBER_DEFINITIONS,
     DYNAMIC_BOUNDS_SYSTEM_POWER,
     DYNAMIC_BOUNDS_SYSTEM_POWER_CAP,
+    DYNAMIC_BOUNDS_FLEET_MIN_SOC,
+    FLEET_MIN_SOC_MARGIN_PCT,
     CONF_ENABLE_SYSTEM_POWER_LIMITS,
     CONF_MAX_PRICE_THRESHOLD,
     CONF_DISCHARGE_PRICE_THRESHOLD,
@@ -58,9 +60,11 @@ from .drivers.base import (
     KEY_MAX_DISCHARGE_POWER,
     KEY_SET_CHARGE_POWER,
     KEY_SET_DISCHARGE_POWER,
+    can_take_setpoint,
     canonical_key,
     is_observed,
 )
+from .control.pack_soc import effective_min_soc
 from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.manual_control import assert_manual_control
@@ -553,7 +557,12 @@ class ConfigNumberEntity(NumberEntity):
         # The solar safety margin follows a learned value until one is set
         # (like the efficiency): polled, as that value moves with the days.
         self._follows_learned = definition["key"] == CONF_PREDICTIVE_SAFETY_MARGIN_PCT
-        self._attr_should_poll = self._follows_learned
+        # A fleet-bound level is polled too: a minimum SOC changed on the device
+        # reaches the coordinator, not config_entry.data.
+        self._fleet_min_bound = (
+            definition.get("dynamic_bounds") == DYNAMIC_BOUNDS_FLEET_MIN_SOC
+        )
+        self._attr_should_poll = self._follows_learned or self._fleet_min_bound
         self._scale = definition.get("scale", 1)
 
     async def async_added_to_hass(self) -> None:
@@ -580,7 +589,19 @@ class ConfigNumberEntity(NumberEntity):
         capability attributes. Freezing the value in __init__ would only refresh
         on a full platform reload.
         """
-        return config_number_bounds(self._definition, self.entry.data)[0]
+        lo, hi = config_number_bounds(self._definition, self.entry.data)
+        if self._fleet_min_bound:
+            # The highest minimum a commanded battery is configured to keep
+            # (or its hardware holds back), plus the margin; one step under
+            # the maximum at most, so the slider keeps a range.
+            minimums = [
+                effective_min_soc(c)
+                for c in getattr(self._controller(), "coordinators", None) or ()
+                if can_take_setpoint(c)
+            ]
+            if minimums:
+                lo = min(max(minimums) + FLEET_MIN_SOC_MARGIN_PCT, hi - self._definition["step"])
+        return lo
 
     @property
     def native_max_value(self) -> float:

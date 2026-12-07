@@ -260,7 +260,11 @@ def test_other_config_numbers_keep_their_authored_bounds(definition):
 
 
 def test_dynamic_power_bounds_are_marked_for_target_and_system_caps():
-    marked = [d for d in CONFIG_NUMBER_DEFINITIONS if d.get("dynamic_bounds")]
+    marked = [
+        d for d in CONFIG_NUMBER_DEFINITIONS
+        if d.get("dynamic_bounds")
+        in (DYNAMIC_BOUNDS_SYSTEM_POWER, DYNAMIC_BOUNDS_SYSTEM_POWER_CAP)
+    ]
     assert {d["key"] for d in marked} == {
         CONF_TARGET_GRID_POWER,
         CONF_SYSTEM_MAX_CHARGE_POWER,

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **SOC levels start 5 points above the batteries' minimum SOC** (were fixed at 20, 20 and 12 %): Guaranteed Minimum SOC, Peak Shaving SOC Threshold and Charge Delay SOC Setpoint; the first and the last now in 1 % steps.
 - **Works without solar panels, now in the docs**: README, docs home and predictive charging page; the battery charges in cheap hours and covers the home in expensive ones.
 - **Control tab is a free canvas**: each card takes whole grid columns and rows and sits right under the card above it, so a tall card no longer leaves gaps. In Arrange mode, drag a card to move it and drag its corner to resize it; a card shorter than its controls scrolls; otherwise they sit centred in it. Replaces the Columns/Rows grid.
 
