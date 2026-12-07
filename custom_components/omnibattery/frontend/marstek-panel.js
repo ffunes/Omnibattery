@@ -8836,10 +8836,12 @@ class MarstekVenusPanel extends HTMLElement {
       .sys-grid .ctl-k { white-space: normal; overflow-wrap: anywhere; }
       /* A narrow card (2 columns on the Control canvas) leaves too little room
          beside a label for a usable slider, list or value: those take the full
-         line under their label. A switch is small and stays beside it. Container
-         queries keep this correct for viewport, sidebar and card size alike. */
+         line under their label. A switch is small and stays beside it, where it
+         sits in a wider card (after the longest label), but its column never
+         shrinks below the switch. Container queries keep this correct for
+         viewport, sidebar and card size alike. */
       @container sys-control-card (max-width: 380px) {
-        .sys-grid { grid-template-columns: minmax(0, 1fr) auto; }
+        .sys-grid { grid-template-columns: minmax(0, max-content) auto; }
         .sys-grid > :is(.ctl-num, .ctl-select, .ctl-sensor) { grid-column: 1 / -1; margin-top: -6px; }
       }
       /* label with a tap/hover detail popover (e.g. time-slot details) */
