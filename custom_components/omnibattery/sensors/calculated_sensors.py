@@ -42,6 +42,11 @@ _MPPT_ZERO_W = 10.0
 # zero-crossings carry no useful conversion information and would just add noise.
 _MIN_POWER_W = 20.0
 
+# A dual-plane leg is trusted once its smaller bucket reaches this (#1020). One
+# mis-booked 1.5 s poll at a few kW is a few Wh, well under 1 % of it, and the
+# 4-decimal restore of the buckets becomes negligible.
+_MIN_LEG_KWH = 1.0
+
 # Battery-side counters move in 0.1 kWh steps: a leg measured against them needs
 # this much before one step is ~2 % of it (#706).
 _MIN_COUNTER_KWH = 5.0
@@ -128,16 +133,15 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         coordinator.efficiency_sensor = self
 
     def _leg_efficiencies(self):
-        """Return (charge_eff, discharge_eff) or (None, None) if not yet sampled."""
-        charge_eff = (
-            self._charge_dc_kwh / self._charge_ac_kwh
-            if self._charge_ac_kwh > 0 else None
+        """Return (charge_eff, discharge_eff); a leg is None until trustworthy."""
+        def leg(out_kwh, in_kwh):
+            # Enough energy, and no more out of the conversion than went in (#1020).
+            return out_kwh / in_kwh if _MIN_LEG_KWH <= out_kwh <= in_kwh else None
+
+        return (
+            leg(self._charge_dc_kwh, self._charge_ac_kwh),
+            leg(self._discharge_ac_kwh, self._discharge_dc_kwh),
         )
-        discharge_eff = (
-            self._discharge_ac_kwh / self._discharge_dc_kwh
-            if self._discharge_dc_kwh > 0 else None
-        )
-        return charge_eff, discharge_eff
 
     @property
     def native_value(self):
@@ -157,7 +161,7 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
                 return None
             charge_eff = charge_eff if charge_eff is not None else discharge_eff
             discharge_eff = discharge_eff if discharge_eff is not None else charge_eff
-            return round(min(charge_eff * discharge_eff * 100, 100.0), 2)
+            return round(charge_eff * discharge_eff * 100, 2)
 
         if self.coordinator.data is None:
             return None

@@ -115,7 +115,31 @@ def test_dual_plane_sampling_falls_back_to_the_measured_ac_port():
 
     assert sensor._discharge_dc_kwh == pytest.approx(0.05, abs=1e-3)
     assert sensor._discharge_ac_kwh == pytest.approx(0.045, abs=1e-3)
+    for _ in range(23):           # past the energy a leg needs (#1020)
+        sensor._last_mono -= 360.0
+        sensor._accumulate()
     assert sensor.native_value == pytest.approx(81.0, abs=0.5)
+
+
+@pytest.mark.parametrize("charge_ac_kwh, charge_dc_kwh", [
+    (0.0000328, 0.0003),  # #1020: the reported bucket, 914 % shown as 100 %
+    (0.6, 0.5),           # possible ratio, too little energy
+    (1.9, 2.0),           # enough energy, more out than in
+])
+def test_untrustworthy_charge_leg_gives_way_to_the_discharge_leg(
+    charge_ac_kwh, charge_dc_kwh
+):
+    """#1020: a charge leg is not used until it has enough energy and a ratio
+    of at most 100 %; the discharge leg stands in for it meanwhile."""
+    sensor = object.__new__(MarstekVenusEfficiencySensor)
+    sensor._integrate_mode = True
+    sensor._charge_ac_kwh, sensor._charge_dc_kwh = charge_ac_kwh, charge_dc_kwh
+    sensor._discharge_ac_kwh, sensor._discharge_dc_kwh = 2.8457, 3.2331
+
+    attributes = sensor.extra_state_attributes
+    assert attributes["charge_efficiency"] is None
+    assert attributes["discharge_efficiency"] == pytest.approx(88.02)
+    assert sensor.native_value == pytest.approx((2.8457 / 3.2331) ** 2 * 100, abs=0.01)
 
 
 def test_dc_power_key_is_the_dc_plane_when_published():
