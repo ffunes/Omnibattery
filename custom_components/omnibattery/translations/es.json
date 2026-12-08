@@ -2275,6 +2275,54 @@
       "min_cell_voltage_pack_7": {
         "name": "Voltaje Mín. Celda Paquete 7"
       },
+      "cell_1_voltage": {
+        "name": "Tensión Celda 1"
+      },
+      "cell_2_voltage": {
+        "name": "Tensión Celda 2"
+      },
+      "cell_3_voltage": {
+        "name": "Tensión Celda 3"
+      },
+      "cell_4_voltage": {
+        "name": "Tensión Celda 4"
+      },
+      "cell_5_voltage": {
+        "name": "Tensión Celda 5"
+      },
+      "cell_6_voltage": {
+        "name": "Tensión Celda 6"
+      },
+      "cell_7_voltage": {
+        "name": "Tensión Celda 7"
+      },
+      "cell_8_voltage": {
+        "name": "Tensión Celda 8"
+      },
+      "cell_9_voltage": {
+        "name": "Tensión Celda 9"
+      },
+      "cell_10_voltage": {
+        "name": "Tensión Celda 10"
+      },
+      "cell_11_voltage": {
+        "name": "Tensión Celda 11"
+      },
+      "cell_12_voltage": {
+        "name": "Tensión Celda 12"
+      },
+      "cell_13_voltage": {
+        "name": "Tensión Celda 13"
+      },
+      "cell_14_voltage": {
+        "name": "Tensión Celda 14"
+      },
+      "cell_15_voltage": {
+        "name": "Tensión Celda 15"
+      },
+      "cell_16_voltage": {
+        "name": "Tensión Celda 16"
+      },
       "battery_total_energy": {
         "name": "Energía Total de la Batería"
       },

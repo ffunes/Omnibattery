@@ -117,6 +117,7 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
 
     - Carga de paquetes: `battery_soc_pack_1` hasta `battery_soc_pack_7`
     - Extremos de tensión de paquete: `max_cell_voltage_pack_1` hasta `max_cell_voltage_pack_7`, y `min_cell_voltage_pack_1` hasta `min_cell_voltage_pack_7`
+    - Tensiones de celda (Venus E v3, paquete 1, desactivadas por defecto): `cell_1_voltage` hasta `cell_16_voltage`. Actívalas las 16 juntas: así se leen en una sola petición.
     - Metadatos de paquetes: `pack_count`, `pack1_firmware_version`, `pack2_firmware_version`, `pack3_firmware_version`, `pack1_serial_number`, `pack2_serial_number`, `pack3_serial_number`
     - Entrada solar: `solar_power`, `mppt1_power` hasta `mppt4_power`, y `pv1_voltage` hasta `pv4_voltage`
 

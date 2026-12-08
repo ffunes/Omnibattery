@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Marstek Venus E v3: individual cell voltages** (#1013): Cell 1–16 Voltage entities for pack 1, disabled by default and read only when enabled. Thanks to @herc6.
+
 ### Fixed
 
 - **Anker: Round-Trip Efficiency Total is measured at the AC port** (#706): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Thanks to @Rene-63.

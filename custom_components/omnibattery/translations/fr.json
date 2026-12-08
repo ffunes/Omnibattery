@@ -2275,6 +2275,54 @@
       "min_cell_voltage_pack_7": {
         "name": "Tension Min. Cellule Pack 7"
       },
+      "cell_1_voltage": {
+        "name": "Tension Cellule 1"
+      },
+      "cell_2_voltage": {
+        "name": "Tension Cellule 2"
+      },
+      "cell_3_voltage": {
+        "name": "Tension Cellule 3"
+      },
+      "cell_4_voltage": {
+        "name": "Tension Cellule 4"
+      },
+      "cell_5_voltage": {
+        "name": "Tension Cellule 5"
+      },
+      "cell_6_voltage": {
+        "name": "Tension Cellule 6"
+      },
+      "cell_7_voltage": {
+        "name": "Tension Cellule 7"
+      },
+      "cell_8_voltage": {
+        "name": "Tension Cellule 8"
+      },
+      "cell_9_voltage": {
+        "name": "Tension Cellule 9"
+      },
+      "cell_10_voltage": {
+        "name": "Tension Cellule 10"
+      },
+      "cell_11_voltage": {
+        "name": "Tension Cellule 11"
+      },
+      "cell_12_voltage": {
+        "name": "Tension Cellule 12"
+      },
+      "cell_13_voltage": {
+        "name": "Tension Cellule 13"
+      },
+      "cell_14_voltage": {
+        "name": "Tension Cellule 14"
+      },
+      "cell_15_voltage": {
+        "name": "Tension Cellule 15"
+      },
+      "cell_16_voltage": {
+        "name": "Tension Cellule 16"
+      },
       "battery_total_energy": {
         "name": "Énergie Totale Batterie"
       },

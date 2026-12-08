@@ -2275,6 +2275,54 @@
       "min_cell_voltage_pack_7": {
         "name": "Min. Zellspannung Pack 7"
       },
+      "cell_1_voltage": {
+        "name": "Zellenspannung 1"
+      },
+      "cell_2_voltage": {
+        "name": "Zellenspannung 2"
+      },
+      "cell_3_voltage": {
+        "name": "Zellenspannung 3"
+      },
+      "cell_4_voltage": {
+        "name": "Zellenspannung 4"
+      },
+      "cell_5_voltage": {
+        "name": "Zellenspannung 5"
+      },
+      "cell_6_voltage": {
+        "name": "Zellenspannung 6"
+      },
+      "cell_7_voltage": {
+        "name": "Zellenspannung 7"
+      },
+      "cell_8_voltage": {
+        "name": "Zellenspannung 8"
+      },
+      "cell_9_voltage": {
+        "name": "Zellenspannung 9"
+      },
+      "cell_10_voltage": {
+        "name": "Zellenspannung 10"
+      },
+      "cell_11_voltage": {
+        "name": "Zellenspannung 11"
+      },
+      "cell_12_voltage": {
+        "name": "Zellenspannung 12"
+      },
+      "cell_13_voltage": {
+        "name": "Zellenspannung 13"
+      },
+      "cell_14_voltage": {
+        "name": "Zellenspannung 14"
+      },
+      "cell_15_voltage": {
+        "name": "Zellenspannung 15"
+      },
+      "cell_16_voltage": {
+        "name": "Zellenspannung 16"
+      },
       "battery_total_energy": {
         "name": "Batteriegesamtenergie"
       },
