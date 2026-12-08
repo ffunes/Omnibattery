@@ -949,3 +949,87 @@ def test_pre_slot_gate_keeps_the_optimizer_charge(monkeypatch):
     assert manager._effective_slot_purpose(first) == SLOT_PURPOSE_DEFICIT
     assert controller._last_decision_data["planner"] == "optimizer"
     assert sent == []  # no balance was taken: nothing to announce
+
+
+def _entsoe_sensor(slots) -> SimpleNamespace:
+    """The price sensor as ENTSO-e writes it: a new state object per change."""
+    midnight = slots[0].start.replace(hour=0, minute=0) + timedelta(days=1)
+    entries = [
+        (s.start, {"time": s.start.isoformat(sep=" "), "price": s.price}) for s in slots
+    ]
+    return SimpleNamespace(
+        state=str(slots[0].price),
+        attributes={
+            "prices_today": [e for start, e in entries if start < midnight],
+            "prices_tomorrow": [e for start, e in entries if start >= midnight],
+        },
+        last_updated=object(),
+    )
+
+
+def test_re_evaluate_button_plans_tomorrow_once_its_prices_arrive(monkeypatch):
+    """#1025: the evening plan ran without tomorrow's prices (ENTSO-e late);
+    they reach the price sensor at 19:00 and the user presses Re-evaluate.
+    The button must plan across tomorrow and announce it, as a reload does."""
+    scenario = load_scenario(SCENARIO_DIR / "834-horizon-extends-with-solar-periods.json")
+    midnight = scenario.now.replace(hour=0, minute=0) + timedelta(days=1)
+    sensor = {"state": _entsoe_sensor([s for s in scenario.slots if s.start < midnight])}
+
+    def _loaded():
+        """A manager as the integration sets it up: what a reload builds."""
+        from custom_components.omnibattery.const import PRICE_INTEGRATION_ENTSOE
+
+        controller = _controller(scenario)
+        controller.price_integration_type = PRICE_INTEGRATION_ENTSOE
+        hass = SimpleNamespace(
+            config=SimpleNamespace(time_zone=scenario.time_zone, language="en"),
+            states=SimpleNamespace(get=lambda _entity_id: sensor["state"]),
+        )
+        controller.hass = hass
+        manager = PricingManager(hass, controller)
+        controller._pricing_mgr = manager
+        _pin_clock(monkeypatch, manager, scenario)
+        solar_input = SolarForecastInput(
+            scenario.solar_remaining_kwh,
+            "remaining_sensor",
+            periods=scenario.solar_periods or None,
+            original_source="remaining",
+        )
+        manager._read_remaining_solar_input = lambda **_kwargs: solar_input
+
+        async def _no_io(*_args, **_kwargs):
+            return None
+
+        manager._maybe_refresh_service_prices = _no_io
+        manager.sent = []
+
+        async def _shown(title, message, *_args):
+            manager.sent.append(message)
+            return True
+
+        manager._async_create_predictive_notification = _shown
+        return manager
+
+    def _press(manager):  # button.py, ReevaluateDynamicPricingButton.async_press
+        asyncio.run(
+            manager.evaluate_dynamic_pricing_now(
+                horizon=DynamicPricingEvaluationHorizon.REMAINING,
+                extended_horizon=True,
+            )
+        )
+
+    running = _loaded()
+    _press(running)
+    assert running._controller._dp_planning_end is None
+    assert len(running.sent) == 1
+
+    sensor["state"] = _entsoe_sensor(scenario.slots)
+    _press(running)
+    reloaded = _loaded()
+    _press(reloaded)
+
+    assert reloaded._controller._dp_planning_end is not None  # the reload extends
+    assert running.planning_horizon_reason == reloaded.planning_horizon_reason
+    assert running._controller._dp_planning_end == reloaded._controller._dp_planning_end
+    assert len(running.sent) == 2  # a new plan is announced
+    assert running.sent[-1] == reloaded.sent[-1]
