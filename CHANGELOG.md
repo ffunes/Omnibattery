@@ -11,6 +11,7 @@
 - **Anker: Round-Trip Efficiency Total is measured at the AC port** (#706): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Thanks to @Rene-63.
 - **Lifetime Efficiency no longer reads 100 % from a few watt-hours** (#1020): on batteries with their own solar, a charge or discharge leg counts only after 1 kWh and if it is at most 100 %; until then the other leg stands in. Thanks to @adonix31.
 - **Hoymiles: the Max Charge/Discharge Power entities can raise the limit** (#1017): a battery set up with a lower limit kept charging and discharging at that value after the entities were raised. Thanks to @hbl2bk.
+- **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): the stop was sent once, so a battery still discharging after it was left running while the status read Conserving Capacity; it is now repeated while the battery discharges. Thanks to @Haf-Linger.
 
 ## [2.0.0] - 2026-12-07
 

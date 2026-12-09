@@ -5607,7 +5607,19 @@ class ChargeDischargeController:
             sensor_actual += hidden
             self.set_setpoint_override("capacity_protection", sensor_actual, priority=10)
             active_target = self.compute_active_target()
-            if self.previous_power != 0:
+            # The target now equals the meter, so the deadband would keep a
+            # battery that is still discharging: stop again while one we can
+            # write to is, not only while our last command was a move (#1030).
+            if self.previous_power != 0 or any(
+                (ChargeDischargeController._coordinator_delivered_power(c) or 0)
+                <= -IDLE_RUNAWAY_POWER_W
+                and c.is_available
+                and not c.rs485_user_disabled
+                and not ChargeDischargeController._is_battery_manual_owned(c)
+                and not self._is_manual_slot_owned(c)
+                and not self._is_backup_function_active(c)
+                for c in self.coordinators
+            ):
                 self._capacity_protection_force_idle = True
             _LOGGER.info(
                 "Capacity Protection ACTIVE: SOC=%.1f%%, threshold=%d%%, house_load=%.0fW <= cap=%.0fW -> idle (target=%.0fW)",
