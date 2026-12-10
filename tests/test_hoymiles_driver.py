@@ -397,6 +397,8 @@ def test_hoymiles_profiles_cover_scalable_1920_and_4020_variants():
         for envelope, caps in (
             # One unit: battery-side charge limit above the 2500 W AC side.
             ({"min": -6500, "max": 2500}, (2500, 2500)),
+            # A published "max" above 2500 W is trusted, and charge follows it.
+            ({"min": -7000, "max": 3000}, (3000, 3000)),
             # #1024, X + AC pair: master at two output settings, then the slave.
             ({"min": -5000, "max": 5000}, (5000, 5000)),
             ({"min": -5000, "max": 3600}, (3600, 3600)),
