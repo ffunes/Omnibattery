@@ -1118,6 +1118,7 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
 
         now = utcnow()
         updated_data = {}
+        read_seqs = {}  # key -> write counter when this pass read it
         critical_groups_attempted = set()
         critical_groups_succeeded = set()
 
@@ -1278,6 +1279,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                     # a block read where the keys cover a contiguous span) and
                     # returns raw decoded values; failed/unknown keys are omitted.
                     snapshot = await self.driver.read_telemetry(fetch_keys)
+                    # Taken under the lock: a write that lands after this read
+                    # is newer than the values just read (see the merge below).
+                    read_seqs.update(
+                        dict.fromkeys(snapshot or (), getattr(self, "_write_seq", 0))
+                    )
                 sync_definitions = getattr(self, "_sync_driver_definitions", None)
                 if sync_definitions is not None:
                     sync_definitions("read_group")
@@ -1422,6 +1428,13 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         # Defensive check
         if self.data is None:
             self.data = {}
+
+        # The pass yields between groups so a control write can go in. Values
+        # read before such a write are older than the echo it left in ``data``:
+        # merging them made the next stop read "already idle" and skip (#1030).
+        written = getattr(self, "_written_seq", {})
+        for key in [k for k in updated_data if written.get(k, 0) > read_seqs.get(k, 0)]:
+            del updated_data[key]
 
         # Update the coordinator's data
         self.data.update(updated_data)
@@ -1679,6 +1692,12 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 # telemetry echo and mark the connection healthy.
                 if result.applied and self.data:
                     self.data.update(result.applied)
+                    # Lets a poll in flight tell its older reads from this echo.
+                    seq = self._write_seq = getattr(self, "_write_seq", 0) + 1
+                    self._written_seq = {
+                        **getattr(self, "_written_seq", {}),
+                        **dict.fromkeys(result.applied, seq),
+                    }
                 self._consecutive_failures = 0
                 self._is_connected = True
                 self._last_write_failure_reason = None
