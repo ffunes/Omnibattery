@@ -31,6 +31,8 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
     Para **BE Electricity Prices** (Bélgica), elige su sensor **Current price**. Lista cada franja de hoy y mañana al precio todo incluido para cualquier contrato, también los de franjas horarias como ENGIE Empower Flextime, así que Dynamic Pricing funciona sin plantilla. Para la curva de exportación, elige su sensor **Injection price** con el mismo tipo.
     Para Zonneplan, elige **Current quarter hourly electricity tariff** para un contrato de cuarto de hora o **Current hourly electricity tariff** para un contrato horario. También se admite el antiguo **Current electricity tariff**. Para Nord Pool, elige una entidad de la integración oficial o el sensor de HACS; Omnibattery detecta el formato.
 
+    Para **EnerPrice** (Países Bajos, v2.7.9 o posterior), elige **ENTSO-e (Plataforma de Transparencia)** y el sensor **All-in price for external integrations**. No hace falta cuenta ni token de ENTSO-e. El sensor da precios de importación, así que selecciona un sensor de precio de exportación aparte si tu tarifa de inyección es distinta.
+
 ## Qué verás
 
 **Carga predictiva activa** muestra si se necesita carga, los periodos seleccionados, sus cuotas de energía y cualquier déficit no cubierto. Omnibattery elige el periodo elegible más barato que ocurre antes de cada necesidad proyectada, por lo que puede omitir el periodo más barato absoluto si llega demasiado tarde.

@@ -7,6 +7,7 @@
 - **Zendure SolarFlow 800 Pro 2 supported** (#995): it works with the existing Zendure driver, with the 800 Pro limits (1,000 W charge, 800 W discharge). Thanks to @casperb71.
 - **Marstek Venus E v3: individual cell voltages** (#1013): Cell 1–16 Voltage entities for pack 1, disabled by default and read only when enabled. Thanks to @herc6.
 - **Hoymiles HiBattery 4020: a paired system charges and discharges up to 5,000 W** (#1024): the master's published limit is used above 2,500 W, with charge following the output power set in the S-Miles app. An existing battery keeps its limit until Max Charge Power and Max Discharge Power are raised. Thanks to @tomtom1204.
+- **EnerPrice (Netherlands) documented as a Dynamic Pricing source** (PR#1034): it works with the ENTSO-e type, without an ENTSO-e account. Thanks to @LenFaki.
 
 ### Fixed
 
