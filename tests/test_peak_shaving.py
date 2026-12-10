@@ -389,3 +389,22 @@ def test_planned_grid_charge_counts_excluded_load_for_peak_shaving():
 
     assert confirmed() is False  # first sample
     assert confirmed() is True
+
+
+@pytest.mark.parametrize(
+    "grid, soc, blocks",
+    [
+        (321.4, 24, True),    # conserving
+        (-89.9, 24, True),    # solar surplus: charge yes, discharge no
+        (3500.0, 24, False),  # above the cap: the shave discharges
+        (321.4, 60, False),   # above the threshold: normal control
+    ],
+)
+def test_reserve_blocks_discharge_unless_it_shaves(grid, soc, blocks):
+    # #1030: the control cycle clamps a discharge while this is set.
+    ctrl = _controller(previous_power=0.0)
+    ctrl.coordinators[0].data["battery_soc"] = soc
+
+    ctrl._apply_capacity_protection(grid, active_target=0.0)
+
+    assert ctrl._reserve_blocks_discharge is blocks
