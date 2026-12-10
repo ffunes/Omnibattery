@@ -80,6 +80,18 @@ def test_legacy_predictive_override_skips_solar_forecast_lookup():
     assert result["reason"] == "Predictive charging disabled"
 
 
+def test_battery_in_manual_mode_is_not_logged_as_missing_data(caplog):
+    """A battery the user drives by hand has data; it is just not ours (#1031)."""
+    coord = _Coord(soc=16, capacity_kwh=5.12)
+    coord.battery_manual_mode_enabled = True
+
+    result = _run(_ctrl([coord], floor=0))
+
+    assert result["should_charge"] is False
+    assert result["reason"] == "no_controllable_battery"
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]
+
+
 def test_floor_forces_charge_on_solar_positive_day():
     # 10 kWh battery at 15%, floor 30%, hysteresis 5% → trigger at 25%.
     # 15% < 25% → fires; charges to floor (30%), deficit = (30-15)% * 10 = 1.5 kWh.

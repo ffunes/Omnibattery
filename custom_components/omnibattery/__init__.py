@@ -5886,8 +5886,10 @@ class ChargeDischargeController:
             and ChargeDischargeController._counts_towards_fleet_energy(c)
         ]
         if not coordinators_with_data:
+            # Observed and manual batteries have data, they are just not ours.
             commandable = not self.coordinators or any(
-                can_take_setpoint(c) for c in self.coordinators
+                not ChargeDischargeController._is_battery_manual_owned(c)
+                for c in self.coordinators
             )
             if commandable:
                 _LOGGER.error("No battery coordinators with valid data for predictive charging evaluation")
