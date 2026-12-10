@@ -5584,6 +5584,8 @@ class ChargeDischargeController:
             self._cap_release_samples = 0
         self._cap_shave_engaged = shaving
         self._cap_overrides_policy = shaving and policy_held
+        # Read by the control cycle's discharge clamp (#1030).
+        self._reserve_blocks_discharge = reserve_holding and not shaving
 
         if shaving:
             # The reserve or a policy block holds the battery: cover only the
@@ -5718,6 +5720,7 @@ class ChargeDischargeController:
         while the meter is blind.
         """
         self._cap_overrides_policy = False
+        self._reserve_blocks_discharge = False
         self._cap_shave_engaged = False
         self._cap_release_samples = 0
         status = getattr(self, "_capacity_protection_status", None)
@@ -10933,6 +10936,8 @@ class ChargeDischargeController:
             self.previous_sensor = sensor_actual
             # Initial power counteracts the difference from target grid power
             self.previous_power = -(sensor_actual - active_target)
+            if self.previous_power < 0 and getattr(self, "_reserve_blocks_discharge", False):
+                self.previous_power = 0  # the reserve holds: no discharge to start from
             self.derivative_filtered = 0.0  # drop any derivative carried across a mode change
             self.first_execution = False
 
@@ -11161,6 +11166,13 @@ class ChargeDischargeController:
             new_power, error, stale_recalc=stale_safety_recalc
         )
 
+        # Below the reserve threshold the battery may take a surplus but only a
+        # cap shave may discharge it. A battery just stopped still reads as
+        # charging for a poll, which the reserve check takes for solar covering
+        # the house, and normal control then discharged (#1030). A plain clamp:
+        # the PD state keeps tracking, so the charge side stays live.
+        if new_power < 0 and getattr(self, "_reserve_blocks_discharge", False):
+            new_power = 0
 
         # Determine if charging or discharging (before applying restrictions)
         is_charging = new_power > 0
