@@ -8,8 +8,8 @@ Omnibattery controla las baterías Hoymiles compatibles mediante la integración
 |---|---:|---:|---|
 | MS-A2 | 2,24 kWh por unidad; hasta 4,48 kWh | 1.000 W por unidad; hasta 2.000 W | No |
 | HiBattery 1920 AC | 1,92 kWh por unidad; hasta 11,52 kWh | 1.000 W por unidad; hasta 6.000 W | No |
-| HiBattery 4020 X | 4,02 kWh por paquete; hasta 16,08 kWh | 2.500 W de carga y descarga | Sí |
-| HiBattery 4020 AC | 4,02 kWh por paquete; hasta 16,08 kWh | 2.500 W de carga y descarga | No |
+| HiBattery 4020 X | 4,02 kWh por paquete; hasta 16,08 kWh | 2.500 W por unidad; hasta 5.000 W | Sí |
+| HiBattery 4020 AC | 4,02 kWh por paquete; hasta 16,08 kWh | 2.500 W por unidad; hasta 5.000 W | No |
 
 **Úsalo si** el firmware de la batería expone **MQTT Service**, la batería puede acceder a tu broker MQTT local y conoces su ID de dispositivo completo. La envolvente MQTT publicada por el dispositivo sigue siendo la fuente autorizada y puede reducir el límite de la tabla.
 
@@ -48,7 +48,7 @@ El estado de carga (SOC), potencia de batería, tensión, temperatura, capacidad
 ??? "Detalles avanzados"
     Los alias de modelo MQTT detectados incluyen `MS-A2`, `MS-A2-FX`, `MS-A2-ZZ`, `HB-1920-AC-SV`, `HB-4020-X`, `HB-4020-XM`, `HB-4020-AC` y `HB-4020-ACM`. La capacidad escala con las unidades o paquetes detectados hasta el total del modelo indicado arriba.
 
-    Los perfiles HiBattery 4020 X y 4020 AC usan un límite de integración simétrico de `2,500 W` incluso cuando pilas de expansión mayores pueden admitir más. El funcionamiento a mayor potencia queda fuera del alcance actual de la integración. Una envolvente MQTT `min`/`max` retenida menor siempre prevalece.
+    Los perfiles HiBattery 4020 X y 4020 AC usan un límite de `2.500 W` para una unidad y de `5.000 W` para un sistema emparejado, tomado de la envolvente que publica su maestro. La carga por encima de `2.500 W` se limita al `max` publicado, que sigue la potencia de salida ajustada en la app S-Miles: `min` es el límite del lado de batería y no cambia con ella. Una envolvente MQTT `min`/`max` retenida menor siempre prevalece.
 
     Hoymiles MQTT no expone cortes de SOC escribibles ni tensiones de celdas individuales. Omnibattery aplica los límites de SOC por software y las funciones Marstek de equilibrio de celdas y reducción gradual por tensión no están disponibles.
 
