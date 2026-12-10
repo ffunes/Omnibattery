@@ -32,7 +32,7 @@ All times are local wall clock without offset (`2026-11-10T19:52:00`).
 | `sun` | `sunrise` and `solar_noon` as `HH:MM`. Sunrise ends the control horizon. |
 | `prices` | `slot_minutes` (the feed's slot length) and `blocks` of `start`, `end`, `price`. A block is cut into slots of `slot_minutes`, so an hourly price served in quarter-hours is one block with `slot_minutes: 15`. |
 | `consumption` | The household's daily shape: `profile_kw` (steps of `from` `HH:MM` and `kw`, starting at `00:00`) or `intervals_kwh` (96 quarter-hour values). Optional `daily_total_kwh` rescales the shape. |
-| `solar` | `remaining_kwh` (what the remaining-today sensor reads) and `periods` (dated `start`, `end`, `kwh`; empty when the provider gives none). |
+| `solar` | `remaining_kwh` (what the remaining-today sensor reads) and `periods` (dated `start`, `end`, `kwh`; empty when the provider gives none). `null` for a house with no panels and no forecast sensor; any other file has panels. |
 | `fleet` | Per battery: `capacity_kwh`, `soc`, `min_soc`, `max_soc`, `max_charge_w`, `max_discharge_w`. |
 | `settings` | All seven keys are required, so nothing rests on a hidden default: `max_price_threshold`, `min_arbitrage_margin` (`null` = unset), `round_trip_efficiency`, `peak_shaving` (`null` or `limit_w` + `soc_threshold`), `contracted_power_w`, `guaranteed_floor_soc` (`null` = off), `safety_margin_kwh`. |
 | `expected` | At least one of the assertions below. |

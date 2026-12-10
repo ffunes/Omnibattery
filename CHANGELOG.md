@@ -17,6 +17,7 @@
 - **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): the stop was sent once, so a battery still discharging after it was left running while the status read Conserving Capacity; it is now repeated while the battery discharges. Thanks to @Haf-Linger.
 - **APsystems EZHI: a slow start no longer excludes the battery** (PR#1026): the driver declares the inverter's ~140 s start-up from idle, so a charge or discharge is not judged before it begins. Thanks to @funonwheels.
 - **No "No battery coordinators with valid data" error while every battery is in Manual Control** (#1031): it repeated on every predictive charging evaluation. Thanks to @duffers11.
+- **Dynamic Pricing without solar panels: the plan no longer stops at tomorrow's solar noon** (#1038): with no solar forecast sensor and no measured production, a plan made once tomorrow's prices are published runs to their end and also buys for tomorrow's evening peak. Thanks to @cperer.
 - **Other battery via Home Assistant entities: swapping an energy counter for a much larger one no longer adds the difference to today's energy** (#621): a daily counter replaced by the lifetime one booked the whole lifetime value as charged or discharged that day. A single step above twice the battery's capacity is now ignored. Thanks to @Passerati.
 
 ## [2.0.0] - 2026-12-07

@@ -117,6 +117,8 @@ class Scenario:
     expected: dict
     # Weekly Full Charge: {"target_day": "tue", "pending": bool}, or None.
     weekly: dict | None = None
+    # ``"solar": null``: no panels and no forecast sensor (#1038).
+    no_solar: bool = False
 
     @property
     def horizon_end(self) -> datetime:
@@ -199,7 +201,8 @@ def load_scenario(path: Path) -> Scenario:
     _keys("settings", raw["settings"], _SETTINGS_KEYS)
     _keys("expected", raw["expected"], _EXPECTED_KEYS, _EXPECTED_KEYS)
     _keys("sun", raw["sun"], {"sunrise", "solar_noon"})
-    _keys("solar", raw["solar"], {"remaining_kwh", "periods"})
+    solar = raw["solar"] or {"remaining_kwh": 0.0, "periods": []}
+    _keys("solar", solar, {"remaining_kwh", "periods"})
     if not raw["expected"]:
         raise ScenarioError("expected is empty: the scenario asserts nothing")
     if "weekly" in raw:
@@ -213,7 +216,7 @@ def load_scenario(path: Path) -> Scenario:
         _keys("fleet[]", battery, _BATTERY_KEYS)
     zone = ZoneInfo(raw["time_zone"])
     periods = []
-    for period in raw["solar"]["periods"]:
+    for period in solar["periods"]:
         _keys("solar.periods[]", period, {"start", "end", "kwh"})
         periods.append(
             SolarForecastPeriod(
@@ -231,12 +234,13 @@ def load_scenario(path: Path) -> Scenario:
         solar_noon_h=_hours(raw["sun"]["solar_noon"]),
         slots=_price_slots(raw["prices"]),
         bins_kwh=_consumption_bins(raw["consumption"]),
-        solar_remaining_kwh=float(raw["solar"]["remaining_kwh"]),
+        solar_remaining_kwh=float(solar["remaining_kwh"]),
         solar_periods=tuple(periods),
         fleet=tuple(raw["fleet"]),
         settings=raw["settings"],
         expected=raw["expected"],
         weekly=raw.get("weekly"),
+        no_solar=raw["solar"] is None,
     )
 
 
@@ -468,6 +472,8 @@ def _controller(scenario: Scenario) -> SimpleNamespace:
         config_entry=SimpleNamespace(data={}, options={}),
         coordinators=coordinators,
         _consumption_tracker=_Tracker(scenario),
+        # A house with panels, unless the file says ``"solar": null`` (#1038).
+        solar_production_sensor=None if scenario.no_solar else "sensor.scenario_solar",
         # Settings from the file.
         predictive_charging_enabled=True,
         predictive_charging_overridden=False,
@@ -582,7 +588,8 @@ def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> O
     # The only replaced collaborators are the ones that would do I/O: the
     # price feed, the forecast sensor, the service refresh and the notification.
     manager._raw_price_slots = lambda *, quiet=False: (list(scenario.slots), "no_slots")
-    manager._read_remaining_solar_input = lambda **_kwargs: solar_input
+    if not scenario.no_solar:  # without a forecast sensor the real reader runs
+        manager._read_remaining_solar_input = lambda **_kwargs: solar_input
     manager._maybe_refresh_service_prices = _no_io
     manager._send_dynamic_pricing_notification = _no_io
 
@@ -896,6 +903,25 @@ def test_more_consumption_never_drops_the_guaranteed_floor(tmp_path, monkeypatch
         assert outcome.request.floor_kwh > 0, daily_kwh
         totals.append(sum(k for _s, k in outcome.booked))
     assert all(b >= a - _EPS for a, b in zip(totals, totals[1:])), totals
+
+
+def test_no_solar_plan_reaches_the_evening_peak_with_price_discharge_control(monkeypatch):
+    """#1038 as reported: Price Discharge Control idles the battery under its
+    threshold, so up to solar noon only the morning peak drained and the plan
+    booked 1.69 kWh, leaving tomorrow's evening peak to the grid."""
+    scenario = load_scenario(SCENARIO_DIR / "1038-no-solar-horizon-stops-at-noon.json")
+    make = _controller
+
+    def _with_price_discharge_control(s):
+        controller = make(s)
+        controller.dp_price_discharge_control = True
+        controller.discharge_price_threshold = 0.2363
+        return controller
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", _with_price_discharge_control)
+    outcome = _run_engine(scenario, monkeypatch)
+    assert outcome.request.horizon_end == datetime(2026, 12, 5, 0, 0)
+    assert sum(k for _s, k in outcome.booked) == pytest.approx(4.096, abs=0.01)
 
 
 def test_pre_slot_gate_keeps_the_optimizer_charge(monkeypatch):

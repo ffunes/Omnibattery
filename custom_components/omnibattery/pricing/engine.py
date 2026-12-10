@@ -524,6 +524,8 @@ class PricingManager:
         mature learned solar profile stands in for them; without that it
         extends only to tomorrow's solar noon (the morning peak), so it never
         buys tonight for tomorrow afternoon/evening on a sun it cannot see.
+        Without panels (nothing measures production, no forecast sensor) there
+        is no such sun and the noon bound does not apply (#1038).
         """
         control_end = self.energy_horizon_end(now)
         # Why the horizon did (not) extend, published as a diagnostic (#817).
@@ -555,7 +557,14 @@ class PricingManager:
             learned = _periods_cover(
                 self._learned_solar_periods(now, solar_input), tomorrow, end, timezone
             )
-        if not covered and not learned:
+        no_solar = not (
+            covered
+            or learned
+            or has_solar_production_source(self._controller)
+            or get_configured_solar_forecast_sensor(self._controller, "remaining")
+            or get_configured_solar_forecast_sensor(self._controller, "today")
+        )
+        if not covered and not learned and not no_solar:
             tracker = getattr(self._controller, "_consumption_tracker", None)
             try:
                 noon_h = tracker.calculate_solar_noon(tomorrow.date())
@@ -576,7 +585,9 @@ class PricingManager:
         self.planning_horizon_reason = (
             "extended"
             if covered
-            else "extended_learned_solar" if learned else "extended_no_tomorrow_solar"
+            else "extended_learned_solar" if learned
+            else "extended_no_solar" if no_solar
+            else "extended_no_tomorrow_solar"
         )
         return end
 

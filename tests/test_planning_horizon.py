@@ -95,6 +95,8 @@ def _manager(solar_periods=None, soc=30.0):
     controller = SimpleNamespace(
         _consumption_tracker=tracker,
         coordinators=[coordinator],
+        # A house with panels; ``_no_solar`` clears it (#1038).
+        solar_production_sensor="sensor.pv",
         _is_battery_manual_owned=lambda _c: False,
         solar_profile_mode="active",
         _predictive_safety_margin_pct=0.0,
@@ -188,6 +190,29 @@ def test_price_data_ending_before_noon_bounds_the_extension_without_sun():
     manager = _manager(None)
     slots = _tonight(0.10) + _tomorrow({})[:8]
     assert manager.planning_horizon_end(NOW, slots) == datetime(2026, 11, 6, 8, 0)
+    assert manager.planning_horizon_reason == "extended_no_tomorrow_solar"
+
+
+def _no_solar(manager):
+    """No panels: nothing measures production and no forecast is configured."""
+    manager._controller.solar_production_sensor = None
+    return manager
+
+
+def test_horizon_without_panels_runs_to_the_end_of_the_price_data():
+    """No sun takes over at noon, so the noon bound does not apply (#1038)."""
+    manager = _no_solar(_manager(None))
+    slots = _tonight(0.10) + _tomorrow({})[:18]
+    assert manager.planning_horizon_end(NOW, slots) == datetime(2026, 11, 6, 18, 0)
+    assert manager.planning_horizon_reason == "extended_no_solar"
+
+
+def test_a_forecast_sensor_without_dated_periods_keeps_the_noon_bound():
+    """#834: panels behind a forecast sensor that only gives today's scalar."""
+    manager = _no_solar(_manager(None))
+    manager._controller.solar_forecast_sensor = "sensor.forecast_today"
+    slots = _tonight(0.10) + _tomorrow({})
+    assert manager.planning_horizon_end(NOW, slots) == NOON
     assert manager.planning_horizon_reason == "extended_no_tomorrow_solar"
 
 
