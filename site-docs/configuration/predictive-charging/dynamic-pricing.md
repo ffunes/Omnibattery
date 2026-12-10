@@ -31,9 +31,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
     For **BE Electricity Prices** (Belgium), choose its **Current price** sensor. It lists every slot of today and tomorrow at the all-in price for any contract, including time-of-use ones such as ENGIE Empower Flextime, so Dynamic Pricing works without a template. For the export curve, choose its **Injection price** sensor with the same type.
     For Zonneplan, choose **Current quarter hourly electricity tariff** for a quarter-hour contract or **Current hourly electricity tariff** for an hourly contract. The older **Current electricity tariff** sensor is also supported. For Nord Pool, choose either an official-integration entity or the HACS sensor; Omnibattery detects the format.
 
-    **EnerPrice (Netherlands):** With EnerPrice v2.7.9 or later, select **ENTSO-e (Transparency Platform)** as the price integration and choose EnerPrice’s **All-in price for external integrations** as the electricity price sensor. This option reads the ENTSO-e sensor format; you don’t need an ENTSO-e account, API token, or template sensor.
-
-    The sensor already includes configured taxes and per-kWh supplier fees in EUR/kWh. Use it for import only. If your feed-in tariff differs, select a separate export price sensor. See the [EnerPrice setup guide](https://github.com/LenFaki/EnerPrice/blob/main/docs/external-price-feed.md#english) for setup details and the daylight-saving-time caveat.
+    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **ENTSO-e (Transparency Platform)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select a separate export price sensor if your feed-in tariff differs.
 
 ## What you will see
 
