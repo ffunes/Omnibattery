@@ -59,6 +59,40 @@ def test_counter_reset_preserves_daily_value_and_rebases():
     assert state.last_total == 0.3
 
 
+def test_changed_source_counter_is_not_booked_as_energy():
+    # #621: a generic battery's energy entity changed from a daily counter (6.4)
+    # to the lifetime one (5231) on a 10 kWh battery.
+    today = dt_util.now().date().isoformat()
+    sensor = CumulativeDailyEnergySensor.__new__(CumulativeDailyEnergySensor)
+    sensor._source_key = "total_charging_energy"
+    sensor._energy_data = _CumulativeDailyEnergyData(1.2, 6.4, today)
+    sensor.coordinator = SimpleNamespace(
+        data={"total_charging_energy": 5231.0, "battery_total_energy": 10.0}
+    )
+
+    sensor._accumulate()
+    assert sensor._energy_data.kwh == 1.2
+    assert sensor._energy_data.last_total == 5231.0
+
+    sensor.coordinator.data["total_charging_energy"] = 5231.5
+    sensor._accumulate()
+    assert sensor._energy_data.kwh == pytest.approx(1.7)
+
+
+def test_a_long_gap_within_twice_the_capacity_still_counts():
+    today = dt_util.now().date().isoformat()
+    sensor = CumulativeDailyEnergySensor.__new__(CumulativeDailyEnergySensor)
+    sensor._source_key = "total_charging_energy"
+    sensor._energy_data = _CumulativeDailyEnergyData(1.2, 500.0, today)
+    sensor.coordinator = SimpleNamespace(
+        data={"total_charging_energy": 512.0, "battery_total_energy": 10.0}
+    )
+
+    sensor._accumulate()
+
+    assert sensor._energy_data.kwh == pytest.approx(13.2)
+
+
 @pytest.mark.parametrize(
     "payload",
     (

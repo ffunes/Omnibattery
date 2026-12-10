@@ -589,7 +589,9 @@ class _CumulativeDailyEnergyData(ExtraStoredData):
         except (KeyError, TypeError, ValueError):
             return None
 
-    def update(self, total: float, today: str) -> None:
+    def update(
+        self, total: float, today: str, max_step_kwh: float | None = None
+    ) -> None:
         """Accumulate a lifetime-counter sample into the current local day."""
         if today != self.reset_date:
             # The first sample after midnight becomes the new baseline. During
@@ -606,9 +608,10 @@ class _CumulativeDailyEnergyData(ExtraStoredData):
 
         delta = total - self.last_total
         self.last_total = total
-        if delta >= 0:
+        if 0 <= delta and (max_step_kwh is None or delta <= max_step_kwh):
             self.kwh += delta
-        # A negative delta means the lifetime counter reset or wrapped. Preserve
+        # A negative delta means the lifetime counter reset or wrapped. A step
+        # above ``max_step_kwh`` is another counter, not energy (#621). Preserve
         # today's accumulated value and use the new reading as the next baseline.
 
 
@@ -781,7 +784,20 @@ class CumulativeDailyEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity
             return
         if total < 0:
             return
-        self._energy_data.update(total, dt_util.now().date().isoformat())
+        # #621: a generic battery repointed from a daily counter to the lifetime
+        # one booked the whole difference as today's energy.
+        # shortcut: one reading more than twice the capacity ahead is dropped, so
+        # two full cycles made while Home Assistant was down the same day are
+        # lost too; compare the source entities instead if that ever matters.
+        try:
+            max_step_kwh = 2.0 * float(data.get("battery_total_energy"))
+        except (TypeError, ValueError):
+            max_step_kwh = None
+        self._energy_data.update(
+            total,
+            dt_util.now().date().isoformat(),
+            max_step_kwh if max_step_kwh and max_step_kwh > 0 else None,
+        )
 
     def _publish_daily(self) -> None:
         """Make the derived key available to system aggregates and the panel."""

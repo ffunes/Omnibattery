@@ -15,6 +15,7 @@
 - **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): the stop was sent once, so a battery still discharging after it was left running while the status read Conserving Capacity; it is now repeated while the battery discharges. Thanks to @Haf-Linger.
 - **APsystems EZHI: a slow start no longer excludes the battery** (PR#1026): the driver declares the inverter's ~140 s start-up from idle, so a charge or discharge is not judged before it begins. Thanks to @funonwheels.
 - **No "No battery coordinators with valid data" error while every battery is in Manual Control** (#1031): it repeated on every predictive charging evaluation. Thanks to @duffers11.
+- **Other battery via Home Assistant entities: changing its energy counters no longer adds their difference to today's energy** (#621): pointing the battery at another counter booked the gap between the two as energy charged or discharged that day. Thanks to @Passerati.
 
 ## [2.0.0] - 2026-12-07
 
