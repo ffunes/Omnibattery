@@ -92,6 +92,7 @@ from ..control.max_soc_charge import MaxSocChargeManager
 from ..control.pack_soc import effective_min_soc, soc_vs_ceiling
 from ..drivers.base import can_take_setpoint, has_solar_production_source
 from ..tracking.consumption_profile import adjust_remaining_fallback_energy
+from ..tracking.charge_power_learner import planning_power_w
 from ..energy import effective_round_trip_efficiency
 from . import (
     DynamicPricingSchedule,
@@ -3065,7 +3066,9 @@ class PricingManager:
                     )
                     or 0.0
                 ),
-                charge_power_w=self._planning_charge_capacity(),
+                # The configured power: room kept for the sun errs on the
+                # large side, and a learned night power need not hold at noon.
+                charge_power_w=self._configured_charge_capacity(),
                 max_export_power_w=export_limit_w,
                 export_mode=export_mode,
                 solar_fraction_fn=solar_model,
@@ -3799,16 +3802,27 @@ class PricingManager:
         Each battery at its configured charge power, not this cycle's limit:
         the slots are charged later, after the top-of-charge taper and the
         temperature derate of now are gone (#984: a battery tapering at
-        200 W sized the whole night at 0.175 kWh an hour).
+        200 W sized the whole night at 0.175 kWh an hour). A battery that
+        held less over its recent grid charges is sized with that (#1021).
         """
         batteries = []
         for coordinator, room in zip(coordinators, room_kwh):
             try:
-                power_w = float(coordinator.effective_max_charge_power)
+                power_w = float(self._planning_battery_power_w(coordinator))
             except (TypeError, ValueError, AttributeError):
                 return None
             batteries.append((room, max(0.0, power_w) / 1000.0))
         return calculations.fleet_charge_power_kw(batteries, energy_kwh)
+
+    def _planning_battery_power_w(self, coordinator) -> float:
+        """One battery's charge power for slots booked ahead (#1021).
+
+        The controller's learned-or-configured power; the configured power for
+        the test doubles that stand in for the controller.
+        """
+        return planning_power_w(
+            getattr(self._controller, "_charge_power_learner", None), coordinator
+        )
 
     def _fleet_discharge_limit_w(self, coordinators: Sequence[Any]) -> float | None:
         """Summed discharge power of ``coordinators``; ``None`` if unknown.
@@ -6415,7 +6429,9 @@ class PricingManager:
         )
 
     def _planning_charge_capacity(self) -> float:
-        """The fleet's configured charge power, for slots booked ahead.
+        """The fleet's configured charge power, for slots booked ahead; a
+        battery that held less over its recent grid charges counts with that
+        (#1021, ``ChargeDischargeController.planning_charge_power_w``).
 
         Not ``max_charge_capacity``: that is this cycle's limit, cut by the
         temperature derate and the top-of-charge taper of right now (a 2 x
@@ -6434,6 +6450,16 @@ class PricingManager:
                 or 0.0
             ),
         )
+
+    def _configured_charge_capacity(self) -> float:
+        """The fleet's configured charge power, without learned power (#1021)."""
+        value = getattr(self._controller, "configured_charge_capacity", None)
+        if value is None:
+            return self._planning_charge_capacity()
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return self._planning_charge_capacity()
 
     def _weekly_charge_hours_needed(self, energy_kwh: float) -> float:
         """Hours to book for the weekly gap, with room to reach 100 % for sure.
@@ -6470,7 +6496,8 @@ class PricingManager:
         charge W, top-band W). The last WEEKLY_CHARGE_TAIL_PCT charge at the
         100 % voltage taper's power (200 W) or at half power (BMS derating).
         A battery under the temperature charge limit charges at what the limit
-        lets through now, as the controller commands it."""
+        lets through now, as the controller commands it, and never above the
+        power it held over its recent grid charges (#1021)."""
         contracted = self._contracted_charge_ceiling()
         for coordinator in getattr(self._controller, "coordinators", ()) or ():
             if getattr(coordinator, "battery_manual_mode_enabled", False):
@@ -6497,6 +6524,10 @@ class PricingManager:
                     ),
                 )
                 power_w = self._temperature_limited_w(coordinator, rated_w)
+                try:
+                    power_w = min(power_w, self._planning_battery_power_w(coordinator))
+                except (TypeError, ValueError, AttributeError):
+                    pass
             except (TypeError, ValueError):
                 continue
             if gap_kwh <= 0.0 or power_w <= 0.0:
