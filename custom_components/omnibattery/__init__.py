@@ -1290,6 +1290,7 @@ class ChargeDischargeController:
         self._dp_eval_rows = None  # ((start, end, solar, house, delta_kwh), ...) the optimizer plan's quarters, for the panel
         self._dp_planned_loads = ()  # PlannedLoad list the last control plan (DP or Time Slot) reserved
         self._dp_planned_basis = None  # (horizon end, price slots) they were estimated on; None: no plan yet
+        self._dp_planned_overruns = ()  # (start, end) where house + planned load pass the import cap
         self._dp_planned_load_reeval_at = None  # last planned-load-driven re-evaluation (cooldown)
         self._dp_planned_load_reeval_count = 0  # such re-evaluations today (daily cap)
         self._dp_last_eval_excluded_claim_kwh = None  # excluded-device solar claim at last DP (re)eval (#341)

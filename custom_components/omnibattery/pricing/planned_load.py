@@ -90,6 +90,26 @@ def reserve_planned_import(intervals: list, loads: Iterable[PlannedLoad]) -> lis
     return out
 
 
+def ceiling_overruns(intervals: Iterable, ceiling_kw: float) -> list[tuple[datetime, datetime]]:
+    """(start, end) runs where the house's net import and a planned load's
+    reservation pass the import ceiling: real time then cuts the peak from
+    the battery, which a hold does not plan for. ``intervals`` carry the
+    whole house load (not idled by a hold) and the reservation; a ceiling
+    <= 0 is no ceiling."""
+    runs: list[tuple[datetime, datetime]] = []
+    if ceiling_kw <= 0:
+        return runs
+    for item in intervals:
+        hours = (item.end - item.start).total_seconds() / 3600.0
+        house = max(0.0, item.grid_load_kwh - item.solar_kwh)
+        if item.reserved_import_kwh > 0 and house + item.reserved_import_kwh > ceiling_kw * hours + 1e-9:
+            if runs and runs[-1][1] == item.start:
+                runs[-1] = (runs[-1][0], item.end)
+            else:
+                runs.append((item.start, item.end))
+    return runs
+
+
 def resolve_planned_load(
     name: str,
     *,

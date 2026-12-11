@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, time as dt_time, timedelta
 from enum import Enum
@@ -120,7 +120,7 @@ from .chronological import (
     simulate_allocations,
 )
 from .optimizer import optimize_charge, optimizer_fallback_reason
-from .planned_load import planned_kwh, reserve_planned_import
+from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import
 from .plan_inputs import (  # noqa: F401  (_apply_excluded_demand_claim: re-exported)
     _apply_excluded_demand_claim,
     fleet_plan_state,
@@ -5159,6 +5159,18 @@ class PricingManager:
                 # were estimated on, for the trigger to read them again alike.
                 self._controller._dp_planned_loads = tuple(planned)
                 self._controller._dp_planned_basis = (horizon_end, estimate_slots)
+                # Where house and planned load pass the import cap, for the
+                # notification; on the whole house load, which a hold idles.
+                self._controller._dp_planned_overruns = tuple(ceiling_overruns(
+                    reserve_planned_import(
+                        [
+                            EnergyInterval(start, end, consumption[index], solar[index])
+                            for index, (start, end) in enumerate(boundaries)
+                        ],
+                        planned,
+                    ),
+                    self._contracted_charge_ceiling() / 1000.0,
+                ))
             if size_from_deadlines and not diagnostic_only:
                 # The scalar balance nets later solar against tonight's gap and
                 # stops at the room now; publish the need the plan actually found so should_charge,
@@ -5699,6 +5711,7 @@ class PricingManager:
         self._controller._dp_eval_rows = None  # the panel draws them
         self._controller._dp_planned_loads = ()  # and the planned loads it reserved
         self._controller._dp_planned_basis = None
+        self._controller._dp_planned_overruns = ()
         # A failed or interrupted reevaluation must never leave yesterday's
         # negative setpoint/block active.  The new plan is rebuilt below.
         if self._smart_predischarge_enabled():
@@ -5868,26 +5881,6 @@ class PricingManager:
             now=eval_now,
         )
         self._controller._dp_arbitrage_ceiling = arb_ceiling
-        # Do not add the legacy informational cheap-hour calendar to an active
-        # opportunity-only schedule: those slots are not a deficit and must not
-        # make the calendar look combined or become executable by accident.
-        negative_price_energy_kwh = (
-            self._negative_price_energy_needed_kwh()
-            if self._negative_price_feature_enabled()
-            else 0.0
-        )
-        negative_price_hours_needed = calculations.calculate_exact_charging_hours_needed(
-            negative_price_energy_kwh,
-            self._contracted_charge_ceiling(),
-            self._planning_charge_capacity(),
-        )
-        negative_price_selected = calculations.select_cheapest_slots_by_duration(
-            [slot for slot in slots if math.isfinite(slot.price) and slot.price < 0.0],
-            negative_price_hours_needed,
-            None,
-            now=eval_now,
-        )
-        opportunity_selected = bool(negative_price_selected)
 
         chronological_plan = None
         floor_enabled = getattr(
@@ -5904,6 +5897,31 @@ class PricingManager:
             slot_ceilings=slot_ceilings,
             planning_end=planning_end,
         )
+        # Do not add the legacy informational cheap-hour calendar to an active
+        # opportunity-only schedule: those slots are not a deficit and must not
+        # make the calendar look combined or become executable by accident.
+        # After the plan: the planned loads (evcc) it reserved in the negative
+        # hours take their share of the import cap.
+        negative_price_energy_kwh = (
+            self._negative_price_energy_needed_kwh()
+            if self._negative_price_feature_enabled()
+            else 0.0
+        )
+        negative_slots = [
+            slot for slot in slots if math.isfinite(slot.price) and slot.price < 0.0
+        ]
+        negative_price_hours_needed = calculations.calculate_exact_charging_hours_needed(
+            negative_price_energy_kwh,
+            self._ceiling_left_w((slot.start, slot.end) for slot in negative_slots),
+            self._planning_charge_capacity(),
+        )
+        negative_price_selected = calculations.select_cheapest_slots_by_duration(
+            negative_slots,
+            negative_price_hours_needed,
+            None,
+            now=eval_now,
+        )
+        opportunity_selected = bool(negative_price_selected)
         self._publish_plan_holds(chronological_plan, decision_data)
         if planning_end:
             full_plan = chronological_plan
@@ -6037,7 +6055,7 @@ class PricingManager:
                     or slot.end <= weekly_reserve_not_after
                 )
             ]
-            weekly_hours_needed = self._weekly_charge_hours_needed(weekly_reserve_kwh)
+            weekly_hours_needed = self._weekly_charge_hours_needed(weekly_reserve_kwh, post_solar)
             # ponytail: the price ceiling was computed from the pre-reservation
             # deficit_hours_needed and is deliberately not recomputed here.
             # A full charge is maintenance, not arbitrage: the arbitrage gate
@@ -6460,6 +6478,19 @@ class PricingManager:
             0.0, float(getattr(self._controller, "max_contracted_power", 0.0) or 0.0)
         )
 
+    def _ceiling_left_w(self, spans: Iterable[tuple[datetime, datetime]]) -> float:
+        """The import cap a grid charge has over ``spans`` ((start, end) pairs)
+        once the planned loads (evcc) the last plan reserved there take their
+        mean power over that time; the whole cap without any."""
+        ceiling = self._contracted_charge_ceiling()
+        loads = getattr(self._controller, "_dp_planned_loads", None) or ()
+        spans = list(spans)
+        hours = sum((end - start).total_seconds() for start, end in spans) / 3600.0
+        if not loads or hours <= 0:
+            return ceiling
+        reserved = sum(planned_kwh(loads, start, end) for start, end in spans)
+        return max(0.0, ceiling - reserved / hours * 1000.0)
+
     def _planning_charge_capacity(self) -> float:
         """The fleet's configured charge power, for slots booked ahead.
 
@@ -6481,7 +6512,9 @@ class PricingManager:
             ),
         )
 
-    def _weekly_charge_hours_needed(self, energy_kwh: float) -> float:
+    def _weekly_charge_hours_needed(
+        self, energy_kwh: float, window: Sequence[PriceSlot] = ()
+    ) -> float:
         """Hours to book for the weekly gap, with room to reach 100 % for sure.
 
         The fleet's combined power fills the batteries together only while all
@@ -6491,9 +6524,10 @@ class PricingManager:
         full). A margin on top covers a battery that warms up into the
         temperature limit and discharge between slot blocks. Booking too much
         costs nothing: a slot is cancelled before it starts once the battery
-        is full.
+        is full. A planned load (evcc) in the ``window`` takes its share of
+        the import cap.
         """
-        contracted = self._contracted_charge_ceiling()
+        contracted = self._ceiling_left_w((slot.start, slot.end) for slot in window)
         hours = calculations.calculate_exact_charging_hours_needed(
             energy_kwh, contracted, self._planning_charge_capacity()
         )
@@ -8226,10 +8260,7 @@ class PricingManager:
             deadline = schedule.slot_deadlines.get(active_slot)
             remaining = shortfall
             if remaining > 0.01:
-                power_kw = min(
-                    self._contracted_charge_ceiling(),
-                    self._planning_charge_capacity(),
-                ) / 1000.0
+                charge_w = self._planning_charge_capacity()
                 for slot in sorted(schedule.selected_slots, key=lambda item: item.start):
                     if (
                         (
@@ -8240,7 +8271,10 @@ class PricingManager:
                         or (deadline is not None and slot.end > deadline)
                     ):
                         continue
-                    hours_left = (slot.end - max(slot.start, now)).total_seconds() / 3600.0
+                    start = max(slot.start, now)
+                    hours_left = (slot.end - start).total_seconds() / 3600.0
+                    # A planned load (evcc) in the slot takes its share of the import cap.
+                    power_kw = min(self._ceiling_left_w([(start, slot.end)]), charge_w) / 1000.0
                     capacity = power_kw * max(0.0, hours_left) * (
                         plan_efficiency or CHARGE_EFFICIENCY
                     )

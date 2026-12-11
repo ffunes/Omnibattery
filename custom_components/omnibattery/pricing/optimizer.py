@@ -127,7 +127,17 @@ def _run_margin(request, model, e0, cap) -> timedelta:
     power = request.full_by_power_kw
     if power is None:
         power = request.effective_power_kw
-    hours = model.charge_hours(e0, cap, max(0.0, float(power or 0.0)))
+    power = max(0.0, float(power or 0.0))
+    # A planned load (evcc) up to the window's end takes its mean share of the
+    # import cap. shortcut: a load that takes it all keeps the full-power margin.
+    window = [i for i in request.intervals if request.now <= i.start < request.full_by]
+    reserved = sum(i.reserved_import_kwh for i in window)
+    hours = sum((i.end - i.start).total_seconds() for i in window) / 3600.0
+    if reserved > _TOL and request.grid_ceiling_kw is not None:
+        left = float(request.grid_ceiling_kw) - reserved / hours
+        if left > _TOL:
+            power = min(power, left)
+    hours = model.charge_hours(e0, cap, power)
     if not math.isfinite(hours):
         hours = 0.0
     return timedelta(hours=max(WEEKLY_CHARGE_MARGIN_MIN_H, hours * WEEKLY_CHARGE_MARGIN_RATIO))

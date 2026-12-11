@@ -34,9 +34,10 @@ again with a load placed from its ``now`` (``PLANNED``), held to
   reservation stay within the import ceiling, and no grid charge where house
   and reservation already reach it (``grid_ceiling_violations``).
 * R3 a zero reservation plans the same quarters as no load.
+* R5 I5 with the reservation aged: re-evaluated an hour later, the same
+  window less what the plan had the load draw keeps the rest of the plan.
 
-and to I1, I4, I6, I7 and I8 on the reserved plans. I5 with a reservation is
-R5, the next phase's.
+and to I1, I4, I6, I7 and I8 on the reserved plans.
 
 A finding listed in ``tests/sweep_known.json`` (key ``"<rule> <case>"``, value
 the reason) is expected; a listed one that no longer shows fails too, so the
@@ -70,6 +71,7 @@ from custom_components.omnibattery.pricing.optimizer import (
     START_COST_EUR,
     optimize_charge,
 )
+from custom_components.omnibattery.pricing.planned_load import planned_kwh
 from custom_components.omnibattery.solar_forecast import SolarForecastPeriod
 from tests import test_predictive_scenarios as h
 
@@ -361,15 +363,15 @@ def evaluate_pair(case, *, daily=False, low=None, prepare=lambda sc: sc) -> list
     return findings
 
 
-def evaluate_stability(case, *, daily=False) -> list[tuple[str, str]]:
+def evaluate_stability(case, *, daily=False, first=None, prepare=lambda sc: sc) -> list[tuple[str, str]]:
     sc = scenario(case)
-    a = base_run(case, daily)
+    a = first or base_run(case, daily)
     later = sc.now + timedelta(hours=1)
     later += timedelta(minutes=(-later.minute) % 15)
     if any(x.slot.start < later for x in a.plan.allocations):
         return []  # a charge before the re-evaluation: transition not modelled
     held = any(s.start <= later < s.end for s in getattr(a.plan, "holds", ()) or ())
-    b = run(scenario(case, soc=projected_soc(sc, a, later), now=later.strftime("%H:%M")),
+    b = run(prepare(scenario(case, soc=projected_soc(sc, a, later), now=later.strftime("%H:%M"))),
             holding=held, paid_holds=getattr(a.plan, "paid_holds", ()))
     rest = sum(x.planned_battery_kwh for x in a.plan.allocations if x.slot.start >= later)
     again = b.plan.allocated_kwh
@@ -422,11 +424,13 @@ PLANNED = {
 PLANNED_CASES = CASES[::5][::SAMPLE]
 
 
-def with_load(sc: h.Scenario, variant: str) -> h.Scenario:
-    (start, end), kw, kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
+def with_load(sc: h.Scenario, variant: str, *, placed_at=None, drawn=0.0) -> h.Scenario:
+    """The variant's load placed from ``placed_at`` (the scenario's now), less
+    the ``drawn`` kWh it has already charged."""
+    (start, end), kw, kwh, sun = PLANNED[variant](placed_at or sc.now, sc.slots[-1].end)
     return dataclasses.replace(sc, planned_loads=({
         "name": variant, "power_w": kw * 1000.0, "window": [start.isoformat(), end.isoformat()],
-        "energy_kwh": kwh, "solar_surplus": sun,
+        "energy_kwh": max(0.0, kwh - drawn), "solar_surplus": sun,
     },))
 
 
@@ -461,6 +465,14 @@ def evaluate_planned(case) -> list[tuple[str, str]]:
             for rule, message in evaluate_pair(case, low=r, prepare=prepare)
             + evaluate_hold(r) + evaluate_saving(r)
         ]
+
+        def aged(later, variant=variant, first=r):
+            # The same window an hour on, less what the plan had the load draw.
+            return with_load(later, variant, placed_at=sc.now,
+                             drawn=planned_kwh(first.loads, sc.now, later.now))
+
+        findings += [(f"R5-{variant}", message)
+                     for _rule, message in evaluate_stability(case, first=r, prepare=aged)]
     return findings
 
 
