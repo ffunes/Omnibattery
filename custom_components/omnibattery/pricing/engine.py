@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, time as dt_time, timedelta
 from enum import Enum
@@ -58,6 +58,9 @@ from ..const import (
     EXCLUDED_DEMAND_REEVAL_KWH,
     EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN,
     EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY,
+    PLANNED_LOAD_REEVAL_KWH,
+    PLANNED_LOAD_REEVAL_COOLDOWN_MIN,
+    PLANNED_LOAD_REEVAL_MAX_PER_DAY,
     SOLAR_FORECAST_REEVAL_KWH,
     SOLAR_FORECAST_REEVAL_COOLDOWN_MIN,
     SOLAR_FORECAST_PERIOD_REEVAL_KWH,
@@ -117,6 +120,7 @@ from .chronological import (
     simulate_allocations,
 )
 from .optimizer import optimize_charge, optimizer_fallback_reason
+from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import
 from .plan_inputs import (  # noqa: F401  (_apply_excluded_demand_claim: re-exported)
     _apply_excluded_demand_claim,
     fleet_plan_state,
@@ -4586,6 +4590,39 @@ class PricingManager:
                     for before, after in zip(uncapped, intervals)
                     if before.end <= scalar_end
                 ))
+            # D7-a (docs/plans/ocpp-ev-charging §6.1): quarters the car's
+            # planner booked take import room from the battery's grid charge.
+            # Grid ceiling only: the car is never battery load.
+            ev_mgr = getattr(self._controller, "_ev_charging_mgr", None)
+            if ev_mgr is not None:
+                intervals = ev_mgr.reserve_import(intervals)
+            # The excluded devices' planned loads (evcc) add to that. Estimated
+            # on the whole price curve; a view reuses the control plan's list,
+            # since its ``slots`` are not that curve. Time Slot has no price
+            # curve (its slots are the windows at one synthetic price): no
+            # prices, one block at the window's end, as evcc without a tariff.
+            estimate_slots = (
+                ()
+                if getattr(self._controller, "predictive_charging_mode", None)
+                == PREDICTIVE_MODE_TIME_SLOT
+                else tuple(price_curve or slots)
+            )
+            external_loads = getattr(self._controller, "_external_loads", None)
+            if diagnostic_only:
+                planned = [
+                    replace(load, pieces=tuple(
+                        replace(p, start=_in_frame_of(p.start, now), end=_in_frame_of(p.end, now))
+                        for p in load.pieces
+                    ))
+                    for load in getattr(self._controller, "_dp_planned_loads", None) or ()
+                ]
+            elif external_loads is not None:
+                planned = external_loads.planned_loads(
+                    now=now, horizon_end=horizon_end, price_slots=estimate_slots
+                )
+            else:
+                planned = []
+            intervals = reserve_planned_import(intervals, planned)
             # What the panel draws: the sun without the safety margin, which
             # is a cushion for the decisions and not a prediction, through
             # the same masks. The plan itself keeps the margin.
@@ -4612,6 +4649,8 @@ class PricingManager:
                     shown_intervals = cap_battery_drain(
                         shown_intervals, discharge_limit_w / 1000.0
                     )
+                # Or the panel hands the sun a planned load takes back to the battery.
+                shown_intervals = reserve_planned_import(shown_intervals, planned)
             # Peak shaving's SOC band is a peak reserve, not normal-load
             # energy (#627). While it already holds the battery the intervals
             # above carry only the load over the limit, which that band covers.
@@ -5115,6 +5154,23 @@ class PricingManager:
                 plan.projection_inputs = (usable, usable + headroom)
                 plan.panel_anchor = panel_anchor
                 decision_data["planner"] = getattr(plan, "planner", "allocator")
+                # The planned loads this control plan reserved: what the
+                # trigger, the chart and the notification read; and what they
+                # were estimated on, for the trigger to read them again alike.
+                self._controller._dp_planned_loads = tuple(planned)
+                self._controller._dp_planned_basis = (horizon_end, estimate_slots)
+                # Where house and planned load pass the import cap, for the
+                # notification; on the whole house load, which a hold idles.
+                self._controller._dp_planned_overruns = tuple(ceiling_overruns(
+                    reserve_planned_import(
+                        [
+                            EnergyInterval(start, end, consumption[index], solar[index])
+                            for index, (start, end) in enumerate(boundaries)
+                        ],
+                        planned,
+                    ),
+                    self._contracted_charge_ceiling() / 1000.0,
+                ))
             if size_from_deadlines and not diagnostic_only:
                 # The scalar balance nets later solar against tonight's gap and
                 # stops at the room now; publish the need the plan actually found so should_charge,
@@ -5653,6 +5709,9 @@ class PricingManager:
         self._controller._dp_arbitrage_ceiling = None
         self._controller._dp_eval_projection = None
         self._controller._dp_eval_rows = None  # the panel draws them
+        self._controller._dp_planned_loads = ()  # and the planned loads it reserved
+        self._controller._dp_planned_basis = None
+        self._controller._dp_planned_overruns = ()
         # A failed or interrupted reevaluation must never leave yesterday's
         # negative setpoint/block active.  The new plan is rebuilt below.
         if self._smart_predischarge_enabled():
@@ -5830,18 +5889,6 @@ class PricingManager:
             if self._negative_price_feature_enabled()
             else 0.0
         )
-        negative_price_hours_needed = calculations.calculate_exact_charging_hours_needed(
-            negative_price_energy_kwh,
-            self._contracted_charge_ceiling(),
-            self._planning_charge_capacity(),
-        )
-        negative_price_selected = calculations.select_cheapest_slots_by_duration(
-            [slot for slot in slots if math.isfinite(slot.price) and slot.price < 0.0],
-            negative_price_hours_needed,
-            None,
-            now=eval_now,
-        )
-        opportunity_selected = bool(negative_price_selected)
 
         chronological_plan = None
         floor_enabled = getattr(
@@ -5858,6 +5905,23 @@ class PricingManager:
             slot_ceilings=slot_ceilings,
             planning_end=planning_end,
         )
+        # After the plan: the planned loads (evcc) it reserved in the negative
+        # hours take their share of the import cap.
+        negative_slots = [
+            slot for slot in slots if math.isfinite(slot.price) and slot.price < 0.0
+        ]
+        negative_price_hours_needed = calculations.calculate_exact_charging_hours_needed(
+            negative_price_energy_kwh,
+            self._ceiling_left_w((slot.start, slot.end) for slot in negative_slots),
+            self._planning_charge_capacity(),
+        )
+        negative_price_selected = calculations.select_cheapest_slots_by_duration(
+            negative_slots,
+            negative_price_hours_needed,
+            None,
+            now=eval_now,
+        )
+        opportunity_selected = bool(negative_price_selected)
         self._publish_plan_holds(chronological_plan, decision_data)
         if planning_end:
             full_plan = chronological_plan
@@ -5991,7 +6055,7 @@ class PricingManager:
                     or slot.end <= weekly_reserve_not_after
                 )
             ]
-            weekly_hours_needed = self._weekly_charge_hours_needed(weekly_reserve_kwh)
+            weekly_hours_needed = self._weekly_charge_hours_needed(weekly_reserve_kwh, post_solar)
             # ponytail: the price ceiling was computed from the pre-reservation
             # deficit_hours_needed and is deliberately not recomputed here.
             # A full charge is maintenance, not arbitrage: the arbitrage gate
@@ -6350,6 +6414,19 @@ class PricingManager:
                 slot: kw for slot, (kw, _level) in getattr(self._plan_room(), "orders", {}).items()
             },
         }
+        # The excluded devices' planned loads (evcc) the plan reserved, as
+        # (name, first start, last end, kWh), and where they pass the import cap.
+        planned = tuple(
+            (
+                load.name,
+                load.pieces[0].start,
+                load.pieces[-1].end,
+                planned_kwh([load], load.pieces[0].start, load.pieces[-1].end),
+            )
+            for load in getattr(controller, "_dp_planned_loads", None) or ()
+            if load.pieces
+        )
+        overruns = tuple(getattr(controller, "_dp_planned_overruns", None) or ())
         title, message, category = notifications.format_dynamic_pricing_notification(
             decision_data,
             schedule,
@@ -6362,6 +6439,8 @@ class PricingManager:
             plan_orders=orders,
             arbitrage_margin=getattr(controller, "min_arbitrage_margin", None),
             plan_saving=getattr(controller, "_dp_plan_saving", None),
+            planned_loads=planned,
+            planned_overruns=overruns,
             now=self._now(),
             lang=language(self._hass),
         )
@@ -6378,6 +6457,10 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
+            # By their end, to the minute: a load that is drawing starts "now"
+            # with less energy at every re-plan, and that is no new plan.
+            tuple((name, end.replace(second=0, microsecond=0)) for name, _start, end, _kwh in planned),
+            tuple(end for _start, end in overruns),
         )
         key = (title, plan, shown)
         if key == self._last_dp_notification_key:
@@ -6414,6 +6497,19 @@ class PricingManager:
             0.0, float(getattr(self._controller, "max_contracted_power", 0.0) or 0.0)
         )
 
+    def _ceiling_left_w(self, spans: Iterable[tuple[datetime, datetime]]) -> float:
+        """The import cap a grid charge has over ``spans`` ((start, end) pairs)
+        once the planned loads (evcc) the last plan reserved there take their
+        mean power over that time; the whole cap without any."""
+        ceiling = self._contracted_charge_ceiling()
+        loads = getattr(self._controller, "_dp_planned_loads", None) or ()
+        spans = list(spans)
+        hours = sum((end - start).total_seconds() for start, end in spans) / 3600.0
+        if not loads or hours <= 0:
+            return ceiling
+        reserved = sum(planned_kwh(loads, start, end) for start, end in spans)
+        return max(0.0, ceiling - reserved / hours * 1000.0)
+
     def _planning_charge_capacity(self) -> float:
         """The fleet's configured charge power, for slots booked ahead.
 
@@ -6435,7 +6531,9 @@ class PricingManager:
             ),
         )
 
-    def _weekly_charge_hours_needed(self, energy_kwh: float) -> float:
+    def _weekly_charge_hours_needed(
+        self, energy_kwh: float, window: Sequence[PriceSlot] = ()
+    ) -> float:
         """Hours to book for the weekly gap, with room to reach 100 % for sure.
 
         The fleet's combined power fills the batteries together only while all
@@ -6445,9 +6543,10 @@ class PricingManager:
         full). A margin on top covers a battery that warms up into the
         temperature limit and discharge between slot blocks. Booking too much
         costs nothing: a slot is cancelled before it starts once the battery
-        is full.
+        is full. A planned load (evcc) in the ``window`` takes its share of
+        the import cap.
         """
-        contracted = self._contracted_charge_ceiling()
+        contracted = self._ceiling_left_w((slot.start, slot.end) for slot in window)
         hours = calculations.calculate_exact_charging_hours_needed(
             energy_kwh, contracted, self._planning_charge_capacity()
         )
@@ -7032,6 +7131,84 @@ class PricingManager:
         if cap_spent and capped_current >= capped_ref:
             return False
         return True
+
+    def _planned_load_move(self, now: datetime) -> tuple[float, bool, tuple] | None:
+        """(kWh moved, whether a quarter gained, the loads read now) since the
+        last plan reserved the excluded devices' planned loads; None before one.
+
+        Quarter by quarter from ``now`` to the plan's horizon, the reservation
+        the readings give now against the plan's, both estimated on the plan's
+        own price curve: quarters gone by are in neither (the charge's
+        progress), seconds of evcc jitter move almost nothing, and a plan moved
+        at the same total moves twice its energy.
+        """
+        controller = self._controller
+        basis = getattr(controller, "_dp_planned_basis", None)
+        external_loads = getattr(controller, "_external_loads", None)
+        if basis is None or external_loads is None:
+            return None
+        horizon_end, price_slots = basis
+        reference = getattr(controller, "_dp_planned_loads", None) or ()
+        current = tuple(external_loads.planned_loads(
+            now=now, horizon_end=horizon_end, price_slots=price_slots
+        ))
+        moved, grew, start = 0.0, False, now
+        if not any(load.pieces for load in (*reference, *current)):
+            return moved, grew, current
+        while start < horizon_end:
+            end = min(
+                start.replace(minute=start.minute // 15 * 15, second=0, microsecond=0)
+                + timedelta(minutes=15),
+                horizon_end,
+            )
+            gained = planned_kwh(current, start, end) - planned_kwh(reference, start, end)
+            moved += abs(gained)
+            grew = grew or gained > 0.01  # more than jitter: reserved anew
+            start = end
+        return moved, grew, current
+
+    def _planned_load_reeval(self, now: datetime) -> tuple[tuple, bool] | None:
+        """(the loads read now, whether a quarter gained) when an excluded
+        device's planned load moved enough to re-plan; else None.
+
+        The claim trigger's brakes, but at night too (the car charges then),
+        never in the minutes before the 00:05 evaluation, and a drop (no
+        quarter gained) is free of the daily cap.
+        """
+        if now.hour == 0 and now.minute <= 5:
+            return None
+        last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
+        if last_at is not None and now - last_at < timedelta(
+            minutes=PLANNED_LOAD_REEVAL_COOLDOWN_MIN
+        ):
+            return None
+        move = self._planned_load_move(now)
+        if move is None or move[0] < PLANNED_LOAD_REEVAL_KWH:
+            return None
+        _moved, grew, current = move
+        if grew and self._planned_load_reeval_count_today(now) >= PLANNED_LOAD_REEVAL_MAX_PER_DAY:
+            return None
+        return current, grew
+
+    def _planned_load_reeval_count_today(self, now: datetime) -> int:
+        """Planned-load re-evaluations already run today, dated by the last."""
+        last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
+        if isinstance(last_at, datetime) and last_at.date() != now.date():
+            return 0
+        return int(getattr(self._controller, "_dp_planned_load_reeval_count", 0) or 0)
+
+    def _spend_planned_load_reeval(self, now: datetime, move: tuple[tuple, bool]) -> None:
+        """Book a planned-load re-evaluation: its cooldown, its daily count (not
+        for a drop) and the reference moved to the readings, so a re-plan that
+        fails or stamps nothing (Time Slot without a window) cannot fire again
+        on the same move; the re-plan stamps its own."""
+        current, grew = move
+        controller = self._controller
+        controller._dp_planned_load_reeval_count = (
+            self._planned_load_reeval_count_today(now) + (1 if grew else 0)
+        )
+        controller._dp_planned_load_reeval_at = now
+        controller._dp_planned_loads = current
 
     def _read_remaining_solar_reading(self, now: datetime) -> float | None:
         """Remaining-solar reading, or None when the sensor said nothing usable.
@@ -8102,10 +8279,7 @@ class PricingManager:
             deadline = schedule.slot_deadlines.get(active_slot)
             remaining = shortfall
             if remaining > 0.01:
-                power_kw = min(
-                    self._contracted_charge_ceiling(),
-                    self._planning_charge_capacity(),
-                ) / 1000.0
+                charge_w = self._planning_charge_capacity()
                 for slot in sorted(schedule.selected_slots, key=lambda item: item.start):
                     if (
                         (
@@ -8116,7 +8290,10 @@ class PricingManager:
                         or (deadline is not None and slot.end > deadline)
                     ):
                         continue
-                    hours_left = (slot.end - max(slot.start, now)).total_seconds() / 3600.0
+                    start = max(slot.start, now)
+                    hours_left = (slot.end - start).total_seconds() / 3600.0
+                    # A planned load (evcc) in the slot takes its share of the import cap.
+                    power_kw = min(self._ceiling_left_w([(start, slot.end)]), charge_w) / 1000.0
                     capacity = power_kw * max(0.0, hours_left) * (
                         plan_efficiency or CHARGE_EFFICIENCY
                     )
@@ -8330,6 +8507,7 @@ class PricingManager:
                 self._controller._dp_last_eval_excluded_claim_kwh = None
                 self._controller._dp_excluded_demand_reeval_at = None
                 self._controller._dp_excluded_demand_reeval_count = 0
+                self._controller._dp_planned_basis = None  # the loads stay: the panel draws them
                 self._controller._dp_last_eval_solar_remaining_kwh = None
                 self._controller._dp_last_eval_solar_produced_kwh = None
                 self._controller._dp_last_eval_solar_periods = None
@@ -8424,6 +8602,19 @@ class PricingManager:
                 self._controller._dp_last_eval_excluded_claim_kwh = claim_kwh
             _LOGGER.info(
                 "Dynamic pricing: excluded-device solar claim changed — re-evaluating"
+            )
+            await self._evaluate_dynamic_pricing(
+                horizon=DynamicPricingEvaluationHorizon.REMAINING,
+            )
+
+        # Phase 2.75: Re-plan when an excluded device's planned load moved
+        # (evcc moved, grew or dropped its plan): the import the plan reserved
+        # is no longer where the device draws. Unguarded by a running slot, as
+        # the claim trigger: that slot was sized against the old reservation.
+        elif (planned_move := self._planned_load_reeval(now)) is not None:
+            self._spend_planned_load_reeval(now, planned_move)
+            _LOGGER.info(
+                "Dynamic pricing: an excluded device's planned load moved — re-evaluating"
             )
             await self._evaluate_dynamic_pricing(
                 horizon=DynamicPricingEvaluationHorizon.REMAINING,
@@ -9045,6 +9236,10 @@ class PricingManager:
                 # running out while the forecast stayed unavailable.
                 self._controller._slot_entry_time = now
 
+            # planned_move: an excluded device's planned load moved (evcc), so
+            # the import the window's plan left the battery is not there.
+            planned_move = None if is_initial_eval else self._planned_load_reeval(now)
+
             should_reevaluate = (
                 is_initial_eval or
                 day_rolled or
@@ -9053,12 +9248,15 @@ class PricingManager:
                 forecast_moved or
                 peak_shaving_moved or
                 weekly_done or
+                planned_move is not None or
                 abs(current_avg_soc - self._controller.last_evaluation_soc) >= SOC_REEVALUATION_THRESHOLD
             )
 
             if should_reevaluate:
                 if forecast_moved:
                     self._controller._dp_solar_forecast_reeval_at = now
+                if planned_move is not None:
+                    self._spend_planned_load_reeval(now, planned_move)
                 if is_initial_eval:
                     _LOGGER.info("INITIAL evaluation of predictive grid charging (SOC: %.1f%%)", current_avg_soc)
                 elif day_rolled:
@@ -9080,6 +9278,11 @@ class PricingManager:
                 elif weekly_done:
                     _LOGGER.info(
                         "RE-EVALUATING predictive grid charging: weekly full charge completed (SOC: %.1f%%)",
+                        current_avg_soc,
+                    )
+                elif planned_move is not None:
+                    _LOGGER.info(
+                        "RE-EVALUATING predictive grid charging: an excluded device's planned load moved (SOC: %.1f%%)",
                         current_avg_soc,
                     )
                 elif floor_recovered:

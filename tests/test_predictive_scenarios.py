@@ -53,6 +53,7 @@ from custom_components.omnibattery.pricing.engine import (
     DynamicPricingEvaluationHorizon,
     PricingManager,
 )
+from custom_components.omnibattery.pricing.planned_load import planned_kwh, resolve_planned_load
 from custom_components.omnibattery.pricing.solar_timeline import build_boundaries
 from custom_components.omnibattery.solar_forecast import (
     SolarForecastInput,
@@ -72,8 +73,10 @@ _EPS = 1e-6
 _TOP_KEYS = {
     "source", "note", "level", "xfail", "now", "time_zone", "sun", "prices",
     "consumption", "solar", "fleet", "settings", "expected", "weekly",
+    "planned_loads",
 }
-_OPTIONAL_TOP_KEYS = {"xfail", "weekly"}
+_OPTIONAL_TOP_KEYS = {"xfail", "weekly", "planned_loads"}
+_PLANNED_KEYS = {"name", "power_w", "window", "energy_kwh", "slots", "solar_surplus"}
 _SETTINGS_KEYS = {
     "max_price_threshold", "min_arbitrage_margin", "round_trip_efficiency",
     "peak_shaving", "contracted_power_w",
@@ -119,6 +122,8 @@ class Scenario:
     weekly: dict | None = None
     # ``"solar": null``: no panels and no forecast sensor (#1038).
     no_solar: bool = False
+    # Excluded devices with a planned window or slots (README).
+    planned_loads: tuple[dict, ...] = ()
 
     @property
     def horizon_end(self) -> datetime:
@@ -214,6 +219,12 @@ def load_scenario(path: Path) -> Scenario:
         _keys("settings.peak_shaving", peak, {"limit_w", "soc_threshold"})
     for battery in raw["fleet"]:
         _keys("fleet[]", battery, _BATTERY_KEYS)
+    for load in raw.get("planned_loads", ()):
+        _keys("planned_loads[]", load, _PLANNED_KEYS, _PLANNED_KEYS - {"name", "power_w"})
+        if "window" not in load and "slots" not in load:
+            raise ScenarioError(f"planned load {load['name']!r} needs a window or slots")
+    if raw.get("planned_loads") and raw["level"] != "engine":
+        raise ScenarioError("planned loads need the engine level")
     zone = ZoneInfo(raw["time_zone"])
     periods = []
     for period in solar["periods"]:
@@ -241,6 +252,7 @@ def load_scenario(path: Path) -> Scenario:
         expected=raw["expected"],
         weekly=raw.get("weekly"),
         no_solar=raw["solar"] is None,
+        planned_loads=tuple(raw.get("planned_loads", ())),
     )
 
 
@@ -421,6 +433,42 @@ class _Tracker:
         )
 
 
+class _PlannedLoads:
+    """``ExternalLoads`` for the file's planned loads: the real resolver on
+    the file's values and the prices the engine passes, framed as
+    ``planned_loads`` frames them (naive local). No solar claim is modelled."""
+
+    def __init__(self, scenario: Scenario) -> None:
+        self._specs = scenario.planned_loads
+        self._zone = ZoneInfo(scenario.time_zone)
+        self.calls: list[list] = []  # what each control build got
+
+    def claimable_solar_demand_kwh(self):
+        return None
+
+    def planned_loads(self, *, now, horizon_end, price_slots):
+        loads = []
+        for spec in self._specs:
+            load = resolve_planned_load(
+                spec["name"],
+                window=tuple(map(datetime.fromisoformat, spec["window"])) if "window" in spec else None,
+                energy_kwh=(spec.get("energy_kwh"),),
+                power_w=float(spec["power_w"]),
+                slots=spec.get("slots"),
+                present=True,
+                solar_surplus=spec.get("solar_surplus", False),
+                now=now.replace(tzinfo=self._zone),
+                horizon_end=horizon_end,
+                price_slots=price_slots,
+            )
+            loads.append(dataclasses.replace(load, pieces=tuple(
+                dataclasses.replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
+                for p in load.pieces
+            )))
+        self.calls.append(loads)
+        return loads
+
+
 def _pin_clock(monkeypatch, manager: PricingManager, scenario: Scenario) -> None:
     """Pin every clock the evaluation reads to the scenario's ``now``.
 
@@ -504,7 +552,7 @@ def _controller(scenario: Scenario) -> SimpleNamespace:
         price_sensor="sensor.scenario_prices",
         price_integration_type=PRICE_INTEGRATION_NORDPOOL,
         _solar_t_start=None,
-        _external_loads=None,
+        _external_loads=_PlannedLoads(scenario) if scenario.planned_loads else None,
         _daily_consumption_history=[],
         # Runtime state the evaluation reads and writes.
         _dynamic_pricing_schedule=None,
@@ -629,6 +677,11 @@ def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> O
         raise ScenarioError("no chronological request reached the allocator")
     request = requests[0]
     _check_wiring(scenario, request, decision)
+    if scenario.planned_loads:
+        calls = controller._external_loads.calls
+        assert calls, "no control build asked for the planned loads"
+        _check_reservation(request, calls[0])
+        assert controller._dp_planned_loads == tuple(calls[-1]), "the control plan's loads are not kept"
 
     schedule = controller._dynamic_pricing_schedule
     booked: dict[PriceSlot, float] = {}
@@ -681,6 +734,48 @@ def _check_wiring(scenario: Scenario, request, decision: dict) -> None:
         wrong["effective_power_kw"] = (request.effective_power_kw, "> 0")
     if wrong:
         raise ScenarioError(f"harness wiring (got, wanted): {wrong}")
+
+
+def _check_reservation(request, loads) -> None:
+    """The plan's quarters carry the loads' grid part: without it R2 would
+    hold vacuously. A solar-surplus load reserves only what the sun leaves."""
+    span = (request.now, request.horizon_end)
+    grid = planned_kwh([x for x in loads if not x.solar_surplus], *span)
+    sun = planned_kwh([x for x in loads if x.solar_surplus], *span)
+    reserved = sum(i.reserved_import_kwh for i in request.intervals)
+    assert grid - _EPS <= reserved <= grid + sun + _EPS, (
+        f"reserved {reserved:.3f} kWh, the loads plan {grid:.3f} on the grid + {sun:.3f} on the sun"
+    )
+
+
+def grid_ceiling_violations(outcome: Outcome) -> list[str]:
+    """R2: in no quarter do the plan's grid charge, the house import it sees
+    and the reservation pass the import ceiling; where house + reservation
+    already reach it, no grid charge. Per quarter from the optimizer's own
+    actions (the booked slots are per slot and SOC-rounded)."""
+    request, plan = outcome.request, outcome.plan
+    actions = getattr(plan, "quarter_actions", None)
+    if actions is None:
+        raise ScenarioError(f"R2 reads the optimizer's quarters; this plan is {outcome.planner}")
+    if request.grid_ceiling_kw is None:
+        return []
+    by_start = {i.start: i for i in request.intervals}
+    found = []
+    for begin, end, kind, _price, stored in actions:
+        if kind != "charge":
+            continue
+        i = by_start[begin]
+        room = request.grid_ceiling_kw * (end - begin).total_seconds() / 3600.0
+        house = max(0.0, i.grid_load_kwh - i.solar_kwh)
+        grid = stored / plan.charge_efficiency
+        if (house + i.reserved_import_kwh >= room - _EPS and stored > _EPS) or (
+            grid + house + i.reserved_import_kwh > room + _EPS
+        ):
+            found.append(
+                f"{begin:%d %H:%M}: charge {grid:.3f} + house {house:.3f}"
+                f" + reserved {i.reserved_import_kwh:.3f} kWh, ceiling {room:.3f}"
+            )
+    return found
 
 
 # ----------------------------------------------------------------------
@@ -832,7 +927,60 @@ def _params():
 @pytest.mark.parametrize("path", list(_params()))
 def test_scenario(path, monkeypatch):
     scenario = load_scenario(path)
-    check_expected(scenario, run_scenario(scenario, monkeypatch))
+    outcome = run_scenario(scenario, monkeypatch)
+    if scenario.planned_loads:  # R2 is a rule, not an expectation: never under xfail
+        assert grid_ceiling_violations(outcome) == [], outcome.describe()
+    check_expected(scenario, outcome)
+
+
+def _sales(scenario: Scenario, monkeypatch, export) -> tuple[Outcome, tuple]:
+    """The file's night with High-Price Sale on ("surplus + arbitrage") and the
+    battery's export price ``export(slot)``: (outcome, planned loads kept)."""
+    box = {}
+    real = _controller
+
+    def controller(s):
+        c = box["c"] = real(s)
+        c.export_price_sensor = "sensor.scenario_export"
+        c.high_price_discharge_enabled = True
+        c.high_price_discharge_max_power_w = 2500.0
+        c._high_price_discharge_mgr = SimpleNamespace(feature_enabled=lambda: True)
+        return c
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", controller)
+    monkeypatch.setattr(
+        PricingManager, "get_future_export_price_slots",
+        lambda self, horizon_end=None, **_kw: [
+            PriceSlot(s.start, s.end, export(s)) for s in self._raw_price_slots(quiet=True)[0]
+        ],
+    )
+    outcome = _run_engine(scenario, monkeypatch)
+    return outcome, box["c"]._dp_planned_loads
+
+
+PLANNED_FILES = sorted(
+    path for path in SCENARIO_DIR.glob("*.json")
+    if json.loads(path.read_text(encoding="utf-8")).get("planned_loads")
+)
+
+
+@pytest.mark.parametrize("path", PLANNED_FILES, ids=lambda p: p.stem)
+def test_r4_no_sale_in_a_reserved_quarter(path, monkeypatch):
+    """R4: High-Price Sale never sells where a planned load reserved import
+    (it would end in the car). The sale pays only inside the reservation, so
+    without the load the plan sells there; with it, nowhere it reserved."""
+    scenario = load_scenario(path)
+    _plain, loads = _sales(scenario, monkeypatch, lambda s: 0.0)
+
+    def reserved(slot):
+        return planned_kwh(loads, slot.start, slot.end) > _EPS
+
+    export = lambda s: 0.9 if reserved(s) else 0.0  # noqa: E731
+    free, _ = _sales(dataclasses.replace(scenario, planned_loads=()), monkeypatch, export)
+    assert any(reserved(slot) for slot in free.sales or ()), "the sale is not tested here"
+    loaded, _ = _sales(scenario, monkeypatch, export)
+    assert loaded.sales is not None
+    assert [slot for slot in loaded.sales if reserved(slot)] == []
 
 
 def test_the_bank_has_scenarios_at_both_levels():

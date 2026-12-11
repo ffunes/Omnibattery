@@ -54,7 +54,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend solarMarginLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -63,7 +63,7 @@ ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast socMargin solarMargin price'
+  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -80,6 +80,7 @@ process.stdout.write(JSON.stringify({
   items,
   tooltips: snapshot ? items.map(item => panel._dailyOperationTooltipHTML(snapshot, item)) : [],
   solarMarginLegendHidden: ref.solarMarginLegend.hidden,
+  plannedLoadLegendHidden: ref.plannedLoadLegend.hidden,
   cells: indexes.map(index => ({
     className: ref.cells[index].className, toggles: ref.cells[index].toggles,
     background: ref.cells[index].style.backgroundImage || null,
@@ -105,6 +106,7 @@ def _run(attrs=None, **scenario):
         [node, "--experimental-vm-modules", "-e", HARNESS, str(PANEL)],
         input=json.dumps({"attrs": attrs or {}, **scenario}),
         text=True,
+        encoding="utf-8",  # Node writes UTF-8; Windows' default code page garbles "·"
         capture_output=True,
         timeout=10,
         check=False,
@@ -504,3 +506,39 @@ def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby)
     assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
     assert result["gridStandbyLegendHidden"] is not standby
     assert result["items"][1]["gridStandby"] is False
+
+
+_WALLBOX = {"name": "Wallbox", "kwh": 0.9, "exact": False}
+
+
+def test_a_planned_load_is_a_line_named_in_the_tooltip_today_and_after_midnight():
+    result = _run(
+        {
+            "planned_load": _series(**{"9": [_WALLBOX, {"name": "Heater", "kwh": 0.5, "exact": True}]}),
+            "extended_horizon": {"planned_load": [[dict(_WALLBOX, exact=True)]] + [None] * 47},
+        }
+    )
+    # Up from 0 and back down around each stretch, so one quarter shows too.
+    assert result["paths"]["plannedLoad"].count("M") == 2
+    assert result["paths"]["plannedLoad"].count("L") == 4
+    assert result["plannedLoadLegendHidden"] is False
+    tip = result["tooltips"][2]
+    assert "Planned load · Wallbox" in tip and "0.900 kWh · estimated inside the window" in tip
+    assert "Planned load · Heater" in tip and "0.500 kWh · planned slots" in tip
+    assert "Planned load · Wallbox: 0.900 kWh · estimated inside the window" in result["cells"][2]["aria"]
+    assert "0.900 kWh · planned slots" in result["tooltips"][3]  # 00:00 tomorrow
+    assert "Planned load" not in result["tooltips"][1]
+
+
+def test_no_planned_load_draws_no_line_and_hides_its_legend():
+    result = _run({"actual_action_mask": _series(**{"8": 2})})
+    assert result["paths"]["plannedLoad"] == ""
+    assert result["plannedLoadLegendHidden"] is True
+    assert not any("Planned load" in tip for tip in result["tooltips"])
+
+
+def test_the_planned_load_labels_are_in_the_six_languages():
+    panel = PANEL.read_text(encoding="utf-8")
+    for key in ("dailyOperationPlannedLoad", "dailyOperationPlannedSlots", "dailyOperationPlannedEstimated"):
+        assert panel.count(f"{key}:") == 6, key
+    assert '<span class="daily-op-legend-item daily-op-legend-planned-load" hidden>' in panel

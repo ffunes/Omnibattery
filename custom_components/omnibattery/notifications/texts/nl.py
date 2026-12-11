@@ -53,6 +53,11 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "Belasting boven het maximale ontlaadvermogen komt van het net: {carried:.2f} kWh, niet meegerekend in het laden"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": "Geplande belasting: {name} {span} · {kwh:.1f} kWh vrijgehouden op het net",
+    "plan.planned_load.over_cap": (
+        "Huis en geplande belasting overschrijden de maximale netafname tussen {start} en {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Voorspellend laden: veilige modus",
     "plan.safe.no_forecast": "⚠️ Geen zonneprognose beschikbaar — voorzichtige modus",

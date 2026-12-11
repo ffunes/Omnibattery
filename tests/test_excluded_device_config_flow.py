@@ -1,6 +1,10 @@
 """Excluded-device fields shared by the initial and options flows."""
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from custom_components.omnibattery.config_flow import (
     MarstekVenusConfigFlow,
@@ -578,3 +582,175 @@ async def test_initial_flow_stores_no_presence_sensor_by_default():
     await flow.async_step_add_excluded_device({"power_sensor": "sensor.wallbox_power"})
 
     assert flow.excluded_devices[0]["remaining_demand_presence_sensor"] is None
+
+
+# --- Planned window (evcc and any scheduled load) -----------------------------
+
+PLANNED = {
+    "planned_start_sensor": "sensor.evcc_wallbox_plan_projected_start",
+    "planned_end_sensor": "sensor.evcc_wallbox_plan_projected_end",
+    "planned_energy_sensor": "sensor.evcc_wallbox_plan_energy",
+    "planned_power_w": 11000.0,
+    "planned_slots_entity": "sensor.evcc_wallbox_plan_slots",
+}
+
+
+@pytest.fixture(params=["initial", "options"])
+def device_flow(request):
+    """Both flows, the options one editing a stored device without the fields."""
+    if request.param == "initial":
+        return MarstekVenusConfigFlow()
+    return _options_flow(
+        SimpleNamespace(
+            entry_id="planned-entry",
+            data={"excluded_devices": [{"power_sensor": "sensor.wallbox_power"}]},
+        )
+    )
+
+
+def _planned(*keys: str, **extra) -> dict:
+    return {
+        "power_sensor": "sensor.wallbox_power",
+        **{key: PLANNED[key] for key in keys},
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    ("submitted", "errors"),
+    [
+        (
+            _planned("planned_start_sensor", "planned_energy_sensor", "planned_power_w"),
+            {"planned_end_sensor": "planned_window_incomplete"},
+        ),
+        (
+            _planned("planned_end_sensor", "planned_energy_sensor", "planned_power_w"),
+            {"planned_start_sensor": "planned_window_incomplete"},
+        ),
+        (
+            _planned("planned_start_sensor", "planned_end_sensor", "planned_energy_sensor"),
+            {"planned_power_w": "planned_window_needs_power"},
+        ),
+        (
+            _planned("planned_slots_entity"),
+            {"planned_power_w": "planned_window_needs_power"},
+        ),
+        (
+            _planned("planned_start_sensor", "planned_end_sensor", "planned_power_w"),
+            {"planned_energy_sensor": "planned_window_needs_energy"},
+        ),
+        (
+            _planned("planned_start_sensor", "planned_end_sensor", "planned_slots_entity",
+                     "planned_power_w"),
+            {"planned_energy_sensor": "planned_window_needs_energy"},
+        ),
+    ],
+    ids=["start-only", "end-only", "window-no-power", "slots-no-power",
+         "window-no-energy", "window-and-slots-no-energy"],
+)
+async def test_planned_window_errors(device_flow, submitted, errors):
+    result = await device_flow.async_step_add_excluded_device(submitted)
+
+    assert result["errors"] == errors
+    assert device_flow.excluded_devices == []
+
+
+@pytest.mark.parametrize(
+    "submitted",
+    [
+        _planned(*PLANNED),
+        # The remaining demand is an energy source too.
+        _planned("planned_start_sensor", "planned_end_sensor", "planned_power_w",
+                 remaining_demand_sensor="sensor.evcc_charge_remaining_energy"),
+        # Exact slots need no energy figure.
+        _planned("planned_slots_entity", "planned_power_w"),
+    ],
+    ids=["all-five", "window-with-remaining-demand", "slots-with-power"],
+)
+async def test_planned_window_valid_save_stores_the_fields(device_flow, submitted):
+    await device_flow.async_step_add_excluded_device(submitted)
+
+    device = device_flow.excluded_devices[0]
+    for key in PLANNED:
+        assert device[key] == submitted.get(key), key
+
+
+async def test_planned_fields_default_to_none(device_flow):
+    form = await device_flow.async_step_add_excluded_device()
+    assert set(PLANNED) <= _schema_fields(form)
+    assert not set(PLANNED) & set(_schema_defaults(form))
+
+    await device_flow.async_step_add_excluded_device(_planned())
+
+    assert all(device_flow.excluded_devices[0][key] is None for key in PLANNED)
+
+
+def _stored_planned_device(entry_id: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        entry_id=entry_id,
+        data={
+            "excluded_devices": [
+                {"power_sensor": "sensor.wallbox_power", "enabled": False, **PLANNED}
+            ]
+        },
+    )
+
+
+async def test_options_flow_prefills_planned_fields():
+    flow = _options_flow(_stored_planned_device("planned-prefill"))
+
+    form = await flow.async_step_add_excluded_device()
+
+    defaults = _schema_defaults(form)
+    assert {key: defaults[key] for key in PLANNED} == PLANNED
+
+
+async def test_options_flow_can_clear_planned_fields_through_the_form():
+    """Cleared fields must stay cleared across the merge with the stored device."""
+    flow = _options_flow(_stored_planned_device("planned-clear"))
+
+    form = await flow.async_step_add_excluded_device()
+    submitted = form["data_schema"]({"power_sensor": "sensor.wallbox_power"})
+    await flow.async_step_add_excluded_device(submitted)
+
+    device = flow.excluded_devices[0]
+    assert all(device[key] is None for key in PLANNED)
+    assert device["enabled"] is False
+
+
+async def test_options_flow_resaves_planned_fields_unchanged():
+    flow = _options_flow(_stored_planned_device("planned-resave"))
+
+    form = await flow.async_step_add_excluded_device()
+    await flow.async_step_add_excluded_device(form["data_schema"](_schema_defaults(form)))
+
+    assert {key: flow.excluded_devices[0][key] for key in PLANNED} == PLANNED
+
+
+COMPONENT = Path(__file__).parents[1] / "custom_components" / "omnibattery"
+PLANNED_ERRORS = (
+    "planned_window_incomplete",
+    "planned_window_needs_power",
+    "planned_window_needs_energy",
+)
+
+
+@pytest.mark.parametrize(
+    "name", ["strings.json"] + [f"translations/{lang}.json" for lang in
+                                ("ca", "de", "en", "es", "fr", "nl")]
+)
+def test_planned_fields_and_errors_are_translated(name):
+    texts = json.loads((COMPONENT / name).read_text(encoding="utf-8"))
+    for section in ("config", "options"):
+        step = texts[section]["step"]["add_excluded_device"]
+        for key in PLANNED:
+            assert step["data"][key], (section, key)
+            assert step["data_description"][key], (section, key)
+        assert (
+            step["data_description"]["planned_start_sensor"]
+            == step["data_description"]["planned_end_sensor"]
+        )
+        for key in PLANNED_ERRORS:
+            assert texts[section]["error"][key], (section, key)
+        # The managed-charger twin check lives on another branch.
+        assert "planned_window_managed_charger" not in texts[section]["error"]

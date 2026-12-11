@@ -1568,6 +1568,21 @@ def _timeline_text(value: object) -> str | None:
     return None if safe is None else str(safe)
 
 
+def _timeline_planned_load(value: object) -> list[dict[str, object]] | None:
+    """One interval's planned loads (evcc) as ``{name, kwh, exact}``; None without."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    return [
+        {
+            "name": _timeline_text(item.get("name")),
+            "kwh": _timeline_number(item.get("kwh"), 4),
+            "exact": _timeline_bool(item.get("exact"), False),
+        }
+        for item in value[:8]
+        if isinstance(item, Mapping)
+    ] or None
+
+
 def _timeline_projection_extension(value: object) -> list[dict[str, object]]:
     """Copy the optional 12-hour cross-midnight projection safely."""
     if isinstance(value, Mapping):
@@ -1672,6 +1687,7 @@ def _timeline_horizon(value: object) -> dict[str, object]:
         ("dst_skipped", _timeline_bool, False),
         ("dst_repeated", _timeline_bool, False),
         ("price_per_kwh", _timeline_number, None),
+        ("planned_load", _timeline_planned_load, None),
     ):
         raw = value.get(key)
         if not isinstance(raw, (list, tuple)):
@@ -1853,6 +1869,7 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
     series = _timeline_find(source, ("series", "energy"))
     operations = _timeline_find(source, ("operations", "operation"))
     interval_grid = _timeline_find(source, ("interval_grid", "grid"))
+    planned_load = _timeline_find(source, ("planned_load",), series)
 
     actual_action = _timeline_find(
         source, ("actual_action_mask", "actual_action_masks"), operations
@@ -2128,6 +2145,12 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
                 _timeline_find(source, ("price_per_kwh",), series),
                 _timeline_number,
                 None,
+            ),
+            # Only with a planned load (evcc): no payload change otherwise.
+            **(
+                {"planned_load": _timeline_array(planned_load, _timeline_planned_load, None)}
+                if planned_load is not None
+                else {}
             ),
         },
         "operations": {

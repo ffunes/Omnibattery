@@ -702,6 +702,8 @@ def format_dynamic_pricing_notification(
     plan_orders=None,
     arbitrage_margin=None,
     plan_saving=None,
+    planned_loads=(),
+    planned_overruns=(),
     now: datetime,
     lang: str = "en",
 ) -> tuple[str, str, str]:
@@ -710,7 +712,10 @@ def format_dynamic_pricing_notification(
     With the 2.0.0 optimizer (``planner == "optimizer"``) the old planner's
     words (deficit, deadlines, flexible) mean nothing: it lists the charge in
     blocks and the plan's other orders (``plan_orders``: the published holds,
-    exports, sales and solar delay), and what it saves (``plan_saving``)."""
+    exports, sales and solar delay), and what it saves (``plan_saving``).
+    The closing block opens with the excluded devices' planned loads
+    (``planned_loads``: ``(name, start, end, kWh)``) and where house and
+    planned load pass the import cap (``planned_overruns``: ``(start, end)``)."""
     optimizer = decision_data.get("planner") == "optimizer"
     orders_lines = (
         _plan_order_lines(plan_orders, now, lang, unit, saving=plan_saving) if optimizer else ""
@@ -754,6 +759,23 @@ def format_dynamic_pricing_notification(
         if _price_parts
         else ""
     )
+    planned_lines = "\n".join(
+        [
+            translate(
+                lang, "plan.planned_load.line", name=name, span=_span(start, end, now, lang), kwh=kwh
+            )
+            for name, start, end, kwh in planned_loads
+        ]
+        + [
+            translate(
+                lang,
+                "plan.planned_load.over_cap",
+                start=_clock(start, now, lang),
+                end=_clock(end, now, lang),
+            )
+            for start, end in planned_overruns
+        ]
+    )
 
     def _footer(charge_power: bool = False, discharge: bool = False) -> str:
         """Thresholds and power limits as the closing block, after a blank line."""
@@ -770,7 +792,7 @@ def format_dynamic_pricing_notification(
             if limit[1] >= 0.005:
                 note = translate(lang, "plan.power.carried", carried=limit[1])
         # Blank lines around the table, or markdown joins the text to it.
-        parts = [p for p in (price_config_line, _limits_table(rows, lang), note) if p]
+        parts = [p for p in (planned_lines, price_config_line, _limits_table(rows, lang), note) if p]
         return "\n\n" + "\n\n".join(parts) if parts else ""
 
     if schedule is None or not schedule.selected_slots:

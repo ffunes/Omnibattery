@@ -1288,6 +1288,11 @@ class ChargeDischargeController:
         self._dp_eval_projection = None  # ((time, delta_kwh), ...) the published plan projects from the last eval
         self._dp_eval_projection_capacity_kwh = 0.0  # fleet kWh converting that projection to SOC points
         self._dp_eval_rows = None  # ((start, end, solar, house, delta_kwh), ...) the optimizer plan's quarters, for the panel
+        self._dp_planned_loads = ()  # PlannedLoad list the last control plan (DP or Time Slot) reserved
+        self._dp_planned_basis = None  # (horizon end, price slots) they were estimated on; None: no plan yet
+        self._dp_planned_overruns = ()  # (start, end) where house + planned load pass the import cap
+        self._dp_planned_load_reeval_at = None  # last planned-load-driven re-evaluation (cooldown)
+        self._dp_planned_load_reeval_count = 0  # such re-evaluations today (daily cap)
         self._dp_last_eval_excluded_claim_kwh = None  # excluded-device solar claim at last DP (re)eval (#341)
         self._dp_excluded_demand_reeval_at = None  # last claim-driven re-evaluation (cooldown)
         self._dp_excluded_demand_reeval_count = 0  # claim-driven re-evaluations today (daily cap)
@@ -2658,6 +2663,20 @@ class ChargeDischargeController:
         except Exception:  # noqa: BLE001 - display data must not block the projection
             _LOGGER.debug("Daily operation timeline price update failed", exc_info=True)
 
+    def _daily_operation_update_planned_load(self, manager) -> None:
+        """Give the timeline the planned loads (evcc) the last plan reserved."""
+        update = getattr(manager, "update_planned_load", None)
+        if not callable(update):
+            return
+        # The loads outlive the plan (a mode switch, manual mode): drawn only under one.
+        planning = (
+            getattr(self, "predictive_charging_enabled", False)
+            and not getattr(self, "manual_mode_enabled", False)
+            and getattr(self, "predictive_charging_mode", None)
+            in (PREDICTIVE_MODE_DYNAMIC_PRICING, PREDICTIVE_MODE_TIME_SLOT)
+        )
+        update((getattr(self, "_dp_planned_loads", None) or ()) if planning else ())
+
     def _refresh_daily_operation_timeline(
         self, *, now: datetime | None = None, force_projection: bool = False
     ) -> None:
@@ -2746,6 +2765,9 @@ class ChargeDischargeController:
             if should_project:
                 ChargeDischargeController._daily_operation_update_prices(
                     self, manager, current
+                )
+                ChargeDischargeController._daily_operation_update_planned_load(
+                    self, manager
                 )
                 projection = self._daily_operation_build_projection(current)
                 self._daily_operation_last_projection_signature = projection_signature

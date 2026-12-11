@@ -675,6 +675,10 @@ class PredictiveChargingSwitch(SwitchEntity):
         self.controller.predictive_charging_enabled = False
         self.controller.predictive_charging_overridden = True
         self.controller._clear_predictive_runtime("user_disabled")
+        # The planned loads (evcc) belonged to the plan that is gone.
+        self.controller._dp_planned_loads = ()
+        self.controller._dp_planned_basis = None
+        self.controller._dp_planned_overruns = ()
         new_data = dict(self.entry.data)
         new_data[CONF_ENABLE_PREDICTIVE_CHARGING] = False
         new_data[CONF_PREDICTIVE_CHARGING_OVERRIDDEN] = True

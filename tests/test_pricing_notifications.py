@@ -1322,3 +1322,54 @@ def test_quarters_at_close_prices_join_into_one_row_with_their_price_range():
         "| 🔒 09:45–10:00 | 0.4300 €/kWh | 0.20 kWh | ~0.09 € |",
         "| **Total** | 0.4036 €/kWh | 0.80 kWh | ~0.32 € |",
     ]
+
+
+# ----------------------------------------------------------------------
+# An excluded device's planned load (evcc) and the import cap notice
+# ----------------------------------------------------------------------
+
+_NIGHT = datetime(2026, 11, 24, 22, 0)  # Tuesday, the plan's naive local clock
+
+
+def _planned_message(lang="en", schedule=None, **decision):
+    loads = (("Wallbox", datetime(2026, 11, 25, 3, 0), datetime(2026, 11, 25, 6, 0), 10.8),)
+    overruns = ((datetime(2026, 11, 24, 23, 0), datetime(2026, 11, 25, 0, 30)),)
+    return notifications.format_dynamic_pricing_notification(
+        _decision(**decision), schedule, planned_loads=loads, planned_overruns=overruns,
+        **{**_DP_CFG, "now": _NIGHT, "lang": lang},
+    )[1]
+
+
+def test_the_planned_load_and_the_cap_notice_open_the_closing_block():
+    assert (
+        "\n\nPlanned load: Wallbox Wed 25 · 03:00–06:00 · 10.8 kWh kept free on the grid\n"
+        "House and planned load exceed Maximum grid import between 23:00 and Wed 25 · 00:30"
+        "\n\n⚙️ Price thresholds: "
+    ) in _planned_message()
+
+
+def test_a_charge_plan_still_ends_with_its_power_limits():
+    message = _planned_message(
+        schedule=_schedule([0.1] * 4, charging_needed=True),
+        should_charge=True, energy_deficit_kwh=2.0,
+    )
+    assert "Planned load: Wallbox" in message
+    assert message.endswith("| 🔌 Charge | 3000W (batteries) |")
+
+
+def test_the_planned_load_lines_in_spanish():
+    message = _planned_message("es")
+    assert "Carga prevista: Wallbox mié 25 · 03:00–06:00 · 10.8 kWh reservados en la red" in message
+    assert (
+        "La casa y la carga prevista superan el Máximo de importación de red "
+        "entre las 23:00 y las mié 25 · 00:30"
+    ) in message
+
+
+def test_without_a_planned_load_the_message_is_unchanged():
+    kwargs = {**_DP_CFG, "now": _NIGHT}
+    plain = notifications.format_dynamic_pricing_notification(_decision(), None, **kwargs)
+    empty = notifications.format_dynamic_pricing_notification(
+        _decision(), None, planned_loads=(), planned_overruns=(), **kwargs
+    )
+    assert empty == plain and "Planned load" not in plain[1]

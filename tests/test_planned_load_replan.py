@@ -1,0 +1,366 @@
+"""Re-plan when an excluded device's planned load moves (docs/plans/
+evcc-carga-planificada, phase 3).
+
+The trigger compares, quarter by quarter from now, the reservation the
+readings give against the one the last plan used, estimated on that plan's
+price curve and horizon (``_dp_planned_basis``).
+"""
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.omnibattery.pricing import PriceSlot
+from custom_components.omnibattery.pricing.engine import PricingManager
+from custom_components.omnibattery.pricing.planned_load import planned_kwh, resolve_planned_load
+from tests import test_predictive_scenarios as h
+from tests.test_overnight_window_new_day import _time_slot_engine
+
+DAY = datetime(2026, 11, 10)
+HORIZON = DAY + timedelta(days=1, hours=8)
+# Evening dear, the small hours cheapest at 02:00-04:00.
+PRICES = tuple(
+    PriceSlot(DAY + timedelta(hours=hr), DAY + timedelta(hours=hr + 1),
+              0.30 if hr < 24 else (0.10 if 26 <= hr < 28 else 0.20))
+    for hr in range(18, 32)
+)
+
+
+class _Device:
+    """An excluded device with a planned window: the real resolver on its
+    readings, framed as ``ExternalLoads.planned_loads`` frames them (naive)."""
+
+    def __init__(self, start, end, energy_kwh, power_w=3600.0):
+        self.window, self.energy_kwh, self.power_w = (start, end), energy_kwh, power_w
+        self.calls = []
+
+    def planned_loads(self, *, now, horizon_end, price_slots):
+        self.calls.append(dict(now=now, horizon_end=horizon_end, price_slots=price_slots))
+        load = resolve_planned_load(
+            "Car", window=self.window, energy_kwh=(self.energy_kwh,), power_w=self.power_w,
+            slots=None, present=True, solar_surplus=False, now=now.replace(tzinfo=UTC),
+            horizon_end=horizon_end, price_slots=price_slots,
+        )
+        return [dataclasses.replace(load, pieces=tuple(
+            dataclasses.replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
+            for p in load.pieces
+        ))]
+
+
+def _planned(device, at, **state):
+    """A manager whose last plan, built at ``at``, reserved ``device``'s load."""
+    controller = SimpleNamespace(
+        _external_loads=device,
+        _dp_planned_loads=tuple(device.planned_loads(now=at, horizon_end=HORIZON, price_slots=PRICES)),
+        _dp_planned_basis=(HORIZON, PRICES),
+        _dp_planned_load_reeval_at=None,
+        _dp_planned_load_reeval_count=0,
+        **state,
+    )
+    return PricingManager(SimpleNamespace(config=SimpleNamespace(time_zone="UTC")), controller)
+
+
+def _at(hour, minute=0, second=0):
+    return (DAY + timedelta(days=hour // 24)).replace(hour=hour % 24, minute=minute, second=second)
+
+
+def test_no_plan_yet_never_fires():
+    manager = _planned(_Device(_at(25), _at(28), 10.8), _at(22))
+    manager._controller._dp_planned_basis = None
+    assert manager._planned_load_move(_at(22, 5)) is None
+    assert manager._planned_load_reeval(_at(22, 5)) is None
+
+
+def test_a_plan_moved_at_the_same_total_fires():
+    # 01:00-04:00 moved to 03:00-06:00, 10.8 kWh either way: a total says nothing.
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(device, _at(22))
+    reference = manager._controller._dp_planned_loads
+    device.window = (_at(27), _at(30))
+    moved, grew, current = manager._planned_load_move(_at(22, 5))
+    assert planned_kwh(current, _at(22), HORIZON) == pytest.approx(planned_kwh(reference, _at(22), HORIZON))
+    assert moved == pytest.approx(14.4)  # 01-03 left, 04-06 taken
+    assert grew is True
+    assert manager._planned_load_reeval(_at(22, 5)) == (current, True)
+
+
+def test_the_charge_s_progress_does_not_fire():
+    # 7.2 kWh (2 h) placed on the cheapest 02:00-04:00 of a 01:00-05:00 window; at
+    # 02:30 the car has drawn its 1.8 kWh and evcc reports 5.4 left.
+    device = _Device(_at(25), _at(29), 7.2)
+    manager = _planned(device, _at(0, 30) + timedelta(days=1))
+    device.energy_kwh = 5.4
+    moved, _grew, _current = manager._planned_load_move(_at(26, 30))
+    assert moved == pytest.approx(0.0, abs=1e-6)
+    assert manager._planned_load_reeval(_at(26, 30)) is None
+
+
+@pytest.mark.parametrize(("start", "end"), [(0, 3), (0, -3), (3, 3), (-3, 0)])
+def test_seconds_of_jitter_do_not_fire(start, end):
+    # Varashi's window: 28.8 kWh is exactly 8 h at 3.6 kW, so a few seconds
+    # more or less flip the estimate between "the whole window" and "the
+    # cheapest quarters of it".
+    device = _Device(_at(21), _at(29), 28.8)
+    manager = _planned(device, _at(19, 30))
+    device.window = (_at(21) + timedelta(seconds=start), _at(29) + timedelta(seconds=end))
+    moved, _grew, _current = manager._planned_load_move(_at(19, 30, 10))
+    assert moved < 0.02
+    assert manager._planned_load_reeval(_at(19, 30, 10)) is None
+
+
+def test_a_drop_fires_free_of_the_daily_cap():
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(device, _at(22))
+    controller = manager._controller
+    controller._dp_planned_load_reeval_count = 4
+    controller._dp_planned_load_reeval_at = _at(20)
+    device.window = (None, None)  # evcc: no plan any more
+    move = manager._planned_load_reeval(_at(22, 5))
+    assert move is not None and move[1] is False
+    manager._spend_planned_load_reeval(_at(22, 5), move)
+    assert controller._dp_planned_load_reeval_count == 4
+    assert controller._dp_planned_load_reeval_at == _at(22, 5)
+    # The reference moved with it: the same readings do not fire again.
+    assert manager._planned_load_reeval(_at(22, 30)) is None
+
+
+def test_a_growth_spends_the_daily_cap():
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(device, _at(22))
+    device.window = (_at(27), _at(30))
+    move = manager._planned_load_reeval(_at(22, 5))
+    manager._spend_planned_load_reeval(_at(22, 5), move)
+    assert manager._controller._dp_planned_load_reeval_count == 1
+    manager._controller._dp_planned_load_reeval_count = 4
+    device.window = (_at(25), _at(28))
+    assert manager._planned_load_reeval(_at(23)) is None
+    # Yesterday's spent cap does not count today.
+    manager._controller._dp_planned_load_reeval_at = _at(22, 5) - timedelta(days=1)
+    assert manager._planned_load_reeval(_at(23)) is not None
+
+
+def test_the_15_minute_wait():
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(device, _at(22))
+    device.window = (_at(27), _at(30))
+    manager._controller._dp_planned_load_reeval_at = _at(22, 0)
+    assert manager._planned_load_reeval(_at(22, 5)) is None
+    assert manager._planned_load_reeval(_at(22, 15)) is not None
+
+
+def test_nothing_between_midnight_and_0005():
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(device, _at(22))
+    device.window = (_at(27), _at(30))
+    assert manager._planned_load_reeval(_at(24, 3)) is None
+    assert manager._planned_load_reeval(_at(24, 6)) is not None
+
+
+@pytest.mark.parametrize("name", [
+    "976-varashi-26nov-car-fills-the-night",  # the whole window
+    "976-burnd100-7dec-11kw-car-estimated",  # 2.5 h placed by price
+])
+def test_the_same_readings_on_the_plan_s_curve_move_nothing(monkeypatch, name):
+    # The trigger reads the loads again on what the control build estimated
+    # them on, not on a curve of its own: a tick later nothing has moved.
+    scenario = h.load_scenario(h.SCENARIO_DIR / f"{name}.json")
+    box = {}
+    real = h._controller
+
+    def controller(s):
+        box["c"] = c = real(s)
+        seen = box["seen"] = []
+        read = c._external_loads.planned_loads
+        c._external_loads.planned_loads = lambda **kw: seen.append(kw) or read(**kw)
+        return c
+
+    monkeypatch.setattr(h, "_controller", controller)
+    h._run_engine(scenario, monkeypatch)
+    c, seen = box["c"], box["seen"]
+    horizon_end, price_slots = c._dp_planned_basis
+    assert (seen[-1]["horizon_end"], seen[-1]["price_slots"]) == (horizon_end, price_slots)
+    assert any(p for load in c._dp_planned_loads for p in load.pieces)
+    moved, grew, _current = c._pricing_mgr._planned_load_move(scenario.now + timedelta(seconds=2.5))
+    assert (seen[-1]["horizon_end"], seen[-1]["price_slots"]) == (horizon_end, price_slots)
+    assert moved == pytest.approx(0.0, abs=1e-9) and grew is False
+
+
+def _no_io(*_args, **_kwargs):
+    async def _none():
+        return None
+
+    return _none()
+
+
+def test_dynamic_pricing_re_plans_when_the_planned_load_moves():
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(
+        device, _at(22),
+        _dynamic_pricing_schedule=None, _dynamic_pricing_evaluated_date=DAY.date(),
+        _dp_eval_retry_count=0, _dp_config_dirty=False, _current_price_slot_active=False,
+    )
+    device.window = (_at(27), _at(30))
+    manager._now = lambda: _at(22, 5)
+    manager._maybe_refresh_service_prices = _no_io
+    manager._check_dp_pre_slot_reevaluation = _no_io
+    manager._carry_over_held_slots = lambda _now: None
+    manager._is_evening_reevaluation_time = lambda: False
+    manager._is_dp_soc_drop_reeval = lambda: False
+    manager._is_weekly_overdue = lambda _now: False
+    manager._is_excluded_demand_reeval = lambda _now: False
+    evaluations = []
+
+    async def evaluate(**kwargs):
+        evaluations.append(kwargs)
+        raise RuntimeError("stop after the trigger")
+
+    manager._evaluate_dynamic_pricing = evaluate
+    with pytest.raises(RuntimeError, match="stop after the trigger"):
+        asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
+    assert len(evaluations) == 1
+    assert manager._controller._dp_planned_load_reeval_count == 1
+    assert manager._controller._dp_planned_load_reeval_at == _at(22, 5)
+
+
+def test_the_day_reset_waits_for_the_day_s_own_evaluation():
+    # Like the other triggers' references: from 00:06 until the day's plan is
+    # built a moved window must not re-plan (an hour-0 deferral would spend a
+    # retry of the ladder).
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(
+        device, _at(22),
+        _dynamic_pricing_schedule=None, _dynamic_pricing_evaluated_date=DAY.date(),
+        _dp_eval_retry_count=0, _dp_config_dirty=False, _current_price_slot_active=False,
+        _dp_eval_projection=None,
+    )
+    device.window = (_at(27), _at(30))
+    manager._now = lambda: _at(24, 6)
+    for name in ("_maybe_refresh_service_prices", "_check_dp_pre_slot_reevaluation"):
+        setattr(manager, name, _no_io)
+    manager._carry_over_held_slots = lambda _now: None
+    manager._clear_plan_orders = lambda: None
+    manager._reset_predictive_demand_runtime = lambda: None
+    manager.clear_curtailment_runtime = lambda _reason: None
+    manager._clear_surplus_hold = lambda _reason: None
+    manager._dp_eval_retry_due = lambda _now: False
+    manager._is_evening_reevaluation_time = lambda: False
+    manager._is_dp_soc_drop_reeval = lambda: False
+    manager._is_weekly_overdue = lambda _now: False
+    manager._is_excluded_demand_reeval = lambda _now: False
+    manager._is_solar_forecast_reeval = lambda _now: False
+    manager._is_price_publication_reeval = lambda _now: False
+
+    async def evaluate(**_kwargs):
+        raise RuntimeError("re-planned")
+
+    async def end_of_triggers(_reason):
+        raise RuntimeError("no trigger fired")
+
+    manager._evaluate_dynamic_pricing = evaluate
+    manager._refresh_surplus_hold_plan = end_of_triggers
+    with pytest.raises(RuntimeError, match="no trigger fired"):
+        asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
+    assert manager._controller._dp_planned_basis is None
+    assert manager._controller._dp_planned_loads  # the plan in force keeps its loads
+
+
+def test_time_slot_re_evaluates_when_the_planned_load_moves():
+    now = datetime(2026, 11, 9, 23, 30)  # inside the window, SOC unchanged
+    engine, controller, calls = _time_slot_engine(now)
+    device = _Device(now + timedelta(hours=1), now + timedelta(hours=4), 10.8)
+    controller._external_loads = device
+    controller._dp_planned_loads = tuple(
+        device.planned_loads(now=now - timedelta(hours=1), horizon_end=now + timedelta(hours=8), price_slots=())
+    )
+    controller._dp_planned_basis = (now + timedelta(hours=8), ())
+    controller._dp_planned_load_reeval_at = None
+    controller._dp_planned_load_reeval_count = 0
+
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+    assert calls == []  # nothing moved
+
+    device.window = (now + timedelta(hours=3), now + timedelta(hours=6))
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+    assert calls == [now]
+    assert controller._dp_planned_load_reeval_count == 1
+    assert controller._dp_planned_load_reeval_at == now
+
+
+# ----------------------------------------------------------------------
+# A whole charge through the real reader: entities -> ExternalLoads -> trigger
+# ----------------------------------------------------------------------
+
+def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
+    """Re-plans while a car draws its 20 kWh from ``car_start`` (default: where
+    the plan estimated it), read through the real ``ExternalLoads`` with an
+    energy reading 60 s behind. Each re-plan stamps what it read, as a plan does."""
+    from custom_components.omnibattery.infra.external_loads import ExternalLoads
+
+    def st(value, **attributes):
+        return SimpleNamespace(state=str(value), attributes=attributes)
+
+    states = {
+        "sensor.start": st(_at(25).isoformat()),
+        "sensor.end": st(_at(29).isoformat()),
+        "sensor.energy": st(20.0, unit_of_measurement="kWh"),
+        "sensor.wallbox": st(0.0, unit_of_measurement="W"),
+    }
+    device = {
+        "power_sensor": "sensor.wallbox", "planned_start_sensor": "sensor.start",
+        "planned_end_sensor": "sensor.end", "planned_energy_sensor": "sensor.energy",
+        "planned_power_w": 11000.0,
+    }
+    loads = ExternalLoads(
+        SimpleNamespace(states=SimpleNamespace(get=states.get)),
+        SimpleNamespace(data={"excluded_devices": [device]}),
+        SimpleNamespace(solar_production_sensor=None, home_consumption_sensor=None),
+    )
+    manager = _planned(loads, _at(24, 30))
+    controller = manager._controller
+    controller._dp_planned_basis = (HORIZON, prices)
+    controller._dp_planned_loads = tuple(
+        loads.planned_loads(now=_at(24, 30), horizon_end=HORIZON, price_slots=prices)
+    )
+    (piece,) = controller._dp_planned_loads[0].pieces
+    if car_start is None:
+        car_start = piece.start  # 02:10:55, the cheap block's 109 minutes against 04:00
+        assert (_at(26, 10), _at(28)) == (car_start.replace(second=0, microsecond=0), piece.end)
+    car_end = car_start + timedelta(hours=20.0 / 11.0)
+
+    states["sensor.wallbox"] = st(wallbox_w, unit_of_measurement="W")
+    fires, now = 0, car_start + timedelta(seconds=30)
+    while now < car_end:
+        drawn = 11.0 * max(0.0, (now - car_start).total_seconds() - 60.0) / 3600.0
+        states["sensor.energy"] = st(max(0.0, 20.0 - drawn), unit_of_measurement="kWh")
+        move = manager._planned_load_reeval(now)
+        if move is not None:
+            manager._spend_planned_load_reeval(now, move)
+            controller._dp_planned_loads = tuple(move[0])
+            fires += 1
+        now += timedelta(seconds=30)
+    return fires
+
+
+def test_a_charging_car_does_not_re_plan_through_its_charge():
+    assert _fires_during_a_charge(wallbox_w=11000.0) == 0
+
+
+def test_it_is_the_power_reading_that_keeps_the_estimate_still():
+    # The same charge with the wallbox reading 0 W: every re-read trims the
+    # quarter the car is in, and the trigger fires at each cooldown.
+    assert _fires_during_a_charge(wallbox_w=0.0) >= 3
+
+
+def test_a_car_that_starts_before_its_estimate_re_plans_once():
+    # evcc priced the night differently and starts at 01:00, not in the cheap
+    # block: one re-plan moves the reservation under the car, then it holds.
+    assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(25)) == 1
+
+
+def test_a_car_charging_mid_window_in_time_slot_mode_re_plans_once():
+    # No prices: the estimate is a block against the window's end (03:10-05:00).
+    assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(26), prices=()) == 1

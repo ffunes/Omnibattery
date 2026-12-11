@@ -232,6 +232,59 @@ def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> 
     return fields
 
 
+_PLANNED_LOAD_KEYS = (
+    "planned_start_sensor",
+    "planned_end_sensor",
+    "planned_energy_sensor",
+    "planned_power_w",
+    "planned_slots_entity",
+)
+
+
+def _planned_load_fields(existing: dict[str, Any]) -> dict:
+    """The planned-window fields of an excluded device, pre-filled from ``existing``."""
+    date_time = EntitySelector(EntitySelectorConfig(filter=[
+        {"domain": "sensor", "device_class": "timestamp"},
+        {"domain": "input_datetime"},
+        {"domain": "datetime"},
+    ]))
+
+    def field(key: str) -> vol.Optional:
+        return vol.Optional(key, description=_suggested(existing, key))
+
+    return {
+        field("planned_start_sensor"): date_time,
+        field("planned_end_sensor"): date_time,
+        # No device_class filter, like the remaining demand: template helpers often lack one.
+        field("planned_energy_sensor"): EntitySelector(EntitySelectorConfig(domain="sensor")),
+        field("planned_power_w"): NumberSelector(NumberSelectorConfig(
+            min=0, step=1, unit_of_measurement="W", mode=NumberSelectorMode.BOX
+        )),
+        field("planned_slots_entity"): EntitySelector(EntitySelectorConfig(domain="sensor")),
+    }
+
+
+def _planned_load_input(
+    user_input: dict[str, Any],
+    remaining_demand_sensor: str | None,
+    errors: dict[str, str],
+) -> dict[str, Any]:
+    """Read the planned-window fields, adding any form error to ``errors``."""
+    planned = {key: user_input.get(key) or None for key in _PLANNED_LOAD_KEYS}
+    start = planned["planned_start_sensor"]
+    end = planned["planned_end_sensor"]
+    if bool(start) != bool(end):
+        errors["planned_end_sensor" if start else "planned_start_sensor"] = (
+            "planned_window_incomplete"
+        )
+    window = bool(start and end)
+    if (window or planned["planned_slots_entity"]) and not planned["planned_power_w"]:
+        errors["planned_power_w"] = "planned_window_needs_power"
+    if window and not (planned["planned_energy_sensor"] or remaining_demand_sensor):
+        errors["planned_energy_sensor"] = "planned_window_needs_energy"
+    return planned
+
+
 def _td20_schema(existing: dict[str, Any], export_type: str | None = None) -> vol.Schema:
     """Form of the Spanish 2.0TD tariff: three period prices typed by hand.
 
@@ -1947,6 +2000,7 @@ class MarstekVenusConfigFlow(
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
+            planned_load = _planned_load_input(user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device
@@ -1961,6 +2015,7 @@ class MarstekVenusConfigFlow(
                 "cover_home_when_active": user_input.get("cover_home_when_active", False),
                 "ev_charger_no_telemetry": ev_no_telemetry,
                 "is_ev_charger": user_input.get("is_ev_charger", False),
+                **planned_load,
             }
             self.excluded_devices.append(excluded_device)
 
@@ -2000,6 +2055,7 @@ class MarstekVenusConfigFlow(
                                 domain=["binary_sensor", "sensor", "device_tracker"]
                             )
                         ),
+                    **_planned_load_fields({}),
                 }
             ),
             description_placeholders={
@@ -3164,6 +3220,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
+            planned_load = _planned_load_input(user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device
@@ -3181,6 +3238,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                 "cover_home_when_active": user_input.get("cover_home_when_active", False),
                 "ev_charger_no_telemetry": ev_no_telemetry,
                 "is_ev_charger": user_input.get("is_ev_charger", False),
+                **planned_load,
             }
             # The Enabled switch and the Exclusion % slider write straight into
             # the stored record and have no field on this form. Lay the form
@@ -3241,6 +3299,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             default_activity_sensor = ""
             default_remaining_demand = ""
             default_remaining_presence = ""
+            current_device = {}
 
         device_num += 1
         # Suggested, not default: the frontend drops a cleared field and a
@@ -3286,6 +3345,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                                 domain=["binary_sensor", "sensor", "device_tracker"]
                             )
                         ),
+                    **_planned_load_fields(current_device),
                 }
             ),
             description_placeholders={

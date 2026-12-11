@@ -387,7 +387,12 @@
           "ev_charger_no_telemetry": "EV charger without power telemetry",
           "is_ev_charger": "EV charger (flow diagram only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
-          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)"
+          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
+          "planned_start_sensor": "Planned window: start (optional)",
+          "planned_end_sensor": "Planned window: end (optional)",
+          "planned_energy_sensor": "Planned energy still to draw (kWh, optional)",
+          "planned_power_w": "Power during the planned window (W)",
+          "planned_slots_entity": "Entity with the planned slots (optional)"
         },
         "data_description": {
           "power_sensor": "Numeric power sensor (W) for the device. Optional for EV chargers without power telemetry; existing configurations that stored the charging-state sensor here remain supported.",
@@ -399,7 +404,12 @@
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
           "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
           "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice.",
-          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there."
+          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
+          "planned_start_sensor": "Date and time entities with the start and end of the window in which this device plans to draw from the grid, for example sensor.evcc_[loadpoint]_plan_projected_start and _end. Predictive charging keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. Leave both empty to keep today's behaviour.",
+          "planned_end_sensor": "Date and time entities with the start and end of the window in which this device plans to draw from the grid, for example sensor.evcc_[loadpoint]_plan_projected_start and _end. Predictive charging keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. Leave both empty to keep today's behaviour.",
+          "planned_energy_sensor": "Energy (kWh) the device still has to draw inside the planned window. It decides how many hours of the window are kept free. If empty, Expected remaining demand is used as an upper limit. evcc's charge_remaining_energy counts up to the vehicle's charge limit, which can be more than the plan needs.",
+          "planned_power_w": "Power (W) the device draws while it runs its plan, for example 11000 for a three-phase 16 A wallbox. Required when a planned window or planned slots are set.",
+          "planned_slots_entity": "Entity with an attribute named slots or plan holding a list of start and end times (optionally power_w or energy_kwh per slot). When present it is used instead of the start and end entities, so plans with gaps are followed exactly."
         }
       },
       "add_more_excluded_devices": {
@@ -999,7 +1009,10 @@
       "discharge_below_charge": "The discharge price floor cannot be below the maximum (charge) price threshold. Set it equal or higher, or leave it empty to reuse the charge threshold.",
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
-      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry."
+      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
+      "planned_window_incomplete": "Set both the start and the end of the planned window, or neither.",
+      "planned_window_needs_power": "A planned window needs the power the device draws.",
+      "planned_window_needs_energy": "A planned window needs an energy sensor: Planned energy or Expected remaining demand."
     },
     "abort": {
       "ip_updated": "The battery's IP address changed; the connection was updated automatically.",
@@ -1339,7 +1352,12 @@
           "ev_charger_no_telemetry": "EV charger without power telemetry",
           "is_ev_charger": "EV charger (flow diagram only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
-          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)"
+          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
+          "planned_start_sensor": "Planned window: start (optional)",
+          "planned_end_sensor": "Planned window: end (optional)",
+          "planned_energy_sensor": "Planned energy still to draw (kWh, optional)",
+          "planned_power_w": "Power during the planned window (W)",
+          "planned_slots_entity": "Entity with the planned slots (optional)"
         },
         "data_description": {
           "remove_device": "Deletes this device when you submit; the other fields on this form are ignored.",
@@ -1352,7 +1370,12 @@
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
           "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
           "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice.",
-          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there."
+          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
+          "planned_start_sensor": "Date and time entities with the start and end of the window in which this device plans to draw from the grid, for example sensor.evcc_[loadpoint]_plan_projected_start and _end. Predictive charging keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. Leave both empty to keep today's behaviour.",
+          "planned_end_sensor": "Date and time entities with the start and end of the window in which this device plans to draw from the grid, for example sensor.evcc_[loadpoint]_plan_projected_start and _end. Predictive charging keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. Leave both empty to keep today's behaviour.",
+          "planned_energy_sensor": "Energy (kWh) the device still has to draw inside the planned window. It decides how many hours of the window are kept free. If empty, Expected remaining demand is used as an upper limit. evcc's charge_remaining_energy counts up to the vehicle's charge limit, which can be more than the plan needs.",
+          "planned_power_w": "Power (W) the device draws while it runs its plan, for example 11000 for a three-phase 16 A wallbox. Required when a planned window or planned slots are set.",
+          "planned_slots_entity": "Entity with an attribute named slots or plan holding a list of start and end times (optionally power_w or energy_kwh per slot). When present it is used instead of the start and end entities, so plans with gaps are followed exactly."
         }
       },
       "add_more_excluded_devices": {
@@ -1764,7 +1787,10 @@
       "discharge_below_charge": "The discharge price floor cannot be below the maximum (charge) price threshold. Set it equal or higher, or leave it empty to reuse the charge threshold.",
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
-      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry."
+      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
+      "planned_window_incomplete": "Set both the start and the end of the planned window, or neither.",
+      "planned_window_needs_power": "A planned window needs the power the device draws.",
+      "planned_window_needs_energy": "A planned window needs an energy sensor: Planned energy or Expected remaining demand."
     }
   },
   "selector": {

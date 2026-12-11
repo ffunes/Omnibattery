@@ -1555,3 +1555,183 @@ def test_the_margin_soc_line_reaches_the_snapshot_today_and_after_midnight():
     assert snapshot["operations"]["soc_margin_end_pct"][41] == pytest.approx(61.0)
     assert snapshot["operations"]["soc_margin_end_pct"][42] is None
     assert snapshot["extended_projection"][0]["soc_margin_end_pct"] == pytest.approx(40.0)
+
+
+# An excluded device's planned load (evcc): what the plan keeps free on the
+# grid per interval, today and after midnight, by device.
+
+
+def _planned_loads():
+    from custom_components.omnibattery.pricing.planned_load import (
+        STATUS_NO_PLAN,
+        STATUS_VALID,
+        PlannedLoad,
+        PlannedPiece,
+    )
+
+    # The control plan's frame: naive local wall time.
+    wallbox = PlannedLoad(
+        "Wallbox",
+        STATUS_VALID,
+        pieces=(
+            PlannedPiece(datetime(2026, 8, 23, 21, 30), datetime(2026, 8, 23, 22, 15), 3600.0),
+            PlannedPiece(datetime(2026, 8, 23, 23, 0), datetime(2026, 8, 24, 2, 0), 3600.0),
+        ),
+    )
+    heater = PlannedLoad(
+        "Heater",
+        STATUS_VALID,
+        exact=True,
+        pieces=(PlannedPiece(datetime(2026, 8, 23, 23, 30), datetime(2026, 8, 23, 23, 45), 2000.0),),
+    )
+    return wallbox, heater, PlannedLoad("Dryer", STATUS_NO_PLAN)
+
+
+def test_the_planned_load_series_covers_today_and_after_midnight():
+    manager = _manager(MutableClock(datetime(2026, 8, 23, 22, 7, tzinfo=MADRID)))
+
+    assert manager.update_planned_load(_planned_loads()) is True
+
+    snapshot = manager.build_public_snapshot()
+    today = snapshot["series"]["planned_load"]
+    tomorrow = snapshot["extended_horizon"]["planned_load"]
+    wallbox = [{"name": "Wallbox", "kwh": 0.9, "exact": False}]
+    assert len(today) == 96 and len(tomorrow) == 48
+    assert today[86] is None and today[87] is None  # over: never the plan
+    assert today[88] == wallbox  # the quarter in progress
+    assert today[89] is None and today[91] is None
+    assert today[92] == wallbox
+    assert today[94] == wallbox + [{"name": "Heater", "kwh": 0.5, "exact": True}]
+    assert today[95] == wallbox
+    assert tomorrow[:8] == [wallbox] * 8
+    assert tomorrow[8:] == [None] * 40
+
+
+def test_without_planned_loads_the_payload_has_no_series():
+    manager = _manager(MutableClock(datetime(2026, 8, 23, 22, 7, tzinfo=MADRID)))
+    wallbox, heater, dryer = _planned_loads()
+
+    assert manager.update_planned_load(()) is False
+    assert manager.update_planned_load((dryer,)) is False  # no plan: nothing drawn
+    snapshot = manager.build_public_snapshot()
+    assert "planned_load" not in snapshot["series"]
+    assert "planned_load" not in snapshot["extended_horizon"]
+
+    manager.update_planned_load((wallbox, heater))
+    revision = manager.build_public_snapshot()["revision"]
+    assert manager.update_planned_load((wallbox, heater)) is False  # unchanged: not republished
+    assert manager.build_public_snapshot()["revision"] == revision
+
+    assert manager.update_planned_load(()) is True
+    snapshot = manager.build_public_snapshot()
+    assert snapshot["revision"] > revision
+    assert "planned_load" not in snapshot["series"]
+    assert "planned_load" not in snapshot["extended_horizon"]
+
+
+def test_the_entity_carries_the_planned_load_only_when_there_is_one():
+    from custom_components.omnibattery.sensor import _daily_operation_timeline_attributes
+
+    manager = _manager(MutableClock(datetime(2026, 8, 23, 22, 7, tzinfo=MADRID)))
+    controller = SimpleNamespace(daily_operation_timeline=manager)
+    attributes = _daily_operation_timeline_attributes(controller)
+    assert "planned_load" not in attributes["series"]
+    assert "planned_load" not in attributes["extended_horizon"]
+
+    manager.update_planned_load(_planned_loads())
+    attributes = _daily_operation_timeline_attributes(controller)
+    assert attributes["series"]["planned_load"][92] == [
+        {"name": "Wallbox", "kwh": 0.9, "exact": False}
+    ]
+    assert attributes["series"]["planned_load"][0] is None
+    assert len(attributes["series"]["planned_load"]) == 96
+    assert attributes["extended_horizon"]["planned_load"][7][0]["name"] == "Wallbox"
+    assert len(attributes["extended_horizon"]["planned_load"]) == 48
+
+
+@pytest.mark.parametrize(
+    ("changes", "drawn"),
+    [
+        ({}, True),
+        ({"predictive_charging_mode": "time_slot"}, True),
+        ({"predictive_charging_mode": "realtime_price"}, False),
+        ({"predictive_charging_enabled": False}, False),
+        ({"manual_mode_enabled": True}, False),
+    ],
+)
+def test_the_controller_draws_the_planned_load_only_while_a_plan_runs(changes, drawn):
+    received = []
+    timeline = SimpleNamespace(update_planned_load=lambda loads: received.append(tuple(loads)))
+    loads = _planned_loads()
+    controller = SimpleNamespace(
+        predictive_charging_enabled=True,
+        predictive_charging_mode="dynamic_pricing",
+        manual_mode_enabled=False,
+        _dp_planned_loads=loads,
+    )
+    for name, value in changes.items():
+        setattr(controller, name, value)
+
+    ChargeDischargeController._daily_operation_update_planned_load(controller, timeline)
+
+    assert received == [loads if drawn else ()]
+
+
+def test_the_timeline_refresh_publishes_the_plan_s_planned_load():
+    from dataclasses import replace
+
+    from custom_components.omnibattery.pricing.planned_load import resolve_planned_load
+
+    now = datetime(2026, 8, 23, 22, 7, 33, tzinfo=MADRID)
+    manager = _manager(MutableClock(now))
+    # As the plan holds it: 4 kWh at 3.6 kW placed at the window's end (no
+    # prices), trimmed to 00:53:20, in the control plan's naive local frame.
+    load = resolve_planned_load(
+        "Wallbox",
+        window=(datetime(2026, 8, 23, 23, 0), datetime(2026, 8, 24, 2, 0)),
+        energy_kwh=[4.0],
+        power_w=3600.0,
+        slots=None,
+        present=True,
+        solar_surplus=False,
+        now=now,
+        horizon_end=datetime(2026, 8, 24, 8, 0, tzinfo=MADRID),
+    )
+    load = replace(load, pieces=tuple(
+        replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
+        for p in load.pieces
+    ))
+    controller = SimpleNamespace(
+        _daily_operation_timeline=manager,
+        _consumption_tracker=SimpleNamespace(consumption_profile=None, solar_profile=None),
+        _daily_operation_capture=ChargeDischargeController._daily_operation_capture,
+        _daily_operation_runtime_decision=lambda _current, **_kwargs: {
+            "action_mask": 0, "context_mask": 0, "simultaneous": False,
+        },
+        _daily_operation_last_runtime_at=None,
+        _dynamic_pricing_schedule=None,
+        _daily_operation_mode=lambda: "dynamic_pricing",
+        _daily_operation_float=ChargeDischargeController._daily_operation_float,
+        _daily_operation_last_projection_signature=None,
+        _daily_operation_last_projection_monotonic=0.0,
+        _daily_operation_build_projection=lambda _current: {"intervals": [], "mode": "dynamic_pricing"},
+        _delay_soc_setpoint=0.0,
+        _delay_setpoint_reached=False,
+        charge_delay_enabled=False,
+        _charge_delay_unlocked=False,
+        _charge_delay_status={},
+        predictive_charging_enabled=True,
+        predictive_charging_mode="dynamic_pricing",
+        _dp_planned_loads=(load,),
+    )
+
+    ChargeDischargeController._refresh_daily_operation_timeline(
+        controller, now=now, force_projection=True
+    )
+
+    snapshot = manager.build_public_snapshot()
+    tomorrow = snapshot["extended_horizon"]["planned_load"]
+    assert "planned_load" not in snapshot["series"]  # all of it after midnight
+    assert tomorrow[3] == [{"name": "Wallbox", "kwh": 0.4, "exact": False}]  # 00:53:20-01:00
+    assert [cell[0]["kwh"] for cell in tomorrow[4:8]] == [0.9] * 4
+    assert tomorrow[2] is None and tomorrow[8] is None

@@ -621,6 +621,12 @@ EXCLUDED_DEMAND_REEVAL_KWH = 2.0        # Claim change (either direction) that w
 EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN = 15  # Minimum minutes between two claim-driven re-evaluations
 EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY = 4  # Cap on claim-driven re-evaluations per day
 
+# Planned-load re-evaluation: an excluded device (evcc) moved, grew or dropped
+# its planned window, so the import the plan reserved is no longer where it is.
+PLANNED_LOAD_REEVAL_KWH = 2.0        # Sum of per-quarter reservation moves that warrants a re-plan
+PLANNED_LOAD_REEVAL_COOLDOWN_MIN = 15  # Minimum minutes between two such re-evaluations
+PLANNED_LOAD_REEVAL_MAX_PER_DAY = 4  # Cap per day; a drop (nothing reserved anew) is exempt
+
 # Solar forecast re-evaluation: a provider that revises the remaining forecast
 # during the day invalidates the balance the 00:05 plan was built on.
 SOLAR_FORECAST_REEVAL_KWH = 1.5           # Forecast change (either direction) that warrants a re-plan (no dated periods)
