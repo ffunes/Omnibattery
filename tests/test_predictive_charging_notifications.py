@@ -497,6 +497,62 @@ def test_changed_room_orders_notify_again(monkeypatch):
     assert len(_creates(calls)) == 2
 
 
+def _car(start_h, end_h, *, second=0):
+    from custom_components.omnibattery.pricing.planned_load import (
+        STATUS_NO_PLAN,
+        STATUS_VALID,
+        PlannedLoad,
+        PlannedPiece,
+    )
+
+    piece = PlannedPiece(datetime(2999, 1, 2, start_h, 0, second), datetime(2999, 1, 2, end_h, 0), 3600.0)
+    return (PlannedLoad("Wallbox", STATUS_VALID, pieces=(piece,)), PlannedLoad("Dryer", STATUS_NO_PLAN))
+
+
+def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monkeypatch):
+    manager, controller, _calls = _muted_manager(monkeypatch)
+    seen = {}
+
+    def _capture(*a, **k):
+        seen.update(k)
+        return ("title", "message", PLAN_CHARGE)
+
+    monkeypatch.setattr(engine_module.notifications, "format_dynamic_pricing_notification", _capture)
+    over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
+    controller._dp_planned_loads = _car(1, 4)
+    controller._dp_planned_overruns = over
+
+    asyncio.run(manager._send_dynamic_pricing_notification({}, None))
+
+    # Only a load with pieces: first start, last end, the energy reserved.
+    assert seen["planned_loads"] == (
+        ("Wallbox", datetime(2999, 1, 2, 1, 0), datetime(2999, 1, 2, 4, 0), pytest.approx(10.8)),
+    )
+    assert seen["planned_overruns"] == over
+
+
+def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
+    """A plan that only changes its planned-load line or the cap notice is a
+    new plan; seconds of evcc jitter the line does not show are not."""
+    manager, calls = _dedupe_manager(monkeypatch)
+    controller = manager._controller
+    over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
+
+    async def _run():
+        for loads, overruns in (
+            (_car(1, 4), ()),
+            (_car(1, 4, second=20), ()),  # 01:00:20, shown as 01:00 and 10.8 kWh
+            (_car(2, 5), ()),
+            (_car(2, 5), over),
+        ):
+            controller._dp_planned_loads = loads
+            controller._dp_planned_overruns = overruns
+            await manager._send_dynamic_pricing_notification({}, None)
+
+    asyncio.run(_run())
+    assert len(_creates(calls)) == 3
+
+
 def test_engine_hands_the_published_plan_saving_to_the_formatter(monkeypatch):
     manager, controller, _calls = _muted_manager(monkeypatch)
     seen = {}

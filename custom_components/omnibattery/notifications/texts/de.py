@@ -53,6 +53,11 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "Last über der maximalen Entladeleistung kommt aus dem Netz: {carried:.2f} kWh, nicht in der Ladung enthalten"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": "Geplante Last: {name} {span} · {kwh:.1f} kWh am Netz freigehalten",
+    "plan.planned_load.over_cap": (
+        "Haus und geplante Last überschreiten den maximalen Netzbezug zwischen {start} und {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Prädiktives Laden: Sicherer Modus",
     "plan.safe.no_forecast": "⚠️ Keine Solarprognose verfügbar — vorsichtiger Modus",

@@ -6414,6 +6414,19 @@ class PricingManager:
                 slot: kw for slot, (kw, _level) in getattr(self._plan_room(), "orders", {}).items()
             },
         }
+        # The excluded devices' planned loads (evcc) the plan reserved, as
+        # (name, first start, last end, kWh), and where they pass the import cap.
+        planned = tuple(
+            (
+                load.name,
+                load.pieces[0].start,
+                load.pieces[-1].end,
+                planned_kwh([load], load.pieces[0].start, load.pieces[-1].end),
+            )
+            for load in getattr(controller, "_dp_planned_loads", None) or ()
+            if load.pieces
+        )
+        overruns = tuple(getattr(controller, "_dp_planned_overruns", None) or ())
         title, message, category = notifications.format_dynamic_pricing_notification(
             decision_data,
             schedule,
@@ -6426,6 +6439,8 @@ class PricingManager:
             plan_orders=orders,
             arbitrage_margin=getattr(controller, "min_arbitrage_margin", None),
             plan_saving=getattr(controller, "_dp_plan_saving", None),
+            planned_loads=planned,
+            planned_overruns=overruns,
             now=self._now(),
             lang=language(self._hass),
         )
@@ -6442,6 +6457,17 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
+            # As the lines show them (minutes, 0.1 kWh): evcc's seconds of jitter are no new plan.
+            tuple(
+                (
+                    name,
+                    start.replace(second=0, microsecond=0),
+                    end.replace(second=0, microsecond=0),
+                    round(kwh, 1),
+                )
+                for name, start, end, kwh in planned
+            ),
+            overruns,
         )
         key = (title, plan, shown)
         if key == self._last_dp_notification_key:
