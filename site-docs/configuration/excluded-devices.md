@@ -52,7 +52,7 @@ Some devices plan their own run: evcc, for example, picks the cheapest hours for
 How the reservation is placed:
 
 - **Exact slots** are reserved as they are. They need no energy sensor.
-- **Start and end only:** the slots are **estimated**. Omnibattery divides the energy by the power; if that fills the window, it reserves the whole window. Otherwise it takes the cheapest quarter hours of the window by the prices it plans with, the later ones on a tie, and quarter hours after the last published price first. The device may plan differently, for example with another tariff, so the estimate can differ from what it really does.
+- **Start and end only:** the slots are **estimated**. Omnibattery divides the energy by the power; if that fills the window, it reserves the whole window. Otherwise it takes the cheapest quarter hours of the window by the prices it plans with, the later ones on a tie, and quarter hours after the last published price first. With Time Slots there are no prices, so the estimate is one block against the end of the window. The device may plan differently, for example with another tariff, so the estimate can differ from what it really does.
 - **No energy figure, no reservation:** with start and end but no readable energy, nothing is reserved.
 - The reservation is the device's full power: **Device – Exclusion %** does not scale it.
 - With **Solar Surplus** on, the device takes the forecast solar surplus of each quarter hour first, and only the rest is reserved from the grid. That surplus no longer counts for the battery.
@@ -176,4 +176,4 @@ With a planned window, **Device – Status** also shows the window read and its 
     grid charge ≤ Maximum grid import − planned load − household net load
     ```
 
-    When the planned load alone reaches the Maximum grid import, the plan does not grid-charge the battery in that quarter hour and looks for others. In quarter hours with a planned load, Dynamic Pricing plans no high-price sale and no pre-discharge to make room for solar, because that energy would go to the device. A change in the device's plan can rebuild the plan; see [Dynamic Pricing](predictive-charging/dynamic-pricing.md#automatic-re-evaluation).
+    When the planned load alone reaches the Maximum grid import, the plan does not grid-charge the battery in that quarter hour and looks for others. In quarter hours with a planned load, Dynamic Pricing plans no high-price sale, because that energy would go to the device. A pre-discharge to make room for solar is still planned there: without it more solar was lost. A change in the device's plan can rebuild the plan; see [Dynamic Pricing](predictive-charging/dynamic-pricing.md#automatic-re-evaluation).

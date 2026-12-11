@@ -532,8 +532,9 @@ def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monk
 
 
 def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
-    """A plan that only changes its planned-load line or the cap notice is a
-    new plan; seconds of evcc jitter the line does not show are not."""
+    """A plan whose planned load ends at another time, or with a new cap
+    notice, is a new plan; seconds of evcc jitter are not, and neither is a
+    load that is drawing (it starts later with less energy, same end)."""
     manager, calls = _dedupe_manager(monkeypatch)
     controller = manager._controller
     over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
@@ -542,6 +543,7 @@ def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
         for loads, overruns in (
             (_car(1, 4), ()),
             (_car(1, 4, second=20), ()),  # 01:00:20, shown as 01:00 and 10.8 kWh
+            (_car(2, 4), ()),  # an hour into its charge
             (_car(2, 5), ()),
             (_car(2, 5), over),
         ):

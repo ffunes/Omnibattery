@@ -52,7 +52,7 @@ Algunos dispositivos planifican su propio funcionamiento: evcc, por ejemplo, eli
 Cómo se coloca la reserva:
 
 - Las **franjas exactas** se reservan tal cual. No necesitan sensor de energía.
-- **Solo inicio y fin:** las franjas se **estiman**. Omnibattery divide la energía entre la potencia; si eso llena la ventana, reserva la ventana entera. Si no, toma los cuartos de hora más baratos de la ventana según los precios con los que planifica, a igual precio los más tardíos, y primero los cuartos de hora posteriores al último precio publicado. El dispositivo puede planificar de otra forma, por ejemplo con otra tarifa, así que la estimación puede diferir de lo que hace de verdad.
+- **Solo inicio y fin:** las franjas se **estiman**. Omnibattery divide la energía entre la potencia; si eso llena la ventana, reserva la ventana entera. Si no, toma los cuartos de hora más baratos de la ventana según los precios con los que planifica, a igual precio los más tardíos, y primero los cuartos de hora posteriores al último precio publicado. Con Franjas horarias no hay precios, así que la estimación es un solo bloque pegado al final de la ventana. El dispositivo puede planificar de otra forma, por ejemplo con otra tarifa, así que la estimación puede diferir de lo que hace de verdad.
 - **Sin dato de energía no hay reserva:** con inicio y fin pero sin energía legible, no se reserva nada.
 - La reserva es la potencia completa del dispositivo: **Dispositivo – % excluido** no la escala.
 - Con **Dispositivo – Excedente Solar** activado, el dispositivo toma primero el excedente solar previsto de cada cuarto de hora y solo el resto se reserva de la red. Ese excedente deja de contar para la batería.
@@ -176,4 +176,4 @@ Con una ventana planificada, **Dispositivo – Estado** muestra también la vent
     grid charge ≤ Maximum grid import − planned load − household net load
     ```
 
-    Cuando la carga prevista sola llega al Máximo de importación de red, el plan no carga la batería desde la red en ese cuarto de hora y busca otros. En los cuartos de hora con carga prevista, Precio dinámico no planifica venta a precio alto ni predescarga para hacer sitio al sol, porque esa energía iría al dispositivo. Un cambio en el plan del dispositivo puede reconstruir el plan; consulta [Precio dinámico](predictive-charging/dynamic-pricing.md#reevaluacion-automatica).
+    Cuando la carga prevista sola llega al Máximo de importación de red, el plan no carga la batería desde la red en ese cuarto de hora y busca otros. En los cuartos de hora con carga prevista, Precio dinámico no planifica venta a precio alto, porque esa energía iría al dispositivo. La predescarga para hacer sitio al sol sí se planifica ahí: sin ella se perdía más sol. Un cambio en el plan del dispositivo puede reconstruir el plan; consulta [Precio dinámico](predictive-charging/dynamic-pricing.md#reevaluacion-automatica).

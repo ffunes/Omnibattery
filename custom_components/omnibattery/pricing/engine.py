@@ -6457,17 +6457,10 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
-            # As the lines show them (minutes, 0.1 kWh): evcc's seconds of jitter are no new plan.
-            tuple(
-                (
-                    name,
-                    start.replace(second=0, microsecond=0),
-                    end.replace(second=0, microsecond=0),
-                    round(kwh, 1),
-                )
-                for name, start, end, kwh in planned
-            ),
-            overruns,
+            # By their end, to the minute: a load that is drawing starts "now"
+            # with less energy at every re-plan, and that is no new plan.
+            tuple((name, end.replace(second=0, microsecond=0)) for name, _start, end, _kwh in planned),
+            tuple(end for _start, end in overruns),
         )
         key = (title, plan, shown)
         if key == self._last_dp_notification_key:
