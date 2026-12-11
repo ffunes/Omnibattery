@@ -21,7 +21,7 @@ import logging
 import math
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from datetime import date, datetime, time, timedelta, timezone
 from time import monotonic
@@ -32,6 +32,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
+from ..pricing.planned_load import planned_kwh
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1295,6 +1296,8 @@ class DailyOperationTimelineManager:
         self._planned_stored_energy_end_kwh = [None] * INTERVAL_COUNT
         self._price_per_kwh = [None] * INTERVAL_COUNT
         self._extended_price_per_kwh = [None] * EXTENDED_MAX_INTERVAL_COUNT
+        self._planned_load = [None] * INTERVAL_COUNT
+        self._extended_planned_load = [None] * EXTENDED_MAX_INTERVAL_COUNT
         self._extended_projection = []
         self._extended_interval_count = EXTENDED_INTERVAL_COUNT
         self._current_index = 0
@@ -1363,6 +1366,55 @@ class DailyOperationTimelineManager:
         self._price_per_kwh = today
         self._extended_price_per_kwh = extended
         self._mark_public_change("prices")
+        self._notify_listeners()
+        return True
+
+    def update_planned_load(self, loads: Any) -> bool:
+        """Store what the plan keeps free on the grid for each planned load
+        (evcc), as ``{name, kwh, exact}`` per device and interval, today and
+        the extended horizon.
+
+        ``loads`` are the plan's ``PlannedLoad``. Display only, like the
+        prices; an interval already over shows none. Returns whether anything
+        changed.
+        """
+        tz = self._timezone()
+
+        def wall(value: datetime) -> datetime:
+            return value.astimezone(tz).replace(tzinfo=None) if value.tzinfo else value
+
+        loads = [
+            replace(load, pieces=tuple(
+                replace(piece, start=wall(piece.start), end=wall(piece.end))
+                for piece in load.pieces
+            ))
+            for load in loads or ()
+            if load.pieces
+        ]
+        now = wall(self._now())
+
+        def loads_for(day: date, count: int) -> list[list[dict[str, Any]] | None]:
+            values: list[list[dict[str, Any]] | None] = []
+            for index in range(count):
+                hour, quarter = divmod(index, 4)
+                start = datetime.combine(day, time(hour, quarter * INTERVAL_MINUTES))
+                end = start + timedelta(minutes=INTERVAL_MINUTES)
+                values.append([
+                    {"name": load.name, "kwh": kwh, "exact": load.exact}
+                    for load in loads
+                    if end > now and (kwh := round(planned_kwh([load], start, end), 4)) > 0
+                ] or None)
+            return values
+
+        today = loads_for(self._local_date, INTERVAL_COUNT)
+        extended = loads_for(
+            self._local_date + timedelta(days=1), EXTENDED_MAX_INTERVAL_COUNT
+        )
+        if today == self._planned_load and extended == self._extended_planned_load:
+            return False
+        self._planned_load = today
+        self._extended_planned_load = extended
+        self._mark_public_change("plan")
         self._notify_listeners()
         return True
 
@@ -3221,6 +3273,9 @@ class DailyOperationTimelineManager:
             "dst_repeated": [item["dst_repeated"] for item in extended_grid],
             "price_per_kwh": list(self._extended_price_per_kwh[:extended_count]),
         }
+        # Only with a planned load: no payload change otherwise.
+        if any(self._extended_planned_load[:extended_count]):
+            extended_horizon["planned_load"] = self._extended_planned_load[:extended_count]
         actual_samples = [
             {
                 "solar_kwh": self._actual_solar_kwh[index],
@@ -3365,6 +3420,7 @@ class DailyOperationTimelineManager:
                 ],
                 "actual_samples": actual_samples,
                 "price_per_kwh": list(self._price_per_kwh),
+                **({"planned_load": list(self._planned_load)} if any(self._planned_load) else {}),
             },
             "operations": {
                 "actual_action_mask": actual_masks,

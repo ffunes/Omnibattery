@@ -2663,6 +2663,20 @@ class ChargeDischargeController:
         except Exception:  # noqa: BLE001 - display data must not block the projection
             _LOGGER.debug("Daily operation timeline price update failed", exc_info=True)
 
+    def _daily_operation_update_planned_load(self, manager) -> None:
+        """Give the timeline the planned loads (evcc) the last plan reserved."""
+        update = getattr(manager, "update_planned_load", None)
+        if not callable(update):
+            return
+        # The loads outlive the plan (a mode switch, manual mode): drawn only under one.
+        planning = (
+            getattr(self, "predictive_charging_enabled", False)
+            and not getattr(self, "manual_mode_enabled", False)
+            and getattr(self, "predictive_charging_mode", None)
+            in (PREDICTIVE_MODE_DYNAMIC_PRICING, PREDICTIVE_MODE_TIME_SLOT)
+        )
+        update((getattr(self, "_dp_planned_loads", None) or ()) if planning else ())
+
     def _refresh_daily_operation_timeline(
         self, *, now: datetime | None = None, force_projection: bool = False
     ) -> None:
@@ -2751,6 +2765,9 @@ class ChargeDischargeController:
             if should_project:
                 ChargeDischargeController._daily_operation_update_prices(
                     self, manager, current
+                )
+                ChargeDischargeController._daily_operation_update_planned_load(
+                    self, manager
                 )
                 projection = self._daily_operation_build_projection(current)
                 self._daily_operation_last_projection_signature = projection_signature

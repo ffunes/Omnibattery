@@ -74,7 +74,7 @@ const I18N = {
     dailyOperationSolarWindow: "Solar window", dailyOperationSolarCharge: "Solar charge", dailyOperationGridCharge: "Grid charge", dailyOperationDischarge: "Battery discharge", dailyOperationEnergyToBattery: "Energy to battery", dailyOperationEnergyFromBattery: "Energy from battery", dailyOperationCause: "Cause", dailyOperationHourlyBalance: "Hourly net balance", dailyOperationHold: "Battery held in reserve",
     dailyOperationNotNeeded: "Grid charge not needed", dailyOperationGridStandby: "Grid charge if the sun falls short", dailyOperationNoAction: "No action", dailyOperationSetpoint: "Until setpoint",
     dailyOperationDelay: "Charge delayed", dailyOperationUnlock: "Estimated unlock: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationPlannedLoad: "Planned load", dailyOperationPlannedSlots: "planned slots", dailyOperationPlannedEstimated: "estimated inside the window",dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
     dailyOperationSinusoidal: "Sinusoidal fallback", dailyOperationGenericFallback: "Fallback estimate", dailyOperationZeroFallback: "Zero-solar fallback", dailyOperationFallback: "Fallback: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observed", dailyOperationProjected: "Projected", dailyOperationPrevious: "Previous",
     dailyOperationNext: "Next", dailyOperationNow: "Now", dailyOperationCoverage: "Coverage", dailyOperationMode: "Mode",
@@ -167,7 +167,7 @@ const I18N = {
     dailyOperationSolarWindow: "Ventana solar", dailyOperationSolarCharge: "Carga solar", dailyOperationGridCharge: "Carga de red", dailyOperationDischarge: "Descarga de batería", dailyOperationEnergyToBattery: "Energía a batería", dailyOperationEnergyFromBattery: "Energía desde batería", dailyOperationCause: "Causa", dailyOperationHourlyBalance: "Balance neto horario", dailyOperationHold: "Batería en reserva",
     dailyOperationNotNeeded: "Carga de red no necesaria", dailyOperationGridStandby: "Carga de red si falta sol", dailyOperationNoAction: "Sin acción", dailyOperationSetpoint: "Hasta el setpoint",
     dailyOperationDelay: "Carga retrasada", dailyOperationUnlock: "Desbloqueo estimado: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationPlannedLoad: "Carga prevista", dailyOperationPlannedSlots: "franjas planificadas", dailyOperationPlannedEstimated: "estimado dentro de la ventana",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
     dailyOperationSinusoidal: "Curva sinusoidal alternativa", dailyOperationGenericFallback: "Estimación alternativa", dailyOperationZeroFallback: "Previsión solar nula", dailyOperationFallback: "Estimación alternativa: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observado", dailyOperationProjected: "Previsto", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Siguiente", dailyOperationNow: "Ahora", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Modo",
@@ -263,7 +263,7 @@ const I18N = {
     dailyOperationSolarWindow: "Finestra solar", dailyOperationSolarCharge: "Càrrega solar", dailyOperationGridCharge: "Càrrega de xarxa", dailyOperationDischarge: "Descàrrega de bateria", dailyOperationEnergyToBattery: "Energia a la bateria", dailyOperationEnergyFromBattery: "Energia des de la bateria", dailyOperationCause: "Causa", dailyOperationHourlyBalance: "Balanç net horari", dailyOperationHold: "Bateria en reserva",
     dailyOperationNotNeeded: "Càrrega de xarxa no necessària", dailyOperationGridStandby: "Càrrega de xarxa si falta sol", dailyOperationNoAction: "Sense acció", dailyOperationSetpoint: "Fins al setpoint",
     dailyOperationDelay: "Càrrega retardada", dailyOperationUnlock: "Desbloqueig estimat: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationPlannedLoad: "Càrrega prevista", dailyOperationPlannedSlots: "franges planificades", dailyOperationPlannedEstimated: "estimat dins la finestra",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
     dailyOperationSinusoidal: "Corba sinusoidal alternativa", dailyOperationGenericFallback: "Estimació alternativa", dailyOperationZeroFallback: "Previsió solar nul·la", dailyOperationFallback: "Estimació alternativa: {reason}", dailyOperationPlan: "Pla",
     dailyOperationObserved: "Observat", dailyOperationProjected: "Previst", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Següent", dailyOperationNow: "Ara", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Mode",
@@ -354,7 +354,7 @@ const I18N = {
     dailyOperationSolarWindow: "Solarfenster", dailyOperationSolarCharge: "Solarladung", dailyOperationGridCharge: "Netzladung", dailyOperationDischarge: "Batterieentladung", dailyOperationEnergyToBattery: "Energie zur Batterie", dailyOperationEnergyFromBattery: "Energie aus der Batterie", dailyOperationCause: "Ursache", dailyOperationHourlyBalance: "Stündlicher Netzausgleich", dailyOperationHold: "Batterie in Reserve",
     dailyOperationNotNeeded: "Keine Netzladung erforderlich", dailyOperationGridStandby: "Netzladung, falls die Sonne nicht reicht", dailyOperationNoAction: "Keine Aktion", dailyOperationSetpoint: "Bis zum Sollwert",
     dailyOperationDelay: "Laden verzögert", dailyOperationUnlock: "Voraussichtliche Freigabe: {time}", dailyOperationAxis: "kWh/15 Min.",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationPlannedLoad: "Geplante Last", dailyOperationPlannedSlots: "geplante Zeitabschnitte", dailyOperationPlannedEstimated: "innerhalb des Fensters geschätzt",dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
     dailyOperationSinusoidal: "Sinusförmige Ersatzkurve", dailyOperationGenericFallback: "Ersatzprognose", dailyOperationZeroFallback: "Solarprognose ohne Ertrag", dailyOperationFallback: "Ersatzprognose: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Beobachtet", dailyOperationProjected: "Prognostiziert", dailyOperationPrevious: "Zurück",
     dailyOperationNext: "Weiter", dailyOperationNow: "Jetzt", dailyOperationCoverage: "Abdeckung", dailyOperationMode: "Modus",
@@ -445,7 +445,7 @@ const I18N = {
     dailyOperationSolarWindow: "Fenêtre solaire", dailyOperationSolarCharge: "Charge solaire", dailyOperationGridCharge: "Charge réseau", dailyOperationDischarge: "Décharge batterie", dailyOperationEnergyToBattery: "Énergie vers la batterie", dailyOperationEnergyFromBattery: "Énergie depuis la batterie", dailyOperationCause: "Cause", dailyOperationHourlyBalance: "Bilan net horaire", dailyOperationHold: "Batterie en réserve",
     dailyOperationNotNeeded: "Charge réseau non nécessaire", dailyOperationGridStandby: "Charge réseau si le soleil manque", dailyOperationNoAction: "Aucune action", dailyOperationSetpoint: "Jusqu'au point de consigne",
     dailyOperationDelay: "Charge retardée", dailyOperationUnlock: "Déblocage estimé : {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
+    dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationPlannedLoad: "Charge prévue", dailyOperationPlannedSlots: "créneaux planifiés", dailyOperationPlannedEstimated: "estimé dans la fenêtre",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
     dailyOperationSinusoidal: "Courbe sinusoïdale de secours", dailyOperationGenericFallback: "Estimation de secours", dailyOperationZeroFallback: "Prévision solaire nulle", dailyOperationFallback: "Estimation de secours : {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observé", dailyOperationProjected: "Prévu", dailyOperationPrevious: "Précédent",
     dailyOperationNext: "Suivant", dailyOperationNow: "Maintenant", dailyOperationCoverage: "Couverture", dailyOperationMode: "Mode",
@@ -536,7 +536,7 @@ const I18N = {
     dailyOperationSolarWindow: "Zonnevenster", dailyOperationSolarCharge: "Laden met zonne-energie", dailyOperationGridCharge: "Laden vanaf net", dailyOperationDischarge: "Batterij ontladen", dailyOperationEnergyToBattery: "Energie naar batterij", dailyOperationEnergyFromBattery: "Energie uit batterij", dailyOperationCause: "Oorzaak", dailyOperationHourlyBalance: "Uurbalans", dailyOperationHold: "Batterij in reserve",
     dailyOperationNotNeeded: "Laden vanaf net niet nodig", dailyOperationGridStandby: "Laden vanaf net als de zon tekortschiet", dailyOperationNoAction: "Geen actie", dailyOperationSetpoint: "Tot setpoint",
     dailyOperationDelay: "Laden vertraagd", dailyOperationUnlock: "Geschatte vrijgave: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
+    dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationPlannedLoad: "Geplande belasting", dailyOperationPlannedSlots: "geplande tijdvakken", dailyOperationPlannedEstimated: "geschat binnen het venster",dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
     dailyOperationSinusoidal: "Alternatieve sinuscurve", dailyOperationGenericFallback: "Alternatieve prognose", dailyOperationZeroFallback: "Zonneprognose zonder opbrengst", dailyOperationFallback: "Alternatieve prognose: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Geobserveerd", dailyOperationProjected: "Verwacht", dailyOperationPrevious: "Vorige",
     dailyOperationNext: "Volgende", dailyOperationNow: "Nu", dailyOperationCoverage: "Dekking", dailyOperationMode: "Modus",
@@ -2800,6 +2800,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<span class="daily-op-legend-item"><i class="daily-op-line daily-op-line-solar"></i>${this._t("dailyOperationSolar")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-solar-margin" hidden><i class="daily-op-line daily-op-line-solar-margin"></i>${this._t("dailyOperationSolarMargin")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-line daily-op-line-consumption"></i>${this._t("dailyOperationConsumption")}</span>` +
+      `<span class="daily-op-legend-item daily-op-legend-planned-load" hidden><i class="daily-op-line daily-op-line-planned-load"></i>${this._t("dailyOperationPlannedLoad")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-line daily-op-line-soc"></i>${this._t("dailyOperationSoc")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-soc-margin" hidden><i class="daily-op-line daily-op-line-soc-margin"></i>${this._t("dailyOperationSocMargin")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-price" hidden><i class="daily-op-line daily-op-line-price"></i><span class="daily-op-legend-price-text"></span></span>` +
@@ -2864,6 +2865,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<path class="daily-op-path daily-op-path-solar-margin" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-consumption-actual" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-consumption-forecast" fill="none"></path>` +
+      `<path class="daily-op-path daily-op-path-planned-load" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-actual" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-forecast" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-margin" fill="none"></path>` +
@@ -3009,6 +3011,7 @@ class MarstekVenusPanel extends HTMLElement {
       holdLegend: legend.querySelector(".daily-op-legend-hold"),
       socMarginLegend: legend.querySelector(".daily-op-legend-soc-margin"),
       solarMarginLegend: legend.querySelector(".daily-op-legend-solar-margin"),
+      plannedLoadLegend: legend.querySelector(".daily-op-legend-planned-load"),
       gridStandbyLegend: legend.querySelector(".daily-op-legend-grid-standby"),
       priceLegend: legend.querySelector(".daily-op-legend-price"),
       priceLegendText: legend.querySelector(".daily-op-legend-price-text"),
@@ -3023,6 +3026,7 @@ class MarstekVenusPanel extends HTMLElement {
         solarMargin: svg.querySelector(".daily-op-path-solar-margin"),
         consumptionActual: svg.querySelector(".daily-op-path-consumption-actual"),
         consumptionForecast: svg.querySelector(".daily-op-path-consumption-forecast"),
+        plannedLoad: svg.querySelector(".daily-op-path-planned-load"),
         socActual: svg.querySelector(".daily-op-path-soc-actual"),
         socForecast: svg.querySelector(".daily-op-path-soc-forecast"),
         socMargin: svg.querySelector(".daily-op-path-soc-margin"),
@@ -3249,6 +3253,17 @@ class MarstekVenusPanel extends HTMLElement {
         ? priceBase && priceBase[index]
         : extensionPrices[index - DAILY_OPERATION_BASE_INTERVALS])
     );
+    // What the plan keeps free on the grid for a planned load (evcc): per
+    // interval one { name, kwh, exact } per device, laid out like the price.
+    const plannedLoadBase = pickSeries(["planned_load"]);
+    const extensionPlannedLoad = Array.isArray(extensionHorizon.planned_load)
+      ? extensionHorizon.planned_load : [];
+    const plannedLoad = Array.from({ length: DAILY_OPERATION_TOTAL_INTERVALS }, (_, index) => {
+      const loads = index < DAILY_OPERATION_BASE_INTERVALS
+        ? plannedLoadBase && plannedLoadBase[index]
+        : extensionPlannedLoad[index - DAILY_OPERATION_BASE_INTERVALS];
+      return Array.isArray(loads) ? loads.filter((load) => load && typeof load === "object") : [];
+    });
     const isSkipped = Array.from({ length: DAILY_OPERATION_TOTAL_INTERVALS }, (_, index) =>
       this._dailyOperationBool(skipped && skipped[index]) || String(flagArray[index] || "").toLowerCase() === "dst_skipped"
     );
@@ -3370,7 +3385,7 @@ class MarstekVenusPanel extends HTMLElement {
       staleReason: data.stale_reason == null ? null : String(data.stale_reason),
       actualSolar, forecastSolar, actualConsumption, forecastConsumption, actualSoc, forecastSoc,
       marginSoc, solarMarginFactor,
-      price,
+      price, plannedLoad,
       actualMask,
       plannedMask: plannedActions,
       actualCoexistence,
@@ -3693,6 +3708,7 @@ class MarstekVenusPanel extends HTMLElement {
       // Only where the margin moves the line by a whole point.
       socMargin: socMargin != null && socForecast != null && Math.abs(socMargin - socForecast) >= 1 ? socMargin : null,
       price: this._dailyOperationValueAt(snapshot.price, index),
+      plannedLoad: (Array.isArray(snapshot.plannedLoad) && snapshot.plannedLoad[index]) || [],
       coverage: this._dailyOperationValueAt(snapshot.coverage, index),
       chargePower: this._dailyOperationValueAt(snapshot.chargePower, index),
       dischargePower: this._dailyOperationValueAt(snapshot.dischargePower, index),
@@ -3721,6 +3737,15 @@ class MarstekVenusPanel extends HTMLElement {
 
   _dailyOperationFormatKwh(value) {
     return value == null ? "—" : `${this._nf(value, 3)} kWh`;
+  }
+
+  /** One planned load (evcc) of an interval, as [label, value]. */
+  _dailyOperationPlannedLoadText(load) {
+    return [
+      `${this._t("dailyOperationPlannedLoad")} · ${load.name || ""}`,
+      `${this._dailyOperationFormatKwh(this._dailyOperationNumber(load.kwh))} · ` +
+        this._t(this._dailyOperationBool(load.exact) ? "dailyOperationPlannedSlots" : "dailyOperationPlannedEstimated"),
+    ];
   }
 
   _dailyOperationPriceUnit() {
@@ -3761,6 +3786,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.solarMargin > 0) parts.push(`${this._t("dailyOperationSolarMargin")}: ${this._dailyOperationFormatKwh(item.solarMargin)}`);
     if (item.consumptionActual != null) parts.push(`${this._t("dailyOperationConsumption")} (${this._t("dailyOperationReal")}): ${this._dailyOperationFormatKwh(item.consumptionActual)}`);
     if (item.consumptionForecast != null) parts.push(`${this._t("dailyOperationConsumption")} (${this._t("dailyOperationForecast")}): ${this._dailyOperationFormatKwh(item.consumptionForecast)}`);
+    for (const load of item.plannedLoad) parts.push(this._dailyOperationPlannedLoadText(load).join(": "));
     if (item.socActual != null) parts.push(`${this._t("dailyOperationSoc")} (${this._t("dailyOperationReal")}): ${this._nf(item.socActual, 1)} %`);
     if (item.socForecast != null) parts.push(`${this._t("dailyOperationSoc")} (${this._t("dailyOperationForecast")}): ${this._nf(item.socForecast, 1)} %`);
     if (item.socMargin != null) parts.push(`${this._t("dailyOperationSocMargin")}: ${this._nf(item.socMargin, 1)} %`);
@@ -3828,6 +3854,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (solar != null) rows.push(row(this._t("dailyOperationSolar"), this._dailyOperationFormatKwh(solar)));
     if (item.solarMargin > 0) rows.push(row(this._t("dailyOperationSolarMargin"), this._dailyOperationFormatKwh(item.solarMargin)));
     if (consumption != null) rows.push(row(this._t("dailyOperationConsumption"), this._dailyOperationFormatKwh(consumption)));
+    for (const load of item.plannedLoad) rows.push(row(...this._dailyOperationPlannedLoadText(load)));
     if (soc != null) rows.push(row(this._t("dailyOperationSoc"), `${this._nf(soc, 1)} %`));
     if (item.socMargin != null) rows.push(row(this._t("dailyOperationSocMargin"), `${this._nf(item.socMargin, 1)} %`));
     if (item.price != null) rows.push(row(this._t("dailyOperationPrice"), this._dailyOperationFormatPrice(item.price)));
@@ -4150,7 +4177,13 @@ class MarstekVenusPanel extends HTMLElement {
     const projectedSoc = Array.isArray(snapshot.forecastSoc) ? snapshot.forecastSoc.slice() : snapshot.forecastSoc;
     const currentSoc = this._dailyOperationValueAt(snapshot.actualSoc, snapshot.currentIndex);
     if (Array.isArray(projectedSoc) && currentSoc != null) projectedSoc[snapshot.currentIndex] = currentSoc;
-    const values = [actualSolar, forecastSolar, actualConsumption, forecastConsumption];
+    // The devices' sum, from 0 and back around each stretch so one quarter shows too.
+    const plannedLoadKwh = (snapshot.plannedLoad || []).map((loads) => loads.length
+      ? loads.reduce((sum, load) => sum + (this._dailyOperationNumber(load.kwh) || 0), 0) : null);
+    const plannedLoad = plannedLoadKwh.map((value, index) => value
+      ?? (plannedLoadKwh[index - 1] != null || plannedLoadKwh[index + 1] != null ? 0 : null));
+    if (ref.plannedLoadLegend) ref.plannedLoadLegend.hidden = !plannedLoadKwh.some((value) => value != null);
+    const values = [actualSolar, forecastSolar, actualConsumption, forecastConsumption, plannedLoad];
     const [visibleStart, visibleEnd] = this._dailyOperationVisibleRange();
     const yMax = Math.max(0.1, ...values.flatMap((array) => Array.isArray(array)
       ? array.slice(visibleStart, visibleEnd + 1)
@@ -4176,6 +4209,7 @@ class MarstekVenusPanel extends HTMLElement {
       [ref.paths.solarMargin, solarMarginSeen ? marginSolar : null, true],
       [ref.paths.consumptionActual, actualConsumption, false],
       [ref.paths.consumptionForecast, forecastConsumption, true],
+      [ref.paths.plannedLoad, plannedLoad, true],
     ];
     for (const [path, series, future] of pathValues) {
       const d = this._dailyOperationPath(series, snapshot, yMax, future);
@@ -8446,6 +8480,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-line-solar { border-color: var(--daily-op-solar-line); }
       .daily-op-line-solar-margin { border-color: var(--daily-op-solar-line); border-top-style: dotted; opacity: .75; }
       .daily-op-line-consumption { border-color: var(--home); border-top-style: dashed; }
+      .daily-op-line-planned-load { border-color: var(--grid); border-top-style: dashed; }
       .daily-op-line-soc { border-color: var(--daily-op-soc); }
       .daily-op-line-soc-margin { border-color: var(--daily-op-soc); border-top-style: dotted; opacity: .75; }
       .daily-op-line-price { border-color: var(--daily-op-price); border-top-width: 1.5px; }
@@ -8479,6 +8514,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-path-solar-margin { stroke: var(--daily-op-solar-line); stroke-width: 1.4; stroke-dasharray: 1 5; opacity: .7; }
       .daily-op-path-consumption-actual { stroke: var(--home); }
       .daily-op-path-consumption-forecast { stroke: var(--home); stroke-dasharray: 5 4; opacity: .78; }
+      .daily-op-path-planned-load { stroke: var(--grid); stroke-dasharray: 2 3; opacity: .78; }
       .daily-op-path-soc-actual { stroke: var(--daily-op-soc); }
       .daily-op-path-soc-forecast { stroke: var(--daily-op-soc); stroke-dasharray: 5 4; opacity: .82; }
       .daily-op-path-soc-margin { stroke: var(--daily-op-soc); stroke-width: 1.4; stroke-dasharray: 1 5; opacity: .7; }
