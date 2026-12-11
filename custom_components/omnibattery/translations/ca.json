@@ -392,11 +392,8 @@
           "is_ev_charger": "Carregador de VE (només diagrama de flux)",
           "remaining_demand_sensor": "Demanda restant prevista (kWh)",
           "remaining_demand_presence_sensor": "Entitat de presència per a la demanda restant (opcional)",
-          "planned_start_sensor": "Finestra planificada: inici (opcional)",
-          "planned_end_sensor": "Finestra planificada: final (opcional)",
-          "planned_energy_sensor": "Energia planificada pendent (kWh, opcional)",
-          "planned_power_w": "Potència durant la finestra planificada (W)",
-          "planned_slots_entity": "Entitat amb les franges planificades (opcional)"
+          "planned_end_sensor": "Final de la càrrega programada (opcional)",
+          "planned_power_w": "Potència màxima de càrrega (W)"
         },
         "data_description": {
           "power_sensor": "Sensor numèric de potència (W) del dispositiu. És opcional per a carregadors VE sense telemetria; les configuracions existents que hi van desar el sensor d'estat continuen sent compatibles.",
@@ -407,13 +404,10 @@
           "cover_home_when_active": "Requereix Excedent Solar i un sensor de producció solar. La bateria pot cobrir el consum propi de la llar mentre aquest dispositiu està actiu; només queda exclosa la part de xarxa del dispositiu.",
           "ev_charger_no_telemetry": "✓ MARCAT = Utilitza el sensor de dispositiu actiu / càrrega del VE en lloc de telemetria numèrica. Les configuracions existents que van posar aquest sensor al camp de potència continuen funcionant. En detectar càrrega, la bateria s'atura 5 minuts; després només pot carregar amb excedent solar i mai descarrega per al VE.",
           "is_ev_charger": "Marca-ho si aquest dispositiu és un carregador de vehicle elèctric. Només ho fa servir el diagrama animat de fluxos d'energia, per dibuixar el dispositiu al cable del carregador de VE en lloc del cable de dispositius exclosos. No canvia com la bateria gestiona el dispositiu.",
-          "remaining_demand_sensor": "Opcional. Sensor que indica l'energia (kWh) que aquest dispositiu encara espera consumir avui, per exemple sensor.evcc_[punt_de_carrega]_charge_remaining_energy. La càrrega predictiva reserva aquesta part de la previsió solar restant per al dispositiu en lloc de suposar que la bateria la rep. Només s'utilitza si 'El consum està inclòs al sensor de consum de la llar' està marcat. Els dispositius marcats com a 'Carregador VE sense telemetria de potència' s'ometen: la seva energia ja és a la previsió de consum, així que reservar-la la comptaria dues vegades.",
+          "remaining_demand_sensor": "Opcional. Sensor que indica l'energia (kWh) que aquest dispositiu encara espera consumir avui, per exemple sensor.evcc_[punt_de_carrega]_charge_remaining_energy. La càrrega predictiva reserva aquesta part de la previsió solar restant per al dispositiu en lloc de suposar que la bateria la rep. Només s'utilitza si 'El consum està inclòs al sensor de consum de la llar' està marcat. Els dispositius marcats com a 'Carregador VE sense telemetria de potència' s'ometen: la seva energia ja és a la previsió de consum, així que reservar-la la comptaria dues vegades. Si s'indica el Final de la càrrega programada, és també l'energia que aquesta càrrega pren de la xarxa.",
           "remaining_demand_presence_sensor": "Compta la demanda restant prevista només mentre aquesta entitat indiqui que el dispositiu hi és: on, true, home, connected, plugged o present. Deixa-la buida per comptar-la sempre. Apunta-la a l'entitat connected del carregador si la font continua informant demanda sense res endollat: evcc informa l'energia fins a l'objectiu de SOC del vehicle, hi hagi cotxe o no, i reservar sol per a un cotxe absent l'estalvia a la bateria sense cap finalitat. Una entitat no disponible o desconeguda compta com a absent, de manera que un sensor avariat deixa de reservar en comptes de reservar per a un dispositiu que potser no hi és.",
-          "planned_start_sensor": "Entitats de data i hora amb l'inici i el final de la finestra en què aquest dispositiu preveu consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_start i _end. La càrrega predictiva deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Deixa-les totes dues buides per mantenir el comportament actual.",
-          "planned_end_sensor": "Entitats de data i hora amb l'inici i el final de la finestra en què aquest dispositiu preveu consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_start i _end. La càrrega predictiva deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Deixa-les totes dues buides per mantenir el comportament actual.",
-          "planned_energy_sensor": "Energia (kWh) que al dispositiu li queda per consumir dins la finestra planificada. Decideix quantes hores de la finestra es deixen lliures. Si es deixa buit s'utilitza la Demanda restant prevista com a límit. El charge_remaining_energy d'evcc compta fins al límit de càrrega del vehicle, que pot ser més del que necessita el pla.",
-          "planned_power_w": "Potència (W) que consumeix el dispositiu mentre executa el seu pla, per exemple 11000 per a un wallbox trifàsic de 16 A. Obligatòria si s'indica una finestra o franges planificades.",
-          "planned_slots_entity": "Entitat amb un atribut anomenat slots o plan que conté una llista d'hores d'inici i de final (opcionalment power_w o energy_kwh per franja). Si existeix s'utilitza en lloc de les entitats d'inici i final, de manera que els plans amb buits se segueixen amb exactitud."
+          "planned_end_sensor": "Entitat de data i hora amb el moment en què aquest dispositiu preveu haver acabat de consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_end. La càrrega predictiva suposa que el dispositiu consumeix la seva Demanda restant prevista a les hores més barates entre ara i aquest moment, deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Necessita la Demanda restant prevista i la Potència màxima de càrrega. Deixa-la buida per mantenir el comportament actual.",
+          "planned_power_w": "Potència més alta (W) que consumeix el dispositiu mentre carrega, per exemple 11000 per a un wallbox trifàsic de 16 A. Omnibattery no regula la potència del dispositiu: la dada només serveix per calcular quantes hores ocupa la seva càrrega programada i planificar la bateria al voltant. Obligatòria si s'indica el Final de la càrrega programada."
         }
       },
       "add_more_excluded_devices": {
@@ -1014,9 +1008,8 @@
       "host_or_serial_required": "Introdueix una adreça IP (TCP) o la ruta d'un port sèrie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potència, o activa Carregador VE sense telemetria i selecciona un sensor d'activitat.",
       "missing_activity_sensor": "Selecciona un sensor de dispositiu actiu / càrrega del VE per al Control Dinàmic de Potència o un carregador sense telemetria.",
-      "planned_window_incomplete": "Indica l'inici i el final de la finestra planificada, o cap dels dos.",
-      "planned_window_needs_power": "Una finestra planificada necessita la potència que consumeix el dispositiu.",
-      "planned_window_needs_energy": "Una finestra planificada necessita un sensor d'energia: Energia planificada o Demanda restant prevista."
+      "planned_window_needs_power": "Una càrrega programada necessita la Potència màxima de càrrega del dispositiu.",
+      "planned_window_needs_energy": "Una càrrega programada necessita el sensor de Demanda restant prevista: dona l'energia que falta per consumir."
     },
     "abort": {
       "ip_updated": "L'adreça IP de la bateria ha canviat; la connexió s'ha actualitzat automàticament.",
@@ -1361,11 +1354,8 @@
           "is_ev_charger": "Carregador de VE (només diagrama de flux)",
           "remaining_demand_sensor": "Demanda restant prevista (kWh)",
           "remaining_demand_presence_sensor": "Entitat de presència per a la demanda restant (opcional)",
-          "planned_start_sensor": "Finestra planificada: inici (opcional)",
-          "planned_end_sensor": "Finestra planificada: final (opcional)",
-          "planned_energy_sensor": "Energia planificada pendent (kWh, opcional)",
-          "planned_power_w": "Potència durant la finestra planificada (W)",
-          "planned_slots_entity": "Entitat amb les franges planificades (opcional)"
+          "planned_end_sensor": "Final de la càrrega programada (opcional)",
+          "planned_power_w": "Potència màxima de càrrega (W)"
         },
         "data_description": {
           "remove_device": "En enviar, s'esborra aquest dispositiu; la resta de camps d'aquest formulari s'ignoren.",
@@ -1377,13 +1367,10 @@
           "cover_home_when_active": "Requereix Excedent Solar i un sensor de producció solar. La bateria pot cobrir el consum propi de la llar mentre aquest dispositiu està actiu; només queda exclosa la part de xarxa del dispositiu.",
           "ev_charger_no_telemetry": "✓ MARCAT = Utilitza el sensor de dispositiu actiu / càrrega del VE en lloc de telemetria numèrica. Les configuracions existents que van posar aquest sensor al camp de potència continuen funcionant. En detectar càrrega, la bateria s'atura 5 minuts; després només pot carregar amb excedent solar i mai descarrega per al VE.",
           "is_ev_charger": "Marca-ho si aquest dispositiu és un carregador de vehicle elèctric. Només ho fa servir el diagrama animat de fluxos d'energia, per dibuixar el dispositiu al cable del carregador de VE en lloc del cable de dispositius exclosos. No canvia com la bateria gestiona el dispositiu.",
-          "remaining_demand_sensor": "Opcional. Sensor que indica l'energia (kWh) que aquest dispositiu encara espera consumir avui, per exemple sensor.evcc_[punt_de_carrega]_charge_remaining_energy. La càrrega predictiva reserva aquesta part de la previsió solar restant per al dispositiu en lloc de suposar que la bateria la rep. Només s'utilitza si 'El consum està inclòs al sensor de consum de la llar' està marcat. Els dispositius marcats com a 'Carregador VE sense telemetria de potència' s'ometen: la seva energia ja és a la previsió de consum, així que reservar-la la comptaria dues vegades.",
+          "remaining_demand_sensor": "Opcional. Sensor que indica l'energia (kWh) que aquest dispositiu encara espera consumir avui, per exemple sensor.evcc_[punt_de_carrega]_charge_remaining_energy. La càrrega predictiva reserva aquesta part de la previsió solar restant per al dispositiu en lloc de suposar que la bateria la rep. Només s'utilitza si 'El consum està inclòs al sensor de consum de la llar' està marcat. Els dispositius marcats com a 'Carregador VE sense telemetria de potència' s'ometen: la seva energia ja és a la previsió de consum, així que reservar-la la comptaria dues vegades. Si s'indica el Final de la càrrega programada, és també l'energia que aquesta càrrega pren de la xarxa.",
           "remaining_demand_presence_sensor": "Compta la demanda restant prevista només mentre aquesta entitat indiqui que el dispositiu hi és: on, true, home, connected, plugged o present. Deixa-la buida per comptar-la sempre. Apunta-la a l'entitat connected del carregador si la font continua informant demanda sense res endollat: evcc informa l'energia fins a l'objectiu de SOC del vehicle, hi hagi cotxe o no, i reservar sol per a un cotxe absent l'estalvia a la bateria sense cap finalitat. Una entitat no disponible o desconeguda compta com a absent, de manera que un sensor avariat deixa de reservar en comptes de reservar per a un dispositiu que potser no hi és.",
-          "planned_start_sensor": "Entitats de data i hora amb l'inici i el final de la finestra en què aquest dispositiu preveu consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_start i _end. La càrrega predictiva deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Deixa-les totes dues buides per mantenir el comportament actual.",
-          "planned_end_sensor": "Entitats de data i hora amb l'inici i el final de la finestra en què aquest dispositiu preveu consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_start i _end. La càrrega predictiva deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Deixa-les totes dues buides per mantenir el comportament actual.",
-          "planned_energy_sensor": "Energia (kWh) que al dispositiu li queda per consumir dins la finestra planificada. Decideix quantes hores de la finestra es deixen lliures. Si es deixa buit s'utilitza la Demanda restant prevista com a límit. El charge_remaining_energy d'evcc compta fins al límit de càrrega del vehicle, que pot ser més del que necessita el pla.",
-          "planned_power_w": "Potència (W) que consumeix el dispositiu mentre executa el seu pla, per exemple 11000 per a un wallbox trifàsic de 16 A. Obligatòria si s'indica una finestra o franges planificades.",
-          "planned_slots_entity": "Entitat amb un atribut anomenat slots o plan que conté una llista d'hores d'inici i de final (opcionalment power_w o energy_kwh per franja). Si existeix s'utilitza en lloc de les entitats d'inici i final, de manera que els plans amb buits se segueixen amb exactitud."
+          "planned_end_sensor": "Entitat de data i hora amb el moment en què aquest dispositiu preveu haver acabat de consumir de la xarxa, per exemple sensor.evcc_[punt_de_càrrega]_plan_projected_end. La càrrega predictiva suposa que el dispositiu consumeix la seva Demanda restant prevista a les hores més barates entre ara i aquest moment, deixa lliure aquesta part del Màxim d'importació de xarxa en aquestes hores i carrega la bateria abans o després, segons el preu. Necessita la Demanda restant prevista i la Potència màxima de càrrega. Deixa-la buida per mantenir el comportament actual.",
+          "planned_power_w": "Potència més alta (W) que consumeix el dispositiu mentre carrega, per exemple 11000 per a un wallbox trifàsic de 16 A. Omnibattery no regula la potència del dispositiu: la dada només serveix per calcular quantes hores ocupa la seva càrrega programada i planificar la bateria al voltant. Obligatòria si s'indica el Final de la càrrega programada."
         }
       },
       "add_more_excluded_devices": {
@@ -1796,9 +1783,8 @@
       "host_or_serial_required": "Introdueix una adreça IP (TCP) o la ruta d'un port sèrie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potència, o activa Carregador VE sense telemetria i selecciona un sensor d'activitat.",
       "missing_activity_sensor": "Selecciona un sensor de dispositiu actiu / càrrega del VE per al Control Dinàmic de Potència o un carregador sense telemetria.",
-      "planned_window_incomplete": "Indica l'inici i el final de la finestra planificada, o cap dels dos.",
-      "planned_window_needs_power": "Una finestra planificada necessita la potència que consumeix el dispositiu.",
-      "planned_window_needs_energy": "Una finestra planificada necessita un sensor d'energia: Energia planificada o Demanda restant prevista."
+      "planned_window_needs_power": "Una càrrega programada necessita la Potència màxima de càrrega del dispositiu.",
+      "planned_window_needs_energy": "Una càrrega programada necessita el sensor de Demanda restant prevista: dona l'energia que falta per consumir."
     }
   },
   "selector": {

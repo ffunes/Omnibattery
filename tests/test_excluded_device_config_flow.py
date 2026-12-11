@@ -584,15 +584,13 @@ async def test_initial_flow_stores_no_presence_sensor_by_default():
     assert flow.excluded_devices[0]["remaining_demand_presence_sensor"] is None
 
 
-# --- Planned window (evcc and any scheduled load) -----------------------------
+# --- Scheduled charge (evcc and any load that picks its hours) -----------------
 
 PLANNED = {
-    "planned_start_sensor": "sensor.evcc_wallbox_plan_projected_start",
     "planned_end_sensor": "sensor.evcc_wallbox_plan_projected_end",
-    "planned_energy_sensor": "sensor.evcc_wallbox_plan_energy",
     "planned_power_w": 11000.0,
-    "planned_slots_entity": "sensor.evcc_wallbox_plan_slots",
 }
+DEMAND = {"remaining_demand_sensor": "sensor.evcc_charge_remaining_energy"}
 
 
 @pytest.fixture(params=["initial", "options"])
@@ -620,33 +618,15 @@ def _planned(*keys: str, **extra) -> dict:
     ("submitted", "errors"),
     [
         (
-            _planned("planned_start_sensor", "planned_energy_sensor", "planned_power_w"),
-            {"planned_end_sensor": "planned_window_incomplete"},
-        ),
-        (
-            _planned("planned_end_sensor", "planned_energy_sensor", "planned_power_w"),
-            {"planned_start_sensor": "planned_window_incomplete"},
-        ),
-        (
-            _planned("planned_start_sensor", "planned_end_sensor", "planned_energy_sensor"),
+            _planned("planned_end_sensor", **DEMAND),
             {"planned_power_w": "planned_window_needs_power"},
         ),
         (
-            _planned("planned_slots_entity"),
-            {"planned_power_w": "planned_window_needs_power"},
-        ),
-        (
-            _planned("planned_start_sensor", "planned_end_sensor", "planned_power_w"),
-            {"planned_energy_sensor": "planned_window_needs_energy"},
-        ),
-        (
-            _planned("planned_start_sensor", "planned_end_sensor", "planned_slots_entity",
-                     "planned_power_w"),
-            {"planned_energy_sensor": "planned_window_needs_energy"},
+            _planned(*PLANNED),
+            {"remaining_demand_sensor": "planned_window_needs_energy"},
         ),
     ],
-    ids=["start-only", "end-only", "window-no-power", "slots-no-power",
-         "window-no-energy", "window-and-slots-no-energy"],
+    ids=["end-no-power", "end-no-energy"],
 )
 async def test_planned_window_errors(device_flow, submitted, errors):
     result = await device_flow.async_step_add_excluded_device(submitted)
@@ -658,14 +638,11 @@ async def test_planned_window_errors(device_flow, submitted, errors):
 @pytest.mark.parametrize(
     "submitted",
     [
-        _planned(*PLANNED),
-        # The remaining demand is an energy source too.
-        _planned("planned_start_sensor", "planned_end_sensor", "planned_power_w",
-                 remaining_demand_sensor="sensor.evcc_charge_remaining_energy"),
-        # Exact slots need no energy figure.
-        _planned("planned_slots_entity", "planned_power_w"),
+        _planned(*PLANNED, **DEMAND),
+        # A power alone is kept and does nothing.
+        _planned("planned_power_w"),
     ],
-    ids=["all-five", "window-with-remaining-demand", "slots-with-power"],
+    ids=["end-and-power", "power-alone"],
 )
 async def test_planned_window_valid_save_stores_the_fields(device_flow, submitted):
     await device_flow.async_step_add_excluded_device(submitted)
@@ -690,7 +667,7 @@ def _stored_planned_device(entry_id: str) -> SimpleNamespace:
         entry_id=entry_id,
         data={
             "excluded_devices": [
-                {"power_sensor": "sensor.wallbox_power", "enabled": False, **PLANNED}
+                {"power_sensor": "sensor.wallbox_power", "enabled": False, **PLANNED, **DEMAND}
             ]
         },
     )
@@ -729,7 +706,6 @@ async def test_options_flow_resaves_planned_fields_unchanged():
 
 COMPONENT = Path(__file__).parents[1] / "custom_components" / "omnibattery"
 PLANNED_ERRORS = (
-    "planned_window_incomplete",
     "planned_window_needs_power",
     "planned_window_needs_energy",
 )
@@ -746,10 +722,10 @@ def test_planned_fields_and_errors_are_translated(name):
         for key in PLANNED:
             assert step["data"][key], (section, key)
             assert step["data_description"][key], (section, key)
-        assert (
-            step["data_description"]["planned_start_sensor"]
-            == step["data_description"]["planned_end_sensor"]
-        )
+        # The fields this form had before it was cut to two.
+        for key in ("planned_start_sensor", "planned_energy_sensor", "planned_slots_entity"):
+            assert key not in step["data"] and key not in step["data_description"], (section, key)
+        assert "planned_window_incomplete" not in texts[section]["error"]
         for key in PLANNED_ERRORS:
             assert texts[section]["error"][key], (section, key)
         # The managed-charger twin check lives on another branch.

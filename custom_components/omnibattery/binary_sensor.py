@@ -966,7 +966,6 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
                     "start": load.pieces[0].start.isoformat(),
                     "end": load.pieces[-1].end.isoformat(),
                     "kwh": round(planned_kwh([load], load.pieces[0].start, load.pieces[-1].end), 3),
-                    "source": "slots" if load.exact else "estimated",
                 }
                 for load in planned
             ]

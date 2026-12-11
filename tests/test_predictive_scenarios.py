@@ -76,7 +76,7 @@ _TOP_KEYS = {
     "planned_loads",
 }
 _OPTIONAL_TOP_KEYS = {"xfail", "weekly", "planned_loads"}
-_PLANNED_KEYS = {"name", "power_w", "window", "energy_kwh", "slots", "solar_surplus"}
+_PLANNED_KEYS = {"name", "power_w", "end", "energy_kwh", "solar_surplus"}
 _SETTINGS_KEYS = {
     "max_price_threshold", "min_arbitrage_margin", "round_trip_efficiency",
     "peak_shaving", "contracted_power_w",
@@ -220,9 +220,7 @@ def load_scenario(path: Path) -> Scenario:
     for battery in raw["fleet"]:
         _keys("fleet[]", battery, _BATTERY_KEYS)
     for load in raw.get("planned_loads", ()):
-        _keys("planned_loads[]", load, _PLANNED_KEYS, _PLANNED_KEYS - {"name", "power_w"})
-        if "window" not in load and "slots" not in load:
-            raise ScenarioError(f"planned load {load['name']!r} needs a window or slots")
+        _keys("planned_loads[]", load, _PLANNED_KEYS, {"solar_surplus"})
     if raw.get("planned_loads") and raw["level"] != "engine":
         raise ScenarioError("planned loads need the engine level")
     zone = ZoneInfo(raw["time_zone"])
@@ -451,10 +449,9 @@ class _PlannedLoads:
         for spec in self._specs:
             load = resolve_planned_load(
                 spec["name"],
-                window=tuple(map(datetime.fromisoformat, spec["window"])) if "window" in spec else None,
-                energy_kwh=(spec.get("energy_kwh"),),
+                end=datetime.fromisoformat(spec["end"]),
+                energy_kwh=spec["energy_kwh"],
                 power_w=float(spec["power_w"]),
-                slots=spec.get("slots"),
                 present=True,
                 solar_surplus=spec.get("solar_surplus", False),
                 now=now.replace(tzinfo=self._zone),

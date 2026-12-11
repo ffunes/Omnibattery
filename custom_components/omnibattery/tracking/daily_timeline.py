@@ -1400,7 +1400,7 @@ class DailyOperationTimelineManager:
                 start = datetime.combine(day, time(hour, quarter * INTERVAL_MINUTES))
                 end = start + timedelta(minutes=INTERVAL_MINUTES)
                 values.append([
-                    {"name": load.name, "kwh": kwh, "exact": load.exact}
+                    {"name": load.name, "kwh": kwh}
                     for load in loads
                     if end > now and (kwh := round(planned_kwh([load], start, end), 4)) > 0
                 ] or None)

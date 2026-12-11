@@ -508,14 +508,14 @@ def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby)
     assert result["items"][1]["gridStandby"] is False
 
 
-_WALLBOX = {"name": "Wallbox", "kwh": 0.9, "exact": False}
+_WALLBOX = {"name": "Wallbox", "kwh": 0.9}
 
 
 def test_a_planned_load_is_a_line_named_in_the_tooltip_today_and_after_midnight():
     result = _run(
         {
-            "planned_load": _series(**{"9": [_WALLBOX, {"name": "Heater", "kwh": 0.5, "exact": True}]}),
-            "extended_horizon": {"planned_load": [[dict(_WALLBOX, exact=True)]] + [None] * 47},
+            "planned_load": _series(**{"9": [_WALLBOX, {"name": "Heater", "kwh": 0.5}]}),
+            "extended_horizon": {"planned_load": [[_WALLBOX]] + [None] * 47},
         }
     )
     # Up from 0 and back down around each stretch, so one quarter shows too.
@@ -523,10 +523,11 @@ def test_a_planned_load_is_a_line_named_in_the_tooltip_today_and_after_midnight(
     assert result["paths"]["plannedLoad"].count("L") == 4
     assert result["plannedLoadLegendHidden"] is False
     tip = result["tooltips"][2]
-    assert "Planned load · Wallbox" in tip and "0.900 kWh · estimated inside the window" in tip
-    assert "Planned load · Heater" in tip and "0.500 kWh · planned slots" in tip
-    assert "Planned load · Wallbox: 0.900 kWh · estimated inside the window" in result["cells"][2]["aria"]
-    assert "0.900 kWh · planned slots" in result["tooltips"][3]  # 00:00 tomorrow
+    assert "Planned load · Wallbox" in tip and "0.900 kWh · estimated" in tip
+    assert "Planned load · Heater" in tip and "0.500 kWh · estimated" in tip
+    assert "Planned load · Wallbox: 0.900 kWh · estimated" in result["cells"][2]["aria"]
+    assert "0.900 kWh · estimated" in result["tooltips"][3]  # 00:00 tomorrow
+    assert "dailyOperationPlannedSlots" not in PANEL.read_text(encoding="utf-8")
     assert "Planned load" not in result["tooltips"][1]
 
 
@@ -539,6 +540,6 @@ def test_no_planned_load_draws_no_line_and_hides_its_legend():
 
 def test_the_planned_load_labels_are_in_the_six_languages():
     panel = PANEL.read_text(encoding="utf-8")
-    for key in ("dailyOperationPlannedLoad", "dailyOperationPlannedSlots", "dailyOperationPlannedEstimated"):
+    for key in ("dailyOperationPlannedLoad", "dailyOperationPlannedEstimated"):
         assert panel.count(f"{key}:") == 6, key
     assert '<span class="daily-op-legend-item daily-op-legend-planned-load" hidden>' in panel

@@ -242,8 +242,8 @@ def test_dynamic_pricing_reserves_through_the_optimizer(monkeypatch):
     scenario = h.load_scenario(BANK / "000-carried-load-room-window.json")
     window = ["2026-11-10T22:30:00", "2026-11-11T00:00:00"]
     free, _ = _engine(scenario, monkeypatch)
-    part, _ = _engine(_with_load(scenario, power_w=4000, window=window, energy_kwh=10), monkeypatch)
-    full, _ = _engine(_with_load(scenario, power_w=5750, window=window, energy_kwh=10), monkeypatch)
+    part, _ = _engine(_with_load(scenario, power_w=4000, end=window[1], energy_kwh=10), monkeypatch)
+    full, _ = _engine(_with_load(scenario, power_w=5750, end=window[1], energy_kwh=10), monkeypatch)
     assert free.planner == part.planner == full.planner == "optimizer"
     assert max(k for _s, k in free.booked) > 0.5
     assert max(k for _s, k in part.booked) <= 0.55 * 0.25 * 0.85 ** 0.5 + 1e-6
@@ -326,8 +326,8 @@ def test_time_slot_estimates_a_window_without_prices():
         def planned_loads(*, now, horizon_end, price_slots):
             calls.append(price_slots)
             load = resolve_planned_load(
-                "Car", window=(datetime(2026, 11, 9, 22, 0), datetime(2026, 11, 10, 6, 0)),
-                energy_kwh=(energy_kwh,), power_w=4000.0, slots=None, present=True,
+                "Car", end=datetime(2026, 11, 10, 6, 0),
+                energy_kwh=energy_kwh, power_w=4000.0, present=True,
                 solar_surplus=False, now=now.replace(tzinfo=UTC), horizon_end=horizon_end,
                 price_slots=price_slots,
             )
@@ -373,21 +373,19 @@ def test_only_a_control_plan_keeps_its_planned_loads_and_views_reuse_them():
     assert len(calls) == 1
 
 
-def test_estimated_and_exact_slots_reserve_the_same_quarters(monkeypatch):
-    # #620: start and end span ~20 h; the estimate must leave the middle free.
+def test_the_estimate_reserves_the_quarters_evcc_chose(monkeypatch):
+    # #620: ~20 h from the first start to the end; the estimate must leave the middle free.
     def pieces(name):
         outcome, controller = _engine(h.load_scenario(BANK / name), monkeypatch)
         assert outcome.planner == "optimizer"
         return [(p.start, p.end) for load in controller._dp_planned_loads for p in load.pieces], outcome
 
-    estimated, by_window = pieces("620-replica17-split-plan-window-only.json")
-    exact, by_slots = pieces("620-replica17-split-plan-slots.json")
-    assert estimated == exact == [
+    estimated, _ = pieces("620-replica17-split-plan.json")
+    assert estimated == [
         (datetime(2026, 12, 9, 12, 0), datetime(2026, 12, 9, 15, 30)),
         (datetime(2026, 12, 10, 3, 45), datetime(2026, 12, 10, 7, 48)),
     ]
-    assert by_window.booked == by_slots.booked
-    # Burnd100: 2.5 h somewhere in 02:00-07:00, estimated on the curve's cheapest quarters.
+    # Burnd100: 2.5 h somewhere before 07:00, estimated on the curve's cheapest quarters.
     burnd, _ = pieces("976-burnd100-7dec-11kw-car-estimated.json")
     assert burnd == [(datetime(2026, 12, 7, 3, 0), datetime(2026, 12, 7, 5, 30))]
 
@@ -402,7 +400,7 @@ def test_the_panel_sees_the_sun_a_surplus_load_takes(monkeypatch):
     window = ["2026-11-10T11:00:00", "2026-11-10T15:00:00"]
     plain, _ = _engine(scenario, monkeypatch)
     loaded, _ = _engine(
-        _with_load(scenario, power_w=2000, window=window, energy_kwh=8.0, solar_surplus=True),
+        _with_load(scenario, power_w=2000, end=window[1], energy_kwh=8.0, solar_surplus=True),
         monkeypatch,
     )
     before = {i.start: i for i in plain.plan.shown_intervals}

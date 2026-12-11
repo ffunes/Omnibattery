@@ -392,11 +392,8 @@
           "is_ev_charger": "EV-lader (alleen stroomdiagram)",
           "remaining_demand_sensor": "Verwachte resterende vraag (kWh)",
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)",
-          "planned_start_sensor": "Gepland venster: begin (optioneel)",
-          "planned_end_sensor": "Gepland venster: einde (optioneel)",
-          "planned_energy_sensor": "Nog te laden geplande energie (kWh, optioneel)",
-          "planned_power_w": "Vermogen tijdens het geplande venster (W)",
-          "planned_slots_entity": "Entiteit met de geplande tijdvakken (optioneel)"
+          "planned_end_sensor": "Einde van de geplande lading (optioneel)",
+          "planned_power_w": "Maximaal laadvermogen (W)"
         },
         "data_description": {
           "power_sensor": "Numerieke vermogenssensor (W) van het apparaat. Optioneel voor EV-laders zonder telemetrie; bestaande configuraties met de statussensor in dit veld blijven ondersteund.",
@@ -407,13 +404,10 @@
           "cover_home_when_active": "Vereist Zonne-overschot en een sensor voor zonneproductie. De batterij mag het eigen huisverbruik dekken terwijl dit apparaat actief is; alleen het netaandeel van het apparaat blijft uitgesloten.",
           "ev_charger_no_telemetry": "✓ AANGEVINKT = Gebruikt de sensor Apparaat actief / EV-laden in plaats van numerieke telemetrie. Bestaande configuraties met deze sensor in het vermogensveld blijven werken. Bij gedetecteerd laden pauzeert de batterij 5 minuten; daarna laadt ze alleen met zonne-overschot en ontlaadt nooit voor de EV.",
           "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het geanimeerde energiestroomdiagram, om het apparaat op de kabel van de EV-lader te tekenen in plaats van op de kabel van uitgesloten apparaten. Verandert niet hoe de batterij het apparaat beheert.",
-          "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen.",
+          "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen. Als het einde van de geplande lading is ingesteld, is dit ook de energie die deze lading van het net neemt.",
           "remaining_demand_presence_sensor": "Tel de verwachte resterende vraag alleen mee zolang deze entiteit het apparaat als aanwezig meldt: on, true, home, connected, plugged of present. Leeg laten betekent altijd meetellen. Wijs hem naar de connected-entiteit van je laadpaal als de bron een vraag blijft melden terwijl er niets ingeplugd is: evcc meldt de energie tot het SOC-doel van de auto, of er nu een auto hangt of niet, en zon reserveren voor een afwezige auto haalt die weg bij de batterij zonder dat er iets mee gebeurt. Een onbeschikbare of onbekende entiteit telt als afwezig, zodat een kapotte sensor stopt met reserveren in plaats van te reserveren voor een apparaat dat er misschien niet is.",
-          "planned_start_sensor": "Datum- en tijdentiteiten met het begin en het einde van het venster waarin dit apparaat van plan is van het net te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_start en _end. Voorspellend laden houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Laat beide leeg om het huidige gedrag te behouden.",
-          "planned_end_sensor": "Datum- en tijdentiteiten met het begin en het einde van het venster waarin dit apparaat van plan is van het net te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_start en _end. Voorspellend laden houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Laat beide leeg om het huidige gedrag te behouden.",
-          "planned_energy_sensor": "Energie (kWh) die het apparaat binnen het geplande venster nog moet verbruiken. Dit bepaalt hoeveel uren van het venster worden vrijgehouden. Als het veld leeg is, geldt de verwachte resterende vraag als bovengrens. charge_remaining_energy van evcc telt tot de laadlimiet van het voertuig en kan meer zijn dan het plan nodig heeft.",
-          "planned_power_w": "Vermogen (W) dat het apparaat verbruikt terwijl het zijn plan uitvoert, bijvoorbeeld 11000 voor een driefasige wallbox van 16 A. Verplicht als een gepland venster of geplande tijdvakken zijn ingesteld.",
-          "planned_slots_entity": "Entiteit met een attribuut genaamd slots of plan dat een lijst met begin- en eindtijden bevat (optioneel power_w of energy_kwh per tijdvak). Als deze aanwezig is, wordt ze gebruikt in plaats van de begin- en eindentiteiten, zodat plannen met onderbrekingen exact worden gevolgd."
+          "planned_end_sensor": "Datum- en tijdentiteit met het moment waarop dit apparaat klaar wil zijn met verbruiken van het net, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_end. Voorspellend laden gaat ervan uit dat het apparaat zijn verwachte resterende vraag verbruikt in de goedkoopste uren tussen nu en dat moment, houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Heeft de verwachte resterende vraag en het maximale laadvermogen nodig. Laat leeg om het huidige gedrag te behouden.",
+          "planned_power_w": "Hoogste vermogen (W) dat het apparaat verbruikt tijdens het laden, bijvoorbeeld 11000 voor een driefasige wallbox van 16 A. Omnibattery regelt het vermogen van het apparaat niet: de waarde dient alleen om te berekenen hoeveel uur de geplande lading duurt en om de batterij eromheen te plannen. Verplicht als het einde van de geplande lading is ingesteld."
         }
       },
       "add_more_excluded_devices": {
@@ -1014,9 +1008,8 @@
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
       "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie.",
-      "planned_window_incomplete": "Stel zowel het begin als het einde van het geplande venster in, of geen van beide.",
-      "planned_window_needs_power": "Een gepland venster heeft het vermogen nodig dat het apparaat verbruikt.",
-      "planned_window_needs_energy": "Een gepland venster heeft een energiesensor nodig: geplande energie of verwachte resterende vraag."
+      "planned_window_needs_power": "Een geplande lading heeft het maximale laadvermogen van het apparaat nodig.",
+      "planned_window_needs_energy": "Een geplande lading heeft de sensor voor de verwachte resterende vraag nodig: die geeft de energie die nog verbruikt moet worden."
     },
     "abort": {
       "ip_updated": "Het IP-adres van de batterij is gewijzigd; de verbinding is automatisch bijgewerkt.",
@@ -1361,11 +1354,8 @@
           "is_ev_charger": "EV-lader (alleen stroomdiagram)",
           "remaining_demand_sensor": "Verwachte resterende vraag (kWh)",
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)",
-          "planned_start_sensor": "Gepland venster: begin (optioneel)",
-          "planned_end_sensor": "Gepland venster: einde (optioneel)",
-          "planned_energy_sensor": "Nog te laden geplande energie (kWh, optioneel)",
-          "planned_power_w": "Vermogen tijdens het geplande venster (W)",
-          "planned_slots_entity": "Entiteit met de geplande tijdvakken (optioneel)"
+          "planned_end_sensor": "Einde van de geplande lading (optioneel)",
+          "planned_power_w": "Maximaal laadvermogen (W)"
         },
         "data_description": {
           "remove_device": "Verwijdert dit apparaat bij het opslaan; de overige velden van dit formulier worden genegeerd.",
@@ -1377,13 +1367,10 @@
           "cover_home_when_active": "Vereist Zonne-overschot en een sensor voor zonneproductie. De batterij mag het eigen huisverbruik dekken terwijl dit apparaat actief is; alleen het netaandeel van het apparaat blijft uitgesloten.",
           "ev_charger_no_telemetry": "✓ AANGEVINKT = Gebruikt de sensor Apparaat actief / EV-laden in plaats van numerieke telemetrie. Bestaande configuraties met deze sensor in het vermogensveld blijven werken. Bij gedetecteerd laden pauzeert de batterij 5 minuten; daarna laadt ze alleen met zonne-overschot en ontlaadt nooit voor de EV.",
           "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het geanimeerde energiestroomdiagram, om het apparaat op de kabel van de EV-lader te tekenen in plaats van op de kabel van uitgesloten apparaten. Verandert niet hoe de batterij het apparaat beheert.",
-          "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen.",
+          "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen. Als het einde van de geplande lading is ingesteld, is dit ook de energie die deze lading van het net neemt.",
           "remaining_demand_presence_sensor": "Tel de verwachte resterende vraag alleen mee zolang deze entiteit het apparaat als aanwezig meldt: on, true, home, connected, plugged of present. Leeg laten betekent altijd meetellen. Wijs hem naar de connected-entiteit van je laadpaal als de bron een vraag blijft melden terwijl er niets ingeplugd is: evcc meldt de energie tot het SOC-doel van de auto, of er nu een auto hangt of niet, en zon reserveren voor een afwezige auto haalt die weg bij de batterij zonder dat er iets mee gebeurt. Een onbeschikbare of onbekende entiteit telt als afwezig, zodat een kapotte sensor stopt met reserveren in plaats van te reserveren voor een apparaat dat er misschien niet is.",
-          "planned_start_sensor": "Datum- en tijdentiteiten met het begin en het einde van het venster waarin dit apparaat van plan is van het net te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_start en _end. Voorspellend laden houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Laat beide leeg om het huidige gedrag te behouden.",
-          "planned_end_sensor": "Datum- en tijdentiteiten met het begin en het einde van het venster waarin dit apparaat van plan is van het net te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_start en _end. Voorspellend laden houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Laat beide leeg om het huidige gedrag te behouden.",
-          "planned_energy_sensor": "Energie (kWh) die het apparaat binnen het geplande venster nog moet verbruiken. Dit bepaalt hoeveel uren van het venster worden vrijgehouden. Als het veld leeg is, geldt de verwachte resterende vraag als bovengrens. charge_remaining_energy van evcc telt tot de laadlimiet van het voertuig en kan meer zijn dan het plan nodig heeft.",
-          "planned_power_w": "Vermogen (W) dat het apparaat verbruikt terwijl het zijn plan uitvoert, bijvoorbeeld 11000 voor een driefasige wallbox van 16 A. Verplicht als een gepland venster of geplande tijdvakken zijn ingesteld.",
-          "planned_slots_entity": "Entiteit met een attribuut genaamd slots of plan dat een lijst met begin- en eindtijden bevat (optioneel power_w of energy_kwh per tijdvak). Als deze aanwezig is, wordt ze gebruikt in plaats van de begin- en eindentiteiten, zodat plannen met onderbrekingen exact worden gevolgd."
+          "planned_end_sensor": "Datum- en tijdentiteit met het moment waarop dit apparaat klaar wil zijn met verbruiken van het net, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_end. Voorspellend laden gaat ervan uit dat het apparaat zijn verwachte resterende vraag verbruikt in de goedkoopste uren tussen nu en dat moment, houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Heeft de verwachte resterende vraag en het maximale laadvermogen nodig. Laat leeg om het huidige gedrag te behouden.",
+          "planned_power_w": "Hoogste vermogen (W) dat het apparaat verbruikt tijdens het laden, bijvoorbeeld 11000 voor een driefasige wallbox van 16 A. Omnibattery regelt het vermogen van het apparaat niet: de waarde dient alleen om te berekenen hoeveel uur de geplande lading duurt en om de batterij eromheen te plannen. Verplicht als het einde van de geplande lading is ingesteld."
         }
       },
       "add_more_excluded_devices": {
@@ -1796,9 +1783,8 @@
       "host_or_serial_required": "Voer een IP-adres (TCP) of een pad naar een seriële poort (Modbus RTU) in.",
       "missing_power_sensor": "Selecteer een vermogenssensor, of activeer EV-lader zonder telemetrie en selecteer een activiteitssensor.",
       "missing_activity_sensor": "Selecteer een sensor Apparaat actief / EV-laden voor dynamische vermogensregeling of een lader zonder telemetrie.",
-      "planned_window_incomplete": "Stel zowel het begin als het einde van het geplande venster in, of geen van beide.",
-      "planned_window_needs_power": "Een gepland venster heeft het vermogen nodig dat het apparaat verbruikt.",
-      "planned_window_needs_energy": "Een gepland venster heeft een energiesensor nodig: geplande energie of verwachte resterende vraag."
+      "planned_window_needs_power": "Een geplande lading heeft het maximale laadvermogen van het apparaat nodig.",
+      "planned_window_needs_energy": "Een geplande lading heeft de sensor voor de verwachte resterende vraag nodig: die geeft de energie die nog verbruikt moet worden."
     }
   },
   "selector": {

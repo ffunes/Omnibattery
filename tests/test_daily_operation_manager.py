@@ -1581,7 +1581,6 @@ def _planned_loads():
     heater = PlannedLoad(
         "Heater",
         STATUS_VALID,
-        exact=True,
         pieces=(PlannedPiece(datetime(2026, 8, 23, 23, 30), datetime(2026, 8, 23, 23, 45), 2000.0),),
     )
     return wallbox, heater, PlannedLoad("Dryer", STATUS_NO_PLAN)
@@ -1595,13 +1594,13 @@ def test_the_planned_load_series_covers_today_and_after_midnight():
     snapshot = manager.build_public_snapshot()
     today = snapshot["series"]["planned_load"]
     tomorrow = snapshot["extended_horizon"]["planned_load"]
-    wallbox = [{"name": "Wallbox", "kwh": 0.9, "exact": False}]
+    wallbox = [{"name": "Wallbox", "kwh": 0.9}]
     assert len(today) == 96 and len(tomorrow) == 48
     assert today[86] is None and today[87] is None  # over: never the plan
     assert today[88] == wallbox  # the quarter in progress
     assert today[89] is None and today[91] is None
     assert today[92] == wallbox
-    assert today[94] == wallbox + [{"name": "Heater", "kwh": 0.5, "exact": True}]
+    assert today[94] == wallbox + [{"name": "Heater", "kwh": 0.5}]
     assert today[95] == wallbox
     assert tomorrow[:8] == [wallbox] * 8
     assert tomorrow[8:] == [None] * 40
@@ -1641,7 +1640,7 @@ def test_the_entity_carries_the_planned_load_only_when_there_is_one():
     manager.update_planned_load(_planned_loads())
     attributes = _daily_operation_timeline_attributes(controller)
     assert attributes["series"]["planned_load"][92] == [
-        {"name": "Wallbox", "kwh": 0.9, "exact": False}
+        {"name": "Wallbox", "kwh": 0.9}
     ]
     assert attributes["series"]["planned_load"][0] is None
     assert len(attributes["series"]["planned_load"]) == 96
@@ -1684,14 +1683,13 @@ def test_the_timeline_refresh_publishes_the_plan_s_planned_load():
 
     now = datetime(2026, 8, 23, 22, 7, 33, tzinfo=MADRID)
     manager = _manager(MutableClock(now))
-    # As the plan holds it: 4 kWh at 3.6 kW placed at the window's end (no
+    # As the plan holds it: 4 kWh at 3.6 kW placed against its end (no
     # prices), trimmed to 00:53:20, in the control plan's naive local frame.
     load = resolve_planned_load(
         "Wallbox",
-        window=(datetime(2026, 8, 23, 23, 0), datetime(2026, 8, 24, 2, 0)),
-        energy_kwh=[4.0],
+        end=datetime(2026, 8, 24, 2, 0),
+        energy_kwh=4.0,
         power_w=3600.0,
-        slots=None,
         present=True,
         solar_surplus=False,
         now=now,
@@ -1732,6 +1730,6 @@ def test_the_timeline_refresh_publishes_the_plan_s_planned_load():
     snapshot = manager.build_public_snapshot()
     tomorrow = snapshot["extended_horizon"]["planned_load"]
     assert "planned_load" not in snapshot["series"]  # all of it after midnight
-    assert tomorrow[3] == [{"name": "Wallbox", "kwh": 0.4, "exact": False}]  # 00:53:20-01:00
+    assert tomorrow[3] == [{"name": "Wallbox", "kwh": 0.4}]  # 00:53:20-01:00
     assert [cell[0]["kwh"] for cell in tomorrow[4:8]] == [0.9] * 4
     assert tomorrow[2] is None and tomorrow[8] is None

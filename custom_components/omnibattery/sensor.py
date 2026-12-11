@@ -1569,14 +1569,13 @@ def _timeline_text(value: object) -> str | None:
 
 
 def _timeline_planned_load(value: object) -> list[dict[str, object]] | None:
-    """One interval's planned loads (evcc) as ``{name, kwh, exact}``; None without."""
+    """One interval's planned loads (evcc) as ``{name, kwh}``; None without."""
     if not isinstance(value, (list, tuple)):
         return None
     return [
         {
             "name": _timeline_text(item.get("name")),
             "kwh": _timeline_number(item.get("kwh"), 4),
-            "exact": _timeline_bool(item.get("exact"), False),
         }
         for item in value[:8]
         if isinstance(item, Mapping)
