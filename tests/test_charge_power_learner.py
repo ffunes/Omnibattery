@@ -22,6 +22,7 @@ from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.const import (
     CHARGE_EFFICIENCY,
     CHARGE_POWER_LEARN_FLOOR_RATIO,
+    CHARGE_POWER_LEARN_MAX_AGE_DAYS,
     CHARGE_POWER_LEARN_MIN_RUNS,
     CHARGE_POWER_LEARN_RUNS_KEPT,
 )
@@ -35,6 +36,12 @@ from custom_components.omnibattery.tracking.charge_power_learner import (
 
 T0 = datetime(2026, 12, 8, 1, 15, tzinfo=timezone.utc)
 STEP = timedelta(seconds=10)
+
+
+@pytest.fixture(autouse=True)
+def _fixed_now(monkeypatch):
+    """A learner that has not seen a cycle yet ages its runs against now."""
+    monkeypatch.setattr(cpl, "_utcnow", lambda: T0 + timedelta(days=1))
 
 
 def _sample(commanded=2400.0, limit=2400.0, delivered=2360.0, soc=50.0,
@@ -62,7 +69,7 @@ def _run(learner, clock, samples, *, key="bat", configured=2400.0):
     """Feed ``samples`` (one per 10 s) during an active slot."""
     for sample in samples:
         learner.observe(key, clock.tick(), slot_active=True,
-                        setting_w=configured, sample=sample)
+                        sample=sample, ceiling_w=configured)
 
 
 def _close(learner, clock, *, key="bat", configured=2400.0):
@@ -70,7 +77,7 @@ def _close(learner, clock, *, key="bat", configured=2400.0):
     result = None
     for _ in range(int(3600 / 60) + 1):
         result = learner.observe(key, clock.tick(timedelta(seconds=60)),
-                                 slot_active=False, setting_w=configured,
+                                 slot_active=False, ceiling_w=configured,
                                  sample=_sample(commanded=0.0))
         if result is not None:
             return result
@@ -173,7 +180,7 @@ def test_slots_less_than_an_hour_apart_are_one_run():
     _run(learner, clock, _steady(6 * 10, delivered=2000.0))
     for _ in range(40):  # 40 minutes between the slots
         assert learner.observe("bat", clock.tick(timedelta(seconds=60)), slot_active=False,
-                               setting_w=2400.0, sample=_sample(commanded=0.0)) is None
+                               ceiling_w=2400.0, sample=_sample(commanded=0.0)) is None
     _run(learner, clock, _steady(6 * 10, delivered=2200.0))
 
     # 2 x ~10 min, each without its 30 s ramp: one run near 2100 W.
@@ -219,19 +226,21 @@ def test_the_learned_power_stays_between_the_floor_and_the_configured_power():
     )
 
 
-def test_a_changed_charge_power_setting_starts_the_learning_over():
+def test_a_changed_charge_power_starts_the_learning_over_and_back_brings_it_back():
+    learner = _learner_with_runs([1800.0] * 3)
+
+    assert learner.learned_w("bat", 2000.0) is None  # learned at 2400 W
+    assert learner.learned_w("bat", 2400.0) == pytest.approx(1800.0)
+    assert len(learner.runs("bat")) == 3  # nothing deleted
+
+
+def test_a_ceiling_read_differently_before_the_first_poll_keeps_the_runs():
+    # After a restart the ceiling may read the config entry's value for a
+    # cycle before the device's; the runs must survive it.
     learner = _learner_with_runs([1800.0] * 3)
     learner.observe("bat", T0 + timedelta(days=9), slot_active=False,
-                    setting_w=2000.0, sample=None)
+                    sample=None, ceiling_w=2500.0)
 
-    assert learner.runs("bat") == []
-    assert learner.learned_w("bat", 2000.0) is None
-
-
-def test_a_lower_device_ceiling_only_clamps_the_learned_power():
-    # A soft-max driver's ceiling moves with telemetry; the setting does not.
-    learner = _learner_with_runs([1800.0] * 3)
-    assert learner.learned_w("bat", 1500.0) == pytest.approx(1500.0)
     assert learner.learned_w("bat", 2400.0) == pytest.approx(1800.0)
 
 
@@ -241,13 +250,24 @@ def test_runs_learned_under_a_lower_device_ceiling_are_not_used_once_it_rises():
     learner, clock = ChargePowerLearner(None, "e"), _Clock()
     for _ in range(3):
         for sample in _steady(6 * 20, commanded=800.0, limit=800.0, delivered=790.0):
-            learner.observe("bat", clock.tick(), slot_active=True, setting_w=2400.0,
+            learner.observe("bat", clock.tick(), slot_active=True,
                             sample=sample, ceiling_w=800.0)
         _close(learner, clock)
 
-    assert learner.learned_w("bat", 800.0) == pytest.approx(790.0)
+    assert learner.measured_w("bat", 800.0) == pytest.approx(790.0)
+    assert learner.measured_w("bat", 2400.0) is None
     assert learner.learned_w("bat", 2400.0) is None
     assert learner.runs("bat")[0]["ceiling_w"] == 800
+
+
+def test_runs_without_a_recorded_ceiling_are_clamped_to_the_present_one():
+    learner = ChargePowerLearner(None, "e")
+    learner._states["bat"] = cpl._BatteryState(
+        runs=[{"w": 1800}, {"w": 1800}, {"w": 1800}]
+    )
+    assert learner.measured_w("bat", 1500.0) == pytest.approx(1500.0)
+    assert learner.learned_w("bat", 1500.0) is None  # holds its full 1500 W
+    assert learner.learned_w("bat", 2400.0) == pytest.approx(1800.0)
 
 
 def test_a_command_ramped_up_in_small_steps_still_settles_first():
@@ -281,7 +301,8 @@ def test_the_temperature_limit_moving_the_command_a_few_watts_keeps_sampling():
 def test_a_derate_that_ends_is_unlearned_within_four_runs():
     # Limit raised (45 °C) or a warmer room: the battery holds 2360 W again.
     learner = _learner_with_runs([1800.0] * 7 + [2360.0] * 4)
-    assert learner.learned_w("bat", 2400.0) == pytest.approx(2360.0)
+    assert learner.measured_w("bat", 2400.0) == pytest.approx(2360.0)
+    assert learner.learned_w("bat", 2400.0) is None  # the configured power again
 
 
 class _FakeStore:
@@ -359,7 +380,11 @@ def test_the_planning_capacity_sums_the_learned_powers():
     controller._charge_power_learner = _learned(zendure=1800.0, venus=2360.0)
     fleet = [_battery("zendure", 2400), _battery("venus", 2400)]
 
-    assert controller._effective_system_capacity(fleet, True, planning=True) == 4160
+    # The Venus' 2360 W is within 10 % of its 2400 W: it keeps 2400 W.
+    assert controller._effective_system_capacity(fleet, True, planning=True) == 4200
+    assert controller._effective_system_capacity(
+        fleet, True, planning=True, learned=False
+    ) == 4800
 
 
 def test_the_night_of_8_december_books_enough_quarters():
@@ -371,8 +396,9 @@ def test_the_night_of_8_december_books_enough_quarters():
     efficiency a quarter stores 3.513 x 0.25 x 0.85 = 0.747 kWh: 18.4, 19
     quarters (as booked that night).
 
-    Learned, Zendure 1.80 and Marstek 2.36 kW: 9.384 / 1.8 = 5.213 h,
-    13.736 / 5.213 = 2.635 kW, 0.560 kWh a quarter: 24.5, 25 quarters."""
+    Learned, Zendure 1.80 kW (the Marstek's 2.36 kW is within 10 % of its
+    2.4 kW and keeps 2.4; the Zendure sets the time either way): 9.384 / 1.8 =
+    5.213 h, 13.736 / 5.213 = 2.635 kW, 0.560 kWh a quarter: 24.5, 25 quarters."""
     rooms = [4.352, 9.384]
     fleet = [_battery("venus", 2400), _battery("zendure", 2400)]
 
@@ -530,3 +556,116 @@ def test_a_failing_sample_does_not_stop_the_control_cycle(monkeypatch):
 
     controller._battery_charge_limit_before_slot = _broken
     controller._observe_charge_power()  # no exception
+
+
+@pytest.mark.parametrize("attribute", ["is_available", "last_update_success"])
+def test_kept_data_of_an_unreachable_battery_is_not_sampled(monkeypatch, attribute):
+    coordinator = _coordinator(1800, 1790.0)
+    controller = _controller_for_samples(monkeypatch, coordinator, limit=1800)
+    seen = []
+    controller._charge_power_learner = SimpleNamespace(
+        observe=lambda *_a, sample=None, **_k: seen.append(sample)
+    )
+    controller._observe_charge_power()
+    setattr(coordinator, attribute, False)
+    controller._observe_charge_power()
+
+    assert seen[0] is not None and seen[1] is None
+
+
+def test_a_battery_that_holds_its_power_but_reports_its_cells_keeps_it():
+    # The Venus reports its cells' power: 2250 W while 2400 W cross its AC port.
+    learner = _learner_with_runs([2250.0] * 3)
+
+    assert learner.measured_w("bat", 2400.0) == pytest.approx(2250.0)
+    assert learner.learned_w("bat", 2400.0) is None
+    assert planning_power_w(learner, _battery("bat", 2400)) == 2400.0
+
+
+def test_runs_older_than_the_age_limit_no_longer_count():
+    learner = _learner_with_runs([1800.0] * 3)
+    last = datetime.fromisoformat(learner.runs("bat")[-1]["at"])
+
+    learner.observe("bat", last + timedelta(days=CHARGE_POWER_LEARN_MAX_AGE_DAYS - 1),
+                    slot_active=False, sample=None, ceiling_w=2400.0)
+    assert learner.learned_w("bat", 2400.0) == pytest.approx(1800.0)
+
+    learner.observe("bat", last + timedelta(days=CHARGE_POWER_LEARN_MAX_AGE_DAYS + 1),
+                    slot_active=False, sample=None, ceiling_w=2400.0)
+    assert learner.learned_w("bat", 2400.0) is None
+    assert len(learner.runs("bat")) == 3  # kept, only not used
+
+
+def test_a_long_night_outweighs_short_midday_charges():
+    learner = ChargePowerLearner(None, "e")
+    learner._states["bat"] = cpl._BatteryState(runs=[
+        {"w": 2300, "minutes": 15},
+        {"w": 1800, "minutes": 240},
+        {"w": 2300, "minutes": 20},
+    ])
+    # The plain median would be 2300 W.
+    assert learner.learned_w("bat", 2400.0) == pytest.approx(1800.0)
+
+
+def test_the_driver_engage_grace_extends_the_settle():
+    learner, clock = ChargePowerLearner(None, "e"), _Clock()
+    slow = [
+        ChargeSample(commanded_w=2400.0, limit_w=2400.0,
+                     delivered_w=(600.0 if i < 6 else 2400.0),
+                     soc=50.0, ceiling_soc=95.0, settle_s=65.0)
+        for i in range(6 * 20)
+    ]
+    _run(learner, clock, slow)
+
+    # The first 60 s at 600 W fall inside the 65 s settle.
+    assert _close(learner, clock) == pytest.approx(2400.0)
+
+
+@pytest.mark.parametrize("owner", [
+    "manual_mode", "manual_slot", "rs485_off", "backup", "non_responsive",
+])
+def test_a_battery_driven_by_something_else_is_not_sampled(monkeypatch, owner):
+    coordinator = _coordinator(2400, 0.0)
+    controller = _controller_for_samples(monkeypatch, coordinator, limit=2400)
+    if owner == "manual_mode":
+        controller.manual_mode_enabled = True
+    elif owner == "manual_slot":
+        controller._manual_slot_owned = {coordinator}
+    elif owner == "rs485_off":
+        coordinator.rs485_user_disabled = True
+    elif owner == "backup":
+        controller._backup_cooldown_until = {coordinator: T0 + timedelta(days=99)}
+        monkeypatch.setattr(omni_init.dt_util, "utcnow", lambda: T0)
+    else:
+        controller._non_responsive = SimpleNamespace(is_excluded=lambda c: c is coordinator)
+    seen = []
+    controller._charge_power_learner = SimpleNamespace(
+        observe=lambda *_a, sample=None, **_k: seen.append(sample)
+    )
+
+    controller._observe_charge_power()
+
+    assert seen == [None]
+
+
+def test_no_sample_is_built_outside_a_grid_charge_slot(monkeypatch):
+    coordinator = _coordinator(2400, 2390.0)
+    controller = _controller_for_samples(
+        monkeypatch, coordinator, limit=2400, slot_active=False
+    )
+    built = []
+    controller._charge_power_sample = lambda *a: built.append(a)
+
+    controller._observe_charge_power()
+
+    assert built == []
+
+
+def test_the_solar_headroom_plan_keeps_the_configured_power():
+    engine = PricingManager.__new__(PricingManager)
+    engine._controller = SimpleNamespace(
+        planning_charge_capacity=4200, configured_charge_capacity=4800,
+        max_charge_capacity=1614,
+    )
+    assert engine._configured_charge_capacity() == 4800
+    assert engine._planning_charge_capacity() == 4200
