@@ -974,15 +974,16 @@ class ExternalLoads:
             now=now,
             horizon_end=horizon_end,
             price_slots=price_slots,
+            drawing=(self._read_sensor_w_opt(device.get("power_sensor")) or 0.0) > 0.1 * power_w,
         )
         status = None if load is None else load.status
         if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
             _LOGGER.warning(
-                "Excluded device %s: its planned window ends (%s) before it starts (%s); "
-                "nothing is reserved",
+                "Excluded device %s: its planned window (%s to %s) ends before it starts "
+                "or is longer than 7 days; nothing is reserved",
                 load.name,
-                load.window[1],
                 load.window[0],
+                load.window[1],
             )
         self._planned_status[index] = status
         return load

@@ -5881,6 +5881,14 @@ class PricingManager:
             now=eval_now,
         )
         self._controller._dp_arbitrage_ceiling = arb_ceiling
+        # Do not add the legacy informational cheap-hour calendar to an active
+        # opportunity-only schedule: those slots are not a deficit and must not
+        # make the calendar look combined or become executable by accident.
+        negative_price_energy_kwh = (
+            self._negative_price_energy_needed_kwh()
+            if self._negative_price_feature_enabled()
+            else 0.0
+        )
 
         chronological_plan = None
         floor_enabled = getattr(
@@ -5897,16 +5905,8 @@ class PricingManager:
             slot_ceilings=slot_ceilings,
             planning_end=planning_end,
         )
-        # Do not add the legacy informational cheap-hour calendar to an active
-        # opportunity-only schedule: those slots are not a deficit and must not
-        # make the calendar look combined or become executable by accident.
         # After the plan: the planned loads (evcc) it reserved in the negative
         # hours take their share of the import cap.
-        negative_price_energy_kwh = (
-            self._negative_price_energy_needed_kwh()
-            if self._negative_price_feature_enabled()
-            else 0.0
-        )
         negative_slots = [
             slot for slot in slots if math.isfinite(slot.price) and slot.price < 0.0
         ]

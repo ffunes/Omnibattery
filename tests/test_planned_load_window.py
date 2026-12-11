@@ -186,6 +186,70 @@ def test_quarters_past_the_last_price_are_taken_first():
     assert load.status == STATUS_VALID and load.pieces == ()
 
 
+def _moved(reference, current, now, horizon):
+    """The re-plan trigger's measure: kWh moved over the quarters still to come."""
+    moved, start = 0.0, now
+    while start < horizon:
+        end = min(
+            start.replace(minute=start.minute // 15 * 15, second=0, microsecond=0)
+            + timedelta(minutes=15),
+            horizon,
+        )
+        moved += abs(planned_kwh([current], start, end) - planned_kwh([reference], start, end))
+        start = end
+    return moved
+
+
+def _worst_move_while_charging(*, lag_s, rounding, drawing):
+    # 20 kWh at 11 kW in a 01:00-05:00 window whose cheap block is 02:00-04:00:
+    # estimated 02:10:55-04:00, and the car starts right there.
+    window, horizon = (_at(1, day=12), _at(5, day=12)), _at(8, day=12)
+    prices = _hourly(_at(18), [0.30] * 6 + [0.20, 0.20, 0.10, 0.10] + [0.20] * 4)
+
+    def read(now, energy, drawing):
+        return _resolve(window=window, energy_kwh=(energy,), power_w=11000.0, now=now,
+                        horizon_end=horizon, price_slots=prices, drawing=drawing)
+
+    reference = read(_at(0, 30, day=12), 20.0, False)
+    car_start = reference.pieces[0].start
+    assert _spans(reference) == [(car_start, _at(4, day=12))]
+    assert _at(2, 10, day=12) < car_start < _at(2, 11, day=12)
+    now, worst = car_start + timedelta(seconds=30), 0.0
+    while now < _at(4, day=12):
+        drawn = 11.0 * max(0.0, (now - car_start).total_seconds() - lag_s) / 3600.0
+        energy = max(0.0, 20.0 - drawn)
+        if rounding:
+            energy = round(energy / rounding) * rounding
+        worst = max(worst, _moved(reference, read(now, energy, drawing), now, horizon))
+        now += timedelta(seconds=30)
+    return worst
+
+
+@pytest.mark.parametrize(("lag_s", "rounding"), [(0, None), (60, None), (0, 0.1)])
+def test_a_device_that_draws_keeps_its_estimate_between_reads(lag_s, rounding):
+    # Its energy reading lags or is rounded, as real ones are. Far under the
+    # 2 kWh that re-plans.
+    assert _worst_move_while_charging(lag_s=lag_s, rounding=rounding, drawing=True) < 0.5
+
+
+def test_without_the_drawing_rule_a_lagging_reading_moved_whole_quarters():
+    # What the rule is for: off the earliest, the quarter the car is in lost
+    # its reservation and a later one gained it, 2.75 kWh each, every 15 minutes.
+    assert _worst_move_while_charging(lag_s=60, rounding=None, drawing=False) > 2.0
+
+
+def test_a_window_longer_than_a_week_is_invalid():
+    load = _resolve(window=(_at(21), _at(21, day=19)), energy_kwh=(6.0,))
+    assert load.status == STATUS_INVALID and load.pieces == ()
+
+
+def test_a_date_the_timezone_cannot_hold_is_no_load():
+    # evcc's "no plan" is year 1; read raw, with a real end beside it.
+    start = datetime(1, 1, 1, tzinfo=UTC)
+    now = datetime(2026, 12, 11, 20, tzinfo=MADRID)
+    assert _resolve(window=(start, _at(23)), energy_kwh=(6.0,), now=now) is None
+
+
 # ----------------------------------------------------------------------
 # Slot list
 # ----------------------------------------------------------------------

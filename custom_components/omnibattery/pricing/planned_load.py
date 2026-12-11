@@ -16,6 +16,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 _QUARTER = timedelta(minutes=15)
+# A longer window is a mistyped date, and estimating walks every quarter of it.
+_MAX_WINDOW = timedelta(days=7)
 
 STATUS_VALID = "valid"
 STATUS_NO_PLAN = "no_plan"
@@ -122,6 +124,7 @@ def resolve_planned_load(
     now: datetime,
     horizon_end: datetime | None,
     price_slots: Sequence = (),
+    drawing: bool = False,
 ) -> PlannedLoad | None:
     """What one device plans to draw, from values its entities already gave.
 
@@ -132,7 +135,8 @@ def resolve_planned_load(
     that is not None wins. ``slots`` is the raw slot list, None if absent; a
     usable one wins over the window. ``present`` False reserves nothing.
     ``horizon_end`` None does not clip (the device status needs no horizon).
-    Returns None when there is nothing to go on.
+    ``drawing``: the device is drawing now, which changes where a window in
+    progress keeps its leftover. Returns None when there is nothing to go on.
     """
     tz = now.tzinfo
 
@@ -175,8 +179,11 @@ def resolve_planned_load(
         return None
     if window == (None, None):
         return load(STATUS_NO_PLAN)
-    start, end = utc(window[0]), utc(window[1])
-    if end <= start:
+    try:
+        start, end = utc(window[0]), utc(window[1])
+    except OverflowError:  # a date the timezone cannot hold, as evcc's year 1
+        return None
+    if end <= start or end - start > _MAX_WINDOW:
         return load(STATUS_INVALID, start, end)
     if end <= now:
         return load(STATUS_PAST, start, end)
@@ -186,16 +193,23 @@ def resolve_planned_load(
     if not present:
         energy = 0.0
     prices = [(utc(s.start), utc(s.end), s.price) for s in price_slots]
-    return load(STATUS_VALID, start, end, energy, _estimate(max(start, now), end, energy, power_w, prices))
+    pieces = _estimate(max(start, now), end, energy, power_w, prices, drawing and start <= now)
+    return load(STATUS_VALID, start, end, energy, pieces)
 
 
 def _estimate(
-    start: datetime, end: datetime, energy_kwh: float, power_w: float, prices: list
+    start: datetime,
+    end: datetime,
+    energy_kwh: float,
+    power_w: float,
+    prices: list,
+    drawing: bool = False,
 ) -> list[PlannedPiece]:
     """Where in ``start``..``end`` the device draws ``energy_kwh``, as evcc plans it.
 
     The cheapest clock-aligned quarters, later first on a tie, and the
-    leftover trimmed off the earliest chosen one. UTC in, UTC out.
+    leftover trimmed off the earliest chosen one. A device already
+    ``drawing`` ends early instead. UTC in, UTC out.
     """
     if energy_kwh <= 0:
         return []
@@ -219,19 +233,24 @@ def _estimate(
     ):
         if total >= needed:
             break
-        chosen.append([a, b])
+        chosen.append([a, b, -math.inf if price is None else price])
         total += b - a
     chosen.sort()
     excess = total - needed
-    while excess > timedelta(0):
-        a, b = chosen[0]
-        if b - a <= excess:
-            excess -= b - a
-            chosen.pop(0)
+    # Off the earliest start, as evcc. While the device draws, off the end of
+    # the dearest and latest: the earliest is then the quarter it is in, which
+    # lost its reservation at every re-read and re-planned every 15 minutes.
+    trim = sorted(chosen, key=lambda c: (c[2], c[0]), reverse=True) if drawing else chosen
+    for piece in trim:
+        cut = min(excess, piece[1] - piece[0])
+        if drawing:
+            piece[1] -= cut
         else:
-            chosen[0][0] = a + excess
+            piece[0] += cut
+        excess -= cut
+        if excess <= timedelta(0):
             break
-    return _merge([PlannedPiece(a, b, power_w) for a, b in chosen])
+    return _merge([PlannedPiece(a, b, power_w) for a, b, _price in chosen if a < b])
 
 
 def _parse_slots(raw: object, power_w: float, utc) -> list[PlannedPiece] | None:

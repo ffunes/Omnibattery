@@ -7085,6 +7085,10 @@ class ChargeDischargeController:
         self._curtailment_opportunity_limited = False
         self._slot_charge_baseline = None
         self.first_execution = True
+        # The planned loads (evcc) belonged to the plan that is gone.
+        self._dp_planned_loads = ()
+        self._dp_planned_basis = None
+        self._dp_planned_overruns = ()
 
     def _set_predictive_protection_status(self, active: bool, action: str, **details) -> None:
         """Publish a non-stale diagnostic status for predictive protection."""

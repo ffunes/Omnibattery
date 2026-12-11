@@ -64,7 +64,7 @@ How the reservation is placed:
 | Start or end is unavailable, or only one of them can be read | The last window read keeps counting until its end, or for 60 minutes after that reading if sooner; then nothing is reserved |
 | The window has already started | Only the part still to come counts |
 | The window is over | Nothing is reserved |
-| The end is at or before the start | Nothing is reserved, and the log shows one warning |
+| The end is at or before the start, or more than 7 days after it | Nothing is reserved, and the log shows one warning |
 | The energy is `0`, **Device – Enabled** is off, or **Presence entity for the remaining demand (optional)** reports the device absent | Nothing is reserved |
 | The window runs past the end of the plan | Only the part inside the plan is reserved |
 

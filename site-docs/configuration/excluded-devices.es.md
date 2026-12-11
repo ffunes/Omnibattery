@@ -64,7 +64,7 @@ Cómo se coloca la reserva:
 | Inicio o fin no está disponible, o solo se puede leer uno de los dos | La última ventana leída sigue contando hasta su fin, o durante 60 minutos desde esa lectura si es antes; después no se reserva nada |
 | La ventana ya ha empezado | Solo cuenta la parte que queda |
 | La ventana ya ha terminado | No se reserva nada |
-| El fin es igual o anterior al inicio | No se reserva nada y el registro muestra un aviso |
+| El fin es igual o anterior al inicio, o más de 7 días posterior | No se reserva nada y el registro muestra un aviso |
 | La energía es `0`, **Dispositivo – Activo** está desactivado o **Entidad de presencia para la demanda restante (opcional)** indica que el dispositivo no está | No se reserva nada |
 | La ventana pasa del final del plan | Solo se reserva la parte dentro del plan |
 
