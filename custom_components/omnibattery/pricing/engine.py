@@ -3185,7 +3185,9 @@ class PricingManager:
                     )
                     or 0.0
                 ),
-                charge_power_w=self._planning_charge_capacity(),
+                # The configured power: room kept for the sun errs on the
+                # large side, and a learned night power need not hold at noon.
+                charge_power_w=self._configured_charge_capacity(),
                 max_export_power_w=export_limit_w,
                 export_mode=export_mode,
                 solar_fraction_fn=solar_model,
@@ -6674,6 +6676,16 @@ class PricingManager:
                 or 0.0
             ),
         )
+
+    def _configured_charge_capacity(self) -> float:
+        """The fleet's configured charge power, without learned power (#1021)."""
+        value = getattr(self._controller, "configured_charge_capacity", None)
+        if value is None:
+            return self._planning_charge_capacity()
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return self._planning_charge_capacity()
 
     def _weekly_charge_hours_needed(
         self, energy_kwh: float, window: Sequence[PriceSlot] = ()

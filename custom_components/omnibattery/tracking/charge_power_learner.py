@@ -14,34 +14,44 @@ phase limit) would otherwise learn the pacing, book more quarters, be paced
 more and spiral down. The top band below the charge ceiling, where the BMS
 tapers, and the seconds a command needs to ramp are left out too.
 
-Until ``CHARGE_POWER_LEARN_MIN_RUNS`` runs are recorded the planner keeps the
-configured power. The learned value never exceeds the configured power and
-never falls below ``CHARGE_POWER_LEARN_FLOOR_RATIO`` of it. A changed charge
-power setting starts the learning over; a device ceiling that moves with
-telemetry only clamps it.
+The value is the median of the last runs weighted by their qualifying time, so
+a short midday charge does not outweigh a long night. Until
+``CHARGE_POWER_LEARN_MIN_RUNS`` runs younger than
+``CHARGE_POWER_LEARN_MAX_AGE_DAYS`` are recorded the planner keeps the
+configured power; it keeps it too while the learned value is within
+``CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO`` of it. The learned value never
+exceeds the configured power and never falls below
+``CHARGE_POWER_LEARN_FLOOR_RATIO`` of it. Each run keeps the
+ceiling it was learned under (the charge power setting, capped by the device),
+and only runs learned under the present ceiling count: a changed setting starts
+the learning over, and changing it back brings the earlier runs back. Nothing
+is deleted on a change, so a ceiling read differently for a moment (before the
+first poll after a restart, say) costs nothing.
 
-The delivered power is the AC port's where the driver measures it, else the
-cells'. The cells see the charge after the inverter's losses, so such a battery
-learns a few percent below its AC power and books slightly more slots, the safe
-side.
+The delivered power is the larger of the cells' and the AC port's where the
+driver measures both, else the cells'. The cells see the charge after the
+inverter's losses, so a battery without an AC reading learns a few percent
+below its AC power; the shortfall threshold keeps that from mattering.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
-import statistics
 from typing import Any
 
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     CHARGE_POWER_LEARN_FLOOR_RATIO,
     CHARGE_POWER_LEARN_FULL_TOLERANCE_RATIO,
     CHARGE_POWER_LEARN_FULL_TOLERANCE_W,
+    CHARGE_POWER_LEARN_MAX_AGE_DAYS,
     CHARGE_POWER_LEARN_MAX_SAMPLE_GAP_S,
     CHARGE_POWER_LEARN_MIN_RUN_S,
     CHARGE_POWER_LEARN_MIN_RUNS,
+    CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO,
     CHARGE_POWER_LEARN_RUN_GAP_S,
     CHARGE_POWER_LEARN_RUNS_KEPT,
     CHARGE_POWER_LEARN_SETTLE_S,
@@ -69,6 +79,8 @@ class ChargeSample:
     ceiling_soc: float | None
     in_taper_zone: bool = False
     """Its top cell is in the top-of-charge taper zone."""
+    settle_s: float = CHARGE_POWER_LEARN_SETTLE_S
+    """Seconds a new command needs before its delivery counts."""
 
 
 def is_full_command(commanded_w: float, limit_w: float) -> bool:
@@ -108,7 +120,6 @@ class _BatteryState:
     command_w: float = 0.0
     command_since: datetime | None = None
     runs: list[dict[str, Any]] = field(default_factory=list)
-    setting_w: float | None = None
 
 
 class ChargePowerLearner:
@@ -125,6 +136,8 @@ class ChargePowerLearner:
             else None
         )
         self._states: dict[str, _BatteryState] = {}
+        # The last control cycle's time: the runs' age is measured against it.
+        self._clock: datetime | None = None
 
     async def async_setup(self) -> None:
         """Load the recorded runs."""
@@ -142,17 +155,14 @@ class ChargePowerLearner:
                 for run in (stored_runs if isinstance(stored_runs, list) else [])
                 if isinstance(run, dict) and _positive(run.get("w"))
             ][-CHARGE_POWER_LEARN_RUNS_KEPT:]
-            setting = entry.get("setting_w")
-            self._states[key] = _BatteryState(
-                runs=runs,
-                setting_w=float(setting) if _positive(setting) else None,
-            )
+            if runs:
+                self._states[key] = _BatteryState(runs=runs)
 
     def _data(self) -> dict[str, Any]:
         return {
-            key: {"setting_w": state.setting_w, "runs": list(state.runs)}
+            key: {"runs": list(state.runs)}
             for key, state in self._states.items()
-            if state.runs or state.setting_w is not None
+            if state.runs
         }
 
     def _schedule_save(self) -> None:
@@ -168,31 +178,18 @@ class ChargePowerLearner:
         now: datetime,
         *,
         slot_active: bool,
-        setting_w: float,
         sample: ChargeSample | None,
         ceiling_w: float | None = None,
     ) -> float | None:
         """Feed one control cycle; return a run's power when this closes one.
 
-        ``setting_w`` is the battery's charge power setting; a change starts
-        the learning over. ``ceiling_w`` is its present ceiling, which a device
-        limit set elsewhere can lower: a run is kept with the lowest it saw,
-        and is not used once the ceiling is higher again. ``sample`` is None
-        for a battery that is not part of the automatic fleet this cycle
-        (manual, observed, without data).
+        ``ceiling_w`` is the battery's present ceiling (its charge power
+        setting, capped by the device); a run keeps the lowest it saw while
+        sampling. ``sample`` is None for a battery that is not part of the
+        automatic fleet this cycle (manual, observed, without data).
         """
+        self._clock = now
         state = self._state(key)
-        if _positive(setting_w) and state.setting_w != float(setting_w):
-            if state.setting_w is not None and state.runs:
-                _LOGGER.info(
-                    "Learned charge power of %s starts over: charge power "
-                    "setting changed from %.0f W to %.0f W",
-                    key, state.setting_w, float(setting_w),
-                )
-                self._states[key] = state = _BatteryState()
-            state.setting_w = float(setting_w)
-            self._schedule_save()
-
         # A new command needs time to ramp; the few watts the temperature limit
         # moves it by do not. Measured from the command the settle started at,
         # so a command ramped up in small steps restarts it too.
@@ -246,7 +243,8 @@ class ChargePowerLearner:
         if sample.in_taper_zone or in_top_band(sample.soc, sample.ceiling_soc):
             return False
         since = state.command_since
-        return since is not None and (now - since).total_seconds() >= CHARGE_POWER_LEARN_SETTLE_S
+        settle_s = max(CHARGE_POWER_LEARN_SETTLE_S, float(sample.settle_s or 0.0))
+        return since is not None and (now - since).total_seconds() >= settle_s
 
     def _close_run(self, key: str, state: _BatteryState, now: datetime) -> float | None:
         run = state.run
@@ -272,28 +270,47 @@ class ChargePowerLearner:
         )
         return power_w
 
-    def learned_w(self, key: str, configured_w: float) -> float | None:
-        """The power to plan ``key`` with, or None while too few runs exist.
+    def measured_w(self, key: str, configured_w: float) -> float | None:
+        """The power ``key`` has held, or None while too few runs count.
 
-        ``configured_w`` is the battery's present ceiling, the clamp's top. A
-        run learned under a clearly lower ceiling says nothing about it.
+        ``configured_w`` is the battery's present ceiling, the clamp's top.
+        Only runs learned under that ceiling and younger than
+        ``CHARGE_POWER_LEARN_MAX_AGE_DAYS`` count, each weighted by its
+        qualifying time.
         """
         state = self._states.get(key)
         if state is None or not _positive(configured_w):
             return None
         configured = float(configured_w)
-        powers = [
-            float(run["w"])
+        oldest = (self._clock or _utcnow()) - timedelta(days=CHARGE_POWER_LEARN_MAX_AGE_DAYS)
+        weighted = [
+            (float(run["w"]), _run_weight(run))
             for run in state.runs[-CHARGE_POWER_LEARN_RUNS_KEPT:]
-            if not _positive(run.get("ceiling_w"))
-            or float(run["ceiling_w"]) >= configured - _tolerance(configured)
+            if (
+                not _positive(run.get("ceiling_w"))
+                or abs(float(run["ceiling_w"]) - configured) <= _tolerance(configured)
+            )
+            and not _older_than(run, oldest)
         ]
-        if len(powers) < CHARGE_POWER_LEARN_MIN_RUNS:
+        if len(weighted) < CHARGE_POWER_LEARN_MIN_RUNS:
             return None
         return min(
             configured,
-            max(CHARGE_POWER_LEARN_FLOOR_RATIO * configured, statistics.median(powers)),
+            max(CHARGE_POWER_LEARN_FLOOR_RATIO * configured, _weighted_median(weighted)),
         )
+
+    def learned_w(self, key: str, configured_w: float) -> float | None:
+        """The power to plan ``key`` with, or None to keep the configured power.
+
+        None while too few runs count, and while the measured power is within
+        ``CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO`` of ``configured_w``.
+        """
+        measured = self.measured_w(key, configured_w)
+        if measured is None:
+            return None
+        if measured >= (1.0 - CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO) * float(configured_w):
+            return None
+        return measured
 
     def summary(self, coordinators: Any) -> dict[str, dict[str, Any]]:
         """Per battery name: the power planned with, the learned power and runs."""
@@ -308,10 +325,10 @@ class ChargePowerLearner:
                 )
             except (AttributeError, TypeError, ValueError):
                 continue
-            learned = self.learned_w(key, configured)
+            measured = self.measured_w(key, configured)
             result[getattr(coordinator, "name", key)] = {
                 "planning_w": round(planned),
-                "learned_w": round(learned) if learned is not None else None,
+                "learned_w": round(measured) if measured is not None else None,
                 "runs": self.runs(key),
             }
         return result
@@ -341,6 +358,36 @@ def planning_power_w(learner: Any, coordinator: Any) -> float:
     if learned is None:
         return configured
     return min(configured, float(round(learned)))
+
+
+def _utcnow() -> datetime:
+    return dt_util.utcnow()
+
+
+def _run_weight(run: dict[str, Any]) -> float:
+    try:
+        minutes = float(run.get("minutes") or 0.0)
+    except (TypeError, ValueError):
+        minutes = 0.0
+    return minutes if minutes > 0.0 else 1.0
+
+
+def _older_than(run: dict[str, Any], oldest: datetime) -> bool:
+    at = run.get("at")
+    parsed = dt_util.parse_datetime(at) if isinstance(at, str) else None
+    return parsed is not None and parsed < oldest
+
+
+def _weighted_median(values: list[tuple[float, float]]) -> float:
+    """The value at half the total weight, from the lowest up."""
+    ordered = sorted(values)
+    half = sum(weight for _value, weight in ordered) / 2.0
+    covered = 0.0
+    for value, weight in ordered:
+        covered += weight
+        if covered >= half:
+            return value
+    return ordered[-1][0]
 
 
 def _positive(value: Any) -> bool:
