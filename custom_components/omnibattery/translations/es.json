@@ -391,7 +391,12 @@
           "ev_charger_no_telemetry": "Cargador VE sin telemetría de potencia",
           "is_ev_charger": "Cargador de VE (solo diagrama de flujo)",
           "remaining_demand_sensor": "Demanda restante prevista (kWh)",
-          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)"
+          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)",
+          "planned_start_sensor": "Ventana planificada: inicio (opcional)",
+          "planned_end_sensor": "Ventana planificada: fin (opcional)",
+          "planned_energy_sensor": "Energía planificada pendiente (kWh, opcional)",
+          "planned_power_w": "Potencia durante la ventana planificada (W)",
+          "planned_slots_entity": "Entidad con las franjas planificadas (opcional)"
         },
         "data_description": {
           "power_sensor": "Sensor numérico de potencia (W) del dispositivo. Es opcional para cargadores VE sin telemetría; las configuraciones existentes que guardaron aquí el sensor de estado siguen siendo compatibles.",
@@ -403,7 +408,12 @@
           "ev_charger_no_telemetry": "✓ MARCADO = Usa el sensor de dispositivo activo / carga del VE en lugar de telemetría numérica. Las configuraciones existentes que colocaron este sensor en Sensor de potencia siguen funcionando. Al detectar carga, la batería se detiene 5 minutos; después solo puede cargar con excedente solar y nunca descarga para el VE.",
           "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el diagrama animado de flujos de energía, para dibujar el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos. No cambia cómo gestiona la batería el dispositivo.",
           "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces.",
-          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté."
+          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté.",
+          "planned_start_sensor": "Entidades de fecha y hora con el inicio y el fin de la ventana en la que este dispositivo prevé consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_start y _end. La carga predictiva deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Deja las dos vacías para mantener el comportamiento actual.",
+          "planned_end_sensor": "Entidades de fecha y hora con el inicio y el fin de la ventana en la que este dispositivo prevé consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_start y _end. La carga predictiva deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Deja las dos vacías para mantener el comportamiento actual.",
+          "planned_energy_sensor": "Energía (kWh) que al dispositivo le queda por consumir dentro de la ventana planificada. Decide cuántas horas de la ventana se dejan libres. Si se deja vacío se usa la Demanda restante prevista como tope. El charge_remaining_energy de evcc cuenta hasta el límite de carga del vehículo, que puede ser más de lo que necesita el plan.",
+          "planned_power_w": "Potencia (W) que consume el dispositivo mientras ejecuta su plan, por ejemplo 11000 para un wallbox trifásico de 16 A. Obligatoria si se indica una ventana o franjas planificadas.",
+          "planned_slots_entity": "Entidad con un atributo llamado slots o plan que contiene una lista de horas de inicio y fin (opcionalmente power_w o energy_kwh por franja). Si existe se usa en lugar de las entidades de inicio y fin, de modo que los planes con huecos se siguen con exactitud."
         }
       },
       "add_more_excluded_devices": {
@@ -1003,7 +1013,10 @@
       "discharge_below_charge": "El precio mínimo de descarga no puede ser inferior al precio máximo (de carga). Ponlo igual o superior, o déjalo vacío para reutilizar el umbral de carga.",
       "host_or_serial_required": "Introduce una dirección IP (TCP) o la ruta de un puerto serie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría."
+      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
+      "planned_window_incomplete": "Indica el inicio y el fin de la ventana planificada, o ninguno de los dos.",
+      "planned_window_needs_power": "Una ventana planificada necesita la potencia que consume el dispositivo.",
+      "planned_window_needs_energy": "Una ventana planificada necesita un sensor de energía: Energía planificada o Demanda restante prevista."
     },
     "abort": {
       "ip_updated": "La dirección IP de la batería ha cambiado; la conexión se actualizó automáticamente.",
@@ -1347,7 +1360,12 @@
           "ev_charger_no_telemetry": "Cargador VE sin telemetría de potencia",
           "is_ev_charger": "Cargador de VE (solo diagrama de flujo)",
           "remaining_demand_sensor": "Demanda restante prevista (kWh)",
-          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)"
+          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)",
+          "planned_start_sensor": "Ventana planificada: inicio (opcional)",
+          "planned_end_sensor": "Ventana planificada: fin (opcional)",
+          "planned_energy_sensor": "Energía planificada pendiente (kWh, opcional)",
+          "planned_power_w": "Potencia durante la ventana planificada (W)",
+          "planned_slots_entity": "Entidad con las franjas planificadas (opcional)"
         },
         "data_description": {
           "remove_device": "Al enviar, se borra este dispositivo; el resto de campos de este formulario se ignoran.",
@@ -1360,7 +1378,12 @@
           "ev_charger_no_telemetry": "✓ MARCADO = Usa el sensor de dispositivo activo / carga del VE en lugar de telemetría numérica. Las configuraciones existentes que colocaron este sensor en Sensor de potencia siguen funcionando. Al detectar carga, la batería se detiene 5 minutos; después solo puede cargar con excedente solar y nunca descarga para el VE.",
           "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el diagrama animado de flujos de energía, para dibujar el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos. No cambia cómo gestiona la batería el dispositivo.",
           "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces.",
-          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté."
+          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté.",
+          "planned_start_sensor": "Entidades de fecha y hora con el inicio y el fin de la ventana en la que este dispositivo prevé consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_start y _end. La carga predictiva deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Deja las dos vacías para mantener el comportamiento actual.",
+          "planned_end_sensor": "Entidades de fecha y hora con el inicio y el fin de la ventana en la que este dispositivo prevé consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_start y _end. La carga predictiva deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Deja las dos vacías para mantener el comportamiento actual.",
+          "planned_energy_sensor": "Energía (kWh) que al dispositivo le queda por consumir dentro de la ventana planificada. Decide cuántas horas de la ventana se dejan libres. Si se deja vacío se usa la Demanda restante prevista como tope. El charge_remaining_energy de evcc cuenta hasta el límite de carga del vehículo, que puede ser más de lo que necesita el plan.",
+          "planned_power_w": "Potencia (W) que consume el dispositivo mientras ejecuta su plan, por ejemplo 11000 para un wallbox trifásico de 16 A. Obligatoria si se indica una ventana o franjas planificadas.",
+          "planned_slots_entity": "Entidad con un atributo llamado slots o plan que contiene una lista de horas de inicio y fin (opcionalmente power_w o energy_kwh por franja). Si existe se usa en lugar de las entidades de inicio y fin, de modo que los planes con huecos se siguen con exactitud."
         }
       },
       "add_more_excluded_devices": {
@@ -1772,7 +1795,10 @@
       "discharge_below_charge": "El precio mínimo de descarga no puede ser inferior al precio máximo (de carga). Ponlo igual o superior, o déjalo vacío para reutilizar el umbral de carga.",
       "host_or_serial_required": "Introduce una dirección IP (TCP) o la ruta de un puerto serie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría."
+      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
+      "planned_window_incomplete": "Indica el inicio y el fin de la ventana planificada, o ninguno de los dos.",
+      "planned_window_needs_power": "Una ventana planificada necesita la potencia que consume el dispositivo.",
+      "planned_window_needs_energy": "Una ventana planificada necesita un sensor de energía: Energía planificada o Demanda restante prevista."
     }
   },
   "selector": {

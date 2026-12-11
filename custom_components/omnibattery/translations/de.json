@@ -391,7 +391,12 @@
           "ev_charger_no_telemetry": "EV-Ladestation ohne Leistungstelemetrie",
           "is_ev_charger": "E-Auto-Ladegerät (nur Flussdiagramm)",
           "remaining_demand_sensor": "Erwarteter Restbedarf (kWh)",
-          "remaining_demand_presence_sensor": "Anwesenheits-Entität für den Restbedarf (optional)"
+          "remaining_demand_presence_sensor": "Anwesenheits-Entität für den Restbedarf (optional)",
+          "planned_start_sensor": "Geplantes Zeitfenster: Beginn (optional)",
+          "planned_end_sensor": "Geplantes Zeitfenster: Ende (optional)",
+          "planned_energy_sensor": "Noch zu ladende geplante Energie (kWh, optional)",
+          "planned_power_w": "Leistung im geplanten Zeitfenster (W)",
+          "planned_slots_entity": "Entität mit den geplanten Zeitabschnitten (optional)"
         },
         "data_description": {
           "power_sensor": "Numerischer Leistungssensor (W) des Geräts. Für EV-Ladestationen ohne Leistungstelemetrie optional; bestehende Konfigurationen mit dem Statussensor in diesem Feld bleiben kompatibel.",
@@ -403,7 +408,12 @@
           "ev_charger_no_telemetry": "✓ AKTIVIERT = Nutzt den Sensor Gerät aktiv / EV-Ladestatus statt numerischer Telemetrie. Bestehende Konfigurationen mit diesem Sensor im Leistungsfeld funktionieren weiter. Bei erkanntem Laden pausiert die Batterie 5 Minuten; danach lädt sie nur mit Solarüberschuss und entlädt nie für das EV.",
           "is_ev_charger": "Aktivieren, wenn dieses Gerät ein Ladegerät für Elektrofahrzeuge ist. Wird nur vom animierten Energieflussdiagramm verwendet, um das Gerät auf der Leitung des E-Auto-Ladegeräts statt auf der Leitung der ausgeschlossenen Geräte darzustellen. Ändert nicht, wie die Batterie das Gerät steuert.",
           "remaining_demand_sensor": "Optional. Sensor mit der Energie (kWh), die dieses Gerät heute noch verbrauchen will, zum Beispiel sensor.evcc_[ladepunkt]_charge_remaining_energy. Die vorausschauende Ladung reserviert dann diesen Anteil der verbleibenden Solarprognose für das Gerät, statt anzunehmen, dass die Batterie ihn erhält. Wird nur verwendet, wenn 'Verbrauch ist im Hausverbrauchssensor enthalten' aktiviert ist. Geräte mit 'EV-Ladestation ohne Leistungstelemetrie' werden übersprungen: Ihre Energie steckt bereits in der Verbrauchsprognose, eine Reservierung würde sie doppelt zählen.",
-          "remaining_demand_presence_sensor": "Den erwarteten Restbedarf nur zählen, solange diese Entität das Gerät als anwesend meldet: on, true, home, connected, plugged oder present. Leer lassen heißt immer zählen. Auf die Connected-Entität der Wallbox richten, wenn die Quelle weiter einen Bedarf meldet, obwohl nichts angesteckt ist: evcc meldet die Energie bis zum SOC-Ziel des Fahrzeugs, unabhängig davon, ob ein Auto angesteckt ist, und für ein abwesendes Auto reservierte Sonne fehlt der Batterie ohne Nutzen. Eine nicht verfügbare oder unbekannte Entität gilt als abwesend, damit ein defekter Sensor das Reservieren beendet, statt für ein womöglich abwesendes Gerät zu reservieren."
+          "remaining_demand_presence_sensor": "Den erwarteten Restbedarf nur zählen, solange diese Entität das Gerät als anwesend meldet: on, true, home, connected, plugged oder present. Leer lassen heißt immer zählen. Auf die Connected-Entität der Wallbox richten, wenn die Quelle weiter einen Bedarf meldet, obwohl nichts angesteckt ist: evcc meldet die Energie bis zum SOC-Ziel des Fahrzeugs, unabhängig davon, ob ein Auto angesteckt ist, und für ein abwesendes Auto reservierte Sonne fehlt der Batterie ohne Nutzen. Eine nicht verfügbare oder unbekannte Entität gilt als abwesend, damit ein defekter Sensor das Reservieren beendet, statt für ein womöglich abwesendes Gerät zu reservieren.",
+          "planned_start_sensor": "Datums- und Zeitentitäten mit Beginn und Ende des Zeitfensters, in dem dieses Gerät Netzbezug plant, zum Beispiel sensor.evcc_[ladepunkt]_plan_projected_start und _end. Das vorausschauende Laden hält diesen Anteil des maximalen Netzbezugs in diesen Stunden frei und lädt die Batterie je nach Preis davor oder danach. Beide leer lassen, um das heutige Verhalten beizubehalten.",
+          "planned_end_sensor": "Datums- und Zeitentitäten mit Beginn und Ende des Zeitfensters, in dem dieses Gerät Netzbezug plant, zum Beispiel sensor.evcc_[ladepunkt]_plan_projected_start und _end. Das vorausschauende Laden hält diesen Anteil des maximalen Netzbezugs in diesen Stunden frei und lädt die Batterie je nach Preis davor oder danach. Beide leer lassen, um das heutige Verhalten beizubehalten.",
+          "planned_energy_sensor": "Energie (kWh), die das Gerät im geplanten Zeitfenster noch beziehen muss. Sie bestimmt, wie viele Stunden des Fensters freigehalten werden. Bleibt das Feld leer, dient der erwartete Restbedarf als Obergrenze. charge_remaining_energy von evcc zählt bis zum Ladelimit des Fahrzeugs und kann mehr sein, als der Plan braucht.",
+          "planned_power_w": "Leistung (W), die das Gerät während seines Plans bezieht, zum Beispiel 11000 für eine dreiphasige 16-A-Wallbox. Erforderlich, wenn ein geplantes Zeitfenster oder geplante Zeitabschnitte angegeben sind.",
+          "planned_slots_entity": "Entität mit einem Attribut namens slots oder plan, das eine Liste von Beginn- und Endzeiten enthält (optional power_w oder energy_kwh je Abschnitt). Ist sie vorhanden, wird sie anstelle der Beginn- und Ende-Entitäten verwendet, sodass Pläne mit Lücken exakt berücksichtigt werden."
         }
       },
       "add_more_excluded_devices": {
@@ -1003,7 +1013,10 @@
       "discharge_below_charge": "Die Entlade-Preisuntergrenze darf nicht unter dem maximalen (Lade-)Preis liegen. Setze sie gleich oder höher oder lass sie leer, um den Ladeschwellenwert wiederzuverwenden.",
       "host_or_serial_required": "Gib entweder eine IP-Adresse (TCP) oder einen seriellen Port-Pfad (Modbus RTU) ein.",
       "missing_power_sensor": "Wähle einen Geräte-Leistungssensor oder aktiviere EV-Ladestation ohne Telemetrie und wähle einen Aktivitätssensor.",
-      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus."
+      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus.",
+      "planned_window_incomplete": "Beginn und Ende des geplanten Zeitfensters beide angeben oder beide leer lassen.",
+      "planned_window_needs_power": "Ein geplantes Zeitfenster benötigt die Leistung, die das Gerät bezieht.",
+      "planned_window_needs_energy": "Ein geplantes Zeitfenster benötigt einen Energiesensor: geplante Energie oder erwarteter Restbedarf."
     },
     "abort": {
       "ip_updated": "Die IP-Adresse der Batterie hat sich geändert; die Verbindung wurde automatisch aktualisiert.",
@@ -1347,7 +1360,12 @@
           "ev_charger_no_telemetry": "EV-Ladestation ohne Leistungstelemetrie",
           "is_ev_charger": "E-Auto-Ladegerät (nur Flussdiagramm)",
           "remaining_demand_sensor": "Erwarteter Restbedarf (kWh)",
-          "remaining_demand_presence_sensor": "Anwesenheits-Entität für den Restbedarf (optional)"
+          "remaining_demand_presence_sensor": "Anwesenheits-Entität für den Restbedarf (optional)",
+          "planned_start_sensor": "Geplantes Zeitfenster: Beginn (optional)",
+          "planned_end_sensor": "Geplantes Zeitfenster: Ende (optional)",
+          "planned_energy_sensor": "Noch zu ladende geplante Energie (kWh, optional)",
+          "planned_power_w": "Leistung im geplanten Zeitfenster (W)",
+          "planned_slots_entity": "Entität mit den geplanten Zeitabschnitten (optional)"
         },
         "data_description": {
           "remove_device": "Löscht dieses Gerät beim Absenden; die übrigen Felder dieses Formulars werden ignoriert.",
@@ -1360,7 +1378,12 @@
           "ev_charger_no_telemetry": "✓ AKTIVIERT = Nutzt den Sensor Gerät aktiv / EV-Ladestatus statt numerischer Telemetrie. Bestehende Konfigurationen mit diesem Sensor im Leistungsfeld funktionieren weiter. Bei erkanntem Laden pausiert die Batterie 5 Minuten; danach lädt sie nur mit Solarüberschuss und entlädt nie für das EV.",
           "is_ev_charger": "Aktivieren, wenn dieses Gerät ein Ladegerät für Elektrofahrzeuge ist. Wird nur vom animierten Energieflussdiagramm verwendet, um das Gerät auf der Leitung des E-Auto-Ladegeräts statt auf der Leitung der ausgeschlossenen Geräte darzustellen. Ändert nicht, wie die Batterie das Gerät steuert.",
           "remaining_demand_sensor": "Optional. Sensor mit der Energie (kWh), die dieses Gerät heute noch verbrauchen will, zum Beispiel sensor.evcc_[ladepunkt]_charge_remaining_energy. Die vorausschauende Ladung reserviert dann diesen Anteil der verbleibenden Solarprognose für das Gerät, statt anzunehmen, dass die Batterie ihn erhält. Wird nur verwendet, wenn 'Verbrauch ist im Hausverbrauchssensor enthalten' aktiviert ist. Geräte mit 'EV-Ladestation ohne Leistungstelemetrie' werden übersprungen: Ihre Energie steckt bereits in der Verbrauchsprognose, eine Reservierung würde sie doppelt zählen.",
-          "remaining_demand_presence_sensor": "Den erwarteten Restbedarf nur zählen, solange diese Entität das Gerät als anwesend meldet: on, true, home, connected, plugged oder present. Leer lassen heißt immer zählen. Auf die Connected-Entität der Wallbox richten, wenn die Quelle weiter einen Bedarf meldet, obwohl nichts angesteckt ist: evcc meldet die Energie bis zum SOC-Ziel des Fahrzeugs, unabhängig davon, ob ein Auto angesteckt ist, und für ein abwesendes Auto reservierte Sonne fehlt der Batterie ohne Nutzen. Eine nicht verfügbare oder unbekannte Entität gilt als abwesend, damit ein defekter Sensor das Reservieren beendet, statt für ein womöglich abwesendes Gerät zu reservieren."
+          "remaining_demand_presence_sensor": "Den erwarteten Restbedarf nur zählen, solange diese Entität das Gerät als anwesend meldet: on, true, home, connected, plugged oder present. Leer lassen heißt immer zählen. Auf die Connected-Entität der Wallbox richten, wenn die Quelle weiter einen Bedarf meldet, obwohl nichts angesteckt ist: evcc meldet die Energie bis zum SOC-Ziel des Fahrzeugs, unabhängig davon, ob ein Auto angesteckt ist, und für ein abwesendes Auto reservierte Sonne fehlt der Batterie ohne Nutzen. Eine nicht verfügbare oder unbekannte Entität gilt als abwesend, damit ein defekter Sensor das Reservieren beendet, statt für ein womöglich abwesendes Gerät zu reservieren.",
+          "planned_start_sensor": "Datums- und Zeitentitäten mit Beginn und Ende des Zeitfensters, in dem dieses Gerät Netzbezug plant, zum Beispiel sensor.evcc_[ladepunkt]_plan_projected_start und _end. Das vorausschauende Laden hält diesen Anteil des maximalen Netzbezugs in diesen Stunden frei und lädt die Batterie je nach Preis davor oder danach. Beide leer lassen, um das heutige Verhalten beizubehalten.",
+          "planned_end_sensor": "Datums- und Zeitentitäten mit Beginn und Ende des Zeitfensters, in dem dieses Gerät Netzbezug plant, zum Beispiel sensor.evcc_[ladepunkt]_plan_projected_start und _end. Das vorausschauende Laden hält diesen Anteil des maximalen Netzbezugs in diesen Stunden frei und lädt die Batterie je nach Preis davor oder danach. Beide leer lassen, um das heutige Verhalten beizubehalten.",
+          "planned_energy_sensor": "Energie (kWh), die das Gerät im geplanten Zeitfenster noch beziehen muss. Sie bestimmt, wie viele Stunden des Fensters freigehalten werden. Bleibt das Feld leer, dient der erwartete Restbedarf als Obergrenze. charge_remaining_energy von evcc zählt bis zum Ladelimit des Fahrzeugs und kann mehr sein, als der Plan braucht.",
+          "planned_power_w": "Leistung (W), die das Gerät während seines Plans bezieht, zum Beispiel 11000 für eine dreiphasige 16-A-Wallbox. Erforderlich, wenn ein geplantes Zeitfenster oder geplante Zeitabschnitte angegeben sind.",
+          "planned_slots_entity": "Entität mit einem Attribut namens slots oder plan, das eine Liste von Beginn- und Endzeiten enthält (optional power_w oder energy_kwh je Abschnitt). Ist sie vorhanden, wird sie anstelle der Beginn- und Ende-Entitäten verwendet, sodass Pläne mit Lücken exakt berücksichtigt werden."
         }
       },
       "add_more_excluded_devices": {
@@ -1772,7 +1795,10 @@
       "discharge_below_charge": "Die Entlade-Preisuntergrenze darf nicht unter dem maximalen (Lade-)Preis liegen. Setze sie gleich oder höher oder lass sie leer, um den Ladeschwellenwert wiederzuverwenden.",
       "host_or_serial_required": "Gib entweder eine IP-Adresse (TCP) oder einen seriellen Port-Pfad (Modbus RTU) ein.",
       "missing_power_sensor": "Wähle einen Geräte-Leistungssensor oder aktiviere EV-Ladestation ohne Telemetrie und wähle einen Aktivitätssensor.",
-      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus."
+      "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus.",
+      "planned_window_incomplete": "Beginn und Ende des geplanten Zeitfensters beide angeben oder beide leer lassen.",
+      "planned_window_needs_power": "Ein geplantes Zeitfenster benötigt die Leistung, die das Gerät bezieht.",
+      "planned_window_needs_energy": "Ein geplantes Zeitfenster benötigt einen Energiesensor: geplante Energie oder erwarteter Restbedarf."
     }
   },
   "selector": {
