@@ -606,9 +606,10 @@ WEEKLY_CHARGE_MARGIN_MIN_H = 0.5
 # and the plan ended 2.9 kWh short. A run is one grid charge (slots less than
 # CHARGE_POWER_LEARN_RUN_GAP_S apart); it counts with at least
 # CHARGE_POWER_LEARN_MIN_RUN_S of qualifying time. The planner uses the median
-# of the last CHARGE_POWER_LEARN_RUNS_KEPT runs once CHARGE_POWER_LEARN_MIN_RUNS
-# are recorded, between CHARGE_POWER_LEARN_FLOOR_RATIO of the configured power
-# and the configured power.
+# of the last CHARGE_POWER_LEARN_RUNS_KEPT runs, weighted by their qualifying
+# time, once CHARGE_POWER_LEARN_MIN_RUNS of them are younger than
+# CHARGE_POWER_LEARN_MAX_AGE_DAYS, between CHARGE_POWER_LEARN_FLOOR_RATIO of the
+# configured power and the configured power.
 CHARGE_POWER_LEARN_STORAGE_KEY = "charge_power_learning"
 CHARGE_POWER_LEARN_STORAGE_VERSION = 1
 CHARGE_POWER_LEARN_RUNS_KEPT = 7
@@ -616,6 +617,13 @@ CHARGE_POWER_LEARN_MIN_RUNS = 3
 CHARGE_POWER_LEARN_MIN_RUN_S = 15 * 60
 CHARGE_POWER_LEARN_RUN_GAP_S = 60 * 60
 CHARGE_POWER_LEARN_FLOOR_RATIO = 0.20
+# Older runs say little about this season's derate; without enough younger
+# ones the configured power applies again.
+CHARGE_POWER_LEARN_MAX_AGE_DAYS = 30
+# A learned power this close to the ceiling is not used: a battery that holds
+# its full power but reports only its cells' power reads a few percent low, and
+# a small shortfall is not worth smaller slot targets.
+CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO = 0.10
 # A command counts as the battery's full power within this much of its limit.
 CHARGE_POWER_LEARN_FULL_TOLERANCE_W = 50.0
 CHARGE_POWER_LEARN_FULL_TOLERANCE_RATIO = 0.02
