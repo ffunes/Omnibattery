@@ -252,6 +252,10 @@ def optimize_charge(
     delay = _solar_delay(request, groups, model, fleet)
     risk, room_levels, charge_caps, risk_reserve = _room(request, groups, model, soc_step)
     room_prices = request.room_export_prices or {}
+    # No sale where a planned load (evcc) reserved import: it would end in the
+    # car. Room is still made there: without it the sun spilled more (phase 3).
+    booked = [i.start for i in request.intervals if i.reserved_import_kwh > _TOL]
+    reserved = {s.start for s, _q, _e in groups if any(s.start <= t < s.end for t in booked)}
 
     def menu(slot, quarters, slot_end, pending=False):
         # Inside a risk the grid is held at 0 W: only normal behaviour (and a
@@ -277,7 +281,8 @@ def optimize_charge(
         # Never at a battery price <= 0: paid exports are Smart Pre-Discharge's
         # (its own switch and reserve SOC, design §3), not High-Price Sale's.
         if (not in_risk and not pending and request.sell_allowed and request.sell_power_kw > 0
-                and slot.start in sell_prices and sell_prices[slot.start] > 0):
+                and slot.start in sell_prices and sell_prices[slot.start] > 0
+                and slot.start not in reserved):
             options += [(SELL, request.sell_power_kw), (SELL, request.sell_power_kw / 2)]
         # Make room: the very last, so on a tie nothing is discharged.
         room = (

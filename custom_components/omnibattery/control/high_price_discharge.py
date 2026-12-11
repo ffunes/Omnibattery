@@ -47,6 +47,7 @@ from ..pricing.calculations import solar_safety_margin_kwh
 from ..pricing.curtailment import distribute_solar_forecast
 from ..pricing.discharge_reserve import consumption_by_slot
 from ..pricing.plan_inputs import energy_over
+from ..pricing.planned_load import planned_kwh
 from ..pricing.high_price_discharge import (
     STATUS_FAIL_SAFE,
     STATUS_PLANNED,
@@ -349,6 +350,9 @@ class HighPriceDischargeManager:
             # Chronological coverage unless the plan may hold the battery for
             # later (#888): the previous allocator holds nothing (D2).
             getattr(controller, "_dp_plan_holds", None) is None,
+            # The planned loads (evcc) the last plan reserved: a re-plan that
+            # moves them rebuilds the sale.
+            getattr(controller, "_dp_planned_loads", None) or (),
         )
 
     async def _fetch_solar_forecast(self) -> None:
@@ -394,7 +398,8 @@ class HighPriceDischargeManager:
             slots = self._build_horizon(pricing, now, horizon_end)
             # The safety margin is in the config only so a change rebuilds:
             # it reaches the plan through the slots' solar.
-            max_power_w, margin, trigger_2, trigger_1, _safety_margin, chronological_coverage = config
+            (max_power_w, margin, trigger_2, trigger_1, _safety_margin, chronological_coverage,
+             _planned_loads) = config
             plan = plan_high_price_discharge(
                 slots,
                 pricing._curtailment_battery_snapshots(),
@@ -406,6 +411,8 @@ class HighPriceDischargeManager:
                 fill_slots=self._build_fill_slots(pricing, now, horizon_end) if trigger_1 else (),
                 additional_cost_per_kwh=margin,
                 max_export_power_w=max_power_w,
+                # The grid import cap the planners read (#506).
+                max_import_power_w=getattr(self._controller, "max_contracted_power", None),
                 # Reuses the arbitrage knob rather than adding a second one.
                 # It is the round trip, so it understates the AC energy a full
                 # battery can deliver — the safe direction for a sale.
@@ -488,6 +495,8 @@ class HighPriceDischargeManager:
         if not consumption:
             return []
 
+        # The planned loads (evcc) the plan reserved, on the naive slots.
+        planned = getattr(self._controller, "_dp_planned_loads", None) or ()
         horizon: list[HorizonSlot] = []
         for slot in slots:
             horizon.append(
@@ -498,6 +507,7 @@ class HighPriceDischargeManager:
                     import_price=self._import_price(import_slots, slot),
                     consumption_kwh=float(consumption.get(slot, 0.0) or 0.0),
                     solar_kwh=float(solar_by_slot.get(slot, 0.0) or 0.0),
+                    reserved_import_kwh=planned_kwh(planned, slot.start, slot.end),
                 )
             )
         for slot in tail:

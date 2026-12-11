@@ -933,6 +933,56 @@ def test_scenario(path, monkeypatch):
     check_expected(scenario, outcome)
 
 
+def _sales(scenario: Scenario, monkeypatch, export) -> tuple[Outcome, tuple]:
+    """The file's night with High-Price Sale on ("surplus + arbitrage") and the
+    battery's export price ``export(slot)``: (outcome, planned loads kept)."""
+    box = {}
+    real = _controller
+
+    def controller(s):
+        c = box["c"] = real(s)
+        c.export_price_sensor = "sensor.scenario_export"
+        c.high_price_discharge_enabled = True
+        c.high_price_discharge_max_power_w = 2500.0
+        c._high_price_discharge_mgr = SimpleNamespace(feature_enabled=lambda: True)
+        return c
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", controller)
+    monkeypatch.setattr(
+        PricingManager, "get_future_export_price_slots",
+        lambda self, horizon_end=None, **_kw: [
+            PriceSlot(s.start, s.end, export(s)) for s in self._raw_price_slots(quiet=True)[0]
+        ],
+    )
+    outcome = _run_engine(scenario, monkeypatch)
+    return outcome, box["c"]._dp_planned_loads
+
+
+PLANNED_FILES = sorted(
+    path for path in SCENARIO_DIR.glob("*.json")
+    if json.loads(path.read_text(encoding="utf-8")).get("planned_loads")
+)
+
+
+@pytest.mark.parametrize("path", PLANNED_FILES, ids=lambda p: p.stem)
+def test_r4_no_sale_in_a_reserved_quarter(path, monkeypatch):
+    """R4: High-Price Sale never sells where a planned load reserved import
+    (it would end in the car). The sale pays only inside the reservation, so
+    without the load the plan sells there; with it, nowhere it reserved."""
+    scenario = load_scenario(path)
+    _plain, loads = _sales(scenario, monkeypatch, lambda s: 0.0)
+
+    def reserved(slot):
+        return planned_kwh(loads, slot.start, slot.end) > _EPS
+
+    export = lambda s: 0.9 if reserved(s) else 0.0  # noqa: E731
+    free, _ = _sales(dataclasses.replace(scenario, planned_loads=()), monkeypatch, export)
+    assert any(reserved(slot) for slot in free.sales or ()), "the sale is not tested here"
+    loaded, _ = _sales(scenario, monkeypatch, export)
+    assert loaded.sales is not None
+    assert [slot for slot in loaded.sales if reserved(slot)] == []
+
+
 def test_the_bank_has_scenarios_at_both_levels():
     levels = {load_scenario(path).level for path in SCENARIO_DIR.glob("*.json")}
     assert levels == {"allocator", "engine"}
