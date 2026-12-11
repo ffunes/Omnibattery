@@ -499,6 +499,13 @@ def test_a_charge_that_fits_before_its_end_leaves_nothing_to_claim():
     assert _claim(energy=3.0) == pytest.approx(0.0)
 
 
+def test_once_the_end_has_passed_the_whole_demand_is_claimed_from_the_sun():
+    # Nothing is placed any more: a demand sensor that stays above zero after
+    # its charge (a fixed template) claims today's sun in full.
+    loads = _loads(_device(), _states(end=dt_util.now() - H, energy=2.5))
+    assert loads.claimable_solar_demand_kwh() == pytest.approx(2.5)
+
+
 def test_the_claim_drops_whatever_the_solar_surplus_switch():
     assert _claim(allow_solar_surplus=True) == pytest.approx(6.0)
 

@@ -85,11 +85,16 @@ With the evcc integration for Home Assistant (ha-evcc), use the loadpoint's enti
 For a load you let run in the cheapest hours before a set time:
 
 1. In **Settings → Devices & services → Helpers**, create a **Date and/or time** helper with date and time, for the end.
-2. Create a **Template** sensor helper for the energy, with unit of measurement `kWh`; without a unit it is ignored. For a fixed amount the template is just the number, for example `2.5`.
+2. Create a **Template** sensor helper for the energy, with unit of measurement `kWh`; without a unit it is ignored. It must read `0` when nothing is scheduled: the same sensor also reserves today's solar forecast for the device. For a fixed amount until the end passes:
+
+    ```jinja
+    {{ 2.5 if state_attr('input_datetime.YOUR_END_HELPER', 'timestamp') > as_timestamp(now()) else 0 }}
+    ```
+
 3. In the excluded device, select the helper as the end and the sensor as **Expected remaining demand (kWh)**, and enter the device's power.
 4. Set the helper each time you schedule the load, from the dashboard or from the automation that starts it.
 
-A fixed figure does not go down while the load runs, so that whole amount stays reserved in the time left before the end. Once the end has passed nothing is reserved, so there is nothing to clear afterwards.
+A fixed figure does not go down while the load runs, so that whole amount stays reserved in the time left before the end. Once the end has passed no grid import is reserved, and the template above reads `0`, so no solar is reserved either.
 
 ## What you will see
 

@@ -85,11 +85,16 @@ Con la integración de evcc para Home Assistant (ha-evcc), usa las entidades del
 Para una carga que dejas funcionar en las horas más baratas antes de una hora fijada:
 
 1. En **Ajustes → Dispositivos y servicios → Ayudantes**, crea un ayudante **Fecha y/u hora** con fecha y hora, para el fin.
-2. Crea un ayudante de sensor **Plantilla** para la energía, con unidad de medida `kWh`; sin unidad se ignora. Para una cantidad fija, la plantilla es solo el número, por ejemplo `2.5`.
+2. Crea un ayudante de sensor **Plantilla** para la energía, con unidad de medida `kWh`; sin unidad se ignora. Debe marcar `0` cuando no hay nada programado: el mismo sensor reserva también la previsión solar de hoy para el dispositivo. Para una cantidad fija hasta que pase el fin:
+
+    ```jinja
+    {{ 2.5 if state_attr('input_datetime.TU_AYUDANTE_DE_FIN', 'timestamp') > as_timestamp(now()) else 0 }}
+    ```
+
 3. En el dispositivo excluido, selecciona el ayudante como fin y el sensor como **Demanda restante prevista (kWh)**, e indica la potencia del dispositivo.
 4. Ajusta el ayudante cada vez que programes la carga, desde el panel o desde la automatización que la arranca.
 
-Una cifra fija no baja mientras la carga funciona, así que esa cantidad entera sigue reservada en el tiempo que queda hasta el fin. Cuando pasa el fin no se reserva nada, así que no hay nada que borrar después.
+Una cifra fija no baja mientras la carga funciona, así que esa cantidad entera sigue reservada en el tiempo que queda hasta el fin. Cuando pasa el fin no se reserva importación de red, y la plantilla de arriba marca `0`, así que tampoco se reserva sol.
 
 ## lo que veras
 
