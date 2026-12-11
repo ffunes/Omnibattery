@@ -65,16 +65,27 @@ def reserve_planned_import(intervals: list, loads: Iterable[PlannedLoad]) -> lis
     """Add the planned loads to each interval's ``reserved_import_kwh``.
 
     Grid ceiling only: the load is never house consumption, so the plan
-    neither discharges the battery for it nor buys energy for it.
+    neither discharges the battery for it nor buys energy for it. A load that
+    follows solar surplus first takes the quarter's surplus (its sun less the
+    house load the ceiling sees), which the battery then no longer gets; only
+    the rest is reserved.
     """
     loads = [load for load in loads if load.pieces]
     if not loads:
         return intervals
+    grid = [load for load in loads if not load.solar_surplus]
+    sun = [load for load in loads if load.solar_surplus]
     out = []
     for item in intervals:
-        kwh = planned_kwh(loads, item.start, item.end)
-        if kwh > 0:
-            item = replace(item, reserved_import_kwh=item.reserved_import_kwh + kwh)
+        on_sun = planned_kwh(sun, item.start, item.end)
+        taken = min(on_sun, max(0.0, item.solar_kwh - item.grid_load_kwh))
+        kwh = planned_kwh(grid, item.start, item.end) + on_sun - taken
+        if kwh > 0 or taken > 0:
+            item = replace(
+                item,
+                solar_kwh=item.solar_kwh - taken,
+                reserved_import_kwh=item.reserved_import_kwh + kwh,
+            )
         out.append(item)
     return out
 

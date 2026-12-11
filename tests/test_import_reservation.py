@@ -1,19 +1,21 @@
-"""Import reservation (docs/plans/evcc-carga-planificada, phase 0).
+"""Import reservation (docs/plans/evcc-carga-planificada, phases 0 and 2).
 
 A quarter's ``reserved_import_kwh`` is grid import somebody else booked (a
 planned load): it narrows the ceiling left for the battery's grid charge and
 is never house load. Each reader is tested directly: the engine falls back to
 the allocator when the optimizer raises, so an engine-level test alone could
-pass through the wrong one.
+pass through the wrong one. The engine tests assert which planner ran.
 """
 from __future__ import annotations
 
 import dataclasses
 import inspect
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
+from custom_components.omnibattery.const import PREDICTIVE_MODE_TIME_SLOT
 from custom_components.omnibattery.pricing import PriceSlot
 from custom_components.omnibattery.pricing.chronological import (
     ChronologicalEvaluationRequest,
@@ -21,6 +23,7 @@ from custom_components.omnibattery.pricing.chronological import (
     allocate_price_slots,
     build_energy_deadlines,
 )
+from custom_components.omnibattery.pricing.engine import PricingManager
 from custom_components.omnibattery.pricing.optimizer import _slot_groups, optimize_charge
 from custom_components.omnibattery.pricing.planned_load import (
     STATUS_NO_PLAN,
@@ -29,6 +32,11 @@ from custom_components.omnibattery.pricing.planned_load import (
     PlannedPiece,
     reserve_planned_import,
 )
+from custom_components.omnibattery.tracking.consumption_profile import (
+    INTERVAL_COUNT,
+    ConsumptionForecast,
+)
+from tests import test_predictive_scenarios as h
 
 T0 = datetime(2026, 11, 10, 0, 0)
 Q = timedelta(minutes=15)
@@ -149,6 +157,7 @@ def test_engine_reserves_after_the_drain_cap():
     source = inspect.getsource(engine)
     cap = source.index("intervals = cap_battery_drain(intervals, discharge_limit_w / 1000.0)")
     assert cap < source.index("intervals = ev_mgr.reserve_import(intervals)")
+    assert cap < source.index("intervals = reserve_planned_import(intervals, planned)")
 
 
 def test_the_drain_cap_keeps_the_reservation():
@@ -159,3 +168,204 @@ def test_the_drain_cap_keeps_the_reservation():
     assert capped.consumption_kwh == pytest.approx(0.2)
     assert capped.reserved_import_kwh == 0.7
     assert dataclasses.replace(item).with_battery_idle().reserved_import_kwh == 0.7
+
+
+# ----------------------------------------------------------------------
+# Sun and grid (phase 2): a load that follows solar surplus eats it first
+# ----------------------------------------------------------------------
+
+def _sunny(solar=1.0, house=0.3):
+    return EnergyInterval(T0, T0 + Q, house, solar)
+
+
+def _car(kw, *, sun):
+    return PlannedLoad("Car", STATUS_VALID, pieces=(PlannedPiece(T0, T0 + Q, kw * 1000.0),),
+                       solar_surplus=sun)
+
+
+def test_a_solar_surplus_load_takes_the_quarters_surplus_before_the_grid():
+    # 1.0 kWh planned, 0.7 kWh of surplus (1.0 sun - 0.3 house): 0.3 on the grid.
+    (out,) = reserve_planned_import([_sunny()], [_car(4.0, sun=True)])
+    assert out.solar_kwh == pytest.approx(0.3)
+    assert out.reserved_import_kwh == pytest.approx(0.3)
+    assert out.consumption_kwh == 0.3
+
+
+def test_a_solar_surplus_load_takes_no_more_sun_than_it_draws():
+    (out,) = reserve_planned_import([_sunny()], [_car(0.8, sun=True)])
+    assert out.solar_kwh == pytest.approx(0.8)
+    assert out.reserved_import_kwh == 0.0
+
+
+def test_a_load_without_solar_surplus_leaves_the_sun_to_the_battery():
+    (out,) = reserve_planned_import([_sunny()], [_car(4.0, sun=False)])
+    assert out.solar_kwh == 1.0
+    assert out.reserved_import_kwh == pytest.approx(1.0)
+
+
+def test_the_surplus_is_measured_against_the_whole_house_load():
+    # The battery drains 0.1 kWh of a 0.9 kWh house: 0.1 kWh of surplus, not 0.9.
+    capped = EnergyInterval(T0, T0 + Q, 0.1, 1.0, house_load_kwh=0.9)
+    (out,) = reserve_planned_import([capped], [_car(4.0, sun=True)])
+    assert out.solar_kwh == pytest.approx(0.9)
+    assert out.reserved_import_kwh == pytest.approx(0.9)
+
+
+# ----------------------------------------------------------------------
+# Through the engine: one test per planner, asserting which one ran
+# ----------------------------------------------------------------------
+
+BANK = h.SCENARIO_DIR
+
+
+def _engine(scenario, monkeypatch):
+    box = {}
+    real = h._controller
+
+    def controller(s):
+        box["c"] = real(s)
+        return box["c"]
+
+    monkeypatch.setattr(h, "_controller", controller)
+    return h._run_engine(scenario, monkeypatch), box["c"]
+
+
+def _with_load(scenario, **load):
+    return dataclasses.replace(scenario, planned_loads=({"name": "Car", **load},))
+
+
+def test_dynamic_pricing_reserves_through_the_optimizer(monkeypatch):
+    # The 22:30-24:00 window books the battery's 2.05 kWh of room. A car
+    # drawing 4 kW of the 5.75 kW ceiling there leaves 0.55 kW after the
+    # 1.2 kW house; at 5.75 kW it leaves nothing.
+    scenario = h.load_scenario(BANK / "000-carried-load-room-window.json")
+    window = ["2026-11-10T22:30:00", "2026-11-11T00:00:00"]
+    free, _ = _engine(scenario, monkeypatch)
+    part, _ = _engine(_with_load(scenario, power_w=4000, window=window, energy_kwh=10), monkeypatch)
+    full, _ = _engine(_with_load(scenario, power_w=5750, window=window, energy_kwh=10), monkeypatch)
+    assert free.planner == part.planner == full.planner == "optimizer"
+    assert max(k for _s, k in free.booked) > 0.5
+    assert max(k for _s, k in part.booked) <= 0.55 * 0.25 * 0.85 ** 0.5 + 1e-6
+    assert full.booked == ()
+    assert h.grid_ceiling_violations(part) == []
+
+
+def _time_slot_manager(planned):
+    def forecast(start, end, **_kw):
+        hours = (end - start).total_seconds() / 3600.0
+        return ConsumptionForecast(0.3 * hours, [0.075] * INTERVAL_COUNT, "profile", True,
+                                   intervals_by_date={start.date(): [0.075] * INTERVAL_COUNT})
+
+    calls = []
+    controller = SimpleNamespace(
+        _consumption_tracker=SimpleNamespace(
+            consumption_profile=SimpleNamespace(), forecast_consumption_between=forecast,
+        ),
+        coordinators=[SimpleNamespace(data={"battery_soc": 30.0, "battery_total_energy": 10.0},
+                                      min_soc=10, max_soc=100)],
+        _is_battery_manual_owned=lambda _c: False,
+        solar_profile_mode="active",
+        _predictive_safety_margin_pct=0.0,
+        max_contracted_power=3000,
+        max_charge_capacity=3000,
+        max_price_threshold=None,
+        predictive_charging_mode=PREDICTIVE_MODE_TIME_SLOT,
+        dp_price_discharge_control=False,
+        price_sensor=None,
+        charging_time_slots=[{"start_time": "00:00:00", "end_time": "08:00:00",
+                              "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}],
+        _weekly_full_charge_pending=lambda: False,
+        _external_loads=SimpleNamespace(
+            planned_loads=lambda **kw: calls.append(kw) or list(planned)
+        ),
+    )
+    manager = PricingManager(SimpleNamespace(config=SimpleNamespace(time_zone="UTC")), controller)
+    manager._read_remaining_solar_input = lambda **_kw: None
+    return manager, calls
+
+
+NOW_TS = datetime(2026, 11, 10, 0, 30)
+WHOLE_WINDOW = PlannedPiece(NOW_TS, datetime(2026, 11, 10, 8, 0), 3000.0)
+
+
+def _time_slot_quota(planned):
+    manager, calls = _time_slot_manager(planned)
+    decision = manager._apply_time_slot_chronological_plan(
+        {"avg_consumption_kwh": 7.05, "planned_grid_charge_kwh": 5.05, "should_charge": True},
+        now=NOW_TS,
+    )
+    return decision, manager, calls
+
+
+def test_time_slot_reserves_through_the_allocator():
+    # Time Slot plans a whole window at once, and inside it the plan leaves the
+    # house to the grid: the car takes the whole 3 kW ceiling for the quota to drop.
+    free, _, _ = _time_slot_quota([])
+    booked, manager, calls = _time_slot_quota(
+        [PlannedLoad("Car", STATUS_VALID, pieces=(WHOLE_WINDOW,))]
+    )
+    assert free["planner"] == booked["planner"] == "allocator"
+    assert free["active_slot_energy_target_kwh"] > 2.0
+    assert booked["active_slot_energy_target_kwh"] == 0.0
+    # Time Slot's curve is its windows at one synthetic price: evcc's no-tariff block.
+    assert len({s.price for s in calls[0]["price_slots"]}) == 1
+
+
+def test_only_a_control_plan_keeps_its_planned_loads_and_views_reuse_them():
+    load = PlannedLoad("Car", STATUS_VALID, pieces=(WHOLE_WINDOW,))
+    _, manager, calls = _time_slot_quota([load])
+    controller = manager._controller
+    assert controller._dp_planned_loads == (load,)
+
+    # A view (the panel's, on Home Assistant's aware clock) asks nobody: it
+    # reserves the control plan's list in its own frame and keeps no list.
+    controller._external_loads = SimpleNamespace(planned_loads=lambda **_kw: pytest.fail("asked"))
+    view = manager._build_chronological_plan_for_horizon(
+        now=NOW_TS.replace(tzinfo=UTC), slots=[], decision_data={"avg_consumption_kwh": 7.05},
+        price_ceiling=None, diagnostic_only=True,
+        horizon_end=datetime(2026, 11, 10, 8, 0, tzinfo=UTC), persist_diagnostics=False,
+    )
+    assert view is not None
+    assert sum(i.reserved_import_kwh for i in view.intervals) == pytest.approx(3.0 * 7.5)
+    assert controller._dp_planned_loads == (load,)
+    assert len(calls) == 1
+
+
+def test_estimated_and_exact_slots_reserve_the_same_quarters(monkeypatch):
+    # #620: start and end span ~20 h; the estimate must leave the middle free.
+    def pieces(name):
+        outcome, controller = _engine(h.load_scenario(BANK / name), monkeypatch)
+        assert outcome.planner == "optimizer"
+        return [(p.start, p.end) for load in controller._dp_planned_loads for p in load.pieces], outcome
+
+    estimated, by_window = pieces("620-replica17-split-plan-window-only.json")
+    exact, by_slots = pieces("620-replica17-split-plan-slots.json")
+    assert estimated == exact == [
+        (datetime(2026, 12, 9, 12, 0), datetime(2026, 12, 9, 15, 30)),
+        (datetime(2026, 12, 10, 3, 45), datetime(2026, 12, 10, 7, 48)),
+    ]
+    assert by_window.booked == by_slots.booked
+    # Burnd100: 2.5 h somewhere in 02:00-07:00, estimated on the curve's cheapest quarters.
+    burnd, _ = pieces("976-burnd100-7dec-11kw-car-estimated.json")
+    assert burnd == [(datetime(2026, 12, 7, 3, 0), datetime(2026, 12, 7, 5, 30))]
+
+
+def test_the_panel_sees_the_sun_a_surplus_load_takes(monkeypatch):
+    # With a safety margin the panel's intervals are rebuilt with the whole
+    # sun; without the load's take they would hand its sun back to the battery.
+    scenario = dataclasses.replace(
+        h.load_scenario(BANK / "901-weekly-morning-sun-fills-flat.json"), weekly=None,
+    )
+    scenario = dataclasses.replace(scenario, settings=dict(scenario.settings, safety_margin_pct=20.0))
+    window = ["2026-11-10T11:00:00", "2026-11-10T15:00:00"]
+    plain, _ = _engine(scenario, monkeypatch)
+    loaded, _ = _engine(
+        _with_load(scenario, power_w=2000, window=window, energy_kwh=8.0, solar_surplus=True),
+        monkeypatch,
+    )
+    before = {i.start: i for i in plain.plan.shown_intervals}
+    taken = sum(before[i.start].solar_kwh - i.solar_kwh for i in loaded.plan.shown_intervals)
+    reserved = sum(i.reserved_import_kwh for i in loaded.plan.shown_intervals)
+    assert taken > 1.0
+    assert taken + reserved == pytest.approx(8.0)
+    assert h.grid_ceiling_violations(loaded) == []

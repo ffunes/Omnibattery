@@ -831,7 +831,10 @@ class ExternalLoads:
         and the difference decides whether the intraday re-plan runs.
         """
         total: float | None = None
-        for device in self._config_entry.data.get("excluded_devices", []):
+        # From the quarter's start: the claim keys the energy projection's cache.
+        now = dt_util.now()
+        quarter = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
+        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
             sensor_id = device.get("remaining_demand_sensor")
             if not sensor_id:
                 continue
@@ -850,6 +853,13 @@ class ExternalLoads:
             value = self._read_sensor_kwh_opt(sensor_id)
             if value is None:
                 continue
+            # What its planned window already places is not claimed from the sun again.
+            planned = self._planned_load(index, device, quarter, None, ())
+            if planned is not None:
+                value = max(0.0, value - sum(
+                    p.power_w / 1000.0 * (p.end - p.start).total_seconds() / 3600.0
+                    for p in planned.pieces
+                ))
             value *= self._exclusion_factor(device)
             total = value if total is None else total + value
         return total

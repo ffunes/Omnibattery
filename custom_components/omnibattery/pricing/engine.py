@@ -117,6 +117,7 @@ from .chronological import (
     simulate_allocations,
 )
 from .optimizer import optimize_charge, optimizer_fallback_reason
+from .planned_load import reserve_planned_import
 from .plan_inputs import (  # noqa: F401  (_apply_excluded_demand_claim: re-exported)
     _apply_excluded_demand_claim,
     fleet_plan_state,
@@ -4592,6 +4593,25 @@ class PricingManager:
             ev_mgr = getattr(self._controller, "_ev_charging_mgr", None)
             if ev_mgr is not None:
                 intervals = ev_mgr.reserve_import(intervals)
+            # The excluded devices' planned loads (evcc) add to that. Estimated
+            # on the whole price curve; a view reuses the control plan's list,
+            # since its ``slots`` are not that curve.
+            external_loads = getattr(self._controller, "_external_loads", None)
+            if diagnostic_only:
+                planned = [
+                    replace(load, pieces=tuple(
+                        replace(p, start=_in_frame_of(p.start, now), end=_in_frame_of(p.end, now))
+                        for p in load.pieces
+                    ))
+                    for load in getattr(self._controller, "_dp_planned_loads", None) or ()
+                ]
+            elif external_loads is not None:
+                planned = external_loads.planned_loads(
+                    now=now, horizon_end=horizon_end, price_slots=price_curve or slots
+                )
+            else:
+                planned = []
+            intervals = reserve_planned_import(intervals, planned)
             # What the panel draws: the sun without the safety margin, which
             # is a cushion for the decisions and not a prediction, through
             # the same masks. The plan itself keeps the margin.
@@ -4618,6 +4638,8 @@ class PricingManager:
                     shown_intervals = cap_battery_drain(
                         shown_intervals, discharge_limit_w / 1000.0
                     )
+                # Or the panel hands the sun a planned load takes back to the battery.
+                shown_intervals = reserve_planned_import(shown_intervals, planned)
             # Peak shaving's SOC band is a peak reserve, not normal-load
             # energy (#627). While it already holds the battery the intervals
             # above carry only the load over the limit, which that band covers.
@@ -5121,6 +5143,9 @@ class PricingManager:
                 plan.projection_inputs = (usable, usable + headroom)
                 plan.panel_anchor = panel_anchor
                 decision_data["planner"] = getattr(plan, "planner", "allocator")
+                # The planned loads this control plan reserved: what the
+                # trigger, the chart and the notification read.
+                self._controller._dp_planned_loads = tuple(planned)
             if size_from_deadlines and not diagnostic_only:
                 # The scalar balance nets later solar against tonight's gap and
                 # stops at the room now; publish the need the plan actually found so should_charge,
@@ -5659,6 +5684,7 @@ class PricingManager:
         self._controller._dp_arbitrage_ceiling = None
         self._controller._dp_eval_projection = None
         self._controller._dp_eval_rows = None  # the panel draws them
+        self._controller._dp_planned_loads = ()  # and the planned loads it reserved
         # A failed or interrupted reevaluation must never leave yesterday's
         # negative setpoint/block active.  The new plan is rebuilt below.
         if self._smart_predischarge_enabled():

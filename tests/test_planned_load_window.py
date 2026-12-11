@@ -531,3 +531,49 @@ def test_the_device_status_shows_the_window_and_its_status():
 
     loads = _loads({"power_sensor": "sensor.wallbox"}, {})
     assert "planned_window_status" not in loads.device_state(0)[1]
+
+
+# ----------------------------------------------------------------------
+# The equal-share solar claim drops by what the window already places
+# ----------------------------------------------------------------------
+
+def _claim(**device):
+    now = dt_util.now()
+    states = _states(start=now + H, end=now + 2 * H, energy=3.0,
+                     **{"sensor.demand": _st(10.0, unit_of_measurement="kWh")})
+    return _loads(_device(remaining_demand_sensor="sensor.demand", **device), states).claimable_solar_demand_kwh()
+
+
+def test_the_claim_drops_by_the_energy_placed_in_the_window():
+    # 3 kWh planned in the window: 7 of the 10 kWh still to come are left to the sun.
+    assert _claim() == pytest.approx(7.0)
+    # Without a planned energy sensor the remaining demand fills the window: 4 kW x 1 h.
+    assert _claim(planned_energy_sensor=None) == pytest.approx(6.0)
+
+
+def test_the_claim_drops_whatever_the_solar_surplus_switch():
+    assert _claim(allow_solar_surplus=True) == pytest.approx(7.0)
+
+
+def test_the_exclusion_percentage_scales_what_is_left_to_claim():
+    assert _claim(exclusion_pct=50) == pytest.approx(3.5)
+
+
+def test_a_device_without_a_planned_window_claims_as_before():
+    assert _claim(planned_start_sensor=None) == pytest.approx(10.0)
+
+
+def test_the_claim_holds_within_a_quarter_while_a_window_runs(monkeypatch):
+    # A window in progress places less every minute; the claim keys the energy
+    # projection's cache, so it moves only from one quarter to the next.
+    states = _states(start=_at(11), end=_at(13), energy="unavailable",
+                     **{"sensor.demand": _st(10.0, unit_of_measurement="kWh")})
+    loads = _loads(_device(remaining_demand_sensor="sensor.demand"), states)
+
+    def claim_at(minute):
+        monkeypatch.setattr(dt_util, "now", lambda *_a, **_k: _at(12, minute))
+        return loads.claimable_solar_demand_kwh()
+
+    # 4 kW from 12:00 to 13:00 placed: 6 of the 10 kWh left to claim.
+    assert claim_at(1) == claim_at(14) == pytest.approx(6.0)
+    assert claim_at(16) == pytest.approx(7.0)

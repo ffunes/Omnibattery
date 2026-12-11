@@ -24,6 +24,20 @@ harness, and each run is held to rules that must hold whatever the inputs:
   (``plan_saving``, what the notification reports), within HOLD_EPS. Not
   with a guaranteed floor or a weekly charge: those are paid for.
 
+A planned load of an excluded device (evcc, docs/plans/evcc-carga-planificada)
+is a dimension of its own, on a fixed sample (``PLANNED_CASES``): each case
+again with a load placed from its ``now`` (``PLANNED``), held to
+
+* R1 a reservation never makes the plan cheaper (I1's cost and tolerance);
+  not for a load that follows solar surplus, whose sun the battery loses.
+* R2 per quarter, grid charge + the house import the plan sees + the
+  reservation stay within the import ceiling, and no grid charge where house
+  and reservation already reach it (``grid_ceiling_violations``).
+* R3 a zero reservation plans the same quarters as no load.
+
+and to I1, I4, I6, I7 and I8 on the reserved plans. I5 with a reservation is
+R5, the next phase's.
+
 A finding listed in ``tests/sweep_known.json`` (key ``"<rule> <case>"``, value
 the reason) is expected; a listed one that no longer shows fails too, so the
 list only shrinks by fixing. Not part of the normal run (``pytest.ini``
@@ -199,7 +213,8 @@ def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
                 REMAINING=h.DynamicPricingEvaluationHorizon.DAILY))
         outcome = h._run_engine(sc, mp)
     plan = outcome.plan
-    return SimpleNamespace(o=outcome, d=box["c"]._last_decision_data or {}, plan=plan)
+    return SimpleNamespace(o=outcome, d=box["c"]._last_decision_data or {}, plan=plan,
+                           loads=getattr(box["c"], "_dp_planned_loads", ()))
 
 
 def total(r) -> float:
@@ -317,14 +332,19 @@ def evaluate_saving(r) -> list[tuple[str, str]]:
     return []
 
 
-def evaluate_pair(case, *, daily=False) -> list[tuple[str, str]]:
+def cost(r) -> float | None:
+    """I1's cost of a plan: the optimizer's, with its charge and hold starts."""
+    c = getattr(r.plan, "optimizer_cost", None)
+    return None if c is None else c + START_COST_EUR * r.plan.charge_starts + HOLD_START_EUR * r.plan.hold_starts
+
+
+def evaluate_pair(case, *, daily=False, low=None, prepare=lambda sc: sc) -> list[tuple[str, str]]:
     findings = []
-    runs = {1.0: base_run(case, daily), LOAD_SCALE: run(scenario(case, scale=LOAD_SCALE), daily=daily)}
+    runs = {1.0: low or base_run(case, daily),
+            LOAD_SCALE: run(prepare(scenario(case, scale=LOAD_SCALE)), daily=daily)}
     low, high = runs[1.0], runs[LOAD_SCALE]
-    costs = [getattr(r.plan, "optimizer_cost", None) for r in (low, high)]
+    costs = [cost(r) for r in (low, high)]
     if None not in costs:
-        costs = [c + START_COST_EUR * r.plan.charge_starts + HOLD_START_EUR * r.plan.hold_starts
-                 for c, r in zip(costs, (low, high))]
         q = low.o.request
         priced = [s.price for s in q.price_slots if s.end > q.now and s.start < q.horizon_end]
         if min(priced, default=0.0) >= 0 and costs[1] + COST_EPS < costs[0]:
@@ -380,3 +400,71 @@ def test_sweep_daily(case):
     findings = (evaluate_pair(case, daily=True) + evaluate_stability(case, daily=True)
                 + evaluate_hold(base_run(case, True)) + evaluate_saving(base_run(case, True)))
     check("daily " + case_id(case), findings)
+
+
+def _window(now, h0, h1):
+    """The next h0..h1 that has not ended at ``now`` (today's or tomorrow's)."""
+    day = DAY if now < DAY + timedelta(hours=h1) else DAY + timedelta(days=1)
+    return day + timedelta(hours=h0), day + timedelta(hours=h1)
+
+
+# variant -> (now, end of the published prices) -> (window, kW, kWh, follows
+# solar surplus). Against the 5.75 kW ceiling: "night" leaves room, "full" takes
+# it all until sunrise, "straddle" sits across the end of the prices, "sun" on
+# the sunny hours.
+PLANNED = {
+    "zero": lambda now, _end: (_window(now, 1, 4), 2.0, 0.0, False),
+    "night": lambda now, _end: (_window(now, 1, 4), 2.0, 6.0, False),
+    "full": lambda now, _end: (_window(now, 0, 8), 6.0, 48.0, False),
+    "straddle": lambda _now, end: ((end - timedelta(hours=2), end + timedelta(hours=2)), 3.0, 6.0, False),
+    "sun": lambda now, _end: (_window(now, 11, 15), 2.0, 6.0, True),
+}
+PLANNED_CASES = CASES[::5][::SAMPLE]
+
+
+def with_load(sc: h.Scenario, variant: str) -> h.Scenario:
+    (start, end), kw, kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
+    return dataclasses.replace(sc, planned_loads=({
+        "name": variant, "power_w": kw * 1000.0, "window": [start.isoformat(), end.isoformat()],
+        "energy_kwh": kwh, "solar_surplus": sun,
+    },))
+
+
+def _quarters(r):
+    return (r.o.booked, r.plan.trajectory, r.plan.holds, getattr(r.plan, "quarter_actions", None))
+
+
+def evaluate_planned(case) -> list[tuple[str, str]]:
+    sc, base = scenario(case), base_run(case, False)
+    findings = []
+    for variant in PLANNED:
+        prepare = functools.partial(with_load, variant=variant)
+        r = run(prepare(sc))
+        if variant == "zero":
+            if _quarters(r) != _quarters(base):
+                findings.append(("R3", f"a zero reservation booked {total(r):.2f}, no load {total(base):.2f}"))
+            continue
+        q = r.o.request
+        (start, end), _kw, _kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
+        # Not "straddle": past the prices every quarter ties and the later ones win.
+        if variant != "straddle" and start < q.horizon_end and end > q.now and not any(
+            x.pieces for x in r.loads
+        ):
+            findings.append((f"R2-{variant}", "the window is in the horizon but nothing was reserved"))
+        broken = h.grid_ceiling_violations(r.o)
+        if broken:
+            findings.append((f"R2-{variant}", f"{len(broken)} quarter(s) past the ceiling, first {broken[0]}"))
+        if not sun and None not in (cost(r), cost(base)) and cost(r) + COST_EPS < cost(base):
+            findings.append((f"R1-{variant}", f"reserved costs {cost(r):.4f}, no load {cost(base):.4f}"))
+        findings += [
+            (f"{rule}-{variant}", message)
+            for rule, message in evaluate_pair(case, low=r, prepare=prepare)
+            + evaluate_hold(r) + evaluate_saving(r)
+        ]
+    return findings
+
+
+@pytest.mark.skipif(bool(EV_BOOKED_KW), reason="the managed car's reservation would mix with the planned load's")
+@pytest.mark.parametrize("case", PLANNED_CASES, ids=case_id)
+def test_sweep_planned_load(case):
+    check("planned " + case_id(case), evaluate_planned(case))
