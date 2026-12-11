@@ -40,6 +40,8 @@ With the defaults, reduction starts above 40 °C and reaches the 40% floor at 50
 
 **Temperature Charge Limit Status** is on while any battery is hot enough for its power to be reduced; the card shows it as the group's status row. Its attributes list, per battery, the power it may take as a percentage of normal (`derate_pct`) and its temperature, plus the hottest battery, the configured limit, band and floor, and whether discharge is limited too. **Integration Status** still includes the same `temperature_charge_limit` details.
 
+Predictive charging books grid-charge periods at the power each battery has held over its recent grid charges, so a battery that heats into the limit during the night is planned at its reduced power once 3 charges are recorded (see `learned_charge_power` in [Dynamic Pricing](../configuration/predictive-charging/dynamic-pricing.md)).
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |

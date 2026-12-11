@@ -599,6 +599,33 @@ WEEKLY_CHARGE_TAIL_POWER_RATIO = 0.5
 WEEKLY_CHARGE_MARGIN_RATIO = 0.25
 WEEKLY_CHARGE_MARGIN_MIN_H = 0.5
 
+# Learned sustained charge power (#1021). Grid-charge slots are sized with the
+# power each battery actually holds while it is asked for its full power, not
+# with its configured power alone: a battery derated by the Temperature Charge
+# Limit, or by its own BMS in the cold (#978), held 75 % of it for a whole night
+# and the plan ended 2.9 kWh short. A run is one grid charge (slots less than
+# CHARGE_POWER_LEARN_RUN_GAP_S apart); it counts with at least
+# CHARGE_POWER_LEARN_MIN_RUN_S of qualifying time. The planner uses the median
+# of the last CHARGE_POWER_LEARN_RUNS_KEPT runs once CHARGE_POWER_LEARN_MIN_RUNS
+# are recorded, between CHARGE_POWER_LEARN_FLOOR_RATIO of the configured power
+# and the configured power.
+CHARGE_POWER_LEARN_STORAGE_KEY = "charge_power_learning"
+CHARGE_POWER_LEARN_STORAGE_VERSION = 1
+CHARGE_POWER_LEARN_RUNS_KEPT = 7
+CHARGE_POWER_LEARN_MIN_RUNS = 3
+CHARGE_POWER_LEARN_MIN_RUN_S = 15 * 60
+CHARGE_POWER_LEARN_RUN_GAP_S = 60 * 60
+CHARGE_POWER_LEARN_FLOOR_RATIO = 0.20
+# A command counts as the battery's full power within this much of its limit.
+CHARGE_POWER_LEARN_FULL_TOLERANCE_W = 50.0
+CHARGE_POWER_LEARN_FULL_TOLERANCE_RATIO = 0.02
+# Seconds a command must stand before its delivery is sampled (ramp).
+CHARGE_POWER_LEARN_SETTLE_S = 30.0
+# Two samples further apart than this do not join into qualifying time.
+CHARGE_POWER_LEARN_MAX_SAMPLE_GAP_S = 120.0
+# The last few percent below the charge ceiling taper on the BMS.
+CHARGE_POWER_LEARN_TOP_BAND_PCT = 5.0
+
 # Round-trip efficiency used by the arbitrage-margin gate (see
 # CONF_MIN_ARBITRAGE_MARGIN). Distinct from CHARGE_EFFICIENCY, which derates
 # charge *power* to size a charging window; this one is the AC-to-AC energy

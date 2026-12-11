@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Grid-charge slots are sized with the charge power each battery actually holds** (#1021): a battery that holds less than its configured power over a whole grid charge — derated by the Temperature Charge Limit during its own run, or by its BMS in the cold (#978) — left the plan short (one night: 1.8 of 2.4 kW for four hours, 2.9 kWh short). Omnibattery now records the power each battery delivers while it is asked for its full power, outside the last 5 % below its charge ceiling, and plans with the median of its last 7 grid charges once 3 are recorded, never above the configured power nor below 20 % of it. Time paced to a period's target does not count. No setting; `learned_charge_power` on **Predictive Charging Active** shows the power per battery. Thanks to @cmseasy.
+
 ## [2.0.1b1] - 2026-12-10
 
 ### Added

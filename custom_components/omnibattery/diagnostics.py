@@ -932,6 +932,12 @@ async def async_get_config_entry_diagnostics(
             _json_safe(mode_manager.diagnostics()) if mode_manager is not None else {}
         ),
         "dynamic_pricing": _dynamic_pricing_info(controller),
+        "learned_charge_power": (
+            controller._charge_power_learner.summary(controller.coordinators)
+            if controller is not None
+            and getattr(controller, "_charge_power_learner", None) is not None
+            else None
+        ),
         "daily_operation_timeline": _daily_operation_timeline_summary(controller),
         "consumption_profile": consumption_profile,
         "recorder_backfill": recorder_backfill,

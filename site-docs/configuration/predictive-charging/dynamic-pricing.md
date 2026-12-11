@@ -252,5 +252,8 @@ Optional controls in the **Control** tab solve different problems:
     | `energy_horizon_end` | Next-sunrise boundary, or midnight when sunrise cannot be calculated |
     | `planning_horizon_reason` | Why the plan did or did not extend past the next sunrise: `extended`, `no_price_slots`, `no_tomorrow_prices`, `solar_profile_off`, `no_tomorrow_solar_periods` (no dated forecast for tomorrow, from the sensor or the Energy dashboard), `no_consumption_profile`, or `daily_evaluation` |
     | `overnight_consumption_kwh` | Forecast household demand after midnight through the boundary |
+    | `learned_charge_power` | Per battery: the charge power periods are booked with (`planning_w`), the power it held over its recent grid charges (`learned_w`, empty until 3 are recorded) and the number recorded (`runs`) |
+
+    Each battery's periods are booked at the power it has held over its recent grid charges, when that is below its configured charge power: the median of the last 7, once 3 are recorded, and never below 20 % of the configured power. A charge counts only while the battery is asked for its full power, outside the last 5 % below its charge ceiling; time it is paced to a period's target does not. A battery that heats into the Temperature Charge Limit during the night, or that its BMS slows in the cold, is planned with the power it really holds. Changing a battery's charge power starts its record over.
 
     Notifications use the same planning boundary and show overnight demand separately. The dated solar timeline prefers provider periods, then a mature local solar profile, then a sinusoidal daylight curve; an invalid source falls back atomically to the next one.
