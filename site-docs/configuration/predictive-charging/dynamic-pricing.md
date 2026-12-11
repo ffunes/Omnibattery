@@ -39,7 +39,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 
 A visible calendar can be informational. When stored energy and expected solar already cover demand, `selected_hours` may still show useful cheap periods while `charging_needed` remains false. Reaching a grid-charge target also leaves solar-surplus charging available; it does not lock the battery out of later solar.
 
-The plan is rebuilt when new information changes the remaining horizon: before selected periods, late in the solar day, after a material SOC drop, after a material solar-forecast revision, when tomorrow’s prices arrive, when a relevant setting changes, or when an excluded large load changes how much forecast solar remains for the battery. Press **Re-evaluate Predictive Charging** to rebuild it immediately.
+The plan is rebuilt when new information changes the remaining horizon: before selected periods, late in the solar day, after a material SOC drop, after a material solar-forecast revision, when tomorrow’s prices arrive, when a relevant setting changes, when an excluded large load changes how much forecast solar remains for the battery, or when an excluded device's [planned window](../excluded-devices.md#planned-window) moves. Press **Re-evaluate Predictive Charging** to rebuild it immediately.
 
 Optional controls in the **Control** tab solve different problems:
 
@@ -111,6 +111,7 @@ Optional controls in the **Control** tab solve different problems:
     - **SOC drop:** the plan rebuilds when the fleet SOC falls three percentage points below what it projected for the end of the current quarter, which also catches a planned charge that did not happen. Without a projection, a chronological plan rebuilds after a five-point drop from the last evaluated fleet average, and a fallback non-chronological plan after 30 points. An SOC rise does not trigger it.
     - **Solar forecast revision:** a forecast with dated periods (Solcast, Forecast.Solar, Open-Meteo...) rebuilds the plan when the rest of today and tomorrow differ by at least 0.1 kWh, hour by hour, from the forecast the plan was built on, with a 30-minute cooldown. A forecast without dated periods needs a change of at least 1.5 kWh in either direction, after removing the solar measured since the saved reading. An unavailable sensor is not treated as a collapsed forecast.
     - **Excluded-device solar claim:** a material change in an excluded load, such as an electric vehicle session, rebuilds the plan because that device changes how much forecast solar is available to the battery.
+    - **Excluded-device planned load:** the plan rebuilds when the load a device's [planned window](../excluded-devices.md#planned-window) places moves by 2 kWh or more, counted quarter hour by quarter hour over the quarters still to come, so a plan that shifts without changing its total also counts. These rebuilds are at least 15 minutes apart and at most 4 a day. When the device's plan shrinks or disappears, the plan is always rebuilt.
     - **Tomorrow’s prices:** newly published prices rebuild the remaining horizon once per day. If a selected charge period is running, this rebuild waits until it ends.
     - **Relevant settings:** changes to battery minimum/maximum SOC, **Solar Forecast Safety Margin**, or **Guaranteed Minimum SOC** rebuild the plan on the next control cycle.
 
@@ -137,6 +138,8 @@ Optional controls in the **Control** tab solve different problems:
     This opt-in feature does not control a solar inverter. It finds periods where the **export** price is at or below **Negative Feed-in Price Threshold** (the import price when no export price sensor is configured) and forecast solar surplus exceeds household consumption. Before the first risk period, it selects the most valuable eligible periods for pre-discharge until enough battery space exists, subject to SOC floors, reserves, power limits, and blockers.
 
     With an export price sensor, the Dynamic Pricing plan decides the pre-discharge itself, in the same plan as the grid charge and the other decisions: when to discharge and how much, up to tomorrow's sun when its prices are out. It makes only the space the risk's sun needs, counting what the home will use before the risk, never below the reserve, never inside a risk period and never at a battery export price at or below the threshold; it does not buy energy before a risk only to discharge it. In those periods the battery may also stop charging and let the solar surplus go to the grid, to keep that space free. The plan's notification lists these periods ("Making room for the sun"), and `curtailment_status` shows the plan's risk periods and discharge periods with `decided_by: plan`. Without an export price sensor the pre-discharge works as described below.
+
+    No pre-discharge is planned in a quarter hour where an excluded device's [planned window](../excluded-devices.md#planned-window) reserves grid import: that energy would go to the device.
 
     The default negative-injection threshold is 0 currency/kWh. **Pre-discharge Lowest SOC** adds a floor; its default is 20%, while a value of 0 uses the batteries’ existing floors. Risk periods are grouped into approximately one-hour blocks to reduce repeated switching.
 
@@ -209,6 +212,8 @@ Optional controls in the **Control** tab solve different problems:
     - **Off**: nothing is sold.
     - **Surplus only**: sells energy the house will not need before sunrise and tomorrow’s solar can refill. It never makes you buy from the grid.
     - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper.
+
+    At no level is energy sold in a quarter hour where an excluded device's [planned window](../excluded-devices.md#planned-window) reserves grid import: that energy would go to the device.
 
     #### Surplus + arbitrage
 

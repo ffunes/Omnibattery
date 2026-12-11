@@ -18,6 +18,7 @@ Elige el comportamiento que coincide con tu objetivo:
 | Coordinar con una wallbox que cambia su propia potencia según el contador de red | **Dynamic Power Control**, junto con Solar Surplus |
 | Gestionar un cargador que informa del estado de carga pero no de vatios | **EV charger without power telemetry** |
 | Evitar que la carga predictiva prometa el mismo sol a la batería y al VE | **Expected remaining demand** y, cuando sea necesario, su entidad de presencia |
+| Dejar libre importación de red para un dispositivo que planifica cuándo funciona, como un plan de carga de evcc | **[Ventana planificada](../configuration/excluded-devices.md#ventana-planificada)** |
 
 ## Antes de empezar
 
@@ -62,6 +63,8 @@ En la tarjeta **Dispositivos excluidos** cada dispositivo tiene su propio bloque
 Un cargador de VE solo con estado pausa la carga y descarga de batería cuando aparece la carga. Tras la pausa, la batería puede cargar con excedente solar, pero permanece bloqueada para descargar hacia el VE hasta que termine la carga.
 
 Si el dispositivo tiene configurada demanda restante prevista, la carga predictiva resta esa demanda del sol disponible para la batería. Una entidad de presencia libera la reserva cuando el VE o dispositivo está ausente. La [página de configuración](../configuration/excluded-devices.md) contiene las unidades aceptadas y las reglas de presencia.
+
+Si el dispositivo tiene una [ventana planificada](../configuration/excluded-devices.md#ventana-planificada), la carga predictiva deja libre su parte del **Máximo de importación de red** en esos cuartos de hora y carga la batería antes o después. **Device – Status** muestra en sus atributos la ventana que ha leído.
 
 ## Si no funciona
 
