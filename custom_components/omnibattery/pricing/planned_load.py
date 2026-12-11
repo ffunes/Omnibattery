@@ -209,7 +209,8 @@ def _estimate(
 
     The cheapest clock-aligned quarters, later first on a tie, and the
     leftover trimmed off the earliest chosen one. A device already
-    ``drawing`` ends early instead. UTC in, UTC out.
+    ``drawing`` (``start`` is now) ends early instead, or runs from now in one
+    block when now is not one of those quarters. UTC in, UTC out.
     """
     if energy_kwh <= 0:
         return []
@@ -236,6 +237,11 @@ def _estimate(
         chosen.append([a, b, -math.inf if price is None else price])
         total += b - a
     chosen.sort()
+    if drawing and chosen[0][0] != start:
+        # It draws in a quarter the estimate left out: the estimate is wrong,
+        # so it carries on from now until done. Estimated again each read, its
+        # own draw moved the reservation and re-planned every 15 minutes.
+        return [PlannedPiece(start, start + needed, power_w)]
     excess = total - needed
     # Off the earliest start, as evcc. While the device draws, off the end of
     # the dearest and latest: the earliest is then the quarter it is in, which
