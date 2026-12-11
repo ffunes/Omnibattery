@@ -42,6 +42,8 @@ With the defaults, reduction starts above 40 °C and reaches the 40% floor at 50
 
 While the limit is actually holding back a battery that is charging, or discharging if you limit that too, the **Integration** status in the dashboard's **Overview** says so, for example *Charging - Limited by temperature*. A hot battery that is idle, or that needs less power than its reduced ceiling, does not add it. In the `temperature_charge_limit` details that battery has `limiting: true`; `derating: true` only means that its ceiling is lower.
 
+Predictive charging books grid-charge periods at the power each battery has held over its recent grid charges, so a battery that heats into the limit during the night is planned at its reduced power once 3 charges are recorded (see `learned_charge_power` in [Dynamic Pricing](../configuration/predictive-charging/dynamic-pricing.md)).
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
