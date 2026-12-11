@@ -13,7 +13,7 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from ..infra.external_loads import _CHARGING_SUBSTRINGS, _PRESENT_STATES
+from ..infra.external_loads import _PRESENT_STATES
 from .base import (
     CHARGING_POWER_W,
     STATUS_CHARGING,
@@ -43,6 +43,20 @@ _FAULT_SUBSTRINGS = ("fault", "error", "erratic", "fehler", "fallo", "storing")
 _PLUGGED_SUBSTRINGS = (
     "wait", "await", "ready", "pause", "complet", "finish", "connected_",
     "car connected", "suspended", "preparing", "scheduled", "authent", "authoriz",
+)
+# A wallbox status that mentions charging, by substring: for a status sensor
+# "Ready to charge" or "Discharging" still means a car is there. The excluded
+# devices' activity sensors match whole words instead (#975), so this set lives
+# here now.
+_CHARGING_SUBSTRINGS = (
+    "charg",     # EN/FR: charging, charge, chargement
+    "cargand",   # ES: cargando
+    "carreg",    # CA/PT: carregant, carregando
+    "laden",     # NL/DE: laden, ladend
+    "caricand",  # IT: caricando
+    "carica",    # IT: in carica
+    "ladd",      # SV: laddar, laddning
+    "lading",    # NO/DA: lading, oplading
 )
 STALE_POWER_S = 300  # a power sensor silent this long is not telemetry
 _ABSENT = ("unknown", "unavailable", None)

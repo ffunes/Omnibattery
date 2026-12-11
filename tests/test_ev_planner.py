@@ -194,7 +194,10 @@ def test_plan_notification_only_when_the_plan_changes(monkeypatch):
     manager.entry.data["chargers"][0]["target_kwh"] = 20
     manager.replan("k", T0)
     assert len(sent) == 2 and "Not reachable" in sent[1][1]
-    manager.controller.predictive_charging_notifications_enabled = False
+    from custom_components.omnibattery.notifications import load_categories
+
+    manager.hass.data = {}
+    load_categories(manager.hass, {"predictive_charging_notifications_enabled": False})
     manager.entry.data["chargers"][0]["target_kwh"] = 1
     manager.replan("k", T0)
     assert len(sent) == 2

@@ -26,6 +26,7 @@ from ..chargers.base import (
     ChargerTelemetry,
     STATUS_FAULT,
 )
+from ..notifications import PLAN_CHARGE, category_enabled, notify
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -500,18 +501,14 @@ class EVChargingManager:
         """The car's plan as a notification, only when it changes (plan §6.1).
         Same switch as the battery plan's notifications."""
         plan = self.plans.get(key)
-        if plan is None or not getattr(
-            self.controller, "predictive_charging_notifications_enabled", True
-        ):
+        if plan is None or not category_enabled(self.hass, PLAN_CHARGE):
             return
         signature = (tuple((q.start, round(q.power_w)) for q in plan.quarters),
                      round(plan.uncovered_kwh, 1))
         if signature == self._notified.get(key):
             return
         self._notified[key] = signature
-        from homeassistant.components import persistent_notification
-
-        local = lambda t: dt_util.as_local(t).strftime("%H:%M")  # noqa: E731
+        local =lambda t: dt_util.as_local(t).strftime("%H:%M")  # noqa: E731
         lines = [f"{local(q.start)}-{local(q.end)}: {q.power_w / 1000:.1f} kW at {q.price:g}"
                  for q in plan.quarters]
         lines.append(f"Total {plan.energy_kwh:.1f} kWh, estimated cost {plan.cost:.2f}")
@@ -519,10 +516,9 @@ class EVChargingManager:
             lines.append(f"Not reachable: {plan.uncovered_kwh:.1f} kWh short ({plan.reason})")
         if plan.provisional:
             lines.append("Provisional: tomorrow's prices are not published yet")
-        persistent_notification.async_create(
-            self.hass, "\n".join(lines),
-            title=f"EV charging plan: {cfg.get('name') or key}",
-            notification_id=f"omnibattery_ev_plan_{key}",
+        notify(
+            self.hass, PLAN_CHARGE, f"omnibattery_ev_plan_{key}",
+            f"EV charging plan: {cfg.get('name') or key}", "\n".join(lines),
         )
 
     def claimable_solar_kwh(self) -> float | None:
