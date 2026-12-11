@@ -288,3 +288,59 @@ def test_time_slot_re_evaluates_when_the_planned_load_moves():
     assert calls == [now]
     assert controller._dp_planned_load_reeval_count == 1
     assert controller._dp_planned_load_reeval_at == now
+
+
+# ----------------------------------------------------------------------
+# A whole charge through the real reader: entities -> ExternalLoads -> trigger
+# ----------------------------------------------------------------------
+
+def _fires_during_a_charge(wallbox_w):
+    """Trigger fires while a car draws the 20 kWh its plan estimated, read
+    through the real ``ExternalLoads`` with an energy reading 60 s behind."""
+    from custom_components.omnibattery.infra.external_loads import ExternalLoads
+
+    def st(value, **attributes):
+        return SimpleNamespace(state=str(value), attributes=attributes)
+
+    states = {
+        "sensor.start": st(_at(25).isoformat()),
+        "sensor.end": st(_at(29).isoformat()),
+        "sensor.energy": st(20.0, unit_of_measurement="kWh"),
+        "sensor.wallbox": st(0.0, unit_of_measurement="W"),
+    }
+    device = {
+        "power_sensor": "sensor.wallbox", "planned_start_sensor": "sensor.start",
+        "planned_end_sensor": "sensor.end", "planned_energy_sensor": "sensor.energy",
+        "planned_power_w": 11000.0,
+    }
+    loads = ExternalLoads(
+        SimpleNamespace(states=SimpleNamespace(get=states.get)),
+        SimpleNamespace(data={"excluded_devices": [device]}),
+        SimpleNamespace(solar_production_sensor=None, home_consumption_sensor=None),
+    )
+    manager = _planned(loads, _at(24, 30))
+    (piece,) = manager._controller._dp_planned_loads[0].pieces
+    car_start = piece.start  # 02:10:55, the cheap block's 109 minutes against 04:00
+    assert (_at(26, 10), _at(28)) == (car_start.replace(second=0, microsecond=0), piece.end)
+
+    states["sensor.wallbox"] = st(wallbox_w, unit_of_measurement="W")
+    fires, now = 0, car_start + timedelta(seconds=30)
+    while now < _at(28):
+        drawn = 11.0 * max(0.0, (now - car_start).total_seconds() - 60.0) / 3600.0
+        states["sensor.energy"] = st(max(0.0, 20.0 - drawn), unit_of_measurement="kWh")
+        move = manager._planned_load_reeval(now)
+        if move is not None:
+            manager._spend_planned_load_reeval(now, move)
+            fires += 1
+        now += timedelta(seconds=30)
+    return fires
+
+
+def test_a_charging_car_does_not_re_plan_through_its_charge():
+    assert _fires_during_a_charge(wallbox_w=11000.0) == 0
+
+
+def test_it_is_the_power_reading_that_keeps_the_estimate_still():
+    # The same charge with the wallbox reading 0 W: every re-read trims the
+    # quarter the car is in, and the trigger fires at each cooldown.
+    assert _fires_during_a_charge(wallbox_w=0.0) >= 3

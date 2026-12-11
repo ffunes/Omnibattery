@@ -585,6 +585,22 @@ def test_evccs_year_one_is_no_plan_and_does_not_crash(madrid_default_zone):
     assert loads.device_state(0)[1]["planned_window_status"] == STATUS_NO_PLAN
 
 
+@pytest.mark.parametrize("zone", ["Europe/Madrid", "Europe/Amsterdam"])
+def test_a_year_one_start_beside_a_real_end_is_unreadable_not_a_crash(zone):
+    # Two sensors polled apart while evcc changes its plan. Year 1 converts in
+    # no zone: before UTC east of Greenwich, out of range west of it.
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(ZoneInfo(zone))
+    try:
+        states = _states(start="0001-01-01 00:00:00", end="2026-12-11T23:00:00+00:00")
+        loads = _loads(_device(), states)
+        assert _planned(loads, now=datetime(2026, 12, 11, 20), horizon_end=datetime(2026, 12, 12, 8)) == []
+        assert "planned_window_status" not in loads.device_state(0)[1]
+        assert loads.claimable_solar_demand_kwh() is None
+    finally:
+        dt_util.set_default_time_zone(previous)
+
+
 def test_the_device_status_shows_the_window_and_its_status():
     now = dt_util.now()
     states = _states(start=now + H, end=now + 3 * H)

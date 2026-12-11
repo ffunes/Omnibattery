@@ -1003,6 +1003,8 @@ class ExternalLoads:
         if all(value == "unknown" or (p is not None and p.year == 1) for value, p in zip(raw, parsed)):
             self._planned_last_window.pop(key, None)
             return None, None
+        # One of the two still at year 1 (read mid-change): unreadable, and no zone can convert it.
+        parsed = [None if p is not None and p.year == 1 else p for p in parsed]
         if None not in parsed:
             # input_datetime carries no zone: Home Assistant local time.
             start, end = (
