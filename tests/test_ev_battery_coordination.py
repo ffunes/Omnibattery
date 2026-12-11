@@ -128,6 +128,9 @@ def test_d10_managed_charger_wins_over_its_excluded_twin():
     # The car is counted once (by its policy), the heater unchanged.
     assert loads.calculate_adjustment() == 2800
     assert loads.consumption_delta_kw() == pytest.approx(-2.8)
+    # The status sensors go by the configured index: the heater stays at 1.
+    assert set(loads.device_status) == {1}
+    assert loads.device_status[1]["power_sensor"] == "sensor.heater"
 
 
 async def test_d10_repair_button_removes_the_excluded_twin():
