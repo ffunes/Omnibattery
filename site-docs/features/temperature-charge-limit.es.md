@@ -40,6 +40,8 @@ Con los valores predeterminados, la reducción empieza por encima de 40 °C y al
 
 **Estado del límite de carga por temperatura** está activado mientras alguna batería está lo bastante caliente como para reducir su potencia; la tarjeta lo muestra como fila de estado del grupo. Sus atributos indican, por batería, la potencia que puede tomar como porcentaje de la normal (`derate_pct`) y su temperatura, además de la batería más caliente, el límite, la banda y el suelo configurados, y si también se limita la descarga. **Estado de la integración** sigue incluyendo los mismos detalles `temperature_charge_limit`.
 
+La carga predictiva reserva los periodos de carga desde la red con la potencia que cada batería mantuvo en sus últimas cargas desde la red, así que una batería que se calienta hasta el límite durante la noche se planifica con su potencia reducida una vez registradas 3 cargas (ver `learned_charge_power` en [Precios dinámicos](../configuration/predictive-charging/dynamic-pricing.md)).
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |
