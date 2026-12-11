@@ -446,7 +446,7 @@ def evaluate_planned(case) -> list[tuple[str, str]]:
             continue
         q = r.o.request
         (start, end), _kw, _kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
-        # Not "straddle": past the prices every quarter ties and the later ones win.
+        # Not "straddle": the quarters past the prices are taken first.
         if variant != "straddle" and start < q.horizon_end and end > q.now and not any(
             x.pieces for x in r.loads
         ):

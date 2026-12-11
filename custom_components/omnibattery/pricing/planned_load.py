@@ -191,11 +191,12 @@ def _estimate(
         price = next((p for s, e, p in prices if s <= a < e and p is not None), None)
         quarters.append((a, b, price))
         q += _QUARTER
-    published = [p for _a, _b, p in quarters if p is not None]
-    # Unpriced quarters tie at the window's mean; no prices at all: one block at the end.
-    mean = sum(published) / len(published) if published else 0.0
+    # Unpriced quarters go first: evcc counts on the time past its last rate
+    # before it spends a priced slot. No prices at all: one block at the end.
     chosen, total = [], timedelta(0)
-    for a, b, price in sorted(quarters, key=lambda q: (mean if q[2] is None else q[2], -q[0].timestamp())):
+    for a, b, price in sorted(
+        quarters, key=lambda q: (-math.inf if q[2] is None else q[2], -q[0].timestamp())
+    ):
         if total >= needed:
             break
         chosen.append([a, b])

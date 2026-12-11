@@ -172,14 +172,14 @@ def test_without_prices_one_block_against_the_end():
     assert _kwh(load) == pytest.approx(6.0)
 
 
-def test_quarters_past_the_last_price_take_the_mean_of_the_window():
+def test_quarters_past_the_last_price_are_taken_first():
     window = (_at(21), _at(1, day=12))
-    # Cheaper than the mean of the published ones: chosen.
-    load = _resolve(window=window, energy_kwh=(4.0,), price_slots=_hourly(_at(21), [0.1, 0.3]))
-    assert _spans(load) == [(_at(21), _at(22))]
-    # All at the mean: a tie, so the latest, where nothing is published.
-    load = _resolve(window=window, energy_kwh=(4.0,), price_slots=_hourly(_at(21), [0.2, None, 0.2]))
-    assert _spans(load) == [(_at(0, day=12), _at(1, day=12))]
+    # evcc counts on the time after its last rate: 23:00-01:00 holds the 2 h.
+    load = _resolve(window=window, energy_kwh=(8.0,), price_slots=_hourly(_at(21), [0.1, 0.3]))
+    assert _spans(load) == [(_at(23), _at(1, day=12))]
+    # Only what does not fit there spends a priced quarter, the cheapest one.
+    load = _resolve(window=window, energy_kwh=(12.0,), price_slots=_hourly(_at(21), [0.1, 0.3]))
+    assert _spans(load) == [(_at(21), _at(22)), (_at(23), _at(1, day=12))]
     # And past the horizon the plan reserves nothing.
     load = _resolve(window=window, energy_kwh=(4.0,), horizon_end=_at(23),
                     price_slots=_hourly(_at(21), [0.2, 0.2]))
