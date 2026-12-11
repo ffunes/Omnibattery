@@ -150,6 +150,28 @@ def scenario(case, *, scale=1.0, soc=None, now=None) -> h.Scenario:
     )
 
 
+# OMNI_SWEEP_EV_KW=<kW>: a plugged car whose own planner booked that much grid
+# power from 01:00 to 04:00 every night (docs/plans/ocpp-ev-charging, D7-a).
+# The battery plan must then see less import room, nothing else.
+EV_BOOKED_KW = float(os.environ.get("OMNI_SWEEP_EV_KW") or 0)
+
+
+class _SweepCar:
+    def __init__(self, kw):
+        self.kw = kw
+
+    def reserve_import(self, intervals):
+        from dataclasses import replace
+
+        out = []
+        for i in intervals:
+            if 1 <= i.start.hour < 4:
+                hours = (i.end - i.start).total_seconds() / 3600
+                i = replace(i, reserved_import_kwh=self.kw * hours)
+            out.append(i)
+        return out
+
+
 def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
     """One evaluation: the outcome, the decision data and the full plan."""
     box = {}
@@ -162,6 +184,8 @@ def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
         # leaves them on the controller.
         box["c"]._plan_hold_status = {"held_batteries": ["battery_1"] if holding else []}
         box["c"]._dp_plan_paid_holds = frozenset(paid_holds)
+        if EV_BOOKED_KW:
+            box["c"]._ev_charging_mgr = _SweepCar(EV_BOOKED_KW)
         if daily:
             # The scheduled 00:05 run reads the configured remaining-today
             # sensor; without it production takes the legacy path.
