@@ -31,6 +31,7 @@ from custom_components.omnibattery.pricing.planned_load import (
     PlannedLoad,
     PlannedPiece,
     reserve_planned_import,
+    resolve_planned_load,
 )
 from custom_components.omnibattery.tracking.consumption_profile import (
     INTERVAL_COUNT,
@@ -307,8 +308,49 @@ def test_time_slot_reserves_through_the_allocator():
     assert free["planner"] == booked["planner"] == "allocator"
     assert free["active_slot_energy_target_kwh"] > 2.0
     assert booked["active_slot_energy_target_kwh"] == 0.0
-    # Time Slot's curve is its windows at one synthetic price: evcc's no-tariff block.
-    assert len({s.price for s in calls[0]["price_slots"]}) == 1
+    # Time Slot has no price curve: the estimate gets no prices (evcc's no-tariff block).
+    assert calls[0]["price_slots"] == ()
+
+
+def test_time_slot_estimates_a_window_without_prices():
+    # Charging window 02:00-06:00, evcc window 22:00-06:00, 8 kWh at 4 kW. On the
+    # windows' synthetic price as a curve the unpriced hours before 02:00 went
+    # first and the car "drew" 00:30-02:00, where the battery never charges.
+    def run(energy_kwh):
+        manager, calls = _time_slot_manager([])
+        controller = manager._controller
+        controller.max_contracted_power = controller.max_charge_capacity = 2000
+        controller.charging_time_slots = [dict(controller.charging_time_slots[0],
+                                               start_time="02:00:00", end_time="06:00:00")]
+
+        def planned_loads(*, now, horizon_end, price_slots):
+            calls.append(price_slots)
+            load = resolve_planned_load(
+                "Car", window=(datetime(2026, 11, 9, 22, 0), datetime(2026, 11, 10, 6, 0)),
+                energy_kwh=(energy_kwh,), power_w=4000.0, slots=None, present=True,
+                solar_surplus=False, now=now.replace(tzinfo=UTC), horizon_end=horizon_end,
+                price_slots=price_slots,
+            )
+            return [dataclasses.replace(load, pieces=tuple(
+                dataclasses.replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
+                for p in load.pieces
+            ))]
+
+        controller._external_loads = SimpleNamespace(planned_loads=planned_loads)
+        manager._apply_time_slot_chronological_plan(
+            {"avg_consumption_kwh": 7.05, "planned_grid_charge_kwh": 9.0, "should_charge": True},
+            now=NOW_TS,
+        )
+        plan = controller._time_slot_chronological_plan
+        return controller._dp_planned_loads, sum(a.planned_battery_kwh for a in plan.allocations), calls
+
+    loads, booked, calls = run(8.0)
+    assert [(p.start, p.end) for p in loads[0].pieces] == [
+        (datetime(2026, 11, 10, 4, 0), datetime(2026, 11, 10, 6, 0))
+    ]
+    assert calls == [()]
+    _, free, _ = run(0.0)
+    assert booked < free - 1.0
 
 
 def test_only_a_control_plan_keeps_its_planned_loads_and_views_reuse_them():
