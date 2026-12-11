@@ -133,7 +133,7 @@ def test_the_negative_price_hours_discount_the_reservation(monkeypatch):
 
     free = negative_quarters(None)
     window = [(sw.DAY + timedelta(hours=11)).isoformat(), (sw.DAY + timedelta(hours=15)).isoformat()]
-    booked = negative_quarters(dict(power_w=5000, window=window, energy_kwh=20.0))
+    booked = negative_quarters(dict(power_w=5000, end=window[1], energy_kwh=20.0))
     assert len(free) == 8
     assert len(booked) == 16
 
@@ -146,7 +146,7 @@ def test_the_floor_charge_starts_earlier_when_the_car_takes_the_small_hours(monk
     scenario = h.load_scenario(h.SCENARIO_DIR / "000-floor-at-sunrise-evening.json")
     free, _ = _engine(scenario, monkeypatch)
     window = ["2026-11-11T02:00:00", "2026-11-11T07:00:00"]
-    booked, _ = _engine(_with_load(scenario, power_w=3500, window=window, energy_kwh=17.5), monkeypatch)
+    booked, _ = _engine(_with_load(scenario, power_w=3500, end=window[1], energy_kwh=17.5), monkeypatch)
     small_hours = datetime(2026, 11, 11, 2, 0)
     assert free.booked and min(s.start for s, _k in free.booked) >= small_hours
     assert booked.booked and min(s.start for s, _k in booked.booked) < small_hours

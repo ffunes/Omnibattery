@@ -1,4 +1,5 @@
-"""Planned load of an excluded device (evcc or any schedulable load).
+"""Planned load of an excluded device (evcc or any load that picks its own
+cheapest hours before a set time).
 
 Pure: no hass. ``ExternalLoads.planned_loads`` reads the entities and builds
 the ``PlannedLoad`` list; the plan, the re-plan trigger, the chart, the
@@ -16,8 +17,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 _QUARTER = timedelta(minutes=15)
-# A longer window is a mistyped date, and estimating walks every quarter of it.
-_MAX_WINDOW = timedelta(days=7)
+# An end further away is a mistyped date, and estimating walks every quarter to it.
+_MAX_AHEAD = timedelta(days=7)
 
 STATUS_VALID = "valid"
 STATUS_NO_PLAN = "no_plan"
@@ -41,9 +42,8 @@ class PlannedLoad:
 
     name: str
     status: str
-    # True: the device gave its slots. False: estimated inside its window.
-    exact: bool = False
-    window: tuple[datetime, datetime] | None = None
+    # When the device plans to be done, as read; None with no plan.
+    end: datetime | None = None
     energy_kwh: float | None = None
     # Empty unless ``status`` is STATUS_VALID.
     pieces: tuple[PlannedPiece, ...] = ()
@@ -115,10 +115,9 @@ def ceiling_overruns(intervals: Iterable, ceiling_kw: float) -> list[tuple[datet
 def resolve_planned_load(
     name: str,
     *,
-    window: tuple[datetime | None, datetime | None] | None,
-    energy_kwh: Iterable[float | None],
+    end: datetime | None,
+    energy_kwh: float | None,
     power_w: float,
-    slots: object,
     present: bool,
     solar_surplus: bool,
     now: datetime,
@@ -128,15 +127,13 @@ def resolve_planned_load(
 ) -> PlannedLoad | None:
     """What one device plans to draw, from values its entities already gave.
 
-    ``now`` is aware: naive inputs are read in its timezone and every time
-    returned is in it. ``window`` is (start, end) as read, (None, None) when
-    both read "unknown" (no plan), None when nothing usable was read.
-    ``energy_kwh`` lists the energy figures in order of preference: the first
-    that is not None wins. ``slots`` is the raw slot list, None if absent; a
-    usable one wins over the window. ``present`` False reserves nothing.
-    ``horizon_end`` None does not clip (the device status needs no horizon).
-    ``drawing``: the device is drawing now, which changes where a window in
-    progress keeps its leftover. Returns None when there is nothing to go on.
+    ``now`` is aware: a naive ``end`` is read in its timezone and every time
+    returned is in it. ``end`` None is "no plan". The device draws
+    ``energy_kwh`` somewhere between now and ``end``; None reserves nothing,
+    and so does ``present`` False. ``horizon_end`` None does not clip (the
+    device status needs no horizon). ``drawing``: the device is drawing now,
+    which changes where the leftover is kept. Returns None for an ``end`` no
+    timezone can hold.
     """
     tz = now.tzinfo
 
@@ -145,16 +142,11 @@ def resolve_planned_load(
         # Via ``tz`` first so a time it cannot hold (year 1) fails here, not on the way out.
         return (value if value.tzinfo else value.replace(tzinfo=tz)).astimezone(tz).astimezone(UTC)
 
-    now = utc(now)
-    horizon = utc(horizon_end) if horizon_end is not None else None
-    exact = _parse_slots(slots, power_w, utc) if slots is not None else None
-
-    def load(status, start=None, end=None, energy=None, pieces=()):
+    def load(status, energy=None, pieces=()):
         return PlannedLoad(
             name,
             status,
-            exact=exact is not None,
-            window=None if start is None else (start.astimezone(tz), end.astimezone(tz)),
+            end=None if end is None else until.astimezone(tz),
             energy_kwh=energy,
             pieces=tuple(
                 PlannedPiece(p.start.astimezone(tz), p.end.astimezone(tz), p.power_w)
@@ -163,38 +155,24 @@ def resolve_planned_load(
             solar_surplus=solar_surplus,
         )
 
-    if exact is not None:
-        if not exact:
-            return load(STATUS_NO_PLAN)
-        start, end = exact[0].start, exact[-1].end
-        live = _clip(exact, now, None)
-        if not live:
-            return load(STATUS_PAST, start, end)
-        if not present:
-            return load(STATUS_VALID, start, end, 0.0)
-        energy = sum(p.power_w / 1000.0 * (p.end - p.start).total_seconds() / 3600.0 for p in live)
-        return load(STATUS_VALID, start, end, energy, live)
-
-    if window is None:
-        return None
-    if window == (None, None):
+    now = utc(now)
+    horizon = utc(horizon_end) if horizon_end is not None else None
+    if end is None:
         return load(STATUS_NO_PLAN)
     try:
-        start, end = utc(window[0]), utc(window[1])
+        until = utc(end)
     except OverflowError:  # a date the timezone cannot hold, as evcc's year 1
         return None
-    if end <= start or end - start > _MAX_WINDOW:
-        return load(STATUS_INVALID, start, end)
-    if end <= now:
-        return load(STATUS_PAST, start, end)
-    energy = next((value for value in energy_kwh if value is not None), None)
-    if energy is None:
-        return load(STATUS_NO_ENERGY, start, end)
+    if until <= now:
+        return load(STATUS_PAST)
+    if until - now > _MAX_AHEAD:
+        return load(STATUS_INVALID)
+    if energy_kwh is None:
+        return load(STATUS_NO_ENERGY)
     if not present:
-        energy = 0.0
+        energy_kwh = 0.0
     prices = [(utc(s.start), utc(s.end), s.price) for s in price_slots]
-    pieces = _estimate(max(start, now), end, energy, power_w, prices, drawing and start <= now)
-    return load(STATUS_VALID, start, end, energy, pieces)
+    return load(STATUS_VALID, energy_kwh, _estimate(now, until, energy_kwh, power_w, prices, drawing))
 
 
 def _estimate(
@@ -257,37 +235,6 @@ def _estimate(
         if excess <= timedelta(0):
             break
     return _merge([PlannedPiece(a, b, power_w) for a, b, _price in chosen if a < b])
-
-
-def _parse_slots(raw: object, power_w: float, utc) -> list[PlannedPiece] | None:
-    """A slot list as pieces (UTC, sorted, merged); None when it is not usable.
-
-    Each slot has ``start`` and ``end`` (ISO text or datetime) and optionally
-    ``power_w`` or ``energy_kwh``; evcc's ``value`` (a price) is ignored.
-    """
-    if not isinstance(raw, (list, tuple)):
-        return None
-    pieces = []
-    try:
-        for slot in raw:
-            start, end = (
-                utc(v if isinstance(v, datetime) else datetime.fromisoformat(v))
-                for v in (slot["start"], slot["end"])
-            )
-            if end <= start:
-                return None
-            if slot.get("power_w") is not None:
-                power = float(slot["power_w"])
-            elif slot.get("energy_kwh") is not None:
-                power = float(slot["energy_kwh"]) * 1000.0 / ((end - start).total_seconds() / 3600.0)
-            else:
-                power = power_w
-            if not math.isfinite(power) or power < 0:
-                return None
-            pieces.append(PlannedPiece(start, end, power))
-    except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
-        return None
-    return _merge(sorted(pieces, key=lambda p: p.start))
 
 
 def _merge(pieces: list[PlannedPiece]) -> list[PlannedPiece]:

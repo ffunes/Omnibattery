@@ -232,35 +232,22 @@ def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> 
     return fields
 
 
-_PLANNED_LOAD_KEYS = (
-    "planned_start_sensor",
-    "planned_end_sensor",
-    "planned_energy_sensor",
-    "planned_power_w",
-    "planned_slots_entity",
-)
+_PLANNED_LOAD_KEYS = ("planned_end_sensor", "planned_power_w")
 
 
 def _planned_load_fields(existing: dict[str, Any]) -> dict:
-    """The planned-window fields of an excluded device, pre-filled from ``existing``."""
-    date_time = EntitySelector(EntitySelectorConfig(filter=[
-        {"domain": "sensor", "device_class": "timestamp"},
-        {"domain": "input_datetime"},
-        {"domain": "datetime"},
-    ]))
-
-    def field(key: str) -> vol.Optional:
-        return vol.Optional(key, description=_suggested(existing, key))
-
+    """The planned-load fields of an excluded device, pre-filled from ``existing``."""
     return {
-        field("planned_start_sensor"): date_time,
-        field("planned_end_sensor"): date_time,
-        # No device_class filter, like the remaining demand: template helpers often lack one.
-        field("planned_energy_sensor"): EntitySelector(EntitySelectorConfig(domain="sensor")),
-        field("planned_power_w"): NumberSelector(NumberSelectorConfig(
-            min=0, step=1, unit_of_measurement="W", mode=NumberSelectorMode.BOX
-        )),
-        field("planned_slots_entity"): EntitySelector(EntitySelectorConfig(domain="sensor")),
+        vol.Optional("planned_end_sensor", description=_suggested(existing, "planned_end_sensor")):
+            EntitySelector(EntitySelectorConfig(filter=[
+                {"domain": "sensor", "device_class": "timestamp"},
+                {"domain": "input_datetime"},
+                {"domain": "datetime"},
+            ])),
+        vol.Optional("planned_power_w", description=_suggested(existing, "planned_power_w")):
+            NumberSelector(NumberSelectorConfig(
+                min=0, step=1, unit_of_measurement="W", mode=NumberSelectorMode.BOX
+            )),
     }
 
 
@@ -269,19 +256,13 @@ def _planned_load_input(
     remaining_demand_sensor: str | None,
     errors: dict[str, str],
 ) -> dict[str, Any]:
-    """Read the planned-window fields, adding any form error to ``errors``."""
+    """Read the planned-load fields, adding any form error to ``errors``."""
     planned = {key: user_input.get(key) or None for key in _PLANNED_LOAD_KEYS}
-    start = planned["planned_start_sensor"]
-    end = planned["planned_end_sensor"]
-    if bool(start) != bool(end):
-        errors["planned_end_sensor" if start else "planned_start_sensor"] = (
-            "planned_window_incomplete"
-        )
-    window = bool(start and end)
-    if (window or planned["planned_slots_entity"]) and not planned["planned_power_w"]:
-        errors["planned_power_w"] = "planned_window_needs_power"
-    if window and not (planned["planned_energy_sensor"] or remaining_demand_sensor):
-        errors["planned_energy_sensor"] = "planned_window_needs_energy"
+    if planned["planned_end_sensor"]:
+        if not planned["planned_power_w"]:
+            errors["planned_power_w"] = "planned_window_needs_power"
+        if not remaining_demand_sensor:
+            errors["remaining_demand_sensor"] = "planned_window_needs_energy"
     return planned
 
 

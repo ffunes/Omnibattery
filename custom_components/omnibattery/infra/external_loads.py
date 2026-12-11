@@ -90,7 +90,7 @@ DYNAMIC_CONTROL_INITIAL_YIELD = timedelta(seconds=30)
 DYNAMIC_CONTROL_REYIELD = timedelta(seconds=20)
 DYNAMIC_CONTROL_SOLAR_STEP_W = 200.0
 DYNAMIC_CONTROL_FALLBACK_PROBE = timedelta(minutes=5)
-# How long a planned window read before its entities went unavailable still counts.
+# How long a planned end read before its entity went unavailable still counts.
 PLANNED_WINDOW_HOLD = timedelta(minutes=60)
 
 
@@ -123,8 +123,8 @@ class ExternalLoads:
         # What calculate_adjustment did with each device on its last run, by
         # index: rule, power, adjustment. device_state() turns it into a state.
         self.device_status: dict[int, dict[str, Any]] = {}
-        # Last readable planned window per device, in UTC: (start, end, read at).
-        self._planned_last_window: dict[tuple, tuple[datetime, datetime, datetime]] = {}
+        # Last readable planned end per device, in UTC: (end, read at).
+        self._planned_last_end: dict[tuple, tuple[datetime, datetime]] = {}
         self._planned_status: dict[int, str] = {}
 
     def _clear_dynamic_power_control_state(self, key: str) -> None:
@@ -685,8 +685,7 @@ class ExternalLoads:
         # Status only: no prices, no horizon.
         planned = self._planned_load(index, device, dt_util.now(), None, ())
         if planned is not None:
-            attrs["planned_window_start"] = planned.window and planned.window[0].isoformat()
-            attrs["planned_window_end"] = planned.window and planned.window[1].isoformat()
+            attrs["planned_window_end"] = planned.end and planned.end.isoformat()
             attrs["planned_window_status"] = planned.status
         if rule in (None, "paused", "unmeasured", "idle"):
             if rule == "unmeasured":
@@ -901,7 +900,7 @@ class ExternalLoads:
     def planned_loads(
         self, *, now: datetime, horizon_end: datetime, price_slots: Sequence
     ) -> list[PlannedLoad]:
-        """What the excluded devices with a planned window or slots plan to draw.
+        """What the excluded devices with a planned end plan to draw.
 
         Every time returned is in ``now``'s frame: aware in its timezone, or
         naive local wall time when ``now`` is naive (the control plan's clock).
@@ -922,7 +921,7 @@ class ExternalLoads:
                 continue
             loads.append(replace(
                 load,
-                window=None if load.window is None else (frame(load.window[0]), frame(load.window[1])),
+                end=None if load.end is None else frame(load.end),
                 pieces=tuple(replace(p, start=frame(p.start), end=frame(p.end)) for p in load.pieces),
             ))
         return loads
@@ -940,13 +939,11 @@ class ExternalLoads:
         Only a device the home sensor sees reserves. One outside it, or a
         charger without telemetry (its demand stays in the consumption
         forecast), is left as if unconfigured. Disabled or absent: nothing
-        reserved, but the window is still reported. The exclusion percentage
+        reserved, but the end is still reported. The exclusion percentage
         does not scale the reservation: the device draws its full power.
         """
-        start_id = device.get("planned_start_sensor")
         end_id = device.get("planned_end_sensor")
-        slots_id = device.get("planned_slots_entity")
-        if not ((start_id and end_id) or slots_id):
+        if not end_id:
             return None
         if device.get("ev_charger_no_telemetry", False) or not device.get("included_in_consumption", True):
             return None
@@ -956,19 +953,12 @@ class ExternalLoads:
             return None
         if not math.isfinite(power_w) or power_w <= 0:
             return None
-        slots = None
-        state = self._hass.states.get(slots_id) if slots_id else None
-        if state is not None and state.state != "unavailable":
-            slots = state.attributes.get("slots", state.attributes.get("plan"))
-        load = resolve_planned_load(
+        end = self._planned_end((index, end_id), now)
+        load = None if end is None else resolve_planned_load(
             excluded_device_name(self._hass, device),
-            window=self._planned_window((index, start_id, end_id), now) if start_id and end_id else None,
-            energy_kwh=(
-                self._read_sensor_kwh_opt(device.get("planned_energy_sensor")),
-                self._read_sensor_kwh_opt(device.get("remaining_demand_sensor")),
-            ),
+            end=None if end == "unknown" else end,
+            energy_kwh=self._read_sensor_kwh_opt(device.get("remaining_demand_sensor")),
             power_w=power_w,
-            slots=slots,
             present=device.get("enabled", True) and self._demand_is_present(device),
             solar_surplus=device.get("allow_solar_surplus", False),
             now=now,
@@ -979,44 +969,36 @@ class ExternalLoads:
         status = None if load is None else load.status
         if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
             _LOGGER.warning(
-                "Excluded device %s: its planned window (%s to %s) ends before it starts "
-                "or is longer than 7 days; nothing is reserved",
+                "Excluded device %s: its planned end (%s) is more than 7 days away; "
+                "nothing is reserved",
                 load.name,
-                load.window[0],
-                load.window[1],
+                load.end,
             )
         self._planned_status[index] = status
         return load
 
-    def _planned_window(self, key: tuple, now: datetime):
-        """(start, end) in UTC, (None, None) when both read "unknown", or None.
+    def _planned_end(self, key: tuple, now: datetime):
+        """The planned end in UTC, "unknown" (evcc's "no plan"), or None.
 
-        "unknown" is evcc's "no plan". While the entities are unavailable, or
-        only one of the two dates reads, the last reading holds until its end
+        While the entity is unavailable the last reading holds until it
         passes or for PLANNED_WINDOW_HOLD.
         """
-        _index, start_id, end_id = key
-        states = [self._hass.states.get(entity_id) for entity_id in (start_id, end_id)]
-        raw = [state.state if state is not None else "unavailable" for state in states]
-        parsed = [dt_util.parse_datetime(value) for value in raw]
+        state = self._hass.states.get(key[1])
+        raw = state.state if state is not None else "unavailable"
+        parsed = dt_util.parse_datetime(raw)
         # evcc's own "no plan" is year 1: ha-evcc turns it into unknown, a raw REST sensor does not.
-        if all(value == "unknown" or (p is not None and p.year == 1) for value, p in zip(raw, parsed)):
-            self._planned_last_window.pop(key, None)
-            return None, None
-        # One of the two still at year 1 (read mid-change): unreadable, and no zone can convert it.
-        parsed = [None if p is not None and p.year == 1 else p for p in parsed]
-        if None not in parsed:
+        if raw == "unknown" or (parsed is not None and parsed.year == 1):
+            self._planned_last_end.pop(key, None)
+            return "unknown"
+        if parsed is not None:
             # input_datetime carries no zone: Home Assistant local time.
-            start, end = (
-                (value if value.tzinfo else value.replace(tzinfo=now.tzinfo)).astimezone(UTC)
-                for value in parsed
-            )
-            self._planned_last_window[key] = (start, end, now.astimezone(UTC))
-            return start, end
-        last = self._planned_last_window.get(key)
-        if last is not None and now < min(last[1], last[2] + PLANNED_WINDOW_HOLD):
-            return last[0], last[1]
-        self._planned_last_window.pop(key, None)
+            end = (parsed if parsed.tzinfo else parsed.replace(tzinfo=now.tzinfo)).astimezone(UTC)
+            self._planned_last_end[key] = (end, now.astimezone(UTC))
+            return end
+        last = self._planned_last_end.get(key)
+        if last is not None and now < min(last[0], last[1] + PLANNED_WINDOW_HOLD):
+            return last[0]
+        self._planned_last_end.pop(key, None)
         return None
 
     def _read_home_consumption_w_opt(self, entity_id: str | None) -> float | None:

@@ -18,7 +18,7 @@ Choose the behavior that matches your goal:
 | Coordinate with a wallbox that changes its own power from the grid meter | **Dynamic Power Control**, together with Solar Surplus |
 | Manage a charger that reports charging state but no watts | **EV charger without power telemetry** |
 | Keep predictive charging from promising the same solar to both battery and EV | **Expected remaining demand** and, when needed, its presence entity |
-| Keep grid import free for a device that plans when it runs, such as an evcc charge plan | **[Planned window](../configuration/excluded-devices.md#planned-window)** |
+| Keep grid import free for a device that plans when it runs, such as an evcc charge plan | **[Scheduled charge](../configuration/excluded-devices.md#scheduled-charge)** |
 
 ## Before you start
 
@@ -64,7 +64,7 @@ A state-only EV charger pauses battery charge and discharge when charging first 
 
 If the device has expected remaining demand configured, predictive charging subtracts that claim from the solar available to the battery. A presence entity releases the claim when the EV or device is absent. The [configuration page](../configuration/excluded-devices.md) contains the accepted units and presence rules.
 
-If the device has a [planned window](../configuration/excluded-devices.md#planned-window), predictive charging keeps the device's share of the **Maximum grid import** free in those quarter hours and charges the battery before or after them. **Device – Status** shows the window it read in its attributes.
+If the device has a [scheduled charge](../configuration/excluded-devices.md#scheduled-charge), predictive charging keeps the device's share of the **Maximum grid import** free in those quarter hours and charges the battery before or after them. **Device – Status** shows the end it read in its attributes.
 
 ## If it does not work
 

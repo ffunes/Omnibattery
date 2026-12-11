@@ -392,11 +392,8 @@
           "is_ev_charger": "Chargeur de VE (diagramme de flux uniquement)",
           "remaining_demand_sensor": "Demande restante prévue (kWh)",
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)",
-          "planned_start_sensor": "Fenêtre planifiée : début (facultatif)",
-          "planned_end_sensor": "Fenêtre planifiée : fin (facultatif)",
-          "planned_energy_sensor": "Énergie planifiée restante (kWh, facultatif)",
-          "planned_power_w": "Puissance pendant la fenêtre planifiée (W)",
-          "planned_slots_entity": "Entité avec les créneaux planifiés (facultatif)"
+          "planned_end_sensor": "Fin de la charge programmée (facultatif)",
+          "planned_power_w": "Puissance de charge maximale (W)"
         },
         "data_description": {
           "power_sensor": "Capteur numérique de puissance (W) de l'appareil. Facultatif pour les chargeurs VE sans télémétrie ; les configurations existantes ayant enregistré ici le capteur d'état restent compatibles.",
@@ -407,13 +404,10 @@
           "cover_home_when_active": "Nécessite Surplus Solaire et un capteur de production solaire. La batterie peut couvrir la consommation propre de la maison pendant que cet appareil est actif ; seule la part réseau de l'appareil reste exclue.",
           "ev_charger_no_telemetry": "✓ COCHÉ = Utilise le capteur appareil actif / charge VE au lieu d'une télémétrie numérique. Les configurations existantes ayant placé ce capteur dans le champ de puissance continuent de fonctionner. À la détection de charge, la batterie s'arrête 5 minutes ; ensuite elle charge seulement avec le surplus solaire et ne se décharge jamais pour le VE.",
           "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le diagramme animé des flux d'énergie, pour dessiner l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus. Ne change pas la façon dont la batterie gère l'appareil.",
-          "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois.",
+          "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois. Si la fin de la charge programmée est indiquée, c'est aussi l'énergie que cette charge prélève sur le réseau.",
           "remaining_demand_presence_sensor": "Ne compter la demande restante attendue que tant que cette entité signale l'appareil comme présent : on, true, home, connected, plugged ou present. Laisser vide pour toujours la compter. Pointez-la vers l'entité connected de votre borne si la source continue d'annoncer une demande alors que rien n'est branché : evcc annonce l'énergie jusqu'à l'objectif de SOC du véhicule, qu'une voiture soit là ou non, et réserver du solaire pour une voiture absente le retire à la batterie pour rien. Une entité indisponible ou inconnue compte comme absente, afin qu'un capteur en panne cesse de réserver plutôt que de réserver pour un appareil peut-être absent.",
-          "planned_start_sensor": "Entités de date et d'heure indiquant le début et la fin de la fenêtre pendant laquelle cet appareil prévoit de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_start et _end. La charge prédictive garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Laissez les deux vides pour conserver le comportement actuel.",
-          "planned_end_sensor": "Entités de date et d'heure indiquant le début et la fin de la fenêtre pendant laquelle cet appareil prévoit de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_start et _end. La charge prédictive garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Laissez les deux vides pour conserver le comportement actuel.",
-          "planned_energy_sensor": "Énergie (kWh) que l'appareil doit encore consommer dans la fenêtre planifiée. Elle détermine combien d'heures de la fenêtre sont gardées libres. Si le champ est vide, la demande restante prévue sert de plafond. Le charge_remaining_energy d'evcc compte jusqu'à la limite de charge du véhicule, ce qui peut dépasser le besoin du plan.",
-          "planned_power_w": "Puissance (W) que l'appareil consomme pendant son plan, par exemple 11000 pour une borne triphasée 16 A. Obligatoire si une fenêtre ou des créneaux planifiés sont indiqués.",
-          "planned_slots_entity": "Entité avec un attribut nommé slots ou plan contenant une liste d'heures de début et de fin (éventuellement power_w ou energy_kwh par créneau). Si elle est présente, elle remplace les entités de début et de fin, ce qui permet de suivre exactement les plans avec des interruptions."
+          "planned_end_sensor": "Entité de date et d'heure indiquant le moment où cet appareil prévoit d'avoir fini de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_end. La charge prédictive suppose que l'appareil consomme sa demande restante prévue pendant les heures les moins chères entre maintenant et ce moment, garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Nécessite la demande restante prévue et la puissance de charge maximale. Laissez vide pour conserver le comportement actuel.",
+          "planned_power_w": "Puissance la plus élevée (W) que l'appareil consomme pendant sa charge, par exemple 11000 pour une borne triphasée 16 A. Omnibattery ne régule pas la puissance de l'appareil : la valeur sert uniquement à calculer combien d'heures dure sa charge programmée et à planifier la batterie autour. Obligatoire si la fin de la charge programmée est indiquée."
         }
       },
       "add_more_excluded_devices": {
@@ -1014,9 +1008,8 @@
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
       "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie.",
-      "planned_window_incomplete": "Indiquez le début et la fin de la fenêtre planifiée, ou aucun des deux.",
-      "planned_window_needs_power": "Une fenêtre planifiée nécessite la puissance consommée par l'appareil.",
-      "planned_window_needs_energy": "Une fenêtre planifiée nécessite un capteur d'énergie : énergie planifiée ou demande restante prévue."
+      "planned_window_needs_power": "Une charge programmée nécessite la puissance de charge maximale de l'appareil.",
+      "planned_window_needs_energy": "Une charge programmée nécessite le capteur de demande restante prévue : il donne l'énergie restant à consommer."
     },
     "abort": {
       "ip_updated": "L'adresse IP de la batterie a changé ; la connexion a été mise à jour toute seule.",
@@ -1361,11 +1354,8 @@
           "is_ev_charger": "Chargeur de VE (diagramme de flux uniquement)",
           "remaining_demand_sensor": "Demande restante prévue (kWh)",
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)",
-          "planned_start_sensor": "Fenêtre planifiée : début (facultatif)",
-          "planned_end_sensor": "Fenêtre planifiée : fin (facultatif)",
-          "planned_energy_sensor": "Énergie planifiée restante (kWh, facultatif)",
-          "planned_power_w": "Puissance pendant la fenêtre planifiée (W)",
-          "planned_slots_entity": "Entité avec les créneaux planifiés (facultatif)"
+          "planned_end_sensor": "Fin de la charge programmée (facultatif)",
+          "planned_power_w": "Puissance de charge maximale (W)"
         },
         "data_description": {
           "remove_device": "Supprime cet appareil à la validation ; les autres champs de ce formulaire sont ignorés.",
@@ -1377,13 +1367,10 @@
           "cover_home_when_active": "Nécessite Surplus Solaire et un capteur de production solaire. La batterie peut couvrir la consommation propre de la maison pendant que cet appareil est actif ; seule la part réseau de l'appareil reste exclue.",
           "ev_charger_no_telemetry": "✓ COCHÉ = Utilise le capteur appareil actif / charge VE au lieu d'une télémétrie numérique. Les configurations existantes ayant placé ce capteur dans le champ de puissance continuent de fonctionner. À la détection de charge, la batterie s'arrête 5 minutes ; ensuite elle charge seulement avec le surplus solaire et ne se décharge jamais pour le VE.",
           "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le diagramme animé des flux d'énergie, pour dessiner l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus. Ne change pas la façon dont la batterie gère l'appareil.",
-          "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois.",
+          "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois. Si la fin de la charge programmée est indiquée, c'est aussi l'énergie que cette charge prélève sur le réseau.",
           "remaining_demand_presence_sensor": "Ne compter la demande restante attendue que tant que cette entité signale l'appareil comme présent : on, true, home, connected, plugged ou present. Laisser vide pour toujours la compter. Pointez-la vers l'entité connected de votre borne si la source continue d'annoncer une demande alors que rien n'est branché : evcc annonce l'énergie jusqu'à l'objectif de SOC du véhicule, qu'une voiture soit là ou non, et réserver du solaire pour une voiture absente le retire à la batterie pour rien. Une entité indisponible ou inconnue compte comme absente, afin qu'un capteur en panne cesse de réserver plutôt que de réserver pour un appareil peut-être absent.",
-          "planned_start_sensor": "Entités de date et d'heure indiquant le début et la fin de la fenêtre pendant laquelle cet appareil prévoit de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_start et _end. La charge prédictive garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Laissez les deux vides pour conserver le comportement actuel.",
-          "planned_end_sensor": "Entités de date et d'heure indiquant le début et la fin de la fenêtre pendant laquelle cet appareil prévoit de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_start et _end. La charge prédictive garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Laissez les deux vides pour conserver le comportement actuel.",
-          "planned_energy_sensor": "Énergie (kWh) que l'appareil doit encore consommer dans la fenêtre planifiée. Elle détermine combien d'heures de la fenêtre sont gardées libres. Si le champ est vide, la demande restante prévue sert de plafond. Le charge_remaining_energy d'evcc compte jusqu'à la limite de charge du véhicule, ce qui peut dépasser le besoin du plan.",
-          "planned_power_w": "Puissance (W) que l'appareil consomme pendant son plan, par exemple 11000 pour une borne triphasée 16 A. Obligatoire si une fenêtre ou des créneaux planifiés sont indiqués.",
-          "planned_slots_entity": "Entité avec un attribut nommé slots ou plan contenant une liste d'heures de début et de fin (éventuellement power_w ou energy_kwh par créneau). Si elle est présente, elle remplace les entités de début et de fin, ce qui permet de suivre exactement les plans avec des interruptions."
+          "planned_end_sensor": "Entité de date et d'heure indiquant le moment où cet appareil prévoit d'avoir fini de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_end. La charge prédictive suppose que l'appareil consomme sa demande restante prévue pendant les heures les moins chères entre maintenant et ce moment, garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Nécessite la demande restante prévue et la puissance de charge maximale. Laissez vide pour conserver le comportement actuel.",
+          "planned_power_w": "Puissance la plus élevée (W) que l'appareil consomme pendant sa charge, par exemple 11000 pour une borne triphasée 16 A. Omnibattery ne régule pas la puissance de l'appareil : la valeur sert uniquement à calculer combien d'heures dure sa charge programmée et à planifier la batterie autour. Obligatoire si la fin de la charge programmée est indiquée."
         }
       },
       "add_more_excluded_devices": {
@@ -1796,9 +1783,8 @@
       "host_or_serial_required": "Saisissez soit une adresse IP (TCP), soit le chemin d'un port série (Modbus RTU).",
       "missing_power_sensor": "Sélectionnez un capteur de puissance, ou activez Chargeur VE sans télémétrie et sélectionnez un capteur d'activité.",
       "missing_activity_sensor": "Sélectionnez un capteur appareil actif / charge VE pour le contrôle dynamique ou un chargeur sans télémétrie.",
-      "planned_window_incomplete": "Indiquez le début et la fin de la fenêtre planifiée, ou aucun des deux.",
-      "planned_window_needs_power": "Une fenêtre planifiée nécessite la puissance consommée par l'appareil.",
-      "planned_window_needs_energy": "Une fenêtre planifiée nécessite un capteur d'énergie : énergie planifiée ou demande restante prévue."
+      "planned_window_needs_power": "Une charge programmée nécessite la puissance de charge maximale de l'appareil.",
+      "planned_window_needs_energy": "Une charge programmée nécessite le capteur de demande restante prévue : il donne l'énergie restant à consommer."
     }
   },
   "selector": {

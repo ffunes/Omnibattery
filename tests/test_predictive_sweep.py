@@ -35,7 +35,7 @@ again with a load placed from its ``now`` (``PLANNED``), held to
   and reservation already reach it (``grid_ceiling_violations``).
 * R3 a zero reservation plans the same quarters as no load.
 * R5 I5 with the reservation aged: re-evaluated an hour later, the same
-  window less what the plan had the load draw keeps the rest of the plan.
+  end less what the plan had the load draw keeps the rest of the plan.
 
 and to I1, I4, I6, I7 and I8 on the reserved plans.
 
@@ -404,22 +404,22 @@ def test_sweep_daily(case):
     check("daily " + case_id(case), findings)
 
 
-def _window(now, h0, h1):
-    """The next h0..h1 that has not ended at ``now`` (today's or tomorrow's)."""
-    day = DAY if now < DAY + timedelta(hours=h1) else DAY + timedelta(days=1)
-    return day + timedelta(hours=h0), day + timedelta(hours=h1)
+def _next(now, hour):
+    """The next ``hour`` o'clock that has not passed at ``now`` (today's or tomorrow's)."""
+    day = DAY if now < DAY + timedelta(hours=hour) else DAY + timedelta(days=1)
+    return day + timedelta(hours=hour)
 
 
-# variant -> (now, end of the published prices) -> (window, kW, kWh, follows
-# solar surplus). Against the 5.75 kW ceiling: "night" leaves room, "full" takes
-# it all until sunrise, "straddle" sits across the end of the prices, "sun" on
-# the sunny hours.
+# variant -> (now, end of the published prices) -> (end, kW, kWh, follows solar
+# surplus). Against the 5.75 kW ceiling: "night" leaves room, "full" takes whole
+# the 8 cheapest hours before 08:00, "straddle" ends past the prices (those
+# quarters go first, the rest inside them), "sun" draws all the way to 15:00.
 PLANNED = {
-    "zero": lambda now, _end: (_window(now, 1, 4), 2.0, 0.0, False),
-    "night": lambda now, _end: (_window(now, 1, 4), 2.0, 6.0, False),
-    "full": lambda now, _end: (_window(now, 0, 8), 6.0, 48.0, False),
-    "straddle": lambda _now, end: ((end - timedelta(hours=2), end + timedelta(hours=2)), 3.0, 6.0, False),
-    "sun": lambda now, _end: (_window(now, 11, 15), 2.0, 6.0, True),
+    "zero": lambda now, _end: (_next(now, 4), 2.0, 0.0, False),
+    "night": lambda now, _end: (_next(now, 4), 2.0, 6.0, False),
+    "full": lambda now, _end: (_next(now, 8), 6.0, 48.0, False),
+    "straddle": lambda _now, end: (end + timedelta(hours=2), 3.0, 12.0, False),
+    "sun": lambda now, _end: (_next(now, 15), 2.0, 48.0, True),
 }
 PLANNED_CASES = CASES[::5][::SAMPLE]
 
@@ -427,9 +427,9 @@ PLANNED_CASES = CASES[::5][::SAMPLE]
 def with_load(sc: h.Scenario, variant: str, *, placed_at=None, drawn=0.0) -> h.Scenario:
     """The variant's load placed from ``placed_at`` (the scenario's now), less
     the ``drawn`` kWh it has already charged."""
-    (start, end), kw, kwh, sun = PLANNED[variant](placed_at or sc.now, sc.slots[-1].end)
+    end, kw, kwh, sun = PLANNED[variant](placed_at or sc.now, sc.slots[-1].end)
     return dataclasses.replace(sc, planned_loads=({
-        "name": variant, "power_w": kw * 1000.0, "window": [start.isoformat(), end.isoformat()],
+        "name": variant, "power_w": kw * 1000.0, "end": end.isoformat(),
         "energy_kwh": max(0.0, kwh - drawn), "solar_surplus": sun,
     },))
 
@@ -449,12 +449,10 @@ def evaluate_planned(case) -> list[tuple[str, str]]:
                 findings.append(("R3", f"a zero reservation booked {total(r):.2f}, no load {total(base):.2f}"))
             continue
         q = r.o.request
-        (start, end), _kw, _kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
-        # Not "straddle": the quarters past the prices are taken first.
-        if variant != "straddle" and start < q.horizon_end and end > q.now and not any(
-            x.pieces for x in r.loads
-        ):
-            findings.append((f"R2-{variant}", "the window is in the horizon but nothing was reserved"))
+        end, _kw, _kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
+        # Only "sun" draws from now on; the others may sit whole past the horizon.
+        if variant == "sun" and end > q.now and not any(x.pieces for x in r.loads):
+            findings.append((f"R2-{variant}", "the load draws from now but nothing was reserved"))
         broken = h.grid_ceiling_violations(r.o)
         if broken:
             findings.append((f"R2-{variant}", f"{len(broken)} quarter(s) past the ceiling, first {broken[0]}"))
@@ -467,7 +465,7 @@ def evaluate_planned(case) -> list[tuple[str, str]]:
         ]
 
         def aged(later, variant=variant, first=r):
-            # The same window an hour on, less what the plan had the load draw.
+            # The same end an hour on, less what the plan had the load draw.
             return with_load(later, variant, placed_at=sc.now,
                              drawn=planned_kwh(first.loads, sc.now, later.now))
 

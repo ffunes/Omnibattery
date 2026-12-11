@@ -8,7 +8,7 @@
   },
   "note": [
     "Reconstructed night from Feature Ideas #976 (measured by Varashi): Maximum Grid Import 3.5 kW, the car at 2.5 kW under evcc. The plan's expectation: the battery's slots inside the car's window are sized to about 1 kW less the house.",
-    "ASSUMED: the window 21:00-05:00 and 20 kWh (the whole window at 2.5 kW), every price (the same shape as the 26-Nov night), the house load, SOC 35 % at 19:30, the batteries, the efficiency, the margin, the max price and the peak shaving (3.5 kW, 25 %) as in #834, 2.8 kWh of sun tomorrow.",
+    "ASSUMED: the end at 05:00 and 20 kWh (21:00-05:00 at 2.5 kW, the cheapest 8 h from 19:30), every price (the same shape as the 26-Nov night), the house load, SOC 35 % at 19:30, the batteries, the efficiency, the margin, the max price and the peak shaving (3.5 kW, 25 %) as in #834, 2.8 kWh of sun tomorrow.",
     "PLAN (planned load in the plan): 0.14 kWh per quarter in 02:00-05:00, 1.67 kWh in the window, (3.5 - 2.5 - 0.4) kW x 0.25 h x sqrt(0.86); the rest, 2.87 kWh, in 05:00-06:00 at the ceiling less the house. Without the car: 5.75 kWh in 03:00-05:00."
   ],
   "level": "engine",
@@ -189,10 +189,7 @@
     {
       "name": "Car (evcc)",
       "power_w": 2500,
-      "window": [
-        "2026-11-10T21:00:00",
-        "2026-11-11T05:00:00"
-      ],
+      "end": "2026-11-11T05:00:00",
       "energy_kwh": 20.0
     }
   ],

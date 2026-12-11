@@ -7,9 +7,9 @@
     "url": "https://github.com/ffunes/Omnibattery/discussions/976"
   },
   "note": [
-    "Reconstructed night from Feature Ideas #976 (Burnd100): Maximum Grid Import 17.2 kW, a car at 11 kW for 2.5 h somewhere between 02:00 and 07:00 (evcc publishes only the first start and the last end), one battery of 13.68 kWh at 7.5 kW. House + car + battery must never pass the ceiling in the plan.",
-    "ASSUMED: the time zone, every price (a valley 03:00-05:30 inside the window), the house load, SOC 15 % at 22:00, min SOC 10 %, efficiency 0.85, 3 kWh of sun tomorrow; the window read as start/end with 27.5 kWh.",
-    "The 2.5 h are estimated as evcc plans them: the cheapest quarters of the window, so 03:00-05:30, which are also the battery's cheapest.",
+    "Reconstructed night from Feature Ideas #976 (Burnd100): Maximum Grid Import 17.2 kW, a car at 11 kW for 2.5 h somewhere before 07:00 (evcc publishes only when its plan ends), one battery of 13.68 kWh at 7.5 kW. House + car + battery must never pass the ceiling in the plan.",
+    "ASSUMED: the time zone, every price (a valley 03:00-05:30 inside the window), the house load, SOC 15 % at 22:00, min SOC 10 %, efficiency 0.85, 3 kWh of sun tomorrow; the end read as 07:00 with 27.5 kWh.",
+    "The 2.5 h are estimated as evcc plans them: the cheapest quarters before the end, so 03:00-05:30, which are also the battery's cheapest.",
     "PLAN (planned load in the plan): 12.31 kWh in 03:00-05:30 at 1.31 kWh per quarter, (17.2 - 11 - 0.5) kW x 0.25 h x sqrt(0.85); without the car the same 12.31 kWh at 1.73 per quarter (7.5 kW) in 03:30-05:30."
   ],
   "level": "engine",
@@ -181,10 +181,7 @@
     {
       "name": "Car (evcc)",
       "power_w": 11000,
-      "window": [
-        "2026-12-07T02:00:00",
-        "2026-12-07T07:00:00"
-      ],
+      "end": "2026-12-07T07:00:00",
       "energy_kwh": 27.5
     }
   ],
