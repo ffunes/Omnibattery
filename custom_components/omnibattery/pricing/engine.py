@@ -8488,6 +8488,7 @@ class PricingManager:
                 self._controller._dp_last_eval_excluded_claim_kwh = None
                 self._controller._dp_excluded_demand_reeval_at = None
                 self._controller._dp_excluded_demand_reeval_count = 0
+                self._controller._dp_planned_basis = None  # the loads stay: the panel draws them
                 self._controller._dp_last_eval_solar_remaining_kwh = None
                 self._controller._dp_last_eval_solar_produced_kwh = None
                 self._controller._dp_last_eval_solar_periods = None

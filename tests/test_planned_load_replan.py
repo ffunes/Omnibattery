@@ -160,10 +160,14 @@ def test_nothing_between_midnight_and_0005():
     assert manager._planned_load_reeval(_at(24, 6)) is not None
 
 
-def test_the_same_readings_on_the_plan_s_curve_move_nothing(monkeypatch):
+@pytest.mark.parametrize("name", [
+    "976-varashi-26nov-car-fills-the-night",  # the whole window
+    "976-burnd100-7dec-11kw-car-estimated",  # 2.5 h placed by price
+])
+def test_the_same_readings_on_the_plan_s_curve_move_nothing(monkeypatch, name):
     # The trigger reads the loads again on what the control build estimated
     # them on, not on a curve of its own: a tick later nothing has moved.
-    scenario = h.load_scenario(h.SCENARIO_DIR / "976-varashi-26nov-car-fills-the-night.json")
+    scenario = h.load_scenario(h.SCENARIO_DIR / f"{name}.json")
     box = {}
     real = h._controller
 
@@ -220,6 +224,48 @@ def test_dynamic_pricing_re_plans_when_the_planned_load_moves():
     assert len(evaluations) == 1
     assert manager._controller._dp_planned_load_reeval_count == 1
     assert manager._controller._dp_planned_load_reeval_at == _at(22, 5)
+
+
+def test_the_day_reset_waits_for_the_day_s_own_evaluation():
+    # Like the other triggers' references: from 00:06 until the day's plan is
+    # built a moved window must not re-plan (an hour-0 deferral would spend a
+    # retry of the ladder).
+    device = _Device(_at(25), _at(28), 10.8)
+    manager = _planned(
+        device, _at(22),
+        _dynamic_pricing_schedule=None, _dynamic_pricing_evaluated_date=DAY.date(),
+        _dp_eval_retry_count=0, _dp_config_dirty=False, _current_price_slot_active=False,
+        _dp_eval_projection=None,
+    )
+    device.window = (_at(27), _at(30))
+    manager._now = lambda: _at(24, 6)
+    for name in ("_maybe_refresh_service_prices", "_check_dp_pre_slot_reevaluation"):
+        setattr(manager, name, _no_io)
+    manager._carry_over_held_slots = lambda _now: None
+    manager._clear_plan_orders = lambda: None
+    manager._reset_predictive_demand_runtime = lambda: None
+    manager.clear_curtailment_runtime = lambda _reason: None
+    manager._clear_surplus_hold = lambda _reason: None
+    manager._dp_eval_retry_due = lambda _now: False
+    manager._is_evening_reevaluation_time = lambda: False
+    manager._is_dp_soc_drop_reeval = lambda: False
+    manager._is_weekly_overdue = lambda _now: False
+    manager._is_excluded_demand_reeval = lambda _now: False
+    manager._is_solar_forecast_reeval = lambda _now: False
+    manager._is_price_publication_reeval = lambda _now: False
+
+    async def evaluate(**_kwargs):
+        raise RuntimeError("re-planned")
+
+    async def end_of_triggers(_reason):
+        raise RuntimeError("no trigger fired")
+
+    manager._evaluate_dynamic_pricing = evaluate
+    manager._refresh_surplus_hold_plan = end_of_triggers
+    with pytest.raises(RuntimeError, match="no trigger fired"):
+        asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
+    assert manager._controller._dp_planned_basis is None
+    assert manager._controller._dp_planned_loads  # the plan in force keeps its loads
 
 
 def test_time_slot_re_evaluates_when_the_planned_load_moves():

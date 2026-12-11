@@ -44,7 +44,10 @@ A file with `planned_loads` is also held to rule R2, which `xfail` never
 covers: the plan's quarters must carry the loads' reservation, and in no
 quarter may the grid charge, the house import the plan sees and the
 reservation pass the import ceiling (no grid charge where house and
-reservation already reach it).
+reservation already reach it). And to rule R4: with High-Price Sale paying
+only inside the reservation, the night sells there without the load and
+nowhere the load reserved with it (a file whose battery cannot sell there
+fails the first half: the rule would not be tested).
 
 ## Assertions (`expected`)
 
