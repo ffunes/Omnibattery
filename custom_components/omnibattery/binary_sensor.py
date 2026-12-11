@@ -25,6 +25,7 @@ from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .pricing import shown_slot_purpose
+from .pricing.planned_load import planned_kwh
 from .solar_forecast import read_solar_forecast_kwh
 
 _LOGGER = logging.getLogger(__name__)
@@ -643,6 +644,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
         "energy_deadlines", "slot_energy_targets_kwh", "slot_deadlines",
         "decision_reason", "solar_forecast_periods",
         "energy_horizon_end", "overnight_consumption_kwh",
+        "planned_loads", "planned_loads_kwh",
     })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
@@ -952,6 +954,23 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
                 )
             attrs["slot_energy_targets_kwh"] = targets
             attrs["slot_deadlines"] = deadlines
+
+        # The excluded devices' planned loads (evcc) the last plan reserved import for.
+        planned = [
+            load for load in getattr(self.controller, "_dp_planned_loads", None) or () if load.pieces
+        ]
+        if planned:
+            attrs["planned_loads"] = [
+                {
+                    "device": load.name,
+                    "start": load.pieces[0].start.isoformat(),
+                    "end": load.pieces[-1].end.isoformat(),
+                    "kwh": round(planned_kwh([load], load.pieces[0].start, load.pieces[-1].end), 3),
+                    "source": "slots" if load.exact else "estimated",
+                }
+                for load in planned
+            ]
+            attrs["planned_loads_kwh"] = round(sum(item["kwh"] for item in attrs["planned_loads"]), 3)
 
         # Keep the live remainder current even between pricing reevaluations.
         # This also gives legacy whole-day forecast sensors the same dashboard
