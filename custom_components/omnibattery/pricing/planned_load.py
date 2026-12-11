@@ -10,9 +10,12 @@ timezone, or naive local wall time when ``now`` is naive.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+import math
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
+
+_QUARTER = timedelta(minutes=15)
 
 STATUS_VALID = "valid"
 STATUS_NO_PLAN = "no_plan"
@@ -73,4 +76,187 @@ def reserve_planned_import(intervals: list, loads: Iterable[PlannedLoad]) -> lis
         if kwh > 0:
             item = replace(item, reserved_import_kwh=item.reserved_import_kwh + kwh)
         out.append(item)
+    return out
+
+
+def resolve_planned_load(
+    name: str,
+    *,
+    window: tuple[datetime | None, datetime | None] | None,
+    energy_kwh: Iterable[float | None],
+    power_w: float,
+    slots: object,
+    present: bool,
+    solar_surplus: bool,
+    now: datetime,
+    horizon_end: datetime | None,
+    price_slots: Sequence = (),
+) -> PlannedLoad | None:
+    """What one device plans to draw, from values its entities already gave.
+
+    ``now`` is aware: naive inputs are read in its timezone and every time
+    returned is in it. ``window`` is (start, end) as read, (None, None) when
+    both read "unknown" (no plan), None when nothing usable was read.
+    ``energy_kwh`` lists the energy figures in order of preference: the first
+    that is not None wins. ``slots`` is the raw slot list, None if absent; a
+    usable one wins over the window. ``present`` False reserves nothing.
+    ``horizon_end`` None does not clip (the device status needs no horizon).
+    Returns None when there is nothing to go on.
+    """
+    tz = now.tzinfo
+
+    def utc(value: datetime) -> datetime:
+        # Aware arithmetic on a shared tzinfo is wall clock: wrong across DST.
+        # Via ``tz`` first so a time it cannot hold (year 1) fails here, not on the way out.
+        return (value if value.tzinfo else value.replace(tzinfo=tz)).astimezone(tz).astimezone(UTC)
+
+    now = utc(now)
+    horizon = utc(horizon_end) if horizon_end is not None else None
+    exact = _parse_slots(slots, power_w, utc) if slots is not None else None
+
+    def load(status, start=None, end=None, energy=None, pieces=()):
+        return PlannedLoad(
+            name,
+            status,
+            exact=exact is not None,
+            window=None if start is None else (start.astimezone(tz), end.astimezone(tz)),
+            energy_kwh=energy,
+            pieces=tuple(
+                PlannedPiece(p.start.astimezone(tz), p.end.astimezone(tz), p.power_w)
+                for p in _clip(pieces, now, horizon)
+            ),
+            solar_surplus=solar_surplus,
+        )
+
+    if exact is not None:
+        if not exact:
+            return load(STATUS_NO_PLAN)
+        start, end = exact[0].start, exact[-1].end
+        live = _clip(exact, now, None)
+        if not live:
+            return load(STATUS_PAST, start, end)
+        if not present:
+            return load(STATUS_VALID, start, end, 0.0)
+        energy = sum(p.power_w / 1000.0 * (p.end - p.start).total_seconds() / 3600.0 for p in live)
+        return load(STATUS_VALID, start, end, energy, live)
+
+    if window is None:
+        return None
+    if window == (None, None):
+        return load(STATUS_NO_PLAN)
+    start, end = utc(window[0]), utc(window[1])
+    if end <= start:
+        return load(STATUS_INVALID, start, end)
+    if end <= now:
+        return load(STATUS_PAST, start, end)
+    energy = next((value for value in energy_kwh if value is not None), None)
+    if energy is None:
+        return load(STATUS_NO_ENERGY, start, end)
+    if not present:
+        energy = 0.0
+    prices = [(utc(s.start), utc(s.end), s.price) for s in price_slots]
+    return load(STATUS_VALID, start, end, energy, _estimate(max(start, now), end, energy, power_w, prices))
+
+
+def _estimate(
+    start: datetime, end: datetime, energy_kwh: float, power_w: float, prices: list
+) -> list[PlannedPiece]:
+    """Where in ``start``..``end`` the device draws ``energy_kwh``, as evcc plans it.
+
+    The cheapest clock-aligned quarters, later first on a tie, and the
+    leftover trimmed off the earliest chosen one. UTC in, UTC out.
+    """
+    if energy_kwh <= 0:
+        return []
+    hours = energy_kwh * 1000.0 / power_w
+    # Compared as floats: an absurd figure would overflow a timedelta.
+    if hours * 3600.0 >= (end - start).total_seconds():
+        return [PlannedPiece(start, end, power_w)]
+    needed = timedelta(hours=hours)
+    quarters = []
+    q = start - timedelta(minutes=start.minute % 15, seconds=start.second, microseconds=start.microsecond)
+    while q < end:
+        a, b = max(q, start), min(q + _QUARTER, end)
+        price = next((p for s, e, p in prices if s <= a < e and p is not None), None)
+        quarters.append((a, b, price))
+        q += _QUARTER
+    published = [p for _a, _b, p in quarters if p is not None]
+    # Unpriced quarters tie at the window's mean; no prices at all: one block at the end.
+    mean = sum(published) / len(published) if published else 0.0
+    chosen, total = [], timedelta(0)
+    for a, b, price in sorted(quarters, key=lambda q: (mean if q[2] is None else q[2], -q[0].timestamp())):
+        if total >= needed:
+            break
+        chosen.append([a, b])
+        total += b - a
+    chosen.sort()
+    excess = total - needed
+    while excess > timedelta(0):
+        a, b = chosen[0]
+        if b - a <= excess:
+            excess -= b - a
+            chosen.pop(0)
+        else:
+            chosen[0][0] = a + excess
+            break
+    return _merge([PlannedPiece(a, b, power_w) for a, b in chosen])
+
+
+def _parse_slots(raw: object, power_w: float, utc) -> list[PlannedPiece] | None:
+    """A slot list as pieces (UTC, sorted, merged); None when it is not usable.
+
+    Each slot has ``start`` and ``end`` (ISO text or datetime) and optionally
+    ``power_w`` or ``energy_kwh``; evcc's ``value`` (a price) is ignored.
+    """
+    if not isinstance(raw, (list, tuple)):
+        return None
+    pieces = []
+    try:
+        for slot in raw:
+            start, end = (
+                utc(v if isinstance(v, datetime) else datetime.fromisoformat(v))
+                for v in (slot["start"], slot["end"])
+            )
+            if end <= start:
+                return None
+            if slot.get("power_w") is not None:
+                power = float(slot["power_w"])
+            elif slot.get("energy_kwh") is not None:
+                power = float(slot["energy_kwh"]) * 1000.0 / ((end - start).total_seconds() / 3600.0)
+            else:
+                power = power_w
+            if not math.isfinite(power) or power < 0:
+                return None
+            pieces.append(PlannedPiece(start, end, power))
+    except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
+        return None
+    return _merge(sorted(pieces, key=lambda p: p.start))
+
+
+def _merge(pieces: list[PlannedPiece]) -> list[PlannedPiece]:
+    """Sorted pieces without overlaps, contiguous ones of equal power joined.
+
+    One device draws once: on an overlap the earlier piece keeps the time.
+    """
+    out: list[PlannedPiece] = []
+    for piece in pieces:
+        if out and piece.start < out[-1].end:
+            if piece.end <= out[-1].end:
+                continue
+            piece = replace(piece, start=out[-1].end)
+        if out and out[-1].end == piece.start and out[-1].power_w == piece.power_w:
+            out[-1] = replace(out[-1], end=piece.end)
+        else:
+            out.append(piece)
+    return out
+
+
+def _clip(pieces, start: datetime, end: datetime | None) -> list[PlannedPiece]:
+    """The part of ``pieces`` between ``start`` and ``end`` (None: no end)."""
+    out = []
+    for piece in pieces:
+        a = max(piece.start, start)
+        b = piece.end if end is None else min(piece.end, end)
+        if a < b:
+            out.append(replace(piece, start=a, end=b))
     return out

@@ -14,13 +14,18 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime, timedelta
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import UnitOfEnergy
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
+
+from ..pricing.planned_load import STATUS_INVALID, PlannedLoad, resolve_planned_load
+from .entity_naming import excluded_device_name
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -85,6 +90,8 @@ DYNAMIC_CONTROL_INITIAL_YIELD = timedelta(seconds=30)
 DYNAMIC_CONTROL_REYIELD = timedelta(seconds=20)
 DYNAMIC_CONTROL_SOLAR_STEP_W = 200.0
 DYNAMIC_CONTROL_FALLBACK_PROBE = timedelta(minutes=5)
+# How long a planned window read before its entities went unavailable still counts.
+PLANNED_WINDOW_HOLD = timedelta(minutes=60)
 
 
 class ExternalLoads:
@@ -116,6 +123,9 @@ class ExternalLoads:
         # What calculate_adjustment did with each device on its last run, by
         # index: rule, power, adjustment. device_state() turns it into a state.
         self.device_status: dict[int, dict[str, Any]] = {}
+        # Last readable planned window per device, in UTC: (start, end, read at).
+        self._planned_last_window: dict[tuple, tuple[datetime, datetime, datetime]] = {}
+        self._planned_status: dict[int, str] = {}
 
     def _clear_dynamic_power_control_state(self, key: str) -> None:
         """Forget the runtime latch/probe state for one excluded device."""
@@ -672,6 +682,12 @@ class ExternalLoads:
                 or (sensor and sensor in (dpc.get("discharge_blocked_devices") or []))
             ),
         }
+        # Status only: no prices, no horizon.
+        planned = self._planned_load(index, device, dt_util.now(), None, ())
+        if planned is not None:
+            attrs["planned_window_start"] = planned.window and planned.window[0].isoformat()
+            attrs["planned_window_end"] = planned.window and planned.window[1].isoformat()
+            attrs["planned_window_status"] = planned.status
         if rule in (None, "paused", "unmeasured", "idle"):
             if rule == "unmeasured":
                 attrs["power_w"] = attrs["adjustment_w"] = None
@@ -780,7 +796,7 @@ class ExternalLoads:
             raw = EnergyConverter.convert(raw, str(unit), UnitOfEnergy.KILO_WATT_HOUR)
         except (HomeAssistantError, ValueError, TypeError):
             _LOGGER.debug(
-                "Remaining-demand sensor %s reports unit %s, which is not an "
+                "Energy sensor %s reports unit %s, which is not an "
                 "energy unit; ignoring its claim",
                 entity_id,
                 unit,
@@ -871,6 +887,124 @@ class ExternalLoads:
             state.state,
         )
         return False
+
+    def planned_loads(
+        self, *, now: datetime, horizon_end: datetime, price_slots: Sequence
+    ) -> list[PlannedLoad]:
+        """What the excluded devices with a planned window or slots plan to draw.
+
+        Every time returned is in ``now``'s frame: aware in its timezone, or
+        naive local wall time when ``now`` is naive (the control plan's clock).
+        """
+        local_now = (
+            dt_util.as_local(now)
+            if now.tzinfo
+            else now.replace(tzinfo=dt_util.get_default_time_zone())
+        )
+
+        def frame(value: datetime) -> datetime:
+            return value.replace(tzinfo=None) if now.tzinfo is None else value.astimezone(now.tzinfo)
+
+        loads = []
+        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+            load = self._planned_load(index, device, local_now, horizon_end, price_slots)
+            if load is None:
+                continue
+            loads.append(replace(
+                load,
+                window=None if load.window is None else (frame(load.window[0]), frame(load.window[1])),
+                pieces=tuple(replace(p, start=frame(p.start), end=frame(p.end)) for p in load.pieces),
+            ))
+        return loads
+
+    def _planned_load(
+        self,
+        index: int,
+        device: dict,
+        now: datetime,
+        horizon_end: datetime | None,
+        price_slots: Sequence,
+    ) -> PlannedLoad | None:
+        """One device's planned load, ``now`` aware in local time; None if it has none.
+
+        Only a device the home sensor sees reserves. One outside it, or a
+        charger without telemetry (its demand stays in the consumption
+        forecast), is left as if unconfigured. Disabled or absent: nothing
+        reserved, but the window is still reported. The exclusion percentage
+        does not scale the reservation: the device draws its full power.
+        """
+        start_id = device.get("planned_start_sensor")
+        end_id = device.get("planned_end_sensor")
+        slots_id = device.get("planned_slots_entity")
+        if not ((start_id and end_id) or slots_id):
+            return None
+        if device.get("ev_charger_no_telemetry", False) or not device.get("included_in_consumption", True):
+            return None
+        try:
+            power_w = float(device.get("planned_power_w"))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(power_w) or power_w <= 0:
+            return None
+        slots = None
+        state = self._hass.states.get(slots_id) if slots_id else None
+        if state is not None and state.state != "unavailable":
+            slots = state.attributes.get("slots", state.attributes.get("plan"))
+        load = resolve_planned_load(
+            excluded_device_name(self._hass, device),
+            window=self._planned_window((index, start_id, end_id), now) if start_id and end_id else None,
+            energy_kwh=(
+                self._read_sensor_kwh_opt(device.get("planned_energy_sensor")),
+                self._read_sensor_kwh_opt(device.get("remaining_demand_sensor")),
+            ),
+            power_w=power_w,
+            slots=slots,
+            present=device.get("enabled", True) and self._demand_is_present(device),
+            solar_surplus=device.get("allow_solar_surplus", False),
+            now=now,
+            horizon_end=horizon_end,
+            price_slots=price_slots,
+        )
+        status = None if load is None else load.status
+        if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
+            _LOGGER.warning(
+                "Excluded device %s: its planned window ends (%s) before it starts (%s); "
+                "nothing is reserved",
+                load.name,
+                load.window[1],
+                load.window[0],
+            )
+        self._planned_status[index] = status
+        return load
+
+    def _planned_window(self, key: tuple, now: datetime):
+        """(start, end) in UTC, (None, None) when both read "unknown", or None.
+
+        "unknown" is evcc's "no plan". While the entities are unavailable, or
+        only one of the two dates reads, the last reading holds until its end
+        passes or for PLANNED_WINDOW_HOLD.
+        """
+        _index, start_id, end_id = key
+        states = [self._hass.states.get(entity_id) for entity_id in (start_id, end_id)]
+        raw = [state.state if state is not None else "unavailable" for state in states]
+        parsed = [dt_util.parse_datetime(value) for value in raw]
+        # evcc's own "no plan" is year 1: ha-evcc turns it into unknown, a raw REST sensor does not.
+        if all(value == "unknown" or (p is not None and p.year == 1) for value, p in zip(raw, parsed)):
+            self._planned_last_window.pop(key, None)
+            return None, None
+        if None not in parsed:
+            # input_datetime carries no zone: Home Assistant local time.
+            start, end = (
+                (value if value.tzinfo else value.replace(tzinfo=now.tzinfo)).astimezone(UTC)
+                for value in parsed
+            )
+            self._planned_last_window[key] = (start, end, now.astimezone(UTC))
+            return start, end
+        last = self._planned_last_window.get(key)
+        if last is not None and now < min(last[1], last[2] + PLANNED_WINDOW_HOLD):
+            return last[0], last[1]
+        self._planned_last_window.pop(key, None)
+        return None
 
     def _read_home_consumption_w_opt(self, entity_id: str | None) -> float | None:
         """Read Home Consumption only when its balance is currently coherent.
