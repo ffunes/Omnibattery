@@ -1291,11 +1291,11 @@ class ChargeDischargeController:
         self._dp_planned_loads = ()  # PlannedLoad list the last control plan (DP or Time Slot) reserved
         self._dp_planned_basis = None  # (horizon end, price slots) they were estimated on; None: no plan yet
         self._dp_planned_overruns = ()  # (start, end) where house + planned load pass the import cap
-        self._dp_planned_load_reeval_at = None  # last planned-load-driven re-evaluation (cooldown)
-        self._dp_planned_load_reeval_count = 0  # such re-evaluations today (daily cap)
+        self._dp_planned_load_reeval_at = None  # last planned-load-driven re-evaluation (its wait starts here)
+        self._dp_planned_load_reeval_step = 0  # which REEVAL_BACKOFF_MIN wait follows it
         self._dp_last_eval_excluded_claim_kwh = None  # excluded-device solar claim at last DP (re)eval (#341)
-        self._dp_excluded_demand_reeval_at = None  # last claim-driven re-evaluation (cooldown)
-        self._dp_excluded_demand_reeval_count = 0  # claim-driven re-evaluations today (daily cap)
+        self._dp_excluded_demand_reeval_at = None  # last claim-driven re-evaluation (its wait starts here)
+        self._dp_excluded_demand_reeval_step = 0  # which REEVAL_BACKOFF_MIN wait follows it
         self._dp_last_eval_solar_remaining_kwh = None  # remaining solar forecast at last DP (re)eval
         self._dp_last_eval_solar_produced_kwh = None  # solar produced when that forecast was read
         self._dp_last_eval_solar_periods = None  # dated forecast periods at last DP (re)eval

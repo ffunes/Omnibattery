@@ -58,7 +58,7 @@ def _planned(device, at, **state):
         _dp_planned_loads=tuple(device.planned_loads(now=at, horizon_end=HORIZON, price_slots=PRICES)),
         _dp_planned_basis=(HORIZON, PRICES),
         _dp_planned_load_reeval_at=None,
-        _dp_planned_load_reeval_count=0,
+        _dp_planned_load_reeval_step=0,
         **state,
     )
     return PricingManager(SimpleNamespace(config=SimpleNamespace(time_zone="UTC")), controller)
@@ -112,35 +112,43 @@ def test_seconds_of_jitter_do_not_fire(seconds):
     assert manager._planned_load_reeval(_at(19, 30, 10)) is None
 
 
-def test_a_drop_fires_free_of_the_daily_cap():
+def test_a_drop_waits_only_the_first_step():
     device = _Device(_at(28), 10.8)
     manager = _planned(device, _at(22))
     controller = manager._controller
-    controller._dp_planned_load_reeval_count = 4
-    controller._dp_planned_load_reeval_at = _at(20)
+    controller._dp_planned_load_reeval_step = 2  # growths wait an hour
+    controller._dp_planned_load_reeval_at = _at(21, 45)
     device.end = None  # evcc: no plan any more
     move = manager._planned_load_reeval(_at(22, 5))
     assert move is not None and move[1] is False
     manager._spend_planned_load_reeval(_at(22, 5), move)
-    assert controller._dp_planned_load_reeval_count == 4
+    assert controller._dp_planned_load_reeval_step == 2
     assert controller._dp_planned_load_reeval_at == _at(22, 5)
     # The reference moved with it: the same readings do not fire again.
     assert manager._planned_load_reeval(_at(22, 30)) is None
 
 
-def test_a_growth_spends_the_daily_cap():
+def test_each_growth_in_a_row_waits_longer_and_none_is_refused():
     device = _Device(_at(28), 10.8)
     manager = _planned(device, _at(22))
-    device.end = _at(30)
-    move = manager._planned_load_reeval(_at(22, 5))
-    manager._spend_planned_load_reeval(_at(22, 5), move)
-    assert manager._controller._dp_planned_load_reeval_count == 1
-    manager._controller._dp_planned_load_reeval_count = 4
-    device.end = _at(28)
-    assert manager._planned_load_reeval(_at(23)) is None
-    # Yesterday's spent cap does not count today.
-    manager._controller._dp_planned_load_reeval_at = _at(22, 5) - timedelta(days=1)
-    assert manager._planned_load_reeval(_at(23)) is not None
+    controller = manager._controller
+
+    def grow(end, at):
+        device.end = end
+        move = manager._planned_load_reeval(at)
+        if move is not None:
+            manager._spend_planned_load_reeval(at, move)
+        return move is not None
+
+    assert grow(_at(30), _at(22, 5)) and controller._dp_planned_load_reeval_step == 0
+    assert not grow(_at(28), _at(22, 19))  # 15 minutes after the first
+    assert grow(_at(28), _at(22, 20)) and controller._dp_planned_load_reeval_step == 1
+    assert not grow(_at(30), _at(22, 49))  # 30 after the second
+    assert grow(_at(30), _at(22, 50)) and controller._dp_planned_load_reeval_step == 2
+    assert not grow(_at(28), _at(23, 49))  # an hour from then on
+    assert grow(_at(28), _at(23, 50)) and controller._dp_planned_load_reeval_step == 2
+    # A calm hour after that wait ended: the next growth starts the row over.
+    assert grow(_at(30), _at(25, 50)) and controller._dp_planned_load_reeval_step == 0
 
 
 def test_the_15_minute_wait():
@@ -222,7 +230,7 @@ def test_dynamic_pricing_re_plans_when_the_planned_load_moves():
     with pytest.raises(RuntimeError, match="stop after the trigger"):
         asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
     assert len(evaluations) == 1
-    assert manager._controller._dp_planned_load_reeval_count == 1
+    assert manager._controller._dp_planned_load_reeval_step == 0
     assert manager._controller._dp_planned_load_reeval_at == _at(22, 5)
 
 
@@ -278,7 +286,7 @@ def test_time_slot_re_evaluates_when_the_planned_load_moves():
     )
     controller._dp_planned_basis = (now + timedelta(hours=8), ())
     controller._dp_planned_load_reeval_at = None
-    controller._dp_planned_load_reeval_count = 0
+    controller._dp_planned_load_reeval_step = 0
 
     asyncio.run(engine.handle_time_slot_predictive_charging())
     assert calls == []  # nothing moved
@@ -286,7 +294,7 @@ def test_time_slot_re_evaluates_when_the_planned_load_moves():
     device.end = now + timedelta(hours=6)
     asyncio.run(engine.handle_time_slot_predictive_charging())
     assert calls == [now]
-    assert controller._dp_planned_load_reeval_count == 1
+    assert controller._dp_planned_load_reeval_step == 0
     assert controller._dp_planned_load_reeval_at == now
 
 
@@ -364,7 +372,7 @@ def test_a_car_that_starts_before_its_estimate_re_plans_once():
 def test_a_car_that_starts_after_its_estimate_re_plans_once():
     # 50 minutes late (03:00): the wait re-plans nothing, the start once. Each
     # re-read from a later now slid the unused cheap minutes into a new
-    # quarter and spent the day's four re-plans within the hour.
+    # quarter and re-planned four times within the hour.
     assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(27)) == 1
 
 

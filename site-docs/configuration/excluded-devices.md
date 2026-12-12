@@ -150,7 +150,7 @@ With a planned load, **Device – Status** also shows the end read and its state
 
     evcc users can select `sensor.evcc_<loadpoint>_charge_remaining_energy` and pair it with `binary_sensor.evcc_<loadpoint>_connected`.
 
-    The reservation is spread in proportion to the energy in today's remaining solar intervals. A [planned load](#planned-load) tells Omnibattery when the device will consume; the energy it places is not claimed from the sun again. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, with at least 15 minutes between those evaluations and no more than 4 claim-driven evaluations per day. Diagnostics publish the current value as `excluded_demand_claim_kwh` alongside `solar_surplus_kwh` and `solar_available_to_battery_kwh` on **Predictive Charging Active**.
+    The reservation is spread in proportion to the energy in today's remaining solar intervals. A [planned load](#planned-load) tells Omnibattery when the device will consume; the energy it places is not claimed from the sun again. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, waiting 15 minutes after such a re-plan, then 30, then an hour while they keep coming, and 15 again after a calm hour; a claim that shrinks always waits just 15 minutes. Diagnostics publish the current value as `excluded_demand_claim_kwh` alongside `solar_surplus_kwh` and `solar_available_to_battery_kwh` on **Predictive Charging Active**.
 
     **Planned load**
 

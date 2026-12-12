@@ -150,7 +150,7 @@ Con una carga prevista, **Dispositivo – Estado** muestra también el fin leíd
 
     Los usuarios de evcc pueden seleccionar `sensor.evcc_<loadpoint>_charge_remaining_energy` y vincularlo con `binary_sensor.evcc_<loadpoint>_connected`.
 
-    La reserva se distribuye en proporción a la energía en los intervalos solares restantes de hoy. Una [carga prevista](#carga-prevista) le dice a Omnibattery cuándo consumirá el dispositivo; la energía que coloca no se vuelve a reclamar del sol. El pronóstico de mañana no se reduce en una proyección cruzada a medianoche. La carga predictiva puede volver a planificarse cuando el reclamo cambia en al menos 2 kWh, con al menos 15 minutos entre esas evaluaciones y no más de 4 evaluaciones basadas en reclamo por día. Los diagnósticos publican el valor actual como `excluded_demand_claim_kwh` junto con `solar_surplus_kwh` y `solar_available_to_battery_kwh` en **Carga predictiva activa**.
+    La reserva se distribuye en proporción a la energía en los intervalos solares restantes de hoy. Una [carga prevista](#carga-prevista) le dice a Omnibattery cuándo consumirá el dispositivo; la energía que coloca no se vuelve a reclamar del sol. El pronóstico de mañana no se reduce en una proyección cruzada a medianoche. La carga predictiva puede volver a planificarse cuando el reclamo cambia en al menos 2 kWh, esperando 15 minutos tras una de esas replanificaciones, luego 30 y luego una hora mientras se sigan encadenando, y de nuevo 15 tras una hora de calma; un reclamo que baja espera siempre solo 15 minutos. Los diagnósticos publican el valor actual como `excluded_demand_claim_kwh` junto con `solar_surplus_kwh` y `solar_available_to_battery_kwh` en **Carga predictiva activa**.
 
     **Carga prevista**
 
