@@ -1,4 +1,4 @@
-"""Panel 'Coche' tab: present only with a charger, rows from the charger device."""
+"""Panel 'Coche' tab: present only with a charger, a battery-style card per charger device."""
 import json
 import re
 import shutil
@@ -29,6 +29,7 @@ hass.entities = {
   "sensor.wb_status": ent("sensor.wb_status", "charger_status", "d1"),
   "sensor.wb_control": ent("sensor.wb_control", "charger_control_status", "d1"),
   "select.wb_mode": ent("select.wb_mode", "charger_mode", "d1"),
+  "switch.wb_off": ent("switch.wb_off", "charger_control_enabled", "d1"),
 };
 hass.devices = { d1: { name: "Wallbox" } };
 hass.states = {
@@ -38,16 +39,16 @@ hass.states = {
     energy_kwh: 0.92, uncovered_kwh: 1.5, cost: 0.09, provisional: true } }),
   "select.wb_mode": st("solar", "Wallbox Charging mode"),
 };
-inst._cocheEl = { innerHTML: "", querySelectorAll: () => [] };
 out.devices = inst._chargerDevices();
-inst._patchCoche();
-out.html = inst._cocheEl.innerHTML;
+out.model = inst._chargerModel();
+out.html = inst._chargerPlanHtml(hass.states["sensor.wb_control"].attributes.plan);
+out.empty = inst._chargerPlanHtml(null);
 console.log(JSON.stringify(out));
 """
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-def test_coche_tab_renders_charger_rows_and_plan(tmp_path):
+def test_coche_tab_model_and_plan(tmp_path):
     script = tmp_path / "h.js"
     script.write_text(HARNESS, encoding="utf-8")
     hass = {"entities": {}, "states": {}}
@@ -56,16 +57,19 @@ def test_coche_tab_renders_charger_rows_and_plan(tmp_path):
         capture_output=True, text=True, check=True,
     ).stdout)
     assert out["devicesBefore"] == [] and out["devices"] == ["d1"]
+    # an entity with no state (disabled) gets no widget
+    assert out["model"] == [{"dev": "d1", "name": "Wallbox", "ids": {
+        "charger_status": "sensor.wb_status", "charger_control_status": "sensor.wb_control",
+        "charger_mode": "select.wb_mode"}}]
     html = out["html"]
-    assert "Charger status" in html and "Wallbox</h2>" in html
-    assert html.index("Charger status") < html.index("Control status") < html.index("Charging mode")
+    assert "No plan" in out["empty"]
     assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
 
 
 def test_panel_labels_exist_in_all_six_languages():
     source = PANEL.read_text(encoding="utf-8")
     for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional",
-                "dailyOperationEv"):
+                "evControlled", "evMonitorOnly", "evOffline", "dailyOperationEv"):
         assert len(re.findall(rf"\b{key}: \"", source)) == 6, key
 
 

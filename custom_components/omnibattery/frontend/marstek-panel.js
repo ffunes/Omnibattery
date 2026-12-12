@@ -60,7 +60,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
-    tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
+    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     tabResumen: "Overview", tabBaterias: "Batteries", tabControl: "Control",
     moreInfo: "Show history",
     zoomReset: "All",
@@ -154,7 +154,7 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
-    tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
+    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     tabResumen: "Resumen", tabBaterias: "Baterías", tabControl: "Control",
     moreInfo: "Ver histórico",
     zoomReset: "Todo",
@@ -251,7 +251,7 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
-    tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
+    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     tabResumen: "Resum", tabBaterias: "Bateries", tabControl: "Control",
     moreInfo: "Veure històric",
     zoomReset: "Tot",
@@ -343,7 +343,7 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
-    tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
+    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     tabResumen: "Übersicht", tabBaterias: "Batterien", tabControl: "Steuerung",
     moreInfo: "Verlauf anzeigen",
     zoomReset: "Alles",
@@ -435,7 +435,7 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
-    tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
+    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     tabResumen: "Résumé", tabBaterias: "Batteries", tabControl: "Contrôle",
     moreInfo: "Voir l'historique",
     zoomReset: "Tout",
@@ -527,7 +527,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
-    tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
+    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     tabResumen: "Overzicht", tabBaterias: "Batterijen", tabControl: "Bediening",
     moreInfo: "Geschiedenis tonen",
     zoomReset: "Alles",
@@ -1021,6 +1021,23 @@ const DIAG_ROW_SWITCH = {
 const DELTA_MV_YELLOW = 200;
 const DELTA_MV_ORANGE = 230;
 const DELTA_MV_RED = 250;
+
+// Managed EV charger controls (Coche tab), matched by translation_key and
+// labelled with the entity's own name. The departure is a datetime: shown
+// read-only, a click opens HA's picker.
+const EV_CONTROLS = [
+  { key: "charger_mode", domain: "select", icon: "mdi:ev-station" },
+  { key: "charger_control_enabled", domain: "switch", icon: "mdi:steering" },
+  { key: "charger_priority", domain: "select", icon: "mdi:solar-power-variant-outline" },
+  { key: "charger_battery_until_pct", domain: "number", icon: "mdi:battery-arrow-up-outline" },
+  { key: "charger_target_kwh", domain: "number", icon: "mdi:lightning-bolt-outline" },
+  { key: "charger_target_soc", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_next_departure", domain: "sensor", icon: "mdi:clock-end" },
+  { key: "charger_guarantee_departure", domain: "switch", icon: "mdi:calendar-check-outline" },
+  { key: "charger_max_price", domain: "number", icon: "mdi:cash-lock" },
+  { key: "charger_battery_supply", domain: "switch", icon: "mdi:home-battery-outline" },
+  { key: "charger_home_reserve_soc", domain: "number", icon: "mdi:home-percent-outline" },
+];
 
 // Per-battery control entities, matched by translation_key. A control is only
 // rendered when its entity is enabled (has a live state); most default to
@@ -2642,51 +2659,183 @@ class MarstekVenusPanel extends HTMLElement {
       .map((e) => e.device_id))];
   }
 
+  /** One entry per charger device: its live entity_ids by translation_key. */
+  _chargerModel() {
+    const hass = this._hass;
+    const reg = hass.entities || {};
+    return this._chargerDevices().map((dev) => {
+      const ids = {};
+      for (const e of Object.values(reg)) {
+        if (e.device_id === dev && e.translation_key && hass.states[e.entity_id]) ids[e.translation_key] = e.entity_id;
+      }
+      const d = hass.devices && hass.devices[dev];
+      return { dev, name: (d && (d.name_by_user || d.name)) || this._t("evCharger"), ids };
+    });
+  }
+
+  /** The charging plan's rows (from the control-status sensor's `plan`). */
+  _chargerPlanHtml(plan) {
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    if (!plan || !plan.quarters || !plan.quarters.length) {
+      return `<div class="ev-plan-empty">${esc(this._t("evPlanEmpty"))}</div>`;
+    }
+    const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return plan.quarters.map((q) =>
+      `<div class="ev-row"><span>${hhmm(q.start)}–${hhmm(q.end)}</span><b>${(q.power_w / 1000).toFixed(1)} kW · ${q.price}</b></div>`
+    ).join("") + `<div class="ev-row"><span>${plan.energy_kwh} kWh · ${esc(this._t("evCost"))} ${plan.cost}</span>`
+      + `<b>${plan.uncovered_kwh > 0 ? `${plan.uncovered_kwh} kWh ${esc(this._t("evUncovered"))}` : ""}</b></div>`
+      + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
+  }
+
+  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
+   *  Built once per entity set; _patchChargerCard only updates values, so an
+   *  open select or a dragged slider survives the telemetry ticks. */
+  _buildChargerCard(c) {
+    const card = document.createElement("div");
+    card.className = "card bat-card";
+    card.innerHTML =
+      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
+      `<span class="bat-name"></span></div>` +
+      `<div class="bat-chips"><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
+
+    const top = document.createElement("div");
+    top.className = "bat-top";
+    const ring = this._buildBatRing();
+    const pw = document.createElement("div");
+    pw.className = "bat-power";
+    pw.innerHTML =
+      `<div class="bat-pwr"><span class="num ev-pwr-val">—</span><span class="dim ev-pwr-unit"></span></div>` +
+      `<div class="muted ev-pwr-lbl">—</div>`;
+    top.appendChild(ring.ring);
+    top.appendChild(pw);
+    this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
+    this._linkMoreInfo(pw.querySelector(".ev-pwr-lbl"), c.ids.charger_control_status);
+    card.appendChild(top);
+
+    const sect = document.createElement("div");
+    sect.className = "bat-sect";
+    const grid = document.createElement("div");
+    grid.className = "bat-metrics";
+    const M = {};
+    for (const tk of ["charger_current", "charger_effective_limit", "charger_session_energy", "charger_vehicle_plugged"]) {
+      const id = c.ids[tk];
+      if (!id) continue;
+      const m = document.createElement("div");
+      m.className = "metric";
+      m.innerHTML = `<span class="m-k muted"></span><span class="m-v num">—</span>`;
+      m.querySelector(".m-k").textContent = this._entityShortName(this._hass.states[id], id);
+      this._linkMoreInfo(m, id);
+      grid.appendChild(m);
+      M[id] = m.querySelector(".m-v");
+    }
+    sect.appendChild(grid);
+    card.appendChild(sect);
+
+    // open by default: the charging mode is what gets changed day to day
+    const controls = document.createElement("details");
+    controls.className = "bat-info bat-controls";
+    controls.open = true;
+    controls.innerHTML =
+      `<summary><ha-icon icon="mdi:tune-variant"></ha-icon>${this._t("controls")}</summary>` +
+      `<div class="bat-ctl-grid"></div>`;
+    const ctlGrid = controls.querySelector(".bat-ctl-grid");
+    const store = {};
+    for (const item of EV_CONTROLS) {
+      const id = c.ids[item.key];
+      if (id) ctlGrid.appendChild(this._buildSysControl({ ...item, useName: true }, id, store));
+    }
+    card.appendChild(controls);
+
+    const plan = document.createElement("div");
+    plan.className = "bat-sect";
+    plan.innerHTML = `<div class="bat-sect-t">${this._t("evPlan")}</div><div class="ev-plan"></div>`;
+    card.appendChild(plan);
+
+    return {
+      card,
+      name: card.querySelector(".bat-name"),
+      ctl: card.querySelector(".ev-ctl"),
+      state: card.querySelector(".ev-state"),
+      ring,
+      pwrVal: pw.querySelector(".ev-pwr-val"),
+      pwrUnit: pw.querySelector(".ev-pwr-unit"),
+      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      M,
+      store,
+      plan: plan.querySelector(".ev-plan"),
+      planHtml: null,
+    };
+  }
+
+  _patchChargerCard(r, c) {
+    const hass = this._hass;
+    const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
+    r.name.textContent = c.name;
+
+    const controlled = this._sval(st("charger_control_enabled")) === "on";
+    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
+    const online = st("charger_online");
+    if (online && online.state !== "on") {
+      this._setChip(r.state, this._t("evOffline"), "bad");
+    } else {
+      const status = st("charger_status");
+      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
+    }
+
+    // ring = the car's SOC, only when a real SOC sensor is configured
+    const control = st("charger_control_status");
+    const socId = control && control.attributes.vehicle_soc_entity;
+    const socVal = socId && this._sval(hass.states[socId]);
+    const soc = socVal == null ? null : Number(socVal);
+    const ok = soc != null && !Number.isNaN(soc);
+    r.ring.fg.setAttribute("stroke-dashoffset",
+      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.ring.fg.setAttribute("stroke", col);
+    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
+    this._linkMoreInfo(r.ring.ring, socId || null);
+
+    const pv = this._sval(st("charger_power"));
+    const w = pv == null ? null : Number(pv);
+    const f = this._fmtPower(w);
+    r.pwrVal.textContent = f.v;
+    r.pwrUnit.textContent = f.u ? " " + f.u : "";
+    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
+    r.pwrLbl.textContent = fmt(control);
+
+    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
+    for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
+
+    const html = this._chargerPlanHtml(control && control.attributes.plan);
+    if (html !== r.planHtml) {
+      r.planHtml = html;
+      r.plan.innerHTML = html;
+    }
+  }
+
   _patchCoche() {
     const host = this._cocheEl;
     if (!host || !this._hass) return;
-    const hass = this._hass;
-    const reg = hass.entities || {};
-    const order = [
-      "charger_status", "charger_control_status", "charger_power", "charger_current",
-      "charger_effective_limit", "charger_session_energy", "charger_mode", "charger_priority",
-      "charger_control_enabled", "charger_battery_until_pct", "charger_target_kwh",
-      "charger_target_soc", "charger_next_departure", "charger_guarantee_departure",
-      "charger_max_price", "charger_battery_supply", "charger_home_reserve_soc",
-    ];
-    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const fmt = (st) => (hass.formatEntityState ? hass.formatEntityState(st) : `${st.state} ${st.attributes.unit_of_measurement || ""}`);
-    const cards = [];
-    for (const dev of this._chargerDevices()) {
-      const devName = (hass.devices && hass.devices[dev] && hass.devices[dev].name) || this._t("evCharger");
-      const ents = Object.values(reg).filter((e) => e.device_id === dev && hass.states[e.entity_id]);
-      const byTk = new Map(ents.map((e) => [e.translation_key, e.entity_id]));
-      const rows = order.filter((tk) => byTk.has(tk)).map((tk) => {
-        const id = byTk.get(tk);
-        const st = hass.states[id];
-        const name = String(st.attributes.friendly_name || id).replace(devName, "").trim();
-        return `<div class="ev-row" data-eid="${esc(id)}"><span>${esc(name)}</span><b>${esc(fmt(st))}</b></div>`;
-      });
-      const control = hass.states[byTk.get("charger_control_status")];
-      const plan = control && control.attributes.plan;
-      let planHtml = `<div class="ev-plan-empty">${esc(this._t("evPlanEmpty"))}</div>`;
-      if (plan && plan.quarters && plan.quarters.length) {
-        const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        planHtml = plan.quarters.map((q) =>
-          `<div class="ev-row"><span>${hhmm(q.start)}–${hhmm(q.end)}</span><b>${(q.power_w / 1000).toFixed(1)} kW · ${q.price}</b></div>`
-        ).join("") + `<div class="ev-row"><span>${plan.energy_kwh} kWh · ${esc(this._t("evCost"))} ${plan.cost}</span>`
-          + `<b>${plan.uncovered_kwh > 0 ? `${plan.uncovered_kwh} kWh ${esc(this._t("evUncovered"))}` : ""}</b></div>`
-          + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
+    const model = this._chargerModel();
+    const sig = JSON.stringify(model.map((c) => [c.dev, Object.keys(c.ids).sort()]));
+    if (sig !== host.__sig) {
+      // charger or entity set changed (or a fresh view): rebuild, then patch
+      host.__sig = sig;
+      host.innerHTML = "";
+      this._cocheCards = {};
+      for (const c of model) {
+        const r = this._buildChargerCard(c);
+        this._cocheCards[c.dev] = r;
+        host.appendChild(r.card);
       }
-      cards.push(`<div class="card"><div class="card-head"><span class="ic"><ha-icon icon="mdi:ev-station"></ha-icon></span><h2>${esc(devName)}</h2></div>`
-        + rows.join("") + `<h3 class="ev-plan-title">${esc(this._t("evPlan"))}</h3>${planHtml}</div>`);
     }
-    const html = cards.join("");
-    if (html === this._cocheHtml) return; // unchanged: keep the DOM (and clicks) stable
-    this._cocheHtml = html;
-    host.innerHTML = html;
-    host.querySelectorAll(".ev-row[data-eid]").forEach((el) =>
-      el.addEventListener("click", () => this._moreInfo(el.dataset.eid)));
+    for (const c of model) {
+      const r = this._cocheCards[c.dev];
+      if (r) this._patchChargerCard(r, c);
+    }
   }
 
   _renderShell() {
@@ -2765,7 +2914,7 @@ class MarstekVenusPanel extends HTMLElement {
       this._patchControl();
     } else if (view === "coche") {
       this._cocheEl = document.createElement("div");
-      this._cocheEl.className = "coche-stack";
+      this._cocheEl.className = "bat-grid";
       this._main.appendChild(this._cocheEl);
       this._patchCoche();
     } else {
@@ -8780,11 +8929,8 @@ class MarstekVenusPanel extends HTMLElement {
       .mini-spark { margin-top: 2px; flex: 1 1 auto; min-height: 96px; }
       .mini-axis { display: flex; justify-content: space-between; margin-top: 6px; padding-left: 48px; font-size: 11px; }
 
-      .coche-stack { display: grid; gap: var(--pad); grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
       .ev-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-      .ev-row[data-eid] { cursor: pointer; }
       .ev-row b { font-weight: 600; text-align: right; }
-      .ev-plan-title { margin: 14px 0 4px; font-size: 0.95em; }
       .ev-plan-empty { color: var(--ink-mid); padding: 6px 0; }
       .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 80px 20px; color: var(--ink-mid); --mdc-icon-size: 48px; }
       .placeholder ha-icon { color: var(--ink-dim); }

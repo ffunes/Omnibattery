@@ -1004,6 +1004,8 @@ class EVChargingManager:
             "sent_a": state.sent_a,
             "budget_w": None if state.budget_w is None else round(state.budget_w),
             "controlled": bool(self.config(key).get("control_enabled", False)),
+            # the panel's ring: the car's SOC sensor is config, not a charger entity
+            "vehicle_soc_entity": self.config(key).get("soc_sensor"),
             "failures": state.failures,
             "counts": dict(state.counts),
             "policy": None if policy is None else {
