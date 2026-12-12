@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor que proporciona preus horaris d'electricitat",
+          "price_sensor": "Sensor que proporciona preus horaris d'electricitat Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor que proporciona preus horaris d'electricitat",
+          "price_sensor": "Sensor que proporciona preus horaris d'electricitat Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
@@ -1838,6 +1838,7 @@
         "ckw": "CKW (Suïssa)",
         "epex": "EPEX Spot (p. ex. aWATTar)",
         "entsoe": "ENTSO-e (Plataforma de Transparència)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Espanya, 3 trams fixos)",

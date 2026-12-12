@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
         },
         "data_description": {
-          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
+          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
           "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
         },
         "data_description": {
-          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025)",
+          "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
           "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
@@ -1838,6 +1838,7 @@
         "ckw": "CKW (Zwitserland)",
         "epex": "EPEX Spot (bijv. aWATTar)",
         "entsoe": "ENTSO-e (Transparency Platform)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spanje, 3 vaste perioden)",

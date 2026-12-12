@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
+          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
           "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
+          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
           "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
@@ -1838,6 +1838,7 @@
         "ckw": "CKW (Suiza)",
         "epex": "EPEX Spot (p. ej. aWATTar)",
         "entsoe": "ENTSO-e (Plataforma de Transparencia)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (España, 3 tramos fijos)",

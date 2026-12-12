@@ -10,7 +10,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 
 ## Before you start
 
-- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), or **Tarifa 2.0TD** (Spain, fixed-price three-period contract).
+- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), or **Tarifa 2.0TD** (Spain, fixed-price three-period contract).
 - Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand.
 - **Tarifa 2.0TD (Spain) only:** install Home Assistant’s [Workday](https://www.home-assistant.io/integrations/workday/) integration and set it up with country **Spain** only, with no province, and add *Viernes Santo* to **Remove holidays**. Omnibattery uses it to treat national holidays as valle all day; without it only Saturdays and Sundays are.
 - A solar forecast is optional. A remaining-energy forecast improves daytime replanning and avoids counting solar already produced. **High-Price Sale** set to *Surplus only* or above needs the configured forecast integration to provide forecasts to Home Assistant’s Energy dashboard, such as Solcast or Forecast.Solar.
@@ -31,7 +31,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
     For **BE Electricity Prices** (Belgium), choose its **Current price** sensor. It lists every slot of today and tomorrow at the all-in price for any contract, including time-of-use ones such as ENGIE Empower Flextime, so Dynamic Pricing works without a template. For the export curve, choose its **Injection price** sensor with the same type.
     For Zonneplan, choose **Current quarter hourly electricity tariff** for a quarter-hour contract or **Current hourly electricity tariff** for an hourly contract. The older **Current electricity tariff** sensor is also supported. For Nord Pool, choose either an official-integration entity or the HACS sensor; Omnibattery detects the format.
 
-    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **ENTSO-e (Transparency Platform)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select a separate export price sensor if your feed-in tariff differs.
+    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **EnerPrice (NL, all-in)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select a separate export price sensor if your feed-in tariff differs. Prices already include the configured supplier fees and taxes in EUR/kWh; do not add VAT or convert to cents again. EnerPrice is therefore offered as an import provider only. Existing setups that selected ENTSO-e keep working; switching to EnerPrice is optional and uses the same price format.
 
 ## What you will see
 
@@ -71,7 +71,7 @@ Optional controls in the **Control** tab solve different problems:
 ??? "Advanced details"
     ### Price-source normalization
 
-    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, and **Tarifa 2.0TD**. Provider parsers normalize dated price periods into the same local schedule.
+    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, and **Tarifa 2.0TD**. Provider parsers normalize dated price periods into the same local schedule.
 
     Frank Energie needs the [Frank Energie HACS integration](https://github.com/HiDiHo01/home-assistant-frank_energie). It reads the chosen sensor’s `prices` attribute (`from`, `till`, `price`), including tomorrow when available. Prices are already tax-inclusive major currency/kWh and are not rescaled. Use the all-in price sensor for import, for example `sensor.frank_energie_electricity_prices_current_electricity_price_all_in`, and the including-tax-and-markup sensor for export, for example `sensor.frank_energie_electricity_prices_current_electricity_price_including_tax_and_markup`. Periods may be hourly or quarter-hourly.
     EnergyZero calls `energyzero.get_energy_prices` for today and tomorrow using the selected electricity sensor's integration entry, market/all-in price type, and hourly/quarter-hourly interval. Prices include VAT and are already in EUR/kWh; tomorrow is retained when published, while unavailable tomorrow data does not discard today's prices.

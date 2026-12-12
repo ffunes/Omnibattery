@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
         },
         "data_description": {
-          "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025)",
+          "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
           "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
         },
         "data_description": {
-          "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025)",
+          "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
           "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
@@ -1838,6 +1838,7 @@
         "ckw": "CKW (Schweiz)",
         "epex": "EPEX Spot (z. B. aWATTar)",
         "entsoe": "ENTSO-e (Transparency-Plattform)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spanien, 3 feste Zeitzonen)",

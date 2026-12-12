@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
+          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
           "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025)",
+          "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
           "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
@@ -1838,6 +1838,7 @@
         "ckw": "CKW (Suisse)",
         "epex": "EPEX Spot (p. ex. aWATTar)",
         "entsoe": "ENTSO-e (Plateforme de Transparence)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Espagne, 3 périodes fixes)",

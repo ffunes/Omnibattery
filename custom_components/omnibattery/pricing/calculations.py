@@ -19,6 +19,7 @@ from ..const import (
     DEFAULT_ROUND_TRIP_EFFICIENCY,
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_ENTSOE,
+    PRICE_INTEGRATION_ENERPRICE,
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_EPEX,
@@ -41,6 +42,7 @@ PRICE_LIST_ATTRS = {
     PRICE_INTEGRATION_CKW: ("prices",),
     PRICE_INTEGRATION_EPEX: ("data",),
     PRICE_INTEGRATION_ENTSOE: ("prices_today", "prices_tomorrow"),
+    PRICE_INTEGRATION_ENERPRICE: ("prices_today", "prices_tomorrow"),
     PRICE_INTEGRATION_FRANK_ENERGIE: ("prices",),
     PRICE_INTEGRATION_BE_ELECTRICITY: ("today", "tomorrow"),
 }
@@ -113,7 +115,7 @@ def parse_prices_for_integration(integration_type: str, attrs: dict) -> list:
         return parse_ckw_prices(attrs)
     if integration_type == PRICE_INTEGRATION_EPEX:
         return parse_epex_prices(attrs)
-    if integration_type == PRICE_INTEGRATION_ENTSOE:
+    if integration_type in (PRICE_INTEGRATION_ENTSOE, PRICE_INTEGRATION_ENERPRICE):
         return parse_entsoe_prices(attrs)
     if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
         return parse_zonneplan_prices(attrs)
