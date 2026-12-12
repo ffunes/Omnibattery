@@ -423,18 +423,18 @@ class HourlyBalanceManager:
             self._last_grid_w = grid_w
 
         delta_wh = (self._imp_wh - self._exp_wh) - net_before_wh
-        if grid_charge or self._deliberate_override_active():
+        # A plan hold buys the house's load on purpose. Import only (sun
+        # it exports is still owed), and never while the balance itself
+        # asks for import: that would raise its own target without end.
+        deliberate = grid_charge or self._deliberate_override_active() or (
+            delta_wh > 0 and self._last_offset_w <= 0 and self._held_for_later()
+        )
+        if deliberate:
             self._deliberate_wh += delta_wh
-        elif delta_wh > 0 and self._last_offset_w <= 0 and self._held_for_later():
-            # A plan hold buys the house's load on purpose. Import only (sun
-            # it exports is still owed), and never while the balance itself
-            # asks for import: that would raise its own target without end.
-            self._deliberate_wh += delta_wh
-        # Not while the cycle's import is already deliberate (a grid charge, a
-        # sale, a plan hold): the same energy would be forgiven twice.
-        if self._last_excluded_monotonic is not None and not (
-            grid_charge or self._deliberate_override_active() or self._held_for_later()
-        ):
+        elif self._last_excluded_monotonic is not None:
+            # shortcut: banks the device's full excluded power, also when the
+            # sun feeds it with the battery full, so house import later in
+            # that hour is forgiven too; bank its grid share if that matters.
             excluded_w = max(0.0, getattr(self._controller, "_excluded_included_adjustment", 0.0))
             self._excluded_wh += excluded_w * (now_mono - self._last_excluded_monotonic) / 3600.0
         self._last_excluded_monotonic = now_mono
