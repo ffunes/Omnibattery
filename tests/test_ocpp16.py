@@ -119,6 +119,22 @@ async def test_unknown_station_and_missing_subprotocol_are_refused(server):
         assert err.value.status == 400
 
 
+@pytest.mark.parametrize("target", ["//WB1", "/ocpp/WB1/"])
+async def test_station_id_is_the_last_path_segment(server, target):
+    # Raw request: a V2C Trydan forces a trailing "/" on its URL and sends GET //<id>.
+    server.driver(CFG)
+    reader, writer = await asyncio.open_connection("127.0.0.1", server.port)
+    writer.write(
+        f"GET {target} HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+        "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: q8cfQ5wu6irSPyJ4WiP3rw==\r\n"
+        "Sec-WebSocket-Protocol: ocpp1.6\r\n\r\n".encode()
+    )
+    await writer.drain()
+    assert b" 101 " in await reader.readline()
+    await _until(lambda: "WB1" in server.stations)
+    writer.close()
+
+
 async def test_basic_auth_when_a_secret_is_set(server):
     server.driver({**CFG, "auth_secret": "s3cret"})
     async with _session() as session:

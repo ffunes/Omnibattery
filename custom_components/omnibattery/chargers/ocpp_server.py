@@ -58,7 +58,7 @@ class OcppServer:
 
     async def async_start(self) -> bool:
         app = web.Application()
-        app.router.add_get("/{cp_id}", self._handle)
+        app.router.add_get("/{path:.*}", self._handle)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         try:
@@ -109,7 +109,8 @@ class OcppServer:
         )
 
     async def _handle(self, request: web.Request) -> web.StreamResponse:
-        cp_id = request.match_info["cp_id"]
+        # The id is the last segment: a V2C Trydan forces a trailing "/" on the URL (GET //<id>).
+        cp_id = request.match_info["path"].rstrip("/").rpartition("/")[2]
         cfg = self.allowed.get(cp_id)
         if cfg is None:
             # Unknown station: no entity, no session (never log its headers).
