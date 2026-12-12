@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Anker Max AC / XE AC: Lifetime Efficiency counts the charge** (#1010): 2.0.1b1 booked every kWh as discharge, so the value never appeared; it now reads AC Power. The measurement starts over on every Anker model. Thanks to @hans-2022.
+- **Export price help corrected** (#1043): with no export price the Dynamic Pricing plan values export at 0, not at the import price as the help said. With net metering, pick your import sensor as the export source too (not possible with Tibber or the official Nord Pool integration).
 
 ## [2.0.1b1] - 2026-12-10
 
