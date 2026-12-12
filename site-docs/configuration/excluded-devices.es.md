@@ -15,7 +15,7 @@ Agregue un dispositivo aquí cuando su demanda necesite un tratamiento de bater�
 - Para un cargador de vehículos eléctricos sin telemetría de potencia, prepare ese sensor de actividad en lugar de un sensor de vatios.
 - Decide si tu sensor principal de casa/red ya incluye el consumo de este dispositivo.
 - Opcional: preparar un sensor de energía para la demanda que aún se espera hoy y una entidad de presencia cuando la carga predictiva deba reservar energía solar para el dispositivo.
-- Opcional: prepara una entidad de fecha y hora con el momento en que el dispositivo prevé terminar cuando la carga predictiva deba dejarle libre importación de red. Consulta [Carga programada](#carga-programada).
+- Opcional: prepara una entidad de fecha y hora con el momento en que el dispositivo prevé terminar cuando la carga predictiva deba dejarle libre importación de red. Consulta [Carga prevista](#carga-prevista).
 
 ## Cómo activarlo
 
@@ -23,7 +23,7 @@ Agregue un dispositivo aquí cuando su demanda necesite un tratamiento de bater�
 2. Seleccione **Sensor de energía del dispositivo**. Para un cargador de solo estado, déjelo vacío, seleccione **Dispositivo activo/sensor de carga EV** y habilite **Cargador EV sin telemetría de energía**.
 3. Configure **El consumo está incluido en el sensor de consumo del hogar** mediante la prueba siguiente.
 4. Seleccione el comportamiento que necesita: **Permitir usar excedente solar (no cargar la batería)**, **El dispositivo tiene control dinámico de energía** o **Cubrir la casa mientras el dispositivo está activo**. Utilice la [guía de comportamiento](../features/load-exclusion.md) antes de combinarlos.
-5. Opcional: agregue **Demanda restante esperada (kWh)** y su entidad de presencia, y los campos de la [carga programada](#carga-programada), luego guarde el dispositivo.
+5. Opcional: agregue **Demanda restante esperada (kWh)** y su entidad de presencia, y los campos de la [carga prevista](#carga-prevista), luego guarde el dispositivo.
 
 ```text
 Main sensor measures the whole home, including this device
@@ -35,7 +35,7 @@ Main sensor measures only the domestic circuit and cannot see this device
 
 ![Configurar un dispositivo excluido](../assets/screenshots/configuration/excluded-device-form.png){ width="650" style="display: block; margin: 0 auto;"}
 
-## Carga programada
+## Carga prevista
 
 Algunos dispositivos eligen sus propias horas: evcc, por ejemplo, carga un coche en las horas más baratas antes de una hora fijada. Si le dices a Omnibattery cuándo prevé terminar el dispositivo, la carga predictiva calcula cuándo consumirá de la red, deja libre esa parte del **Máximo de importación de red** en esos cuartos de hora y carga la batería antes o después, según el precio. El plan de la batería nunca la descarga para el dispositivo ni compra energía para él.
 
@@ -44,7 +44,7 @@ Algunos dispositivos eligen sus propias horas: evcc, por ejemplo, carga un coche
 
 | Campo | Qué indicar |
 |---|---|
-| **Fin de la carga programada (opcional)** | El momento en que el dispositivo prevé haber terminado: un sensor de marca de tiempo, un ayudante de fecha y hora o una entidad `datetime`. Una hora sin zona horaria se lee como hora local de Home Assistant. |
+| **Fin de la carga prevista (opcional)** | El momento en que el dispositivo prevé haber terminado: un sensor de marca de tiempo, un ayudante de fecha y hora o una entidad `datetime`. Una hora sin zona horaria se lee como hora local de Home Assistant. |
 | **Potencia máxima de carga (W)** | La potencia más alta que consume el dispositivo mientras carga, por ejemplo `11000` para un wallbox trifásico de 16 A. Omnibattery no regula la potencia del dispositivo: el dato solo le dice al plan cuántas horas ocupa la carga. Obligatoria si hay fin. |
 | **Demanda restante prevista (kWh)** | La energía que al dispositivo le queda por consumir. Obligatoria si hay fin. |
 
@@ -72,7 +72,7 @@ Con la integración de evcc para Home Assistant (ha-evcc), usa las entidades del
 
 | Campo | Entidad |
 |---|---|
-| **Fin de la carga programada (opcional)** | `sensor.evcc_<punto_de_carga>_plan_projected_end` |
+| **Fin de la carga prevista (opcional)** | `sensor.evcc_<punto_de_carga>_plan_projected_end` |
 | **Demanda restante prevista (kWh)** | `sensor.evcc_<punto_de_carga>_charge_remaining_energy` |
 | **Potencia máxima de carga (W)** | La potencia máxima del punto de carga, por ejemplo `11000` |
 | **Entidad de presencia para la demanda restante (opcional)** | `binary_sensor.evcc_<punto_de_carga>_connected` |
@@ -111,7 +111,7 @@ Cada dispositivo guardado expone controles en vivo en el dispositivo del sistema
 
 Estas entidades le permiten pausar o cambiar el comportamiento guardado sin volver a abrir la configuración. Consulte [Cargar exclusión](../features/load-exclusion.md#que-veras) para conocer el efecto de cada control.
 
-Con una carga programada, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end` y `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` o `no_energy`). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora.
+Con una carga prevista, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end` y `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` o `no_energy`). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora.
 
 ## Si no funciona
 
@@ -123,8 +123,8 @@ Con una carga programada, **Dispositivo – Estado** muestra también el fin le�
 | **Cover Home** no tiene ningún efecto útil | Faltan datos de Solar Surplus o producción solar externa | Habilite Solar Surplus y configure el sensor de producción solar en **Sensores** |
 | La carga predictiva reserva energía para un vehículo eléctrico ausente | El sensor de demanda permanece por encima de cero tras la desconexión | Configure **Entidad de presencia para la demanda restante (opcional)** usando una entidad conectada/presente confiable |
 | Falta un control de tiempo de ejecución | La definición del dispositivo no habilita ese comportamiento o su entidad está deshabilitada | Vuelva a abrir la configuración del dispositivo y verifique las entidades deshabilitadas del dispositivo Omnibattery |
-| La carga programada no se puede guardar | Falta la potencia o el sensor de energía | Indica **Potencia máxima de carga (W)** y selecciona **Demanda restante prevista (kWh)** |
-| No se reserva nada para la carga programada | Sin plan, sin energía legible, el fin ya pasó o el dispositivo está fuera del contador principal | `planned_window_status` en **Dispositivo – Estado** (no aparece para un dispositivo fuera del contador principal ni para un cargador solo con estado) |
+| La carga prevista no se puede guardar | Falta la potencia o el sensor de energía | Indica **Potencia máxima de carga (W)** y selecciona **Demanda restante prevista (kWh)** |
+| No se reserva nada para la carga prevista | Sin plan, sin energía legible, el fin ya pasó o el dispositivo está fuera del contador principal | `planned_window_status` en **Dispositivo – Estado** (no aparece para un dispositivo fuera del contador principal ni para un cargador solo con estado) |
 | Los cuartos de hora reservados no coinciden con el plan del propio dispositivo | Solo se conoce el fin, así que las horas se estiman | Si el dispositivo planifica con los mismos precios que Omnibattery |
 | Se reserva más energía de la que necesita el dispositivo | El sensor de energía cuenta más que el plan, como la energía restante de evcc, que llega hasta el límite de carga del vehículo | Un sensor de demanda restante con lo que necesita el plan |
 
@@ -150,9 +150,9 @@ Con una carga programada, **Dispositivo – Estado** muestra también el fin le�
 
     Los usuarios de evcc pueden seleccionar `sensor.evcc_<loadpoint>_charge_remaining_energy` y vincularlo con `binary_sensor.evcc_<loadpoint>_connected`.
 
-    La reserva se distribuye en proporción a la energía en los intervalos solares restantes de hoy. Una [carga programada](#carga-programada) le dice a Omnibattery cuándo consumirá el dispositivo; la energía que coloca no se vuelve a reclamar del sol. El pronóstico de mañana no se reduce en una proyección cruzada a medianoche. La carga predictiva puede volver a planificarse cuando el reclamo cambia en al menos 2 kWh, con al menos 15 minutos entre esas evaluaciones y no más de 4 evaluaciones basadas en reclamo por día. Los diagnósticos publican el valor actual como `excluded_demand_claim_kwh` junto con `solar_surplus_kwh` y `solar_available_to_battery_kwh` en **Carga predictiva activa**.
+    La reserva se distribuye en proporción a la energía en los intervalos solares restantes de hoy. Una [carga prevista](#carga-prevista) le dice a Omnibattery cuándo consumirá el dispositivo; la energía que coloca no se vuelve a reclamar del sol. El pronóstico de mañana no se reduce en una proyección cruzada a medianoche. La carga predictiva puede volver a planificarse cuando el reclamo cambia en al menos 2 kWh, con al menos 15 minutos entre esas evaluaciones y no más de 4 evaluaciones basadas en reclamo por día. Los diagnósticos publican el valor actual como `excluded_demand_claim_kwh` junto con `solar_surplus_kwh` y `solar_available_to_battery_kwh` en **Carga predictiva activa**.
 
-    **Carga programada**
+    **Carga prevista**
 
     La carga prevista estrecha el techo de carga desde red de cada cuarto de hora; nunca se suma al consumo de la casa:
 

@@ -15,7 +15,7 @@ Add a device here when its demand needs different battery treatment from the res
 - For an EV charger without power telemetry, prepare that activity sensor instead of a watt sensor.
 - Decide whether your main home/grid sensor already includes this device's consumption.
 - Optional: prepare an energy sensor for demand still expected today and a presence entity when predictive charging should reserve solar for the device.
-- Optional: prepare a date and time entity with the moment the device plans to be done when predictive charging should keep grid import free for it. See [Scheduled charge](#scheduled-charge).
+- Optional: prepare a date and time entity with the moment the device plans to be done when predictive charging should keep grid import free for it. See [Planned load](#planned-load).
 
 ## How to enable it
 
@@ -23,7 +23,7 @@ Add a device here when its demand needs different battery treatment from the res
 2. Select **Device power sensor**. For a state-only charger, leave it empty, select **Device active / EV charging sensor**, and enable **EV charger without power telemetry**.
 3. Set **Consumption is included in home consumption sensor** using the test below.
 4. Select the behavior you need: **Allow to use solar surplus (do not charge battery)**, **Device has dynamic power control**, or **Cover home while device is active**. Use the [behavior guide](../features/load-exclusion.md) before combining them.
-5. Optional: add **Expected remaining demand (kWh)** and its presence entity, and the [scheduled charge](#scheduled-charge) fields, then save the device.
+5. Optional: add **Expected remaining demand (kWh)** and its presence entity, and the [planned load](#planned-load) fields, then save the device.
 
 ```text
 Main sensor measures the whole home, including this device
@@ -35,7 +35,7 @@ Main sensor measures only the domestic circuit and cannot see this device
 
 ![Configure an excluded device](../assets/screenshots/configuration/excluded-device-form.png){ width="650" style="display: block; margin: 0 auto;"}
 
-## Scheduled charge
+## Planned load
 
 Some devices pick their own hours: evcc, for example, charges a car in the cheapest hours before a set time. Tell Omnibattery when the device plans to be done, and predictive charging works out when it will draw from the grid, keeps that share of the **Maximum grid import** free in those quarter hours and charges the battery before or after them, by price. The battery plan never discharges the battery for the device and never buys energy for it.
 
@@ -44,7 +44,7 @@ Some devices pick their own hours: evcc, for example, charges a car in the cheap
 
 | Field | What to enter |
 |---|---|
-| **End of the scheduled charge (optional)** | The moment the device plans to have finished: a timestamp sensor, a date-and-time helper or a `datetime` entity. A time without a time zone is read as Home Assistant's local time. |
+| **End of the planned load (optional)** | The moment the device plans to have finished: a timestamp sensor, a date-and-time helper or a `datetime` entity. A time without a time zone is read as Home Assistant's local time. |
 | **Maximum charging power (W)** | The highest power the device draws while it charges, for example `11000` for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure only tells the plan how many hours the charge takes. Required with an end. |
 | **Expected remaining demand (kWh)** | The energy the device still has to draw. Required with an end. |
 
@@ -72,7 +72,7 @@ With the evcc integration for Home Assistant (ha-evcc), use the loadpoint's enti
 
 | Field | Entity |
 |---|---|
-| **End of the scheduled charge (optional)** | `sensor.evcc_<loadpoint>_plan_projected_end` |
+| **End of the planned load (optional)** | `sensor.evcc_<loadpoint>_plan_projected_end` |
 | **Expected remaining demand (kWh)** | `sensor.evcc_<loadpoint>_charge_remaining_energy` |
 | **Maximum charging power (W)** | The loadpoint's maximum power, for example `11000` |
 | **Presence entity for the remaining demand (optional)** | `binary_sensor.evcc_<loadpoint>_connected` |
@@ -111,7 +111,7 @@ Each saved device exposes live controls on the Omnibattery system device:
 
 These entities let you pause or change the saved behavior without reopening setup. See [Load exclusion](../features/load-exclusion.md#what-you-will-see) for the effect of each control.
 
-With a scheduled charge, **Device – Status** also shows the end read and its state as attributes: `planned_window_end` and `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws the kWh kept free in each quarter hour as **Planned load**.
+With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end` and `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws the kWh kept free in each quarter hour as **Planned load**.
 
 ## If it does not work
 
@@ -123,8 +123,8 @@ With a scheduled charge, **Device – Status** also shows the end read and its s
 | **Cover Home** has no useful effect | Solar Surplus or external solar-production data is missing | Enable Solar Surplus and configure the solar production sensor under **Sensors** |
 | Predictive charging reserves energy for an absent EV | The demand sensor stays above zero after disconnection | Configure **Presence entity for the remaining demand (optional)** using a reliable connected/present entity |
 | A runtime control is missing | The device definition does not enable that behavior, or its entity is disabled | Reopen the device configuration and check the Omnibattery device's disabled entities |
-| The scheduled charge cannot be saved | The power or the energy sensor is missing | Enter **Maximum charging power (W)** and select **Expected remaining demand (kWh)** |
-| Nothing is reserved for the scheduled charge | No plan, no readable energy, the end has passed, or the device is outside the main meter | `planned_window_status` on **Device – Status** (missing for a device outside the main meter or a state-only charger) |
+| The planned load cannot be saved | The power or the energy sensor is missing | Enter **Maximum charging power (W)** and select **Expected remaining demand (kWh)** |
+| Nothing is reserved for the planned load | No plan, no readable energy, the end has passed, or the device is outside the main meter | `planned_window_status` on **Device – Status** (missing for a device outside the main meter or a state-only charger) |
 | The reserved quarter hours differ from the device's own plan | Only the end is known, so the hours are estimated | Whether the device plans with the same prices as Omnibattery |
 | More energy is reserved than the device needs | The energy sensor counts more than the plan, as evcc's remaining energy does up to the vehicle's charge limit | A remaining-demand sensor with what the plan needs |
 
@@ -150,9 +150,9 @@ With a scheduled charge, **Device – Status** also shows the end read and its s
 
     evcc users can select `sensor.evcc_<loadpoint>_charge_remaining_energy` and pair it with `binary_sensor.evcc_<loadpoint>_connected`.
 
-    The reservation is spread in proportion to the energy in today's remaining solar intervals. A [scheduled charge](#scheduled-charge) tells Omnibattery when the device will consume; the energy it places is not claimed from the sun again. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, with at least 15 minutes between those evaluations and no more than 4 claim-driven evaluations per day. Diagnostics publish the current value as `excluded_demand_claim_kwh` alongside `solar_surplus_kwh` and `solar_available_to_battery_kwh` on **Predictive Charging Active**.
+    The reservation is spread in proportion to the energy in today's remaining solar intervals. A [planned load](#planned-load) tells Omnibattery when the device will consume; the energy it places is not claimed from the sun again. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, with at least 15 minutes between those evaluations and no more than 4 claim-driven evaluations per day. Diagnostics publish the current value as `excluded_demand_claim_kwh` alongside `solar_surplus_kwh` and `solar_available_to_battery_kwh` on **Predictive Charging Active**.
 
-    **Scheduled charge**
+    **Planned load**
 
     The planned load narrows the grid-charge ceiling of each quarter hour; it is never added to household consumption:
 

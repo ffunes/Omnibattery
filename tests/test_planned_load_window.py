@@ -1,4 +1,4 @@
-"""Scheduled charge of an excluded device (docs/plans/evcc-carga-planificada).
+"""Planned load of an excluded device (docs/plans/evcc-carga-planificada).
 
 The pure resolver turns what the device's entities said (when it plans to be
 done, the energy still to draw, its power) into the pieces the plan will
@@ -479,7 +479,7 @@ def test_the_device_status_shows_the_end_and_its_status():
 
 
 # ----------------------------------------------------------------------
-# The equal-share solar claim drops by what the scheduled charge already places
+# The equal-share solar claim drops by what the planned load already places
 # ----------------------------------------------------------------------
 
 def _claim(energy=10.0, **device):

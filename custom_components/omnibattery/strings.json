@@ -477,7 +477,7 @@
           "is_ev_charger": "EV charger (flow diagram only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
           "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
-          "planned_end_sensor": "End of the scheduled charge (optional)",
+          "planned_end_sensor": "End of the planned load (optional)",
           "planned_power_w": "Maximum charging power (W)"
         },
         "data_description": {
@@ -489,10 +489,10 @@
           "cover_home_when_active": "Requires Solar Surplus and a solar-production sensor. The battery may cover the home's own load while this device is active; only the device's grid share stays excluded.",
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
           "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
-          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the scheduled charge is set, it is also the energy that charge draws from the grid.",
+          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the planned load is set, it is also the energy that charge draws from the grid.",
           "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
           "planned_end_sensor": "Date and time entity with the moment this device plans to have finished drawing from the grid, for example sensor.evcc_[loadpoint]_plan_projected_end. Predictive charging assumes the device draws its Expected remaining demand in the cheapest hours between now and that moment, keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. It needs Expected remaining demand and Maximum charging power. Leave empty to keep today's behaviour.",
-          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its scheduled charge takes and to plan the battery around it. Required when End of the scheduled charge is set."
+          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its planned load takes and to plan the battery around it. Required when End of the planned load is set."
         }
       },
       "add_more_excluded_devices": {
@@ -1003,8 +1003,8 @@
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
       "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
-      "planned_window_needs_power": "A scheduled charge needs the device's Maximum charging power.",
-      "planned_window_needs_energy": "A scheduled charge needs the Expected remaining demand sensor: it gives the energy still to draw."
+      "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
+      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw."
     },
     "abort": {
       "ip_updated": "The battery's IP address changed; the connection was updated automatically.",
@@ -1345,7 +1345,7 @@
           "is_ev_charger": "EV charger (flow diagram only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
           "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
-          "planned_end_sensor": "End of the scheduled charge (optional)",
+          "planned_end_sensor": "End of the planned load (optional)",
           "planned_power_w": "Maximum charging power (W)"
         },
         "data_description": {
@@ -1358,10 +1358,10 @@
           "cover_home_when_active": "Requires Solar Surplus and a solar-production sensor. The battery may cover the home's own load while this device is active; only the device's grid share stays excluded.",
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
           "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
-          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the scheduled charge is set, it is also the energy that charge draws from the grid.",
+          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the planned load is set, it is also the energy that charge draws from the grid.",
           "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
           "planned_end_sensor": "Date and time entity with the moment this device plans to have finished drawing from the grid, for example sensor.evcc_[loadpoint]_plan_projected_end. Predictive charging assumes the device draws its Expected remaining demand in the cheapest hours between now and that moment, keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. It needs Expected remaining demand and Maximum charging power. Leave empty to keep today's behaviour.",
-          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its scheduled charge takes and to plan the battery around it. Required when End of the scheduled charge is set."
+          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its planned load takes and to plan the battery around it. Required when End of the planned load is set."
         }
       },
       "add_more_excluded_devices": {
@@ -1773,8 +1773,8 @@
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
       "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
-      "planned_window_needs_power": "A scheduled charge needs the device's Maximum charging power.",
-      "planned_window_needs_energy": "A scheduled charge needs the Expected remaining demand sensor: it gives the energy still to draw."
+      "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
+      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw."
     }
   },
   "selector": {
