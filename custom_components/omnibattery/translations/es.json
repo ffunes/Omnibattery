@@ -1771,12 +1771,19 @@
           "charger_remove": "Eliminar cargador"
         }
       },
+      "charger_backend": {
+        "title": "Cargador VE",
+        "description": "Elige cómo habla Omnibattery con el cargador. Con «Entidades de otra integración», elige el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises. Deja el dispositivo vacío para elegirlas a mano.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Dispositivo del cargador"
+        }
+      },
       "charger_edit": {
         "title": "Cargador VE",
         "description": "El backend «entidades» usa las entidades de una integración de wallbox ya instalada; «OCPP 1.6J» convierte a Omnibattery en el servidor del cargador (apunta el cargador a ws://<IP de HA>:9000/<ID>). El control está apagado hasta que actives el interruptor «Control Omnibattery» del cargador.",
         "data": {
           "name": "Nombre",
-          "backend": "Backend",
           "current_entity": "Corriente de carga (number)",
           "power_sensor": "Sensor de potencia de carga",
           "switch_entity": "Interruptor de carga (opcional)",

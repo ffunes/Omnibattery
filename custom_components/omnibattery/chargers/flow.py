@@ -8,7 +8,10 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
+    DeviceSelector,
+    DeviceSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -43,6 +46,71 @@ OPTIONAL_FIELDS = (
     "session_energy_sensor", "soc_sensor", "charge_point_id", "phase", "vehicle_capacity_kwh",
     "auth_secret",
 )
+# ponytail: only the built-in OCPP server is offered while it is brought up on
+# hardware. The entity backend, departures, slots and the tuning fields stay
+# in the code, hidden; their stored values survive an edit. False = full form.
+OCPP_ONLY = False
+OCPP_FIELDS = frozenset({
+    "name", "charge_point_id", "auth_secret", "ocpp_port", "phases", "phase",
+    "min_current_a", "max_current_a", "safe_current_a",
+})
+ENTITY_FIELDS = frozenset({
+    "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
+    "session_energy_sensor",
+})
+OCPP_SERVER_FIELDS = frozenset({"charge_point_id", "connector_id", "auth_secret", "ocpp_port"})
+
+# Device auto-fill: role -> (domains, device_class or unit, words that point to
+# it, minimum score). Words are looked up in translation_key + original name,
+# so core integrations match in any language. A tie or a score under the
+# minimum leaves the role empty for the user to pick.
+_ROLES = {
+    "current_entity": (("number",), "A", ("charg", "intensity", "current", "amp"), 0),
+    "power_sensor": (("sensor",), "power", ("charg", "active"), 0),
+    # Needs a positive match: the driver turns it on to charge, and wallboxes
+    # also expose pause (V2C, inverted), lock and timer switches.
+    "switch_entity": (("switch",), None, ("charg", "enable"), 1),
+    "status_sensor": (("sensor", "binary_sensor"), None, ("status", "state", "connect", "plug"), 1),
+    "current_sensor": (("sensor",), "current", ("import", "charg"), 0),
+    # Needs a positive match: a lifetime counter would read as energy already added.
+    "session_energy_sensor": (("sensor",), "energy", ("session", "charg"), 1),
+}
+_AVOID = (
+    "min", "max", "limit", "offered", "house", "home", "grid", "pv", "fv", "solar",
+    "battery", "pause", "lock", "timer", "dynamic", "avail", "smart", "signal", "error",
+    "total", "register", "lifetime",
+)
+
+
+def detect_charger_entities(entries, states) -> dict[str, str | None]:
+    """Best match per role among a device's registry entries; the user checks it next."""
+    found: dict[str, str | None] = dict.fromkeys(_ROLES)
+    for role, (domains, kind, words, minimum) in _ROLES.items():
+        scored = []
+        for entry in entries:
+            state = states.get(entry.entity_id)
+            attrs = state.attributes if state else {}
+            if entry.entity_id.split(".")[0] not in domains or (
+                kind and kind not in (attrs.get("device_class"), attrs.get("unit_of_measurement"))
+            ):
+                continue
+            # A cloud/Wi-Fi "connected" sensor's off would read as no car.
+            if entry.entity_id.startswith("binary_sensor.") and attrs.get("device_class") != "plug":
+                continue
+            text = f"{entry.translation_key or ''} {entry.original_name or ''}".lower()
+            score = sum(w in text for w in words) - sum(w in text for w in _AVOID)
+            scored.append((score, entry.entity_id))
+        scored.sort(reverse=True)
+        if scored and scored[0][0] >= minimum and (len(scored) == 1 or scored[1][0] < scored[0][0]):
+            found[role] = scored[0][1]
+    return found
+
+
+def _shown(name: str, backend: str) -> bool:
+    """Whether a charger_edit field is on the form for this backend."""
+    if OCPP_ONLY:
+        return name in OCPP_FIELDS
+    return name not in (OCPP_SERVER_FIELDS if backend == BACKEND_ENTITY else ENTITY_FIELDS)
 
 
 def _entity(domain) -> EntitySelector:
@@ -63,9 +131,12 @@ def _select(options, key, multiple=False) -> SelectSelector:
 
 
 def _opt(name: str, current: dict):
-    """Optional field that keeps the stored value (selectors reject '' defaults)."""
+    """Optional field prefilled with the stored value. Suggested, not default:
+    a default comes back when the user clears the field, so it could never be emptied."""
     value = current.get(name)
-    return vol.Optional(name, default=value) if value not in (None, "") else vol.Optional(name)
+    if value in (None, ""):
+        return vol.Optional(name)
+    return vol.Optional(name, description={"suggested_value": value})
 
 
 def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]:
@@ -107,12 +178,33 @@ class ChargerOptionsFlowMixin:
     async def async_step_chargers(self, user_input=None):
         if not self._chargers():
             return await self.async_step_charger_edit()
-        return self.async_show_menu(
-            step_id="chargers",
-            menu_options=["charger_edit", "charger_slots", "charger_remove"],
-        )
+        options = ["charger_edit", "charger_slots", "charger_remove"]
+        if OCPP_ONLY:
+            options.remove("charger_slots")
+        return self.async_show_menu(step_id="chargers", menu_options=options)
+
+    async def async_step_charger_backend(self, user_input=None):
+        """Backend first, so charger_edit shows only its fields; a device fills in the entities."""
+        if user_input is not None:
+            self._charger_backend = user_input["backend"]
+            device_id = user_input.get("device_id")
+            self._charger_detected = {}
+            if self._charger_backend == BACKEND_ENTITY and device_id:
+                entries = er.async_entries_for_device(er.async_get(self.hass), device_id)
+                self._charger_detected = detect_charger_entities(entries, self.hass.states)
+            return await self.async_step_charger_edit()
+        current = (self._chargers() or [{}])[0]
+        schema = vol.Schema({
+            vol.Required("backend", default=current.get("backend", BACKEND_ENTITY)):
+                _select([BACKEND_ENTITY, BACKEND_OCPP16], "charger_backend"),
+            vol.Optional("device_id"): DeviceSelector(DeviceSelectorConfig(entity={"domain": "number"})),
+        })
+        return self.async_show_form(step_id="charger_backend", data_schema=schema)
 
     async def async_step_charger_edit(self, user_input: dict[str, Any] | None = None):
+        backend = BACKEND_OCPP16 if OCPP_ONLY else getattr(self, "_charger_backend", None)
+        if backend is None:
+            return await self.async_step_charger_backend()
         chargers = self._chargers()
         current = chargers[0] if chargers else {}
         three_phase = bool(self.config_entry.data.get(CONF_THREE_PHASE_ENABLED, False))
@@ -121,7 +213,10 @@ class ChargerOptionsFlowMixin:
             data = {
                 **user_input,
                 "phases": int(user_input["phases"]),
-                "connector_id": int(user_input.get("connector_id") or 1),
+                "connector_id": int(
+                    user_input.get("connector_id") or current.get("connector_id") or 1
+                ),
+                "backend": backend,
             }
             for key in ("min_current_a", "max_current_a", "safe_current_a",
                         "nominal_voltage_v", "latency_s"):
@@ -136,17 +231,23 @@ class ChargerOptionsFlowMixin:
                     "control_enabled": False, "time_slots": [], "departures": {},
                 }
                 # A cleared optional field is absent from user_input: store None.
-                cleared = {name: data.get(name) for name in OPTIONAL_FIELDS}
+                # Hidden fields are not in the form, so they keep their value.
+                cleared = {
+                    name: data.get(name) for name in OPTIONAL_FIELDS if _shown(name, backend)
+                }
                 self._pending_charger = {
                     **defaults, **current, **data, **cleared, "charger_key": key,
                 }
+                if OCPP_ONLY:
+                    self.config_data["chargers"] = [self._pending_charger]
+                    return await self._save_and_finish()
                 return await self.async_step_charger_departures()
 
-        c = {**current, **(user_input or {})}
+        # A picked device overrides the stored entities, unmatched roles included.
+        # After an error, only what was submitted: a field the user emptied stays empty.
+        c = {**current, **getattr(self, "_charger_detected", {})} if user_input is None else user_input
         schema = vol.Schema({
             vol.Required("name", default=c.get("name", "Wallbox")): str,
-            vol.Required("backend", default=c.get("backend", BACKEND_ENTITY)):
-                _select([BACKEND_ENTITY, BACKEND_OCPP16], "charger_backend"),
             _opt("current_entity", c): _entity("number"),
             _opt("power_sensor", c): _entity("sensor"),
             _opt("switch_entity", c): _entity("switch"),
@@ -167,6 +268,7 @@ class ChargerOptionsFlowMixin:
             _opt("soc_sensor", c): _entity("sensor"),
             _opt("vehicle_capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
         })
+        schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend)})
         return self.async_show_form(step_id="charger_edit", data_schema=schema, errors=errors or None)
 
     async def async_step_charger_departures(self, user_input=None):

@@ -23,7 +23,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 ## How to enable it
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → EV chargers**.
-2. Enter a name, pick the backend and fill its fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic) and another port.
+2. Pick the backend. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic) and another port.
 3. Set phases, minimum, maximum and **safe current**: the current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops.
 4. Set **order-to-power latency**: how long the car takes to follow a new current (10 s by default; cloud wallboxes are slower).
 5. Optional: car SOC sensor and battery capacity, to set targets in % instead of kWh.

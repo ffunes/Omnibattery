@@ -1771,12 +1771,19 @@
           "charger_remove": "Ladegerät entfernen"
         }
       },
+      "charger_backend": {
+        "title": "E-Auto-Ladegerät",
+        "description": "Wähle, wie Omnibattery mit dem Ladegerät spricht. Bei „Entitäten einer anderen Integration“ wähle das Gerät des Ladegeräts: Omnibattery trägt seine Entitäten auf der nächsten Seite ein, dort prüfst du sie. Lass das Gerät leer, um sie selbst auszuwählen.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Gerät des Ladegeräts"
+        }
+      },
       "charger_edit": {
         "title": "E-Auto-Ladegerät",
         "description": "Backend „Entitäten“ nutzt die Entitäten einer installierten Wallbox-Integration; „OCPP 1.6J“ macht Omnibattery zum Backend des Ladegeräts (Ladegerät auf ws://<HA-IP>:9000/<ID> zeigen lassen). Die Steuerung bleibt aus, bis der Schalter „Omnibattery-Steuerung“ eingeschaltet wird.",
         "data": {
           "name": "Name",
-          "backend": "Backend",
           "current_entity": "Ladestrom (number)",
           "power_sensor": "Ladeleistungssensor",
           "switch_entity": "Ladeschalter (optional)",

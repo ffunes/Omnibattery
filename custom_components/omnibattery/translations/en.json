@@ -1763,12 +1763,19 @@
           "charger_remove": "Remove charger"
         }
       },
+      "charger_backend": {
+        "title": "EV charger",
+        "description": "Choose how Omnibattery talks to the charger. With 'Entities of another integration', pick the charger's device: Omnibattery fills in its entities on the next screen for you to check. Leave the device empty to pick them by hand.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Charger device"
+        }
+      },
       "charger_edit": {
         "title": "EV charger",
         "description": "Backend 'entity' uses the entities of an installed wallbox integration; 'OCPP 1.6J' makes Omnibattery the charger's backend (point the charger to ws://<HA IP>:9000/<ID>). Control stays off until you turn on the charger's Omnibattery control switch.",
         "data": {
           "name": "Name",
-          "backend": "Backend",
           "current_entity": "Charging current (number)",
           "power_sensor": "Charging power sensor",
           "switch_entity": "Charging switch (optional)",

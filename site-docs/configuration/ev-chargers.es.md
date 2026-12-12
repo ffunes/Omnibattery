@@ -23,7 +23,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 ## Cómo activarlo
 
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Cargadores VE**.
-2. Escribe un nombre, elige el backend y rellena sus campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic) y otro puerto.
+2. Elige el backend. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic) y otro puerto.
 3. Fases, corriente mínima, máxima y **corriente segura**: la que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene.
 4. **Latencia orden→potencia**: cuánto tarda el coche en seguir una corriente nueva (10 s por defecto; los wallbox en la nube son más lentos).
 5. Opcional: sensor de SOC del coche y capacidad de su batería, para objetivos en % en vez de kWh.

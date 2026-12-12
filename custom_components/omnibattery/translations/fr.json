@@ -1771,12 +1771,19 @@
           "charger_remove": "Supprimer la borne"
         }
       },
+      "charger_backend": {
+        "title": "Borne VE",
+        "description": "Choisissez comment Omnibattery communique avec la borne. Avec « Entités d'une autre intégration », choisissez l'appareil de la borne : Omnibattery remplit ses entités à l'écran suivant, où vous les vérifiez. Laissez l'appareil vide pour les choisir vous-même.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Appareil de la borne"
+        }
+      },
       "charger_edit": {
         "title": "Borne VE",
         "description": "Le backend « entités » utilise les entités d'une intégration de wallbox installée ; « OCPP 1.6J » fait d'Omnibattery le serveur de la borne (pointez-la vers ws://<IP de HA>:9000/<ID>). Le contrôle reste désactivé tant que l'interrupteur « Contrôle Omnibattery » est éteint.",
         "data": {
           "name": "Nom",
-          "backend": "Backend",
           "current_entity": "Courant de charge (number)",
           "power_sensor": "Capteur de puissance de charge",
           "switch_entity": "Interrupteur de charge (optionnel)",

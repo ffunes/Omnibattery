@@ -1771,12 +1771,19 @@
           "charger_remove": "Lader verwijderen"
         }
       },
+      "charger_backend": {
+        "title": "EV-lader",
+        "description": "Kies hoe Omnibattery met de lader praat. Bij 'Entiteiten van een andere integratie' kies je het apparaat van de lader: Omnibattery vult de entiteiten in op het volgende scherm, waar je ze controleert. Laat het apparaat leeg om ze zelf te kiezen.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Apparaat van de lader"
+        }
+      },
       "charger_edit": {
         "title": "EV-lader",
         "description": "Backend 'entiteiten' gebruikt de entiteiten van een geïnstalleerde wallbox-integratie; 'OCPP 1.6J' maakt Omnibattery de backend van de lader (laat de lader naar ws://<HA-IP>:9000/<ID> wijzen). De aansturing staat uit tot je de schakelaar 'Omnibattery-aansturing' aanzet.",
         "data": {
           "name": "Naam",
-          "backend": "Backend",
           "current_entity": "Laadstroom (number)",
           "power_sensor": "Laadvermogenssensor",
           "switch_entity": "Laadschakelaar (optioneel)",
