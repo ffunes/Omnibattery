@@ -28,6 +28,8 @@ Hourly net balance adjusts battery power during each clock hour so grid import m
 
 The correction changes during the hour. For example, after net import has accumulated, Omnibattery shifts the grid target toward discharge or export for the remaining time. It does not erase the measured history; it adjusts the power needed to approach the target by the end of the hour.
 
+Import by an [excluded device](../configuration/excluded-devices.md) is not corrected: the battery does not discharge to offset it. Import by the rest of the home in the same hour still is.
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
