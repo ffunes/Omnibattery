@@ -295,9 +295,11 @@ def test_time_slot_re_evaluates_when_the_planned_load_moves():
 # ----------------------------------------------------------------------
 
 def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
-    """Re-plans while a car draws its 20 kWh from ``car_start`` (default: where
-    the plan estimated it), read through the real ``ExternalLoads`` with an
-    energy reading 60 s behind. Each re-plan stamps what it read, as a plan does."""
+    """Re-plans from the plan (00:30) until a car has drawn its 20 kWh from
+    ``car_start`` (default: where the plan estimated it), read through the real
+    ``ExternalLoads`` with an energy reading 60 s behind. The wallbox reads
+    ``wallbox_w`` once the car draws. Each re-plan stamps what it read, as a
+    plan does."""
     from custom_components.omnibattery.infra.external_loads import ExternalLoads
 
     def st(value, **attributes):
@@ -329,9 +331,9 @@ def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
         assert (_at(26, 10), _at(28)) == (car_start.replace(second=0, microsecond=0), piece.end)
     car_end = car_start + timedelta(hours=20.0 / 11.0)
 
-    states["sensor.wallbox"] = st(wallbox_w, unit_of_measurement="W")
-    fires, now = 0, car_start + timedelta(seconds=30)
+    fires, now = 0, _at(24, 30) + timedelta(seconds=30)
     while now < car_end:
+        states["sensor.wallbox"] = st(wallbox_w if now >= car_start else 0.0, unit_of_measurement="W")
         drawn = 11.0 * max(0.0, (now - car_start).total_seconds() - 60.0) / 3600.0
         states["sensor.energy"] = st(max(0.0, 20.0 - drawn), unit_of_measurement="kWh")
         move = manager._planned_load_reeval(now)
@@ -357,6 +359,17 @@ def test_a_car_that_starts_before_its_estimate_re_plans_once():
     # evcc priced the night differently and starts at 01:00, not in the cheap
     # block: one re-plan moves the reservation under the car, then it holds.
     assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(25)) == 1
+
+
+def test_a_car_that_starts_after_its_estimate_re_plans_once():
+    # 50 minutes late (03:00): the wait re-plans nothing, the start once. Each
+    # re-read from a later now slid the unused cheap minutes into a new
+    # quarter and spent the day's four re-plans within the hour.
+    assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(27)) == 1
+
+
+def test_a_car_a_few_minutes_late_does_not_re_plan():
+    assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(26, 16)) == 0
 
 
 def test_a_car_charging_early_in_time_slot_mode_re_plans_once():

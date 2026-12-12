@@ -120,7 +120,7 @@ from .chronological import (
     simulate_allocations,
 )
 from .optimizer import optimize_charge, optimizer_fallback_reason
-from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import
+from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import, same_readings
 from .plan_inputs import (  # noqa: F401  (_apply_excluded_demand_claim: re-exported)
     _apply_excluded_demand_claim,
     fleet_plan_state,
@@ -7140,7 +7140,10 @@ class PricingManager:
         the readings give now against the plan's, both estimated on the plan's
         own price curve: quarters gone by are in neither (the charge's
         progress), seconds of evcc jitter move almost nothing, and a plan moved
-        at the same total moves twice its energy.
+        at the same total moves twice its energy. A device that still reads
+        the plan's end and energy keeps the plan's reservation: estimated
+        again from a later now, a car that had not started yet slid its unused
+        cheap minutes into a new quarter and re-planned every 15 minutes.
         """
         controller = self._controller
         basis = getattr(controller, "_dp_planned_basis", None)
@@ -7152,6 +7155,11 @@ class PricingManager:
         current = tuple(external_loads.planned_loads(
             now=now, horizon_end=horizon_end, price_slots=price_slots
         ))
+        if len(current) == len(reference):
+            current = tuple(
+                ref if same_readings(load, ref) else load
+                for load, ref in zip(current, reference)
+            )
         moved, grew, start = 0.0, False, now
         if not any(load.pieces for load in (*reference, *current)):
             return moved, grew, current
