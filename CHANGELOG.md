@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1b2] - Unreleased
+
+### Fixed
+
+- **Anker Max AC / XE AC: Round-Trip Efficiency Total counts the charge** (#1010): 2.0.1b1 booked every kWh as discharge, so the value never appeared; it now reads AC Power. The measurement starts over on every Anker model. Thanks to @hans-2022.
+
 ## [2.0.1b1] - 2026-12-10
 
 ### Added
