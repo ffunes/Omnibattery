@@ -28,6 +28,8 @@ El balance neto horario ajusta la potencia de la batería durante cada hora de r
 
 La corrección cambia durante la hora. Por ejemplo, después de acumular importación neta, Omnibattery desplaza el objetivo de red hacia descarga o exportación durante el tiempo restante. No borra el historial medido; ajusta la potencia necesaria para aproximarse al objetivo al final de la hora.
 
+La importación de un [dispositivo excluido](../configuration/excluded-devices.md) no se corrige: la batería no descarga para compensarla. La importación del resto de la casa en esa misma hora sí se corrige.
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |
