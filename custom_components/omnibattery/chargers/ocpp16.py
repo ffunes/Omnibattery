@@ -56,6 +56,7 @@ DEFAULT_PROFILE_ID = 7302
 STACK_LEVEL = 7
 PROFILE_VALIDITY = timedelta(minutes=15)
 HEARTBEAT_S = 60
+ID_TAG = "omnibattery"  # the idTag of the sessions we start
 METER_INTERVAL_S = 10
 STALE_METER_S = 6 * METER_INTERVAL_S
 MEASURANDS = "Power.Active.Import,Current.Import,Energy.Active.Import.Register"
@@ -216,6 +217,23 @@ class Ocpp16Station(ChargePoint):
         else:
             self.state.connector(connector_id).status = status
         return call_result.StatusNotification()
+
+    @after(Action.status_notification)
+    def after_status(self, connector_id, status, **_):
+        # Chargers that authorise each session (V2C Trydan) wait in Preparing
+        # for the CSMS: start it, or a plugged car never charges. Our limits
+        # still apply to the session (pending_limits on StartTransaction).
+        if connector_id and status == "Preparing" and self.state.connector(connector_id).transaction_id is None:
+            self._spawn(self.remote_start(connector_id))
+
+    async def remote_start(self, connector_id: int) -> None:
+        try:
+            result = await self.call(call.RemoteStartTransaction(id_tag=ID_TAG, connector_id=connector_id))
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("%s: remote start not sent: %s", self.id, err)
+            return
+        if result.status != "Accepted":
+            _LOGGER.warning("%s: remote start %s", self.id, result.status)
 
     @on(Action.start_transaction)
     def on_start(self, connector_id, id_tag, meter_start, timestamp, **_):

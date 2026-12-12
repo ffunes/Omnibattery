@@ -16,6 +16,7 @@ from ocpp.v16.enums import (
     ChargingProfileStatus,
     ClearChargingProfileStatus,
     ConfigurationStatus,
+    RemoteStartStopStatus,
 )
 
 from custom_components.omnibattery.chargers import ocpp16
@@ -47,6 +48,12 @@ class SimChargePoint(ChargePoint):
         self.profiles = []
         self.config = []
         self.cleared = []
+        self.remote_starts = []
+
+    @on(Action.remote_start_transaction)
+    def on_remote_start(self, id_tag, connector_id=None, **_):
+        self.remote_starts.append((connector_id, id_tag))
+        return call_result.RemoteStartTransaction(status=RemoteStartStopStatus.accepted)
 
     @on(Action.set_charging_profile)
     def on_profile(self, connector_id, cs_charging_profiles, **_):
@@ -155,6 +162,19 @@ async def test_monitor_mode_boot_leaves_no_profile_of_ours(server):
     await _until(lambda: cp.cleared)
     assert cp.profiles == []  # never capped while Omnibattery only watches
     assert cp.cleared[-1]["id"] == ocpp16.DEFAULT_PROFILE_ID
+    await _close(session, ws, task)
+
+
+async def test_a_car_waiting_in_preparing_gets_its_session_started(server):
+    # V2C Trydan: plugged and waiting for the CSMS, 0 A until a session starts.
+    server.driver(CFG)  # monitor mode: a plugged car must still charge
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    for status in (ChargePointStatus.finishing, ChargePointStatus.preparing):
+        await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                              status=status))
+    await _until(lambda: cp.remote_starts)
+    assert cp.remote_starts == [(1, ocpp16.ID_TAG)]  # Finishing (session ended) starts nothing
     await _close(session, ws, task)
 
 
