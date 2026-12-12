@@ -148,9 +148,9 @@ _FIELD_SPECS: list[dict] = [
      "data_type": "int32", "count": 2},
     {"key": "temperature", "address": 10156, "register_type": "input",
      "data_type": "int16", "count": 1},
-    # "AC Output" in the official map: +out / -in at the AC port, the convention
-    # anker#38 settled on (not checked on our hardware). No entity; the
-    # efficiency sensor integrates it (#706).
+    # "AC Output" in the official map: +out / -in at the AC port per anker#38, but
+    # a Max AC reads it positive while charging (#1010). No entity; the efficiency
+    # sensor integrates it only on models with independent PV (#706).
     {"key": AC_PORT_POWER_KEY, "address": 10208, "register_type": "input",
      "data_type": "int32", "count": 2},
     {"key": "battery_total_energy", "address": 10250, "register_type": "input",

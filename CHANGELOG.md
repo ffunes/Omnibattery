@@ -14,6 +14,12 @@
 
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
 
+## [2.0.1] - Unreleased
+
+### Fixed
+
+- **Anker Max AC / XE AC: Lifetime Efficiency counts the charge** (#1010): 2.0.1b1 booked every kWh as discharge, so the value never appeared; it now reads AC Power. The measurement starts over on every Anker model. Thanks to @hans-2022.
+
 ## [2.0.1b1] - 2026-12-10
 
 ### Added

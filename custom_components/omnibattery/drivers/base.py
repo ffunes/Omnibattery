@@ -447,8 +447,8 @@ class DriverCapabilities:
     # #706). Such a ratio must not feed the arbitrage efficiency. Defaults True.
     lifetime_counters_ac: bool = True
 
-    # True if the driver publishes AC_PORT_POWER_KEY: the efficiency sensor then
-    # measures the round trip at the AC port (#706).
+    # True if the efficiency sensor measures the round trip at the AC port (#706):
+    # AC_PORT_POWER_KEY with independent PV, ``ac_power`` without (#1010).
     ac_port_metered: bool = False
 
     # Approximate physical response time (seconds) after issuing a setpoint. The

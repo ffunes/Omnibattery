@@ -225,32 +225,46 @@ def _run(sensor, seconds, **data):
 
 
 def test_anker_without_pv_measures_the_round_trip_at_the_ac_port():
-    """#706: on a Max AC every kWh in and out crosses 10208, standby included;
+    """#706: on a Max AC every kWh in and out crosses the port (AC Power);
     the SOC change settles the endpoints."""
     sensor = _anker_sensor(
-        "DMWH", ac_port_power=0, battery_soc=20, battery_total_energy=5.0
+        "DMWH", ac_power=0, battery_soc=20, battery_total_energy=5.0
     )
     assert sensor._integrate_mode is False
 
-    _run(sensor, 1800, ac_port_power=-5000)  # half the charge
+    _run(sensor, 1800, ac_power=-5000)       # half the charge
     assert sensor.native_value is None       # under one battery's worth
     _run(sensor, 1800, battery_soc=100)      # SOC 20 -> 100: 4 kWh kept
     assert sensor._charge_ac_kwh == pytest.approx(5.0)
     assert sensor.native_value == pytest.approx(80.0)
 
-    _run(sensor, 3600, ac_port_power=-10)    # standby draw: no floor without PV
-    _run(sensor, 3600, ac_port_power=3600, battery_soc=20)
+    _run(sensor, 3600, ac_power=-10)         # small draw: no floor without PV
+    _run(sensor, 3600, ac_power=3600, battery_soc=20)
 
     assert sensor._charge_ac_kwh == pytest.approx(5.01)
     assert sensor._discharge_ac_kwh == pytest.approx(3.6)
     assert sensor._stored_kwh == pytest.approx(0.0)
     assert sensor.native_value == pytest.approx(3.6 / 5.01 * 100, abs=0.01)
-    assert sensor.extra_state_attributes["method"] == "ac_port"
+    assert sensor.extra_state_attributes["method"] == "ac_port_v2"
+
+
+def test_anker_without_pv_takes_the_direction_from_ac_power():
+    """#1010: on a Max AC 10208 stays positive while charging, so every kWh was
+    booked as discharge; without PV the port is AC Power (10008)."""
+    sensor = _anker_sensor(
+        "DMWH", ac_power=0, ac_port_power=0, battery_soc=20, battery_total_energy=5.0
+    )
+
+    _run(sensor, 3600, ac_power=-5000, ac_port_power=5000)  # grid charge
+    _run(sensor, 3600, ac_power=4000, ac_port_power=4000)   # discharge
+
+    assert sensor._charge_ac_kwh == pytest.approx(5.0)
+    assert sensor._discharge_ac_kwh == pytest.approx(4.0)
 
 
 def test_anker_without_pv_skips_a_gap_on_both_sides():
     sensor = _anker_sensor(
-        "DMWH", ac_port_power=-5000, battery_soc=20, battery_total_energy=5.0
+        "DMWH", ac_power=-5000, battery_soc=20, battery_total_energy=5.0
     )
     sensor.coordinator.data["battery_soc"] = 60
     sensor._last_mono -= 700.0  # HA stalled: neither the AC nor the SOC move is booked
@@ -315,20 +329,24 @@ def test_anker_with_pv_ignores_a_garbled_counter_jump():
     assert sensor._discharge_dc_kwh == pytest.approx(0.5)
 
 
-async def test_anker_does_not_restore_the_2_0_0_buckets(monkeypatch):
-    """2.0.0 stored Anker buckets with AC equal to DC (~100 %): start over."""
+async def test_anker_does_not_restore_the_2_0_0_or_2_0_1b1_buckets(monkeypatch):
+    """2.0.0 stored Anker buckets with AC equal to DC (~100 %), and 2.0.1b1 booked
+    a Max AC's charge as discharge (#1010): start over."""
     monkeypatch.setattr(CoordinatorEntity, "async_added_to_hass", AsyncMock())
     buckets = {"charge_ac_kwh": 9.0, "charge_dc_kwh": 9.0,
                "discharge_ac_kwh": 8.0, "discharge_dc_kwh": 8.0}
 
-    sensor = _anker_sensor("DN7M")
-    sensor.async_get_last_state = AsyncMock(return_value=State("sensor.x", "100", buckets))
-    await sensor.async_added_to_hass()
-    assert sensor._charge_ac_kwh == 0.0
+    for attributes in (buckets, {**buckets, "method": "ac_port"}):
+        sensor = _anker_sensor("DN7M")
+        sensor.async_get_last_state = AsyncMock(
+            return_value=State("sensor.x", "100", attributes)
+        )
+        await sensor.async_added_to_hass()
+        assert sensor._charge_ac_kwh == 0.0
 
     sensor = _anker_sensor("DN7M")
     sensor.async_get_last_state = AsyncMock(return_value=State(
-        "sensor.x", "80", {**buckets, "method": "ac_port", "stored_kwh": 1.5}
+        "sensor.x", "80", {**buckets, "method": "ac_port_v2", "stored_kwh": 1.5}
     ))
     await sensor.async_added_to_hass()
     assert sensor._charge_ac_kwh == 9.0
