@@ -6432,12 +6432,11 @@ class PricingManager:
             },
         }
         # The excluded devices' planned loads (evcc) the plan reserved, as
-        # (name, first start, last end, kWh), and where they pass the import cap.
+        # (name, its (start, end) stretches, kWh), and where they pass the import cap.
         planned = tuple(
             (
                 load.name,
-                load.pieces[0].start,
-                load.pieces[-1].end,
+                tuple((piece.start, piece.end) for piece in load.pieces),
                 planned_kwh([load], load.pieces[0].start, load.pieces[-1].end),
             )
             for load in getattr(controller, "_dp_planned_loads", None) or ()
@@ -6474,9 +6473,10 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
-            # By their end, to the minute: a load that is drawing starts "now"
-            # with less energy at every re-plan, and that is no new plan.
-            tuple((name, end.replace(second=0, microsecond=0)) for name, _start, end, _kwh in planned),
+            # Not the planned loads: a reservation that moves and leaves what
+            # the battery buys and sells as it was is no new plan (the card
+            # then shows the last one sent). A cap notice is: there the
+            # battery ends up covering part of the device.
             tuple(end for _start, end in overruns),
         )
         key = (title, plan, shown)

@@ -54,9 +54,12 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "La charge au-dessus de la puissance de décharge max. vient du réseau : {carried:.2f} kWh, exclue de la charge"
     ),
     # --- plan.py: _footer, an excluded device's planned load (evcc) ---
-    "plan.planned_load.line": "Charge prévue : {name} {span} · {kwh:.1f} kWh réservés sur le réseau",
+    "plan.planned_load.line": (
+        "📌 Charge prévue ({name}) : {spans} · {kwh:.1f} kWh d'import réseau "
+        "réservés à l'appareil, pas à la batterie"
+    ),
     "plan.planned_load.over_cap": (
-        "La maison et la charge prévue dépassent l'import réseau maximal entre {start} et {end}"
+        "⚠️ La maison et la charge prévue dépassent l'import réseau maximal entre {start} et {end}"
     ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Charge prédictive : mode sécurité",

@@ -524,17 +524,17 @@ def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monk
 
     asyncio.run(manager._send_dynamic_pricing_notification({}, None))
 
-    # Only a load with pieces: first start, last end, the energy reserved.
+    # Only a load with pieces: its stretches and the energy reserved.
     assert seen["planned_loads"] == (
-        ("Wallbox", datetime(2999, 1, 2, 1, 0), datetime(2999, 1, 2, 4, 0), pytest.approx(10.8)),
+        ("Wallbox", ((datetime(2999, 1, 2, 1, 0), datetime(2999, 1, 2, 4, 0)),), pytest.approx(10.8)),
     )
     assert seen["planned_overruns"] == over
 
 
-def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
-    """A plan whose planned load ends at another time, or with a new cap
-    notice, is a new plan; seconds of evcc jitter are not, and neither is a
-    load that is drawing (it starts later with less energy, same end)."""
+def test_only_a_new_cap_notice_notifies_again_not_a_planned_load_that_moves(monkeypatch):
+    """A planned load that moves and leaves what the battery buys and sells as
+    it was is no new plan; a new cap notice is (there the battery ends up
+    covering part of the device)."""
     manager, calls = _dedupe_manager(monkeypatch)
     controller = manager._controller
     over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
@@ -542,9 +542,9 @@ def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
     async def _run():
         for loads, overruns in (
             (_car(1, 4), ()),
-            (_car(1, 4, second=20), ()),  # 01:00:20, shown as 01:00 and 10.8 kWh
+            (_car(1, 4, second=20), ()),
             (_car(2, 4), ()),  # an hour into its charge
-            (_car(2, 5), ()),
+            (_car(2, 5), ()),  # moved to end an hour later
             (_car(2, 5), over),
         ):
             controller._dp_planned_loads = loads
@@ -552,7 +552,7 @@ def test_changed_planned_load_or_cap_notice_notifies_again(monkeypatch):
             await manager._send_dynamic_pricing_notification({}, None)
 
     asyncio.run(_run())
-    assert len(_creates(calls)) == 3
+    assert len(_creates(calls)) == 2
 
 
 def test_engine_hands_the_published_plan_saving_to_the_formatter(monkeypatch):

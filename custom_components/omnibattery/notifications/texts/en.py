@@ -60,9 +60,12 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "Load above the maximum discharge power comes from the grid: {carried:.2f} kWh, left out of the charge"
     ),
     # --- plan.py: _footer, an excluded device's planned load (evcc) ---
-    "plan.planned_load.line": "Planned load: {name} {span} · {kwh:.1f} kWh kept free on the grid",
+    "plan.planned_load.line": (
+        "📌 Planned load ({name}): {spans} · {kwh:.1f} kWh of grid import "
+        "kept free for the device, not for the battery"
+    ),
     "plan.planned_load.over_cap": (
-        "House and planned load exceed Maximum grid import between {start} and {end}"
+        "⚠️ House and planned load exceed Maximum grid import between {start} and {end}"
     ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Predictive Charging: Safe mode",
