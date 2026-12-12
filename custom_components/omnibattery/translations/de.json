@@ -485,7 +485,7 @@
         },
         "data_description": {
           "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung anders als der Bezug vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer lassen, um die Einspeisung zum Importpreis zu bewerten (Net Metering) bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
@@ -1448,7 +1448,7 @@
         },
         "data_description": {
           "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung anders als der Bezug vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer lassen, um die Einspeisung zum Importpreis zu bewerten (Net Metering) bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
