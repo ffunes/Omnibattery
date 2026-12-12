@@ -115,6 +115,7 @@ from .const import (
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_EPEX,
     PRICE_INTEGRATION_ENTSOE,
+    PRICE_INTEGRATION_ENERPRICE,
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_TIBBER,
@@ -179,6 +180,7 @@ def _price_integration_options() -> list[str]:
         PRICE_INTEGRATION_CKW,
         PRICE_INTEGRATION_EPEX,
         PRICE_INTEGRATION_ENTSOE,
+        PRICE_INTEGRATION_ENERPRICE,
         PRICE_INTEGRATION_ENERGYZERO,
         PRICE_INTEGRATION_TIBBER,
         PRICE_INTEGRATION_ZONNEPLAN,
@@ -194,11 +196,14 @@ def _price_integration_export_options() -> list[str]:
     Tibber is absent: it is service-based and its cache is keyed on the import
     sensor, so it cannot supply a second, independent curve. The 2.0TD tariff
     has no sensor either; its surplus price is a number in its own step.
+    EnerPrice's external all-in feed supplies import prices only.
     """
     return [
         option
         for option in _price_integration_options()
-        if option not in (PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20)
+        if option not in (
+            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_ENERPRICE
+        )
     ]
 
 
@@ -314,7 +319,7 @@ def _validate_price_sensor(
         if not data or not isinstance(data, (list, tuple)):
             return "no_price_data"
         return None
-    if integration_type == PRICE_INTEGRATION_ENTSOE:
+    if integration_type in (PRICE_INTEGRATION_ENTSOE, PRICE_INTEGRATION_ENERPRICE):
         prices = attrs.get("prices_today")
         if not prices or not isinstance(prices, (list, tuple)):
             return "no_price_data"

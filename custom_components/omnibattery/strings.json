@@ -579,7 +579,7 @@
           "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
         },
         "data_description": {
-          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
+          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
           "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
@@ -1442,7 +1442,7 @@
           "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
         },
         "data_description": {
-          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
+          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
           "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
@@ -1833,6 +1833,7 @@
         "ckw": "CKW (Switzerland)",
         "epex": "EPEX Spot (e.g. aWATTar)",
         "entsoe": "ENTSO-e (Transparency Platform)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spain, fixed 3 periods)",

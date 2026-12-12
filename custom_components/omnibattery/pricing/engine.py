@@ -37,6 +37,7 @@ from ..const import (
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_EPEX,
     PRICE_INTEGRATION_ENTSOE,
+    PRICE_INTEGRATION_ENERPRICE,
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_TIBBER,
@@ -1021,7 +1022,9 @@ class PricingManager:
                 if slot.start <= now < slot.end:
                     return slot.price
 
-        if self._controller.price_integration_type == PRICE_INTEGRATION_ENTSOE:
+        if self._controller.price_integration_type in (
+            PRICE_INTEGRATION_ENTSOE, PRICE_INTEGRATION_ENERPRICE
+        ):
             now = self._now()
             for slot in calculations.parse_entsoe_prices(price_state.attributes):
                 if slot.start <= now < slot.end:
