@@ -2787,6 +2787,7 @@ class MarstekVenusPanel extends HTMLElement {
     // ring = the car's SOC, only when a real SOC sensor is configured
     const control = st("charger_control_status");
     const socId = control && control.attributes.vehicle_soc_entity;
+    r.ring.ring.style.display = socId ? "" : "none";
     const socVal = socId && this._sval(hass.states[socId]);
     const soc = socVal == null ? null : Number(socVal);
     const ok = soc != null && !Number.isNaN(soc);
