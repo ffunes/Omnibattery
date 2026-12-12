@@ -1634,8 +1634,8 @@ class PricingManager:
         """Buy price and the two sell prices of the moment, or None without one.
 
         Solar and battery export sell at the same price: Zonneplan's sun bonus
-        pays both (#997). With no export curve both are the buy price, the
-        planner's own rule (net metering).
+        pays both (#997). With no export curve both are the buy price (net
+        metering); the optimizer values export at 0 instead.
         """
         buy = self._get_current_price()
         if buy is None:
