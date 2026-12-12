@@ -959,7 +959,12 @@ class ExternalLoads:
             return value.replace(tzinfo=None) if now.tzinfo is None else value.astimezone(now.tzinfo)
 
         loads = []
+        # The managed charger's twin (D10) is not reserved again: the charger
+        # books its own quarters. Skipped, so the index still keys the device.
+        kept = {id(d) for d in self._excluded_devices()}
         for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+            if id(device) not in kept:
+                continue
             load = self._planned_load(index, device, local_now, horizon_end, price_slots, surplus)
             if load is None:
                 continue
