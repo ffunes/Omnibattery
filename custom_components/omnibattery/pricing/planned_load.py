@@ -29,11 +29,13 @@ STATUS_NO_ENERGY = "no_energy"
 
 @dataclass(frozen=True)
 class PlannedPiece:
-    """One stretch in which the device draws ``power_w`` from the grid."""
+    """One stretch in which the device draws ``power_w``: from the grid, or
+    (``sun``) from the forecast solar surplus it follows."""
 
     start: datetime
     end: datetime
     power_w: float
+    sun: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,6 +140,7 @@ def resolve_planned_load(
     horizon_end: datetime | None,
     price_slots: Sequence = (),
     drawing: bool = False,
+    surplus: Sequence = (),
 ) -> PlannedLoad | None:
     """What one device plans to draw, from values its entities already gave.
 
@@ -146,7 +149,9 @@ def resolve_planned_load(
     ``energy_kwh`` somewhere between now and ``end``; None reserves nothing,
     and so does ``present`` False. ``horizon_end`` None does not clip (the
     device status needs no horizon). ``drawing``: the device is drawing now,
-    which changes where the leftover is kept. Returns None for an ``end`` no
+    which changes where the leftover is kept. ``surplus``: the plan's forecast
+    solar surplus as (start, end, kWh) in time order, which a ``solar_surplus``
+    device takes before its grid quarters. Returns None for an ``end`` no
     timezone can hold.
     """
     tz = now.tzinfo
@@ -163,7 +168,7 @@ def resolve_planned_load(
             end=None if end is None else until.astimezone(tz),
             energy_kwh=energy,
             pieces=tuple(
-                PlannedPiece(p.start.astimezone(tz), p.end.astimezone(tz), p.power_w)
+                replace(p, start=p.start.astimezone(tz), end=p.end.astimezone(tz))
                 for p in _clip(pieces, now, horizon)
             ),
             solar_surplus=solar_surplus,
@@ -186,7 +191,62 @@ def resolve_planned_load(
     if not present:
         energy_kwh = 0.0
     prices = [(utc(s.start), utc(s.end), s.price) for s in price_slots]
-    return load(STATUS_VALID, energy_kwh, _estimate(now, until, energy_kwh, power_w, prices, drawing))
+    sun = [(utc(a), utc(b), kwh) for a, b, kwh in surplus] if solar_surplus else []
+    return load(STATUS_VALID, energy_kwh, _sun_first(now, until, energy_kwh, power_w, prices, drawing, sun))
+
+
+def _sun_first(
+    start: datetime,
+    end: datetime,
+    energy_kwh: float,
+    power_w: float,
+    prices: list,
+    drawing: bool,
+    surplus: list,
+) -> list[PlannedPiece]:
+    """``_estimate`` for a device that also follows solar surplus, as evcc in
+    solar mode with a plan: in time order it takes the forecast surplus of
+    every interval that is not one of its grid quarters while those still have
+    energy to come, and its plan shrinks to the rest. Sun after its last grid
+    quarter finds it done. ``surplus``: (start, end, kWh), UTC; none: the
+    plain estimate.
+    """
+    quarters = _quarters(start, end, prices)
+    # shortcut: any forecast surplus now makes a draw the sun's, also a full-power
+    # one on a plan the estimate missed (then it re-plans as the energy falls);
+    # pass the draw in watts if that shows up.
+    on_sun = any(a <= start < b and kwh > 0 for a, b, kwh in surplus)
+    grid = _estimate(start, end, energy_kwh, power_w, quarters, drawing and not on_sun)
+    sun = []
+    for a, b, kwh in surplus:
+        rate = kwh / (b - a).total_seconds()
+        a, b = max(a, start), min(b, end)
+        # In a grid quarter the plan already gives it that quarter's surplus first.
+        if a >= b or any(p.start < b and p.end > a for p in grid):
+            continue
+        seconds = (b - a).total_seconds()
+        left = sum(p.power_w * (p.end - p.start).total_seconds() for p in grid if p.start >= b) / 3.6e6
+        take = min(rate * seconds, power_w * seconds / 3.6e6, left)
+        if take <= 0:
+            continue
+        sun.append(PlannedPiece(a, b, take * 3.6e6 / seconds, sun=True))
+        grid = [p for p in grid if p.end <= a] + _estimate(
+            b, end, left - take, power_w, [(max(x, b), y, price) for x, y, price in quarters if y > b]
+        )
+    return sorted(sun + grid, key=lambda p: p.start)
+
+
+def _quarters(start: datetime, end: datetime, prices: list) -> list[tuple]:
+    """The clock-aligned quarters of ``start``..``end`` as (start, end, price),
+    None where nothing is priced."""
+    quarters = []
+    q = start - timedelta(minutes=start.minute % 15, seconds=start.second, microseconds=start.microsecond)
+    while q < end:
+        a, b = max(q, start), min(q + _QUARTER, end)
+        price = next((p for s, e, p in prices if s <= a < e and p is not None), None)
+        quarters.append((a, b, price))
+        q += _QUARTER
+    return quarters
 
 
 def _estimate(
@@ -194,10 +254,11 @@ def _estimate(
     end: datetime,
     energy_kwh: float,
     power_w: float,
-    prices: list,
+    quarters: list,
     drawing: bool = False,
 ) -> list[PlannedPiece]:
-    """Where in ``start``..``end`` the device draws ``energy_kwh``, as evcc plans it.
+    """Where in ``start``..``end`` the device draws ``energy_kwh``, as evcc plans
+    it; ``quarters``: ``_quarters`` of that span.
 
     The cheapest clock-aligned quarters, later first on a tie, and the
     leftover trimmed off the earliest chosen one. A device already
@@ -211,13 +272,6 @@ def _estimate(
     if hours * 3600.0 >= (end - start).total_seconds():
         return [PlannedPiece(start, end, power_w)]
     needed = timedelta(hours=hours)
-    quarters = []
-    q = start - timedelta(minutes=start.minute % 15, seconds=start.second, microseconds=start.microsecond)
-    while q < end:
-        a, b = max(q, start), min(q + _QUARTER, end)
-        price = next((p for s, e, p in prices if s <= a < e and p is not None), None)
-        quarters.append((a, b, price))
-        q += _QUARTER
     # Unpriced quarters go first: evcc counts on the time past its last rate
     # before it spends a priced slot. No prices at all: one block at the end.
     chosen, total = [], timedelta(0)

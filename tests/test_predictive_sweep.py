@@ -413,13 +413,15 @@ def _next(now, hour):
 # variant -> (now, end of the published prices) -> (end, kW, kWh, follows solar
 # surplus). Against the 5.75 kW ceiling: "night" leaves room, "full" takes whole
 # the 8 cheapest hours before 08:00, "straddle" ends past the prices (those
-# quarters go first, the rest inside them), "sun" draws all the way to 15:00.
+# quarters go first, the rest inside them), "sun" draws all the way to 15:00,
+# "sunfirst" has 3 hours to place before 20:00 and takes the sun before them.
 PLANNED = {
     "zero": lambda now, _end: (_next(now, 4), 2.0, 0.0, False),
     "night": lambda now, _end: (_next(now, 4), 2.0, 6.0, False),
     "full": lambda now, _end: (_next(now, 8), 6.0, 48.0, False),
     "straddle": lambda _now, end: (end + timedelta(hours=2), 3.0, 12.0, False),
     "sun": lambda now, _end: (_next(now, 15), 2.0, 48.0, True),
+    "sunfirst": lambda now, _end: (_next(now, 20), 3.0, 9.0, True),
 }
 PLANNED_CASES = CASES[::5][::SAMPLE]
 

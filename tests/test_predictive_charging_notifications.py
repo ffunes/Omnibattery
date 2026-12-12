@@ -519,12 +519,19 @@ def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monk
 
     monkeypatch.setattr(engine_module.notifications, "format_dynamic_pricing_notification", _capture)
     over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
-    controller._dp_planned_loads = _car(1, 4)
+    from dataclasses import replace
+
+    from custom_components.omnibattery.pricing.planned_load import PlannedPiece
+
+    wallbox, dryer = _car(1, 4)
+    sun = PlannedPiece(datetime(2999, 1, 1, 12, 0), datetime(2999, 1, 1, 13, 0), 2000.0, sun=True)
+    controller._dp_planned_loads = (replace(wallbox, pieces=(sun, *wallbox.pieces)), dryer)
     controller._dp_planned_overruns = over
 
     asyncio.run(manager._send_dynamic_pricing_notification({}, None))
 
-    # Only a load with pieces: its stretches and the energy reserved.
+    # Only a load with pieces: its grid stretches and the energy reserved
+    # there, not what it takes from the sun.
     assert seen["planned_loads"] == (
         ("Wallbox", ((datetime(2999, 1, 2, 1, 0), datetime(2999, 1, 2, 4, 0)),), pytest.approx(10.8)),
     )

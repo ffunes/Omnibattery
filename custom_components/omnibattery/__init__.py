@@ -1289,7 +1289,7 @@ class ChargeDischargeController:
         self._dp_eval_projection_capacity_kwh = 0.0  # fleet kWh converting that projection to SOC points
         self._dp_eval_rows = None  # ((start, end, solar, house, delta_kwh), ...) the optimizer plan's quarters, for the panel
         self._dp_planned_loads = ()  # PlannedLoad list the last control plan (DP or Time Slot) reserved
-        self._dp_planned_basis = None  # (horizon end, price slots) they were estimated on; None: no plan yet
+        self._dp_planned_basis = None  # (horizon end, price slots, solar surplus) they were estimated on; None: no plan yet
         self._dp_planned_overruns = ()  # (start, end) where house + planned load pass the import cap
         self._dp_planned_load_reeval_at = None  # last planned-load-driven re-evaluation (its wait starts here)
         self._dp_planned_load_reeval_step = 0  # which REEVAL_BACKOFF_MIN wait follows it

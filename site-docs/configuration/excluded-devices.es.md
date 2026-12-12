@@ -54,7 +54,7 @@ Cómo se coloca la reserva:
 - Un dispositivo con horario fijo, como un temporizador de 14:00 a 16:00, no se coloca en sus propias horas: la estimación lo pone en las horas más baratas antes del fin.
 - **Sin dato de energía no hay reserva:** con fin pero sin energía legible, no se reserva nada.
 - La reserva es la potencia completa del dispositivo: **Dispositivo – % excluido** no la escala.
-- Con **Dispositivo – Excedente Solar** activado, el dispositivo toma primero el excedente solar previsto de cada cuarto de hora y solo el resto se reserva de la red. Ese excedente deja de contar para la batería.
+- Con **Dispositivo – Excedente Solar** activado, el sol va primero al dispositivo: toma el excedente solar previsto, hasta su potencia máxima, mientras le queden horas de red por delante, y solo el resto de la energía se coloca en las horas más baratas y se reserva de la red. En esas horas de red toma también primero el excedente de cada cuarto de hora. Ese excedente deja de contar para la batería. El sol posterior a su última hora de red no cuenta: para entonces ya ha terminado. Si el dispositivo no aprovecha el sol previsto, la reserva de red vuelve a crecer y el plan se reconstruye. Con el interruptor desactivado, toda la energía se supone de red.
 - Precio en tiempo real no tiene plan, así que no reserva nada.
 
 | Situación | Qué pasa |
@@ -111,7 +111,7 @@ Cada dispositivo guardado expone controles en vivo en el dispositivo del sistema
 
 Estas entidades le permiten pausar o cambiar el comportamiento guardado sin volver a abrir la configuración. Consulte [Cargar exclusión](../features/load-exclusion.md#que-veras) para conocer el efecto de cada control.
 
-Con una carga prevista, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end` y `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` o `no_energy`). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora.
+Con una carga prevista, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end` y `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` o `no_energy`). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora y, con **Dispositivo – Excedente Solar** activado, los que el dispositivo prevé tomar del sol.
 
 ## Si no funciona
 

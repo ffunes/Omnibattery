@@ -9,6 +9,7 @@ plan's sensor table, then the estimation and a clock change.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace as dataclasses_replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -507,6 +508,7 @@ def test_once_the_end_has_passed_the_whole_demand_is_claimed_from_the_sun():
 
 
 def test_the_claim_drops_whatever_the_solar_surplus_switch():
+    # Its sun comes off the plan's intervals, piece by piece, not off the claim.
     assert _claim(allow_solar_surplus=True) == pytest.approx(6.0)
 
 
@@ -530,3 +532,80 @@ def test_the_claim_holds_within_a_quarter_while_a_charge_runs(monkeypatch):
     # 4 kW from 12:00 to 13:00 placed: 6 of the 10 kWh left to claim.
     assert claim_at(1) == claim_at(14) == pytest.approx(6.0)
     assert claim_at(16) == pytest.approx(7.0)
+
+
+# ----------------------------------------------------------------------
+# A device on solar surplus takes the sun before its grid quarters
+# ----------------------------------------------------------------------
+
+# Dear by day, cheapest 02:00-05:00; 20 kWh at 4 kW (5 h) due by 07:00 tomorrow.
+_NIGHT = [0.30] * 16 + [0.10] * 3 + [0.20] * 2  # from 10:00
+
+
+def _sunny(surplus, **overrides):
+    args = dict(
+        end=_at(7, day=12), energy_kwh=20.0, now=_at(10), solar_surplus=True,
+        price_slots=_hourly(_at(10), _NIGHT), surplus=surplus,
+    )
+    args.update(overrides)
+    return _resolve(**args)
+
+
+def _split(load):
+    sun = sum(p.power_w * (p.end - p.start) / H for p in load.pieces if p.sun) / 1000.0
+    return sun, _kwh(load) - sun
+
+
+def test_todays_sun_goes_to_the_device_and_the_grid_keeps_the_rest():
+    # 3 kWh of surplus in each of 11:00-13:00: 6 from the sun, 14 from the grid,
+    # which drops its dearest hour and a half.
+    load = _sunny([(_at(11), _at(12), 3.0), (_at(12), _at(13), 3.0)])
+    assert _split(load) == (pytest.approx(6.0), pytest.approx(14.0))
+    assert [(p.start, p.end, p.power_w) for p in load.pieces if p.sun] == [
+        (_at(11), _at(12), 3000.0), (_at(12), _at(13), 3000.0),
+    ]
+    assert _spans(load)[2:] == [(_at(2, day=12), _at(5, day=12)), (_at(6, 30, day=12), _at(7, day=12))]
+
+
+def test_the_sun_it_takes_is_capped_at_its_power_and_its_energy():
+    # 9 kWh in one hour: 4 at its 4 kW. And a 3 kWh demand takes no more than 3.
+    assert _split(_sunny([(_at(11), _at(12), 9.0)])) == (pytest.approx(4.0), pytest.approx(16.0))
+    assert _split(_sunny([(_at(11), _at(12), 9.0)], energy_kwh=3.0)) == (pytest.approx(3.0), pytest.approx(0.0))
+
+
+def test_sun_after_its_last_grid_quarter_finds_it_done():
+    # Due by noon tomorrow: the night has charged it before tomorrow's sun.
+    load = _sunny([(_at(9, day=12), _at(10, day=12), 3.0)], end=_at(12, day=12),
+                  price_slots=_hourly(_at(10), _NIGHT + [0.30] * 5))
+    assert _split(load) == (pytest.approx(0.0), pytest.approx(20.0))
+
+
+def test_a_grid_quarter_in_the_sun_is_not_taken_twice():
+    # The cheapest hour is a sunny one: it is a grid quarter (the plan gives it
+    # that quarter's surplus first), so no sun piece sits on it.
+    prices = _hourly(_at(10), [0.30, 0.05] + _NIGHT[2:])
+    load = _sunny([(_at(11), _at(12), 3.0), (_at(12), _at(13), 3.0)], price_slots=prices)
+    assert [(p.start, p.end) for p in load.pieces if p.sun] == [(_at(12), _at(13))]
+    assert _kwh(load) == pytest.approx(20.0)
+
+
+def test_the_switch_off_leaves_the_sun_alone():
+    surplus = [(_at(11), _at(12), 3.0)]
+    assert _sunny(surplus, solar_surplus=False) == _sunny((), solar_surplus=False)
+    assert _sunny(()) == dataclasses_replace(_sunny((), solar_surplus=False), solar_surplus=True)
+
+
+def test_a_device_drawing_the_sun_keeps_its_night_quarters():
+    # At 11:30 it draws 3 kW of surplus, outside its grid quarters: that is the
+    # sun, not a plan the estimate missed (which would reserve a block from now).
+    load = _sunny([(_at(11), _at(12), 3.0)], now=_at(11, 30), drawing=True)
+    assert _split(load) == (pytest.approx(1.5), pytest.approx(18.5))
+    assert not any(p.start < _at(2, day=12) for p in load.pieces if not p.sun)
+
+
+def test_the_plans_surplus_reaches_the_resolver():
+    loads = _loads(_device(allow_solar_surplus=True), _states(end=_at(7, day=12), energy=20.0))
+    (load,) = loads.planned_loads(
+        now=_at(10), horizon_end=_at(12, day=12), price_slots=(), surplus=[(_at(11), _at(12), 3.0)]
+    )
+    assert _split(load) == (pytest.approx(3.0), pytest.approx(17.0))

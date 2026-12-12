@@ -444,7 +444,7 @@ class _PlannedLoads:
     def claimable_solar_demand_kwh(self):
         return None
 
-    def planned_loads(self, *, now, horizon_end, price_slots):
+    def planned_loads(self, *, now, horizon_end, price_slots, surplus=()):
         loads = []
         for spec in self._specs:
             load = resolve_planned_load(
@@ -457,6 +457,7 @@ class _PlannedLoads:
                 now=now.replace(tzinfo=self._zone),
                 horizon_end=horizon_end,
                 price_slots=price_slots,
+                surplus=surplus,
             )
             loads.append(dataclasses.replace(load, pieces=tuple(
                 dataclasses.replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
