@@ -481,7 +481,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si la injecció es paga diferent de la importació: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Deixa'l buit per valorar la injecció al preu d'importació (balanç net), o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -494,7 +494,7 @@
           "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor que proporciona preus horaris d'electricitat Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
+          "price_sensor": "Sensor que proporciona preus horaris d'electricitat. Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
@@ -1438,7 +1438,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si la injecció es paga diferent de la importació: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Deixa'l buit per valorar la injecció al preu d'importació (balanç net), o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -1451,7 +1451,7 @@
           "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor que proporciona preus horaris d'electricitat Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
+          "price_sensor": "Sensor que proporciona preus horaris d'electricitat. Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }

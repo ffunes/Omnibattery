@@ -85,7 +85,7 @@ def test_enerprice_is_import_only_and_localized_in_every_language():
     assert PRICE_INTEGRATION_ENTSOE in _price_integration_export_options()
     root = Path(__file__).parents[1] / "custom_components" / "omnibattery"
     for path in [root / "strings.json", *sorted((root / "translations").glob("*.json"))]:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         assert data["selector"]["price_integration_type"]["options"]["enerprice"] == "EnerPrice (NL, all-in)"
         for flow in ("config", "options"):
             assert "EnerPrice" in data[flow]["step"]["dynamic_pricing_provider"]["data_description"]["price_sensor"]
