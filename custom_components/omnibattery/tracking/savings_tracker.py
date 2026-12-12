@@ -3,15 +3,23 @@
 Every control cycle the grid meter (``g``, positive = importing) and the
 batteries' AC power (``b``, positive = discharging) give the meter the house
 would have had with no battery: ``h = g + b``. Both are priced with the buy and
-sell price of the moment; the difference is what the battery saved.
+sell price of the moment.
+
+The battery's saving is booked when it discharges, not when it charges. A
+charge adds its cost (the import it took, the sale of sun it gave up) to the
+money inside the battery and books nothing. A discharge of ``q`` kWh takes the
+share ``q / E`` of that money out (``E``: energy stored, SOC x capacity) and
+books what the energy was worth minus that cost. So over any stretch, the
+saving is "without battery" minus "paid" plus what went into the battery.
 
 With a solar production sensor there is a third world, the house with neither
 panels nor battery (``h`` plus the production), and the difference between it
 and ``h`` is what the panels saved.
 
 The AC port is the boundary, so the battery's own losses are already inside
-(it takes more than it gives back), and panels wired to a battery count as part
-of it: "without the battery" is also without them.
+(the port pays for more than ``E`` gains, and ``E`` loses more than the port
+gives back: both raise the cost per stored kWh), and panels wired to a battery
+count as part of it: "without the battery" is also without them.
 
 With Hourly Net Balance on (Spain's "balance neto horario") the meter is
 settled per civil hour: what was imported and exported inside the hour cancels
@@ -71,21 +79,24 @@ class TradePrices(NamedTuple):
 class Tally:
     """Money of a period.
 
-    ``without - paid`` equals the four battery lines, ``bare - without`` the
-    two solar ones.
+    The four battery lines add up to the saving, which is ``without - paid``
+    plus what went into the battery in the period. ``bare - without`` equals
+    the two solar lines.
     """
 
     paid: float = 0.0
     without: float = 0.0
     # With neither panels nor battery. Equal to ``without`` with no solar sensor.
     bare: float = 0.0
-    # Battery discharge that replaced grid import (+).
+    # Battery discharge that replaced grid import, minus what that energy cost.
     home_cover: float = 0.0
-    # Battery discharge that went out to the grid (+).
+    # Battery discharge that went out to the grid, minus what that energy cost.
     grid_sale: float = 0.0
-    # Battery charge that was imported (-).
+    # Battery charge that was imported (-). Only in totals from before the
+    # saving was booked at discharge: a charge now goes into the battery.
     grid_charge: float = 0.0
-    # Battery charge that would have been exported: the sale given up (-).
+    # Battery charge that would have been exported, the sale given up (-).
+    # Same: only in older totals.
     stored_sun: float = 0.0
     # Production the house used: import the panels avoided (+).
     solar_self: float = 0.0
@@ -94,8 +105,12 @@ class Tally:
 
     @property
     def saving(self) -> float:
-        """What the battery saved."""
-        return self.without - self.paid
+        """What the battery saved: the sum of its lines.
+
+        Equal to ``without - paid`` in totals from before the saving was booked
+        at discharge, so they carry on without a jump.
+        """
+        return self.home_cover + self.grid_sale + self.grid_charge + self.stored_sun
 
     @property
     def solar_saving(self) -> float:
@@ -147,8 +162,15 @@ def interval_tally(
     prices: TradePrices,
     solar_prev_w: float = 0.0,
     solar_curr_w: float = 0.0,
-) -> Tally:
-    """Price one interval in every world: real, no battery, and no panels either."""
+    in_battery: float = 0.0,
+    stored_kwh: float | None = None,
+) -> tuple[Tally, float]:
+    """Price one interval in every world: real, no battery, and no panels either.
+
+    ``in_battery`` is the money paid for what the batteries hold and
+    ``stored_kwh`` the energy they hold, at the start of the interval. Returns
+    the interval's money and what the batteries hold after it.
+    """
     imp, exp = split_energy(grid_prev_w, grid_curr_w, hours)
     imp_wo, exp_wo = split_energy(
         grid_prev_w + battery_prev_w, grid_curr_w + battery_curr_w, hours
@@ -161,14 +183,18 @@ def interval_tally(
         - max(more_export, 0.0) * prices.sell_battery,
         without=imp_wo * prices.buy - exp_wo * prices.sell_solar,
     )
-    if less_import >= 0:
-        tally.home_cover = less_import * prices.buy
-    else:
-        tally.grid_charge = less_import * prices.buy
-    if more_export >= 0:
-        tally.grid_sale = more_export * prices.sell_battery
-    else:
-        tally.stored_sun = more_export * prices.sell_solar
+    # A charge is paid for: the import it took and the sale of sun it gave up.
+    # Never clamped: a charge at a negative price lowers it.
+    in_battery -= min(less_import, 0.0) * prices.buy + min(more_export, 0.0) * prices.sell_solar
+    home, sale = max(less_import, 0.0), max(more_export, 0.0)
+    out = home + sale
+    if out > 0:
+        # Unknown or empty store: the discharge takes all the money with it.
+        share = min(1.0, out / stored_kwh) if (stored_kwh or 0.0) > 0 else 1.0
+        cost = in_battery * share
+        in_battery -= cost
+        tally.home_cover = home * (prices.buy - cost / out)
+        tally.grid_sale = sale * (prices.sell_battery - cost / out)
     imp_bare, exp_bare = split_energy(
         grid_prev_w + battery_prev_w + solar_prev_w,
         grid_curr_w + battery_curr_w + solar_curr_w,
@@ -177,7 +203,7 @@ def interval_tally(
     tally.bare = imp_bare * prices.buy - exp_bare * prices.sell_solar
     tally.solar_self = (imp_bare - imp_wo) * prices.buy
     tally.solar_export = (exp_wo - exp_bare) * prices.sell_solar
-    return tally
+    return tally, in_battery
 
 
 @dataclass
@@ -189,6 +215,9 @@ class _NetHour:
     """
 
     start: datetime
+    # What the batteries held when the hour began: money and kWh.
+    in_battery: float = 0.0
+    stored_kwh: float | None = None
     seconds: float = 0.0
     # Price x seconds, for the hour's time-weighted prices.
     buy_s: float = 0.0
@@ -204,8 +233,9 @@ class _NetHour:
 
     def add(
         self, grid_w: float, battery_w: float, solar_w: float, seconds: float, prices: TradePrices
-    ) -> Tally:
-        """Add one interval (mean powers) and return what it changes in the hour's money."""
+    ) -> tuple[Tally, float]:
+        """Add one interval (mean powers); return what it changes in the hour's
+        money and what the batteries hold now."""
         self.seconds += seconds
         self.buy_s += prices.buy * seconds
         self.sell_solar_s += prices.sell_solar * seconds
@@ -224,10 +254,15 @@ class _NetHour:
         grid = self.net * 1000.0
         battery = (self.net_without - self.net) * 1000.0
         solar = (self.net_bare - self.net_without) * 1000.0
-        settled = interval_tally(grid, grid, battery, battery, 1.0, mean, solar, solar)
+        # From the hour's start every time, so an hour that turns from charge
+        # to discharge puts the battery's money back where it was.
+        settled, in_battery = interval_tally(
+            grid, grid, battery, battery, 1.0, mean, solar, solar,
+            self.in_battery, self.stored_kwh,
+        )
         delta = settled.minus(self.booked or Tally())
         self.booked = settled
-        return delta
+        return delta, in_battery
 
 
 class SavingsTracker:
@@ -239,6 +274,10 @@ class SavingsTracker:
         self._store: Store = Store(hass, STORE_VERSION, STORE_KEY)
         self.today = Tally()
         self.total = Tally()
+        # Money paid for what the batteries hold: charges add to it, discharges
+        # take their share out. 0 when first counted: what was inside then was
+        # paid for in the old cash count, or before any count.
+        self.in_battery = 0.0
         # Calendar months, "YYYY-MM" -> Tally, kept for good: the month by
         # month figures are what a payback sum is made of.
         self.months: dict[str, Tally] = {}
@@ -250,8 +289,8 @@ class SavingsTracker:
         self.covered_s = 0.0
         # Counted with a battery left out because it was unreachable.
         self.partial_s = 0.0
-        # monotonic, grid W, battery W, solar W
-        self._last: tuple[float, float, float, float] | None = None
+        # monotonic, grid W, battery W, solar W, stored kWh
+        self._last: tuple[float, float, float, float, float | None] | None = None
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
         self._last_save_mono = monotonic()
@@ -270,6 +309,10 @@ class SavingsTracker:
         if not isinstance(data, dict):
             return
         self.total = Tally.from_dict(data.get("total"))
+        try:
+            self.in_battery = float(data.get("in_battery") or 0.0)
+        except (TypeError, ValueError):
+            self.in_battery = 0.0
         self.since = data.get("since")
         months = data.get("months")
         if isinstance(months, dict):
@@ -292,6 +335,8 @@ class SavingsTracker:
         return {
             "since": self.since,
             "total": asdict(self.total),
+            # Written with the total: the two move together.
+            "in_battery": self.in_battery,
             "months": {key: asdict(tally) for key, tally in self.months.items()},
             "today_date": self.today_date,
             "today_started": self.today_started.isoformat() if self.today_started else None,
@@ -340,6 +385,26 @@ class SavingsTracker:
             else:
                 total += power
         return total, partial
+
+    def _stored_kwh(self) -> float | None:
+        """Energy in the batteries the saving counts (SOC x capacity); None if unknown.
+
+        The same batteries as the power. Not the System Stored Energy sensor:
+        that one counts observed batteries too. An unreachable battery keeps its
+        last reading (its data is never cleared): what it held is still paid for.
+        """
+        total = None
+        for coordinator in getattr(self._controller, "coordinators", ()):
+            if not _counts_towards_fleet_energy(self._controller, coordinator):
+                continue
+            data = coordinator.data or {}
+            capacity = getattr(coordinator, "battery_capacity_kwh", 0) or data.get(
+                "battery_total_energy"
+            )
+            soc = data.get("battery_soc")
+            if capacity and soc is not None:
+                total = (total or 0.0) + float(capacity) * float(soc) / 100.0
+        return total
 
     @property
     def has_solar(self) -> bool:
@@ -397,7 +462,7 @@ class SavingsTracker:
             solar_w = 0.0
             partial = True
         mono = monotonic()
-        last, self._last = self._last, (mono, grid_w, battery_w, solar_w)
+        last, self._last = self._last, (mono, grid_w, battery_w, solar_w, self._stored_kwh())
         if last is None:
             return
         seconds = mono - last[0]
@@ -406,8 +471,8 @@ class SavingsTracker:
         if self.net_balance:
             hour = now.replace(minute=0, second=0, microsecond=0)
             if self._net_hour is None or self._net_hour.start != hour:
-                self._net_hour = _NetHour(hour)
-            tally = self._net_hour.add(
+                self._net_hour = _NetHour(hour, self.in_battery, last[4])
+            tally, self.in_battery = self._net_hour.add(
                 (last[1] + grid_w) / 2.0,
                 (last[2] + battery_w) / 2.0,
                 (last[3] + solar_w) / 2.0,
@@ -416,8 +481,9 @@ class SavingsTracker:
             )
         else:
             self._net_hour = None
-            tally = interval_tally(
-                last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w
+            tally, self.in_battery = interval_tally(
+                last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w,
+                self.in_battery, last[4],
             )
         self.today.add(tally)
         self.total.add(tally)
