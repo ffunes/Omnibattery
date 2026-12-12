@@ -8,7 +8,7 @@
 
 ### Changed
 
-- **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day's saving; a discharge books what the energy was worth minus what it cost to store, losses included. The card drops *Grid charging* and *Sun stored*, the total carries on without a jump, and *Total Battery Savings* shows what is still inside (`in_battery`).
+- **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside.
 - **Re-plans from an excluded device's solar claim**: the limit of 4 a day is gone. After one, the next waits 15 minutes, then 30, then an hour while they keep coming; a claim that shrinks always waits 15 minutes.
 
 ### Fixed
