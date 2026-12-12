@@ -52,8 +52,10 @@ _MIN_LEG_KWH = 1.0
 _MIN_COUNTER_KWH = 5.0
 
 # Marks buckets measured at the AC port. The ones 2.0.0 stored for Anker compared
-# 10008 with itself (~100 %) and must not be restored (#706).
-_PORT_METHOD = "ac_port"
+# 10008 with itself (~100 %) and must not be restored (#706), nor the 2.0.1b1
+# ones, which booked a Max AC's charge as discharge (#1010). Bumped for every SKU:
+# at restore the SKU, and so whether it has PV, may not be known yet.
+_PORT_METHOD = "ac_port_v2"
 
 
 async def async_setup_entry(
@@ -196,7 +198,8 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         """Round trip (%) measured at the AC port (#706), None until trustworthy.
 
         Without PV every kWh in and out crosses the port, so their ratio is the
-        round trip, standby included; the SOC change settles the endpoints. With
+        round trip, less the standby AC Power reads as 0 W; the SOC change
+        settles the endpoints. With
         PV the panels also charge the cells, so each leg compares the port with
         the battery-side counters while PV is idle.
         """
@@ -344,7 +347,10 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         data = self.coordinator.data
         if not data:
             return
-        ac = data.get(AC_PORT_POWER_KEY)  # +out / -in
+        has_pv = self._port_has_pv()
+        # Without PV, AC Power (10008) is the port: within 1 % of a MID meter
+        # (#706), while 10208 stays positive as a Max AC charges (#1010).
+        ac = data.get(AC_PORT_POWER_KEY if has_pv else "ac_power")  # +out / -in
         soc = data.get("battery_soc")
         counters = (data.get("total_charging_energy"), data.get("total_discharging_energy"))
         now = time.monotonic()
@@ -358,7 +364,7 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         if dt <= 0 or dt > _MAX_INTEGRATION_GAP_S:
             return
         ac_kwh = abs(ac) * dt / 3_600_000.0
-        if self._port_has_pv():
+        if has_pv:
             # Panels feeding the cells (or unknown), or the battery or port idle:
             # standby draw would pile into the charge side with no counter step.
             solar = data.get("solar_power")
