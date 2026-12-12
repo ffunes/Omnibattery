@@ -23,7 +23,7 @@ Agregue un dispositivo aquí cuando su demanda necesite un tratamiento de bater�
 2. Seleccione **Sensor de energía del dispositivo**. Para un cargador de solo estado, déjelo vacío, seleccione **Dispositivo activo/sensor de carga EV** y habilite **Cargador EV sin telemetría de energía**.
 3. Configure **El consumo está incluido en el sensor de consumo del hogar** mediante la prueba siguiente.
 4. Seleccione el comportamiento que necesita: **Permitir usar excedente solar (no cargar la batería)**, **El dispositivo tiene control dinámico de energía** o **Cubrir la casa mientras el dispositivo está activo**. Utilice la [guía de comportamiento](../features/load-exclusion.md) antes de combinarlos.
-5. Opcional: agregue **Demanda restante esperada (kWh)** y su entidad de presencia, y los campos de la [carga prevista](#carga-prevista), luego guarde el dispositivo.
+5. Opcional: agregue **Demanda restante prevista (kWh)** y su entidad de presencia, y los campos de la [carga prevista](#carga-prevista), luego guarde el dispositivo.
 
 ```text
 Main sensor measures the whole home, including this device
@@ -135,7 +135,7 @@ Con una carga prevista, **Dispositivo – Estado** muestra también el fin leíd
 
     Las entradas EV existentes de solo estado que almacenaron su entidad de estado en **Sensor de potencia del dispositivo** siguen siendo compatibles. La detección de actividad acepta `on` binario y palabras de carga sin distinguir entre mayúsculas y minúsculas.
 
-    **Demanda restante esperada**
+    **Demanda restante prevista**
 
     El sensor opcional debe informar energía convertible como `Wh`, `kWh` o `MJ`. Omnibattery lo utiliza sólo cuando **El consumo está incluido en el sensor de consumo del hogar** está habilitado. Se omiten los dispositivos eléctricos estatales porque su demanda ya está representada por la previsión de consumo. El porcentaje de exclusión del tiempo de ejecución escala la cantidad reservada así como la corrección de carga.
 
