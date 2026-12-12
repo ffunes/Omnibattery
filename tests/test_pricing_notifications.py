@@ -1332,20 +1332,68 @@ _NIGHT = datetime(2026, 11, 24, 22, 0)  # Tuesday, the plan's naive local clock
 
 
 def _planned_message(lang="en", schedule=None, **decision):
-    loads = (("Wallbox", datetime(2026, 11, 25, 3, 0), datetime(2026, 11, 25, 6, 0), 10.8),)
+    # Two stretches, as on a price curve: 03:00-04:00 and 05:00-07:00.
+    spans = (
+        (datetime(2026, 11, 25, 3, 0), datetime(2026, 11, 25, 4, 0)),
+        (datetime(2026, 11, 25, 5, 0), datetime(2026, 11, 25, 7, 0)),
+    )
     overruns = ((datetime(2026, 11, 24, 23, 0), datetime(2026, 11, 25, 0, 30)),)
     return notifications.format_dynamic_pricing_notification(
-        _decision(**decision), schedule, planned_loads=loads, planned_overruns=overruns,
-        **{**_DP_CFG, "now": _NIGHT, "lang": lang},
+        _decision(**decision), schedule, planned_loads=(("Wallbox", spans, 10.8),),
+        planned_overruns=overruns, **{**_DP_CFG, "now": _NIGHT, "lang": lang},
     )[1]
 
 
-def test_the_planned_load_and_the_cap_notice_open_the_closing_block():
+_PLANNED_EN = (
+    "📌 Planned load (Wallbox): Wed 25 · 03:00–04:00, Wed 25 · 05:00–07:00 · 10.8 kWh of grid import "
+    "kept free for the device, not for the battery\n"
+    "⚠️ House and planned load exceed Maximum grid import between 23:00 and Wed 25 · 00:30"
+)
+
+
+def test_the_planned_load_and_the_cap_notice_follow_the_plan_s_orders():
+    # With the orders, before the card's closing sentence; no longer in the
+    # closing block, where it read as a loose last line.
+    message = _planned_message()
+    assert f"\n{_PLANNED_EN}\nNo " in message
+    assert message.index("📌") < message.index("Price thresholds: ")
+
+
+def _negative(schedule):
+    schedule.schedule_type = "negative_price"
+    return schedule
+
+
+@pytest.mark.parametrize("schedule, decision", [
+    (None, {}),  # nothing to charge
+    (None, dict(should_charge=True, deferred_to_next_day=True)),
+    (None, dict(should_charge=True, planner="optimizer", chronological_plan_reason="cheaper_to_import")),
+    (None, dict(should_charge=True)),  # no slot found
+    (_negative(_schedule([-0.1] * 4)), {}),
+    (_schedule([0.1] * 4), {}),  # slots kept for information
+    (_schedule([0.1] * 4, charging_needed=True), dict(should_charge=True, energy_deficit_kwh=2.0)),
+    (_schedule([0.1] * 4, charging_needed=True),
+     dict(should_charge=True, planned_grid_charge_kwh=2.0, planner="optimizer")),
+])
+def test_every_card_names_the_planned_load_once(schedule, decision):
+    message = _planned_message(schedule=schedule, **decision)
+    assert message.count(_PLANNED_EN) == 1 and message.count("📌") == 1
+    # On its own line, and never right under a table row: markdown would
+    # take it for one more row.
+    above = message[:message.index("📌")]
+    assert above.endswith("\n") and not above.endswith("|\n")
+
+
+def test_a_planned_load_in_many_stretches_shows_the_first_three():
+    spans = tuple(
+        (datetime(2026, 11, 25, h, 0), datetime(2026, 11, 25, h, 15)) for h in range(1, 6)
+    )
+    message = notifications.format_dynamic_pricing_notification(
+        _decision(), None, planned_loads=(("Wallbox", spans, 4.5),), **{**_DP_CFG, "now": _NIGHT},
+    )[1]
     assert (
-        "\n\nPlanned load: Wallbox Wed 25 · 03:00–06:00 · 10.8 kWh kept free on the grid\n"
-        "House and planned load exceed Maximum grid import between 23:00 and Wed 25 · 00:30"
-        "\n\n⚙️ Price thresholds: "
-    ) in _planned_message()
+        "(Wallbox): Wed 25 · 01:00–01:15, Wed 25 · 02:00–02:15, Wed 25 · 03:00–03:15, … · 4.5 kWh"
+    ) in message
 
 
 def test_a_charge_plan_still_ends_with_its_power_limits():
@@ -1353,15 +1401,18 @@ def test_a_charge_plan_still_ends_with_its_power_limits():
         schedule=_schedule([0.1] * 4, charging_needed=True),
         should_charge=True, energy_deficit_kwh=2.0,
     )
-    assert "Planned load: Wallbox" in message
+    assert "Planned load (Wallbox)" in message
     assert message.endswith("| 🔌 Charge | 3000W (batteries) |")
 
 
 def test_the_planned_load_lines_in_spanish():
     message = _planned_message("es")
-    assert "Carga prevista: Wallbox mié 25 · 03:00–06:00 · 10.8 kWh reservados en la red" in message
     assert (
-        "La casa y la carga prevista superan el Máximo de importación de red "
+        "📌 Carga prevista (Wallbox): mié 25 · 03:00–04:00, mié 25 · 05:00–07:00 · 10.8 kWh de red "
+        "reservados para el dispositivo, no para la batería"
+    ) in message
+    assert (
+        "⚠️ La casa y la carga prevista superan el Máximo de importación de red "
         "entre las 23:00 y las mié 25 · 00:30"
     ) in message
 

@@ -651,7 +651,7 @@ def _claim_ctrl(reference, current, **overrides):
         _external_loads=loads,
         _last_decision_data={},
         _dp_excluded_demand_reeval_at=None,
-        _dp_excluded_demand_reeval_count=0,
+        _dp_excluded_demand_reeval_step=0,
     )
     base.update(overrides)
     return _controller(**base)
@@ -713,9 +713,34 @@ def test_excluded_demand_reeval_respects_cooldown():
     assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_respects_daily_cap():
-    ctrl = _claim_ctrl(0.0, 7.0, _dp_excluded_demand_reeval_count=4)
+def test_excluded_demand_reeval_growth_waits_its_step():
+    # The second growth in a row waits 30 minutes, not 15; nothing is capped.
+    ctrl = _claim_ctrl(
+        0.0, 7.0,
+        _dp_excluded_demand_reeval_step=1,
+        _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=20),
+    )
     assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is False
+
+    ctrl._dp_excluded_demand_reeval_at = _CLAIM_NOW - timedelta(minutes=30)
+    assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
+
+
+def test_the_wait_grows_with_each_re_plan_in_a_row_and_starts_over_after_a_calm_hour():
+    last = _CLAIM_NOW
+    assert pricing_engine._reeval_ready(None, 2, last) is True
+    assert [pricing_engine._reeval_wait(step) for step in range(4)] == [
+        timedelta(minutes=m) for m in (15, 30, 60, 60)
+    ]
+    assert pricing_engine._reeval_next_step(None, 0, last) == 0
+    # Fired as soon as its wait ended: one step more, up to the last.
+    assert pricing_engine._reeval_next_step(last, 0, last + timedelta(minutes=15)) == 1
+    assert pricing_engine._reeval_next_step(last, 1, last + timedelta(minutes=30)) == 2
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=60)) == 2
+    # The calm hour counts from the wait's end, or the hourly step reset itself.
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=119)) == 2
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=120)) == 0
+    assert pricing_engine._reeval_next_step(last, 0, last + timedelta(minutes=75)) == 0
 
 
 def test_excluded_demand_reeval_false_without_remaining_solar():
@@ -749,35 +774,41 @@ def test_excluded_demand_reeval_fires_when_move_crosses_remaining_solar():
     assert manager._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_session_end_bypasses_daily_cap():
-    # Car full after the cap was spent overnight: the stale claim would keep
-    # the battery off the sun all day, so the release must still re-plan.
-    ctrl = _claim_ctrl(7.53, 0.0, _dp_excluded_demand_reeval_count=4)
+_LONG_WAIT = dict(
+    _dp_excluded_demand_reeval_step=2,
+    _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=20),
+)
+
+
+def test_excluded_demand_reeval_session_end_waits_only_the_first_step():
+    # Car full while growths wait an hour: the stale claim would keep the
+    # battery off the sun, so the release re-plans after 15 minutes.
+    ctrl = _claim_ctrl(7.53, 0.0, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_release_with_residual_bypasses_daily_cap():
+def test_excluded_demand_reeval_release_with_residual_waits_only_the_first_step():
     # evcc can keep a small remainder after the car stops at its own limit.
-    ctrl = _claim_ctrl(7.53, 0.3, _dp_excluded_demand_reeval_count=4)
+    ctrl = _claim_ctrl(7.53, 0.3, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_increase_still_respects_daily_cap():
-    ctrl = _claim_ctrl(0.0, 5.0, _dp_excluded_demand_reeval_count=4)
+def test_excluded_demand_reeval_increase_waits_the_long_step():
+    ctrl = _claim_ctrl(0.0, 5.0, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is False
 
 
-def test_excluded_demand_reeval_release_still_respects_cooldown():
+def test_excluded_demand_reeval_release_still_waits_the_first_step():
     ctrl = _claim_ctrl(
         7.53, 0.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=5),
     )
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is False
 
 
 def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
-    # A release is exempt from the cap, so a rebuild that fails before it
+    # A release waits only the first step, so a rebuild that fails before it
     # refreshes the reference must not leave the same move armed.
     class FixedDateTime(datetime):
         @classmethod
@@ -788,7 +819,7 @@ def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
     monkeypatch.setattr(pricing_engine, "local_now", FixedDateTime.now)
     ctrl = _claim_ctrl(
         7.53, 0.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dynamic_pricing_evaluated_date=_CLAIM_NOW.date(),
         _dp_eval_retry_count=0,
         _dp_config_dirty=False,
@@ -812,6 +843,43 @@ def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
 
     assert ctrl._dp_last_eval_excluded_claim_kwh == 0.0
     assert manager._is_excluded_demand_reeval(_CLAIM_NOW + timedelta(minutes=20)) is False
+    # A release books its time and leaves the growths' wait as it was.
+    assert (ctrl._dp_excluded_demand_reeval_at, ctrl._dp_excluded_demand_reeval_step) == (_CLAIM_NOW, 2)
+
+
+def test_excluded_demand_growth_lengthens_the_next_wait(monkeypatch):
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _CLAIM_NOW
+
+    monkeypatch.setattr(pricing_engine, "datetime", FixedDateTime)
+    monkeypatch.setattr(pricing_engine, "local_now", FixedDateTime.now)
+    ctrl = _claim_ctrl(
+        0.0, 7.0,
+        _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=15),
+        _dynamic_pricing_evaluated_date=_CLAIM_NOW.date(),
+        _dp_eval_retry_count=0,
+        _dp_config_dirty=False,
+    )
+    manager = _claim_mgr(ctrl)
+
+    async def noop(*_args, **_kwargs):
+        return None
+
+    async def stop(**_kwargs):
+        raise RuntimeError("stop after the trigger")
+
+    manager._maybe_refresh_service_prices = noop
+    manager._check_dp_pre_slot_reevaluation = noop
+    manager._is_evening_reevaluation_time = lambda: False
+    manager._is_dp_soc_drop_reeval = lambda: False
+    manager._evaluate_dynamic_pricing = stop
+
+    with pytest.raises(RuntimeError, match="stop after the trigger"):
+        asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
+
+    assert (ctrl._dp_excluded_demand_reeval_at, ctrl._dp_excluded_demand_reeval_step) == (_CLAIM_NOW, 1)
 
 
 # ----------------------------------------------------------------------
@@ -4052,7 +4120,7 @@ def test_midnight_reset_retains_post_midnight_slots(monkeypatch):
         _dp_last_eval_soc=None,
         _dp_last_eval_excluded_claim_kwh=None,
         _dp_excluded_demand_reeval_at=None,
-        _dp_excluded_demand_reeval_count=0,
+        _dp_excluded_demand_reeval_step=0,
         _dp_last_eval_solar_remaining_kwh=None,
         _dp_last_eval_solar_produced_kwh=None,
         _dp_solar_forecast_reeval_at=None,
@@ -4390,23 +4458,21 @@ def test_charge_ceiling_is_the_contracted_power(overrides):
     assert manager._contracted_charge_ceiling() == 5000
 
 
-def test_excluded_demand_reeval_cap_rolls_over_at_midnight():
-    """P7: yesterday's spent cap must not block today's re-evaluations.
+def test_excluded_demand_reeval_yesterdays_long_wait_does_not_block_today():
+    """P7: yesterday's re-plans must not block today's.
 
-    The counter was only cleared in the Dynamic Pricing new-day block, which
-    is skipped while the evaluated date is unset or already tomorrow.
+    No daily count is kept: the longest wait is an hour, whichever day it
+    started on.
     """
     yesterday = _CLAIM_NOW - timedelta(days=1)
     ctrl = _claim_ctrl(
         0.0,
         7.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dp_excluded_demand_reeval_at=yesterday,
     )
-    manager = _claim_mgr(ctrl)
 
-    assert manager._excluded_demand_reeval_count_today(_CLAIM_NOW) == 0
-    assert manager._is_excluded_demand_reeval(_CLAIM_NOW) is True
+    assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
 # ----------------------------------------------------------------------

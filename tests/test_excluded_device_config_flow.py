@@ -584,7 +584,7 @@ async def test_initial_flow_stores_no_presence_sensor_by_default():
     assert flow.excluded_devices[0]["remaining_demand_presence_sensor"] is None
 
 
-# --- Scheduled charge (evcc and any load that picks its hours) -----------------
+# --- Planned load (evcc and any load that picks its hours) -----------------
 
 PLANNED = {
     "planned_end_sensor": "sensor.evcc_wallbox_plan_projected_end",

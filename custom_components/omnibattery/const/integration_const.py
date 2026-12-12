@@ -618,14 +618,15 @@ EVENING_REEVAL_FALLBACK_HOUR = 16.0     # Fallback trigger hour when T_start was
 # Excluded-device solar claim re-evaluation: an EV session starting or ending
 # moves how much of the remaining forecast the battery may count on.
 EXCLUDED_DEMAND_REEVAL_KWH = 2.0        # Claim change (either direction) that warrants a re-plan
-EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN = 15  # Minimum minutes between two claim-driven re-evaluations
-EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY = 4  # Cap on claim-driven re-evaluations per day
 
 # Planned-load re-evaluation: an excluded device (evcc) moved, grew or dropped
 # its planned window, so the import the plan reserved is no longer where it is.
 PLANNED_LOAD_REEVAL_KWH = 2.0        # Sum of per-quarter reservation moves that warrants a re-plan
-PLANNED_LOAD_REEVAL_COOLDOWN_MIN = 15  # Minimum minutes between two such re-evaluations
-PLANNED_LOAD_REEVAL_MAX_PER_DAY = 4  # Cap per day; a drop (nothing reserved anew) is exempt
+
+# Both triggers wait after a re-plan, longer with each one in a row. No daily
+# cap: once noise had spent it, a real change went unanswered until midnight.
+REEVAL_BACKOFF_MIN = (15, 30, 60)  # Wait after the 1st, 2nd and later re-plans in a row; a release waits the first
+REEVAL_QUIET_MIN = 60              # Calm time after a wait ends that starts the row over
 
 # Solar forecast re-evaluation: a provider that revises the remaining forecast
 # during the day invalidates the balance the 00:05 plan was built on.

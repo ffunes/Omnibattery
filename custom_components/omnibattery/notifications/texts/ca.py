@@ -54,9 +54,12 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "El consum per sobre de la potència màxima de descàrrega ve de la xarxa: {carried:.2f} kWh, exclòs de la càrrega"
     ),
     # --- plan.py: _footer, an excluded device's planned load (evcc) ---
-    "plan.planned_load.line": "Càrrega prevista: {name} {span} · {kwh:.1f} kWh reservats a la xarxa",
+    "plan.planned_load.line": (
+        "📌 Càrrega prevista ({name}): {spans} · {kwh:.1f} kWh de xarxa "
+        "reservats per al dispositiu, no per a la bateria"
+    ),
     "plan.planned_load.over_cap": (
-        "La casa i la càrrega prevista superen el Màxim d'importació de xarxa entre les {start} i les {end}"
+        "⚠️ La casa i la càrrega prevista superen el Màxim d'importació de xarxa entre les {start} i les {end}"
     ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Càrrega predictiva: mode segur",

@@ -713,13 +713,44 @@ def format_dynamic_pricing_notification(
     words (deficit, deadlines, flexible) mean nothing: it lists the charge in
     blocks and the plan's other orders (``plan_orders``: the published holds,
     exports, sales and solar delay), and what it saves (``plan_saving``).
-    The closing block opens with the excluded devices' planned loads
-    (``planned_loads``: ``(name, start, end, kWh)``) and where house and
-    planned load pass the import cap (``planned_overruns``: ``(start, end)``)."""
+    The plan's orders close with the excluded devices' planned loads
+    (``planned_loads``: ``(name, ((start, end), ...), kWh)``) and where house
+    and planned load pass the import cap (``planned_overruns``: ``(start, end)``)."""
     optimizer = decision_data.get("planner") == "optimizer"
+    # Its stretches one by one: on a price curve they are scattered, and first
+    # start to last end would read as one long charge. The first three: prices
+    # that jump every quarter give a dozen.
+    planned_block = "".join(
+        line + "\n"
+        for line in [
+            translate(
+                lang,
+                "plan.planned_load.line",
+                name=name,
+                spans=", ".join([_span(a, b, now, lang) for a, b in spans[:3]] + ["…"] * (len(spans) > 3)),
+                kwh=kwh,
+            )
+            for name, spans, kwh in planned_loads
+        ]
+        + [
+            translate(
+                lang,
+                "plan.planned_load.over_cap",
+                start=_clock(start, now, lang),
+                end=_clock(end, now, lang),
+            )
+            for start, end in planned_overruns
+        ]
+    )
+
+    def _with_planned(text: str) -> str:
+        """``text`` and the planned loads, for a branch without ``orders_lines``;
+        after a blank line, or markdown takes them for a row of a table above."""
+        return text + ("\n\n" + planned_block.rstrip("\n") if planned_block else "")
+
     orders_lines = (
         _plan_order_lines(plan_orders, now, lang, unit, saving=plan_saving) if optimizer else ""
-    )
+    ) + planned_block
     avg_soc = decision_data.get("avg_soc", 0)
     usable_energy = decision_data.get("usable_energy_kwh", 0)
     energy_deficit = decision_data.get("energy_deficit_kwh", 0)
@@ -759,23 +790,6 @@ def format_dynamic_pricing_notification(
         if _price_parts
         else ""
     )
-    planned_lines = "\n".join(
-        [
-            translate(
-                lang, "plan.planned_load.line", name=name, span=_span(start, end, now, lang), kwh=kwh
-            )
-            for name, start, end, kwh in planned_loads
-        ]
-        + [
-            translate(
-                lang,
-                "plan.planned_load.over_cap",
-                start=_clock(start, now, lang),
-                end=_clock(end, now, lang),
-            )
-            for start, end in planned_overruns
-        ]
-    )
 
     def _footer(charge_power: bool = False, discharge: bool = False) -> str:
         """Thresholds and power limits as the closing block, after a blank line."""
@@ -792,7 +806,7 @@ def format_dynamic_pricing_notification(
             if limit[1] >= 0.005:
                 note = translate(lang, "plan.power.carried", carried=limit[1])
         # Blank lines around the table, or markdown joins the text to it.
-        parts = [p for p in (planned_lines, price_config_line, _limits_table(rows, lang), note) if p]
+        parts = [p for p in (price_config_line, _limits_table(rows, lang), note) if p]
         return "\n\n" + "\n\n".join(parts) if parts else ""
 
     if schedule is None or not schedule.selected_slots:
@@ -999,8 +1013,7 @@ def format_dynamic_pricing_notification(
                 + translate(lang, "plan.pricing.negative.no_deficit")
                 + "\n\n"
                 + translate(lang, "plan.pricing.negative.header")
-                + f"\n{slot_lines}"
-                + cost_lines
+                + _with_planned(f"\n{slot_lines}" + cost_lines)
                 + _footer(charge_power=True)
             )
         elif not schedule.charging_needed:
@@ -1112,7 +1125,7 @@ def format_dynamic_pricing_notification(
             message = (
                 f"{forecast_lines}"
                 + f"{charge_lines}"
-                + slots_block
+                + _with_planned(slots_block)
                 + _footer(charge_power=True, discharge=True)
             )
 

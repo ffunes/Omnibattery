@@ -56,11 +56,9 @@ from ..const import (
     EVENING_REEVAL_HOURS_BEFORE_TEND,
     EVENING_REEVAL_FALLBACK_HOUR,
     EXCLUDED_DEMAND_REEVAL_KWH,
-    EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN,
-    EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY,
     PLANNED_LOAD_REEVAL_KWH,
-    PLANNED_LOAD_REEVAL_COOLDOWN_MIN,
-    PLANNED_LOAD_REEVAL_MAX_PER_DAY,
+    REEVAL_BACKOFF_MIN,
+    REEVAL_QUIET_MIN,
     SOLAR_FORECAST_REEVAL_KWH,
     SOLAR_FORECAST_REEVAL_COOLDOWN_MIN,
     SOLAR_FORECAST_PERIOD_REEVAL_KWH,
@@ -120,7 +118,7 @@ from .chronological import (
     simulate_allocations,
 )
 from .optimizer import optimize_charge, optimizer_fallback_reason
-from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import
+from .planned_load import ceiling_overruns, planned_kwh, reserve_planned_import, same_readings
 from .plan_inputs import (  # noqa: F401  (_apply_excluded_demand_claim: re-exported)
     _apply_excluded_demand_claim,
     fleet_plan_state,
@@ -266,6 +264,25 @@ def _in_frame_of(value: datetime, now: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=now.tzinfo)
     return value.astimezone(now.tzinfo)
+
+
+def _reeval_wait(step: int) -> timedelta:
+    """The wait after a trigger's re-plan at ``step`` of REEVAL_BACKOFF_MIN."""
+    return timedelta(minutes=REEVAL_BACKOFF_MIN[min(step, len(REEVAL_BACKOFF_MIN) - 1)])
+
+
+def _reeval_ready(last_at: datetime | None, step: int, now: datetime) -> bool:
+    """Whether the wait after a trigger's last re-plan is over. ``step`` 0 is
+    the base wait, the one a release (energy handed back) keeps."""
+    return last_at is None or now - last_at >= _reeval_wait(step)
+
+
+def _reeval_next_step(last_at: datetime | None, step: int, now: datetime) -> int:
+    """The step a growth re-plan at ``now`` leaves: one more, or the first
+    again when REEVAL_QUIET_MIN went by after the last wait ended."""
+    if last_at is None or now - last_at >= _reeval_wait(step) + timedelta(minutes=REEVAL_QUIET_MIN):
+        return 0
+    return min(step + 1, len(REEVAL_BACKOFF_MIN) - 1)
 
 
 def _periods_cover(
@@ -6415,12 +6432,11 @@ class PricingManager:
             },
         }
         # The excluded devices' planned loads (evcc) the plan reserved, as
-        # (name, first start, last end, kWh), and where they pass the import cap.
+        # (name, its (start, end) stretches, kWh), and where they pass the import cap.
         planned = tuple(
             (
                 load.name,
-                load.pieces[0].start,
-                load.pieces[-1].end,
+                tuple((piece.start, piece.end) for piece in load.pieces),
                 planned_kwh([load], load.pieces[0].start, load.pieces[-1].end),
             )
             for load in getattr(controller, "_dp_planned_loads", None) or ()
@@ -6457,9 +6473,11 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
-            # By their end, to the minute: a load that is drawing starts "now"
-            # with less energy at every re-plan, and that is no new plan.
-            tuple((name, end.replace(second=0, microsecond=0)) for name, _start, end, _kwh in planned),
+            # Which loads hold a reservation, not when: one that moves and
+            # leaves what the battery buys and sells as it was is no new plan
+            # (the card then shows the times last sent). A cap notice is:
+            # there the battery ends up covering part of the device.
+            tuple(name for name, _spans, _kwh in planned),
             tuple(end for _start, end in overruns),
         )
         key = (title, plan, shown)
@@ -7085,10 +7103,11 @@ class PricingManager:
         Both readings are capped at the live remaining forecast before they are
         compared, because the plan never claims more than that. An overnight
         session draining from 39 to 29 kWh against 8 kWh of sun changes
-        nothing and must not spend the daily cap. A move that lowers the capped
-        claim hands solar back to the battery and is exempt from the cap: the
-        caller moves the reference when it fires, so each exempt run needs a
-        further real drop and the count stays bounded by the forecast.
+        nothing and must not lengthen the wait. That wait grows with each
+        growth in a row (REEVAL_BACKOFF_MIN). A move that lowers the claim
+        hands solar back to the battery and waits only the first step: the
+        caller moves the reference when it fires, so each such run needs a
+        further real drop and their number stays bounded by the forecast.
         """
         controller = self._controller
         ref = getattr(controller, "_dp_last_eval_excluded_claim_kwh", None)
@@ -7098,9 +7117,7 @@ class PricingManager:
             # The 00:05 evaluation is close enough; don't clash with it.
             return False
         last_at = getattr(controller, "_dp_excluded_demand_reeval_at", None)
-        if last_at is not None and (now - last_at) < timedelta(
-            minutes=EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN
-        ):
+        if not _reeval_ready(last_at, 0, now):
             return False
         current = self._read_excluded_demand_claim_kwh()
         if current is None:
@@ -7109,11 +7126,10 @@ class PricingManager:
         # settled here without reading the forecast.
         if abs(current - ref) < EXCLUDED_DEMAND_REEVAL_KWH:
             return False
-        cap_spent = (
-            self._excluded_demand_reeval_count_today(now)
-            >= EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY
-        )
-        if cap_spent and current > ref:
+        # Capping keeps the direction of a move it lets through, so the raw
+        # readings tell a growth, which waits its own step.
+        step = int(getattr(controller, "_dp_excluded_demand_reeval_step", 0) or 0)
+        if current > ref and not _reeval_ready(last_at, step, now):
             return False
         # Live remaining forecast, not the stored daily figure: once the sun is
         # down there is nothing left to reserve or release. Read without
@@ -7126,11 +7142,7 @@ class PricingManager:
             return False
         capped_current = min(current, remaining_solar_kwh)
         capped_ref = min(ref, remaining_solar_kwh)
-        if abs(capped_current - capped_ref) < EXCLUDED_DEMAND_REEVAL_KWH:
-            return False
-        if cap_spent and capped_current >= capped_ref:
-            return False
-        return True
+        return abs(capped_current - capped_ref) >= EXCLUDED_DEMAND_REEVAL_KWH
 
     def _planned_load_move(self, now: datetime) -> tuple[float, bool, tuple] | None:
         """(kWh moved, whether a quarter gained, the loads read now) since the
@@ -7140,7 +7152,10 @@ class PricingManager:
         the readings give now against the plan's, both estimated on the plan's
         own price curve: quarters gone by are in neither (the charge's
         progress), seconds of evcc jitter move almost nothing, and a plan moved
-        at the same total moves twice its energy.
+        at the same total moves twice its energy. A device that still reads
+        the plan's end and energy keeps the plan's reservation: estimated
+        again from a later now, a car that had not started yet slid its unused
+        cheap minutes into a new quarter and re-planned every 15 minutes.
         """
         controller = self._controller
         basis = getattr(controller, "_dp_planned_basis", None)
@@ -7152,6 +7167,11 @@ class PricingManager:
         current = tuple(external_loads.planned_loads(
             now=now, horizon_end=horizon_end, price_slots=price_slots
         ))
+        if len(current) == len(reference):
+            current = tuple(
+                ref if same_readings(load, ref) else load
+                for load, ref in zip(current, reference)
+            )
         moved, grew, start = 0.0, False, now
         if not any(load.pieces for load in (*reference, *current)):
             return moved, grew, current
@@ -7172,41 +7192,37 @@ class PricingManager:
         device's planned load moved enough to re-plan; else None.
 
         The claim trigger's brakes, but at night too (the car charges then),
-        never in the minutes before the 00:05 evaluation, and a drop (no
-        quarter gained) is free of the daily cap.
+        never in the minutes before the 00:05 evaluation: a wait that grows
+        with each growth in a row, and only its first step for a drop (no
+        quarter gained).
         """
         if now.hour == 0 and now.minute <= 5:
             return None
         last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
-        if last_at is not None and now - last_at < timedelta(
-            minutes=PLANNED_LOAD_REEVAL_COOLDOWN_MIN
-        ):
+        if not _reeval_ready(last_at, 0, now):
             return None
         move = self._planned_load_move(now)
         if move is None or move[0] < PLANNED_LOAD_REEVAL_KWH:
             return None
         _moved, grew, current = move
-        if grew and self._planned_load_reeval_count_today(now) >= PLANNED_LOAD_REEVAL_MAX_PER_DAY:
+        step = int(getattr(self._controller, "_dp_planned_load_reeval_step", 0) or 0)
+        if grew and not _reeval_ready(last_at, step, now):
             return None
         return current, grew
 
-    def _planned_load_reeval_count_today(self, now: datetime) -> int:
-        """Planned-load re-evaluations already run today, dated by the last."""
-        last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
-        if isinstance(last_at, datetime) and last_at.date() != now.date():
-            return 0
-        return int(getattr(self._controller, "_dp_planned_load_reeval_count", 0) or 0)
-
     def _spend_planned_load_reeval(self, now: datetime, move: tuple[tuple, bool]) -> None:
-        """Book a planned-load re-evaluation: its cooldown, its daily count (not
-        for a drop) and the reference moved to the readings, so a re-plan that
+        """Book a planned-load re-evaluation: its wait (a growth lengthens the
+        next one) and the reference moved to the readings, so a re-plan that
         fails or stamps nothing (Time Slot without a window) cannot fire again
         on the same move; the re-plan stamps its own."""
         current, grew = move
         controller = self._controller
-        controller._dp_planned_load_reeval_count = (
-            self._planned_load_reeval_count_today(now) + (1 if grew else 0)
-        )
+        if grew:
+            controller._dp_planned_load_reeval_step = _reeval_next_step(
+                getattr(controller, "_dp_planned_load_reeval_at", None),
+                int(getattr(controller, "_dp_planned_load_reeval_step", 0) or 0),
+                now,
+            )
         controller._dp_planned_load_reeval_at = now
         controller._dp_planned_loads = current
 
@@ -7390,21 +7406,6 @@ class PricingManager:
         if getattr(controller, "_current_price_slot_active", False):
             return False
         return self._prices_reach_beyond_today(now)
-
-    def _excluded_demand_reeval_count_today(self, now: datetime) -> int:
-        """Claim-driven re-evaluations already run today (#341 daily cap).
-
-        The counter was only cleared in Dynamic Pricing's new-day block, which
-        is skipped while the evaluated date is unset or already tomorrow (a
-        plan reaching past midnight), so yesterday's spent cap blocked today.
-        The last re-evaluation's time dates the count instead.
-        """
-        count = int(getattr(self._controller, "_dp_excluded_demand_reeval_count", 0) or 0)
-        last_at = getattr(self._controller, "_dp_excluded_demand_reeval_at", None)
-        # An undated count belongs to today, as for the solar-forecast counter.
-        if isinstance(last_at, datetime) and last_at.date() != now.date():
-            return 0
-        return count
 
     def _refresh_solar_forecast_reference(self, now: datetime) -> None:
         """Re-arm the forecast trigger against the values this plan was built on.
@@ -8506,7 +8507,7 @@ class PricingManager:
                 self._controller._dp_eval_projection = None
                 self._controller._dp_last_eval_excluded_claim_kwh = None
                 self._controller._dp_excluded_demand_reeval_at = None
-                self._controller._dp_excluded_demand_reeval_count = 0
+                self._controller._dp_excluded_demand_reeval_step = 0
                 self._controller._dp_planned_basis = None  # the loads stay: the panel draws them
                 self._controller._dp_last_eval_solar_remaining_kwh = None
                 self._controller._dp_last_eval_solar_produced_kwh = None
@@ -8587,17 +8588,23 @@ class PricingManager:
         # pre-slot check: the claim moving is exactly the input the whole
         # schedule was built on, so a slot that is running was planned against
         # solar that no longer exists. Rebuilding may shrink or drop that slot,
-        # and that is the intended outcome. The cooldown and the daily cap in
-        # _is_excluded_demand_reeval bound how often a live charge is disturbed.
+        # and that is the intended outcome. The growing wait in
+        # _is_excluded_demand_reeval bounds how often a live charge is
+        # disturbed: once an hour at worst, for a claim that keeps growing.
         elif self._is_excluded_demand_reeval(now):
-            self._controller._dp_excluded_demand_reeval_count = (
-                self._excluded_demand_reeval_count_today(now) + 1
-            )
+            claim_kwh = self._read_excluded_demand_claim_kwh()
+            reference = self._controller._dp_last_eval_excluded_claim_kwh
+            if claim_kwh is not None and reference is not None and claim_kwh > reference:
+                # A growth lengthens the next wait; a release leaves it.
+                self._controller._dp_excluded_demand_reeval_step = _reeval_next_step(
+                    getattr(self._controller, "_dp_excluded_demand_reeval_at", None),
+                    int(getattr(self._controller, "_dp_excluded_demand_reeval_step", 0) or 0),
+                    now,
+                )
             self._controller._dp_excluded_demand_reeval_at = now
             # Moved here as well as after the rebuild: an evaluation that fails
             # before it refreshes the reference must not re-fire on the same
-            # move, since a release is exempt from the daily cap.
-            claim_kwh = self._read_excluded_demand_claim_kwh()
+            # move, since a release waits only the first step.
             if claim_kwh is not None:
                 self._controller._dp_last_eval_excluded_claim_kwh = claim_kwh
             _LOGGER.info(

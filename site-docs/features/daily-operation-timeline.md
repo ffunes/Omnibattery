@@ -36,7 +36,7 @@ The first local day is divided into quarter-hour cells. Solid curves are measure
 | Soft yellow | Solar surplus could charge the battery | An opportunity; it remains yellow until charging is observed |
 | Clock marker | Solar Charge Delay is active | The tooltip includes the estimated release time |
 
-With an excluded device's [scheduled charge](../configuration/excluded-devices.md#scheduled-charge), the dashed **Planned load** curve shows the kWh the plan keeps free on the grid for it in each quarter hour, today and in the next-morning extension.
+With an excluded device's [planned load](../configuration/excluded-devices.md#planned-load), the dashed **Planned load** curve shows the kWh the plan keeps free on the grid for it in each quarter hour, today and in the next-morning extension.
 
 Closed intervals show observed data. The open interval combines energy measured so far with a projected remainder, while future cells are informational projections from the active consumption and solar profiles, battery state, and selected plan. With Dynamic Pricing they are the published plan's own quarters, up to its last known price. The tooltip labels observed and projected values and shows energy that entered or left the battery.
 

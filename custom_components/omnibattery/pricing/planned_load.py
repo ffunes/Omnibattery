@@ -52,6 +52,20 @@ class PlannedLoad:
     solar_surplus: bool = False
 
 
+def same_readings(load: PlannedLoad, reference: PlannedLoad) -> bool:
+    """Whether ``load`` reads the end and the energy ``reference`` was built on.
+
+    The margins are sensor jitter (evcc's end dances a few seconds), far
+    below what could move the 2 kWh that re-plan.
+    """
+    return (
+        load.name == reference.name
+        and load.status == reference.status == STATUS_VALID
+        and abs((load.end - reference.end).total_seconds()) < 60.0
+        and abs(load.energy_kwh - reference.energy_kwh) < 0.5
+    )
+
+
 def planned_kwh(loads: Iterable[PlannedLoad], start: datetime, end: datetime) -> float:
     """Energy the planned loads draw between ``start`` and ``end``."""
     return sum(
