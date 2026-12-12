@@ -323,7 +323,7 @@ def test_time_slot_estimates_a_window_without_prices():
         controller.charging_time_slots = [dict(controller.charging_time_slots[0],
                                                start_time="02:00:00", end_time="06:00:00")]
 
-        def planned_loads(*, now, horizon_end, price_slots):
+        def planned_loads(*, now, horizon_end, price_slots, surplus=()):
             calls.append(price_slots)
             load = resolve_planned_load(
                 "Car", end=datetime(2026, 11, 10, 6, 0),

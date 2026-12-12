@@ -72,6 +72,9 @@ def test_the_weekly_hours_discount_the_reservation_in_their_window():
     booked = _weekly_manager(4600.0, [car])._weekly_charge_hours_needed(6.0, window)
     assert booked == _weekly_manager(1000.0)._weekly_charge_hours_needed(6.0, window)
     assert booked > free
+    # What it takes from the sun there is no import: the whole cap stays.
+    sun = dataclasses.replace(car, pieces=(dataclasses.replace(car.pieces[0], sun=True),))
+    assert _weekly_manager(4600.0, [sun])._weekly_charge_hours_needed(6.0, window) == free
     # Outside its window the car changes nothing.
     later = [PriceSlot(s.start + timedelta(hours=6), s.end + timedelta(hours=6), s.price) for s in window]
     assert _weekly_manager(4600.0, [car])._weekly_charge_hours_needed(6.0, later) == free

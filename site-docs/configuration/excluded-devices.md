@@ -54,7 +54,7 @@ How the reservation is placed:
 - A device on a fixed timetable, such as a timer from 14:00 to 16:00, is not placed at its own hours: the estimate puts it in the cheapest hours before the end.
 - **No energy figure, no reservation:** with an end but no readable energy, nothing is reserved.
 - The reservation is the device's full power: **Device – Exclusion %** does not scale it.
-- With **Solar Surplus** on, the device takes the forecast solar surplus of each quarter hour first, and only the rest is reserved from the grid. That surplus no longer counts for the battery.
+- With **Device – Solar Surplus** on, the sun goes to the device first: it takes the forecast solar surplus, up to its maximum power, while it still has grid hours ahead, and only the rest of the energy is placed in the cheapest hours and reserved from the grid. In those grid hours it also takes each quarter hour's surplus first. That surplus no longer counts for the battery. Sun after its last grid hour does not count: by then it is done. If the device does not use the forecast sun, the grid reservation grows back and the plan is rebuilt. While sun is forecast, a draw below the **Maximum charging power** outside its grid hours is taken as sun; at maximum power, as its own plan. With the switch off, all the energy is assumed to come from the grid.
 - Real-Time Price has no plan, so it reserves nothing.
 
 | Situation | What happens |
@@ -111,7 +111,7 @@ Each saved device exposes live controls on the Omnibattery system device:
 
 These entities let you pause or change the saved behavior without reopening setup. See [Load exclusion](../features/load-exclusion.md#what-you-will-see) for the effect of each control.
 
-With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end` and `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws the kWh kept free in each quarter hour as **Planned load**.
+With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end` and `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws as **Planned load** the kWh kept free in each quarter hour and, with **Device – Solar Surplus** on, those the device plans to take from the sun.
 
 ## If it does not work
 

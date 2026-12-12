@@ -359,6 +359,7 @@ class PricingManager:
         self._hass = hass
         self._controller = controller
         self._last_dp_notification_key: tuple | None = None
+        self._planned_load_checked_at: datetime | None = None  # last read of the planned-load trigger
         # The slot-start notice took the plan's card (#955).
         self._slot_start_shown = False
         self._last_dp_plan_args: tuple | None = None
@@ -4625,6 +4626,13 @@ class PricingManager:
                 else tuple(price_curve or slots)
             )
             external_loads = getattr(self._controller, "_external_loads", None)
+            # The sun the house leaves over: a device on solar surplus takes
+            # it before its grid quarters.
+            surplus = tuple(
+                (i.start, i.end, i.solar_kwh - i.grid_load_kwh)
+                for i in intervals
+                if i.solar_kwh > i.grid_load_kwh
+            )
             if diagnostic_only:
                 planned = [
                     replace(load, pieces=tuple(
@@ -4635,7 +4643,7 @@ class PricingManager:
                 ]
             elif external_loads is not None:
                 planned = external_loads.planned_loads(
-                    now=now, horizon_end=horizon_end, price_slots=estimate_slots
+                    now=now, horizon_end=horizon_end, price_slots=estimate_slots, surplus=surplus
                 )
             else:
                 planned = []
@@ -5175,7 +5183,7 @@ class PricingManager:
                 # trigger, the chart and the notification read; and what they
                 # were estimated on, for the trigger to read them again alike.
                 self._controller._dp_planned_loads = tuple(planned)
-                self._controller._dp_planned_basis = (horizon_end, estimate_slots)
+                self._controller._dp_planned_basis = (horizon_end, estimate_slots, surplus)
                 # Where house and planned load pass the import cap, for the
                 # notification; on the whole house load, which a hold idles.
                 self._controller._dp_planned_overruns = tuple(ceiling_overruns(
@@ -6436,11 +6444,12 @@ class PricingManager:
         planned = tuple(
             (
                 load.name,
-                tuple((piece.start, piece.end) for piece in load.pieces),
-                planned_kwh([load], load.pieces[0].start, load.pieces[-1].end),
+                tuple((piece.start, piece.end) for piece in grid),
+                planned_kwh([load], grid[0].start, grid[-1].end, grid_only=True),
             )
             for load in getattr(controller, "_dp_planned_loads", None) or ()
-            if load.pieces
+            # The line counts grid kWh: not what the device takes from the sun.
+            if (grid := tuple(piece for piece in load.pieces if not piece.sun))
         )
         overruns = tuple(getattr(controller, "_dp_planned_overruns", None) or ())
         title, message, category = notifications.format_dynamic_pricing_notification(
@@ -6518,14 +6527,14 @@ class PricingManager:
     def _ceiling_left_w(self, spans: Iterable[tuple[datetime, datetime]]) -> float:
         """The import cap a grid charge has over ``spans`` ((start, end) pairs)
         once the planned loads (evcc) the last plan reserved there take their
-        mean power over that time; the whole cap without any."""
+        mean grid power over that time; the whole cap without any."""
         ceiling = self._contracted_charge_ceiling()
         loads = getattr(self._controller, "_dp_planned_loads", None) or ()
         spans = list(spans)
         hours = sum((end - start).total_seconds() for start, end in spans) / 3600.0
         if not loads or hours <= 0:
             return ceiling
-        reserved = sum(planned_kwh(loads, start, end) for start, end in spans)
+        reserved = sum(planned_kwh(loads, start, end, grid_only=True) for start, end in spans)
         return max(0.0, ceiling - reserved / hours * 1000.0)
 
     def _planning_charge_capacity(self) -> float:
@@ -7150,26 +7159,30 @@ class PricingManager:
 
         Quarter by quarter from ``now`` to the plan's horizon, the reservation
         the readings give now against the plan's, both estimated on the plan's
-        own price curve: quarters gone by are in neither (the charge's
-        progress), seconds of evcc jitter move almost nothing, and a plan moved
-        at the same total moves twice its energy. A device that still reads
-        the plan's end and energy keeps the plan's reservation: estimated
-        again from a later now, a car that had not started yet slid its unused
-        cheap minutes into a new quarter and re-planned every 15 minutes.
+        own price curve and solar surplus: quarters gone by are in neither (the
+        charge's progress), seconds of evcc jitter move almost nothing, and a
+        plan moved at the same total moves twice its energy. A device that
+        still reads the plan's end and energy keeps the plan's reservation:
+        estimated again from a later now, a car that had not started yet slid
+        its unused cheap minutes into a new quarter and re-planned every 15
+        minutes. Not while the plan still counts on sun for it: the same
+        energy then means it did not take the sun gone by, which the grid owes.
         """
         controller = self._controller
         basis = getattr(controller, "_dp_planned_basis", None)
         external_loads = getattr(controller, "_external_loads", None)
         if basis is None or external_loads is None:
             return None
-        horizon_end, price_slots = basis
+        horizon_end, price_slots, surplus = basis
         reference = getattr(controller, "_dp_planned_loads", None) or ()
         current = tuple(external_loads.planned_loads(
-            now=now, horizon_end=horizon_end, price_slots=price_slots
+            now=now, horizon_end=horizon_end, price_slots=price_slots, surplus=surplus
         ))
         if len(current) == len(reference):
             current = tuple(
-                ref if same_readings(load, ref) else load
+                ref
+                if same_readings(load, ref) and not any(p.sun and p.end > now for p in ref.pieces)
+                else load
                 for load, ref in zip(current, reference)
             )
         moved, grew, start = 0.0, False, now
@@ -7201,6 +7214,12 @@ class PricingManager:
         last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
         if not _reeval_ready(last_at, 0, now):
             return None
+        # Read twice a minute, not every 2 s cycle: its waits are a quarter
+        # hour, and a device on solar surplus walks the day's sun at each read.
+        checked = self._planned_load_checked_at
+        if checked is not None and timedelta(0) < now - checked < timedelta(seconds=30):
+            return None
+        self._planned_load_checked_at = now
         move = self._planned_load_move(now)
         if move is None or move[0] < PLANNED_LOAD_REEVAL_KWH:
             return None

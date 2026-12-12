@@ -898,9 +898,12 @@ class ExternalLoads:
         return False
 
     def planned_loads(
-        self, *, now: datetime, horizon_end: datetime, price_slots: Sequence
+        self, *, now: datetime, horizon_end: datetime, price_slots: Sequence, surplus: Sequence = ()
     ) -> list[PlannedLoad]:
         """What the excluded devices with a planned end plan to draw.
+
+        ``surplus``: the plan's forecast solar surplus, (start, end, kWh) in
+        ``now``'s frame, for the devices that follow solar surplus.
 
         Every time returned is in ``now``'s frame: aware in its timezone, or
         naive local wall time when ``now`` is naive (the control plan's clock).
@@ -916,7 +919,7 @@ class ExternalLoads:
 
         loads = []
         for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
-            load = self._planned_load(index, device, local_now, horizon_end, price_slots)
+            load = self._planned_load(index, device, local_now, horizon_end, price_slots, surplus)
             if load is None:
                 continue
             loads.append(replace(
@@ -933,6 +936,7 @@ class ExternalLoads:
         now: datetime,
         horizon_end: datetime | None,
         price_slots: Sequence,
+        surplus: Sequence = (),
     ) -> PlannedLoad | None:
         """One device's planned load, ``now`` aware in local time; None if it has none.
 
@@ -954,6 +958,7 @@ class ExternalLoads:
         if not math.isfinite(power_w) or power_w <= 0:
             return None
         end = self._planned_end((index, end_id), now)
+        draw_w = self._read_sensor_w_opt(device.get("power_sensor")) or 0.0
         load = None if end is None else resolve_planned_load(
             excluded_device_name(self._hass, device),
             end=None if end == "unknown" else end,
@@ -964,7 +969,9 @@ class ExternalLoads:
             now=now,
             horizon_end=horizon_end,
             price_slots=price_slots,
-            drawing=(self._read_sensor_w_opt(device.get("power_sensor")) or 0.0) > 0.1 * power_w,
+            drawing=draw_w > 0.1 * power_w,
+            full_power=draw_w > 0.9 * power_w,
+            surplus=surplus,
         )
         status = None if load is None else load.status
         if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
