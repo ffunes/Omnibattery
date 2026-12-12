@@ -1,13 +1,6 @@
 # Changelog
 
-## [2.0.1] - Unreleased
-
-### Fixed
-
-- **Anker Max AC / XE AC: Lifetime Efficiency counts the charge** (#1010): 2.0.1b1 booked every kWh as discharge, so the value never appeared; it now reads AC Power. The measurement starts over on every Anker model. Thanks to @hans-2022.
-- **Export price help corrected** (#1043): with no export price the Dynamic Pricing plan values export at 0, not at the import price as the help said. With net metering, pick your import sensor as the export source too (not possible with Tibber or the official Nord Pool integration).
-
-## [2.0.1b1] - 2026-12-10
+## [2.0.1] - 2026-12-13
 
 ### Added
 
@@ -18,14 +11,15 @@
 
 ### Fixed
 
-- **Anker: Round-Trip Efficiency Total is measured at the AC port** (#706): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Thanks to @Rene-63.
+- **Anker: Lifetime Efficiency is measured at the AC port** (#706, #1010): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Max AC and XE AC read AC Power, which does not see the standby draw. The measurement starts over after the update. Thanks to @Rene-63 and @hans-2022.
 - **Lifetime Efficiency no longer reads 100 % from a few watt-hours** (#1020): on batteries with their own solar, a charge or discharge leg counts only after 1 kWh and if it is at most 100 %; until then the other leg stands in. Thanks to @adonix31.
 - **Hoymiles: the Max Charge/Discharge Power entities can raise the limit** (#1017): a battery set up with a lower limit kept charging and discharging at that value after the entities were raised. Thanks to @hbl2bk.
-- **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): the stop was sent once and could be skipped without a warning, so a battery still discharging after it was left running while the status read Conserving Capacity; it is now repeated while the battery discharges, and no longer skipped. A short solar surplus could also start a discharge there; that start is now blocked. Thanks to @Haf-Linger.
+- **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): a battery still discharging when the status turned to Conserving Capacity could be left running; the stop is now repeated until it takes, and a short solar surplus can no longer start a discharge there. Thanks to @Haf-Linger.
 - **APsystems EZHI: a slow start no longer excludes the battery** (PR#1026): the driver declares the inverter's ~140 s start-up from idle, so a charge or discharge is not judged before it begins. Thanks to @funonwheels.
 - **No "No battery coordinators with valid data" error while every battery is in Manual Control** (#1031): it repeated on every predictive charging evaluation. Thanks to @duffers11.
 - **Dynamic Pricing without solar panels: the plan no longer stops at tomorrow's solar noon** (#1038): with no solar forecast sensor, no measured production and at least 7 days of learned home consumption, a plan made after tomorrow's prices are published runs to their end and also buys for tomorrow's evening peak. Thanks to @cperer.
 - **Other battery via Home Assistant entities: swapping an energy counter for a much larger one no longer adds the difference to today's energy** (#621): a daily counter replaced by the lifetime one booked the whole lifetime value as charged or discharged that day. A single step above twice the battery's capacity is now ignored. Thanks to @Passerati.
+- **Export price help corrected** (#1043): with no export price the Dynamic Pricing plan values export at 0, not at the import price as the help said. With net metering, pick your import sensor as the export source too (not possible with Tibber or the official Nord Pool integration).
 
 ## [2.0.0] - 2026-12-07
 
