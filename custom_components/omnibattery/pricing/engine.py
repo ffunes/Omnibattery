@@ -6473,10 +6473,11 @@ class PricingManager:
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in (orders["sales"] or {}).items())),
             orders["solar_delay"],
             tuple(sorted((s.start, round(float(kw), 1)) for s, kw in orders["room"].items())),
-            # Not the planned loads: a reservation that moves and leaves what
-            # the battery buys and sells as it was is no new plan (the card
-            # then shows the last one sent). A cap notice is: there the
-            # battery ends up covering part of the device.
+            # Which loads hold a reservation, not when: one that moves and
+            # leaves what the battery buys and sells as it was is no new plan
+            # (the card then shows the times last sent). A cap notice is:
+            # there the battery ends up covering part of the device.
+            tuple(name for name, _spans, _kwh in planned),
             tuple(end for _start, end in overruns),
         )
         key = (title, plan, shown)

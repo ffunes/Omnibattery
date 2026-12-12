@@ -718,7 +718,8 @@ def format_dynamic_pricing_notification(
     and planned load pass the import cap (``planned_overruns``: ``(start, end)``)."""
     optimizer = decision_data.get("planner") == "optimizer"
     # Its stretches one by one: on a price curve they are scattered, and first
-    # start to last end would read as one long charge.
+    # start to last end would read as one long charge. The first three: prices
+    # that jump every quarter give a dozen.
     planned_block = "".join(
         line + "\n"
         for line in [
@@ -726,7 +727,7 @@ def format_dynamic_pricing_notification(
                 lang,
                 "plan.planned_load.line",
                 name=name,
-                spans=", ".join(_span(a, b, now, lang) for a, b in spans),
+                spans=", ".join([_span(a, b, now, lang) for a, b in spans[:3]] + ["…"] * (len(spans) > 3)),
                 kwh=kwh,
             )
             for name, spans, kwh in planned_loads

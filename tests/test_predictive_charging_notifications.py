@@ -531,10 +531,10 @@ def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monk
     assert seen["planned_overruns"] == over
 
 
-def test_only_a_new_cap_notice_notifies_again_not_a_planned_load_that_moves(monkeypatch):
+def test_a_planned_load_that_only_moves_does_not_notify_again(monkeypatch):
     """A planned load that moves and leaves what the battery buys and sells as
-    it was is no new plan; a new cap notice is (there the battery ends up
-    covering part of the device)."""
+    it was is no new plan. A new cap notice is (there the battery ends up
+    covering part of the device), and so is a load that appears or goes."""
     manager, calls = _dedupe_manager(monkeypatch)
     controller = manager._controller
     over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
@@ -546,13 +546,14 @@ def test_only_a_new_cap_notice_notifies_again_not_a_planned_load_that_moves(monk
             (_car(2, 4), ()),  # an hour into its charge
             (_car(2, 5), ()),  # moved to end an hour later
             (_car(2, 5), over),
+            ((), over),  # the device dropped its plan
         ):
             controller._dp_planned_loads = loads
             controller._dp_planned_overruns = overruns
             await manager._send_dynamic_pricing_notification({}, None)
 
     asyncio.run(_run())
-    assert len(_creates(calls)) == 2
+    assert len(_creates(calls)) == 3
 
 
 def test_engine_hands_the_published_plan_saving_to_the_formatter(monkeypatch):

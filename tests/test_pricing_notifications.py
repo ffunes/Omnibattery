@@ -1384,6 +1384,18 @@ def test_every_card_names_the_planned_load_once(schedule, decision):
     assert above.endswith("\n") and not above.endswith("|\n")
 
 
+def test_a_planned_load_in_many_stretches_shows_the_first_three():
+    spans = tuple(
+        (datetime(2026, 11, 25, h, 0), datetime(2026, 11, 25, h, 15)) for h in range(1, 6)
+    )
+    message = notifications.format_dynamic_pricing_notification(
+        _decision(), None, planned_loads=(("Wallbox", spans, 4.5),), **{**_DP_CFG, "now": _NIGHT},
+    )[1]
+    assert (
+        "(Wallbox): Wed 25 · 01:00–01:15, Wed 25 · 02:00–02:15, Wed 25 · 03:00–03:15, … · 4.5 kWh"
+    ) in message
+
+
 def test_a_charge_plan_still_ends_with_its_power_limits():
     message = _planned_message(
         schedule=_schedule([0.1] * 4, charging_needed=True),
