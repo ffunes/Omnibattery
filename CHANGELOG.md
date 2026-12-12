@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.1b2] - Unreleased
+## [2.0.1] - Unreleased
 
 ### Fixed
 
