@@ -68,14 +68,18 @@ def same_readings(load: PlannedLoad, reference: PlannedLoad) -> bool:
     )
 
 
-def planned_kwh(loads: Iterable[PlannedLoad], start: datetime, end: datetime) -> float:
-    """Energy the planned loads draw between ``start`` and ``end``."""
+def planned_kwh(
+    loads: Iterable[PlannedLoad], start: datetime, end: datetime, *, grid_only: bool = False
+) -> float:
+    """Energy the planned loads draw between ``start`` and ``end``;
+    ``grid_only``: without what they take from the sun."""
     return sum(
         piece.power_w / 1000.0
         * max(0.0, (min(piece.end, end) - max(piece.start, start)).total_seconds())
         / 3600.0
         for load in loads
         for piece in load.pieces
+        if not (grid_only and piece.sun)
     )
 
 
@@ -140,6 +144,7 @@ def resolve_planned_load(
     horizon_end: datetime | None,
     price_slots: Sequence = (),
     drawing: bool = False,
+    full_power: bool = False,
     surplus: Sequence = (),
 ) -> PlannedLoad | None:
     """What one device plans to draw, from values its entities already gave.
@@ -149,7 +154,8 @@ def resolve_planned_load(
     ``energy_kwh`` somewhere between now and ``end``; None reserves nothing,
     and so does ``present`` False. ``horizon_end`` None does not clip (the
     device status needs no horizon). ``drawing``: the device is drawing now,
-    which changes where the leftover is kept. ``surplus``: the plan's forecast
+    which changes where the leftover is kept; ``full_power``: at its whole
+    power, so on its plan and not on the sun. ``surplus``: the plan's forecast
     solar surplus as (start, end, kWh) in time order, which a ``solar_surplus``
     device takes before its grid quarters. Returns None for an ``end`` no
     timezone can hold.
@@ -192,7 +198,10 @@ def resolve_planned_load(
         energy_kwh = 0.0
     prices = [(utc(s.start), utc(s.end), s.price) for s in price_slots]
     sun = [(utc(a), utc(b), kwh) for a, b, kwh in surplus] if solar_surplus else []
-    return load(STATUS_VALID, energy_kwh, _sun_first(now, until, energy_kwh, power_w, prices, drawing, sun))
+    return load(
+        STATUS_VALID, energy_kwh,
+        _sun_first(now, until, energy_kwh, power_w, prices, drawing, full_power, sun),
+    )
 
 
 def _sun_first(
@@ -202,6 +211,7 @@ def _sun_first(
     power_w: float,
     prices: list,
     drawing: bool,
+    full_power: bool,
     surplus: list,
 ) -> list[PlannedPiece]:
     """``_estimate`` for a device that also follows solar surplus, as evcc in
@@ -212,11 +222,14 @@ def _sun_first(
     plain estimate.
     """
     quarters = _quarters(start, end, prices)
-    # shortcut: any forecast surplus now makes a draw the sun's, also a full-power
-    # one on a plan the estimate missed (then it re-plans as the energy falls);
-    # pass the draw in watts if that shows up.
-    on_sun = any(a <= start < b and kwh > 0 for a, b, kwh in surplus)
-    grid = _estimate(start, end, energy_kwh, power_w, quarters, drawing and not on_sun)
+    grid = _estimate(start, end, energy_kwh, power_w, quarters, drawing)
+    # A draw below its whole power, with surplus forecast now and outside its
+    # grid quarters, is the sun's: not a plan the estimate missed, which would
+    # reserve one block from now.
+    if drawing and not full_power and any(a <= start < b and kwh > 0 for a, b, kwh in surplus):
+        plain = _estimate(start, end, energy_kwh, power_w, quarters)
+        if not any(p.start < quarters[0][1] for p in plain):
+            grid = plain
     sun = []
     for a, b, kwh in surplus:
         rate = kwh / (b - a).total_seconds()

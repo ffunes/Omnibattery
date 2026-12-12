@@ -601,6 +601,9 @@ def test_a_device_drawing_the_sun_keeps_its_night_quarters():
     load = _sunny([(_at(11), _at(12), 3.0)], now=_at(11, 30), drawing=True)
     assert _split(load) == (pytest.approx(1.5), pytest.approx(18.5))
     assert not any(p.start < _at(2, day=12) for p in load.pieces if not p.sun)
+    # At its whole power it is on a plan the estimate missed: one block from now.
+    load = _sunny([(_at(11), _at(12), 3.0)], now=_at(11, 30), drawing=True, full_power=True)
+    assert _spans(load) == [(_at(11, 30), _at(16, 30))]
 
 
 def test_the_plans_surplus_reaches_the_resolver():

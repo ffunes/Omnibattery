@@ -958,6 +958,7 @@ class ExternalLoads:
         if not math.isfinite(power_w) or power_w <= 0:
             return None
         end = self._planned_end((index, end_id), now)
+        draw_w = self._read_sensor_w_opt(device.get("power_sensor")) or 0.0
         load = None if end is None else resolve_planned_load(
             excluded_device_name(self._hass, device),
             end=None if end == "unknown" else end,
@@ -968,7 +969,8 @@ class ExternalLoads:
             now=now,
             horizon_end=horizon_end,
             price_slots=price_slots,
-            drawing=(self._read_sensor_w_opt(device.get("power_sensor")) or 0.0) > 0.1 * power_w,
+            drawing=draw_w > 0.1 * power_w,
+            full_power=draw_w > 0.9 * power_w,
             surplus=surplus,
         )
         status = None if load is None else load.status

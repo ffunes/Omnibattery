@@ -163,6 +163,18 @@ def test_the_15_minute_wait():
     assert manager._planned_load_reeval(_at(22, 15)) is not None
 
 
+def test_the_trigger_reads_the_loads_twice_a_minute_not_every_cycle():
+    device = _Device(_at(28), 10.8)
+    manager = _planned(device, _at(22))
+    manager._planned_load_reeval(_at(22, 5))
+    read = len(device.calls)
+    for seconds in range(2, 30, 2):
+        manager._planned_load_reeval(_at(22, 5, seconds))
+    assert len(device.calls) == read
+    manager._planned_load_reeval(_at(22, 5, 30))
+    assert len(device.calls) == read + 1
+
+
 def test_nothing_between_midnight_and_0005():
     device = _Device(_at(28), 10.8)
     manager = _planned(device, _at(22))
@@ -305,12 +317,12 @@ def test_time_slot_re_evaluates_when_the_planned_load_moves():
 # A whole charge through the real reader: entities -> ExternalLoads -> trigger
 # ----------------------------------------------------------------------
 
-def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
+def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES, surplus=()):
     """Re-plans from the plan (00:30) until a car has drawn its 20 kWh from
     ``car_start`` (default: where the plan estimated it), read through the real
     ``ExternalLoads`` with an energy reading 60 s behind. The wallbox reads
     ``wallbox_w`` once the car draws. Each re-plan stamps what it read, as a
-    plan does."""
+    plan does. With ``surplus`` the device follows solar surplus."""
     from custom_components.omnibattery.infra.external_loads import ExternalLoads
 
     def st(value, **attributes):
@@ -324,6 +336,7 @@ def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
     device = {
         "power_sensor": "sensor.wallbox", "planned_end_sensor": "sensor.end",
         "remaining_demand_sensor": "sensor.energy", "planned_power_w": 11000.0,
+        "allow_solar_surplus": bool(surplus),
     }
     loads = ExternalLoads(
         SimpleNamespace(states=SimpleNamespace(get=states.get)),
@@ -332,11 +345,11 @@ def _fires_during_a_charge(wallbox_w, car_start=None, prices=PRICES):
     )
     manager = _planned(loads, _at(24, 30))
     controller = manager._controller
-    controller._dp_planned_basis = (HORIZON, prices, ())
+    controller._dp_planned_basis = (HORIZON, prices, surplus)
     controller._dp_planned_loads = tuple(
-        loads.planned_loads(now=_at(24, 30), horizon_end=HORIZON, price_slots=prices)
+        loads.planned_loads(now=_at(24, 30), horizon_end=HORIZON, price_slots=prices, surplus=surplus)
     )
-    (piece,) = controller._dp_planned_loads[0].pieces
+    (piece,) = (p for p in controller._dp_planned_loads[0].pieces if not p.sun)
     if car_start is None:
         car_start = piece.start  # 02:10:55, the cheap block's 109 minutes against 04:00
         assert (_at(26, 10), _at(28)) == (car_start.replace(second=0, microsecond=0), piece.end)
@@ -450,3 +463,12 @@ def test_after_the_sun_the_same_readings_keep_the_plan():
     device = _Device(_at(31), 20.0, power_w=11000.0, solar_surplus=True)
     manager = _planned(device, _at(15), surplus=SUN)  # planned after the sun: all 20 from the grid
     assert manager._planned_load_move(_at(25, 30))[0] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_a_little_sun_in_its_cheap_block_does_not_bring_the_re_plans_back():
+    # Forecast surplus in every quarter of the night's charge (a midday block
+    # on a sunny day): at full power it is on its plan, not on the sun.
+    sun = tuple((_at(25) + i * timedelta(minutes=15), _at(25) + (i + 1) * timedelta(minutes=15), 0.05)
+                for i in range(4, 12))  # 02:00-04:00
+    assert _fires_during_a_charge(wallbox_w=11000.0, surplus=sun) == 0
+    assert _fires_during_a_charge(wallbox_w=11000.0, car_start=_at(25), surplus=sun) == 1

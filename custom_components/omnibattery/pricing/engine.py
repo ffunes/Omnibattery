@@ -359,6 +359,7 @@ class PricingManager:
         self._hass = hass
         self._controller = controller
         self._last_dp_notification_key: tuple | None = None
+        self._planned_load_checked_at: datetime | None = None  # last read of the planned-load trigger
         # The slot-start notice took the plan's card (#955).
         self._slot_start_shown = False
         self._last_dp_plan_args: tuple | None = None
@@ -6444,7 +6445,7 @@ class PricingManager:
             (
                 load.name,
                 tuple((piece.start, piece.end) for piece in grid),
-                planned_kwh([replace(load, pieces=grid)], grid[0].start, grid[-1].end),
+                planned_kwh([load], grid[0].start, grid[-1].end, grid_only=True),
             )
             for load in getattr(controller, "_dp_planned_loads", None) or ()
             # The line counts grid kWh: not what the device takes from the sun.
@@ -6526,14 +6527,14 @@ class PricingManager:
     def _ceiling_left_w(self, spans: Iterable[tuple[datetime, datetime]]) -> float:
         """The import cap a grid charge has over ``spans`` ((start, end) pairs)
         once the planned loads (evcc) the last plan reserved there take their
-        mean power over that time; the whole cap without any."""
+        mean grid power over that time; the whole cap without any."""
         ceiling = self._contracted_charge_ceiling()
         loads = getattr(self._controller, "_dp_planned_loads", None) or ()
         spans = list(spans)
         hours = sum((end - start).total_seconds() for start, end in spans) / 3600.0
         if not loads or hours <= 0:
             return ceiling
-        reserved = sum(planned_kwh(loads, start, end) for start, end in spans)
+        reserved = sum(planned_kwh(loads, start, end, grid_only=True) for start, end in spans)
         return max(0.0, ceiling - reserved / hours * 1000.0)
 
     def _planning_charge_capacity(self) -> float:
@@ -7213,6 +7214,12 @@ class PricingManager:
         last_at = getattr(self._controller, "_dp_planned_load_reeval_at", None)
         if not _reeval_ready(last_at, 0, now):
             return None
+        # Read twice a minute, not every 2 s cycle: its waits are a quarter
+        # hour, and a device on solar surplus walks the day's sun at each read.
+        checked = self._planned_load_checked_at
+        if checked is not None and timedelta(0) < now - checked < timedelta(seconds=30):
+            return None
+        self._planned_load_checked_at = now
         move = self._planned_load_move(now)
         if move is None or move[0] < PLANNED_LOAD_REEVAL_KWH:
             return None
