@@ -64,7 +64,7 @@ Un cargador de VE solo con estado pausa la carga y descarga de batería cuando a
 
 Si el dispositivo tiene configurada demanda restante prevista, la carga predictiva resta esa demanda del sol disponible para la batería. Una entidad de presencia libera la reserva cuando el VE o dispositivo está ausente. La [página de configuración](../configuration/excluded-devices.md) contiene las unidades aceptadas y las reglas de presencia.
 
-Si el dispositivo tiene una [carga prevista](../configuration/excluded-devices.md#carga-prevista), la carga predictiva deja libre su parte del **Máximo de importación de red** en esos cuartos de hora y carga la batería antes o después. **Dispositivo – Estado** muestra en sus atributos el fin que ha leído.
+Si el dispositivo tiene una [carga prevista](../configuration/excluded-devices.md#carga-prevista), la carga predictiva deja libre su parte del **Máximo de importación de red** en esos cuartos de hora y carga la batería antes o después. La entidad de presencia libera también esta reserva: con el dispositivo ausente no se deja libre nada. **Dispositivo – Estado** muestra en sus atributos el fin que ha leído.
 
 ## Si no funciona
 
