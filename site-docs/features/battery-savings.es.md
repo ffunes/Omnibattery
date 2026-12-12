@@ -1,6 +1,6 @@
 # ¿Cuánto me están ahorrando la batería y las placas?
 
-La tarjeta **Ahorro de hoy** muestra lo que te han ahorrado hoy la batería y las placas. Sale de comparar lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.
+La tarjeta **Ahorro de hoy** muestra lo que te han ahorrado hoy la batería y las placas. Los costes comparan lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. El ahorro de la batería se apunta cuando usa su energía: lo que valió esa energía menos lo que costó guardarla. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.
 
 ## ¿Lo necesito?
 
@@ -26,21 +26,21 @@ La tarjeta está en la pestaña Resumen, donde ocupa el sitio de *SOC · hoy* (l
 | Pagado | **Coste de Hoy** | Importación de red al precio de compra, menos exportación al precio de venta. |
 | Sin batería | **Coste de Hoy sin Batería** | La misma cuenta devolviendo al contador la potencia de la batería. |
 | Sin placas ni batería | **Coste de Hoy sin Placas ni Batería** | Todo el consumo de la casa comprado a la red. |
-| Ahorro de la batería | **Ahorro de la Batería Hoy** | *Sin batería* menos *Pagado*. |
+| Ahorro de la batería | **Ahorro de la Batería Hoy** | Lo que valieron las descargas de la batería, menos lo que costó guardar esa energía. |
 | Ahorro de las placas | **Ahorro de las Placas Hoy** | *Sin placas ni batería* menos *Sin batería*. |
 | Desde el… | **Ahorro Acumulado de la Batería**, **Ahorro Acumulado de las Placas** | Cada ahorro sumado desde que empezó la cuenta. |
 | Por meses | **Ahorro de Este Mes** | Batería más placas en el mes natural en curso; su atributo `months` lista cada mes desde que empezó la cuenta. |
 
 Abre **Por meses** en la tarjeta para ver el ahorro de cada mes natural y lo que costó el mes.
 
-Cuatro líneas suman exactamente el ahorro de la batería:
+Dos líneas suman exactamente el ahorro de la batería:
 
 | Línea | Cuándo | Importe |
 |---|---|---|
-| Cubrir la casa con la batería | La batería descarga y la casa habría importado | + kWh × precio de compra |
-| Venta a red desde la batería | La batería descarga hacia una exportación | + kWh × precio de venta |
-| Carga de red | La batería carga y el contador importa | − kWh × precio de compra |
-| Sol guardado (venta a la que se renuncia) | La batería carga con potencia que se habría exportado | − kWh × precio de venta |
+| Cubrir la casa con la batería | La batería descarga y la casa habría importado | kWh × precio de compra − lo que costó esa energía |
+| Venta a red desde la batería | La batería descarga hacia una exportación | kWh × precio de venta − lo que costó esa energía |
+
+Vender por debajo de lo que costó la energía deja la segunda línea en negativo.
 
 Dos líneas suman el ahorro de las placas:
 
@@ -49,18 +49,20 @@ Dos líneas suman el ahorro de las placas:
 | Sol consumido en casa | Producción que la casa consume | + kWh × precio de compra |
 | Excedente vendido | Producción que la casa no necesita | + kWh × precio de venta |
 
-A las placas se les apunta la venta de todo su excedente. Cuando la batería guarda una parte, la venta a la que se renuncia es la línea *Sol guardado* de la batería, así que los dos ahorros se pueden sumar sin contar nada dos veces.
+A las placas se les apunta la venta de todo su excedente. Cuando la batería guarda una parte, la venta a la que se renuncia es lo que cuesta esa energía al entrar en la batería, así que los dos ahorros se pueden sumar sin contar nada dos veces.
 
 ### Cómo se calcula
 
 En cada ciclo de control, Omnibattery lee el contador de red y la potencia de las baterías en su puerto AC. Contador más potencia de batería es lo que habría marcado el contador sin batería. Las dos lecturas se valoran al precio de compra y de venta del momento.
 
-- **Las pérdidas van incluidas.** La batería se mide en su puerto AC, así que toma más de lo que devuelve.
+- **Las pérdidas van incluidas.** La batería se mide en su puerto AC, así que toma más de lo que devuelve. Las pérdidas, y lo que una batería consume en reposo, encarecen la energía que tiene dentro.
 - **Las placas conectadas a una batería cuentan como parte de ella.** "Sin batería" es también sin esas placas, y su producción cuenta como ahorro de la batería, no de las placas.
 - **Los dispositivos que el sensor de red no ve también cuentan.** La potencia de un dispositivo excluido con *El consumo está incluido en el sensor de consumo del hogar* desmarcado se suma a la lectura del contador, también con su interruptor *Activo* apagado. Lo que la batería o las placas le dan es compra evitada, no una venta.
 - **Precio de venta.** Sin precio de exportación configurado, la exportación se valora al precio de compra, la misma regla que usa el planificador. La tarjeta lo indica.
 - **Balance neto horario.** Con el [balance neto horario](hourly-net-balance.md) activado, lo importado y lo exportado dentro de la misma hora se compensan y solo se compra o se vende el neto de la hora, como liquida tu contador. Todas las cifras se calculan entonces sobre la energía neta de cada hora, así que las de la hora en curso pueden bajar además de subir. Actívalo si tu contrato se liquida así, como en España; si no, cada instante se valora por separado y el coste sale más alto de la cuenta.
-- **Un día suelto puede engañar.** La energía comprada hoy y usada mañana es gasto hoy y ahorro mañana. La cifra fiable es el acumulado.
+- **Cargar no apunta nada; usar la energía, sí.** Lo que cuesta una carga (la importación al precio de compra, el sol a la venta a la que se renuncia) entra en la batería. Cada descarga saca su parte, los kWh que entrega entre la energía guardada (SOC × capacidad de las baterías que controla Omnibattery), y apunta lo que vale la energía menos esa parte. Así, un día que solo carga muestra *Pagado* por encima de *Sin batería* y un ahorro de 0: en un día suelto, el ahorro de la batería es *Sin batería* menos *Pagado*, más el dinero que entró en la batería ese día menos el que salió. El dinero que queda dentro es el atributo `in_battery` de **Ahorro Acumulado de la Batería**.
+- **Lo que había dentro al empezar la cuenta no cuesta nada.** Se pagó antes de contar, o ya estaba contado, así que las primeras descargas salen algo favorecidas, una vez.
+- **Baterías con placas propias.** Su sol entra sin coste: su producción ya cuenta como ahorro de la batería.
 - **Retener la batería no tiene línea propia.** Una batería parada no mueve el contador en ese momento; el efecto llega después, cuando la descarga cae en una hora más cara, y está dentro del total.
 
 ## Si no funciona

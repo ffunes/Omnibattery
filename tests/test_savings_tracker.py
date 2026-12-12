@@ -1,6 +1,7 @@
 """Cost of the day with and without the battery."""
 from __future__ import annotations
 
+import random
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -31,26 +32,27 @@ def test_split_energy_same_sign_and_crossing():
 @pytest.mark.parametrize(
     "grid_w, battery_w, expected",
     [
-        # Discharge covers the house: 1 kWh not bought.
+        # Discharge covers the house: 1 kWh not bought (nothing paid for inside).
         (0, 1000, {"paid": 0.0, "without": 0.30, "home_cover": 0.30}),
         # Discharge goes out: 1 kWh sold.
         (-1000, 1000, {"paid": -0.10, "without": 0.0, "grid_sale": 0.10}),
         # Discharge covers 0.4 kWh of house and sells 0.6 kWh.
         (-600, 1000, {"paid": -0.06, "without": 0.12, "home_cover": 0.12, "grid_sale": 0.06}),
-        # Grid charge: 1 kWh bought that the house did not need.
-        (1500, -1000, {"paid": 0.45, "without": 0.15, "grid_charge": -0.30}),
+        # Grid charge: 1 kWh bought that the house did not need goes into the battery.
+        (1500, -1000, {"paid": 0.45, "without": 0.15, "in_battery": 0.30}),
         # Sun stored: 1 kWh not sold.
-        (-200, -1000, {"paid": -0.02, "without": -0.12, "stored_sun": -0.10}),
+        (-200, -1000, {"paid": -0.02, "without": -0.12, "in_battery": 0.10}),
         # Charge of 1 kWh, 0.3 from the grid and 0.7 from sun that would have left.
-        (300, -1000, {"paid": 0.09, "without": -0.07, "grid_charge": -0.09, "stored_sun": -0.07}),
+        (300, -1000, {"paid": 0.09, "without": -0.07, "in_battery": 0.16}),
         # Idle battery: both worlds are the same one.
         (800, 0, {"paid": 0.24, "without": 0.24}),
     ],
 )
 def test_interval_lines(grid_w, battery_w, expected):
-    tally = interval_tally(grid_w, grid_w, battery_w, battery_w, 1.0, PRICES)
+    tally, in_battery = interval_tally(grid_w, grid_w, battery_w, battery_w, 1.0, PRICES)
     for name in ("paid", "without", *LINES):
         assert getattr(tally, name) == pytest.approx(expected.get(name, 0.0)), name
+    assert in_battery == pytest.approx(expected.get("in_battery", 0.0))
 
 
 @pytest.mark.parametrize("buy", [0.30, -0.05])
@@ -59,13 +61,94 @@ def test_interval_lines(grid_w, battery_w, expected):
     "grid, battery",
     [((900, -700), (500, 1200)), ((-300, 400), (-800, -100)), ((200, 200), (-900, 900))],
 )
-def test_lines_always_add_up_to_the_saving(buy, sells, grid, battery):
-    tally = interval_tally(grid[0], grid[1], battery[0], battery[1], 0.01, TradePrices(buy, *sells))
-    assert sum(getattr(tally, name) for name in LINES) == pytest.approx(tally.saving)
+@pytest.mark.parametrize("in_battery, stored_kwh", [(0.0, None), (0.8, 4.0), (-0.3, 0.0)])
+def test_the_saving_is_without_minus_paid_plus_what_went_into_the_battery(
+    buy, sells, grid, battery, in_battery, stored_kwh
+):
+    tally, after = interval_tally(
+        grid[0], grid[1], battery[0], battery[1], 0.5, TradePrices(buy, *sells),
+        in_battery=in_battery, stored_kwh=stored_kwh,
+    )
+    assert tally.grid_charge == tally.stored_sun == 0.0
+    assert tally.saving - (tally.without - tally.paid) == pytest.approx(after - in_battery)
+
+
+def test_charging_alone_saves_nothing_and_pays_into_the_battery():
+    tally, in_battery = interval_tally(300, 300, -1000, -1000, 1.0, PRICES, in_battery=0.5)
+    assert tally.saving == 0.0
+    assert in_battery == pytest.approx(0.5 + 0.3 * 0.30 + 0.7 * 0.10)
+
+
+def test_a_discharge_takes_out_its_share_and_books_the_margin():
+    """1 kWh out of 4 stored, 0.4 covering the house and 0.6 sold: a quarter
+    of the 0.80 inside leaves, split by kWh."""
+    tally, in_battery = interval_tally(
+        -600, -600, 1000, 1000, 1.0, PRICES, in_battery=0.80, stored_kwh=4.0
+    )
+    assert in_battery == pytest.approx(0.60)
+    assert tally.home_cover == pytest.approx(0.4 * (0.30 - 0.20))
+    assert tally.grid_sale == pytest.approx(0.6 * (0.10 - 0.20))
+    assert tally.saving == pytest.approx(0.12 + 0.06 - 0.20)
+
+
+@pytest.mark.parametrize("stored_kwh", [None, 0.0])
+def test_unknown_or_empty_store_takes_all_the_money_out(stored_kwh):
+    tally, in_battery = interval_tally(
+        0, 0, 1000, 1000, 0.1, PRICES, in_battery=0.5, stored_kwh=stored_kwh
+    )
+    assert in_battery == 0.0
+    assert tally.home_cover == pytest.approx(0.1 * 0.30 - 0.5)
+
+
+def test_a_charge_at_a_negative_price_lowers_what_is_inside():
+    tally, in_battery = interval_tally(
+        1000, 1000, -1000, -1000, 1.0, TradePrices(-0.05, 0.10, 0.10), in_battery=0.2
+    )
+    assert in_battery == pytest.approx(0.15)
+    assert tally.saving == 0.0
+    assert tally.paid == pytest.approx(-0.05)
+
+
+def test_grid_charge_at_0_08_used_at_0_20_costs_0_08_over_the_round_trip():
+    """Plan case: charge from the grid at 0.08, empty the battery into the
+    house at 0.20, 0.9 round trip, SOC read in whole percent. Each kWh delivered
+    cost 0.08 / 0.9 and saved the rest of the 0.20."""
+    eff = 0.9 ** 0.5  # each way
+    capacity, step_h = 5.0, 0.01
+    cells = in_battery = delivered = saving = 0.0
+
+    def stored():
+        return capacity * round(cells / capacity * 100) / 100
+
+    for _ in range(300):  # 1 kW for 3 h
+        tally, in_battery = interval_tally(
+            1000, 1000, -1000, -1000, step_h, TradePrices(0.08, 0.05, 0.05),
+            in_battery=in_battery, stored_kwh=stored(),
+        )
+        cells += step_h * eff
+        saving += tally.saving
+    assert saving == 0.0
+    assert in_battery == pytest.approx(0.24)
+
+    while cells > 1e-9:
+        out = min(step_h, cells * eff)  # AC kWh of this step
+        watts = out / step_h * 1000
+        tally, in_battery = interval_tally(
+            0, 0, watts, watts, step_h, TradePrices(0.20, 0.05, 0.05),
+            in_battery=in_battery, stored_kwh=stored(),
+        )
+        cells -= out / eff
+        delivered += out
+        saving += tally.saving
+
+    assert in_battery == 0.0
+    assert delivered == pytest.approx(2.7)
+    assert (0.20 * delivered - saving) / delivered == pytest.approx(0.08 / 0.9)
+    assert saving / delivered == pytest.approx(0.20 - 0.08 / 0.9)
 
 
 def test_without_a_solar_reading_there_is_no_panels_share():
-    tally = interval_tally(-600, -600, 1000, 1000, 1.0, PRICES)
+    tally, _ = interval_tally(-600, -600, 1000, 1000, 1.0, PRICES)
     assert tally.bare == pytest.approx(tally.without)
     assert tally.solar_saving == pytest.approx(0.0)
 
@@ -78,22 +161,25 @@ def test_without_a_solar_reading_there_is_no_panels_share():
         # 1 kW of sun into a 3 kW house: all of it used, nothing sold.
         (2000, 0, 1000, {"bare": 0.90, "without": 0.60, "solar_self": 0.30}),
         # Same sun and house while the battery stores 1 kW of the surplus:
-        # the panels' share does not change, the battery gives up that sale.
+        # the panels' share does not change, the sale given up goes into the battery.
         (-500, -1000, 2000, {"bare": 0.15, "without": -0.15, "solar_self": 0.15,
-                             "solar_export": 0.15, "stored_sun": -0.10}),
+                             "solar_export": 0.15, "in_battery": 0.10}),
     ],
 )
 def test_panels_share(grid_w, battery_w, solar_w, expected):
-    tally = interval_tally(grid_w, grid_w, battery_w, battery_w, 1.0, PRICES, solar_w, solar_w)
-    for name in ("bare", "without", "solar_self", "solar_export", "stored_sun"):
+    tally, in_battery = interval_tally(
+        grid_w, grid_w, battery_w, battery_w, 1.0, PRICES, solar_w, solar_w
+    )
+    for name in ("bare", "without", "solar_self", "solar_export"):
         assert getattr(tally, name) == pytest.approx(expected.get(name, 0.0)), name
+    assert in_battery == pytest.approx(expected.get("in_battery", 0.0))
     assert tally.solar_self + tally.solar_export == pytest.approx(tally.solar_saving)
-    assert sum(getattr(tally, name) for name in LINES) == pytest.approx(tally.saving)
+    assert tally.saving - (tally.without - tally.paid) == pytest.approx(in_battery)
 
 
 def test_battery_export_gets_no_sun_bonus():
     """Panels export 0.5 kWh and the battery adds 1 kWh: the bonus is for the panels only."""
-    tally = interval_tally(-1500, -1500, 1000, 1000, 1.0, TradePrices(0.30, 0.12, 0.08))
+    tally, _ = interval_tally(-1500, -1500, 1000, 1000, 1.0, TradePrices(0.30, 0.12, 0.08))
     assert tally.paid == pytest.approx(-(0.5 * 0.12 + 1.0 * 0.08))
     assert tally.without == pytest.approx(-0.5 * 0.12)
     assert tally.grid_sale == pytest.approx(0.08)
@@ -220,7 +306,9 @@ def test_panels_and_battery_each_get_their_share(world):
     world.run(tracker, 3600)
 
     assert tracker.today.solar_saving == pytest.approx(0.15 + 0.15)
-    assert tracker.today.saving == pytest.approx(-0.10)
+    # The sale given up is not a loss of the day: it is what the stored sun cost.
+    assert tracker.today.saving == 0.0
+    assert tracker.in_battery == pytest.approx(0.10)
     assert tracker.today.paid == pytest.approx(-0.05)
 
 
@@ -325,11 +413,83 @@ async def test_restart_on_another_day_keeps_only_the_total(world):
 
 
 async def test_unreadable_total_loads_as_zero_and_keeps_the_start_date(world):
-    _Store.saved = {"total": "rubbish", "since": "2026-11-01"}
+    _Store.saved = {"total": "rubbish", "since": "2026-11-01", "in_battery": "rubbish"}
     tracker = world.tracker()
     await tracker.async_load()
     assert tracker.total == Tally()
+    assert tracker.in_battery == 0.0
     assert tracker.since == "2026-11-01"
+
+
+async def test_a_file_from_before_starts_empty_and_the_total_does_not_move(world):
+    """The live total of 2026-12-12: 4.64 = 10.02 + 0.24 - 0.81 - 4.81."""
+    old = {"paid": 5.36, "without": 10.0, "home_cover": 10.02, "grid_sale": 0.24,
+           "grid_charge": -0.81, "stored_sun": -4.81}
+    _Store.saved = {"since": "2026-11-30", "total": old, "months": {"2026-12": old}}
+    tracker = world.tracker()
+    await tracker.async_load()
+
+    assert tracker.in_battery == 0.0
+    total = _sensor(world, tracker, "total_savings")
+    assert total.native_value == 4.64
+    assert total.extra_state_attributes["in_battery"] == 0.0
+    tracker.sample()
+    world.run(tracker, 600)  # idle battery
+    assert total.native_value == 4.64
+    assert tracker.months["2026-12"].saving == pytest.approx(4.64)
+
+
+async def test_restart_keeps_what_is_in_the_battery(world):
+    world.batteries[0].data.update(w=-1000.0, battery_soc=50, battery_total_energy=10.0)
+    world.grid_w = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3600)
+    await tracker.async_save()
+
+    restored = world.tracker()
+    await restored.async_load()
+    assert restored.in_battery == pytest.approx(0.30)
+    assert restored.in_battery == tracker.in_battery
+
+
+def test_charging_alone_books_no_saving(world):
+    """Half an hour from the grid, half an hour of sun that would have sold."""
+    world.batteries[0].data["w"] = -1000.0
+    world.grid_w = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 1800)
+    world.grid_w = 0.0
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.solar_kw = 1.0
+    world.run(tracker, 1800)
+
+    assert tracker.today.saving == 0.0
+    assert tracker.today.paid > tracker.today.without
+    assert tracker.in_battery == pytest.approx(0.5 * 0.30 + 0.5 * 0.10, abs=0.002)
+
+
+@pytest.mark.parametrize(
+    "second, counted_kwh",
+    [
+        # Unreachable: its last reading still counts, it holds energy paid for.
+        (FakeCoordinator(data={"w": 0.0, "battery_soc": 100, "battery_total_energy": 5.0},
+                         is_available=False), 10.0),
+        # Observed (#823): part of the house, its energy is not in the battery's cost.
+        (SimpleNamespace(data={"w": 0.0, "battery_soc": 100, "battery_total_energy": 5.0},
+                         is_available=True,
+                         capabilities=SimpleNamespace(supports_power_setpoint=False)), 5.0),
+    ],
+)
+def test_the_stored_energy_counts_the_batteries_the_power_counts(world, second, counted_kwh):
+    world.batteries[0].data.update(w=1000.0, battery_soc=100, battery_total_energy=5.0)
+    world.batteries.append(second)
+    tracker = world.tracker()
+    tracker.in_battery = 1.0
+    tracker.sample()
+    world.run(tracker, 10)  # 1/360 kWh out
+    assert tracker.in_battery == pytest.approx(1.0 - (1 / 360) / counted_kwh)
 
 
 # ----------------------------------------------------------------------
@@ -399,6 +559,8 @@ def test_sensors_show_the_day_the_total_and_the_lines(world):
     assert total.native_value == 0.30
     assert total.last_reset is None
     assert total.extra_state_attributes["since"] == "2026-12-01"
+    assert total.extra_state_attributes["in_battery"] == 0.0
+    assert "in_battery" in total._unrecorded_attributes
 
 
 def test_solar_sensors_show_the_panels_share(world):
@@ -454,9 +616,25 @@ def test_net_balance_values_the_battery_on_what_is_left_of_the_hour(world):
     assert tracker.today.without == pytest.approx(0.0, abs=0.002)
     assert tracker.today.saving == pytest.approx(0.05, abs=0.002)
     assert tracker.today.grid_sale == pytest.approx(0.05, abs=0.002)
-    assert sum(getattr(tracker.today, name) for name in LINES) == pytest.approx(
-        tracker.today.saving
-    )
+
+
+def test_net_balance_hour_that_turns_puts_the_battery_money_back(world):
+    """Half an hour charging 1 kW from the grid, half an hour giving it to the
+    house: the hour nets to nothing, so nothing went in and nothing came out."""
+    world.controller.hourly_balance_enabled = True
+    world.batteries[0].data.update(w=-1000.0, battery_soc=50, battery_total_energy=10.0)
+    world.grid_w = 1000.0
+    tracker = world.tracker()
+    tracker.in_battery = 0.5
+    tracker.sample()
+    world.run(tracker, 1800)
+    assert tracker.in_battery == pytest.approx(0.5 + 0.5 * 0.30, abs=0.002)
+
+    world.batteries[0].data["w"] = 1000.0
+    world.grid_w = 0.0
+    world.run(tracker, 1790)
+    assert tracker.in_battery == pytest.approx(0.5, abs=0.002)
+    assert tracker.today.saving == pytest.approx(0.0, abs=0.002)
 
 
 def test_net_balance_settles_each_hour_on_its_own(world):
@@ -505,7 +683,11 @@ async def test_months_survive_a_restart_and_show_newest_first(world):
 
 
 async def test_a_total_from_before_the_months_goes_to_its_first_month(world):
-    _Store.saved = {"since": "2026-11-30", "total": {"paid": 1.0, "without": 3.0}}
+    # Stored totals always carried the lines (since the first build, 7a0421a1).
+    _Store.saved = {
+        "since": "2026-11-30",
+        "total": {"paid": 1.0, "without": 3.0, "home_cover": 2.5, "grid_charge": -0.5},
+    }
     tracker = world.tracker()
     await tracker.async_load()
     assert tracker.months["2026-11"].saving == pytest.approx(2.0)
@@ -520,6 +702,9 @@ def test_panel_card_has_its_texts_in_every_language():
     )
     for key in ("cardSavings", "savBare", "savSolarExport", "savSinceBoth", "savNoData", "savHistory", "savColTotal", "savNetBalance", "savCost", "savDetails"):
         assert len(re.findall(rf"\b{key}: \"", panel)) == 6, key
+    # A charge books nothing now: the two charge lines and the "pending" hint went.
+    for key in ("savGridCharge", "savStoredSun", "savPending"):
+        assert key not in panel, key
 
 
 @pytest.mark.parametrize("net_balance", [False, True])
@@ -546,3 +731,46 @@ def test_sun_into_a_load_the_meter_does_not_see_is_not_sold(world):
     world.run(tracker, 1800)
     assert tracker.today.solar_export == pytest.approx(0.0)
     assert tracker.today.solar_self == pytest.approx(0.5 * 0.30, rel=0.02)
+
+
+# ----------------------------------------------------------------------
+# The identity
+# ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("mode", ["instant", "net", "switching"])
+def test_the_saving_is_without_minus_paid_plus_what_went_in(world, mode, seed):
+    """For any powers, prices and SOC, at every sample: saving - (without -
+    paid) = what the batteries hold now - what they held at the start."""
+    rng = random.Random(seed)
+    world.batteries.append(FakeCoordinator(data={"w": 0.0}))
+    world.controller.solar_production_sensor = "sensor.solar"
+    world.controller.hourly_balance_enabled = mode == "net"
+    tracker = world.tracker()
+    tracker.in_battery = start = 0.7  # as loaded from a file
+    tracker.sample()
+    for step in range(2000):  # about 5.5 h of 10 s samples
+        if step % 30 == 0:
+            world.prices = tuple(rng.uniform(-0.05, 0.40) for _ in range(3))
+        if rng.random() < 0.15:
+            world.grid_w = rng.uniform(-3000, 3000)
+            world.solar_kw = rng.choice([None, rng.uniform(0, 3)])
+            world.unmetered_w = rng.choice([0.0, rng.uniform(0, 800)])
+            for battery in world.batteries:
+                battery.data.update(
+                    w=rng.uniform(-2500, 2500),
+                    battery_soc=rng.choice([None, 0, rng.uniform(0, 100)]),
+                    battery_total_energy=rng.choice([None, 0, 5.12]),
+                )
+                battery.is_available = rng.random() > 0.1
+        if mode == "switching" and rng.random() < 0.02:
+            world.controller.hourly_balance_enabled ^= True
+        if rng.random() < 0.005:
+            world.mono += 600  # a gap: not an interval
+        world.run(tracker, 10)
+        for period in (tracker.today, tracker.total):
+            assert period.saving - (period.without - period.paid) == pytest.approx(
+                tracker.in_battery - start, abs=1e-9
+            ), step
+    assert tracker.covered_s > 4 * 3600
+    assert tracker.in_battery != start
