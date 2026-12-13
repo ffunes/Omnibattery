@@ -26,7 +26,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 2. Pick the backend. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic) and another port.
 3. Set phases, minimum, maximum and **safe current**: the current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops.
 4. Set **order-to-power latency**: how long the car takes to follow a new current (10 s by default; cloud wallboxes are slower).
-5. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures.
+5. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram shows the reading plus the car as the grid.
 6. Optional: car SOC sensor and battery capacity, to set targets in % instead of kWh.
 7. Next step: the usual departure time for each weekday (leave a day empty for none).
 8. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.

@@ -2377,6 +2377,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (!devices.length) return null;
     let total = null;
     let included = 0; // portion the home sensor already counts (subtract from Home)
+    let outside = 0; // chargers wired before the grid meter (add to Grid)
     // v2 scene splits EV chargers (is_ev_charger) from the other excluded loads
     let ev = null;
     let other = null;
@@ -2410,9 +2411,10 @@ class MarstekVenusPanel extends HTMLElement {
       // balance. The exclusion % only changes the supply mix (battery covers
       // more, shown as a larger Battery flow) — not the demand-node magnitudes.
       if (device.included_in_consumption !== false) included += w;
+      if (device.outside_grid_meter === true) outside += w;
     }
     if (total == null && !hasEv) return null;
-    return { total, included, ev, other, hasEv, evActive };
+    return { total, included, outside, ev, other, hasEv, evActive };
   }
   /** Mirrors ExternalLoads._state_is_active: on/true/1 or a "charging" word. */
   _activityOn(stateObj) {
@@ -2576,7 +2578,7 @@ class MarstekVenusPanel extends HTMLElement {
       : null;
     const gridW = this._watts(gridObj);
     const gridSign = this._panelConfig.grid_inverted ? -1 : 1;
-    const grid = gridW != null ? (gridW * gridSign) / 1000 : null;
+    let grid = gridW != null ? (gridW * gridSign) / 1000 : null;
 
     // home: explicit sensor (resolved dynamically so entity renames are transparent),
     // else derive  home = grid - battery + solar
@@ -2603,6 +2605,9 @@ class MarstekVenusPanel extends HTMLElement {
     // node, so subtracting avoids double-counting. "Additional" devices are not
     // in the home sensor — subtracting them would wrongly drive Home to 0.
     if (hasExcluded) home = Math.max(0, home - excludedW.included / 1000);
+    // A charger wired before the grid meter: the real grid flow is the meter's
+    // reading plus the car. Added after Home, which the reading alone derives.
+    if (grid != null && excludedW != null) grid += excludedW.outside / 1000;
 
     const netBalance = this._num(this._stateFor(byKey, K.netBalance));
 

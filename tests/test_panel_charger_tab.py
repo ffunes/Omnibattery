@@ -90,11 +90,51 @@ def test_managed_charger_feeds_the_ev_node_once():
     data = {
         "excluded_devices": [{"power_sensor": "sensor.wb"}, {"power_sensor": "sensor.heater"}],
         "chargers": [{"charger_key": "k", "power_sensor": "sensor.wb"},
-                     {"charger_key": "ocpp", "power_sensor": None}],
+                     {"charger_key": "ocpp", "power_sensor": None, "outside_grid_meter": True}],
     }
     devices = _excluded_devices_panel_config(data, ent_reg)
     assert [d["power_sensor"] for d in devices] == ["sensor.heater", "sensor.wb", "sensor.wb_charging_power"]
     assert [d["is_ev_charger"] for d in devices] == [False, True, True]
+    # wired before the grid meter: the diagram adds it to the grid reading
+    assert [d.get("outside_grid_meter") for d in devices] == [None, False, True]
+    assert [d["included_in_consumption"] for d in devices] == [True, True, False]
+
+
+GRID_HARNESS = r"""
+const fs = require("fs");
+const vm = require("vm");
+const ctx = { HTMLElement: class {}, customElements: { get: () => null, define: () => {} },
+              document: {}, window: {}, console };
+vm.createContext(ctx);
+const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
+vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel;", ctx);
+const w =(v) => ({ state: String(v), attributes: { unit_of_measurement: "W" } });
+const model = (outside, clampW) => {
+  const inst = Object.create(ctx.__cls.prototype);
+  inst._panelConfig = { grid_entity: "sensor.grid", excluded_devices: [{
+    power_sensor: "sensor.car", enabled: true, is_ev_charger: true,
+    included_in_consumption: !outside, outside_grid_meter: outside }] };
+  inst._hass = { entities: {}, states: { "sensor.grid": w(clampW), "sensor.car": w(6400) } };
+  const m = inst._model();
+  return { grid: m.grid, home: m.home, ev: m.ev };
+};
+console.log(JSON.stringify({ outside: model(true, 900), exporting: model(true, -500), inside: model(false, 7300) }));
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_diagram_grid_is_the_meter_plus_a_charger_outside_it(tmp_path):
+    script = tmp_path / "g.js"
+    script.write_text(GRID_HARNESS, encoding="utf-8")
+    out = json.loads(subprocess.run(
+        ["node", str(script), str(PANEL)], capture_output=True, text=True, check=True,
+    ).stdout)
+    # the meter reads the house only (0.9 kW); the car's 6.4 kW come on top
+    assert out["outside"] == pytest.approx({"grid": 7.3, "home": 0.9, "ev": 6.4})
+    # 0.5 kW exported at the meter while the car draws 6.4 kW: a net import
+    assert out["exporting"]["grid"] == pytest.approx(5.9)
+    # inside the meter the reading already has the car: unchanged
+    assert out["inside"] == pytest.approx({"grid": 7.3, "home": 0.9, "ev": 6.4})
 
 
 def test_daily_chart_draws_the_car_series():
