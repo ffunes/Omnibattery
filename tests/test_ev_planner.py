@@ -330,3 +330,54 @@ def test_a_moved_booking_replans_the_batteries():
     manager.entry.data["chargers"][0]["mode"] = "solar"
     manager.replan("k", T0)                      # booking gone
     assert len(calls) == 2
+
+
+def _cars_manager(states, plugged=True, cars=2):
+    """A charger with `cars` cars at 40 %; `states` = what each "connected" sensor says."""
+    from custom_components.omnibattery.chargers.base import ChargerTelemetry
+
+    vehicles = [
+        {"name": "Tesla", "soc_sensor": "sensor.tesla_soc", "capacity_kwh": 60,
+         "connected_sensor": "binary_sensor.tesla_plug", "target_soc": 90},
+        {"name": "Leaf", "soc_sensor": "sensor.leaf_soc", "capacity_kwh": 40,
+         "connected_sensor": "sensor.leaf_cable"},
+    ][:cars]
+    manager = _manager({"vehicles": vehicles, "target_kwh": 5})
+    values = {"sensor.tesla_soc": "40", "sensor.leaf_soc": "40", **states}
+    manager.hass.states = SimpleNamespace(
+        get=lambda e: SimpleNamespace(state=values[e]) if e in values else None)
+    manager._telemetry["k"] = ChargerTelemetry(
+        status="plugged" if plugged else "idle", power_w=0.0, session_energy_kwh=0.0)
+    return manager
+
+
+@pytest.mark.parametrize("states, car, need", [
+    # the charger and exactly one car agree: that car's SOC, capacity and target
+    ({"binary_sensor.tesla_plug": "on", "sensor.leaf_cable": "disconnected"}, "Tesla", 30.0),
+    ({"binary_sensor.tesla_plug": "off", "sensor.leaf_cable": "Connected"}, "Leaf", 16.0),
+    # no car says so (a guest, or the car's cloud is late): only the kWh target is left
+    ({"binary_sensor.tesla_plug": "off", "sensor.leaf_cable": "unavailable"}, None, 5.0),
+    ({}, None, 5.0),
+    # both say so (one is plugged in somewhere else): neither SOC is trusted
+    ({"binary_sensor.tesla_plug": "on", "sensor.leaf_cable": "connected"}, None, 5.0),
+])
+def test_the_car_on_the_charger_is_the_one_whose_sensor_agrees(states, car, need):
+    manager = _cars_manager(states)
+    cfg = manager.config("k")
+    assert manager.energy_needed_kwh(cfg, "k") == pytest.approx(need)
+    manager.states["k"] = ev.ChargerState()
+    status = manager.status("k")
+    assert status["vehicle"] == car and status["vehicle_unknown"] is (car is None)
+    assert status["vehicle_soc_entity"] == (car and f"sensor.{car.lower()}_soc")
+
+
+def test_a_car_counts_only_while_the_charger_has_one_plugged_in():
+    manager = _cars_manager({"binary_sensor.tesla_plug": "on"}, plugged=False)
+    assert manager.vehicle_index(manager.config("k"), "k") is None
+    manager.states["k"] = ev.ChargerState()
+    assert manager.status("k")["vehicle_unknown"] is False  # nothing is plugged in: nothing to name
+    # one car is not a special case once it has its sensor
+    single = _cars_manager({"binary_sensor.tesla_plug": "off"}, cars=1)
+    assert single.vehicle_index(single.config("k"), "k") is None
+    assert single.energy_needed_kwh(single.config("k"), "k") == 5
+

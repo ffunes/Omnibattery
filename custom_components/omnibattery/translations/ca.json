@@ -1767,6 +1767,7 @@
         "description": "Gestiona el carregador de cotxe que controla Omnibattery.",
         "menu_options": {
           "charger_edit": "Carregador",
+          "charger_vehicles": "Cotxes",
           "charger_slots": "Franges programades",
           "charger_remove": "Elimina el carregador"
         }
@@ -1798,8 +1799,6 @@
           "max_current_a": "Corrent màxim",
           "safe_current_a": "Corrent segur si es perd Omnibattery",
           "nominal_voltage_v": "Tensió nominal",
-          "soc_sensor": "Sensor de SOC del cotxe (opcional)",
-          "vehicle_capacity_kwh": "Capacitat de la bateria del cotxe (opcional)",
           "auth_secret": "Contrasenya OCPP (opcional)",
           "ocpp_port": "Port del servidor OCPP",
           "latency_s": "Latència ordre→potència",
@@ -1817,6 +1816,27 @@
           "fri": "Divendres",
           "sat": "Dissabte",
           "sun": "Diumenge"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Cotxe {number}",
+        "description": "Un cotxe que carrega en aquest carregador (fins a 3). Omnibattery només fa servir el SOC i l'objectiu d'un cotxe mentre el carregador té un cotxe endollat i el sensor d'aquest cotxe diu que està connectat. Si cap cotxe ho diu, o ho diu més d'un, el cotxe queda sense identificar: el carregador continua carregant segons el seu mode, amb 'Energia a afegir' com a únic objectiu.",
+        "data": {
+          "remove_vehicle": "Elimina aquest cotxe",
+          "name": "Nom",
+          "soc_sensor": "Sensor de SOC",
+          "capacity_kwh": "Capacitat de la bateria",
+          "connected_sensor": "Sensor de 'connectat'"
+        },
+        "data_description": {
+          "connected_sensor": "El sensor del mateix cotxe que indica que està endollat (de la integració del cotxe). Amb un sol cotxe i sense aquest sensor, serveix el sensor de cotxe endollat del carregador."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Afegeix un altre cotxe",
+        "description": "Tens {count} cotxe/s configurat/s. Pots afegir-ne fins a {max} en total.",
+        "data": {
+          "add_more": "Afegir un altre cotxe"
         }
       },
       "charger_slots": {
@@ -1885,6 +1905,7 @@
       "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
       "charger_id_required": "Escriu l'ID del punt de càrrega.",
       "charger_limits_invalid": "Mínim ≤ segur ≤ màxim.",
+      "vehicle_incomplete": "Un cotxe necessita nom, sensor de SOC, capacitat de la bateria i sensor de 'connectat'.",
       "charger_too_many_slots": "Massa franges.",
       "charger_needs_switch": "Sense interruptor de càrrega, l'entitat de corrent ha d'acceptar 0 A; si no, el carregador no pot pausar."
     }
@@ -3554,7 +3575,13 @@
         "name": "Energia a afegir"
       },
       "charger_target_soc": {
-        "name": "SOC objectiu del cotxe"
+        "name": "SOC objectiu: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "SOC objectiu: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "SOC objectiu: {vehicle}"
       }
     },
     "button": {

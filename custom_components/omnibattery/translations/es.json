@@ -1767,6 +1767,7 @@
         "description": "Gestiona el cargador de coche que controla Omnibattery.",
         "menu_options": {
           "charger_edit": "Cargador",
+          "charger_vehicles": "Coches",
           "charger_slots": "Franjas programadas",
           "charger_remove": "Eliminar cargador"
         }
@@ -1798,8 +1799,6 @@
           "max_current_a": "Corriente máxima",
           "safe_current_a": "Corriente segura si se pierde Omnibattery",
           "nominal_voltage_v": "Tensión nominal",
-          "soc_sensor": "Sensor de SOC del coche (opcional)",
-          "vehicle_capacity_kwh": "Capacidad de la batería del coche (opcional)",
           "auth_secret": "Contraseña OCPP (opcional)",
           "ocpp_port": "Puerto del servidor OCPP",
           "latency_s": "Latencia orden→potencia",
@@ -1817,6 +1816,27 @@
           "fri": "Viernes",
           "sat": "Sábado",
           "sun": "Domingo"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Coche {number}",
+        "description": "Un coche que carga en este cargador (hasta 3). Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene un coche enchufado y el sensor de ese coche dice que está conectado. Si ningún coche lo dice, o lo dice más de uno, el coche queda sin identificar: el cargador sigue cargando según su modo, con 'Energía a añadir' como único objetivo.",
+        "data": {
+          "remove_vehicle": "Eliminar este coche",
+          "name": "Nombre",
+          "soc_sensor": "Sensor de SOC",
+          "capacity_kwh": "Capacidad de la batería",
+          "connected_sensor": "Sensor de 'conectado'"
+        },
+        "data_description": {
+          "connected_sensor": "El sensor del propio coche que indica que está enchufado (de la integración del coche). Con un solo coche y sin ese sensor, sirve el sensor de coche enchufado del cargador."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Añadir otro coche",
+        "description": "Tienes {count} coche(s) configurado(s). Puedes añadir hasta {max} en total.",
+        "data": {
+          "add_more": "Añadir otro coche"
         }
       },
       "charger_slots": {
@@ -1885,6 +1905,7 @@
       "charger_current_entity_required": "Elige la entidad de corriente del cargador.",
       "charger_id_required": "Escribe el ID del punto de carga.",
       "charger_limits_invalid": "Mínima ≤ segura ≤ máxima.",
+      "vehicle_incomplete": "Un coche necesita nombre, sensor de SOC, capacidad de la batería y sensor de 'conectado'.",
       "charger_too_many_slots": "Demasiadas franjas.",
       "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar."
     }
@@ -3554,7 +3575,13 @@
         "name": "Energía a añadir"
       },
       "charger_target_soc": {
-        "name": "SOC objetivo del coche"
+        "name": "SOC objetivo: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "SOC objetivo: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "SOC objetivo: {vehicle}"
       }
     },
     "button": {

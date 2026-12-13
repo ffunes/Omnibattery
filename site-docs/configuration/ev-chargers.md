@@ -27,7 +27,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 3. Set phases, minimum, maximum and **safe current**: the current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops.
 4. Set **order-to-power latency**: how long the car takes to follow a new current (10 s by default; cloud wallboxes are slower).
 5. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram shows the reading plus the car as the grid.
-6. Optional: car SOC sensor and battery capacity, to set targets in % instead of kWh.
+6. Optional, once the charger is saved: open **EV chargers → Cars** and add your cars, to set targets in % instead of kWh (see [Cars](#cars)).
 7. Next step: the usual departure time for each weekday (leave a day empty for none).
 8. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.
 
@@ -41,11 +41,24 @@ A **Car** tab in the Omnibattery panel, between Batteries and Control, and a dev
 | **Surplus priority** | Car first, Battery first, Battery up to X % |
 | **Omnibattery control** | Off = monitor only; on = Omnibattery sends orders |
 | **Current limit** | A ceiling you can move while the car charges; a cut is applied at once. At the charger's maximum it limits nothing |
-| **Energy to add** / **Target vehicle SOC** | The charge stops when it is reached, in every mode; it counts from plugging in to unplugging. **0 kWh = no target**: the car charges until it is full. Cheapest hours and Guarantee departure book the hours for it and never one above the battery's **Charge price ceiling**, when you have set one by hand. With no target they book nothing: Cheapest hours does not charge and the control status reads "No charge target set" |
+| **Energy to add** / **Target SOC: _car_** (one per car) | The charge stops when it is reached, in every mode; it counts from plugging in to unplugging. **0 kWh = no target**: the car charges until it is full. Cheapest hours and Guarantee departure book the hours for it and never one above the battery's **Charge price ceiling**, when you have set one by hand. With no target they book nothing: Cheapest hours does not charge and the control status reads "No charge target set" |
 | **Next departure** | Overrides the weekly departure once. With no departure at all, Cheapest hours plans up to the next 08:00 |
 | **Guarantee departure** | In Solar modes, books the cheap hours still needed to reach the target |
 | **Battery can feed the car** + **House reserve SOC** | Lets the battery charge the car above the reserve |
 | **Control status** | Why the current is what it is (waiting for surplus, import limit, planned hour…); its attributes hold the plan |
+
+## Cars
+
+**EV chargers → Cars** holds up to 3 cars that use the charger. The screens come one after another: each stored car first, to change it or to tick **Remove this car**, then **Add another car** for a new one. Untick it to save.
+
+Each car has a **name**, its **SOC sensor**, its **battery capacity** and a **'connected' sensor**: the car's own sensor that says it is plugged in, from the car's integration. Each car gets its own **Target SOC** slider on the Car card (80 % until you move it).
+
+Omnibattery uses a car's SOC and target only while the charger has a car plugged in **and** that car's sensor says it is connected:
+
+- **Exactly one car says so**: that is the car on the charger. The card shows its name and its SOC.
+- **No car says so** (a guest's car, or the car's cloud is late) **or more than one does** (another one is plugged in somewhere else): the card shows **Car not identified**. No car's SOC is used, because the wrong one could stop the charge early. The charger still charges in its mode, with **Energy to add** as the only target; at 0 kWh, Cheapest hours books nothing.
+
+The charging plan is rebuilt when the car is identified or changes. With a single car whose integration has no such sensor, pick the charger's own **Vehicle plugged in** sensor. A car set up before this screen existed keeps working as it did and shows up as car 1: give it a name and a 'connected' sensor the first time you open the screen.
 
 ## How it behaves
 

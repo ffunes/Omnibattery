@@ -7,6 +7,8 @@ from custom_components.omnibattery.chargers.base import STATUS_CHARGING, Charger
 from custom_components.omnibattery.chargers.entities import charger_entities
 
 PLATFORMS = ("select", "number", "switch", "datetime", "sensor", "binary_sensor")
+CAR = {"name": "Leaf", "soc_sensor": "sensor.leaf_soc", "capacity_kwh": 40.0,
+       "connected_sensor": "binary_sensor.leaf_plug"}
 
 
 def _env(chargers):
@@ -78,7 +80,7 @@ def test_every_charger_string_exists_in_all_languages():
     from custom_components.omnibattery.control.ev_charging import MODES, PRIORITIES, REASONS
 
     root = Path(__file__).parents[1] / "custom_components" / "omnibattery"
-    hass, entry, _ = _env([{"charger_key": "k", "soc_sensor": "s", "vehicle_capacity_kwh": 1}])
+    hass, entry, _ = _env([{"charger_key": "k", "vehicles": [CAR] * 3}])
     files = [root / "strings.json", *sorted((root / "translations").glob("*.json"))]
     assert len(files) == 7
     for path in files:
@@ -90,8 +92,15 @@ def test_every_charger_string_exists_in_all_languages():
         assert set(states["select"]["charger_mode"]["state"]) == set(MODES), path.name
         assert set(states["select"]["charger_priority"]["state"]) == set(PRIORITIES), path.name
         assert set(states["sensor"]["charger_control_status"]["state"]) == set(REASONS), path.name
-        for step in ("chargers", "charger_edit", "charger_departures", "charger_slots", "charger_remove"):
+        for step in ("chargers", "charger_edit", "charger_departures", "charger_slots", "charger_remove",
+                     "charger_vehicle", "charger_more_vehicles"):
             assert doc["options"]["step"][step]["title"], (path.name, step)
+        assert doc["options"]["step"]["chargers"]["menu_options"]["charger_vehicles"], path.name
+        assert set(doc["options"]["step"]["charger_vehicle"]["data"]) == {
+            "remove_vehicle", "name", "soc_sensor", "capacity_kwh", "connected_sensor"}, path.name
+        assert doc["options"]["error"]["vehicle_incomplete"], path.name
+        for slot in ("charger_target_soc", "charger_target_soc_2", "charger_target_soc_3"):
+            assert "{vehicle}" in doc["entity"]["number"][slot]["name"], (path.name, slot)
         assert doc["options"]["step"]["charger_edit"]["data"]["outside_grid_meter"], path.name
         for issue in ("charger_commands_failing", "ocpp_port_unavailable", "charger_duplicate_excluded"):
             assert doc["issues"][issue]["description"], (path.name, issue)
@@ -142,3 +151,40 @@ async def test_entity_backend_is_left_at_the_safe_current_on_a_clean_stop():
     calls.clear()
     await driver.async_close(None)               # monitor mode: untouched
     assert calls == []
+
+
+def _targets(hass, entry):
+    return {e.translation_key: e for e in charger_entities(hass, entry, "number")
+            if e.translation_key.startswith("charger_target_soc")}
+
+
+async def test_each_car_has_its_own_soc_target_kept_in_its_record():
+    cars = [{**CAR, "name": "Tesla", "target_soc": 70}, CAR, {"name": "Bike", "connected_sensor": "x"}]
+    hass, entry, changed = _env([{"charger_key": "k", "vehicles": cars}])
+    targets = _targets(hass, entry)
+    # the third has no SOC sensor or capacity: no % target for it
+    assert set(targets) == {"charger_target_soc", "charger_target_soc_2"}
+    assert targets["charger_target_soc"].unique_id == "omnibattery_charger_k_target_soc"  # the old id
+    assert targets["charger_target_soc"].native_value == 70
+    assert targets["charger_target_soc_2"].native_value == 80  # never moved
+    assert targets["charger_target_soc_2"].translation_placeholders == {"vehicle": "Leaf"}
+    second = targets["charger_target_soc_2"]
+    second.async_write_ha_state = lambda: None
+    await second.async_set_native_value(90)
+    stored = entry.data["chargers"][0]["vehicles"]
+    assert [car.get("target_soc") for car in stored] == [70, 90, None] and changed == ["k"]
+    # the first car is removed: the second moves up with its own target
+    entry.data["chargers"][0]["vehicles"] = stored[1:]
+    assert _targets(hass, entry)["charger_target_soc"].native_value == 90
+
+
+async def test_a_car_stored_on_the_charger_is_car_one():
+    # Records from before the Cars screen: nothing is moved until something is written.
+    hass, entry, _ = _env([{"charger_key": "k", "soc_sensor": "sensor.car",
+                            "vehicle_capacity_kwh": 60, "target_soc": 65}])
+    target = _targets(hass, entry)["charger_target_soc"]
+    assert target.native_value == 65 and target.translation_placeholders == {"vehicle": "EV"}
+    target.async_write_ha_state = lambda: None
+    await target.async_set_native_value(75)
+    assert entry.data["chargers"][0]["vehicles"] == [
+        {"soc_sensor": "sensor.car", "capacity_kwh": 60, "target_soc": 75}]

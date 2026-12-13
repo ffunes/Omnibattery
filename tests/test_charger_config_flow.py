@@ -233,3 +233,103 @@ async def test_device_prefills_the_entity_form_and_a_guess_can_be_cleared(monkey
     retry = await flow.async_step_charger_edit(emptied)
     assert retry["errors"] == {"power_sensor": "missing_power_sensor"}
     assert not next(k for k in retry["data_schema"].schema if str(k) == "power_sensor").description
+
+
+class _Registry:
+    """Entity registry stub: the target sliders that exist, by unique id."""
+
+    def __init__(self, unique_ids):
+        self.entities = {uid: f"number.{uid}" for uid in unique_ids}
+        self.removed = []
+
+    def async_get_entity_id(self, _domain, _platform, unique_id):
+        return self.entities.get(unique_id)
+
+    def async_remove(self, entity_id):
+        self.removed.append(entity_id)
+
+
+TESLA = {"name": "Tesla", "soc_sensor": "sensor.tesla_soc", "capacity_kwh": 60,
+         "connected_sensor": "binary_sensor.tesla_plug"}
+LEAF = {"name": "Leaf", "soc_sensor": "sensor.leaf_soc", "capacity_kwh": 40,
+        "connected_sensor": "binary_sensor.leaf_plug"}
+
+
+def _cars_flow(monkeypatch, charger, targets=()):
+    flow, saved = _flow({"chargers": [{**ENTITY_CHARGER, "charger_key": "k", **charger}]})
+    registry = _Registry(f"omnibattery_charger_k_{kind}" for kind in targets)
+    monkeypatch.setattr(charger_flow.er, "async_get", lambda _hass: registry)
+    return flow, saved, registry
+
+
+async def test_cars_are_added_one_after_another(monkeypatch):
+    flow, saved, _ = _cars_flow(monkeypatch, {})
+    assert "charger_vehicles" in (await flow.async_step_chargers())["menu_options"]
+    form = await flow.async_step_charger_vehicles()
+    assert form["step_id"] == "charger_vehicle"
+    assert [str(k) for k in form["data_schema"].schema] == [
+        "name", "soc_sensor", "capacity_kwh", "connected_sensor"]  # nothing to remove yet
+    form = await flow.async_step_charger_vehicle({**TESLA, "connected_sensor": None})
+    assert form["errors"] == {"base": "vehicle_incomplete"}
+    form = await flow.async_step_charger_vehicle(TESLA)
+    assert form["step_id"] == "charger_more_vehicles"
+    assert form["description_placeholders"] == {"count": "1", "max": "3"}
+    form = await flow.async_step_charger_more_vehicles({"add_more": True})
+    assert form["description_placeholders"] == {"number": "2"}
+    await flow.async_step_charger_vehicle(LEAF)
+    result = await flow.async_step_charger_more_vehicles({"add_more": False})
+    assert result == {"type": "create_entry"}
+    assert saved[0]["chargers"][0]["vehicles"] == [TESLA, LEAF]
+
+
+async def test_the_third_car_saves_without_asking_for_more(monkeypatch):
+    flow, saved, _ = _cars_flow(monkeypatch, {"vehicles": [TESLA, LEAF]})
+    await flow.async_step_charger_vehicles()
+    for car in (TESLA, LEAF):
+        await flow.async_step_charger_vehicle(car)
+        await flow.async_step_charger_more_vehicles({"add_more": True})
+    result = await flow.async_step_charger_vehicle({**LEAF, "name": "Zoe"})
+    assert result == {"type": "create_entry"}
+    assert [car["name"] for car in saved[0]["chargers"][0]["vehicles"]] == ["Tesla", "Leaf", "Zoe"]
+
+
+async def test_a_car_is_removed_and_the_next_keeps_its_target(monkeypatch):
+    stored = [{**TESLA, "target_soc": 70}, {**LEAF, "target_soc": 90}]
+    flow, saved, registry = _cars_flow(
+        monkeypatch, {"vehicles": stored}, targets=("target_soc", "target_soc_2"))
+    form = await flow.async_step_charger_vehicles()
+    assert "remove_vehicle" in {str(k) for k in form["data_schema"].schema}
+    form = await flow.async_step_charger_vehicle({**TESLA, "remove_vehicle": True})
+    assert form["data_schema"]({})["add_more"] is True  # the Leaf is still to come
+    await flow.async_step_charger_more_vehicles({"add_more": True})
+    await flow.async_step_charger_vehicle({**LEAF, "capacity_kwh": 39})
+    await flow.async_step_charger_more_vehicles({"add_more": False})
+    assert saved[0]["chargers"][0]["vehicles"] == [{**LEAF, "capacity_kwh": 39.0, "target_soc": 90}]
+    # the second slider has no car any more; the first is now the Leaf's
+    assert registry.removed == ["number.omnibattery_charger_k_target_soc_2"]
+
+
+async def test_the_car_stored_on_the_charger_shows_up_as_car_one(monkeypatch):
+    legacy = {"soc_sensor": "sensor.car_soc", "vehicle_capacity_kwh": 60, "target_soc": 65}
+    flow, saved, _ = _cars_flow(monkeypatch, legacy)
+    form = await flow.async_step_charger_vehicles()
+    shown = {str(k): k.description for k in form["data_schema"].schema}
+    assert shown["soc_sensor"] == {"suggested_value": "sensor.car_soc"}
+    assert shown["capacity_kwh"] == {"suggested_value": 60}
+    await flow.async_step_charger_vehicle({
+        "name": "Tesla", "soc_sensor": "sensor.car_soc", "capacity_kwh": 60,
+        "connected_sensor": "binary_sensor.tesla_plug"})
+    await flow.async_step_charger_more_vehicles({"add_more": False})
+    charger = saved[0]["chargers"][0]
+    assert charger["vehicles"] == [{**TESLA, "soc_sensor": "sensor.car_soc", "target_soc": 65}]
+    # the charger's own copy is gone: one place holds the car
+    assert not {"soc_sensor", "vehicle_capacity_kwh", "target_soc"} & set(charger)
+
+
+async def test_the_charger_form_has_no_car_fields_and_keeps_the_cars(monkeypatch):
+    flow, saved = await _start({"chargers": [{**ENTITY_CHARGER, "charger_key": "k", "vehicles": [TESLA]}]})
+    form = await flow.async_step_charger_edit()
+    assert not {"soc_sensor", "vehicle_capacity_kwh"} & {str(k) for k in form["data_schema"].schema}
+    await flow.async_step_charger_edit({**ENTITY_CHARGER, "latency_s": 10})
+    await flow.async_step_charger_departures({})
+    assert saved[0]["chargers"][0]["vehicles"] == [TESLA]

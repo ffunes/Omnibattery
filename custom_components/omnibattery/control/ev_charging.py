@@ -71,6 +71,28 @@ REPLAN_EVERY = timedelta(hours=1)
 RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity  # also catches tomorrow's prices
 REPAIR_AFTER_FAILURES = 5
 DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
+MAX_VEHICLES = 3
+
+
+def vehicles_of(cfg: dict) -> list[dict]:
+    """The charger's cars: name, soc_sensor, capacity_kwh, connected_sensor, target_soc.
+
+    A record from before the Cars screen kept one car's SOC sensor, capacity
+    and target on the charger itself: that is car 1 until the screen is saved.
+    """
+    if "vehicles" in cfg:
+        return list(cfg["vehicles"] or [])
+    if not (cfg.get("soc_sensor") or cfg.get("vehicle_capacity_kwh")):
+        return []
+    car = {"soc_sensor": cfg.get("soc_sensor"), "capacity_kwh": cfg.get("vehicle_capacity_kwh")}
+    if "target_soc" in cfg:
+        car["target_soc"] = cfg["target_soc"]
+    return [car]
+
+
+def vehicle_target_kind(index: int) -> str:
+    """Entity kind of a car's SOC target: by position, car 1 keeps the old id."""
+    return "target_soc" if index == 0 else f"target_soc_{index + 1}"
 
 
 def _utc(moment: datetime) -> datetime:
@@ -412,6 +434,7 @@ class EVChargingManager:
         self._tasks: set[asyncio.Task] = set()
         self._listeners: list = []
         self._telemetry: dict[str, ChargerTelemetry] = {}
+        self._vehicle: dict[str, int | None] = {}
         self._notified: dict[str, tuple] = {}
         self._booked: dict[str, tuple] = {}
         self._energy_at: dict[str, datetime] = {}
@@ -461,10 +484,32 @@ class EVChargingManager:
                 return moment
         return None
 
+    def vehicle_index(self, cfg: dict, key: str) -> int | None:
+        """Which car is on the charger: the one whose "connected" sensor says
+        so while the charger has a car plugged in. None when no car says so,
+        or more than one: no car's SOC is trusted then (the wrong one could
+        stop the charge early), and the kWh target is what is left."""
+        cars = vehicles_of(cfg)
+        if len(cars) == 1 and not cars[0].get("connected_sensor"):
+            return 0  # from before the Cars screen: assumed, as it always was
+        tel = self._telemetry.get(key)
+        if tel is None or not tel.plugged:
+            return None
+        from ..infra.external_loads import _PRESENT_STATES
+
+        def connected(car: dict) -> bool:
+            state = self.hass.states.get(car.get("connected_sensor") or "")
+            return state is not None and str(state.state).strip().lower() in _PRESENT_STATES
+
+        found = [i for i, car in enumerate(cars) if connected(car)]
+        return found[0] if len(found) == 1 else None
+
     def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
         None = no target (0 kWh): the car charges until it is full."""
-        soc_entity, capacity = cfg.get("soc_sensor"), cfg.get("vehicle_capacity_kwh")
+        index = self.vehicle_index(cfg, key)
+        car = {} if index is None else vehicles_of(cfg)[index]
+        soc_entity, capacity = car.get("soc_sensor"), car.get("capacity_kwh")
         if soc_entity and capacity:
             state = self.hass.states.get(soc_entity)
             try:
@@ -473,7 +518,7 @@ class EVChargingManager:
                 soc = None
             if soc is not None:
                 # 80: what the slider shows before anyone moves it.
-                return max(0.0, (float(cfg.get("target_soc", 80)) - soc) / 100 * float(capacity))
+                return max(0.0, (float(car.get("target_soc", 80)) - soc) / 100 * float(capacity))
         target = float(cfg.get("target_kwh") or 0)
         if target <= 0:
             return None
@@ -813,7 +858,11 @@ class EVChargingManager:
                 state.sent_a = state.sent_at = None
             wants_plan = mode == MODE_CHEAP or bool(cfg.get("guarantee_departure"))
             stale = state.planned_at is None or now - state.planned_at >= REPLAN_EVERY
-            if plugged_now or (wants_plan and stale) or (key in self.plans and not wants_plan):
+            # the car was identified, or it is another one: the amount changed
+            vehicle = self.vehicle_index(cfg, key)
+            new_car = self._vehicle.get(key, vehicle) != vehicle
+            self._vehicle[key] = vehicle
+            if plugged_now or (wants_plan and (stale or new_car)) or (key in self.plans and not wants_plan):
                 state.planned_at = now
                 self.replan(key, now)
             priority = self._effective_priority(cfg, soc, state)
@@ -1071,6 +1120,11 @@ class EVChargingManager:
         if state is None:
             return {}
         policy = self.policies.get(key)
+        cfg = self.config(key)
+        cars = vehicles_of(cfg)
+        index = self.vehicle_index(cfg, key)
+        car = {} if index is None else cars[index]
+        tel = self._telemetry.get(key)
         return {
             "mode": state.mode,
             "priority": state.priority,
@@ -1079,9 +1133,12 @@ class EVChargingManager:
             "target_a": state.target_a,
             "sent_a": state.sent_a,
             "budget_w": None if state.budget_w is None else round(state.budget_w),
-            "controlled": bool(self.config(key).get("control_enabled", False)),
+            "controlled": bool(cfg.get("control_enabled", False)),
             # the panel's ring: the car's SOC sensor is config, not a charger entity
-            "vehicle_soc_entity": self.config(key).get("soc_sensor"),
+            "vehicle_soc_entity": car.get("soc_sensor"),
+            "vehicle": car.get("name"),
+            # a car is plugged in and no car, or more than one, says it is connected
+            "vehicle_unknown": bool(cars and index is None and tel is not None and tel.plugged),
             "failures": state.failures,
             "counts": dict(state.counts),
             "policy": None if policy is None else {

@@ -27,7 +27,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 3. Fases, corriente mínima, máxima y **corriente segura**: la que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene.
 4. **Latencia orden→potencia**: cuánto tarda el coche en seguir una corriente nueva (10 s por defecto; los wallbox en la nube son más lentos).
 5. **El cargador está fuera de la pinza de red**: márcalo si el sensor de red con el que regula Omnibattery no ve el consumo del cargador (por ejemplo, un cargador conectado antes de la pinza). Omnibattery suma entonces el coche a la lectura para el límite de importación y los modos solares, y deja de restarlo de los datos de la casa. El diagrama de flujos muestra como red la lectura más el coche.
-6. Opcional: sensor de SOC del coche y capacidad de su batería, para objetivos en % en vez de kWh.
+6. Opcional, con el cargador ya guardado: abre **Cargadores VE → Coches** y añade tus coches, para objetivos en % en vez de kWh (ver [Coches](#coches)).
 7. Paso siguiente: hora habitual de salida por día de la semana (vacío = ninguna).
 8. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
 
@@ -41,11 +41,24 @@ Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y 
 | **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
 | **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |
 | **Límite de corriente** | Un tope que puedes mover mientras el coche carga; una bajada se aplica al momento. En el máximo del cargador no limita nada |
-| **Energía a añadir** / **SOC objetivo del coche** | La carga se detiene al alcanzarlo, en todos los modos; cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
+| **Energía a añadir** / **SOC objetivo: _coche_** (uno por coche) | La carga se detiene al alcanzarlo, en todos los modos; cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
 | **Próxima salida** | Sustituye una vez a la salida semanal. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00 |
 | **Garantizar salida** | En modos solares, reserva las horas baratas que falten para llegar al objetivo |
 | **La batería puede alimentar al coche** + **SOC de reserva para la casa** | Deja que la batería cargue el coche por encima de la reserva |
 | **Estado del control** | Por qué la corriente es la que es (esperando excedente, límite de importación, hora planificada…); sus atributos llevan el plan |
+
+## Coches
+
+**Cargadores VE → Coches** guarda hasta 3 coches que usan el cargador. Las pantallas van una detrás de otra: primero cada coche guardado, para cambiarlo o marcar **Eliminar este coche**, y después **Añadir otro coche** para uno nuevo. Desmárcalo para guardar.
+
+Cada coche tiene un **nombre**, su **sensor de SOC**, la **capacidad de su batería** y un **sensor de 'conectado'**: el sensor del propio coche que indica que está enchufado, de la integración del coche. Cada coche tiene su propio deslizador de **SOC objetivo** en la tarjeta del coche (80 % hasta que lo muevas).
+
+Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene un coche enchufado **y** el sensor de ese coche dice que está conectado:
+
+- **Lo dice exactamente un coche**: ese es el coche que está en el cargador. La tarjeta muestra su nombre y su SOC.
+- **No lo dice ninguno** (el coche de una visita, o la nube del coche va con retraso) **o lo dice más de uno** (otro está enchufado en otro sitio): la tarjeta muestra **Coche no identificado**. No se usa el SOC de ningún coche, porque el equivocado podría cortar la carga antes de tiempo. El cargador sigue cargando según su modo, con **Energía a añadir** como único objetivo; con 0 kWh, Horas baratas no reserva nada.
+
+El plan de carga se rehace cuando el coche se identifica o cambia. Con un solo coche cuya integración no tenga ese sensor, elige el sensor **Coche enchufado** del propio cargador. Un coche configurado antes de existir esta pantalla sigue funcionando igual y aparece como coche 1: ponle nombre y sensor de 'conectado' la primera vez que abras la pantalla.
 
 ## Cómo se comporta
 

@@ -19,7 +19,14 @@ from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
-from ..control.ev_charging import MODES, PRIORITIES, REASONS
+from ..control.ev_charging import (
+    MAX_VEHICLES,
+    MODES,
+    PRIORITIES,
+    REASONS,
+    vehicle_target_kind,
+    vehicles_of,
+)
 
 _STATUS = ["unavailable", "idle", "plugged", "charging", "fault"]
 
@@ -109,6 +116,32 @@ class ChargerNumber(_ChargerEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         self._write(self._field, value)
+
+
+class ChargerVehicleTarget(ChargerNumber):
+    """A car's SOC target. Kept in the car's record, not on the charger: when
+    a car is removed, the ones after it move up with their own target."""
+
+    def __init__(self, hass, entry, cfg, index: int) -> None:
+        super().__init__(hass, entry, cfg, vehicle_target_kind(index), 0, 100, 1, "%", 80)
+        self._index = index
+        # "EV": a car from before the Cars screen has no name
+        self._attr_translation_placeholders = {"vehicle": self._car.get("name") or "EV"}
+
+    @property
+    def _car(self) -> dict:
+        cars = vehicles_of(self.cfg)
+        return cars[self._index] if self._index < len(cars) else {}
+
+    @property
+    def native_value(self) -> float | None:
+        return self._car.get("target_soc", self._default)
+
+    async def async_set_native_value(self, value: float) -> None:
+        cars = [dict(car) for car in vehicles_of(self.cfg)]
+        if self._index < len(cars):
+            cars[self._index]["target_soc"] = value
+            self._write("vehicles", cars)
 
 
 class ChargerSwitch(_ChargerEntity, SwitchEntity):
@@ -228,8 +261,11 @@ def charger_entities(hass, entry, platform: str) -> list:
                 ChargerNumber(*a, "target_kwh", 0, 200, 0.5, "kWh", 0),
             ]
             # D3: a % target only with the car's SOC and capacity; never estimated.
-            if cfg.get("soc_sensor") and cfg.get("vehicle_capacity_kwh"):
-                out.append(ChargerNumber(*a, "target_soc", 0, 100, 1, "%", 80))
+            out += [
+                ChargerVehicleTarget(*a, index)
+                for index, car in enumerate(vehicles_of(cfg)[:MAX_VEHICLES])
+                if car.get("soc_sensor") and car.get("capacity_kwh")
+            ]
         elif platform == "switch":
             out += [ChargerSwitch(*a, f) for f in
                     ("control_enabled", "battery_supply", "guarantee_departure")]

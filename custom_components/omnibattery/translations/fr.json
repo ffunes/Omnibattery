@@ -1767,6 +1767,7 @@
         "description": "Gérer la borne de recharge contrôlée par Omnibattery.",
         "menu_options": {
           "charger_edit": "Borne",
+          "charger_vehicles": "Véhicules",
           "charger_slots": "Plages programmées",
           "charger_remove": "Supprimer la borne"
         }
@@ -1798,8 +1799,6 @@
           "max_current_a": "Courant maximum",
           "safe_current_a": "Courant sûr sans Omnibattery",
           "nominal_voltage_v": "Tension nominale",
-          "soc_sensor": "Capteur de SOC du véhicule (optionnel)",
-          "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)",
           "auth_secret": "Mot de passe OCPP (optionnel)",
           "ocpp_port": "Port du serveur OCPP",
           "latency_s": "Latence ordre→puissance",
@@ -1817,6 +1816,27 @@
           "fri": "Vendredi",
           "sat": "Samedi",
           "sun": "Dimanche"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Véhicule {number}",
+        "description": "Un véhicule qui se recharge sur cette borne (3 au maximum). Omnibattery n'utilise le SOC et l'objectif d'un véhicule que lorsque la borne a un véhicule branché et que le capteur de ce véhicule indique qu'il est connecté. Si aucun véhicule ne l'indique, ou plus d'un, le véhicule n'est pas identifié : la borne continue de charger selon son mode, avec 'Énergie à ajouter' comme seul objectif.",
+        "data": {
+          "remove_vehicle": "Supprimer ce véhicule",
+          "name": "Nom",
+          "soc_sensor": "Capteur de SOC",
+          "capacity_kwh": "Capacité de la batterie",
+          "connected_sensor": "Capteur 'connecté'"
+        },
+        "data_description": {
+          "connected_sensor": "Le capteur du véhicule lui-même qui indique qu'il est branché (de l'intégration du véhicule). Avec un seul véhicule et sans ce capteur, le capteur de véhicule branché de la borne convient."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Ajouter un autre véhicule",
+        "description": "Vous avez {count} véhicule(s) configuré(s). Vous pouvez en ajouter jusqu'à {max} au total.",
+        "data": {
+          "add_more": "Ajouter un autre véhicule"
         }
       },
       "charger_slots": {
@@ -1885,6 +1905,7 @@
       "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
       "charger_id_required": "Saisissez l'ID du point de charge.",
       "charger_limits_invalid": "Minimum ≤ sûr ≤ maximum.",
+      "vehicle_incomplete": "Un véhicule a besoin d'un nom, de son capteur de SOC, de la capacité de sa batterie et de son capteur 'connecté'.",
       "charger_too_many_slots": "Trop de plages.",
       "charger_needs_switch": "Sans interrupteur de charge, l'entité de courant doit accepter 0 A, sinon la borne ne peut pas se mettre en pause."
     }
@@ -3554,7 +3575,13 @@
         "name": "Énergie à ajouter"
       },
       "charger_target_soc": {
-        "name": "SOC cible du véhicule"
+        "name": "SOC cible : {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "SOC cible : {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "SOC cible : {vehicle}"
       }
     },
     "button": {

@@ -1,7 +1,8 @@
 """Options-flow steps for managed EV chargers (plan §8, D6: one charger).
 
 Only the hardware description lives here; modes, priority, targets and the
-departure override are dashboard entities.
+departure override are dashboard entities. The charger's cars (up to
+MAX_VEHICLES) have their own screens, one car after another.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ from homeassistant.util import slugify
 
 from ..const import CONF_THREE_PHASE_ENABLED, PHASE_VALUES
 from ..control.ev_charging import (
+    MAX_VEHICLES,
     MODE_CHEAP,
     MODE_FAST,
     MODE_OFF,
@@ -36,6 +38,8 @@ from ..control.ev_charging import (
     MODE_SOLAR_MIN,
     WEEKDAYS,
     slots_overlap,
+    vehicle_target_kind,
+    vehicles_of,
 )
 from .setup import BACKEND_ENTITY, BACKEND_OCPP16
 
@@ -43,9 +47,11 @@ SLOT_MODES = [MODE_OFF, MODE_FAST, MODE_SOLAR, MODE_SOLAR_MIN, MODE_CHEAP]
 MAX_CHARGER_SLOTS = 8
 OPTIONAL_FIELDS = (
     "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
-    "session_energy_sensor", "soc_sensor", "charge_point_id", "phase", "vehicle_capacity_kwh",
-    "auth_secret",
+    "session_energy_sensor", "charge_point_id", "phase", "auth_secret",
 )
+VEHICLE_FIELDS = ("name", "soc_sensor", "capacity_kwh", "connected_sensor")
+# One car's settings on the charger record, from before the Cars screen.
+LEGACY_VEHICLE_KEYS = ("soc_sensor", "vehicle_capacity_kwh", "target_soc")
 # ponytail: only the built-in OCPP server is offered while it is brought up on
 # hardware. The entity backend, departures, slots and the tuning fields stay
 # in the code, hidden; their stored values survive an edit. False = full form.
@@ -178,7 +184,7 @@ class ChargerOptionsFlowMixin:
     async def async_step_chargers(self, user_input=None):
         if not self._chargers():
             return await self.async_step_charger_edit()
-        options = ["charger_edit", "charger_slots", "charger_remove"]
+        options = ["charger_edit", "charger_vehicles", "charger_slots", "charger_remove"]
         if OCPP_ONLY:
             options.remove("charger_slots")
         return self.async_show_menu(step_id="chargers", menu_options=options)
@@ -266,8 +272,6 @@ class ChargerOptionsFlowMixin:
             vol.Required("nominal_voltage_v", default=c.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
             vol.Required("latency_s", default=c.get("latency_s", 10)): _number(2, 120, 1, "s"),
             vol.Optional("outside_grid_meter", default=bool(c.get("outside_grid_meter", False))): bool,
-            _opt("soc_sensor", c): _entity("sensor"),
-            _opt("vehicle_capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
         })
         schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend)})
         return self.async_show_form(step_id="charger_edit", data_schema=schema, errors=errors or None)
@@ -282,6 +286,73 @@ class ChargerOptionsFlowMixin:
         stored = pending.get("departures") or {}
         schema = vol.Schema({_opt(day, stored): TimeSelector() for day in WEEKDAYS})
         return self.async_show_form(step_id="charger_departures", data_schema=schema)
+
+    async def async_step_charger_vehicles(self, user_input=None):
+        """The charger's cars, one screen each, like the excluded devices: the
+        stored ones first (to change or remove), then new ones."""
+        self._vehicles: list[dict] = []
+        self._vehicle_cursor = 0
+        return await self.async_step_charger_vehicle()
+
+    async def async_step_charger_vehicle(self, user_input: dict[str, Any] | None = None):
+        stored = vehicles_of(self._chargers()[0])
+        current = stored[self._vehicle_cursor] if self._vehicle_cursor < len(stored) else {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("remove_vehicle"):
+                self._vehicle_cursor += 1
+                return await self.async_step_charger_more_vehicles()
+            if all(user_input.get(name) for name in VEHICLE_FIELDS):
+                # over the stored car: its SOC target is the card's slider, not a field
+                self._vehicles.append({
+                    **current,
+                    **{name: user_input[name] for name in VEHICLE_FIELDS},
+                    "capacity_kwh": float(user_input["capacity_kwh"]),
+                })
+                self._vehicle_cursor += 1
+                return await self.async_step_charger_more_vehicles()
+            errors["base"] = "vehicle_incomplete"
+        c = current if user_input is None else user_input
+        schema = vol.Schema({
+            # Only a stored car can be removed; a new one is just not added.
+            **({vol.Optional("remove_vehicle", default=False): bool} if current else {}),
+            _opt("name", c): str,
+            _opt("soc_sensor", c): _entity("sensor"),
+            _opt("capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
+            _opt("connected_sensor", c): _entity(["binary_sensor", "sensor"]),
+        })
+        return self.async_show_form(
+            step_id="charger_vehicle", data_schema=schema, errors=errors or None,
+            description_placeholders={"number": str(len(self._vehicles) + 1)},
+        )
+
+    async def async_step_charger_more_vehicles(self, user_input=None):
+        chargers = self._chargers()
+        more_stored = self._vehicle_cursor < len(vehicles_of(chargers[0]))
+        full = len(self._vehicles) >= MAX_VEHICLES
+        if user_input is None and not full:
+            return self.async_show_form(
+                step_id="charger_more_vehicles",
+                data_schema=vol.Schema({vol.Required("add_more", default=more_stored): bool}),
+                description_placeholders={
+                    "count": str(len(self._vehicles)), "max": str(MAX_VEHICLES),
+                },
+            )
+        if not full and user_input.get("add_more"):
+            return await self.async_step_charger_vehicle()
+        charger = {k: v for k, v in chargers[0].items() if k not in LEGACY_VEHICLE_KEYS}
+        charger["vehicles"] = self._vehicles
+        # A removed car's target slider would stay behind as a dead entity.
+        registry = er.async_get(self.hass)
+        for index in range(len(self._vehicles), MAX_VEHICLES):
+            entity_id = registry.async_get_entity_id(
+                "number", "omnibattery",
+                f"omnibattery_charger_{charger['charger_key']}_{vehicle_target_kind(index)}",
+            )
+            if entity_id:
+                registry.async_remove(entity_id)
+        self.config_data["chargers"] = [charger, *chargers[1:]]
+        return await self._save_and_finish()
 
     async def async_step_charger_slots(self, user_input: dict[str, Any] | None = None):
         """Add one weekly slot for the Scheduled mode, or clear them all."""

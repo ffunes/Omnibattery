@@ -1767,6 +1767,7 @@
         "description": "Das von Omnibattery gesteuerte Ladegerät verwalten.",
         "menu_options": {
           "charger_edit": "Ladegerät",
+          "charger_vehicles": "Fahrzeuge",
           "charger_slots": "Zeitfenster",
           "charger_remove": "Ladegerät entfernen"
         }
@@ -1798,8 +1799,6 @@
           "max_current_a": "Maximalstrom",
           "safe_current_a": "Sicherer Strom ohne Omnibattery",
           "nominal_voltage_v": "Nennspannung",
-          "soc_sensor": "Fahrzeug-SOC-Sensor (optional)",
-          "vehicle_capacity_kwh": "Akkukapazität des Fahrzeugs (optional)",
           "auth_secret": "OCPP-Passwort (optional)",
           "ocpp_port": "OCPP-Server-Port",
           "latency_s": "Latenz Befehl→Leistung",
@@ -1817,6 +1816,27 @@
           "fri": "Freitag",
           "sat": "Samstag",
           "sun": "Sonntag"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Fahrzeug {number}",
+        "description": "Ein Fahrzeug, das an diesem Ladegerät lädt (bis zu 3). Omnibattery verwendet SOC und Ziel eines Fahrzeugs nur, solange am Ladegerät ein Fahrzeug angeschlossen ist und der Sensor dieses Fahrzeugs meldet, dass es verbunden ist. Meldet das kein Fahrzeug oder mehr als eines, gilt das Fahrzeug als nicht erkannt: Das Ladegerät lädt weiter in seinem Modus, mit 'Zu ladende Energie' als einzigem Ziel.",
+        "data": {
+          "remove_vehicle": "Dieses Fahrzeug entfernen",
+          "name": "Name",
+          "soc_sensor": "SOC-Sensor",
+          "capacity_kwh": "Akkukapazität",
+          "connected_sensor": "Sensor 'Verbunden'"
+        },
+        "data_description": {
+          "connected_sensor": "Der Sensor des Fahrzeugs selbst, der meldet, dass es angeschlossen ist (aus der Integration des Fahrzeugs). Bei nur einem Fahrzeug ohne solchen Sensor genügt der eigene Anschluss-Sensor des Ladegeräts."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Weiteres Fahrzeug hinzufügen",
+        "description": "Sie haben {count} Fahrzeug(e) konfiguriert. Sie können insgesamt bis zu {max} hinzufügen.",
+        "data": {
+          "add_more": "Weiteres Fahrzeug hinzufügen"
         }
       },
       "charger_slots": {
@@ -1885,6 +1905,7 @@
       "charger_current_entity_required": "Strom-Entität des Ladegeräts wählen.",
       "charger_id_required": "Ladepunkt-ID eingeben.",
       "charger_limits_invalid": "Minimum ≤ sicher ≤ Maximum.",
+      "vehicle_incomplete": "Ein Fahrzeug braucht einen Namen, seinen SOC-Sensor, seine Akkukapazität und seinen Sensor 'Verbunden'.",
       "charger_too_many_slots": "Zu viele Zeitfenster.",
       "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren."
     }
@@ -3554,7 +3575,13 @@
         "name": "Zu ladende Energie"
       },
       "charger_target_soc": {
-        "name": "Ziel-SOC des Fahrzeugs"
+        "name": "Ziel-SOC: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "Ziel-SOC: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "Ziel-SOC: {vehicle}"
       }
     },
     "button": {

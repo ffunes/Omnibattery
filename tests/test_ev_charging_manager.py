@@ -821,3 +821,27 @@ async def test_peak_shaving_flag_reaches_the_import_room(monkeypatch):
     manager.prepare_cycle(NOW + timedelta(seconds=10))
     await _settle(manager)
     assert manager.states["k"].target_a == 10       # shaving the peak: the car gives way
+
+
+async def test_the_plan_is_rebuilt_when_the_car_is_identified(monkeypatch):
+    tesla = {"name": "Tesla", "soc_sensor": "sensor.tesla_soc", "capacity_kwh": 60,
+             "connected_sensor": "binary_sensor.tesla_plug"}
+    leaf = {"name": "Leaf", "soc_sensor": "sensor.leaf_soc", "capacity_kwh": 40,
+            "connected_sensor": "binary_sensor.leaf_plug"}
+    manager = _manager(SimCharger(), control_enabled=False, mode=ev.MODE_CHEAP,
+                       priority=ev.PRIORITY_CAR, vehicles=[tesla, leaf])
+    monkeypatch.setattr(manager, "_grid_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_battery_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    planned = []
+    monkeypatch.setattr(manager, "replan", lambda key, now=None: planned.append(now))
+    manager.prepare_cycle(NOW)
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    assert len(planned) == 1  # plugged in, nobody identified yet: no SOC to plan with
+    manager.hass.states = SimpleNamespace(get=lambda e: SimpleNamespace(
+        state={"binary_sensor.tesla_plug": "on", "sensor.tesla_soc": "40"}.get(e, "off")))
+    manager.prepare_cycle(NOW + timedelta(seconds=20))
+    assert len(planned) == 2 and manager.status("k")["vehicle"] == "Tesla"
+    manager.prepare_cycle(NOW + timedelta(seconds=30))
+    assert len(planned) == 2

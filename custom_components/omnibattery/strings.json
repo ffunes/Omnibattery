@@ -1758,6 +1758,7 @@
         "description": "Manage the EV charger Omnibattery controls.",
         "menu_options": {
           "charger_edit": "Charger",
+          "charger_vehicles": "Cars",
           "charger_slots": "Scheduled slots",
           "charger_remove": "Remove charger"
         }
@@ -1789,8 +1790,6 @@
           "max_current_a": "Maximum current",
           "safe_current_a": "Safe current if Omnibattery is lost",
           "nominal_voltage_v": "Nominal voltage",
-          "soc_sensor": "Vehicle SOC sensor (optional)",
-          "vehicle_capacity_kwh": "Vehicle battery capacity (optional)",
           "auth_secret": "OCPP password (optional)",
           "ocpp_port": "OCPP server port",
           "latency_s": "Order-to-power latency",
@@ -1808,6 +1807,27 @@
           "fri": "Friday",
           "sat": "Saturday",
           "sun": "Sunday"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Car {number}",
+        "description": "A car that charges on this charger (up to 3). Omnibattery uses a car's SOC and target only while the charger has a car plugged in and this car's own sensor says it is connected. If no car says so, or more than one, the car is not identified: the charger still charges in its mode, with 'Energy to add' as the only target.",
+        "data": {
+          "remove_vehicle": "Remove this car",
+          "name": "Name",
+          "soc_sensor": "SOC sensor",
+          "capacity_kwh": "Battery capacity",
+          "connected_sensor": "'Connected' sensor"
+        },
+        "data_description": {
+          "connected_sensor": "The car's own sensor that says it is plugged in (from the car's integration). With a single car and no such sensor, the charger's own plugged-in sensor will do."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Add another car",
+        "description": "You have {count} car(s) configured. You can add up to {max} in total.",
+        "data": {
+          "add_more": "Add another car"
         }
       },
       "charger_slots": {
@@ -1875,6 +1895,7 @@
       "charger_current_entity_required": "Select the charger's current entity.",
       "charger_id_required": "Enter the charge point ID.",
       "charger_limits_invalid": "Minimum ≤ safe ≤ maximum current.",
+      "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",
       "charger_too_many_slots": "Too many slots.",
       "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause."
     }
@@ -3543,7 +3564,13 @@
         "name": "Energy to add"
       },
       "charger_target_soc": {
-        "name": "Target vehicle SOC"
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "Target SOC: {vehicle}"
       }
     },
     "button": {

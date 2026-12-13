@@ -60,7 +60,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
-    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
+    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     tabResumen: "Overview", tabBaterias: "Batteries", tabControl: "Control",
     moreInfo: "Show history",
     zoomReset: "All",
@@ -154,7 +154,7 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
-    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
+    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     tabResumen: "Resumen", tabBaterias: "Baterías", tabControl: "Control",
     moreInfo: "Ver histórico",
     zoomReset: "Todo",
@@ -251,7 +251,7 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
-    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
+    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     tabResumen: "Resum", tabBaterias: "Bateries", tabControl: "Control",
     moreInfo: "Veure històric",
     zoomReset: "Tot",
@@ -343,7 +343,7 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
-    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
+    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     tabResumen: "Übersicht", tabBaterias: "Batterien", tabControl: "Steuerung",
     moreInfo: "Verlauf anzeigen",
     zoomReset: "Alles",
@@ -435,7 +435,7 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
-    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
+    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     tabResumen: "Résumé", tabBaterias: "Batteries", tabControl: "Contrôle",
     moreInfo: "Voir l'historique",
     zoomReset: "Tout",
@@ -527,7 +527,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
-    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
+    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     tabResumen: "Overzicht", tabBaterias: "Batterijen", tabControl: "Bediening",
     moreInfo: "Geschiedenis tonen",
     zoomReset: "Alles",
@@ -1033,6 +1033,8 @@ const EV_CONTROLS = [
   { key: "charger_battery_until_pct", domain: "number", icon: "mdi:battery-arrow-up-outline" },
   { key: "charger_target_kwh", domain: "number", icon: "mdi:lightning-bolt-outline" },
   { key: "charger_target_soc", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_target_soc_2", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_target_soc_3", domain: "number", icon: "mdi:car-battery" },
   { key: "charger_next_departure", domain: "sensor", icon: "mdi:clock-end" },
   { key: "charger_guarantee_departure", domain: "switch", icon: "mdi:calendar-check-outline" },
   { key: "charger_battery_supply", domain: "switch", icon: "mdi:home-battery-outline" },
@@ -1512,7 +1514,9 @@ const SYS_HELP = {
     charger_priority: "Who gets the solar surplus first in the solar modes. Car first: the car takes it and the battery gets what is left. Battery first: the battery charges before the car. Battery up to X %: battery first below that SOC, car first above it. The weekly full charge day forces Battery first; a departure at risk forces Car first. Default: Battery first.",
     charger_battery_until_pct: "Used with the priority “Battery up to X %”: the battery SOC at which the surplus goes to the car instead of the battery (2 % hysteresis). Default: 80 %.",
     charger_target_kwh: "Energy to add, counted from plugging in until unplugging. Charging stops when it is reached, in every mode. 0 = no target: the car charges until it is full, and Cheapest hours books nothing and does not charge. With the car's SOC sensor and capacity configured, the SOC target is used instead. Default: 0 kWh (no target).",
-    charger_target_soc: "The car's SOC at which charging stops, in every mode. Shown only when the car's SOC sensor and battery capacity are configured. Default: 80 %.",
+    charger_target_soc: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
+    charger_target_soc_2: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
+    charger_target_soc_3: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
     charger_next_departure: "When the car has to be ready. It overrides the weekly departure time once; click the value to change it. Cheapest hours and Guarantee departure plan up to this time. With no departure at all, Cheapest hours plans up to the next 08:00. Default: not set (the weekly departure times apply).",
     charger_guarantee_departure: "In the solar modes, books the cheapest grid hours still needed to reach the target before the departure when the sun is not enough. It needs a target and a departure. Default: off.",
     charger_battery_supply: "On: the home battery may feed the car while its SOC is above the house reserve below. Off: the battery never discharges into the car. Default: off.",
@@ -1625,7 +1629,9 @@ const SYS_HELP = {
     charger_priority: "Quién recibe primero el excedente solar en los modos solares. Coche primero: lo toma el coche y la batería se queda con lo que sobra. Batería primero: la batería carga antes que el coche. Batería hasta X %: batería primero por debajo de ese SOC y coche primero por encima. El día de la carga completa semanal fuerza Batería primero; una salida en riesgo fuerza Coche primero. Por defecto: Batería primero.",
     charger_battery_until_pct: "Se usa con la prioridad «Batería hasta X %»: el SOC de la batería a partir del cual el excedente va al coche en vez de a la batería (histéresis del 2 %). Por defecto: 80 %.",
     charger_target_kwh: "Energía a añadir, contada desde que se enchufa hasta que se desenchufa. La carga se detiene al alcanzarla, en todos los modos. 0 = sin objetivo: el coche carga hasta llenarse, y Horas baratas no reserva nada y no carga. Con el sensor de SOC y la capacidad del coche configurados se usa el SOC objetivo en su lugar. Por defecto: 0 kWh (sin objetivo).",
-    charger_target_soc: "SOC del coche al que se detiene la carga, en todos los modos. Solo aparece si están configurados el sensor de SOC del coche y la capacidad de su batería. Por defecto: 80 %.",
+    charger_target_soc: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
+    charger_target_soc_2: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
+    charger_target_soc_3: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
     charger_next_departure: "Cuándo tiene que estar listo el coche. Sustituye una vez a la hora de salida semanal; pulsa el valor para cambiarla. Horas baratas y Garantizar salida planifican hasta esa hora. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00. Por defecto: sin fijar (valen las horas de salida semanales).",
     charger_guarantee_departure: "En los modos solares, reserva las horas de red más baratas que falten para llegar al objetivo antes de la salida cuando el sol no alcanza. Necesita un objetivo y una salida. Por defecto: desactivado.",
     charger_battery_supply: "Activado: la batería de casa puede alimentar al coche mientras su SOC esté por encima de la reserva para la casa de abajo. Desactivado: la batería nunca se descarga en el coche. Por defecto: desactivado.",
@@ -1738,7 +1744,9 @@ const SYS_HELP = {
     charger_priority: "Qui rep primer l'excedent solar en els modes solars. Cotxe primer: el pren el cotxe i la bateria es queda amb el que sobra. Bateria primer: la bateria carrega abans que el cotxe. Bateria fins a X %: bateria primer per sota d'aquest SOC i cotxe primer per sobre. El dia de la càrrega completa setmanal força Bateria primer; una sortida en risc força Cotxe primer. Per defecte: Bateria primer.",
     charger_battery_until_pct: "S'usa amb la prioritat «Bateria fins a X %»: el SOC de la bateria a partir del qual l'excedent va al cotxe en lloc de la bateria (histèresi del 2 %). Per defecte: 80 %.",
     charger_target_kwh: "Energia a afegir, comptada des que s'endolla fins que es desendolla. La càrrega s'atura en assolir-la, en tots els modes. 0 = sense objectiu: el cotxe carrega fins a omplir-se, i Hores barates no reserva res i no carrega. Amb el sensor de SOC i la capacitat del cotxe configurats s'usa el SOC objectiu en el seu lloc. Per defecte: 0 kWh (sense objectiu).",
-    charger_target_soc: "SOC del cotxe en què s'atura la càrrega, en tots els modes. Només apareix si estan configurats el sensor de SOC del cotxe i la capacitat de la seva bateria. Per defecte: 80 %.",
+    charger_target_soc: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
+    charger_target_soc_2: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
+    charger_target_soc_3: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
     charger_next_departure: "Quan ha d'estar a punt el cotxe. Substitueix una vegada l'hora de sortida setmanal; prem el valor per canviar-la. Hores barates i Garanteix la sortida planifiquen fins a aquesta hora. Sense cap sortida, Hores barates planifica fins a les properes 08:00. Per defecte: sense fixar (valen les hores de sortida setmanals).",
     charger_guarantee_departure: "En els modes solars, reserva les hores de xarxa més barates que faltin per arribar a l'objectiu abans de la sortida quan el sol no és suficient. Necessita un objectiu i una sortida. Per defecte: desactivat.",
     charger_battery_supply: "Activat: la bateria de casa pot alimentar el cotxe mentre el seu SOC estigui per sobre de la reserva per a la casa de sota. Desactivat: la bateria no es descarrega mai en el cotxe. Per defecte: desactivat.",
@@ -1851,7 +1859,9 @@ const SYS_HELP = {
     charger_priority: "Wer den Solarüberschuss in den Solarmodi zuerst bekommt. Auto zuerst: das Auto nimmt ihn und die Batterie den Rest. Batterie zuerst: die Batterie lädt vor dem Auto. Batterie bis X %: unter diesem SOC Batterie zuerst, darüber Auto zuerst. Der Tag der wöchentlichen Vollladung erzwingt Batterie zuerst; eine gefährdete Abfahrt erzwingt Auto zuerst. Standard: Batterie zuerst.",
     charger_battery_until_pct: "Gilt mit der Priorität „Batterie bis X %“: der Batterie-SOC, ab dem der Überschuss ans Auto statt an die Batterie geht (2 % Hysterese). Standard: 80 %.",
     charger_target_kwh: "Zu ladende Energie, gezählt vom Einstecken bis zum Ausstecken. Das Laden stoppt, sobald sie erreicht ist, in jedem Modus. 0 = kein Ziel: das Auto lädt, bis es voll ist, und Günstigste Stunden reserviert nichts und lädt nicht. Sind SOC-Sensor und Kapazität des Autos eingerichtet, gilt stattdessen der Ziel-SOC. Standard: 0 kWh (kein Ziel).",
-    charger_target_soc: "SOC des Autos, bei dem das Laden stoppt, in jedem Modus. Erscheint nur, wenn SOC-Sensor und Batteriekapazität des Autos eingerichtet sind. Standard: 80 %.",
+    charger_target_soc: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
+    charger_target_soc_2: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
+    charger_target_soc_3: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
     charger_next_departure: "Wann das Auto bereit sein muss. Ersetzt einmalig die wöchentliche Abfahrtszeit; zum Ändern auf den Wert klicken. Günstigste Stunden und Abfahrt garantieren planen bis zu dieser Zeit. Ganz ohne Abfahrt plant Günstigste Stunden bis zum nächsten 08:00. Standard: nicht gesetzt (es gelten die wöchentlichen Abfahrtszeiten).",
     charger_guarantee_departure: "Reserviert in den Solarmodi die günstigsten Netzstunden, die bis zur Abfahrt noch für das Ziel fehlen, wenn die Sonne nicht reicht. Braucht ein Ziel und eine Abfahrt. Standard: aus.",
     charger_battery_supply: "Ein: die Hausbatterie darf das Auto laden, solange ihr SOC über der Hausreserve darunter liegt. Aus: die Batterie entlädt nie ins Auto. Standard: aus.",
@@ -1964,7 +1974,9 @@ const SYS_HELP = {
     charger_priority: "Qui reçoit d'abord le surplus solaire dans les modes solaires. Voiture d'abord : la voiture le prend et la batterie reçoit le reste. Batterie d'abord : la batterie charge avant la voiture. Batterie jusqu'à X % : batterie d'abord sous ce SOC, voiture d'abord au-dessus. Le jour de la charge complète hebdomadaire impose Batterie d'abord ; un départ menacé impose Voiture d'abord. Par défaut : Batterie d'abord.",
     charger_battery_until_pct: "Utilisé avec la priorité « Batterie jusqu'à X % » : le SOC de la batterie à partir duquel le surplus va à la voiture plutôt qu'à la batterie (hystérésis de 2 %). Par défaut : 80 %.",
     charger_target_kwh: "Énergie à ajouter, comptée du branchement au débranchement. La charge s'arrête quand elle est atteinte, dans tous les modes. 0 = aucun objectif : la voiture charge jusqu'à être pleine, et Heures les moins chères ne réserve rien et ne charge pas. Si le capteur de SOC et la capacité de la voiture sont configurés, le SOC cible est utilisé à la place. Par défaut : 0 kWh (aucun objectif).",
-    charger_target_soc: "SOC de la voiture auquel la charge s'arrête, dans tous les modes. N'apparaît que si le capteur de SOC de la voiture et la capacité de sa batterie sont configurés. Par défaut : 80 %.",
+    charger_target_soc: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
+    charger_target_soc_2: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
+    charger_target_soc_3: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
     charger_next_departure: "Quand la voiture doit être prête. Remplace une fois l'heure de départ hebdomadaire ; cliquez sur la valeur pour la modifier. Heures les moins chères et Garantir le départ planifient jusqu'à cette heure. Sans aucun départ, Heures les moins chères planifie jusqu'au prochain 08:00. Par défaut : non défini (les heures de départ hebdomadaires s'appliquent).",
     charger_guarantee_departure: "Dans les modes solaires, réserve les heures réseau les moins chères encore nécessaires pour atteindre l'objectif avant le départ quand le soleil ne suffit pas. Nécessite un objectif et un départ. Par défaut : désactivé.",
     charger_battery_supply: "Activé : la batterie de la maison peut alimenter la voiture tant que son SOC dépasse la réserve maison ci-dessous. Désactivé : la batterie ne se décharge jamais dans la voiture. Par défaut : désactivé.",
@@ -2077,7 +2089,9 @@ const SYS_HELP = {
     charger_priority: "Wie het zonne-overschot als eerste krijgt in de zonmodi. Auto eerst: de auto neemt het en de batterij krijgt de rest. Batterij eerst: de batterij laadt voor de auto. Batterij tot X %: onder die SOC batterij eerst, erboven auto eerst. De dag van de wekelijkse volledige lading dwingt Batterij eerst af; een vertrek in gevaar dwingt Auto eerst af. Standaard: Batterij eerst.",
     charger_battery_until_pct: "Geldt bij de prioriteit ‘Batterij tot X %’: de batterij-SOC vanaf waar het overschot naar de auto gaat in plaats van naar de batterij (2 % hysterese). Standaard: 80 %.",
     charger_target_kwh: "Toe te voegen energie, geteld van insteken tot uittrekken. Het laden stopt zodra die bereikt is, in elke modus. 0 = geen doel: de auto laadt tot hij vol is, en Goedkoopste uren reserveert niets en laadt niet. Zijn de SOC-sensor en de capaciteit van de auto ingesteld, dan geldt de doel-SOC. Standaard: 0 kWh (geen doel).",
-    charger_target_soc: "SOC van de auto waarbij het laden stopt, in elke modus. Verschijnt alleen als de SOC-sensor en de batterijcapaciteit van de auto zijn ingesteld. Standaard: 80 %.",
+    charger_target_soc: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
+    charger_target_soc_2: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
+    charger_target_soc_3: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
     charger_next_departure: "Wanneer de auto klaar moet zijn. Vervangt eenmalig de wekelijkse vertrektijd; klik op de waarde om hem te wijzigen. Goedkoopste uren en Vertrek garanderen plannen tot dit tijdstip. Zonder enig vertrek plant Goedkoopste uren tot de eerstvolgende 08:00. Standaard: niet ingesteld (de wekelijkse vertrektijden gelden).",
     charger_guarantee_departure: "Reserveert in de zonmodi de goedkoopste neturen die nog nodig zijn om het doel voor het vertrek te halen als de zon niet volstaat. Heeft een doel en een vertrek nodig. Standaard: uit.",
     charger_battery_supply: "Aan: de thuisbatterij mag de auto laden zolang haar SOC boven de huisreserve hieronder ligt. Uit: de batterij ontlaadt nooit in de auto. Standaard: uit.",
@@ -2773,7 +2787,7 @@ class MarstekVenusPanel extends HTMLElement {
     card.innerHTML =
       `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
       `<span class="bat-name"></span></div>` +
-      `<div class="bat-chips"><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
+      `<div class="bat-chips"><span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
     const body = document.createElement("div");
     body.className = "card-body";
     card.appendChild(body);
@@ -2838,6 +2852,7 @@ class MarstekVenusPanel extends HTMLElement {
     return {
       card,
       name: card.querySelector(".bat-name"),
+      car: card.querySelector(".ev-car"),
       ctl: card.querySelector(".ev-ctl"),
       state: card.querySelector(".ev-state"),
       ring,
@@ -2871,6 +2886,11 @@ class MarstekVenusPanel extends HTMLElement {
 
     // ring = the car's SOC, only when a real SOC sensor is configured
     const control = st("charger_control_status");
+    // the car its "connected" sensor points to; none or several = not identified
+    const car = control && control.attributes.vehicle;
+    const unknown = control && control.attributes.vehicle_unknown;
+    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
+    r.car.style.display = car || unknown ? "" : "none";
     const socId = control && control.attributes.vehicle_soc_entity;
     r.ring.ring.style.display = socId ? "" : "none";
     const socVal = socId && this._sval(hass.states[socId]);
