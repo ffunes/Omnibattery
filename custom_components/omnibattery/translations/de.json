@@ -1907,7 +1907,10 @@
       "charger_limits_invalid": "Minimum ≤ sicher ≤ Maximum.",
       "vehicle_incomplete": "Ein Fahrzeug braucht einen Namen, seinen SOC-Sensor, seine Akkukapazität und seinen Sensor 'Verbunden'.",
       "charger_too_many_slots": "Zu viele Zeitfenster.",
-      "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren."
+      "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren.",
+      "charger_slot_days_required": "Mindestens einen Tag auswählen.",
+      "charger_slot_mode_invalid": "Einen gültigen Lademodus für das Zeitfenster auswählen.",
+      "charger_slot_limit_invalid": "Die Stromgrenze muss innerhalb der Ladegerät-Grenzen liegen."
     }
   },
   "selector": {
@@ -3625,6 +3628,18 @@
     },
     "manual_control_required": {
       "message": "{battery} wird automatisch gesteuert, daher werden der Force-Modus und die Lade-/Entlade-Sollwerte bei jedem Steuerungszyklus überschrieben. Aktiviere den manuellen Modus (systemweit oder für diese Batterie), bevor du direkt Befehle sendest."
+    },
+    "charger_not_found": {
+      "message": "E-Auto-Ladegerät nicht gefunden."
+    },
+    "charger_slot_days_required": {
+      "message": "Mindestens einen Wochentag auswählen."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Einen gültigen Lademodus für das geplante Zeitfenster auswählen."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "Die Stromgrenze muss innerhalb der Ladegerät-Grenzen liegen."
     }
   },
   "services": {

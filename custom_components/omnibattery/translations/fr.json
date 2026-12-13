@@ -1907,7 +1907,10 @@
       "charger_limits_invalid": "Minimum ≤ sûr ≤ maximum.",
       "vehicle_incomplete": "Un véhicule a besoin d'un nom, de son capteur de SOC, de la capacité de sa batterie et de son capteur 'connecté'.",
       "charger_too_many_slots": "Trop de plages.",
-      "charger_needs_switch": "Sans interrupteur de charge, l'entité de courant doit accepter 0 A, sinon la borne ne peut pas se mettre en pause."
+      "charger_needs_switch": "Sans interrupteur de charge, l'entité de courant doit accepter 0 A, sinon la borne ne peut pas se mettre en pause.",
+      "charger_slot_days_required": "Sélectionnez au moins un jour.",
+      "charger_slot_mode_invalid": "Sélectionnez un mode de charge valide pour la plage.",
+      "charger_slot_limit_invalid": "La limite de courant doit rester dans les limites de la borne."
     }
   },
   "selector": {
@@ -3625,6 +3628,18 @@
     },
     "manual_control_required": {
       "message": "{battery} est sous contrôle automatique : le mode Force et les consignes de charge/décharge sont réécrits à chaque cycle de régulation. Activez le mode manuel (pour tout le système ou cette batterie) avant de lui envoyer des commandes directement."
+    },
+    "charger_not_found": {
+      "message": "Borne de recharge VE introuvable."
+    },
+    "charger_slot_days_required": {
+      "message": "Sélectionnez au moins un jour de la semaine."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Sélectionnez un mode de charge valide pour la plage programmée."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "La limite de courant doit rester dans les limites de la borne."
     }
   },
   "services": {

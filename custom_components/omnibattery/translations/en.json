@@ -1899,7 +1899,10 @@
       "charger_limits_invalid": "Minimum ≤ safe ≤ maximum current.",
       "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",
       "charger_too_many_slots": "Too many slots.",
-      "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause."
+      "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause.",
+      "charger_slot_days_required": "Select at least one day.",
+      "charger_slot_mode_invalid": "Select a valid charging mode for the slot.",
+      "charger_slot_limit_invalid": "Current limit must stay within the charger limits."
     }
   },
   "selector": {
@@ -3622,6 +3625,18 @@
     },
     "manual_control_required": {
       "message": "{battery} is under automatic control, so Force Mode and the charge/discharge setpoints are rewritten every control cycle. Enable Manual Mode (system-wide or for this battery) before commanding it directly."
+    },
+    "charger_not_found": {
+      "message": "EV charger not found."
+    },
+    "charger_slot_days_required": {
+      "message": "Select at least one weekday."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Select a valid charging mode for the scheduled slot."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "Current limit must stay within the charger limits."
     }
   },
   "services": {

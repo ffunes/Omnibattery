@@ -6,6 +6,7 @@ MAX_VEHICLES) have their own screens, one car after another.
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import voluptuous as vol
@@ -173,6 +174,123 @@ def _number_min(hass, entity_id: str) -> float:
         return float(state.attributes.get("min", 0))
     except (AttributeError, TypeError, ValueError):
         return 0.0
+
+
+def _parse_slot_time(value: Any) -> tuple[int, int, str] | None:
+    """Parse ``HH:MM`` or ``HH:MM:SS`` into ``(hour, minute, formatted)``."""
+    if not isinstance(value, str):
+        return None
+    parts = value.strip().split(":")
+    if len(parts) not in (2, 3):
+        return None
+    try:
+        hour = int(parts[0])
+        minute = int(parts[1])
+        second = int(parts[2]) if len(parts) == 3 else 0
+    except ValueError:
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
+        return None
+    formatted = (
+        f"{hour:02d}:{minute:02d}:{second:02d}"
+        if len(parts) == 3
+        else f"{hour:02d}:{minute:02d}"
+    )
+    return hour, minute, formatted
+
+
+def _charger_current_bounds(charger: dict[str, Any]) -> tuple[float, float]:
+    """Return ``(min_current_a, max_current_a)`` with charger defaults."""
+    try:
+        min_a = float(charger.get("min_current_a", 6))
+    except (TypeError, ValueError):
+        min_a = 6.0
+    try:
+        max_a = float(charger.get("max_current_a", 16))
+    except (TypeError, ValueError):
+        max_a = 16.0
+    return min_a, max_a
+
+
+def validate_charger_slots(
+    raw_slots: Any, charger: dict[str, Any]
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Validate and normalize a charger's weekly ``time_slots`` list.
+
+    Reuses the weekly window, overlap and count rules shared with the options
+    flow and ``EVChargingManager`` so live updates enforce identical invariants.
+    """
+    if not isinstance(raw_slots, list):
+        return [], "incomplete_window"
+    if len(raw_slots) > MAX_CHARGER_SLOTS:
+        return [], "charger_too_many_slots"
+    min_a, max_a = _charger_current_bounds(charger)
+    if min_a > max_a:
+        return [], "charger_limits_invalid"
+
+    normalized: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
+    next_id = 1
+
+    for raw in raw_slots:
+        if not isinstance(raw, dict):
+            return [], "incomplete_window"
+        raw_days = raw.get("days")
+        if not isinstance(raw_days, (list, tuple)) or not set(raw_days).issubset(WEEKDAYS):
+            return [], "charger_slot_days_required"
+        day_set = set(raw_days)
+        days = [d for d in WEEKDAYS if d in day_set]
+        if not days:
+            return [], "charger_slot_days_required"
+
+        start_parsed = _parse_slot_time(raw.get("start"))
+        end_parsed = _parse_slot_time(raw.get("end"))
+        if start_parsed is None or end_parsed is None:
+            return [], "incomplete_window"
+        if start_parsed[:2] == end_parsed[:2]:
+            return [], "incomplete_window"
+
+        mode = raw.get("mode")
+        if mode not in SLOT_MODES:
+            return [], "charger_slot_mode_invalid"
+
+        raw_limit = raw.get("limit_a")
+        if raw_limit in (None, ""):
+            limit_a = None
+        elif isinstance(raw_limit, bool):
+            return [], "charger_slot_limit_invalid"
+        else:
+            try:
+                limit_val = float(raw_limit)
+            except (TypeError, ValueError):
+                return [], "charger_slot_limit_invalid"
+            if not math.isfinite(limit_val) or limit_val < min_a or limit_val > max_a:
+                return [], "charger_slot_limit_invalid"
+            limit_a = int(limit_val) if limit_val.is_integer() else limit_val
+
+        raw_id = raw.get("slot_id")
+        if isinstance(raw_id, str) and raw_id.strip() and raw_id.strip() not in used_ids:
+            slot_id = raw_id.strip()
+        else:
+            while f"slot_{next_id}" in used_ids:
+                next_id += 1
+            slot_id = f"slot_{next_id}"
+        used_ids.add(slot_id)
+
+        slot = {
+            "slot_id": slot_id,
+            "enabled": bool(raw.get("enabled", True)),
+            "days": days,
+            "start": start_parsed[2],
+            "end": end_parsed[2],
+            "mode": mode,
+            "limit_a": limit_a,
+        }
+        if any(slots_overlap(slot, existing) for existing in normalized):
+            return [], "overlapping_slots"
+        normalized.append(slot)
+
+    return normalized, None
 
 
 class ChargerOptionsFlowMixin:
@@ -379,24 +497,22 @@ class ChargerOptionsFlowMixin:
                     "mode": user_input["mode"],
                     "limit_a": user_input.get("limit_a"),
                 }
-                if slot["start"] == slot["end"]:
-                    errors["base"] = "incomplete_window"
-                elif any(slots_overlap(slot, other) for other in slots):
-                    errors["base"] = "overlapping_slots"
-                elif len(slots) >= MAX_CHARGER_SLOTS:
-                    errors["base"] = "charger_too_many_slots"
+                validated, err = validate_charger_slots([*slots, slot], charger)
+                if err is not None:
+                    errors["base"] = err
                 else:
-                    slots.append(slot)
+                    slots = validated
             if not errors:
                 charger["time_slots"] = slots
                 self.config_data["chargers"] = [charger, *chargers[1:]]
                 return await self._save_and_finish()
+        min_a, max_a = _charger_current_bounds(charger)
         schema = vol.Schema({
             vol.Required("days", default=list(WEEKDAYS)): _select(WEEKDAYS, "weekday", multiple=True),
             vol.Required("start", default="00:00:00"): TimeSelector(),
             vol.Required("end", default="06:00:00"): TimeSelector(),
             vol.Required("mode", default=MODE_FAST): _select(SLOT_MODES, "charger_mode"),
-            vol.Optional("limit_a"): _number(0, 80, 1, "A"),
+            vol.Optional("limit_a"): _number(min_a, max_a, 1, "A"),
             vol.Optional("clear_slots", default=False): bool,
         })
         return self.async_show_form(

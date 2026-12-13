@@ -61,6 +61,10 @@ const I18N = {
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
+    evSlots: "Scheduled slots", evSlotsEmpty: "No scheduled slots. Outside slots the charger is off.", evSlotAdd: "Add slot", evSlotSave: "Save", evSlotCancel: "Cancel", evSlotEdit: "Edit slot", evSlotDelete: "Delete slot", evSlotActive: "Active", evSlotDays: "Days", evSlotStart: "Start", evSlotEnd: "End", evSlotMode: "Mode", evSlotLimit: "Current limit (optional)", evSlotLimitNone: "No limit", evSlotEnabled: "Enabled",
+    evSlotModeOff: "Off", evSlotModeFast: "Fast", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + minimum", evSlotModeCheap: "Cheapest hours",
+    evDayMon: "Mon", evDayTue: "Tue", evDayWed: "Wed", evDayThu: "Thu", evDayFri: "Fri", evDaySat: "Sat", evDaySun: "Sun",
+    evSlotErrDays: "Select at least one day.", evSlotErrTime: "Start and end times must be different.", evSlotErrOverlap: "This slot overlaps with an existing slot.", evSlotErrMax: "Maximum {max} slots allowed.", evSlotErrLimit: "Current limit must be between {min} and {max} A.", evSlotErrMode: "Select a valid charging mode.", evSlotErrSave: "Could not save scheduled slots.",
     tabResumen: "Overview", tabBaterias: "Batteries", tabControl: "Control",
     moreInfo: "Show history",
     zoomReset: "All",
@@ -155,6 +159,10 @@ const I18N = {
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
+    evSlots: "Franjas programadas", evSlotsEmpty: "Sin franjas programadas. Fuera de las franjas el cargador está apagado.", evSlotAdd: "Añadir franja", evSlotSave: "Guardar", evSlotCancel: "Cancelar", evSlotEdit: "Editar franja", evSlotDelete: "Eliminar franja", evSlotActive: "Activa", evSlotDays: "Días", evSlotStart: "Inicio", evSlotEnd: "Fin", evSlotMode: "Modo", evSlotLimit: "Límite de corriente (opcional)", evSlotLimitNone: "Sin límite", evSlotEnabled: "Activa",
+    evSlotModeOff: "Apagado", evSlotModeFast: "Rápido", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínimo", evSlotModeCheap: "Horas baratas",
+    evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mié", evDayThu: "Jue", evDayFri: "Vie", evDaySat: "Sáb", evDaySun: "Dom",
+    evSlotErrDays: "Selecciona al menos un día.", evSlotErrTime: "La hora de inicio y fin deben ser distintas.", evSlotErrOverlap: "Esta franja se solapa con otra existente.", evSlotErrMax: "Máximo {max} franjas permitidas.", evSlotErrLimit: "El límite de corriente debe estar entre {min} y {max} A.", evSlotErrMode: "Selecciona un modo de carga válido.", evSlotErrSave: "No se pudieron guardar las franjas programadas.",
     tabResumen: "Resumen", tabBaterias: "Baterías", tabControl: "Control",
     moreInfo: "Ver histórico",
     zoomReset: "Todo",
@@ -252,6 +260,10 @@ const I18N = {
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
+    evSlots: "Franges programades", evSlotsEmpty: "Sense franges programades. Fora de les franges el carregador està apagat.", evSlotAdd: "Afegeix franja", evSlotSave: "Desa", evSlotCancel: "Cancel·la", evSlotEdit: "Edita franja", evSlotDelete: "Suprimeix franja", evSlotActive: "Activa", evSlotDays: "Dies", evSlotStart: "Inici", evSlotEnd: "Fi", evSlotMode: "Mode", evSlotLimit: "Límit de corrent (opcional)", evSlotLimitNone: "Sense límit", evSlotEnabled: "Activa",
+    evSlotModeOff: "Apagat", evSlotModeFast: "Ràpid", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínim", evSlotModeCheap: "Hores barates",
+    evDayMon: "Dl", evDayTue: "Dm", evDayWed: "Dc", evDayThu: "Dj", evDayFri: "Dv", evDaySat: "Ds", evDaySun: "Dg",
+    evSlotErrDays: "Selecciona almenys un dia.", evSlotErrTime: "L'hora d'inici i de fi han de ser diferents.", evSlotErrOverlap: "Aquesta franja es solapa amb una altra existent.", evSlotErrMax: "Màxim {max} franges permeses.", evSlotErrLimit: "El límit de corrent ha d'estar entre {min} i {max} A.", evSlotErrMode: "Selecciona un mode de càrrega vàlid.", evSlotErrSave: "No s'han pogut desar les franges programades.",
     tabResumen: "Resum", tabBaterias: "Bateries", tabControl: "Control",
     moreInfo: "Veure històric",
     zoomReset: "Tot",
@@ -344,6 +356,10 @@ const I18N = {
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
+    evSlots: "Zeitfenster", evSlotsEmpty: "Keine Zeitfenster konfiguriert. Außerhalb ist das Ladegerät aus.", evSlotAdd: "Zeitfenster hinzufügen", evSlotSave: "Speichern", evSlotCancel: "Abbrechen", evSlotEdit: "Zeitfenster bearbeiten", evSlotDelete: "Zeitfenster löschen", evSlotActive: "Aktiv", evSlotDays: "Tage", evSlotStart: "Beginn", evSlotEnd: "Ende", evSlotMode: "Modus", evSlotLimit: "Stromgrenze (optional)", evSlotLimitNone: "Kein Limit", evSlotEnabled: "Aktiviert",
+    evSlotModeOff: "Aus", evSlotModeFast: "Schnell", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + Minimum", evSlotModeCheap: "Günstigste Stunden",
+    evDayMon: "Mo", evDayTue: "Di", evDayWed: "Mi", evDayThu: "Do", evDayFri: "Fr", evDaySat: "Sa", evDaySun: "So",
+    evSlotErrDays: "Mindestens einen Tag auswählen.", evSlotErrTime: "Start- und Endzeit müssen unterschiedlich sein.", evSlotErrOverlap: "Dieses Zeitfenster überschneidet sich mit einem bestehenden.", evSlotErrMax: "Maximal {max} Zeitfenster erlaubt.", evSlotErrLimit: "Die Stromgrenze muss zwischen {min} und {max} A liegen.", evSlotErrMode: "Einen gültigen Lademodus auswählen.", evSlotErrSave: "Zeitfenster konnten nicht gespeichert werden.",
     tabResumen: "Übersicht", tabBaterias: "Batterien", tabControl: "Steuerung",
     moreInfo: "Verlauf anzeigen",
     zoomReset: "Alles",
@@ -436,6 +452,10 @@ const I18N = {
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
+    evSlots: "Plages programmées", evSlotsEmpty: "Aucune plage programmée. Hors plage, la borne est arrêtée.", evSlotAdd: "Ajouter une plage", evSlotSave: "Enregistrer", evSlotCancel: "Annuler", evSlotEdit: "Modifier la plage", evSlotDelete: "Supprimer la plage", evSlotActive: "Active", evSlotDays: "Jours", evSlotStart: "Début", evSlotEnd: "Fin", evSlotMode: "Mode", evSlotLimit: "Limite de courant (optionnel)", evSlotLimitNone: "Aucune limite", evSlotEnabled: "Activée",
+    evSlotModeOff: "Arrêt", evSlotModeFast: "Rapide", evSlotModeSolar: "Solaire", evSlotModeSolarMin: "Solaire + minimum", evSlotModeCheap: "Heures les moins chères",
+    evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mer", evDayThu: "Jeu", evDayFri: "Ven", evDaySat: "Sam", evDaySun: "Dim",
+    evSlotErrDays: "Sélectionnez au moins un jour.", evSlotErrTime: "L'heure de début et de fin doivent être différentes.", evSlotErrOverlap: "Ce créneau chevauche une plage existante.", evSlotErrMax: "Maximum {max} plages autorisées.", evSlotErrLimit: "La limite de courant doit être comprise entre {min} et {max} A.", evSlotErrMode: "Sélectionnez un mode de charge valide.", evSlotErrSave: "Impossible d'enregistrer les plages programmées.",
     tabResumen: "Résumé", tabBaterias: "Batteries", tabControl: "Contrôle",
     moreInfo: "Voir l'historique",
     zoomReset: "Tout",
@@ -528,6 +548,10 @@ const I18N = {
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
+    evSlots: "Geplande tijdvakken", evSlotsEmpty: "Geen geplande tijdvakken. Daarbuiten staat de lader uit.", evSlotAdd: "Tijdvak toevoegen", evSlotSave: "Opslaan", evSlotCancel: "Annuleren", evSlotEdit: "Tijdvak bewerken", evSlotDelete: "Tijdvak verwijderen", evSlotActive: "Actief", evSlotDays: "Dagen", evSlotStart: "Begin", evSlotEnd: "Einde", evSlotMode: "Modus", evSlotLimit: "Stroomlimiet (optioneel)", evSlotLimitNone: "Geen limiet", evSlotEnabled: "Ingeschakeld",
+    evSlotModeOff: "Uit", evSlotModeFast: "Snel", evSlotModeSolar: "Zon", evSlotModeSolarMin: "Zon + minimum", evSlotModeCheap: "Goedkoopste uren",
+    evDayMon: "Ma", evDayTue: "Di", evDayWed: "Wo", evDayThu: "Do", evDayFri: "Vr", evDaySat: "Za", evDaySun: "Zo",
+    evSlotErrDays: "Selecteer minstens één dag.", evSlotErrTime: "Begin- en eindtijd moeten verschillend zijn.", evSlotErrOverlap: "Dit tijdvak overlapt met een bestaand tijdvak.", evSlotErrMax: "Maximaal {max} tijdvakken toegestaan.", evSlotErrLimit: "De stroomlimiet moet tussen {min} en {max} A liggen.", evSlotErrMode: "Selecteer een geldige laadmodus.", evSlotErrSave: "Geplande tijdvakken konden niet worden opgeslagen.",
     tabResumen: "Overzicht", tabBaterias: "Batterijen", tabControl: "Bediening",
     moreInfo: "Geschiedenis tonen",
     zoomReset: "Alles",
@@ -1041,6 +1065,18 @@ const EV_CONTROLS = [
   { key: "charger_battery_supply", domain: "switch", icon: "mdi:home-battery-outline" },
   { key: "charger_home_reserve_soc", domain: "number", icon: "mdi:home-percent-outline" },
 ];
+
+const EV_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const EV_SLOT_MODES = ["off", "fast", "solar", "solar_min", "cheap"];
+const EV_MAX_SLOTS = 8;
+const EV_DAY_I18N = {
+  mon: "evDayMon", tue: "evDayTue", wed: "evDayWed", thu: "evDayThu",
+  fri: "evDayFri", sat: "evDaySat", sun: "evDaySun",
+};
+const EV_SLOT_MODE_I18N = {
+  off: "evSlotModeOff", fast: "evSlotModeFast", solar: "evSlotModeSolar",
+  solar_min: "evSlotModeSolarMin", cheap: "evSlotModeCheap",
+};
 
 // Per-battery control entities, matched by translation_key. A control is only
 // rendered when its entity is enabled (has a live state); most default to
@@ -2855,6 +2891,315 @@ class MarstekVenusPanel extends HTMLElement {
       + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
   }
 
+  _evSlotTimeMinutes(text) {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(text || "").trim());
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2]), sec = m[3] ? Number(m[3]) : 0;
+    if (h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) return null;
+    return h * 60 + min;
+  }
+
+  _evSlotsOverlap(a, b) {
+    const sa = this._evSlotTimeMinutes(a && a.start);
+    const ea = this._evSlotTimeMinutes(a && a.end);
+    const sb = this._evSlotTimeMinutes(b && b.start);
+    const eb = this._evSlotTimeMinutes(b && b.end);
+    if (sa == null || ea == null || sb == null || eb == null) return false;
+    const daysA = new Set(Array.isArray(a.days) ? a.days : EV_WEEKDAYS);
+    const daysB = new Set(Array.isArray(b.days) ? b.days : EV_WEEKDAYS);
+    const inWin = (dayIdx, minOfDay, days, s, e) => {
+      const today = EV_WEEKDAYS[dayIdx];
+      const yesterday = EV_WEEKDAYS[(dayIdx + 6) % 7];
+      return s <= e
+        ? (days.has(today) && minOfDay >= s && minOfDay < e)
+        : ((days.has(today) && minOfDay >= s) || (days.has(yesterday) && minOfDay < e));
+    };
+    for (let d = 0; d < 7; d++) {
+      for (let m = 0; m < 1440; m++) {
+        if (inWin(d, m, daysA, sa, ea) && inWin(d, m, daysB, sb, eb)) return true;
+      }
+    }
+    return false;
+  }
+
+  _evSlotErrorText(code, fallback, minA, maxA) {
+    if (code === "charger_slot_days_required") return this._t("evSlotErrDays");
+    if (code === "incomplete_window") return this._t("evSlotErrTime");
+    if (code === "overlapping_slots") return this._t("evSlotErrOverlap");
+    if (code === "charger_too_many_slots") return this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+    if (code === "charger_slot_limit_invalid") return this._t("evSlotErrLimit", { min: minA, max: maxA });
+    if (code === "charger_slot_mode_invalid") return this._t("evSlotErrMode");
+    return fallback || this._t("evSlotErrSave");
+  }
+
+  _evValidateSlots(slots, minA, maxA) {
+    if (!Array.isArray(slots) || slots.length > EV_MAX_SLOTS) {
+      return this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+    }
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i] || {};
+      const days = Array.isArray(s.days) ? s.days.filter((d) => EV_WEEKDAYS.includes(d)) : [];
+      if (!days.length) return this._t("evSlotErrDays");
+      const sm = this._evSlotTimeMinutes(s.start);
+      const em = this._evSlotTimeMinutes(s.end);
+      if (sm == null || em == null || sm === em) return this._t("evSlotErrTime");
+      if (!EV_SLOT_MODES.includes(s.mode)) return this._t("evSlotErrMode");
+      if (s.limit_a !== null && s.limit_a !== undefined && s.limit_a !== "") {
+        const lim = Number(s.limit_a);
+        if (!Number.isFinite(lim) || lim < minA || lim > maxA) {
+          return this._t("evSlotErrLimit", { min: minA, max: maxA });
+        }
+      }
+      for (let j = 0; j < i; j++) {
+        if (this._evSlotsOverlap(s, slots[j])) return this._t("evSlotErrOverlap");
+      }
+    }
+    return null;
+  }
+
+  _evFormatSlotDays(days) {
+    const set = new Set(Array.isArray(days) ? days : []);
+    return EV_WEEKDAYS.filter((d) => set.has(d)).map((d) => this._t(EV_DAY_I18N[d])).join(" · ");
+  }
+
+  _evSlotModeLabel(mode) {
+    return EV_SLOT_MODE_I18N[mode] ? this._t(EV_SLOT_MODE_I18N[mode]) : String(mode || "");
+  }
+
+  async _evSaveSlots(r, nextSlots) {
+    const { chargerKey, minA, maxA } = r.slotsMeta;
+    const validationErr = this._evValidateSlots(nextSlots, minA, maxA);
+    if (validationErr) {
+      r.slotsUi.error = validationErr;
+      this._renderChargerSlots(r);
+      return false;
+    }
+    if (!chargerKey || !this._hass || !this._hass.callWS) {
+      r.slotsUi.error = this._t("evSlotErrSave");
+      this._renderChargerSlots(r);
+      return false;
+    }
+    r.slotsUi.saving = true;
+    r.slotsUi.error = null;
+    this._renderChargerSlots(r);
+    try {
+      const res = await this._hass.callWS({
+        type: "omnibattery/set_charger_slots",
+        charger_key: chargerKey,
+        time_slots: nextSlots,
+      });
+      r.slotsUi.saving = false;
+      r.slotsUi.editing = null;
+      r.slotsUi.error = null;
+      r.slotsMeta.slots = res && Array.isArray(res.time_slots) ? res.time_slots : nextSlots;
+      r.slotsUi.lastSig = null;
+      this._renderChargerSlotsForm(r);
+      this._renderChargerSlots(r);
+      return true;
+    } catch (err) {
+      r.slotsUi.saving = false;
+      r.slotsUi.error = this._evSlotErrorText(err && err.code, err && err.message, minA, maxA);
+      r.slotsUi.lastSig = null;
+      this._renderChargerSlots(r);
+      return false;
+    }
+  }
+
+  _openChargerSlotForm(r, index) {
+    const slots = r.slotsMeta.slots || [];
+    if (index < 0 && slots.length >= EV_MAX_SLOTS) {
+      r.slotsUi.error = this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+      this._renderChargerSlots(r);
+      return;
+    }
+    const existing = index >= 0 ? slots[index] : null;
+    r.slotsUi.error = null;
+    r.slotsUi.editing = existing
+      ? {
+          index,
+          slot_id: existing.slot_id || null,
+          days: Array.isArray(existing.days) ? [...existing.days] : [...EV_WEEKDAYS],
+          start: String(existing.start || "00:00").slice(0, 5),
+          end: String(existing.end || "06:00").slice(0, 5),
+          mode: EV_SLOT_MODES.includes(existing.mode) ? existing.mode : "fast",
+          limit_a: existing.limit_a == null ? "" : String(existing.limit_a),
+          enabled: existing.enabled !== false,
+        }
+      : {
+          index: -1,
+          slot_id: null,
+          days: [...EV_WEEKDAYS],
+          start: "00:00",
+          end: "06:00",
+          mode: "fast",
+          limit_a: "",
+          enabled: true,
+        };
+    this._renderChargerSlotsForm(r);
+    this._renderChargerSlots(r);
+  }
+
+  _renderChargerSlotsForm(r) {
+    const form = r.slotsForm;
+    const ed = r.slotsUi.editing;
+    if (!ed) {
+      form.hidden = true;
+      form.innerHTML = "";
+      return;
+    }
+    const { minA, maxA } = r.slotsMeta;
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    form.hidden = false;
+    form.innerHTML =
+      `<div class="ev-slot-field">` +
+        `<span class="ev-slot-lbl">${esc(this._t("evSlotDays"))}</span>` +
+        `<div class="ev-day-pills">${EV_WEEKDAYS.map((d) =>
+          `<button type="button" class="ev-day-pill${ed.days.includes(d) ? " on" : ""}" data-day="${d}">${esc(this._t(EV_DAY_I18N[d]))}</button>`
+        ).join("")}</div>` +
+      `</div>` +
+      `<div class="ev-slot-grid">` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotStart"))}</span>` +
+          `<input type="time" class="ev-slot-input ev-slot-start" value="${esc(ed.start)}"></label>` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotEnd"))}</span>` +
+          `<input type="time" class="ev-slot-input ev-slot-end" value="${esc(ed.end)}"></label>` +
+      `</div>` +
+      `<div class="ev-slot-grid">` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotMode"))}</span>` +
+          `<select class="ctl-select ev-slot-mode">${EV_SLOT_MODES.map((m) =>
+            `<option value="${m}"${ed.mode === m ? " selected" : ""}>${esc(this._evSlotModeLabel(m))}</option>`
+          ).join("")}</select></label>` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotLimit"))}</span>` +
+          `<div class="ev-slot-limit-wrap"><input type="number" class="ev-slot-input ev-slot-limit" min="${minA}" max="${maxA}" step="1" placeholder="${esc(this._t("evSlotLimitNone"))}" value="${esc(ed.limit_a)}"><span class="dim">A</span></div></label>` +
+      `</div>` +
+      `<div class="ev-slot-form-foot">` +
+        `<label class="ev-slot-enable-row"><span>${esc(this._t("evSlotEnabled"))}</span>` +
+          `<button type="button" class="ctl-toggle ev-slot-form-enabled${ed.enabled ? " on" : ""}"><span class="ctl-knob"></span></button></label>` +
+        `<div class="ev-slot-actions">` +
+          `<button type="button" class="ev-slot-btn ev-slot-cancel">${esc(this._t("evSlotCancel"))}</button>` +
+          `<button type="button" class="ev-slot-btn ev-slot-btn-primary ev-slot-save">${esc(this._t("evSlotSave"))}</button>` +
+        `</div>` +
+      `</div>`;
+
+    for (const pill of form.querySelectorAll(".ev-day-pill")) {
+      pill.addEventListener("click", () => {
+        const day = pill.dataset.day;
+        if (ed.days.includes(day)) {
+          ed.days = ed.days.filter((d) => d !== day);
+          pill.classList.remove("on");
+        } else {
+          ed.days = EV_WEEKDAYS.filter((d) => d === day || ed.days.includes(d));
+          pill.classList.add("on");
+        }
+      });
+    }
+    const startEl = form.querySelector(".ev-slot-start");
+    const endEl = form.querySelector(".ev-slot-end");
+    const modeEl = form.querySelector(".ev-slot-mode");
+    const limitEl = form.querySelector(".ev-slot-limit");
+    const enabledBtn = form.querySelector(".ev-slot-form-enabled");
+    startEl.addEventListener("input", () => { ed.start = startEl.value; });
+    endEl.addEventListener("input", () => { ed.end = endEl.value; });
+    modeEl.addEventListener("change", () => { ed.mode = modeEl.value; });
+    limitEl.addEventListener("input", () => { ed.limit_a = limitEl.value; });
+    enabledBtn.addEventListener("click", () => {
+      ed.enabled = !ed.enabled;
+      enabledBtn.classList.toggle("on", ed.enabled);
+    });
+    form.querySelector(".ev-slot-cancel").addEventListener("click", () => {
+      r.slotsUi.editing = null;
+      r.slotsUi.error = null;
+      this._renderChargerSlotsForm(r);
+      this._renderChargerSlots(r);
+    });
+    form.querySelector(".ev-slot-save").addEventListener("click", () => {
+      if (r.slotsUi.saving) return;
+      const candidate = {
+        ...(ed.slot_id ? { slot_id: ed.slot_id } : {}),
+        enabled: ed.enabled,
+        days: [...ed.days],
+        start: startEl.value,
+        end: endEl.value,
+        mode: modeEl.value,
+        limit_a: limitEl.value === "" ? null : Number(limitEl.value),
+      };
+      const current = [...(r.slotsMeta.slots || [])];
+      if (ed.index >= 0 && ed.index < current.length) current[ed.index] = candidate;
+      else current.push(candidate);
+      this._evSaveSlots(r, current);
+    });
+  }
+
+  _renderChargerSlots(r) {
+    const { slots, activeSlotId } = r.slotsMeta;
+    const saving = Boolean(r.slotsUi.saving);
+    r.slotsAddBtn.disabled = saving || slots.length >= EV_MAX_SLOTS;
+    if (r.slotsUi.error) {
+      r.slotsErr.hidden = false;
+      r.slotsErr.textContent = r.slotsUi.error;
+    } else {
+      r.slotsErr.hidden = true;
+      r.slotsErr.textContent = "";
+    }
+    const saveBtn = r.slotsForm.querySelector && r.slotsForm.querySelector(".ev-slot-save");
+    if (saveBtn) saveBtn.disabled = saving;
+
+    const sig = JSON.stringify([slots, activeSlotId, saving]);
+    if (sig === r.slotsUi.lastSig) return;
+    r.slotsUi.lastSig = sig;
+
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    if (!slots.length) {
+      r.slotsList.innerHTML = `<div class="ev-plan-empty">${esc(this._t("evSlotsEmpty"))}</div>`;
+      return;
+    }
+    r.slotsList.innerHTML = slots.map((s, idx) => {
+      const enabled = s.enabled !== false;
+      const isActive = Boolean(activeSlotId && s.slot_id === activeSlotId && enabled);
+      const timeRange = `${String(s.start || "").slice(0, 5)}–${String(s.end || "").slice(0, 5)}`;
+      const limitTxt = s.limit_a != null ? ` · ${esc(s.limit_a)} A` : "";
+      const activeBadge = isActive ? `<span class="chip chip-good ev-slot-active-chip">${esc(this._t("evSlotActive"))}</span>` : "";
+      return (
+        `<div class="ev-slot-item${isActive ? " is-active" : ""}${enabled ? "" : " is-disabled"}" data-slot-idx="${idx}">` +
+          `<button type="button" class="ctl-toggle ev-slot-toggle${enabled ? " on" : ""}" data-slot-idx="${idx}" ${saving ? "disabled" : ""} aria-label="${esc(this._t("evSlotEnabled"))}"><span class="ctl-knob"></span></button>` +
+          `<div class="ev-slot-main">` +
+            `<div class="ev-slot-top"><b>${esc(timeRange)}</b><span>${esc(this._evSlotModeLabel(s.mode))}${limitTxt}</span>${activeBadge}</div>` +
+            `<div class="ev-slot-days">${esc(this._evFormatSlotDays(s.days))}</div>` +
+          `</div>` +
+          `<div class="ev-slot-btns">` +
+            `<button type="button" class="ev-slot-icon-btn ev-slot-edit" data-slot-idx="${idx}" ${saving ? "disabled" : ""} title="${esc(this._t("evSlotEdit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>` +
+            `<button type="button" class="ev-slot-icon-btn ev-slot-del" data-slot-idx="${idx}" ${saving ? "disabled" : ""} title="${esc(this._t("evSlotDelete"))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` +
+          `</div>` +
+        `</div>`
+      );
+    }).join("");
+
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-toggle")) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotIdx);
+        const current = r.slotsMeta.slots || [];
+        if (idx < 0 || idx >= current.length) return;
+        const next = current.map((slot, i) => (i === idx ? { ...slot, enabled: slot.enabled === false } : slot));
+        this._evSaveSlots(r, next);
+      });
+    }
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-edit")) {
+      btn.addEventListener("click", () => this._openChargerSlotForm(r, Number(btn.dataset.slotIdx)));
+    }
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-del")) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotIdx);
+        const current = r.slotsMeta.slots || [];
+        if (idx < 0 || idx >= current.length) return;
+        if (r.slotsUi.editing && r.slotsUi.editing.index === idx) {
+          r.slotsUi.editing = null;
+          this._renderChargerSlotsForm(r);
+        }
+        const next = current.filter((_, i) => i !== idx);
+        this._evSaveSlots(r, next);
+      });
+    }
+  }
+
   /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
    *  Built once per entity set; _patchChargerCard only updates values, so an
    *  open select or a dragged slider survives the telemetry ticks. */
@@ -2921,12 +3266,25 @@ class MarstekVenusPanel extends HTMLElement {
     }
     body.appendChild(controls);
 
+    const slotsSect = document.createElement("div");
+    slotsSect.className = "bat-sect ev-slots-sect";
+    slotsSect.style.display = "none";
+    slotsSect.innerHTML =
+      `<div class="ev-slots-head">` +
+        `<div class="bat-sect-t">${this._t("evSlots")}</div>` +
+        `<button type="button" class="ev-slot-add-btn"><ha-icon icon="mdi:plus"></ha-icon><span>${this._t("evSlotAdd")}</span></button>` +
+      `</div>` +
+      `<div class="ev-slot-err" hidden></div>` +
+      `<div class="ev-slots-list"></div>` +
+      `<div class="ev-slot-form" hidden></div>`;
+    body.appendChild(slotsSect);
+
     const plan = document.createElement("div");
     plan.className = "bat-sect";
     plan.innerHTML = `<div class="bat-sect-t">${this._t("evPlan")}</div><div class="ev-plan"></div>`;
     body.appendChild(plan);
 
-    return {
+    const ref = {
       card,
       name: card.querySelector(".bat-name"),
       car: card.querySelector(".ev-car"),
@@ -2939,9 +3297,18 @@ class MarstekVenusPanel extends HTMLElement {
       M,
       store,
       rows,
+      slotsSect,
+      slotsAddBtn: slotsSect.querySelector(".ev-slot-add-btn"),
+      slotsErr: slotsSect.querySelector(".ev-slot-err"),
+      slotsList: slotsSect.querySelector(".ev-slots-list"),
+      slotsForm: slotsSect.querySelector(".ev-slot-form"),
+      slotsMeta: { chargerKey: null, slots: [], minA: 6, maxA: 16, activeSlotId: null },
+      slotsUi: { editing: null, saving: false, error: null, lastSig: null },
       plan: plan.querySelector(".ev-plan"),
       planHtml: null,
     };
+    ref.slotsAddBtn.addEventListener("click", () => this._openChargerSlotForm(ref, -1));
+    return ref;
   }
 
   _patchChargerCard(r, c) {
@@ -3000,6 +3367,19 @@ class MarstekVenusPanel extends HTMLElement {
     // a pick by hand lasts one session: with no car plugged in there is none
     const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
     for (const el of r.rows.charger_vehicle || []) el.style.display = plugged ? "" : "none";
+
+    const isScheduled = this._sval(st("charger_mode")) === "scheduled";
+    r.slotsSect.style.display = isScheduled ? "" : "none";
+    const ctlAttrs = (control && control.attributes) || {};
+    const limitAttrs = (st("charger_limit_a") && st("charger_limit_a").attributes) || {};
+    r.slotsMeta = {
+      chargerKey: ctlAttrs.charger_key || c.chargerKey || null,
+      slots: Array.isArray(ctlAttrs.time_slots) ? ctlAttrs.time_slots : [],
+      minA: Number(ctlAttrs.min_current_a ?? limitAttrs.min ?? 6),
+      maxA: Number(ctlAttrs.max_current_a ?? limitAttrs.max ?? 16),
+      activeSlotId: ctlAttrs.slot || null,
+    };
+    if (isScheduled) this._renderChargerSlots(r);
 
     const html = this._chargerPlanHtml(control && control.attributes.plan);
     if (html !== r.planHtml) {
@@ -9205,6 +9585,43 @@ class MarstekVenusPanel extends HTMLElement {
       .ev-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
       .ev-row b { font-weight: 600; text-align: right; }
       .ev-plan-empty { color: var(--ink-mid); padding: 6px 0; }
+      .ev-slots-sect { border-top: 1px solid var(--line); padding-top: 12px; }
+      .ev-slots-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .ev-slot-add-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); font-family: var(--font-ui); font-size: 12px; font-weight: 600; cursor: pointer; --mdc-icon-size: 14px; }
+      .ev-slot-add-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .ev-slots-list { display: flex; flex-direction: column; gap: 8px; }
+      .ev-slot-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+      .ev-slot-item.is-active { border-color: var(--accent-line); }
+      .ev-slot-item.is-disabled { opacity: 0.58; }
+      .ev-slot-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .ev-slot-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+      .ev-slot-top b { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 600; }
+      .ev-slot-top span { color: var(--ink-mid); font-size: 12.5px; }
+      .ev-slot-active-chip { padding: 1px 7px; font-size: 10.5px; }
+      .ev-slot-days { font-size: 11.5px; color: var(--ink-dim); }
+      .ev-slot-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+      .ev-slot-icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-1); color: var(--ink-mid); cursor: pointer; --mdc-icon-size: 15px; }
+      .ev-slot-icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+      .ev-slot-icon-btn.ev-slot-del:hover { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); }
+      .ev-slot-err { padding: 7px 10px; border-radius: 9px; border: 1px solid oklch(0.7 0.18 25 / 0.45); background: oklch(0.7 0.18 25 / 0.12); color: oklch(0.78 0.15 25); font-size: 12px; }
+      .ev-slot-form { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-2); }
+      .ev-slot-form[hidden], .ev-slot-err[hidden] { display: none; }
+      .ev-slot-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+      .ev-slot-lbl { font-size: 11.5px; font-weight: 600; color: var(--ink-mid); }
+      .ev-day-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+      .ev-day-pill { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+      .ev-day-pill.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .ev-slot-input { width: 100%; box-sizing: border-box; font-family: var(--font-ui); font-size: 13px; color: var(--ink); background: var(--bg-1); border: 1px solid var(--line-strong); border-radius: 9px; padding: 5px 8px; }
+      .ev-slot-limit-wrap { display: flex; align-items: center; gap: 6px; }
+      .ev-slot-limit-wrap .ev-slot-input { flex: 1 1 auto; min-width: 0; }
+      .ev-slot-form-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
+      .ev-slot-enable-row { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-mid); }
+      .ev-slot-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+      .ev-slot-btn { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+      .ev-slot-btn:hover { color: var(--ink); }
+      .ev-slot-btn-primary { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-slot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
       .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 80px 20px; color: var(--ink-mid); --mdc-icon-size: 48px; }
       .placeholder ha-icon { color: var(--ink-dim); }
       .placeholder h3 { font-family: var(--font-display); font-size: 22px; color: var(--ink); }

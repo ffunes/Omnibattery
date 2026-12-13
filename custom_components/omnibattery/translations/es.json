@@ -1907,7 +1907,10 @@
       "charger_limits_invalid": "Mínima ≤ segura ≤ máxima.",
       "vehicle_incomplete": "Un coche necesita nombre, sensor de SOC, capacidad de la batería y sensor de 'conectado'.",
       "charger_too_many_slots": "Demasiadas franjas.",
-      "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar."
+      "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.",
+      "charger_slot_days_required": "Selecciona al menos un día.",
+      "charger_slot_mode_invalid": "Selecciona un modo de carga válido para la franja.",
+      "charger_slot_limit_invalid": "El límite de corriente debe estar dentro de los límites del cargador."
     }
   },
   "selector": {
@@ -3625,6 +3628,18 @@
     },
     "manual_control_required": {
       "message": "{battery} está bajo control automático, así que Force Mode y las consignas de carga/descarga se sobrescriben en cada ciclo de control. Activa el modo manual (para todo el sistema o para esta batería) antes de enviarle órdenes directamente."
+    },
+    "charger_not_found": {
+      "message": "No se encontró el cargador VE."
+    },
+    "charger_slot_days_required": {
+      "message": "Selecciona al menos un día de la semana."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Selecciona un modo de carga válido para la franja programada."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "El límite de corriente debe estar dentro de los límites del cargador."
     }
   },
   "services": {

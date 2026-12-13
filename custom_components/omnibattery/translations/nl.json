@@ -1907,7 +1907,10 @@
       "charger_limits_invalid": "Minimum ≤ veilig ≤ maximum.",
       "vehicle_incomplete": "Een auto heeft een naam, zijn SOC-sensor, zijn accucapaciteit en zijn sensor 'verbonden' nodig.",
       "charger_too_many_slots": "Te veel tijdvakken.",
-      "charger_needs_switch": "Zonder laadschakelaar moet de stroomentiteit 0 A accepteren, anders kan de lader niet pauzeren."
+      "charger_needs_switch": "Zonder laadschakelaar moet de stroomentiteit 0 A accepteren, anders kan de lader niet pauzeren.",
+      "charger_slot_days_required": "Selecteer minstens één dag.",
+      "charger_slot_mode_invalid": "Selecteer een geldige laadmodus voor het tijdvak.",
+      "charger_slot_limit_invalid": "De stroomlimiet moet binnen de grenzen van de lader blijven."
     }
   },
   "selector": {
@@ -3625,6 +3628,18 @@
     },
     "manual_control_required": {
       "message": "{battery} staat onder automatische besturing, dus Force Mode en de laad-/ontlaadsetpoints worden elke regelcyclus overschreven. Zet eerst Manual Mode aan (systeembreed of voor deze accu) voordat je hem rechtstreeks aanstuurt."
+    },
+    "charger_not_found": {
+      "message": "EV-lader niet gevonden."
+    },
+    "charger_slot_days_required": {
+      "message": "Selecteer minstens één weekdag."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Selecteer een geldige laadmodus voor het geplande tijdvak."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "De stroomlimiet moet binnen de grenzen van de lader blijven."
     }
   },
   "services": {

@@ -1907,7 +1907,10 @@
       "charger_limits_invalid": "Mínim ≤ segur ≤ màxim.",
       "vehicle_incomplete": "Un cotxe necessita nom, sensor de SOC, capacitat de la bateria i sensor de 'connectat'.",
       "charger_too_many_slots": "Massa franges.",
-      "charger_needs_switch": "Sense interruptor de càrrega, l'entitat de corrent ha d'acceptar 0 A; si no, el carregador no pot pausar."
+      "charger_needs_switch": "Sense interruptor de càrrega, l'entitat de corrent ha d'acceptar 0 A; si no, el carregador no pot pausar.",
+      "charger_slot_days_required": "Selecciona almenys un dia.",
+      "charger_slot_mode_invalid": "Selecciona un mode de càrrega vàlid per a la franja.",
+      "charger_slot_limit_invalid": "El límit de corrent ha d'estar dins dels límits del carregador."
     }
   },
   "selector": {
@@ -3625,6 +3628,18 @@
     },
     "manual_control_required": {
       "message": "{battery} està sota control automàtic, així que Force Mode i els punts de consigna de càrrega/descàrrega es reescriuen a cada cicle de control. Activa el mode manual (per a tot el sistema o per a aquesta bateria) abans de donar-li ordres directament."
+    },
+    "charger_not_found": {
+      "message": "No s'ha trobat el carregador VE."
+    },
+    "charger_slot_days_required": {
+      "message": "Selecciona almenys un dia de la setmana."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Selecciona un mode de càrrega vàlid per a la franja programada."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "El límit de corrent ha d'estar dins dels límits del carregador."
     }
   },
   "services": {

@@ -12666,6 +12666,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: list) -> bool:
     """Set up the entry; every battery coordinator created is added to ``opened``."""
     _async_register_services(hass)
+    from .chargers.websocket import async_register_charger_websocket
+
+    async_register_charger_websocket(hass)
     hass.data.setdefault(DOMAIN, {})
 
     # Entries saved by early transition builds could contain both horizons.

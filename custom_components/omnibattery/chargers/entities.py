@@ -207,7 +207,8 @@ class ChargerDeparture(_ChargerEntity, DateTimeEntity):
 class ChargerSensor(_ChargerEntity, SensorEntity):
     # The decision details change every cycle: shown live, never recorded.
     _unrecorded_attributes = frozenset({
-        "mode", "priority", "slot", "target_a", "sent_a", "budget_w", "controlled",
+        "charger_key", "mode", "priority", "slot", "time_slots", "min_current_a",
+        "max_current_a", "target_a", "sent_a", "budget_w", "controlled",
         "failures", "counts", "policy", "plan",
     })
     def __init__(self, hass, entry, cfg, kind, *, unit=None, device_class=None,

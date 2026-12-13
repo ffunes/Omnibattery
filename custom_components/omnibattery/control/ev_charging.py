@@ -462,6 +462,7 @@ class EVChargingManager:
             state.surplus_since = state.deficit_since = None
             state.retry_at = None
         self.replan(key)
+        self._notify()
         schedule = getattr(self.controller, "schedule_control_cycle", None)
         if callable(schedule):
             schedule()
@@ -1154,9 +1155,13 @@ class EVChargingManager:
         last = cfg.get("last_vehicle")
         last_car = car or (cars[last] if isinstance(last, int) and last < len(cars) else {})
         return {
+            "charger_key": key,
             "mode": state.mode,
             "priority": state.priority,
             "slot": state.slot_id,
+            "time_slots": [dict(s) for s in (cfg.get("time_slots") or [])],
+            "min_current_a": cfg.get("min_current_a", 6),
+            "max_current_a": cfg.get("max_current_a", 16),
             "reason": state.reason,
             "target_a": state.target_a,
             "sent_a": state.sent_a,
