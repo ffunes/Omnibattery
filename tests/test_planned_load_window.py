@@ -612,3 +612,13 @@ def test_the_plans_surplus_reaches_the_resolver():
         now=_at(10), horizon_end=_at(12, day=12), price_slots=(), surplus=[(_at(11), _at(12), 3.0)]
     )
     assert _split(load) == (pytest.approx(3.0), pytest.approx(17.0))
+
+
+def test_the_managed_charger_s_twin_reserves_nothing():
+    """D10: an excluded device on the managed charger's power sensor is the car
+    the charger already books; its planned load is not reserved a second time."""
+    loads = _loads(_device(), _states())
+    assert len(_planned(loads)) == 1
+    loads._config_entry.data["chargers"] = [{"power_sensor": "sensor.wallbox"}]
+    loads.ev_manager = SimpleNamespace(policies={})
+    assert _planned(loads) == []

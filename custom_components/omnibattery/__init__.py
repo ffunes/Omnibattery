@@ -8,6 +8,9 @@ import math
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+# ponytail: the `datetime` platform submodule overwrites the package-level name
+# `datetime` once HA loads it; runtime code uses this alias, annotations stay.
+from datetime import datetime as _datetime
 from typing import Any, Optional, Sequence
 
 from homeassistant.config_entries import ConfigEntry
@@ -344,6 +347,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
     Platform.SELECT,
     Platform.BUTTON,
+    Platform.DATETIME,
 ]
 
 # Sidebar dashboard panel served with the integration.
@@ -392,7 +396,24 @@ def _excluded_devices_panel_config(data: dict, ent_reg) -> list[dict]:
                 "ev_charger_no_telemetry": device.get("ev_charger_no_telemetry", False),
             }
         )
-    return devices
+    # Managed chargers feed the diagram's EV node, kept apart from the other
+    # excluded loads; their excluded twin (D10) is dropped so the car counts once.
+    managed = []
+    for charger in data.get("chargers", []):
+        sensor = charger.get("power_sensor") or ent_reg.async_get_entity_id(
+            "sensor", DOMAIN, f"omnibattery_charger_{charger['charger_key']}_power"
+        )
+        if sensor:
+            managed.append({
+                "power_sensor": sensor, "enabled": True,
+                "included_in_consumption": not charger.get("outside_grid_meter"),
+                # wired before the grid meter: the diagram adds it to the reading
+                "outside_grid_meter": bool(charger.get("outside_grid_meter")),
+                "enabled_entity": None, "is_ev_charger": True, "activity_sensor": None,
+                "ev_charger_no_telemetry": False,
+            })
+    sensors = {m["power_sensor"] for m in managed}
+    return [d for d in devices if d["power_sensor"] not in sensors] + managed
 
 
 def _check_ev_charger_type_notice(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -758,6 +779,8 @@ POLICY_DISCHARGE_BLOCKERS = ECONOMIC_DISCHARGE_BLOCKERS | frozenset({
     "ev_charging",
     "excluded_device_dynamic_power_control",
     "nom_telemetry",
+    # A managed car is cut first at the cap; above it the battery may help.
+    "managed_ev_settling",
 })
 
 
@@ -1645,11 +1668,11 @@ class ChargeDischargeController:
         )
         if raw is None or raw == "":
             return None
-        candidate = raw if isinstance(raw, datetime) else None
+        candidate = raw if isinstance(raw, _datetime) else None
         if candidate is None:
             text = str(raw).strip()
             try:
-                candidate = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                candidate = _datetime.fromisoformat(text.replace("Z", "+00:00"))
             except ValueError:
                 try:
                     hour_text, minute_text = text.split(":", 1)
@@ -2224,7 +2247,7 @@ class ChargeDischargeController:
         for raw_slot in raw_slots:
             start = getattr(raw_slot, "start", None)
             end = getattr(raw_slot, "end", None)
-            if not isinstance(start, datetime) or not isinstance(end, datetime):
+            if not isinstance(start, _datetime) or not isinstance(end, _datetime):
                 continue
             slot_pairs.append(
                 (
@@ -2340,7 +2363,7 @@ class ChargeDischargeController:
                             target,
                             (
                                 projection_datetime(deadlines[raw_slot])
-                                if isinstance(deadlines.get(raw_slot), datetime)
+                                if isinstance(deadlines.get(raw_slot), _datetime)
                                 else None
                             ),
                             kinds.get(raw_slot, "scheduled"),
@@ -2583,10 +2606,10 @@ class ChargeDischargeController:
         for end in ends:
             if isinstance(end, str):
                 try:
-                    end = datetime.fromisoformat(end)
+                    end = _datetime.fromisoformat(end)
                 except ValueError:
                     continue
-            if not isinstance(end, datetime):
+            if not isinstance(end, _datetime):
                 continue
             # The planner works on local wall clock; align it with ``now``.
             if end.tzinfo is None and now.tzinfo is not None:
@@ -2659,7 +2682,7 @@ class ChargeDischargeController:
         if getattr(self, "predictive_charging_mode", None) != PREDICTIVE_MODE_DYNAMIC_PRICING:
             update([])
             return
-        day_start = datetime.combine(current.date(), datetime.min.time())
+        day_start = _datetime.combine(current.date(), _datetime.min.time())
         try:
             update(pricing.price_slots_between(day_start, day_start + timedelta(hours=48)))
         except Exception:  # noqa: BLE001 - display data must not block the projection
@@ -2686,7 +2709,7 @@ class ChargeDischargeController:
         manager = getattr(self, "_daily_operation_timeline", None)
         if manager is None:
             return
-        current = now if isinstance(now, datetime) else dt_util.now()
+        current = now if isinstance(now, _datetime) else dt_util.now()
         normalize_time = getattr(manager, "as_local_datetime", None)
         if callable(normalize_time):
             try:
@@ -2716,7 +2739,7 @@ class ChargeDischargeController:
             last_at = self._daily_operation_last_runtime_at
             elapsed = (
                 max(0.0, (current - last_at).total_seconds())
-                if isinstance(last_at, datetime)
+                if isinstance(last_at, _datetime)
                 else 0.0
             )
             sample_duration_s = min(elapsed, 60.0)
@@ -4726,6 +4749,27 @@ class ChargeDischargeController:
         else:
             self.remove_discharge_block("ev_charging")
 
+    def _refresh_managed_ev_blocks(self) -> None:
+        """Blockers from managed chargers (own sources, never ``ev_pause``)."""
+        manager = getattr(self, "_ev_charging_mgr", None)
+        policies = list(manager.policies.values()) if manager is not None else []
+        charge = [p.key for p in policies if p.block_battery_charge]
+        discharge = [p.key for p in policies if p.block_battery_discharge]
+        if charge:
+            self.set_charge_block(
+                "managed_ev_solar_priority", "managed_ev_solar_priority",
+                {"chargers": ",".join(charge)},
+            )
+        else:
+            self.remove_charge_block("managed_ev_solar_priority")
+        if discharge:
+            self.set_discharge_block(
+                "managed_ev_settling", "managed_ev_settling",
+                {"chargers": ",".join(discharge)},
+            )
+        else:
+            self.remove_discharge_block("managed_ev_settling")
+
     def _refresh_dynamic_power_control_block(self) -> None:
         """Let self-regulating excluded loads react before battery operation."""
         status = self._external_loads.refresh_dynamic_power_control()
@@ -4796,6 +4840,7 @@ class ChargeDischargeController:
         if pricing_mgr is not None:
             pricing_mgr.refresh_curtailment_runtime()
         self._refresh_ev_blocks()
+        self._refresh_managed_ev_blocks()
         # Price-aware surplus absorption guards on both the curtailment runtime
         # status and the ev_pause blocker, so it runs after both are current.
         # Reading a stale registry released the hold for a whole cycle whenever
@@ -10338,7 +10383,7 @@ class ChargeDischargeController:
                 and self.hass.state == CoreState.running
             ):
                 self._meter_wait_since = (
-                    now if isinstance(now, datetime) else dt_util.utcnow()
+                    now if isinstance(now, _datetime) else dt_util.utcnow()
                 )
             report_time = self._meter_wait_since
         age_s = (
@@ -10509,7 +10554,7 @@ class ChargeDischargeController:
 
     def _sensor_age_seconds(self, sensor_report_time, now=None):
         """Return the real age of the current grid sample."""
-        reference_time = now if isinstance(now, datetime) else dt_util.utcnow()
+        reference_time = now if isinstance(now, _datetime) else dt_util.utcnow()
         return max(0.0, (reference_time - sensor_report_time).total_seconds())
 
     def _sensor_is_within_stale_tolerance(self, sensor_report_time, now=None):
@@ -10631,6 +10676,17 @@ class ChargeDischargeController:
         autonomous_mode_mgr = getattr(self, "_autonomous_mode_mgr", None)
         if autonomous_mode_mgr is not None:
             await autonomous_mode_mgr.async_reconcile()
+        # === MANAGED EV CHARGERS ===
+        # Ahead of manual mode and every early return: the car keeps its own
+        # control, and its policy must be current before the blockers and the
+        # PD read it (docs/plans/ocpp-ev-charging §7.2). No I/O here.
+        ev_mgr = getattr(self, "_ev_charging_mgr", None)
+        if ev_mgr is not None:
+            try:
+                ev_mgr.prepare_cycle()
+            except Exception:  # noqa: BLE001 - a charger bug must never stop the batteries
+                _LOGGER.exception("EV charging cycle failed; batteries continue without its policy")
+                ev_mgr.policies = {}
 
         # === MANUAL MODE CHECK (highest priority) ===
         # If manual mode is enabled, skip all automatic control logic
@@ -12665,6 +12721,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: list) -> bool:
     """Set up the entry; every battery coordinator created is added to ``opened``."""
     _async_register_services(hass)
+    from .chargers.websocket import async_register_charger_websocket
+
+    async_register_charger_websocket(hass)
     hass.data.setdefault(DOMAIN, {})
 
     # Entries saved by early transition builds could contain both horizons.
@@ -12924,6 +12983,20 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
 
     from .infra.external_loads import ExternalLoads
     controller._external_loads = ExternalLoads(hass, entry, controller)
+
+    # Managed EV chargers (docs/plans/ocpp-ev-charging). Absent key = feature
+    # off, so an entry without chargers runs exactly as before (EV-8). An
+    # offline charger never blocks setup.
+    if entry.data.get("chargers"):
+        from .chargers.setup import async_build_charger_drivers, check_duplicate_excluded
+        from .control.ev_charging import EVChargingManager
+
+        check_duplicate_excluded(hass, entry)
+
+        controller._ev_charging_mgr = EVChargingManager(
+            hass, entry, controller, await async_build_charger_drivers(hass, entry)
+        )
+        controller._external_loads.ev_manager = controller._ev_charging_mgr
 
     from .control.power_distribution import PowerDistribution
     controller._power_distribution = PowerDistribution(hass, entry, controller)
@@ -13377,6 +13450,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             controller._pricing_mgr.clear_curtailment_runtime("unload")
             controller._pricing_mgr.clear_negative_price_runtime("unload")
             controller._high_price_discharge_mgr.clear_runtime("unload")
+            ev_mgr = getattr(controller, "_ev_charging_mgr", None)
+            if ev_mgr is not None:
+                await ev_mgr.async_shutdown()
 
             mode_manager = getattr(controller, "_autonomous_mode_mgr", None)
             if mode_manager is not None:

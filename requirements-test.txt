@@ -12,5 +12,7 @@ pytest-homeassistant-custom-component
 # Runtime requirement from manifest.json. The integration's package __init__
 # imports pymodbus at module load, so it must be present to import any submodule.
 pymodbus>=3.5.0
+# EV chargers: the built-in OCPP 1.6J server (chargers/ocpp16.py).
+ocpp>=2.1.0
 pyserial
 voluptuous-serialize

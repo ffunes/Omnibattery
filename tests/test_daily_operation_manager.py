@@ -1733,3 +1733,25 @@ def test_the_timeline_refresh_publishes_the_plan_s_planned_load():
     assert tomorrow[3] == [{"name": "Wallbox", "kwh": 0.4}]  # 00:53:20-01:00
     assert [cell[0]["kwh"] for cell in tomorrow[4:8]] == [0.9] * 4
     assert tomorrow[2] is None and tomorrow[8] is None
+
+
+def test_managed_charger_series_measured_and_booked():
+    """Plan §8: the car has its own series in the daily-operation chart, and
+    without a charger the payload is unchanged."""
+    from custom_components.omnibattery.pricing.ev_planner import EVPlan, PlannedQuarter
+
+    clock = MutableClock(datetime(2026, 8, 24, 10, 5, tzinfo=MADRID))
+    manager = _manager(clock)
+    plain = manager.snapshot()["operations"]
+    assert "actual_ev_kwh" not in plain and "planned_ev_kwh" not in plain
+
+    start = datetime(2026, 8, 24, 22, 0, tzinfo=MADRID)
+    manager._controller._ev_charging_mgr = SimpleNamespace(plans={"k": EVPlan((
+        PlannedQuarter(start, start + timedelta(minutes=15), 4000.0, 0.1),))})
+    manager.record_ev_energy(clock.value, 0.5)
+    manager.record_ev_energy(clock.value, 0.25)
+    manager.ev_plan_changed()
+    ops = manager.snapshot()["operations"]
+    assert ops["actual_ev_kwh"][40] == pytest.approx(0.75)  # 10:00-10:15
+    assert ops["planned_ev_kwh"][88] == pytest.approx(1.0)  # 22:00-22:15, 4 kW
+    assert ops["planned_ev_kwh"][87] is None

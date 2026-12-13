@@ -11,7 +11,14 @@ from datetime import datetime
 import math
 import re
 
-from .gateway import EXECUTION, PLAN_CHARGE, PLAN_INFO
+from .gateway import (
+    EV_PLAN,
+    EXECUTION,
+    PLAN_CHARGE,
+    PLAN_INFO,
+    PLAN_WARNING,
+    SLOT_CONFIRMED,
+)
 from .texts import day_name, translate
 
 
@@ -298,7 +305,7 @@ def format_predictive_notification_message(
             + "\n"
             + translate(lang, "plan.safe.not_activated")
         )
-        return (title, message, PLAN_INFO)
+        return (title, message, PLAN_WARNING)
 
     if decision_data.get("chronological_deferred"):
         shortfall = float(decision_data.get("deadline_shortfall_kwh", 0.0) or 0.0)
@@ -314,7 +321,7 @@ def format_predictive_notification_message(
             )
             + "\n"
         )
-        return (title, message, PLAN_INFO)
+        return (title, message, PLAN_WARNING)
 
     # Sufficient energy — no charging needed
     if not should_charge:
@@ -843,7 +850,7 @@ def format_dynamic_pricing_notification(
             )
         elif decision_data.get("deferred_to_next_day"):
             title = translate(lang, "plan.pricing.deferred.title")
-            category = PLAN_INFO
+            category = PLAN_WARNING
             message = (
                 translate(lang, "plan.pricing.deferred.headline")
                 + "\n\n"
@@ -857,7 +864,8 @@ def format_dynamic_pricing_notification(
                 decision_data, unit, arbitrage_binding, now, lang
             )
             plan_reason = decision_data.get("chronological_plan_reason")
-            category = PLAN_INFO
+            # Cheaper to import is a result; no prices or no slots is a warning.
+            category = PLAN_INFO if plan_reason == "cheaper_to_import" else PLAN_WARNING
             title = translate(
                 lang,
                 "plan.pricing.import.title"
@@ -1206,4 +1214,29 @@ def format_dp_pre_slot_reevaluation_notification(
         + "\n"
         + translate(lang, "pre_slot.activate", time=_clock(slot.start, now, lang))
     )
-    return (title, message, EXECUTION)
+    return (title, message, SLOT_CONFIRMED)
+
+
+def format_ev_plan_notification(
+    name: str, plan, *, unit: str, now: datetime, lang: str = "en"
+) -> tuple[str, str, str]:
+    """Format the car's grid charging plan: the quarters it charges in as the
+    battery plan's table, then what cannot be reached and why."""
+    lines = []
+    if plan.quarters:
+        rows = []
+        for q in plan.quarters:
+            kwh = q.power_w / 1000.0 * (q.end - q.start).total_seconds() / 3600.0
+            rows.append((q.start, q.end, q.price, kwh, q.price * kwh))
+        # Blank lines around the table, or markdown does not render it as one.
+        lines += [translate(lang, "ev.plan.headline", kwh=plan.energy_kwh), ""]
+        lines += _table({"🚗": rows}, now, lang, unit) + [""]
+    elif not plan.at_risk:
+        lines.append(translate(lang, "ev.plan.nothing"))
+    if plan.at_risk:
+        lines.append(translate(lang, "ev.plan.short", kwh=plan.uncovered_kwh))
+        if plan.reason != "no_prices":  # the provisional line says that one
+            lines.append(translate(lang, f"ev.plan.reason.{plan.reason}"))
+    if plan.provisional:
+        lines.append(translate(lang, "ev.plan.provisional"))
+    return (translate(lang, "ev.plan.title", name=name), "\n".join(lines), EV_PLAN)

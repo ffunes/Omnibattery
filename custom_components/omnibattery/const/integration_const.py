@@ -103,6 +103,14 @@ CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED = "predictive_charging_notificati
 CONF_NOTIFY_PLAN_INFO_ENABLED = "notify_plan_info_enabled"
 CONF_NOTIFY_EXECUTION_ENABLED = "notify_execution_enabled"
 CONF_NOTIFY_MODES_ENABLED = "notify_modes_enabled"
+# Finer switches split from the ones above; a missing key follows the switch
+# it was split from (plan warnings: plan info; slot confirmed: execution;
+# predictive off and weekly charge: modes; EV plan: the charge plan).
+CONF_NOTIFY_PLAN_WARNING_ENABLED = "notify_plan_warning_enabled"
+CONF_NOTIFY_SLOT_CONFIRMED_ENABLED = "notify_slot_confirmed_enabled"
+CONF_NOTIFY_PREDICTIVE_OFF_ENABLED = "notify_predictive_off_enabled"
+CONF_NOTIFY_WEEKLY_CHARGE_ENABLED = "notify_weekly_charge_enabled"
+CONF_NOTIFY_EV_PLAN_ENABLED = "notify_ev_plan_enabled"
 CONF_CHARGING_TIME_SLOT = "charging_time_slot"
 CONF_SOLAR_FORECAST_SENSOR = "solar_forecast_sensor"
 # Explicit post-now forecast.  The old key remains a whole-day ``today`` value

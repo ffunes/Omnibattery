@@ -81,6 +81,26 @@
     "solar_forecast_remaining_recommended": {
       "title": "Verbleibende Solarprognose verwenden",
       "description": "{sensor} ist eine ältere Solarprognose für den ganzen Tag. Omnibattery unterstützt sie weiterhin, aber bereits eingetretene Prognosefehler können Entscheidungen innerhalb des Tages ungenau machen. Konfigurieren Sie in den Omnibattery-Optionen den Sensor des Anbieters für die Prognose \"heute verbleibend\", um die verbleibende Solarenergie genauer zu berechnen."
+    },
+    "charger_commands_failing": {
+      "title": "Ladegerät {charger} lehnt Befehle ab",
+      "description": "Omnibattery konnte seine Grenze mehrmals hintereinander nicht auf {charger} anwenden. Es behält die zuletzt akzeptierte Grenze und versucht es mit wachsender Wartezeit erneut. Ladegerät und Integration prüfen."
+    },
+    "ocpp_port_unavailable": {
+      "title": "OCPP-Server kann nicht starten",
+      "description": "Port {port} ist nicht verfügbar ({error}). Die Batterien arbeiten weiter; OCPP-Ladegeräte bleiben offline, bis der Port frei ist und die Integration neu geladen wird."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} ist auch ein ausgeschlossenes Gerät",
+      "description": "Das verwaltete Ladegerät nutzt denselben Leistungssensor ({sensor}) wie ein ausgeschlossenes Gerät. Omnibattery ignoriert dieses Gerät, damit das Auto nicht doppelt gezählt wird; unter Optionen → Ausgeschlossene Geräte entfernen.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} ist auch ein ausgeschlossenes Gerät",
+            "description": "Absenden entfernt {sensor} aus den ausgeschlossenen Geräten und lädt Omnibattery neu; das verwaltete Ladegerät zählt das Auto weiter."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1070,7 +1090,8 @@
           "temp_charge_limit": "Temperaturbasierte Ladebegrenzung",
           "capacity_protection": "Kapazitätsschutz",
           "pd_advanced": "PD-Regler (erweitert)",
-          "hourly_balance": "Stündliche Netzbalance"
+          "hourly_balance": "Stündliche Netzbalance",
+          "chargers": "E-Auto-Ladegeräte"
         }
       },
       "sensors": {
@@ -1740,6 +1761,102 @@
           "port": "Modbus-TCP-Port; normalerweise 502",
           "slave_id": "Am Wechselrichter konfigurierte Modbus-Unit-/Slave-ID"
         }
+      },
+      "chargers": {
+        "title": "E-Auto-Ladegerät",
+        "description": "Das von Omnibattery gesteuerte Ladegerät verwalten.",
+        "menu_options": {
+          "charger_edit": "Ladegerät",
+          "charger_vehicles": "Fahrzeuge",
+          "charger_slots": "Zeitfenster",
+          "charger_remove": "Ladegerät entfernen"
+        }
+      },
+      "charger_backend": {
+        "title": "E-Auto-Ladegerät",
+        "description": "Wähle, wie Omnibattery mit dem Ladegerät spricht. Bei „Entitäten einer anderen Integration“ wähle das Gerät des Ladegeräts: Omnibattery trägt seine Entitäten auf der nächsten Seite ein, dort prüfst du sie. Lass das Gerät leer, um sie selbst auszuwählen.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Gerät des Ladegeräts"
+        }
+      },
+      "charger_edit": {
+        "title": "E-Auto-Ladegerät",
+        "description": "Backend „Entitäten“ nutzt die Entitäten einer installierten Wallbox-Integration; „OCPP 1.6J“ macht Omnibattery zum Backend des Ladegeräts (Ladegerät auf ws://<HA-IP>:9000/<ID> zeigen lassen). Die Steuerung bleibt aus, bis der Schalter „Omnibattery-Steuerung“ eingeschaltet wird.",
+        "data": {
+          "name": "Name",
+          "current_entity": "Ladestrom (number)",
+          "power_sensor": "Ladeleistungssensor",
+          "switch_entity": "Ladeschalter (optional)",
+          "status_sensor": "Statussensor (optional)",
+          "current_sensor": "Stromsensor (optional)",
+          "session_energy_sensor": "Sitzungsenergiesensor (optional)",
+          "charge_point_id": "OCPP-Ladepunkt-ID",
+          "connector_id": "OCPP-Anschluss",
+          "phases": "Phasen",
+          "phase": "Phase (einphasiges Ladegerät)",
+          "min_current_a": "Mindeststrom",
+          "max_current_a": "Maximalstrom",
+          "safe_current_a": "Sicherer Strom ohne Omnibattery",
+          "nominal_voltage_v": "Nennspannung",
+          "auth_secret": "OCPP-Passwort (optional)",
+          "ocpp_port": "OCPP-Server-Port",
+          "latency_s": "Latenz Befehl→Leistung",
+          "outside_grid_meter": "Die Wallbox liegt außerhalb des Netzzählers (der Netzsensor sieht ihre Leistung nicht)"
+        }
+      },
+      "charger_departures": {
+        "title": "Abfahrtszeiten",
+        "description": "Übliche Abfahrtszeit je Wochentag (leer = keine). Die Entität „Nächste Abfahrt“ überschreibt sie einmalig.",
+        "data": {
+          "mon": "Montag",
+          "tue": "Dienstag",
+          "wed": "Mittwoch",
+          "thu": "Donnerstag",
+          "fri": "Freitag",
+          "sat": "Samstag",
+          "sun": "Sonntag"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Fahrzeug {number}",
+        "description": "Ein Fahrzeug, das an diesem Ladegerät lädt (bis zu 3). Omnibattery verwendet SOC und Ziel eines Fahrzeugs nur, solange am Ladegerät ein Fahrzeug angeschlossen ist und der Sensor dieses Fahrzeugs meldet, dass es verbunden ist. Meldet das kein Fahrzeug oder mehr als eines, gilt das Fahrzeug als nicht erkannt: Das Ladegerät lädt weiter in seinem Modus, mit 'Zu ladende Energie' als einzigem Ziel.",
+        "data": {
+          "remove_vehicle": "Dieses Fahrzeug entfernen",
+          "name": "Name",
+          "soc_sensor": "SOC-Sensor",
+          "capacity_kwh": "Akkukapazität",
+          "connected_sensor": "Sensor 'Verbunden'"
+        },
+        "data_description": {
+          "connected_sensor": "Der Sensor des Fahrzeugs selbst, der meldet, dass es angeschlossen ist (aus der Integration des Fahrzeugs). Bei nur einem Fahrzeug ohne solchen Sensor genügt der eigene Anschluss-Sensor des Ladegeräts."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Weiteres Fahrzeug hinzufügen",
+        "description": "Sie haben {count} Fahrzeug(e) konfiguriert. Sie können insgesamt bis zu {max} hinzufügen.",
+        "data": {
+          "add_more": "Weiteres Fahrzeug hinzufügen"
+        }
+      },
+      "charger_slots": {
+        "title": "Zeitfenster",
+        "description": "Zeitfenster des Modus Geplant ({count} konfiguriert). Außerhalb ist das Ladegerät aus.",
+        "data": {
+          "days": "Tage",
+          "start": "Beginn",
+          "end": "Ende",
+          "mode": "Modus",
+          "limit_a": "Stromgrenze (optional)",
+          "clear_slots": "Stattdessen alle Zeitfenster löschen"
+        }
+      },
+      "charger_remove": {
+        "title": "Ladegerät entfernen",
+        "description": "Entfernt das Ladegerät aus Omnibattery.",
+        "data": {
+          "confirm": "Bestätigen"
+        }
       }
     },
     "error": {
@@ -1784,7 +1901,16 @@
       "missing_power_sensor": "Wähle einen Geräte-Leistungssensor oder aktiviere EV-Ladestation ohne Telemetrie und wähle einen Aktivitätssensor.",
       "missing_activity_sensor": "Wähle für die dynamische Leistungsregelung oder eine EV-Ladestation ohne Telemetrie einen Sensor Gerät aktiv / EV-Ladestatus.",
       "planned_window_needs_power": "Eine geplante Last benötigt die maximale Ladeleistung des Geräts.",
-      "planned_window_needs_energy": "Eine geplante Last benötigt den Sensor für den erwarteten Restbedarf: Er liefert die noch zu beziehende Energie."
+      "planned_window_needs_energy": "Eine geplante Last benötigt den Sensor für den erwarteten Restbedarf: Er liefert die noch zu beziehende Energie.",
+      "charger_current_entity_required": "Strom-Entität des Ladegeräts wählen.",
+      "charger_id_required": "Ladepunkt-ID eingeben.",
+      "charger_limits_invalid": "Minimum ≤ sicher ≤ Maximum.",
+      "vehicle_incomplete": "Ein Fahrzeug braucht einen Namen, seinen SOC-Sensor, seine Akkukapazität und seinen Sensor 'Verbunden'.",
+      "charger_too_many_slots": "Zu viele Zeitfenster.",
+      "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren.",
+      "charger_slot_days_required": "Mindestens einen Tag auswählen.",
+      "charger_slot_mode_invalid": "Einen gültigen Lademodus für das Zeitfenster auswählen.",
+      "charger_slot_limit_invalid": "Die Stromgrenze muss innerhalb der Ladegerät-Grenzen liegen."
     }
   },
   "selector": {
@@ -1858,6 +1984,27 @@
         "tibber": "Tibber (dienstbasiert)",
         "be_electricity_prices": "BE Electricity Prices (Belgien, Endpreis)"
       }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entitäten einer anderen Integration",
+        "ocpp16": "OCPP 1.6J (eigener Server)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Einphasig",
+        "3": "Dreiphasig"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Aus",
+        "fast": "Schnell",
+        "solar": "Solar",
+        "solar_min": "Solar + Minimum",
+        "cheap": "Günstigste Stunden"
+      }
     }
   },
   "entity": {
@@ -1901,11 +2048,26 @@
       "notify_plan_info": {
         "name": "Benachrichtigungen: Plan-Info"
       },
+      "notify_plan_warning": {
+        "name": "Benachrichtigungen: Plan-Warnungen"
+      },
       "notify_execution": {
-        "name": "Benachrichtigungen: Ausführung"
+        "name": "Benachrichtigungen: Laden Gestartet"
+      },
+      "notify_slot_confirmed": {
+        "name": "Benachrichtigungen: Slot Bestätigt"
       },
       "notify_modes": {
-        "name": "Benachrichtigungen: Modi"
+        "name": "Benachrichtigungen: Manueller Modus"
+      },
+      "notify_predictive_off": {
+        "name": "Benachrichtigungen: Prädiktives Laden Aus"
+      },
+      "notify_weekly_charge": {
+        "name": "Benachrichtigungen: Wöchentliche Vollladung"
+      },
+      "notify_ev_plan": {
+        "name": "Benachrichtigungen: E-Auto-Ladeplan"
       },
       "vacation_mode": {
         "name": "Urlaubsmodus"
@@ -1984,6 +2146,15 @@
       },
       "lamp_switch": {
         "name": "Status-LEDs"
+      },
+      "charger_control_enabled": {
+        "name": "Omnibattery-Steuerung"
+      },
+      "charger_battery_supply": {
+        "name": "Batterie darf das Auto laden"
+      },
+      "charger_guarantee_departure": {
+        "name": "Abfahrt garantieren"
       }
     },
     "time": {
@@ -2967,6 +3138,56 @@
       },
       "active_power": {
         "name": "Wirkleistung AC"
+      },
+      "charger_power": {
+        "name": "Ladeleistung"
+      },
+      "charger_current": {
+        "name": "Ladestrom"
+      },
+      "charger_session_energy": {
+        "name": "Sitzungsenergie"
+      },
+      "charger_effective_limit": {
+        "name": "Effektive Grenze"
+      },
+      "charger_status": {
+        "name": "Ladegerätstatus",
+        "state": {
+          "unavailable": "Nicht verfügbar",
+          "idle": "Bereit",
+          "plugged": "Angesteckt",
+          "charging": "Lädt",
+          "fault": "Fehler"
+        }
+      },
+      "charger_control_status": {
+        "name": "Steuerungsstatus",
+        "state": {
+          "starting": "Startet",
+          "offline": "Ladegerät offline",
+          "fault": "Ladegerätfehler",
+          "no_vehicle": "Kein Fahrzeug",
+          "off": "Aus",
+          "limit": "Benutzergrenze",
+          "import_limit": "Bezugsgrenze",
+          "grid_stale": "Netzzähler veraltet",
+          "phase_limit": "Phasengrenze",
+          "fast": "Schnell",
+          "negative_price": "Negativer Preis",
+          "planned": "Geplante Stunde",
+          "waiting_cheap_slot": "Warte auf günstige Stunde",
+          "target_reached": "Ziel erreicht",
+          "no_target": "Kein Ladeziel gesetzt",
+          "solar": "Solarüberschuss",
+          "solar_min": "Solar + Minimum",
+          "telemetry_incomplete": "Telemetrie unvollständig",
+          "solar_deficit_hold": "Minimum gehalten (kurzer Einbruch)",
+          "waiting_surplus": "Warte auf Überschuss",
+          "surplus_confirming": "Überschuss wird bestätigt",
+          "guarantee_departure": "Abfahrt wird garantiert",
+          "settling": "Letzte Erhöhung stabilisiert sich"
+        }
       }
     },
     "binary_sensor": {
@@ -3080,6 +3301,15 @@
       },
       "charge_hysteresis": {
         "name": "Ladehysterese"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Fahrzeug angesteckt"
+      },
+      "charger_online": {
+        "name": "Ladegerät verbunden"
+      },
+      "charger_fault": {
+        "name": "Ladegerätfehler"
       }
     },
     "select": {
@@ -3185,6 +3415,28 @@
           "economy": "Sparmodus",
           "off": "Aus"
         }
+      },
+      "charger_mode": {
+        "name": "Lademodus",
+        "state": {
+          "off": "Aus",
+          "fast": "Schnell",
+          "solar": "Solar",
+          "solar_min": "Solar + Minimum",
+          "cheap": "Günstigste Stunden",
+          "scheduled": "Geplant"
+        }
+      },
+      "charger_priority": {
+        "name": "Überschuss-Priorität",
+        "state": {
+          "car_first": "Auto zuerst",
+          "battery_first": "Batterie zuerst",
+          "battery_until": "Batterie bis X %"
+        }
+      },
+      "charger_vehicle": {
+        "name": "Auto an der Wallbox"
       }
     },
     "number": {
@@ -3331,6 +3583,27 @@
       },
       "round_trip_efficiency": {
         "name": "Round-Trip-Wirkungsgrad"
+      },
+      "charger_battery_until_pct": {
+        "name": "Batterie zuerst bis"
+      },
+      "charger_limit_a": {
+        "name": "Strombegrenzung"
+      },
+      "charger_home_reserve_soc": {
+        "name": "Hausreserve-SOC"
+      },
+      "charger_target_kwh": {
+        "name": "Zu ladende Energie"
+      },
+      "charger_target_soc": {
+        "name": "Ziel-SOC: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "Ziel-SOC: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "Ziel-SOC: {vehicle}"
       }
     },
     "button": {
@@ -3339,6 +3612,11 @@
       },
       "reevaluate_dynamic_pricing": {
         "name": "Prädiktives Laden neu bewerten"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Nächste Abfahrt"
       }
     }
   },
@@ -3351,6 +3629,18 @@
     },
     "manual_control_required": {
       "message": "{battery} wird automatisch gesteuert, daher werden der Force-Modus und die Lade-/Entlade-Sollwerte bei jedem Steuerungszyklus überschrieben. Aktiviere den manuellen Modus (systemweit oder für diese Batterie), bevor du direkt Befehle sendest."
+    },
+    "charger_not_found": {
+      "message": "E-Auto-Ladegerät nicht gefunden."
+    },
+    "charger_slot_days_required": {
+      "message": "Mindestens einen Wochentag auswählen."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Einen gültigen Lademodus für das geplante Zeitfenster auswählen."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "Die Stromgrenze muss innerhalb der Ladegerät-Grenzen liegen."
     }
   },
   "services": {

@@ -531,6 +531,7 @@ async def test_unloading_goes_to_manual_and_shows_a_failure(monkeypatch, obeys):
     controller._hourly_balance_mgr = None
     controller._consumption_tracker = None
     controller._daily_operation_timeline = None
+    controller._ev_charging_mgr = None
     hass = MagicMock()
     hass.data = {DOMAIN: {"e1": {"coordinators": [battery], "controller": controller}}}
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)

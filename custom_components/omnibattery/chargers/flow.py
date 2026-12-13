@@ -1,0 +1,532 @@
+"""Options-flow steps for managed EV chargers (plan §8, D6: one charger).
+
+Only the hardware description lives here; modes, priority, targets and the
+departure override are dashboard entities. The charger's cars (up to
+MAX_VEHICLES) have their own screens, one car after another.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import (
+    DeviceSelector,
+    DeviceSelectorConfig,
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+    TimeSelector,
+)
+from homeassistant.util import slugify
+
+from ..const import CONF_THREE_PHASE_ENABLED, PHASE_VALUES
+from ..control.ev_charging import (
+    MAX_VEHICLES,
+    MODE_CHEAP,
+    MODE_FAST,
+    MODE_OFF,
+    MODE_SOLAR,
+    MODE_SOLAR_MIN,
+    WEEKDAYS,
+    slots_overlap,
+    vehicle_target_kind,
+    vehicles_of,
+)
+from .setup import BACKEND_ENTITY, BACKEND_OCPP16
+
+SLOT_MODES = [MODE_OFF, MODE_FAST, MODE_SOLAR, MODE_SOLAR_MIN, MODE_CHEAP]
+MAX_CHARGER_SLOTS = 8
+OPTIONAL_FIELDS = (
+    "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
+    "session_energy_sensor", "charge_point_id", "phase", "auth_secret",
+)
+VEHICLE_FIELDS = ("name", "soc_sensor", "capacity_kwh", "connected_sensor")
+# One car's settings on the charger record, from before the Cars screen.
+LEGACY_VEHICLE_KEYS = ("soc_sensor", "vehicle_capacity_kwh", "target_soc")
+# ponytail: only the built-in OCPP server is offered while it is brought up on
+# hardware. The entity backend, departures, slots and the tuning fields stay
+# in the code, hidden; their stored values survive an edit. False = full form.
+OCPP_ONLY = False
+OCPP_FIELDS = frozenset({
+    "name", "charge_point_id", "auth_secret", "ocpp_port", "phases", "phase",
+    "min_current_a", "max_current_a", "safe_current_a", "outside_grid_meter",
+})
+ENTITY_FIELDS = frozenset({
+    "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
+    "session_energy_sensor",
+})
+OCPP_SERVER_FIELDS = frozenset({"charge_point_id", "connector_id", "auth_secret", "ocpp_port"})
+
+# Device auto-fill: role -> (domains, device_class or unit, words that point to
+# it, minimum score). Words are looked up in translation_key + original name,
+# so core integrations match in any language. A tie or a score under the
+# minimum leaves the role empty for the user to pick.
+_ROLES = {
+    "current_entity": (("number",), "A", ("charg", "intensity", "current", "amp"), 0),
+    "power_sensor": (("sensor",), "power", ("charg", "active"), 0),
+    # Needs a positive match: the driver turns it on to charge, and wallboxes
+    # also expose pause (V2C, inverted), lock and timer switches.
+    "switch_entity": (("switch",), None, ("charg", "enable"), 1),
+    "status_sensor": (("sensor", "binary_sensor"), None, ("status", "state", "connect", "plug"), 1),
+    "current_sensor": (("sensor",), "current", ("import", "charg"), 0),
+    # Needs a positive match: a lifetime counter would read as energy already added.
+    "session_energy_sensor": (("sensor",), "energy", ("session", "charg"), 1),
+}
+_AVOID = (
+    "min", "max", "limit", "offered", "house", "home", "grid", "pv", "fv", "solar",
+    "battery", "pause", "lock", "timer", "dynamic", "avail", "smart", "signal", "error",
+    "total", "register", "lifetime",
+)
+
+
+def detect_charger_entities(entries, states) -> dict[str, str | None]:
+    """Best match per role among a device's registry entries; the user checks it next."""
+    found: dict[str, str | None] = dict.fromkeys(_ROLES)
+    for role, (domains, kind, words, minimum) in _ROLES.items():
+        scored = []
+        for entry in entries:
+            state = states.get(entry.entity_id)
+            attrs = state.attributes if state else {}
+            if entry.entity_id.split(".")[0] not in domains or (
+                kind and kind not in (attrs.get("device_class"), attrs.get("unit_of_measurement"))
+            ):
+                continue
+            # A cloud/Wi-Fi "connected" sensor's off would read as no car.
+            if entry.entity_id.startswith("binary_sensor.") and attrs.get("device_class") != "plug":
+                continue
+            text = f"{entry.translation_key or ''} {entry.original_name or ''}".lower()
+            score = sum(w in text for w in words) - sum(w in text for w in _AVOID)
+            scored.append((score, entry.entity_id))
+        scored.sort(reverse=True)
+        if scored and scored[0][0] >= minimum and (len(scored) == 1 or scored[1][0] < scored[0][0]):
+            found[role] = scored[0][1]
+    return found
+
+
+def _shown(name: str, backend: str) -> bool:
+    """Whether a charger_edit field is on the form for this backend."""
+    if OCPP_ONLY:
+        return name in OCPP_FIELDS
+    return name not in (OCPP_SERVER_FIELDS if backend == BACKEND_ENTITY else ENTITY_FIELDS)
+
+
+def _entity(domain) -> EntitySelector:
+    return EntitySelector(EntitySelectorConfig(domain=domain))
+
+
+def _number(low, high, step=1.0, unit=None) -> NumberSelector:
+    return NumberSelector(NumberSelectorConfig(
+        min=low, max=high, step=step, mode=NumberSelectorMode.BOX, unit_of_measurement=unit,
+    ))
+
+
+def _select(options, key, multiple=False) -> SelectSelector:
+    return SelectSelector(SelectSelectorConfig(
+        options=list(options), translation_key=key, multiple=multiple,
+        mode=SelectSelectorMode.DROPDOWN,
+    ))
+
+
+def _opt(name: str, current: dict):
+    """Optional field prefilled with the stored value. Suggested, not default:
+    a default comes back when the user clears the field, so it could never be emptied."""
+    value = current.get(name)
+    if value in (None, ""):
+        return vol.Optional(name)
+    return vol.Optional(name, description={"suggested_value": value})
+
+
+def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    if data["backend"] == BACKEND_ENTITY:
+        if not data.get("current_entity"):
+            errors["current_entity"] = "charger_current_entity_required"
+        elif not data.get("switch_entity") and _number_min(hass, data["current_entity"]) > 0:
+            # It cannot pause: 0 A is below the number's minimum and there is
+            # no switch, so every pause would be rejected.
+            errors["switch_entity"] = "charger_needs_switch"
+        if not data.get("power_sensor"):
+            errors["power_sensor"] = "missing_power_sensor"
+    elif not str(data.get("charge_point_id") or "").strip():
+        errors["charge_point_id"] = "charger_id_required"
+    if data["min_current_a"] > data["max_current_a"]:
+        errors["max_current_a"] = "charger_limits_invalid"
+    elif not data["min_current_a"] <= data["safe_current_a"] <= data["max_current_a"]:
+        errors["safe_current_a"] = "charger_limits_invalid"
+    if three_phase and int(data["phases"]) == 1 and data.get("phase") not in PHASE_VALUES:
+        errors["phase"] = "battery_phase_required"
+    return errors
+
+
+def _number_min(hass, entity_id: str) -> float:
+    state = getattr(getattr(hass, "states", None), "get", lambda _e: None)(entity_id)
+    try:
+        return float(state.attributes.get("min", 0))
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def _parse_slot_time(value: Any) -> tuple[int, int, str] | None:
+    """Parse ``HH:MM`` or ``HH:MM:SS`` into ``(hour, minute, formatted)``."""
+    if not isinstance(value, str):
+        return None
+    parts = value.strip().split(":")
+    if len(parts) not in (2, 3):
+        return None
+    try:
+        hour = int(parts[0])
+        minute = int(parts[1])
+        second = int(parts[2]) if len(parts) == 3 else 0
+    except ValueError:
+        return None
+    if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
+        return None
+    formatted = (
+        f"{hour:02d}:{minute:02d}:{second:02d}"
+        if len(parts) == 3
+        else f"{hour:02d}:{minute:02d}"
+    )
+    return hour, minute, formatted
+
+
+def _charger_current_bounds(charger: dict[str, Any]) -> tuple[float, float]:
+    """Return ``(min_current_a, max_current_a)`` with charger defaults."""
+    try:
+        min_a = float(charger.get("min_current_a", 6))
+    except (TypeError, ValueError):
+        min_a = 6.0
+    try:
+        max_a = float(charger.get("max_current_a", 16))
+    except (TypeError, ValueError):
+        max_a = 16.0
+    return min_a, max_a
+
+
+def validate_charger_slots(
+    raw_slots: Any, charger: dict[str, Any]
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Validate and normalize a charger's weekly ``time_slots`` list.
+
+    Reuses the weekly window, overlap and count rules shared with the options
+    flow and ``EVChargingManager`` so live updates enforce identical invariants.
+    """
+    if not isinstance(raw_slots, list):
+        return [], "incomplete_window"
+    if len(raw_slots) > MAX_CHARGER_SLOTS:
+        return [], "charger_too_many_slots"
+    min_a, max_a = _charger_current_bounds(charger)
+    if min_a > max_a:
+        return [], "charger_limits_invalid"
+
+    normalized: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
+    next_id = 1
+
+    for raw in raw_slots:
+        if not isinstance(raw, dict):
+            return [], "incomplete_window"
+        raw_days = raw.get("days")
+        if not isinstance(raw_days, (list, tuple)) or not set(raw_days).issubset(WEEKDAYS):
+            return [], "charger_slot_days_required"
+        day_set = set(raw_days)
+        days = [d for d in WEEKDAYS if d in day_set]
+        if not days:
+            return [], "charger_slot_days_required"
+
+        start_parsed = _parse_slot_time(raw.get("start"))
+        end_parsed = _parse_slot_time(raw.get("end"))
+        if start_parsed is None or end_parsed is None:
+            return [], "incomplete_window"
+        if start_parsed[:2] == end_parsed[:2]:
+            return [], "incomplete_window"
+
+        mode = raw.get("mode")
+        if mode not in SLOT_MODES:
+            return [], "charger_slot_mode_invalid"
+
+        raw_limit = raw.get("limit_a")
+        if raw_limit in (None, ""):
+            limit_a = None
+        elif isinstance(raw_limit, bool):
+            return [], "charger_slot_limit_invalid"
+        else:
+            try:
+                limit_val = float(raw_limit)
+            except (TypeError, ValueError):
+                return [], "charger_slot_limit_invalid"
+            if not math.isfinite(limit_val) or limit_val < min_a or limit_val > max_a:
+                return [], "charger_slot_limit_invalid"
+            limit_a = int(limit_val) if limit_val.is_integer() else limit_val
+
+        raw_id = raw.get("slot_id")
+        if isinstance(raw_id, str) and raw_id.strip() and raw_id.strip() not in used_ids:
+            slot_id = raw_id.strip()
+        else:
+            while f"slot_{next_id}" in used_ids:
+                next_id += 1
+            slot_id = f"slot_{next_id}"
+        used_ids.add(slot_id)
+
+        slot = {
+            "slot_id": slot_id,
+            "enabled": bool(raw.get("enabled", True)),
+            "days": days,
+            "start": start_parsed[2],
+            "end": end_parsed[2],
+            "mode": mode,
+            "limit_a": limit_a,
+        }
+        if any(slots_overlap(slot, existing) for existing in normalized):
+            return [], "overlapping_slots"
+        normalized.append(slot)
+
+    return normalized, None
+
+
+class ChargerOptionsFlowMixin:
+    """Mixed into OptionsFlowHandler (needs config_entry, config_data, _save_and_finish)."""
+
+    def _chargers(self) -> list[dict]:
+        return [dict(c) for c in self.config_entry.data.get("chargers", [])]
+
+    async def async_step_chargers(self, user_input=None):
+        if not self._chargers():
+            return await self.async_step_charger_edit()
+        options = ["charger_edit", "charger_vehicles", "charger_slots", "charger_remove"]
+        if OCPP_ONLY:
+            options.remove("charger_slots")
+        return self.async_show_menu(step_id="chargers", menu_options=options)
+
+    async def async_step_charger_backend(self, user_input=None):
+        """Backend first, so charger_edit shows only its fields; a device fills in the entities."""
+        if user_input is not None:
+            self._charger_backend = user_input["backend"]
+            device_id = user_input.get("device_id")
+            self._charger_detected = {}
+            if self._charger_backend == BACKEND_ENTITY and device_id:
+                entries = er.async_entries_for_device(er.async_get(self.hass), device_id)
+                self._charger_detected = detect_charger_entities(entries, self.hass.states)
+            return await self.async_step_charger_edit()
+        current = (self._chargers() or [{}])[0]
+        schema = vol.Schema({
+            vol.Required("backend", default=current.get("backend", BACKEND_ENTITY)):
+                _select([BACKEND_ENTITY, BACKEND_OCPP16], "charger_backend"),
+            vol.Optional("device_id"): DeviceSelector(DeviceSelectorConfig(entity={"domain": "number"})),
+        })
+        return self.async_show_form(step_id="charger_backend", data_schema=schema)
+
+    async def async_step_charger_edit(self, user_input: dict[str, Any] | None = None):
+        backend = BACKEND_OCPP16 if OCPP_ONLY else getattr(self, "_charger_backend", None)
+        if backend is None:
+            return await self.async_step_charger_backend()
+        chargers = self._chargers()
+        current = chargers[0] if chargers else {}
+        three_phase = bool(self.config_entry.data.get(CONF_THREE_PHASE_ENABLED, False))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = {
+                **user_input,
+                "phases": int(user_input["phases"]),
+                "connector_id": int(
+                    user_input.get("connector_id") or current.get("connector_id") or 1
+                ),
+                "backend": backend,
+            }
+            for key in ("min_current_a", "max_current_a", "safe_current_a",
+                        "nominal_voltage_v", "latency_s"):
+                if key in data:  # latency_s: older forms did not have it
+                    data[key] = float(data[key])
+            errors = validate_charger(data, three_phase, self.hass)
+            if not errors:
+                # charger_key is immutable: IDs, entities and history hang on it.
+                key = current.get("charger_key") or slugify(data["name"]) or "charger"
+                defaults = {
+                    "mode": "off", "priority": "battery_first", "enabled": True,
+                    "control_enabled": False, "time_slots": [], "departures": {},
+                }
+                # A cleared optional field is absent from user_input: store None.
+                # Hidden fields are not in the form, so they keep their value.
+                cleared = {
+                    name: data.get(name) for name in OPTIONAL_FIELDS if _shown(name, backend)
+                }
+                self._pending_charger = {
+                    **defaults, **current, **data, **cleared, "charger_key": key,
+                }
+                if OCPP_ONLY:
+                    self.config_data["chargers"] = [self._pending_charger]
+                    return await self._save_and_finish()
+                return await self.async_step_charger_departures()
+
+        # A picked device overrides the stored entities, unmatched roles included.
+        # After an error, only what was submitted: a field the user emptied stays empty.
+        c = {**current, **getattr(self, "_charger_detected", {})} if user_input is None else user_input
+        schema = vol.Schema({
+            vol.Required("name", default=c.get("name", "Wallbox")): str,
+            _opt("current_entity", c): _entity("number"),
+            _opt("power_sensor", c): _entity("sensor"),
+            _opt("switch_entity", c): _entity("switch"),
+            _opt("status_sensor", c): _entity(["sensor", "binary_sensor"]),
+            _opt("current_sensor", c): _entity("sensor"),
+            _opt("session_energy_sensor", c): _entity("sensor"),
+            _opt("charge_point_id", c): str,
+            vol.Optional("connector_id", default=int(c.get("connector_id", 1))): int,
+            _opt("auth_secret", c): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            vol.Optional("ocpp_port", default=int(c.get("ocpp_port", 9000))): int,
+            vol.Required("phases", default=str(c.get("phases", 1))): _select(["1", "3"], "charger_phases"),
+            _opt("phase", c): _select(PHASE_VALUES, "battery_phase"),
+            vol.Required("min_current_a", default=c.get("min_current_a", 6)): _number(1, 32, 1, "A"),
+            vol.Required("max_current_a", default=c.get("max_current_a", 16)): _number(1, 80, 1, "A"),
+            vol.Required("safe_current_a", default=c.get("safe_current_a", 6)): _number(0, 80, 1, "A"),
+            vol.Required("nominal_voltage_v", default=c.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
+            vol.Required("latency_s", default=c.get("latency_s", 10)): _number(2, 120, 1, "s"),
+            vol.Optional("outside_grid_meter", default=bool(c.get("outside_grid_meter", False))): bool,
+        })
+        schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend)})
+        return self.async_show_form(step_id="charger_edit", data_schema=schema, errors=errors or None)
+
+    async def async_step_charger_departures(self, user_input=None):
+        """D12: weekly departure calendar (the datetime entity overrides once)."""
+        pending = self._pending_charger
+        if user_input is not None:
+            pending["departures"] = {d: user_input[d] for d in WEEKDAYS if user_input.get(d)}
+            self.config_data["chargers"] = [pending]
+            return await self._save_and_finish()
+        stored = pending.get("departures") or {}
+        schema = vol.Schema({_opt(day, stored): TimeSelector() for day in WEEKDAYS})
+        return self.async_show_form(step_id="charger_departures", data_schema=schema)
+
+    async def async_step_charger_vehicles(self, user_input=None):
+        """The charger's cars, one screen each, like the excluded devices: the
+        stored ones first (to change or remove), then new ones."""
+        self._vehicles: list[dict] = []
+        self._vehicle_cursor = 0
+        return await self.async_step_charger_vehicle()
+
+    async def async_step_charger_vehicle(self, user_input: dict[str, Any] | None = None):
+        stored = vehicles_of(self._chargers()[0])
+        current = stored[self._vehicle_cursor] if self._vehicle_cursor < len(stored) else {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("remove_vehicle"):
+                self._vehicle_cursor += 1
+                return await self.async_step_charger_more_vehicles()
+            if all(user_input.get(name) for name in VEHICLE_FIELDS):
+                # over the stored car: its SOC target is the card's slider, not a field
+                self._vehicles.append({
+                    **current,
+                    **{name: user_input[name] for name in VEHICLE_FIELDS},
+                    "capacity_kwh": float(user_input["capacity_kwh"]),
+                })
+                self._vehicle_cursor += 1
+                return await self.async_step_charger_more_vehicles()
+            errors["base"] = "vehicle_incomplete"
+        c = current if user_input is None else user_input
+        schema = vol.Schema({
+            # Only a stored car can be removed; a new one is just not added.
+            **({vol.Optional("remove_vehicle", default=False): bool} if current else {}),
+            _opt("name", c): str,
+            _opt("soc_sensor", c): _entity("sensor"),
+            _opt("capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
+            _opt("connected_sensor", c): _entity(["binary_sensor", "sensor"]),
+        })
+        return self.async_show_form(
+            step_id="charger_vehicle", data_schema=schema, errors=errors or None,
+            description_placeholders={"number": str(len(self._vehicles) + 1)},
+        )
+
+    async def async_step_charger_more_vehicles(self, user_input=None):
+        chargers = self._chargers()
+        more_stored = self._vehicle_cursor < len(vehicles_of(chargers[0]))
+        full = len(self._vehicles) >= MAX_VEHICLES
+        if user_input is None and not full:
+            return self.async_show_form(
+                step_id="charger_more_vehicles",
+                data_schema=vol.Schema({vol.Required("add_more", default=more_stored): bool}),
+                description_placeholders={
+                    "count": str(len(self._vehicles)), "max": str(MAX_VEHICLES),
+                },
+            )
+        if not full and user_input.get("add_more"):
+            return await self.async_step_charger_vehicle()
+        charger = {k: v for k, v in chargers[0].items() if k not in LEGACY_VEHICLE_KEYS}
+        charger["vehicles"] = self._vehicles
+        charger.pop("last_vehicle", None)  # an index into the old list
+        # A removed car's target slider would stay behind as a dead entity.
+        registry = er.async_get(self.hass)
+        for index in range(len(self._vehicles), MAX_VEHICLES):
+            entity_id = registry.async_get_entity_id(
+                "number", "omnibattery",
+                f"omnibattery_charger_{charger['charger_key']}_{vehicle_target_kind(index)}",
+            )
+            if entity_id:
+                registry.async_remove(entity_id)
+        if not any(car.get("connected_sensor") for car in self._vehicles):
+            entity_id = registry.async_get_entity_id(
+                "select", "omnibattery", f"omnibattery_charger_{charger['charger_key']}_vehicle")
+            if entity_id:
+                registry.async_remove(entity_id)
+        self.config_data["chargers"] = [charger, *chargers[1:]]
+        return await self._save_and_finish()
+
+    async def async_step_charger_slots(self, user_input: dict[str, Any] | None = None):
+        """Add one weekly slot for the Scheduled mode, or clear them all."""
+        chargers = self._chargers()
+        charger = chargers[0]
+        slots = list(charger.get("time_slots", []))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("clear_slots"):
+                slots = []
+            else:
+                slot = {
+                    "slot_id": f"slot_{len(slots) + 1}",
+                    "enabled": True,
+                    "days": user_input["days"],
+                    "start": user_input["start"],
+                    "end": user_input["end"],
+                    "mode": user_input["mode"],
+                    "limit_a": user_input.get("limit_a"),
+                }
+                validated, err = validate_charger_slots([*slots, slot], charger)
+                if err is not None:
+                    errors["base"] = err
+                else:
+                    slots = validated
+            if not errors:
+                charger["time_slots"] = slots
+                self.config_data["chargers"] = [charger, *chargers[1:]]
+                return await self._save_and_finish()
+        min_a, max_a = _charger_current_bounds(charger)
+        schema = vol.Schema({
+            vol.Required("days", default=list(WEEKDAYS)): _select(WEEKDAYS, "weekday", multiple=True),
+            vol.Required("start", default="00:00:00"): TimeSelector(),
+            vol.Required("end", default="06:00:00"): TimeSelector(),
+            vol.Required("mode", default=MODE_FAST): _select(SLOT_MODES, "charger_mode"),
+            vol.Optional("limit_a"): _number(min_a, max_a, 1, "A"),
+            vol.Optional("clear_slots", default=False): bool,
+        })
+        return self.async_show_form(
+            step_id="charger_slots", data_schema=schema, errors=errors or None,
+            description_placeholders={"count": str(len(slots))},
+        )
+
+    async def async_step_charger_remove(self, user_input=None):
+        if user_input is not None:
+            if user_input.get("confirm"):
+                self.config_data["chargers"] = []
+                return await self._save_and_finish()
+            return await self.async_step_chargers()
+        return self.async_show_form(
+            step_id="charger_remove",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+        )

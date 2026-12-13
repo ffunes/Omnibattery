@@ -26,7 +26,34 @@ from .pricing import shown_slot_purpose
 # entries inside a batteries list are covered too.
 # Configured sensor entity ids are intentionally kept: they are often enough
 # to diagnose an issue and do not expose connection or authentication details.
-TO_REDACT = redact_keys()
+# Charger secrets and the charge point id (often the serial number).
+TO_REDACT = redact_keys() | {"auth_secret", "charge_point_id"}
+
+
+def _ev_chargers_info(controller) -> dict[str, Any]:
+    """Per managed charger: decision, policy to the PD, telemetry and plan."""
+    manager = getattr(controller, "_ev_charging_mgr", None)
+    if manager is None:
+        return {}
+    out = {}
+    for key in manager.drivers:
+        tel = manager.telemetry(key)
+        out[key] = _json_safe({
+            **manager.status(key),
+            "telemetry": None if tel is None else {
+                "status": tel.status, "power_w": tel.power_w, "current_a": tel.current_a,
+                "limit_a": tel.limit_a, "session_energy_kwh": tel.session_energy_kwh,
+                "sampled_at": tel.sampled_at,
+            },
+            "capabilities": vars(manager.drivers[key].capabilities()),
+            "plan": manager.plan_attributes(key),
+        })
+    server = next(
+        (d.server for d in manager.drivers.values() if hasattr(d, "server")), None
+    )
+    if server is not None:
+        out["_ocpp_server"] = async_redact_data(_json_safe(server.diagnostics()), TO_REDACT)
+    return out
 
 
 def _safe_number(value: object) -> float | None:
@@ -941,6 +968,7 @@ async def async_get_config_entry_diagnostics(
         "surplus_price_hold": _surplus_hold_info(controller),
         "discharge_reserve": _discharge_reserve_info(controller),
         "high_price_discharge": _high_price_discharge_info(controller),
+        "ev_chargers": _ev_chargers_info(controller),
         "phase_protection": async_redact_data(
             controller._phase_power_limiter.diagnostics(), TO_REDACT
         )

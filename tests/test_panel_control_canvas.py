@@ -153,3 +153,30 @@ def test_panel_narrower_than_one_card_shows_cards_full_width():
     box = _box({"c": 8, "w": 6, "h": 5}, 99, 640)
     assert (box["x"], box["w"], box["folded"]) == (0, 640, True)
     assert box["h"] == 5 * ROW - GAP
+
+
+def test_control_keeps_its_storage_keys_and_each_tab_has_its_own():
+    # Layouts saved before the Batteries and Car tabs joined the canvas stay valid.
+    assert _call("_ctlGeoKey") == "omnibattery:control-grid"
+    assert _call("_ctlOrderKey") == "omnibattery:control-order"
+    source = PANEL.read_text(encoding="utf-8")
+    assert 'this._view === "baterias" ? "batteries" : this._view === "coche" ? "car" : "control"' in source
+    # the px layout of the first canvas version is the Control tab's only
+    assert 'this._ctlScope() === "control" && JSON.parse(localStorage.getItem("omnibattery:control-cards"))' in source
+
+
+def test_battery_and_car_cards_use_the_control_canvas():
+    source = PANEL.read_text(encoding="utf-8")
+
+    def method(signature):
+        body = source[source.index(signature):]
+        return body[: body.index("\n  }\n")]
+
+    for view in ("_renderBaterias() {", "_renderCoche() {"):
+        assert "return this._canvasView(" in method(view), view
+    shared = method("_canvasView(grid) {")
+    assert "this._initCanvas(grid)" in shared and "this._buildArrangeBar(grid)" in shared
+    # both cards keep their content in the body the canvas measures and scrolls
+    for card in ("_buildBatteryCard(b) {", "_buildChargerCard(c) {"):
+        assert 'body.className = "card-body"' in method(card), card
+    assert 'card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid")' in method("_canvasBody(card) {")

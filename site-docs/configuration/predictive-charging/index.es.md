@@ -141,17 +141,22 @@ Bajo cada encabezado, cada función es un grupo, separado por una línea: su int
 
     Franja horaria puede notificar una hora antes de un periodo configurado y cuando empieza a cargar. Precio dinámico también comprueba antes de futuros periodos seleccionados, durante la evaluación de final del día, tras una caída importante de SOC y cuando están disponibles los precios de mañana. Las páginas de cada modo describen el comportamiento exacto.
 
-    Las notificaciones se agrupan en cinco categorías. Cuatro tienen su propio interruptor en la tarjeta **Notificaciones** de la pestaña **Control**; Salud (alarmas y fallos) no tiene ninguno, así que nunca se silencia.
+    Las notificaciones se agrupan en diez categorías. Nueve tienen su propio interruptor en la tarjeta **Notificaciones** de la pestaña **Control**; Salud (alarmas y fallos) no tiene ninguno, así que nunca se silencia.
 
     | Categoría | Interruptor | Cubre |
     |---|---|---|
     | Plan con carga | **Notificaciones: Plan con Carga** (`switch.omnibattery_predictive_charging_notifications`) | Carga de red programada, carga a precio negativo, suelo de SOC |
-    | Plan informativo | **Notificaciones: Plan Informativo** (`switch.omnibattery_notify_plan_info`) | No hace falta cargar, horas más baratas, esperando precios, más barato importar, sin slots, modo seguro, aplazado |
-    | Ejecución | **Notificaciones: Ejecución** (`switch.omnibattery_notify_execution`) | Carga iniciada, slot confirmado |
-    | Modos | **Notificaciones: Modos** (`switch.omnibattery_notify_modes`) | Modo manual activo, carga predictiva desactivada, carga semanal sin sol suficiente |
+    | Plan informativo | **Notificaciones: Plan Informativo** (`switch.omnibattery_notify_plan_info`) | No hace falta cargar, horas más baratas, más barato importar |
+    | Avisos del plan | **Notificaciones: Avisos del Plan** (`switch.omnibattery_notify_plan_warning`) | Esperando precios, sin slots, modo seguro, aplazado |
+    | Carga iniciada | **Notificaciones: Carga Iniciada** (`switch.omnibattery_notify_execution`) | Carga iniciada |
+    | Tramo confirmado | **Notificaciones: Tramo Confirmado** (`switch.omnibattery_notify_slot_confirmed`) | La comprobación previa a un tramo de precio confirma que sigue haciendo falta |
+    | Modo manual | **Notificaciones: Modo Manual** (`switch.omnibattery_notify_modes`) | Modo manual activo |
+    | Predictiva desactivada | **Notificaciones: Predictiva Desactivada** (`switch.omnibattery_notify_predictive_off`) | Carga predictiva desactivada |
+    | Carga completa semanal | **Notificaciones: Carga Completa Semanal** (`switch.omnibattery_notify_weekly_charge`) | Carga semanal sin sol suficiente |
+    | Plan del coche | **Notificaciones: Plan del Coche** (`switch.omnibattery_notify_ev_plan`) | El plan de carga de red del coche (ver [Cargadores de coche](../ev-chargers.es.md)) |
     | Salud | ninguno | Alarmas, fallos, celdas, Indevolt, migración pausada |
 
-    Apagar un interruptor omite esa categoría y descarta sus notificaciones visibles. Las evaluaciones, la planificación y los atributos de decisión siguen funcionando. Tras la actualización, Plan Informativo y Ejecución empiezan con el valor que tenía el interruptor de **Plan con Carga**; Modos empieza encendido. Los interruptores de Plan con Carga, Plan Informativo y Ejecución existen cuando hay carga predictiva configurada; Modos siempre está disponible. La reevaluación de tarde publica la notificación del plan, así que sigue la categoría del plan (Plan con carga o Plan informativo).
+    Apagar un interruptor omite esa categoría y descarta sus notificaciones visibles. Las evaluaciones, la planificación y los atributos de decisión siguen funcionando. Tras la actualización, Plan Informativo, Carga Iniciada y Plan del Coche empiezan con el valor que tenía el interruptor de **Plan con Carga**, y Modo Manual empieza encendido. Un interruptor separado de otro empieza con el valor de ese: Avisos del Plan con el de Plan Informativo, Tramo Confirmado con el de Carga Iniciada, Predictiva Desactivada y Carga Completa Semanal con el de Modo Manual (que era **Notificaciones: Modos**). Los interruptores de Plan con Carga, Plan Informativo, Avisos del Plan, Carga Iniciada, Tramo Confirmado y Predictiva Desactivada existen cuando hay carga predictiva configurada; Plan del Coche cuando hay un cargador de coche configurado; Modo Manual y Carga Completa Semanal siempre están disponibles. La reevaluación de tarde publica la notificación del plan, así que sigue la categoría del plan (Plan con carga, Plan informativo o Avisos del plan).
 
     Las notificaciones salen en el idioma de Home Assistant (inglés, español, catalán, alemán, francés o neerlandés; inglés si no hay otro). Las notificaciones persistentes no son por usuario, así que todos los perfiles ven el idioma del servidor. Los tramos de otro día llevan la fecha, por ejemplo `mié 25 · 05:00–06:00`, y van en orden, y los tramos de carga del plan salen en una tabla (Tramo | Precio | Energía). La notificación del plan también muestra un ahorro estimado frente a comprar esa energía cuando se gasta; es una estimación sobre el plan, no una medida de lo que acabó pasando.
 

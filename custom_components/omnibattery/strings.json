@@ -81,6 +81,26 @@
     "three_phase_manual_mode": {
       "title": "Three-phase protection can be bypassed by manual commands",
       "description": "Three-phase protection is enabled, but manual register or manual time-slot commands can write directly to a battery without the automatic phase envelope. Keep those commands within the configured phase limits."
+    },
+    "charger_commands_failing": {
+      "title": "EV charger {charger} is rejecting orders",
+      "description": "Omnibattery could not apply its limit to {charger} several times in a row. It keeps the last accepted limit and retries with a growing delay. Check the charger and its integration."
+    },
+    "ocpp_port_unavailable": {
+      "title": "OCPP server cannot start",
+      "description": "Port {port} is not available ({error}). Batteries keep working; OCPP chargers stay offline until the port is free and the integration is reloaded."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} is also an excluded device",
+      "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices.",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} is also an excluded device",
+            "description": "Submit removes {sensor} from the excluded devices and reloads Omnibattery; the managed charger keeps counting the car."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -1040,7 +1060,8 @@
           "temp_charge_limit": "Temperature charge limit",
           "capacity_protection": "Capacity protection",
           "hourly_balance": "Hourly net balance",
-          "pd_advanced": "PD controller (advanced)"
+          "pd_advanced": "PD controller (advanced)",
+          "chargers": "EV chargers"
         }
       },
       "sensors": {
@@ -1731,6 +1752,102 @@
           "port": "Modbus TCP port; normally 502",
           "slave_id": "Modbus unit/slave ID configured on the inverter"
         }
+      },
+      "chargers": {
+        "title": "EV charger",
+        "description": "Manage the EV charger Omnibattery controls.",
+        "menu_options": {
+          "charger_edit": "Charger",
+          "charger_vehicles": "Cars",
+          "charger_slots": "Scheduled slots",
+          "charger_remove": "Remove charger"
+        }
+      },
+      "charger_backend": {
+        "title": "EV charger",
+        "description": "Choose how Omnibattery talks to the charger. With 'Entities of another integration', pick the charger's device: Omnibattery fills in its entities on the next screen for you to check. Leave the device empty to pick them by hand.",
+        "data": {
+          "backend": "Backend",
+          "device_id": "Charger device"
+        }
+      },
+      "charger_edit": {
+        "title": "EV charger",
+        "description": "Backend 'entity' uses the entities of an installed wallbox integration; 'OCPP 1.6J' makes Omnibattery the charger's backend (point the charger to ws://<HA IP>:9000/<ID>). Control stays off until you turn on the charger's Omnibattery control switch.",
+        "data": {
+          "name": "Name",
+          "current_entity": "Charging current (number)",
+          "power_sensor": "Charging power sensor",
+          "switch_entity": "Charging switch (optional)",
+          "status_sensor": "Status sensor (optional)",
+          "current_sensor": "Current sensor (optional)",
+          "session_energy_sensor": "Session energy sensor (optional)",
+          "charge_point_id": "OCPP charge point ID",
+          "connector_id": "OCPP connector",
+          "phases": "Phases",
+          "phase": "Phase (single-phase charger)",
+          "min_current_a": "Minimum current",
+          "max_current_a": "Maximum current",
+          "safe_current_a": "Safe current if Omnibattery is lost",
+          "nominal_voltage_v": "Nominal voltage",
+          "auth_secret": "OCPP password (optional)",
+          "ocpp_port": "OCPP server port",
+          "latency_s": "Order-to-power latency",
+          "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
+        }
+      },
+      "charger_departures": {
+        "title": "Departure times",
+        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.",
+        "data": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Car {number}",
+        "description": "A car that charges on this charger (up to 3). Omnibattery uses a car's SOC and target only while the charger has a car plugged in and this car's own sensor says it is connected. If no car says so, or more than one, the car is not identified: the charger still charges in its mode, with 'Energy to add' as the only target.",
+        "data": {
+          "remove_vehicle": "Remove this car",
+          "name": "Name",
+          "soc_sensor": "SOC sensor",
+          "capacity_kwh": "Battery capacity",
+          "connected_sensor": "'Connected' sensor"
+        },
+        "data_description": {
+          "connected_sensor": "The car's own sensor that says it is plugged in (from the car's integration). With a single car and no such sensor, the charger's own plugged-in sensor will do."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Add another car",
+        "description": "You have {count} car(s) configured. You can add up to {max} in total.",
+        "data": {
+          "add_more": "Add another car"
+        }
+      },
+      "charger_slots": {
+        "title": "Scheduled slots",
+        "description": "Slots used by the Scheduled mode ({count} configured). Outside every slot the charger is off.",
+        "data": {
+          "days": "Days",
+          "start": "Start",
+          "end": "End",
+          "mode": "Mode",
+          "limit_a": "Current limit (optional)",
+          "clear_slots": "Delete all slots instead"
+        }
+      },
+      "charger_remove": {
+        "title": "Remove charger",
+        "description": "Removes the charger from Omnibattery.",
+        "data": {
+          "confirm": "Confirm"
+        }
       }
     },
     "error": {
@@ -1774,7 +1891,16 @@
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
       "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
       "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
-      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw."
+      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw.",
+      "charger_current_entity_required": "Select the charger's current entity.",
+      "charger_id_required": "Enter the charge point ID.",
+      "charger_limits_invalid": "Minimum ≤ safe ≤ maximum current.",
+      "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",
+      "charger_too_many_slots": "Too many slots.",
+      "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause.",
+      "charger_slot_days_required": "Select at least one day.",
+      "charger_slot_mode_invalid": "Select a valid charging mode for the slot.",
+      "charger_slot_limit_invalid": "Current limit must stay within the charger limits."
     }
   },
   "selector": {
@@ -1853,6 +1979,27 @@
         "tibber": "Tibber (service-based)",
         "be_electricity_prices": "BE Electricity Prices (Belgium, all-in)"
       }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entities of another integration",
+        "ocpp16": "OCPP 1.6J (built-in server)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Single-phase",
+        "3": "Three-phase"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Off",
+        "fast": "Fast",
+        "solar": "Solar",
+        "solar_min": "Solar + minimum",
+        "cheap": "Cheapest hours"
+      }
     }
   },
   "entity": {
@@ -1896,11 +2043,26 @@
       "notify_plan_info": {
         "name": "Notifications: Plan Info"
       },
+      "notify_plan_warning": {
+        "name": "Notifications: Plan Warnings"
+      },
       "notify_execution": {
-        "name": "Notifications: Execution"
+        "name": "Notifications: Charging Started"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notifications: Slot Confirmed"
       },
       "notify_modes": {
-        "name": "Notifications: Modes"
+        "name": "Notifications: Manual Mode"
+      },
+      "notify_predictive_off": {
+        "name": "Notifications: Predictive Charging Off"
+      },
+      "notify_weekly_charge": {
+        "name": "Notifications: Weekly Full Charge"
+      },
+      "notify_ev_plan": {
+        "name": "Notifications: EV Charging Plan"
       },
       "vacation_mode": {
         "name": "Vacation Mode"
@@ -1979,6 +2141,15 @@
       },
       "lamp_switch": {
         "name": "Status LEDs"
+      },
+      "charger_control_enabled": {
+        "name": "Omnibattery control"
+      },
+      "charger_battery_supply": {
+        "name": "Battery can feed the car"
+      },
+      "charger_guarantee_departure": {
+        "name": "Guarantee departure"
       }
     },
     "time": {
@@ -2962,6 +3133,56 @@
       },
       "active_power": {
         "name": "Active AC Power"
+      },
+      "charger_power": {
+        "name": "Charging power"
+      },
+      "charger_current": {
+        "name": "Charging current"
+      },
+      "charger_session_energy": {
+        "name": "Session energy"
+      },
+      "charger_effective_limit": {
+        "name": "Effective limit"
+      },
+      "charger_status": {
+        "name": "Charger status",
+        "state": {
+          "unavailable": "Unavailable",
+          "idle": "Idle",
+          "plugged": "Plugged in",
+          "charging": "Charging",
+          "fault": "Fault"
+        }
+      },
+      "charger_control_status": {
+        "name": "Control status",
+        "state": {
+          "starting": "Starting",
+          "offline": "Charger offline",
+          "fault": "Charger fault",
+          "no_vehicle": "No vehicle",
+          "off": "Off",
+          "limit": "User limit",
+          "import_limit": "Import limit",
+          "grid_stale": "Grid meter stale",
+          "phase_limit": "Phase limit",
+          "fast": "Fast",
+          "negative_price": "Negative price",
+          "planned": "Planned hour",
+          "waiting_cheap_slot": "Waiting for a cheap hour",
+          "target_reached": "Target reached",
+          "no_target": "No charge target set",
+          "solar": "Solar surplus",
+          "solar_min": "Solar + minimum",
+          "telemetry_incomplete": "Incomplete telemetry",
+          "solar_deficit_hold": "Holding minimum (short dip)",
+          "waiting_surplus": "Waiting for surplus",
+          "surplus_confirming": "Confirming surplus",
+          "guarantee_departure": "Guaranteeing departure",
+          "settling": "Settling the last raise"
+        }
       }
     },
     "binary_sensor": {
@@ -3075,6 +3296,15 @@
       },
       "charge_hysteresis": {
         "name": "Charge Hysteresis"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Vehicle plugged in"
+      },
+      "charger_online": {
+        "name": "Charger connected"
+      },
+      "charger_fault": {
+        "name": "Charger fault"
       }
     },
     "select": {
@@ -3180,6 +3410,28 @@
           "very_aggressive": "Very Aggressive",
           "custom": "Custom"
         }
+      },
+      "charger_mode": {
+        "name": "Charging mode",
+        "state": {
+          "off": "Off",
+          "fast": "Fast",
+          "solar": "Solar",
+          "solar_min": "Solar + minimum",
+          "cheap": "Cheapest hours",
+          "scheduled": "Scheduled"
+        }
+      },
+      "charger_priority": {
+        "name": "Surplus priority",
+        "state": {
+          "car_first": "Car first",
+          "battery_first": "Battery first",
+          "battery_until": "Battery up to X %"
+        }
+      },
+      "charger_vehicle": {
+        "name": "Car on the charger"
       }
     },
     "number": {
@@ -3320,6 +3572,27 @@
       },
       "predischarge_reserve_soc": {
         "name": "Pre-discharge Lowest SOC"
+      },
+      "charger_battery_until_pct": {
+        "name": "Battery first up to"
+      },
+      "charger_limit_a": {
+        "name": "Current limit"
+      },
+      "charger_home_reserve_soc": {
+        "name": "House reserve SOC"
+      },
+      "charger_target_kwh": {
+        "name": "Energy to add"
+      },
+      "charger_target_soc": {
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "Target SOC: {vehicle}"
       }
     },
     "button": {
@@ -3328,6 +3601,11 @@
       },
       "reevaluate_dynamic_pricing": {
         "name": "Re-evaluate Predictive Charging"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Next departure"
       }
     }
   },
@@ -3340,6 +3618,18 @@
     },
     "manual_control_required": {
       "message": "{battery} is under automatic control, so Force Mode and the charge/discharge setpoints are rewritten every control cycle. Enable Manual Mode (system-wide or for this battery) before commanding it directly."
+    },
+    "charger_not_found": {
+      "message": "EV charger not found."
+    },
+    "charger_slot_days_required": {
+      "message": "Select at least one weekday."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Select a valid charging mode for the scheduled slot."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "Current limit must stay within the charger limits."
     }
   },
   "services": {

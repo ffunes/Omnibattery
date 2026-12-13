@@ -60,6 +60,11 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
+    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
+    evSlots: "Scheduled slots", evSlotsEmpty: "No scheduled slots. Outside slots the charger is off.", evSlotAdd: "Add slot", evSlotSave: "Save", evSlotCancel: "Cancel", evSlotEdit: "Edit slot", evSlotDelete: "Delete slot", evSlotActive: "Active", evSlotDays: "Days", evSlotStart: "Start", evSlotEnd: "End", evSlotMode: "Mode", evSlotLimit: "Current limit (optional)", evSlotLimitNone: "No limit", evSlotEnabled: "Enabled",
+    evSlotModeOff: "Off", evSlotModeFast: "Fast", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + minimum", evSlotModeCheap: "Cheapest hours",
+    evDayMon: "Mon", evDayTue: "Tue", evDayWed: "Wed", evDayThu: "Thu", evDayFri: "Fri", evDaySat: "Sat", evDaySun: "Sun",
+    evSlotErrDays: "Select at least one day.", evSlotErrTime: "Start and end times must be different.", evSlotErrOverlap: "This slot overlaps with an existing slot.", evSlotErrMax: "Maximum {max} slots allowed.", evSlotErrLimit: "Current limit must be between {min} and {max} A.", evSlotErrMode: "Select a valid charging mode.", evSlotErrSave: "Could not save scheduled slots.",
     tabResumen: "Overview", tabBaterias: "Batteries", tabControl: "Control",
     moreInfo: "Show history",
     zoomReset: "All",
@@ -74,7 +79,7 @@ const I18N = {
     dailyOperationSolarWindow: "Solar window", dailyOperationSolarCharge: "Solar charge", dailyOperationGridCharge: "Grid charge", dailyOperationDischarge: "Battery discharge", dailyOperationEnergyToBattery: "Energy to battery", dailyOperationEnergyFromBattery: "Energy from battery", dailyOperationCause: "Cause", dailyOperationHourlyBalance: "Hourly net balance", dailyOperationHold: "Battery held in reserve",
     dailyOperationNotNeeded: "Grid charge not needed", dailyOperationGridStandby: "Grid charge if the sun falls short", dailyOperationNoAction: "No action", dailyOperationSetpoint: "Until setpoint",
     dailyOperationDelay: "Charge delayed", dailyOperationUnlock: "Estimated unlock: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationPlannedLoad: "Planned load", dailyOperationPlannedEstimated: "estimated",dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationEv: "Car", dailyOperationPlannedLoad: "Planned load", dailyOperationPlannedEstimated: "estimated",dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
     dailyOperationSinusoidal: "Sinusoidal fallback", dailyOperationGenericFallback: "Fallback estimate", dailyOperationZeroFallback: "Zero-solar fallback", dailyOperationFallback: "Fallback: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observed", dailyOperationProjected: "Projected", dailyOperationPrevious: "Previous",
     dailyOperationNext: "Next", dailyOperationNow: "Now", dailyOperationCoverage: "Coverage", dailyOperationMode: "Mode",
@@ -128,7 +133,7 @@ const I18N = {
     secTempLimit: "Temperature charge limit", itemTempLimitC: "Temperature limit", itemTempLimitBand: "Ramp band", itemTempLimitFloor: "Minimum charge power", itemTempApplyDischarge: "Also throttle discharge",
     itemMaxContracted: "Maximum grid import", itemGridImportWindow: "Grid Import 15-min Window", grpPlanning: "Planning", grpPriceTrade: "Price-based charge & discharge", grpGridSale: "Grid sale", itemSolarSafety: "Solar safety margin", itemMinSocFloorEnable: "Guaranteed minimum SOC", itemMinSocFloor: "Minimum SOC",
     itemSocThreshold: "SOC threshold",
-    itemArbitrageMargin: "Min. arbitrage margin", itemRoundTripEfficiency: "Round-trip efficiency", tagMeasured: "measured", tagDefault: "default", actUseMeasured: "Use measured", itemMaxPrice: "Charge price ceiling", itemDischargePrice: "Discharge price floor", itemMaxPriceManual: "Manual charge price ceiling", valAutoCharge: "Automatic · cheapest hours", valAutoDischarge: "Automatic · charge ceiling or today's average", itemDischargePriceManual: "Manual discharge price floor", itemPriceDischarge: "Discharge only above price", itemReevaluatePrices: "Re-evaluate now", itemNegativePriceCharging: "Charge at negative prices", itemNotifyPlanCharge: "Charge plan", itemNotifyPlanInfo: "Plan info", itemNotifyExecution: "Execution", itemNotifyModes: "Modes", itemSmartPredischarge: "Smart pre-discharge", itemNegativeThreshold: "Negative feed-in price threshold", itemPredischargeReserve: "Pre-discharge: lowest SOC", itemSurplusHoldSaving: "Surplus hold min. saving",
+    itemArbitrageMargin: "Min. arbitrage margin", itemRoundTripEfficiency: "Round-trip efficiency", tagMeasured: "measured", tagDefault: "default", actUseMeasured: "Use measured", itemMaxPrice: "Charge price ceiling", itemDischargePrice: "Discharge price floor", itemMaxPriceManual: "Manual charge price ceiling", valAutoCharge: "Automatic · cheapest hours", valAutoDischarge: "Automatic · charge ceiling or today's average", itemDischargePriceManual: "Manual discharge price floor", itemPriceDischarge: "Discharge only above price", itemReevaluatePrices: "Re-evaluate now", itemNegativePriceCharging: "Charge at negative prices", itemNotifyPlanCharge: "Charge plan", itemNotifyPlanInfo: "Plan info", itemNotifyPlanWarning: "Plan warnings", itemNotifyExecution: "Charging started", itemNotifySlotConfirmed: "Slot confirmed", itemNotifyModes: "Manual mode", itemNotifyPredictiveOff: "Predictive charging off", itemNotifyWeekly: "Weekly full charge", itemNotifyEv: "EV charging plan", itemSmartPredischarge: "Smart pre-discharge", itemNegativeThreshold: "Negative feed-in price threshold", itemPredischargeReserve: "Pre-discharge: lowest SOC", itemSurplusHoldSaving: "Surplus hold min. saving",
     itemDelaySafety: "Safety margin", itemDelaySoc: "Delay target SOC", itemDelaySocEnable: "Delay target SOC enabled", itemDelayDeadband: "Balance deadband",
     secHourly: "Hourly balance", hourlyEsOnly: "Only useful in Spain (RD 244/2019) · detected country: {c}", secWeeklyFull: "Weekly full charge", itemWeeklyDay: "Full charge day", itemWeeklyDelay: "Wait for solar charge delay", itemHourlyTarget: "Target net balance", itemHourlyMaxOffset: "Max power offset", itemHourlyDeadband: "Deadband", itemHourlyHysteresis: "Hysteresis",
     secSlots: "Configured slots", itemSlot: "Slot",
@@ -153,6 +158,11 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
+    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
+    evSlots: "Franjas programadas", evSlotsEmpty: "Sin franjas programadas. Fuera de las franjas el cargador está apagado.", evSlotAdd: "Añadir franja", evSlotSave: "Guardar", evSlotCancel: "Cancelar", evSlotEdit: "Editar franja", evSlotDelete: "Eliminar franja", evSlotActive: "Activa", evSlotDays: "Días", evSlotStart: "Inicio", evSlotEnd: "Fin", evSlotMode: "Modo", evSlotLimit: "Límite de corriente (opcional)", evSlotLimitNone: "Sin límite", evSlotEnabled: "Activa",
+    evSlotModeOff: "Apagado", evSlotModeFast: "Rápido", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínimo", evSlotModeCheap: "Horas baratas",
+    evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mié", evDayThu: "Jue", evDayFri: "Vie", evDaySat: "Sáb", evDaySun: "Dom",
+    evSlotErrDays: "Selecciona al menos un día.", evSlotErrTime: "La hora de inicio y fin deben ser distintas.", evSlotErrOverlap: "Esta franja se solapa con otra existente.", evSlotErrMax: "Máximo {max} franjas permitidas.", evSlotErrLimit: "El límite de corriente debe estar entre {min} y {max} A.", evSlotErrMode: "Selecciona un modo de carga válido.", evSlotErrSave: "No se pudieron guardar las franjas programadas.",
     tabResumen: "Resumen", tabBaterias: "Baterías", tabControl: "Control",
     moreInfo: "Ver histórico",
     zoomReset: "Todo",
@@ -167,7 +177,7 @@ const I18N = {
     dailyOperationSolarWindow: "Ventana solar", dailyOperationSolarCharge: "Carga solar", dailyOperationGridCharge: "Carga de red", dailyOperationDischarge: "Descarga de batería", dailyOperationEnergyToBattery: "Energía a batería", dailyOperationEnergyFromBattery: "Energía desde batería", dailyOperationCause: "Causa", dailyOperationHourlyBalance: "Balance neto horario", dailyOperationHold: "Batería en reserva",
     dailyOperationNotNeeded: "Carga de red no necesaria", dailyOperationGridStandby: "Carga de red si falta sol", dailyOperationNoAction: "Sin acción", dailyOperationSetpoint: "Hasta el setpoint",
     dailyOperationDelay: "Carga retrasada", dailyOperationUnlock: "Desbloqueo estimado: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationPlannedLoad: "Carga prevista", dailyOperationPlannedEstimated: "estimado",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationEv: "Coche", dailyOperationPlannedLoad: "Carga prevista", dailyOperationPlannedEstimated: "estimado",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
     dailyOperationSinusoidal: "Curva sinusoidal alternativa", dailyOperationGenericFallback: "Estimación alternativa", dailyOperationZeroFallback: "Previsión solar nula", dailyOperationFallback: "Estimación alternativa: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observado", dailyOperationProjected: "Previsto", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Siguiente", dailyOperationNow: "Ahora", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Modo",
@@ -221,7 +231,7 @@ const I18N = {
     secTempLimit: "Límite de carga por temperatura", itemTempLimitC: "Límite de temperatura", itemTempLimitBand: "Banda de reducción", itemTempLimitFloor: "Potencia de carga mínima", itemTempApplyDischarge: "Reducir también la descarga",
     itemMaxContracted: "Máximo de importación de red", itemGridImportWindow: "Ventana de 15 min de Importación de Red", grpPlanning: "Planificación", grpPriceTrade: "Carga y descarga según el precio", grpGridSale: "Venta a la red", itemSolarSafety: "Margen de seguridad solar", itemMinSocFloorEnable: "SOC mínimo garantizado", itemMinSocFloor: "SOC mínimo",
     itemSocThreshold: "Umbral de SOC",
-    itemArbitrageMargin: "Margen mínimo de arbitraje", itemRoundTripEfficiency: "Eficiencia de ciclo completo", tagMeasured: "medido", tagDefault: "por defecto", actUseMeasured: "Usar la medida", itemMaxPrice: "Techo de precio de carga", itemDischargePrice: "Suelo de precio de descarga", itemMaxPriceManual: "Techo de precio de carga manual", valAutoCharge: "Automático · horas más baratas", valAutoDischarge: "Automático · techo de carga o media de hoy", itemDischargePriceManual: "Suelo de precio de descarga manual", itemPriceDischarge: "Descargar solo si precio alto", itemReevaluatePrices: "Reevaluar ahora", itemNegativePriceCharging: "Cargar con precios negativos", itemNotifyPlanCharge: "Plan con carga", itemNotifyPlanInfo: "Plan informativo", itemNotifyExecution: "Ejecución", itemNotifyModes: "Modos", itemSmartPredischarge: "Predescarga inteligente", itemNegativeThreshold: "Umbral de precio de inyección negativo", itemPredischargeReserve: "Predescarga: SOC más bajo", itemSurplusHoldSaving: "Ahorro mínimo para retener excedente",
+    itemArbitrageMargin: "Margen mínimo de arbitraje", itemRoundTripEfficiency: "Eficiencia de ciclo completo", tagMeasured: "medido", tagDefault: "por defecto", actUseMeasured: "Usar la medida", itemMaxPrice: "Techo de precio de carga", itemDischargePrice: "Suelo de precio de descarga", itemMaxPriceManual: "Techo de precio de carga manual", valAutoCharge: "Automático · horas más baratas", valAutoDischarge: "Automático · techo de carga o media de hoy", itemDischargePriceManual: "Suelo de precio de descarga manual", itemPriceDischarge: "Descargar solo si precio alto", itemReevaluatePrices: "Reevaluar ahora", itemNegativePriceCharging: "Cargar con precios negativos", itemNotifyPlanCharge: "Plan con carga", itemNotifyPlanInfo: "Plan informativo", itemNotifyPlanWarning: "Avisos del plan", itemNotifyExecution: "Carga iniciada", itemNotifySlotConfirmed: "Tramo confirmado", itemNotifyModes: "Modo manual", itemNotifyPredictiveOff: "Predictiva desactivada", itemNotifyWeekly: "Carga completa semanal", itemNotifyEv: "Plan del coche", itemSmartPredischarge: "Predescarga inteligente", itemNegativeThreshold: "Umbral de precio de inyección negativo", itemPredischargeReserve: "Predescarga: SOC más bajo", itemSurplusHoldSaving: "Ahorro mínimo para retener excedente",
     itemDelaySafety: "Margen de seguridad", itemDelaySoc: "SOC objetivo de retardo", itemDelaySocEnable: "SOC objetivo de retardo activo", itemDelayDeadband: "Banda muerta de balance",
     secHourly: "Balance horario", hourlyEsOnly: "Solo útil en España (RD 244/2019) · país detectado: {c}", secWeeklyFull: "Carga semanal completa", itemWeeklyDay: "Día de carga completa", itemWeeklyDelay: "Esperar al retraso por solar", itemHourlyTarget: "Objetivo de balance neto", itemHourlyMaxOffset: "Offset máx. de potencia", itemHourlyDeadband: "Banda muerta", itemHourlyHysteresis: "Histéresis",
     secSlots: "Franjas configuradas", itemSlot: "Franja",
@@ -249,6 +259,11 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
+    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
+    evSlots: "Franges programades", evSlotsEmpty: "Sense franges programades. Fora de les franges el carregador està apagat.", evSlotAdd: "Afegeix franja", evSlotSave: "Desa", evSlotCancel: "Cancel·la", evSlotEdit: "Edita franja", evSlotDelete: "Suprimeix franja", evSlotActive: "Activa", evSlotDays: "Dies", evSlotStart: "Inici", evSlotEnd: "Fi", evSlotMode: "Mode", evSlotLimit: "Límit de corrent (opcional)", evSlotLimitNone: "Sense límit", evSlotEnabled: "Activa",
+    evSlotModeOff: "Apagat", evSlotModeFast: "Ràpid", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínim", evSlotModeCheap: "Hores barates",
+    evDayMon: "Dl", evDayTue: "Dm", evDayWed: "Dc", evDayThu: "Dj", evDayFri: "Dv", evDaySat: "Ds", evDaySun: "Dg",
+    evSlotErrDays: "Selecciona almenys un dia.", evSlotErrTime: "L'hora d'inici i de fi han de ser diferents.", evSlotErrOverlap: "Aquesta franja es solapa amb una altra existent.", evSlotErrMax: "Màxim {max} franges permeses.", evSlotErrLimit: "El límit de corrent ha d'estar entre {min} i {max} A.", evSlotErrMode: "Selecciona un mode de càrrega vàlid.", evSlotErrSave: "No s'han pogut desar les franges programades.",
     tabResumen: "Resum", tabBaterias: "Bateries", tabControl: "Control",
     moreInfo: "Veure històric",
     zoomReset: "Tot",
@@ -263,7 +278,7 @@ const I18N = {
     dailyOperationSolarWindow: "Finestra solar", dailyOperationSolarCharge: "Càrrega solar", dailyOperationGridCharge: "Càrrega de xarxa", dailyOperationDischarge: "Descàrrega de bateria", dailyOperationEnergyToBattery: "Energia a la bateria", dailyOperationEnergyFromBattery: "Energia des de la bateria", dailyOperationCause: "Causa", dailyOperationHourlyBalance: "Balanç net horari", dailyOperationHold: "Bateria en reserva",
     dailyOperationNotNeeded: "Càrrega de xarxa no necessària", dailyOperationGridStandby: "Càrrega de xarxa si falta sol", dailyOperationNoAction: "Sense acció", dailyOperationSetpoint: "Fins al setpoint",
     dailyOperationDelay: "Càrrega retardada", dailyOperationUnlock: "Desbloqueig estimat: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationPlannedLoad: "Càrrega prevista", dailyOperationPlannedEstimated: "estimat",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationEv: "Cotxe", dailyOperationPlannedLoad: "Càrrega prevista", dailyOperationPlannedEstimated: "estimat",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
     dailyOperationSinusoidal: "Corba sinusoidal alternativa", dailyOperationGenericFallback: "Estimació alternativa", dailyOperationZeroFallback: "Previsió solar nul·la", dailyOperationFallback: "Estimació alternativa: {reason}", dailyOperationPlan: "Pla",
     dailyOperationObserved: "Observat", dailyOperationProjected: "Previst", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Següent", dailyOperationNow: "Ara", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Mode",
@@ -312,7 +327,7 @@ const I18N = {
     secTempLimit: "Límit de càrrega per temperatura", itemTempLimitC: "Límit de temperatura", itemTempLimitBand: "Banda de reducció", itemTempLimitFloor: "Potència de càrrega mínima", itemTempApplyDischarge: "Redueix també la descàrrega",
     itemMaxContracted: "Màxim d'importació de xarxa", itemGridImportWindow: "Finestra de 15 min d'Importació de Xarxa", grpPlanning: "Planificació", grpPriceTrade: "Càrrega i descàrrega segons el preu", grpGridSale: "Venda a la xarxa", itemSolarSafety: "Marge de seguretat solar", itemMinSocFloorEnable: "SOC mínim garantit", itemMinSocFloor: "SOC mínim",
     itemSocThreshold: "Llindar de SOC",
-    itemArbitrageMargin: "Marge mínim d'arbitratge", itemRoundTripEfficiency: "Eficiència de cicle complet", tagMeasured: "mesurat", tagDefault: "per defecte", actUseMeasured: "Fer servir la mesurada", itemMaxPrice: "Sostre de preu de càrrega", itemDischargePrice: "Terra de preu de descàrrega", itemMaxPriceManual: "Sostre de preu de càrrega manual", valAutoCharge: "Automàtic · hores més barates", valAutoDischarge: "Automàtic · sostre de càrrega o mitjana d'avui", itemDischargePriceManual: "Terra de preu de descàrrega manual", itemPriceDischarge: "Descarregar només si preu alt", itemReevaluatePrices: "Reavaluar ara", itemNegativePriceCharging: "Carregar amb preus negatius", itemNotifyPlanCharge: "Pla amb càrrega", itemNotifyPlanInfo: "Pla informatiu", itemNotifyExecution: "Execució", itemNotifyModes: "Modes", itemSmartPredischarge: "Predescàrrega intel·ligent", itemNegativeThreshold: "Llindar de preu d'injecció negatiu", itemPredischargeReserve: "Predescàrrega: SOC més baix", itemSurplusHoldSaving: "Estalvi mínim per retenir excedent",
+    itemArbitrageMargin: "Marge mínim d'arbitratge", itemRoundTripEfficiency: "Eficiència de cicle complet", tagMeasured: "mesurat", tagDefault: "per defecte", actUseMeasured: "Fer servir la mesurada", itemMaxPrice: "Sostre de preu de càrrega", itemDischargePrice: "Terra de preu de descàrrega", itemMaxPriceManual: "Sostre de preu de càrrega manual", valAutoCharge: "Automàtic · hores més barates", valAutoDischarge: "Automàtic · sostre de càrrega o mitjana d'avui", itemDischargePriceManual: "Terra de preu de descàrrega manual", itemPriceDischarge: "Descarregar només si preu alt", itemReevaluatePrices: "Reavaluar ara", itemNegativePriceCharging: "Carregar amb preus negatius", itemNotifyPlanCharge: "Pla amb càrrega", itemNotifyPlanInfo: "Pla informatiu", itemNotifyPlanWarning: "Avisos del pla", itemNotifyExecution: "Càrrega iniciada", itemNotifySlotConfirmed: "Franja confirmada", itemNotifyModes: "Mode manual", itemNotifyPredictiveOff: "Predictiva desactivada", itemNotifyWeekly: "Càrrega completa setmanal", itemNotifyEv: "Pla del cotxe", itemSmartPredischarge: "Predescàrrega intel·ligent", itemNegativeThreshold: "Llindar de preu d'injecció negatiu", itemPredischargeReserve: "Predescàrrega: SOC més baix", itemSurplusHoldSaving: "Estalvi mínim per retenir excedent",
     itemDelaySafety: "Marge de seguretat", itemDelaySoc: "SOC objectiu de retard", itemDelaySocEnable: "SOC objectiu de retard actiu", itemDelayDeadband: "Banda morta de balanç",
     secHourly: "Balanç horari", hourlyEsOnly: "Només útil a Espanya (RD 244/2019) · país detectat: {c}", secWeeklyFull: "Càrrega setmanal completa", itemWeeklyDay: "Dia de càrrega completa", itemWeeklyDelay: "Espera el retard per solar", itemHourlyTarget: "Objectiu de balanç net", itemHourlyMaxOffset: "Offset màx. de potència", itemHourlyDeadband: "Banda morta", itemHourlyHysteresis: "Histèresi",
     secSlots: "Franges configurades", itemSlot: "Franja",
@@ -340,6 +355,11 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
+    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
+    evSlots: "Zeitfenster", evSlotsEmpty: "Keine Zeitfenster konfiguriert. Außerhalb ist das Ladegerät aus.", evSlotAdd: "Zeitfenster hinzufügen", evSlotSave: "Speichern", evSlotCancel: "Abbrechen", evSlotEdit: "Zeitfenster bearbeiten", evSlotDelete: "Zeitfenster löschen", evSlotActive: "Aktiv", evSlotDays: "Tage", evSlotStart: "Beginn", evSlotEnd: "Ende", evSlotMode: "Modus", evSlotLimit: "Stromgrenze (optional)", evSlotLimitNone: "Kein Limit", evSlotEnabled: "Aktiviert",
+    evSlotModeOff: "Aus", evSlotModeFast: "Schnell", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + Minimum", evSlotModeCheap: "Günstigste Stunden",
+    evDayMon: "Mo", evDayTue: "Di", evDayWed: "Mi", evDayThu: "Do", evDayFri: "Fr", evDaySat: "Sa", evDaySun: "So",
+    evSlotErrDays: "Mindestens einen Tag auswählen.", evSlotErrTime: "Start- und Endzeit müssen unterschiedlich sein.", evSlotErrOverlap: "Dieses Zeitfenster überschneidet sich mit einem bestehenden.", evSlotErrMax: "Maximal {max} Zeitfenster erlaubt.", evSlotErrLimit: "Die Stromgrenze muss zwischen {min} und {max} A liegen.", evSlotErrMode: "Einen gültigen Lademodus auswählen.", evSlotErrSave: "Zeitfenster konnten nicht gespeichert werden.",
     tabResumen: "Übersicht", tabBaterias: "Batterien", tabControl: "Steuerung",
     moreInfo: "Verlauf anzeigen",
     zoomReset: "Alles",
@@ -354,7 +374,7 @@ const I18N = {
     dailyOperationSolarWindow: "Solarfenster", dailyOperationSolarCharge: "Solarladung", dailyOperationGridCharge: "Netzladung", dailyOperationDischarge: "Batterieentladung", dailyOperationEnergyToBattery: "Energie zur Batterie", dailyOperationEnergyFromBattery: "Energie aus der Batterie", dailyOperationCause: "Ursache", dailyOperationHourlyBalance: "Stündlicher Netzausgleich", dailyOperationHold: "Batterie in Reserve",
     dailyOperationNotNeeded: "Keine Netzladung erforderlich", dailyOperationGridStandby: "Netzladung, falls die Sonne nicht reicht", dailyOperationNoAction: "Keine Aktion", dailyOperationSetpoint: "Bis zum Sollwert",
     dailyOperationDelay: "Laden verzögert", dailyOperationUnlock: "Voraussichtliche Freigabe: {time}", dailyOperationAxis: "kWh/15 Min.",
-    dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationPlannedLoad: "Geplante Last", dailyOperationPlannedEstimated: "geschätzt",dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
+    dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplante Last", dailyOperationPlannedEstimated: "geschätzt",dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
     dailyOperationSinusoidal: "Sinusförmige Ersatzkurve", dailyOperationGenericFallback: "Ersatzprognose", dailyOperationZeroFallback: "Solarprognose ohne Ertrag", dailyOperationFallback: "Ersatzprognose: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Beobachtet", dailyOperationProjected: "Prognostiziert", dailyOperationPrevious: "Zurück",
     dailyOperationNext: "Weiter", dailyOperationNow: "Jetzt", dailyOperationCoverage: "Abdeckung", dailyOperationMode: "Modus",
@@ -403,7 +423,7 @@ const I18N = {
     secTempLimit: "Temperaturbasierte Ladebegrenzung", itemTempLimitC: "Temperaturgrenze", itemTempLimitBand: "Drosselbereich", itemTempLimitFloor: "Minimale Ladeleistung", itemTempApplyDischarge: "Auch Entladung drosseln",
     itemMaxContracted: "Maximaler Netzbezug", itemGridImportWindow: "15-Minuten-Fenster Netzbezug", grpPlanning: "Planung", grpPriceTrade: "Preisbasiertes Laden und Entladen", grpGridSale: "Verkauf ins Netz", itemSolarSafety: "Sicherheitspuffer Solar", itemMinSocFloorEnable: "Garantierter Mindest-SOC", itemMinSocFloor: "Mindest-SOC",
     itemSocThreshold: "SOC-Schwelle",
-    itemArbitrageMargin: "Min. Arbitragemarge", itemRoundTripEfficiency: "Round-Trip-Wirkungsgrad", tagMeasured: "gemessen", tagDefault: "Standard", actUseMeasured: "Gemessenen verwenden", itemMaxPrice: "Lade-Preisobergrenze", itemDischargePrice: "Entlade-Preisuntergrenze", itemMaxPriceManual: "Manuelle Lade-Preisobergrenze", valAutoCharge: "Automatisch · günstigste Stunden", valAutoDischarge: "Automatisch · Lade-Obergrenze oder Tagesmittel", itemDischargePriceManual: "Manuelle Entlade-Preisuntergrenze", itemPriceDischarge: "Nur über Preis entladen", itemReevaluatePrices: "Jetzt neu bewerten", itemNegativePriceCharging: "Bei negativen Preisen laden", itemNotifyPlanCharge: "Ladeplan", itemNotifyPlanInfo: "Plan-Info", itemNotifyExecution: "Ausführung", itemNotifyModes: "Modi", itemSmartPredischarge: "Intelligente Vorentladung", itemNegativeThreshold: "Schwelle negativer Einspeisepreis", itemPredischargeReserve: "Vorentladung: niedrigster SOC", itemSurplusHoldSaving: "Min. Ersparnis für Überschussbremse",
+    itemArbitrageMargin: "Min. Arbitragemarge", itemRoundTripEfficiency: "Round-Trip-Wirkungsgrad", tagMeasured: "gemessen", tagDefault: "Standard", actUseMeasured: "Gemessenen verwenden", itemMaxPrice: "Lade-Preisobergrenze", itemDischargePrice: "Entlade-Preisuntergrenze", itemMaxPriceManual: "Manuelle Lade-Preisobergrenze", valAutoCharge: "Automatisch · günstigste Stunden", valAutoDischarge: "Automatisch · Lade-Obergrenze oder Tagesmittel", itemDischargePriceManual: "Manuelle Entlade-Preisuntergrenze", itemPriceDischarge: "Nur über Preis entladen", itemReevaluatePrices: "Jetzt neu bewerten", itemNegativePriceCharging: "Bei negativen Preisen laden", itemNotifyPlanCharge: "Ladeplan", itemNotifyPlanInfo: "Plan-Info", itemNotifyPlanWarning: "Plan-Warnungen", itemNotifyExecution: "Laden gestartet", itemNotifySlotConfirmed: "Slot bestätigt", itemNotifyModes: "Manueller Modus", itemNotifyPredictiveOff: "Prädiktives Laden aus", itemNotifyWeekly: "Wöchentliche Vollladung", itemNotifyEv: "E-Auto-Ladeplan", itemSmartPredischarge: "Intelligente Vorentladung", itemNegativeThreshold: "Schwelle negativer Einspeisepreis", itemPredischargeReserve: "Vorentladung: niedrigster SOC", itemSurplusHoldSaving: "Min. Ersparnis für Überschussbremse",
     itemDelaySafety: "Sicherheitspuffer", itemDelaySoc: "Verzögerungs-Ziel-SOC", itemDelaySocEnable: "Verzögerungs-Ziel-SOC aktiv", itemDelayDeadband: "Bilanz-Totband",
     secHourly: "Stündliche Balance", hourlyEsOnly: "Nur in Spanien sinnvoll (RD 244/2019) · erkanntes Land: {c}", secWeeklyFull: "Wöchentliche Vollladung", itemWeeklyDay: "Tag der Vollladung", itemWeeklyDelay: "Auf Solar-Ladeverzögerung warten", itemHourlyTarget: "Ziel-Nettobalance", itemHourlyMaxOffset: "Max. Leistungs-Offset", itemHourlyDeadband: "Totband", itemHourlyHysteresis: "Hysterese",
     secSlots: "Konfigurierte Zeitfenster", itemSlot: "Zeitfenster",
@@ -431,6 +451,11 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
+    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
+    evSlots: "Plages programmées", evSlotsEmpty: "Aucune plage programmée. Hors plage, la borne est arrêtée.", evSlotAdd: "Ajouter une plage", evSlotSave: "Enregistrer", evSlotCancel: "Annuler", evSlotEdit: "Modifier la plage", evSlotDelete: "Supprimer la plage", evSlotActive: "Active", evSlotDays: "Jours", evSlotStart: "Début", evSlotEnd: "Fin", evSlotMode: "Mode", evSlotLimit: "Limite de courant (optionnel)", evSlotLimitNone: "Aucune limite", evSlotEnabled: "Activée",
+    evSlotModeOff: "Arrêt", evSlotModeFast: "Rapide", evSlotModeSolar: "Solaire", evSlotModeSolarMin: "Solaire + minimum", evSlotModeCheap: "Heures les moins chères",
+    evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mer", evDayThu: "Jeu", evDayFri: "Ven", evDaySat: "Sam", evDaySun: "Dim",
+    evSlotErrDays: "Sélectionnez au moins un jour.", evSlotErrTime: "L'heure de début et de fin doivent être différentes.", evSlotErrOverlap: "Ce créneau chevauche une plage existante.", evSlotErrMax: "Maximum {max} plages autorisées.", evSlotErrLimit: "La limite de courant doit être comprise entre {min} et {max} A.", evSlotErrMode: "Sélectionnez un mode de charge valide.", evSlotErrSave: "Impossible d'enregistrer les plages programmées.",
     tabResumen: "Résumé", tabBaterias: "Batteries", tabControl: "Contrôle",
     moreInfo: "Voir l'historique",
     zoomReset: "Tout",
@@ -445,7 +470,7 @@ const I18N = {
     dailyOperationSolarWindow: "Fenêtre solaire", dailyOperationSolarCharge: "Charge solaire", dailyOperationGridCharge: "Charge réseau", dailyOperationDischarge: "Décharge batterie", dailyOperationEnergyToBattery: "Énergie vers la batterie", dailyOperationEnergyFromBattery: "Énergie depuis la batterie", dailyOperationCause: "Cause", dailyOperationHourlyBalance: "Bilan net horaire", dailyOperationHold: "Batterie en réserve",
     dailyOperationNotNeeded: "Charge réseau non nécessaire", dailyOperationGridStandby: "Charge réseau si le soleil manque", dailyOperationNoAction: "Aucune action", dailyOperationSetpoint: "Jusqu'au point de consigne",
     dailyOperationDelay: "Charge retardée", dailyOperationUnlock: "Déblocage estimé : {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationPlannedLoad: "Charge prévue", dailyOperationPlannedEstimated: "estimé",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
+    dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationEv: "Voiture", dailyOperationPlannedLoad: "Charge prévue", dailyOperationPlannedEstimated: "estimé",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
     dailyOperationSinusoidal: "Courbe sinusoïdale de secours", dailyOperationGenericFallback: "Estimation de secours", dailyOperationZeroFallback: "Prévision solaire nulle", dailyOperationFallback: "Estimation de secours : {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Observé", dailyOperationProjected: "Prévu", dailyOperationPrevious: "Précédent",
     dailyOperationNext: "Suivant", dailyOperationNow: "Maintenant", dailyOperationCoverage: "Couverture", dailyOperationMode: "Mode",
@@ -494,7 +519,7 @@ const I18N = {
     secTempLimit: "Limite de charge par température", itemTempLimitC: "Limite de température", itemTempLimitBand: "Plage de réduction", itemTempLimitFloor: "Puissance de charge minimale", itemTempApplyDischarge: "Réduire aussi la décharge",
     itemMaxContracted: "Import réseau maximal", itemGridImportWindow: "Fenêtre de 15 min d'Import Réseau", grpPlanning: "Planification", grpPriceTrade: "Charge et décharge selon le prix", grpGridSale: "Vente au réseau", itemSolarSafety: "Marge de sécurité solaire", itemMinSocFloorEnable: "SOC minimum garanti", itemMinSocFloor: "SOC minimum",
     itemSocThreshold: "Seuil SOC",
-    itemArbitrageMargin: "Marge d'arbitrage min.", itemRoundTripEfficiency: "Rendement aller-retour", tagMeasured: "mesuré", tagDefault: "par défaut", actUseMeasured: "Utiliser la mesure", itemMaxPrice: "Plafond de prix de charge", itemDischargePrice: "Plancher de prix de décharge", itemMaxPriceManual: "Plafond de prix de charge manuel", valAutoCharge: "Automatique · heures les moins chères", valAutoDischarge: "Automatique · plafond de charge ou moyenne du jour", itemDischargePriceManual: "Plancher de prix de décharge manuel", itemPriceDischarge: "Décharger si prix élevé", itemReevaluatePrices: "Réévaluer maintenant", itemNegativePriceCharging: "Charger aux prix négatifs", itemNotifyPlanCharge: "Plan avec charge", itemNotifyPlanInfo: "Plan informatif", itemNotifyExecution: "Exécution", itemNotifyModes: "Modes", itemSmartPredischarge: "Pré-décharge intelligente", itemNegativeThreshold: "Seuil de prix d'injection négatif", itemPredischargeReserve: "Pré-décharge : SOC le plus bas", itemSurplusHoldSaving: "Économie min. pour retenir le surplus",
+    itemArbitrageMargin: "Marge d'arbitrage min.", itemRoundTripEfficiency: "Rendement aller-retour", tagMeasured: "mesuré", tagDefault: "par défaut", actUseMeasured: "Utiliser la mesure", itemMaxPrice: "Plafond de prix de charge", itemDischargePrice: "Plancher de prix de décharge", itemMaxPriceManual: "Plafond de prix de charge manuel", valAutoCharge: "Automatique · heures les moins chères", valAutoDischarge: "Automatique · plafond de charge ou moyenne du jour", itemDischargePriceManual: "Plancher de prix de décharge manuel", itemPriceDischarge: "Décharger si prix élevé", itemReevaluatePrices: "Réévaluer maintenant", itemNegativePriceCharging: "Charger aux prix négatifs", itemNotifyPlanCharge: "Plan avec charge", itemNotifyPlanInfo: "Plan informatif", itemNotifyPlanWarning: "Alertes du plan", itemNotifyExecution: "Charge démarrée", itemNotifySlotConfirmed: "Créneau confirmé", itemNotifyModes: "Mode manuel", itemNotifyPredictiveOff: "Charge prédictive désactivée", itemNotifyWeekly: "Charge complète hebdomadaire", itemNotifyEv: "Plan de la voiture", itemSmartPredischarge: "Pré-décharge intelligente", itemNegativeThreshold: "Seuil de prix d'injection négatif", itemPredischargeReserve: "Pré-décharge : SOC le plus bas", itemSurplusHoldSaving: "Économie min. pour retenir le surplus",
     itemDelaySafety: "Marge de sécurité", itemDelaySoc: "SOC cible du délai", itemDelaySocEnable: "SOC cible du délai actif", itemDelayDeadband: "Bande morte de bilan",
     secHourly: "Bilan horaire", hourlyEsOnly: "Utile uniquement en Espagne (RD 244/2019) · pays détecté : {c}", secWeeklyFull: "Charge complète hebdomadaire", itemWeeklyDay: "Jour de charge complète", itemWeeklyDelay: "Attendre le délai de charge solaire", itemHourlyTarget: "Cible bilan net", itemHourlyMaxOffset: "Décalage max. puissance", itemHourlyDeadband: "Bande morte", itemHourlyHysteresis: "Hystérésis",
     secSlots: "Créneaux configurés", itemSlot: "Créneau",
@@ -522,6 +547,11 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
+    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
+    evSlots: "Geplande tijdvakken", evSlotsEmpty: "Geen geplande tijdvakken. Daarbuiten staat de lader uit.", evSlotAdd: "Tijdvak toevoegen", evSlotSave: "Opslaan", evSlotCancel: "Annuleren", evSlotEdit: "Tijdvak bewerken", evSlotDelete: "Tijdvak verwijderen", evSlotActive: "Actief", evSlotDays: "Dagen", evSlotStart: "Begin", evSlotEnd: "Einde", evSlotMode: "Modus", evSlotLimit: "Stroomlimiet (optioneel)", evSlotLimitNone: "Geen limiet", evSlotEnabled: "Ingeschakeld",
+    evSlotModeOff: "Uit", evSlotModeFast: "Snel", evSlotModeSolar: "Zon", evSlotModeSolarMin: "Zon + minimum", evSlotModeCheap: "Goedkoopste uren",
+    evDayMon: "Ma", evDayTue: "Di", evDayWed: "Wo", evDayThu: "Do", evDayFri: "Vr", evDaySat: "Za", evDaySun: "Zo",
+    evSlotErrDays: "Selecteer minstens één dag.", evSlotErrTime: "Begin- en eindtijd moeten verschillend zijn.", evSlotErrOverlap: "Dit tijdvak overlapt met een bestaand tijdvak.", evSlotErrMax: "Maximaal {max} tijdvakken toegestaan.", evSlotErrLimit: "De stroomlimiet moet tussen {min} en {max} A liggen.", evSlotErrMode: "Selecteer een geldige laadmodus.", evSlotErrSave: "Geplande tijdvakken konden niet worden opgeslagen.",
     tabResumen: "Overzicht", tabBaterias: "Batterijen", tabControl: "Bediening",
     moreInfo: "Geschiedenis tonen",
     zoomReset: "Alles",
@@ -536,7 +566,7 @@ const I18N = {
     dailyOperationSolarWindow: "Zonnevenster", dailyOperationSolarCharge: "Laden met zonne-energie", dailyOperationGridCharge: "Laden vanaf net", dailyOperationDischarge: "Batterij ontladen", dailyOperationEnergyToBattery: "Energie naar batterij", dailyOperationEnergyFromBattery: "Energie uit batterij", dailyOperationCause: "Oorzaak", dailyOperationHourlyBalance: "Uurbalans", dailyOperationHold: "Batterij in reserve",
     dailyOperationNotNeeded: "Laden vanaf net niet nodig", dailyOperationGridStandby: "Laden vanaf net als de zon tekortschiet", dailyOperationNoAction: "Geen actie", dailyOperationSetpoint: "Tot setpoint",
     dailyOperationDelay: "Laden vertraagd", dailyOperationUnlock: "Geschatte vrijgave: {time}", dailyOperationAxis: "kWh/15 min",
-    dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationPlannedLoad: "Geplande belasting", dailyOperationPlannedEstimated: "geschat",dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
+    dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplande belasting", dailyOperationPlannedEstimated: "geschat",dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
     dailyOperationSinusoidal: "Alternatieve sinuscurve", dailyOperationGenericFallback: "Alternatieve prognose", dailyOperationZeroFallback: "Zonneprognose zonder opbrengst", dailyOperationFallback: "Alternatieve prognose: {reason}", dailyOperationPlan: "Plan",
     dailyOperationObserved: "Geobserveerd", dailyOperationProjected: "Verwacht", dailyOperationPrevious: "Vorige",
     dailyOperationNext: "Volgende", dailyOperationNow: "Nu", dailyOperationCoverage: "Dekking", dailyOperationMode: "Modus",
@@ -585,7 +615,7 @@ const I18N = {
     secTempLimit: "Temperatuurbegrenzing laden", itemTempLimitC: "Temperatuurlimiet", itemTempLimitBand: "Afbouwband", itemTempLimitFloor: "Minimaal laadvermogen", itemTempApplyDischarge: "Ook ontladen terugregelen",
     itemMaxContracted: "Maximale netafname", itemGridImportWindow: "15-minutenvenster Netafname", grpPlanning: "Planning", grpPriceTrade: "Laden en ontladen op prijs", grpGridSale: "Verkoop aan het net", itemSolarSafety: "Veiligheidsmarge zon", itemMinSocFloorEnable: "Gegarandeerde min. SOC", itemMinSocFloor: "Min. SOC",
     itemSocThreshold: "SOC-drempel",
-    itemArbitrageMargin: "Min. arbitragemarge", itemRoundTripEfficiency: "Retourrendement", tagMeasured: "gemeten", tagDefault: "standaard", actUseMeasured: "Gemeten waarde gebruiken", itemMaxPrice: "Laadprijsplafond", itemDischargePrice: "Ontlaadprijsondergrens", itemMaxPriceManual: "Handmatig laadprijsplafond", valAutoCharge: "Automatisch · goedkoopste uren", valAutoDischarge: "Automatisch · laadplafond of daggemiddelde", itemDischargePriceManual: "Handmatige ontlaadprijsondergrens", itemPriceDischarge: "Alleen ontladen bij hoge prijs", itemReevaluatePrices: "Nu herberekenen", itemNegativePriceCharging: "Laden bij negatieve prijzen", itemNotifyPlanCharge: "Laadplan", itemNotifyPlanInfo: "Plan-info", itemNotifyExecution: "Uitvoering", itemNotifyModes: "Modi", itemSmartPredischarge: "Slim voorontladen", itemNegativeThreshold: "Drempel negatieve terugleverprijs", itemPredischargeReserve: "Voorontladen: laagste SOC", itemSurplusHoldSaving: "Min. besparing voor prijsrem",
+    itemArbitrageMargin: "Min. arbitragemarge", itemRoundTripEfficiency: "Retourrendement", tagMeasured: "gemeten", tagDefault: "standaard", actUseMeasured: "Gemeten waarde gebruiken", itemMaxPrice: "Laadprijsplafond", itemDischargePrice: "Ontlaadprijsondergrens", itemMaxPriceManual: "Handmatig laadprijsplafond", valAutoCharge: "Automatisch · goedkoopste uren", valAutoDischarge: "Automatisch · laadplafond of daggemiddelde", itemDischargePriceManual: "Handmatige ontlaadprijsondergrens", itemPriceDischarge: "Alleen ontladen bij hoge prijs", itemReevaluatePrices: "Nu herberekenen", itemNegativePriceCharging: "Laden bij negatieve prijzen", itemNotifyPlanCharge: "Laadplan", itemNotifyPlanInfo: "Plan-info", itemNotifyPlanWarning: "Planwaarschuwingen", itemNotifyExecution: "Laden gestart", itemNotifySlotConfirmed: "Slot bevestigd", itemNotifyModes: "Handmatige modus", itemNotifyPredictiveOff: "Voorspellend laden uit", itemNotifyWeekly: "Wekelijkse volledige lading", itemNotifyEv: "Laadplan auto", itemSmartPredischarge: "Slim voorontladen", itemNegativeThreshold: "Drempel negatieve terugleverprijs", itemPredischargeReserve: "Voorontladen: laagste SOC", itemSurplusHoldSaving: "Min. besparing voor prijsrem",
     itemDelaySafety: "Veiligheidsmarge", itemDelaySoc: "Doel-SOC vertraging", itemDelaySocEnable: "Doel-SOC vertraging actief", itemDelayDeadband: "Balans dode band",
     secHourly: "Uurbalans", hourlyEsOnly: "Alleen nuttig in Spanje (RD 244/2019) · gedetecteerd land: {c}", secWeeklyFull: "Wekelijkse volledige lading", itemWeeklyDay: "Dag volledige lading", itemWeeklyDelay: "Wachten op zonne-laadvertraging", itemHourlyTarget: "Doel nettosaldo", itemHourlyMaxOffset: "Max. vermogensoffset", itemHourlyDeadband: "Dodeband", itemHourlyHysteresis: "Hysterese",
     secSlots: "Geconfigureerde tijdvakken", itemSlot: "Tijdvak",
@@ -1016,6 +1046,38 @@ const DELTA_MV_YELLOW = 200;
 const DELTA_MV_ORANGE = 230;
 const DELTA_MV_RED = 250;
 
+// Managed EV charger controls (Coche tab), matched by translation_key and
+// labelled with the entity's own name. The departure is a datetime: shown
+// read-only, a click opens HA's picker.
+const EV_CONTROLS = [
+  { key: "charger_control_enabled", domain: "switch", icon: "mdi:steering" },
+  { key: "charger_mode", domain: "select", icon: "mdi:ev-station" },
+  { key: "charger_vehicle", domain: "select", icon: "mdi:car-select" },
+  { key: "charger_limit_a", domain: "number", icon: "mdi:current-ac" },
+  { key: "charger_priority", domain: "select", icon: "mdi:solar-power-variant-outline" },
+  { key: "charger_battery_until_pct", domain: "number", icon: "mdi:battery-arrow-up-outline" },
+  { key: "charger_target_kwh", domain: "number", icon: "mdi:lightning-bolt-outline" },
+  { key: "charger_target_soc", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_target_soc_2", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_target_soc_3", domain: "number", icon: "mdi:car-battery" },
+  { key: "charger_next_departure", domain: "sensor", icon: "mdi:clock-end" },
+  { key: "charger_guarantee_departure", domain: "switch", icon: "mdi:calendar-check-outline" },
+  { key: "charger_battery_supply", domain: "switch", icon: "mdi:home-battery-outline" },
+  { key: "charger_home_reserve_soc", domain: "number", icon: "mdi:home-percent-outline" },
+];
+
+const EV_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const EV_SLOT_MODES = ["off", "fast", "solar", "solar_min", "cheap"];
+const EV_MAX_SLOTS = 8;
+const EV_DAY_I18N = {
+  mon: "evDayMon", tue: "evDayTue", wed: "evDayWed", thu: "evDayThu",
+  fri: "evDayFri", sat: "evDaySat", sun: "evDaySun",
+};
+const EV_SLOT_MODE_I18N = {
+  off: "evSlotModeOff", fast: "evSlotModeFast", solar: "evSlotModeSolar",
+  solar_min: "evSlotModeSolarMin", cheap: "evSlotModeCheap",
+};
+
 // Per-battery control entities, matched by translation_key. A control is only
 // rendered when its entity is enabled (has a live state); most default to
 // disabled in the integration. `domain` selects the widget + service.
@@ -1326,8 +1388,13 @@ const SYS_SECTIONS = [
     items: [
       { key: "predictive_charging_notifications", domain: "switch", lk: "itemNotifyPlanCharge", icon: "mdi:bell-ring-outline" },
       { key: "notify_plan_info", domain: "switch", lk: "itemNotifyPlanInfo", icon: "mdi:information-outline" },
+      { key: "notify_plan_warning", domain: "switch", lk: "itemNotifyPlanWarning", icon: "mdi:alert-circle-outline" },
       { key: "notify_execution", domain: "switch", lk: "itemNotifyExecution", icon: "mdi:play-circle-outline" },
+      { key: "notify_slot_confirmed", domain: "switch", lk: "itemNotifySlotConfirmed", icon: "mdi:check-circle-outline" },
       { key: "notify_modes", domain: "switch", lk: "itemNotifyModes", icon: "mdi:bell-cog-outline" },
+      { key: "notify_predictive_off", domain: "switch", lk: "itemNotifyPredictiveOff", icon: "mdi:power-plug-off-outline" },
+      { key: "notify_weekly_charge", domain: "switch", lk: "itemNotifyWeekly", icon: "mdi:calendar-week" },
+      { key: "notify_ev_plan", domain: "switch", lk: "itemNotifyEv", icon: "mdi:car-electric" },
     ],
   },
 ];
@@ -1415,9 +1482,14 @@ const SYS_HELP = {
     diagPredictive: "Charges batteries from the grid during off-peak hours when today's solar forecast is insufficient.",
     smart_predischarge: "Anti-curtailment with dynamic pricing: it creates headroom before forecast PV reaches a negative-price window, while preserving SOC floors, user ownership and battery safety limits. Default: off.",
     predictive_charging_notifications: "On: the charge plan's results are posted as Home Assistant notifications: grid charging scheduled, charging at negative prices, SOC floor. Off: none of these, and any currently showing are dismissed; plans and diagnostics keep running and stay visible here. Battery alarms and faults cannot be muted. Default: on.",
-    notify_plan_info: "On: informational plan results are posted: no charge needed, cheapest hours, waiting for prices, cheaper to import, no slots, safe mode, postponed. Off: none of these, and any currently showing are dismissed. Default: same as Charge plan.",
-    notify_execution: "On: execution notices are posted: charging started, slot confirmed, evening re-evaluation. Off: none of these, and any currently showing are dismissed. Default: same as Charge plan.",
-    notify_modes: "On: mode notices are posted: manual mode active, predictive charging disabled, weekly charge without enough sun. Off: none of these, and any currently showing are dismissed. Default: on.",
+    notify_plan_info: "On: informational plan results are posted: no charge needed, cheapest hours, cheaper to import. Off: none of these, and any currently showing are dismissed. Default: same as Charge plan.",
+    notify_plan_warning: "On: plan warnings are posted: waiting for prices, no slots, safe mode, postponed. Off: none of these, and any currently showing are dismissed. Default: same as Plan info.",
+    notify_execution: "On: a notice is posted when predictive charging starts. Off: none, and any currently showing are dismissed. Default: same as Charge plan.",
+    notify_slot_confirmed: "On: a notice is posted when the check before a price slot confirms it is still needed. Off: none, and any currently showing are dismissed. Default: same as Charging started.",
+    notify_modes: "On: a notice is posted when manual mode is turned on. Off: none, and any currently showing are dismissed. Default: on.",
+    notify_predictive_off: "On: a notice is posted when predictive charging is turned off. Off: none, and any currently showing are dismissed. Default: same as Manual mode.",
+    notify_weekly_charge: "On: a notice is posted when the weekly full charge will not have enough sun. Off: none, and any currently showing are dismissed. Default: same as Manual mode.",
+    notify_ev_plan: "On: the car's grid charging plan is posted when it changes: hours, prices, energy and cost. Off: none, and any currently showing are dismissed. Default: same as Charge plan.",
     negative_price_charging: "Charges from the grid with dynamic pricing while the normalized import price is negative, even when the forecast has no energy deficit. Charging stops at each battery's configured maximum SOC. Default: off.",
     negative_injection_threshold: "Feed-in price at or below which a future slot is protected when forecast PV exceeds estimated household consumption. The comparison is inclusive (<=). Default: 0.00 {unit}.",
     predischarge_reserve_soc: "Lowest SOC pre-discharge may go down to, on top of each battery's own minimum and guaranteed SOC floors. 0 uses only those floors. Default: 20 %.",
@@ -1482,6 +1554,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Discharge floor for dynamic pricing: with Discharge only above price on, the battery only discharges when the price is above this. Only applies while its manual switch is on; turning that on without a value starts from today's average price. Must stay ≥ the charge price ceiling. Default: not set (automatic).",
     min_arbitrage_margin: "Minimum profit per kWh required on top of the round-trip losses before grid charging. At 0 or empty only the losses count: energy is not charged when importing it at the time it is used costs less. When set, the ceiling follows the day's spread: charging is skipped when the expensive hours are not far enough above the cheap ones to repay conversion losses. The same margin works the other way round: with High-Price Sale on, a sale must beat the later buy-back price by at least this much. Default: 0 (losses only).",
     round_trip_efficiency: "Battery round-trip efficiency (kWh out / kWh in), used to value stored energy for the arbitrage margin and High-Price Sale. Lower values make the check stricter. Until you set a value, the slider shows the one measured on your batteries, tagged “measured”. To go back to it, tap the value and choose “Use measured”. Default: measured (0.85 until a battery has 50 cycles).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "How the car charges. Off: it does not charge. Fast: at the highest current the limits allow. Solar: only with solar surplus. Solar + minimum: always at least the charger's minimum current, more with surplus. Cheapest hours: in the cheapest hours before the next departure, as many as the target needs. Scheduled: follows the scheduled slots; outside them it is off. Default: Off.",
+    charger_control_enabled: "On: Omnibattery sends the charging current to the charger. Off: monitor only; the card shows the current it would apply and no orders are sent. Default: off.",
+    charger_vehicle: "The car on the charger. It follows the cars' “connected” sensors on its own; pick one here if the detection gets it wrong. A pick by hand lasts until the car is unplugged. Default: the detected car.",
+    charger_limit_a: "A ceiling for the charging current that can be moved while the car charges. A lower value applies at once and the Cheapest hours plan is recalculated with it. At the charger's maximum it limits nothing. It only acts with Omnibattery control on. Default: the charger's maximum (no limit).",
+    charger_priority: "Who gets the solar surplus first in the solar modes. Car first: the car takes it and the battery gets what is left. Battery first: the battery charges before the car. Battery up to X %: battery first below that SOC, car first above it. The weekly full charge day forces Battery first; a departure at risk forces Car first. Default: Battery first.",
+    charger_battery_until_pct: "Used with the priority “Battery up to X %”: the battery SOC at which the surplus goes to the car instead of the battery (2 % hysteresis). Default: 80 %.",
+    charger_target_kwh: "Energy to add, counted from plugging in until unplugging. Charging stops when it is reached, in every mode. 0 = no target: the car charges until it is full, and Cheapest hours books nothing and does not charge. With the car's SOC sensor and capacity configured, the SOC target is used instead. Default: 0 kWh (no target).",
+    charger_target_soc: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
+    charger_target_soc_2: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
+    charger_target_soc_3: "This car's SOC at which charging stops, in every mode. It counts only while this car is the one identified on the charger. Default: 80 %.",
+    charger_next_departure: "When the car has to be ready. It overrides the weekly departure time once; click the value to change it. Cheapest hours and Guarantee departure plan up to this time. With no departure at all, Cheapest hours plans up to the next 08:00. Default: not set (the weekly departure times apply).",
+    charger_guarantee_departure: "In the solar modes, books the cheapest grid hours still needed to reach the target before the departure when the sun is not enough. It needs a target and a departure. Default: off.",
+    charger_battery_supply: "On: the home battery may feed the car while its SOC is above the house reserve below. Off: the battery never discharges into the car. Default: off.",
+    charger_home_reserve_soc: "Battery SOC kept for the house: the battery feeds the car only above it (2 % hysteresis). It only applies with “Battery can feed the car” on. Default: 50 %.",
   },
   es: {
     weekly_full_charge: "Estado de la carga completa de esta semana: inactiva, cargando al 100 %, completada, omitida (todas las baterías llegaron al 100 % en los últimos 3 días) o desactivada. Los atributos muestran el día, el motivo de finalización y el estado de cada batería.",
@@ -1516,9 +1603,14 @@ const SYS_HELP = {
     diagPredictive: "Carga las baterías desde red durante horas valle cuando la predicción solar del día de hoy es insuficiente.",
     smart_predischarge: "Anticurtailment con precios dinámicos: crea margen de SOC antes de que la producción solar prevista llegue a una ventana de precio negativo, respetando los suelos de SOC, el control del usuario y los límites de seguridad de la batería. Por defecto: desactivado.",
     predictive_charging_notifications: "Activado: los resultados del plan con carga se publican como notificaciones de Home Assistant: carga de red programada, carga a precio negativo, suelo de SOC. Desactivado: ninguna de ellas, y se descartan las que estén a la vista; los planes y los diagnósticos siguen funcionando y visibles aquí. Las alarmas y fallos de batería no se pueden silenciar. Por defecto: activado.",
-    notify_plan_info: "Activado: se publican los resultados informativos del plan: no hace falta cargar, horas más baratas, esperando precios, más barato importar, sin slots, modo seguro, aplazado. Desactivado: ninguna de ellas, y se descartan las que estén a la vista. Por defecto: igual que Plan con carga.",
-    notify_execution: "Activado: se publican los avisos de ejecución: carga iniciada, slot confirmado, reevaluación de tarde. Desactivado: ninguna de ellas, y se descartan las que estén a la vista. Por defecto: igual que Plan con carga.",
-    notify_modes: "Activado: se publican los avisos de modo: modo manual activo, predictiva desactivada, carga semanal sin sol suficiente. Desactivado: ninguna de ellas, y se descartan las que estén a la vista. Por defecto: activado.",
+    notify_plan_info: "Activado: se publican los resultados informativos del plan: no hace falta cargar, horas más baratas, más barato importar. Desactivado: ninguna de ellas, y se descartan las que estén a la vista. Por defecto: igual que Plan con carga.",
+    notify_plan_warning: "Activado: se publican los avisos del plan: esperando precios, sin slots, modo seguro, aplazado. Desactivado: ninguno de ellos, y se descartan los que estén a la vista. Por defecto: igual que Plan informativo.",
+    notify_execution: "Activado: se publica un aviso cuando empieza la carga predictiva. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: igual que Plan con carga.",
+    notify_slot_confirmed: "Activado: se publica un aviso cuando la comprobación previa a un tramo de precio confirma que sigue haciendo falta. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: igual que Carga iniciada.",
+    notify_modes: "Activado: se publica un aviso al activar el modo manual. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: activado.",
+    notify_predictive_off: "Activado: se publica un aviso al desactivar la carga predictiva. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: igual que Modo manual.",
+    notify_weekly_charge: "Activado: se publica un aviso cuando la carga completa semanal no tendrá sol suficiente. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: igual que Modo manual.",
+    notify_ev_plan: "Activado: se publica el plan de carga de red del coche cuando cambia: horas, precios, energía y coste. Desactivado: ninguno, y se descartan los que estén a la vista. Por defecto: igual que Plan con carga.",
     negative_price_charging: "Carga de red con precios dinámicos mientras el precio normalizado de importación es negativo, aunque no exista déficit previsto. Se detiene en el SOC máximo configurado de cada batería. Por defecto: desactivado.",
     negative_injection_threshold: "Precio de inyección igual o inferior al cual una franja futura se protege cuando la producción solar prevista supera el consumo estimado del hogar. La comparación es inclusiva (<=). Por defecto: 0,00 {unit}.",
     predischarge_reserve_soc: "SOC más bajo hasta el que puede llegar la predescarga, además de los suelos de SOC mínimo y garantizado de cada batería. 0 usa solo esos suelos. Por defecto: 20 %.",
@@ -1583,6 +1675,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Suelo de descarga para precios dinámicos: con Descargar solo si precio alto activado, la batería solo descarga cuando el precio está por encima de este valor. Solo se aplica con su interruptor manual activado; al activarlo sin valor parte del precio medio de hoy. Debe mantenerse ≥ el techo de precio de carga. Por defecto: sin definir (automático).",
     min_arbitrage_margin: "Beneficio mínimo por kWh exigido, además de las pérdidas de ida y vuelta, antes de cargar de red. Con 0 o vacío solo cuentan las pérdidas: no se carga energía que cueste menos importar en el momento de usarla. Si se define, el techo sigue el diferencial del día: no se carga cuando las horas caras no superan lo suficiente a las baratas para compensar las pérdidas de conversión. El mismo margen actúa en sentido contrario: con la venta a precio alto activa, una venta debe superar el precio de recompra posterior al menos en esta cantidad. Por defecto: 0 (solo las pérdidas).",
     round_trip_efficiency: "Eficiencia de ciclo completo de la batería (kWh de salida / kWh de entrada), usada para valorar la energía almacenada en el margen de arbitraje y la venta a precio alto. Valores más bajos endurecen el filtro. Hasta que fijes un valor, el control muestra el medido en tus baterías, con la etiqueta «medido». Para volver a él, toca el valor y elige «Usar la medida». Por defecto: medida (0,85 hasta que una batería tenga 50 ciclos).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "Cómo carga el coche. Apagado: no carga. Rápido: a la corriente más alta que permiten los límites. Solar: solo con excedente solar. Solar + mínimo: siempre al menos la corriente mínima del cargador, y más si hay excedente. Horas baratas: en las horas más baratas antes de la próxima salida, las que hagan falta para el objetivo. Programado: sigue las franjas programadas; fuera de ellas está apagado. Por defecto: Apagado.",
+    charger_control_enabled: "Activado: Omnibattery envía la corriente de carga al cargador. Desactivado: solo monitor; la tarjeta muestra la corriente que aplicaría y no se envían órdenes. Por defecto: desactivado.",
+    charger_vehicle: "El coche que está en el cargador. Cambia solo, según los sensores «conectado» de los coches; elige uno aquí si la detección falla. La elección manual dura hasta que se desenchufa el coche. Por defecto: el coche detectado.",
+    charger_limit_a: "Un tope para la corriente de carga que se puede mover mientras el coche carga. Una bajada se aplica al momento y el plan de Horas baratas se recalcula con ella. En el máximo del cargador no limita nada. Solo actúa con Control Omnibattery activado. Por defecto: el máximo del cargador (sin límite).",
+    charger_priority: "Quién recibe primero el excedente solar en los modos solares. Coche primero: lo toma el coche y la batería se queda con lo que sobra. Batería primero: la batería carga antes que el coche. Batería hasta X %: batería primero por debajo de ese SOC y coche primero por encima. El día de la carga completa semanal fuerza Batería primero; una salida en riesgo fuerza Coche primero. Por defecto: Batería primero.",
+    charger_battery_until_pct: "Se usa con la prioridad «Batería hasta X %»: el SOC de la batería a partir del cual el excedente va al coche en vez de a la batería (histéresis del 2 %). Por defecto: 80 %.",
+    charger_target_kwh: "Energía a añadir, contada desde que se enchufa hasta que se desenchufa. La carga se detiene al alcanzarla, en todos los modos. 0 = sin objetivo: el coche carga hasta llenarse, y Horas baratas no reserva nada y no carga. Con el sensor de SOC y la capacidad del coche configurados se usa el SOC objetivo en su lugar. Por defecto: 0 kWh (sin objetivo).",
+    charger_target_soc: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
+    charger_target_soc_2: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
+    charger_target_soc_3: "SOC de este coche al que se detiene la carga, en todos los modos. Solo cuenta mientras este coche es el identificado en el cargador. Por defecto: 80 %.",
+    charger_next_departure: "Cuándo tiene que estar listo el coche. Sustituye una vez a la hora de salida semanal; pulsa el valor para cambiarla. Horas baratas y Garantizar salida planifican hasta esa hora. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00. Por defecto: sin fijar (valen las horas de salida semanales).",
+    charger_guarantee_departure: "En los modos solares, reserva las horas de red más baratas que falten para llegar al objetivo antes de la salida cuando el sol no alcanza. Necesita un objetivo y una salida. Por defecto: desactivado.",
+    charger_battery_supply: "Activado: la batería de casa puede alimentar al coche mientras su SOC esté por encima de la reserva para la casa de abajo. Desactivado: la batería nunca se descarga en el coche. Por defecto: desactivado.",
+    charger_home_reserve_soc: "SOC de la batería que se guarda para la casa: la batería solo alimenta al coche por encima de él (histéresis del 2 %). Solo se aplica con «La batería puede alimentar al coche» activado. Por defecto: 50 %.",
   },
   ca: {
     weekly_full_charge: "Estat de la càrrega completa d'aquesta setmana: inactiva, carregant al 100 %, completada, omesa (totes les bateries han arribat al 100 % en els darrers 3 dies) o desactivada. Els atributs mostren el dia, el motiu de finalització i l'estat de cada bateria.",
@@ -1617,9 +1724,14 @@ const SYS_HELP = {
     diagPredictive: "Carrega les bateries des de la xarxa durant hores vall quan la previsió solar d'avui és insuficient.",
     smart_predischarge: "Anticurtailment amb preus dinàmics: crea marge de SOC abans que la producció solar prevista arribi a una finestra de preu negatiu, respectant els límits mínims de SOC, el control de l'usuari i els límits de seguretat de la bateria. Per defecte: desactivat.",
     predictive_charging_notifications: "Activat: els resultats del pla amb càrrega es publiquen com a notificacions de Home Assistant: càrrega de xarxa programada, càrrega a preu negatiu, terra de SOC. Desactivat: cap d'elles, i es descarten les que estiguin a la vista; els plans i els diagnòstics continuen funcionant i visibles aquí. Les alarmes i fallades de bateria no es poden silenciar. Per defecte: activat.",
-    notify_plan_info: "Activat: es publiquen els resultats informatius del pla: no cal carregar, hores més barates, esperant preus, més barat importar, sense slots, mode segur, ajornat. Desactivat: cap d'elles, i es descarten les que estiguin a la vista. Per defecte: igual que Pla amb càrrega.",
-    notify_execution: "Activat: es publiquen els avisos d'execució: càrrega iniciada, slot confirmat, reavaluació del vespre. Desactivat: cap d'elles, i es descarten les que estiguin a la vista. Per defecte: igual que Pla amb càrrega.",
-    notify_modes: "Activat: es publiquen els avisos de mode: mode manual actiu, predictiva desactivada, càrrega setmanal sense prou sol. Desactivat: cap d'elles, i es descarten les que estiguin a la vista. Per defecte: activat.",
+    notify_plan_info: "Activat: es publiquen els resultats informatius del pla: no cal carregar, hores més barates, més barat importar. Desactivat: cap d'elles, i es descarten les que estiguin a la vista. Per defecte: igual que Pla amb càrrega.",
+    notify_plan_warning: "Activat: es publiquen els avisos del pla: esperant preus, sense slots, mode segur, ajornat. Desactivat: cap d'ells, i es descarten els que estiguin a la vista. Per defecte: igual que Pla informatiu.",
+    notify_execution: "Activat: es publica un avís quan comença la càrrega predictiva. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: igual que Pla amb càrrega.",
+    notify_slot_confirmed: "Activat: es publica un avís quan la comprovació prèvia a una franja de preu confirma que encara cal. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: igual que Càrrega iniciada.",
+    notify_modes: "Activat: es publica un avís en activar el mode manual. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: activat.",
+    notify_predictive_off: "Activat: es publica un avís en desactivar la càrrega predictiva. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: igual que Mode manual.",
+    notify_weekly_charge: "Activat: es publica un avís quan la càrrega completa setmanal no tindrà prou sol. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: igual que Mode manual.",
+    notify_ev_plan: "Activat: es publica el pla de càrrega de xarxa del cotxe quan canvia: hores, preus, energia i cost. Desactivat: cap, i es descarten els que estiguin a la vista. Per defecte: igual que Pla amb càrrega.",
     negative_price_charging: "Càrrega de xarxa amb preus dinàmics mentre el preu normalitzat d'importació és negatiu, encara que no hi hagi dèficit previst. S'atura al SOC màxim configurat de cada bateria. Per defecte: desactivat.",
     negative_injection_threshold: "Preu d'injecció igual o inferior al qual una franja futura es protegeix quan la producció solar prevista supera el consum estimat de la llar. La comparació és inclusiva (<=). Per defecte: 0,00 {unit}.",
     predischarge_reserve_soc: "SOC més baix fins al qual pot arribar la predescàrrega, a més dels límits de SOC mínim i garantit de cada bateria. 0 fa servir només aquests límits. Per defecte: 20 %.",
@@ -1684,6 +1796,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Terra de descàrrega per a preus dinàmics: amb Descarregar només si preu alt activat, la bateria només descarrega quan el preu està per sobre d'aquest valor. Només s'aplica amb el seu interruptor manual activat; en activar-lo sense valor parteix del preu mitjà d'avui. S'ha de mantenir ≥ el sostre de preu de càrrega. Per defecte: sense definir (automàtic).",
     min_arbitrage_margin: "Benefici mínim per kWh exigit, a més de les pèrdues d'anada i tornada, abans de carregar de xarxa. Amb 0 o buit només compten les pèrdues: no es carrega energia que costi menys importar en el moment d'usar-la. Si es defineix, el sostre segueix el diferencial del dia: no es carrega quan les hores cares no superen prou les barates per compensar les pèrdues de conversió. El mateix marge actua en sentit contrari: amb la venda a preu alt activa, una venda ha de superar el preu de recompra posterior com a mínim en aquesta quantitat. Per defecte: 0 (només les pèrdues).",
     round_trip_efficiency: "Eficiència de cicle complet de la bateria (kWh de sortida / kWh d'entrada), usada per valorar l'energia emmagatzemada al marge d'arbitratge i a la venda a preu alt. Valors més baixos endureixen el filtre. Fins que fixis un valor, el control mostra el mesurat a les teves bateries, amb l'etiqueta «mesurat». Per tornar-hi, toca el valor i tria «Fer servir la mesurada». Per defecte: mesurada (0,85 fins que una bateria tingui 50 cicles).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "Com carrega el cotxe. Apagat: no carrega. Ràpid: al corrent més alt que permeten els límits. Solar: només amb excedent solar. Solar + mínim: sempre almenys el corrent mínim del carregador, i més si hi ha excedent. Hores barates: a les hores més barates abans de la propera sortida, les que calguin per a l'objectiu. Programat: segueix les franges programades; fora d'elles està apagat. Per defecte: Apagat.",
+    charger_control_enabled: "Activat: Omnibattery envia el corrent de càrrega al carregador. Desactivat: només monitor; la targeta mostra el corrent que aplicaria i no s'envien ordres. Per defecte: desactivat.",
+    charger_vehicle: "El cotxe que hi ha al carregador. Canvia sol, segons els sensors «connectat» dels cotxes; tria'n un aquí si la detecció falla. La tria manual dura fins que es desendolla el cotxe. Per defecte: el cotxe detectat.",
+    charger_limit_a: "Un topall per al corrent de càrrega que es pot moure mentre el cotxe carrega. Una baixada s'aplica a l'instant i el pla d'Hores barates es recalcula amb ella. Al màxim del carregador no limita res. Només actua amb Control Omnibattery activat. Per defecte: el màxim del carregador (sense límit).",
+    charger_priority: "Qui rep primer l'excedent solar en els modes solars. Cotxe primer: el pren el cotxe i la bateria es queda amb el que sobra. Bateria primer: la bateria carrega abans que el cotxe. Bateria fins a X %: bateria primer per sota d'aquest SOC i cotxe primer per sobre. El dia de la càrrega completa setmanal força Bateria primer; una sortida en risc força Cotxe primer. Per defecte: Bateria primer.",
+    charger_battery_until_pct: "S'usa amb la prioritat «Bateria fins a X %»: el SOC de la bateria a partir del qual l'excedent va al cotxe en lloc de la bateria (histèresi del 2 %). Per defecte: 80 %.",
+    charger_target_kwh: "Energia a afegir, comptada des que s'endolla fins que es desendolla. La càrrega s'atura en assolir-la, en tots els modes. 0 = sense objectiu: el cotxe carrega fins a omplir-se, i Hores barates no reserva res i no carrega. Amb el sensor de SOC i la capacitat del cotxe configurats s'usa el SOC objectiu en el seu lloc. Per defecte: 0 kWh (sense objectiu).",
+    charger_target_soc: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
+    charger_target_soc_2: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
+    charger_target_soc_3: "SOC d'aquest cotxe en què s'atura la càrrega, en tots els modes. Només compta mentre aquest cotxe és l'identificat al carregador. Per defecte: 80 %.",
+    charger_next_departure: "Quan ha d'estar a punt el cotxe. Substitueix una vegada l'hora de sortida setmanal; prem el valor per canviar-la. Hores barates i Garanteix la sortida planifiquen fins a aquesta hora. Sense cap sortida, Hores barates planifica fins a les properes 08:00. Per defecte: sense fixar (valen les hores de sortida setmanals).",
+    charger_guarantee_departure: "En els modes solars, reserva les hores de xarxa més barates que faltin per arribar a l'objectiu abans de la sortida quan el sol no és suficient. Necessita un objectiu i una sortida. Per defecte: desactivat.",
+    charger_battery_supply: "Activat: la bateria de casa pot alimentar el cotxe mentre el seu SOC estigui per sobre de la reserva per a la casa de sota. Desactivat: la bateria no es descarrega mai en el cotxe. Per defecte: desactivat.",
+    charger_home_reserve_soc: "SOC de la bateria que es guarda per a la casa: la bateria només alimenta el cotxe per sobre d'ell (histèresi del 2 %). Només s'aplica amb «La bateria pot alimentar el cotxe» activat. Per defecte: 50 %.",
   },
   de: {
     weekly_full_charge: "Zustand der Vollladung dieser Woche: inaktiv, lädt auf 100 %, abgeschlossen, übersprungen (jede Batterie hat in den letzten 3 Tagen 100 % erreicht) oder deaktiviert. Die Attribute zeigen den Tag, den Abschlussgrund und den Zustand jeder Batterie.",
@@ -1718,9 +1845,14 @@ const SYS_HELP = {
     diagPredictive: "Lädt die Batterien während der Nebenzeiten aus dem Netz, wenn die heutige Solarprognose nicht ausreicht.",
     smart_predischarge: "Abregelungsschutz bei dynamischen Preisen: schafft Ladereserve, bevor die prognostizierte PV-Leistung ein Fenster mit negativem Preis erreicht, und respektiert dabei SOC-Untergrenzen, die Kontrolle des Nutzers und die Sicherheitsgrenzen der Batterie. Standard: aus.",
     predictive_charging_notifications: "Ein: Ergebnisse des Ladeplans werden als Home-Assistant-Benachrichtigungen veröffentlicht: geplantes Laden aus dem Netz, Laden bei negativen Preisen, SOC-Untergrenze. Aus: keine davon, und aktuell angezeigte werden verworfen; Pläne und Diagnosen laufen weiter und bleiben hier sichtbar. Batteriealarme und Störungen lassen sich nicht stummschalten. Standard: ein.",
-    notify_plan_info: "Ein: informative Planergebnisse werden veröffentlicht: kein Laden nötig, günstigste Stunden, Warten auf Preise, Import günstiger, keine Slots, sicherer Modus, verschoben. Aus: keine davon, und aktuell angezeigte werden verworfen. Standard: wie Ladeplan.",
-    notify_execution: "Ein: Ausführungshinweise werden veröffentlicht: Laden gestartet, Slot bestätigt, Neubewertung am Abend. Aus: keine davon, und aktuell angezeigte werden verworfen. Standard: wie Ladeplan.",
-    notify_modes: "Ein: Modushinweise werden veröffentlicht: manueller Modus aktiv, prädiktives Laden deaktiviert, wöchentliches Laden ohne ausreichend Sonne. Aus: keine davon, und aktuell angezeigte werden verworfen. Standard: ein.",
+    notify_plan_info: "Ein: informative Planergebnisse werden veröffentlicht: kein Laden nötig, günstigste Stunden, Import günstiger. Aus: keine davon, und aktuell angezeigte werden verworfen. Standard: wie Ladeplan.",
+    notify_plan_warning: "Ein: Planwarnungen werden veröffentlicht: Warten auf Preise, keine Slots, sicherer Modus, verschoben. Aus: keine davon, und aktuell angezeigte werden verworfen. Standard: wie Plan-Info.",
+    notify_execution: "Ein: ein Hinweis wird veröffentlicht, wenn das prädiktive Laden startet. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: wie Ladeplan.",
+    notify_slot_confirmed: "Ein: ein Hinweis wird veröffentlicht, wenn die Prüfung vor einem Preisslot bestätigt, dass er noch nötig ist. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: wie Laden gestartet.",
+    notify_modes: "Ein: ein Hinweis wird veröffentlicht, wenn der manuelle Modus eingeschaltet wird. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: ein.",
+    notify_predictive_off: "Ein: ein Hinweis wird veröffentlicht, wenn das prädiktive Laden ausgeschaltet wird. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: wie Manueller Modus.",
+    notify_weekly_charge: "Ein: ein Hinweis wird veröffentlicht, wenn die wöchentliche Vollladung nicht genug Sonne haben wird. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: wie Manueller Modus.",
+    notify_ev_plan: "Ein: der Netzladeplan des Autos wird veröffentlicht, wenn er sich ändert: Stunden, Preise, Energie und Kosten. Aus: keiner, und aktuell angezeigte werden verworfen. Standard: wie Ladeplan.",
     negative_price_charging: "Lädt bei dynamischen Preisen aus dem Netz, solange der normalisierte Netzbezugspreis negativ ist, auch ohne prognostiziertes Energiedefizit. Das Laden endet beim konfigurierten maximalen SOC jeder Batterie. Standard: aus.",
     negative_injection_threshold: "Einspeisepreis, bei oder unter dem ein künftiges Zeitfenster geschützt wird, wenn die prognostizierte PV-Leistung den geschätzten Hausverbrauch übersteigt. Der Vergleich ist einschließlich (<=). Standard: 0,00 {unit}.",
     predischarge_reserve_soc: "Niedrigster SOC, bis zu dem die Vorentladung gehen darf, zusätzlich zu den eigenen Mindest- und garantierten SOC-Untergrenzen jeder Batterie. 0 verwendet nur diese Untergrenzen. Standard: 20 %.",
@@ -1785,6 +1917,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Entlade-Untergrenze für dynamische Preise: mit Nur über Preis entladen an entlädt die Batterie nur, wenn der Preis über diesem Wert liegt. Gilt nur, solange der manuelle Schalter an ist; wird er ohne Wert eingeschaltet, startet er beim heutigen Durchschnittspreis. Muss ≥ der Lade-Preisobergrenze bleiben. Standard: nicht gesetzt (automatisch).",
     min_arbitrage_margin: "Mindestgewinn pro kWh, der zusätzlich zu den Round-Trip-Verlusten vor dem Netzladen erforderlich ist. Bei 0 oder leer zählen nur die Verluste: Es wird keine Energie geladen, die zum Zeitpunkt der Nutzung günstiger zu importieren ist. Wenn gesetzt, folgt die Obergrenze der Tagesspreizung: es wird nicht geladen, wenn die teuren Stunden nicht weit genug über den günstigen liegen, um die Umwandlungsverluste zu decken. Dieselbe Marge gilt in der Gegenrichtung: Mit Verkauf bei Hochpreis an muss ein Verkauf den späteren Rückkaufpreis um mindestens diesen Betrag übertreffen. Standard: 0 (nur die Verluste).",
     round_trip_efficiency: "Round-Trip-Wirkungsgrad der Batterie (kWh raus / kWh rein), mit dem gespeicherte Energie für die Arbitragemarge und den Verkauf bei Hochpreis bewertet wird. Niedrigere Werte machen die Prüfung strenger. Bis du einen Wert setzt, zeigt der Regler den an deinen Batterien gemessenen, markiert mit „gemessen“. Zurück dorthin: auf den Wert tippen und „Gemessenen verwenden“ wählen. Standard: gemessen (0,85, bis eine Batterie 50 Zyklen hat).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "Wie das Auto lädt. Aus: es lädt nicht. Schnell: mit dem höchsten Strom, den die Grenzen erlauben. Solar: nur mit Solarüberschuss. Solar + Minimum: immer mindestens der Mindeststrom der Wallbox, mit Überschuss mehr. Günstigste Stunden: in den günstigsten Stunden vor der nächsten Abfahrt, so viele wie das Ziel braucht. Geplant: folgt den geplanten Zeitfenstern; außerhalb ist es aus. Standard: Aus.",
+    charger_control_enabled: "Ein: Omnibattery sendet den Ladestrom an die Wallbox. Aus: nur Beobachtung; die Karte zeigt den Strom, den es setzen würde, und es werden keine Befehle gesendet. Standard: aus.",
+    charger_vehicle: "Das Auto an der Wallbox. Folgt von selbst den „Verbunden“-Sensoren der Autos; hier eines wählen, wenn die Erkennung falsch liegt. Eine Auswahl von Hand gilt, bis das Auto ausgesteckt wird. Standard: das erkannte Auto.",
+    charger_limit_a: "Eine Obergrenze für den Ladestrom, die sich während des Ladens verschieben lässt. Ein niedrigerer Wert gilt sofort und der Plan der Günstigsten Stunden wird damit neu berechnet. Am Maximum der Wallbox begrenzt sie nichts. Sie wirkt nur mit eingeschalteter Omnibattery-Steuerung. Standard: das Maximum der Wallbox (keine Begrenzung).",
+    charger_priority: "Wer den Solarüberschuss in den Solarmodi zuerst bekommt. Auto zuerst: das Auto nimmt ihn und die Batterie den Rest. Batterie zuerst: die Batterie lädt vor dem Auto. Batterie bis X %: unter diesem SOC Batterie zuerst, darüber Auto zuerst. Der Tag der wöchentlichen Vollladung erzwingt Batterie zuerst; eine gefährdete Abfahrt erzwingt Auto zuerst. Standard: Batterie zuerst.",
+    charger_battery_until_pct: "Gilt mit der Priorität „Batterie bis X %“: der Batterie-SOC, ab dem der Überschuss ans Auto statt an die Batterie geht (2 % Hysterese). Standard: 80 %.",
+    charger_target_kwh: "Zu ladende Energie, gezählt vom Einstecken bis zum Ausstecken. Das Laden stoppt, sobald sie erreicht ist, in jedem Modus. 0 = kein Ziel: das Auto lädt, bis es voll ist, und Günstigste Stunden reserviert nichts und lädt nicht. Sind SOC-Sensor und Kapazität des Autos eingerichtet, gilt stattdessen der Ziel-SOC. Standard: 0 kWh (kein Ziel).",
+    charger_target_soc: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
+    charger_target_soc_2: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
+    charger_target_soc_3: "SOC dieses Autos, bei dem das Laden stoppt, in jedem Modus. Gilt nur, solange dieses Auto am Ladegerät erkannt ist. Standard: 80 %.",
+    charger_next_departure: "Wann das Auto bereit sein muss. Ersetzt einmalig die wöchentliche Abfahrtszeit; zum Ändern auf den Wert klicken. Günstigste Stunden und Abfahrt garantieren planen bis zu dieser Zeit. Ganz ohne Abfahrt plant Günstigste Stunden bis zum nächsten 08:00. Standard: nicht gesetzt (es gelten die wöchentlichen Abfahrtszeiten).",
+    charger_guarantee_departure: "Reserviert in den Solarmodi die günstigsten Netzstunden, die bis zur Abfahrt noch für das Ziel fehlen, wenn die Sonne nicht reicht. Braucht ein Ziel und eine Abfahrt. Standard: aus.",
+    charger_battery_supply: "Ein: die Hausbatterie darf das Auto laden, solange ihr SOC über der Hausreserve darunter liegt. Aus: die Batterie entlädt nie ins Auto. Standard: aus.",
+    charger_home_reserve_soc: "Batterie-SOC, der dem Haus vorbehalten bleibt: die Batterie lädt das Auto nur darüber (2 % Hysterese). Gilt nur mit eingeschaltetem „Batterie darf das Auto laden“. Standard: 50 %.",
   },
   fr: {
     weekly_full_charge: "État de la charge complète de la semaine : inactive, en charge jusqu'à 100 %, terminée, ignorée (toutes les batteries ont atteint 100 % ces 3 derniers jours) ou désactivée. Les attributs indiquent le jour, le motif de fin et l'état de chaque batterie.",
@@ -1819,9 +1966,14 @@ const SYS_HELP = {
     diagPredictive: "Charge les batteries depuis le réseau pendant les heures creuses lorsque la prévision solaire du jour est insuffisante.",
     smart_predischarge: "Protection anti-écrêtage en tarification dynamique : elle libère de la capacité avant que la production solaire prévue n'atteigne une fenêtre à prix négatif, tout en respectant les seuils de SOC, le contrôle de l'utilisateur et les limites de sécurité de la batterie. Par défaut : désactivé.",
     predictive_charging_notifications: "Activé : les résultats du plan avec charge sont publiés comme notifications Home Assistant : charge réseau programmée, charge aux prix négatifs, plancher de SOC. Désactivé : aucune d'elles, et celles affichées sont écartées ; les plans et les diagnostics continuent et restent visibles ici. Les alarmes et défauts de batterie ne peuvent pas être mis en sourdine. Par défaut : activé.",
-    notify_plan_info: "Activé : les résultats informatifs du plan sont publiés : pas de charge nécessaire, heures les moins chères, attente des prix, importer coûte moins cher, aucun créneau, mode sûr, reporté. Désactivé : aucune d'elles, et celles affichées sont écartées. Par défaut : comme Plan avec charge.",
-    notify_execution: "Activé : les avis d'exécution sont publiés : charge démarrée, créneau confirmé, réévaluation du soir. Désactivé : aucun d'eux, et ceux affichés sont écartés. Par défaut : comme Plan avec charge.",
-    notify_modes: "Activé : les avis de mode sont publiés : mode manuel actif, charge prédictive désactivée, charge hebdomadaire sans assez de soleil. Désactivé : aucun d'eux, et ceux affichés sont écartés. Par défaut : activé.",
+    notify_plan_info: "Activé : les résultats informatifs du plan sont publiés : pas de charge nécessaire, heures les moins chères, importer coûte moins cher. Désactivé : aucune d'elles, et celles affichées sont écartées. Par défaut : comme Plan avec charge.",
+    notify_plan_warning: "Activé : les alertes du plan sont publiées : attente des prix, aucun créneau, mode sûr, reporté. Désactivé : aucune d'elles, et celles affichées sont écartées. Par défaut : comme Plan informatif.",
+    notify_execution: "Activé : un avis est publié quand la charge prédictive démarre. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : comme Plan avec charge.",
+    notify_slot_confirmed: "Activé : un avis est publié quand la vérification avant un créneau de prix confirme qu'il reste nécessaire. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : comme Charge démarrée.",
+    notify_modes: "Activé : un avis est publié quand le mode manuel est activé. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : activé.",
+    notify_predictive_off: "Activé : un avis est publié quand la charge prédictive est désactivée. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : comme Mode manuel.",
+    notify_weekly_charge: "Activé : un avis est publié quand la charge complète hebdomadaire n'aura pas assez de soleil. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : comme Mode manuel.",
+    notify_ev_plan: "Activé : le plan de charge réseau de la voiture est publié quand il change : heures, prix, énergie et coût. Désactivé : aucun, et ceux affichés sont écartés. Par défaut : comme Plan avec charge.",
     negative_price_charging: "Charge depuis le réseau en tarification dynamique tant que le prix d'achat normalisé est négatif, même sans déficit énergétique prévu. La charge s'arrête au SOC maximal configuré de chaque batterie. Par défaut : désactivé.",
     negative_injection_threshold: "Prix d'injection au niveau ou en dessous duquel un créneau futur est protégé lorsque la production solaire prévue dépasse la consommation estimée du foyer. La comparaison est inclusive (<=). Par défaut : 0,00 {unit}.",
     predischarge_reserve_soc: "SOC le plus bas jusqu'auquel la pré-décharge peut descendre, en plus des seuils de SOC minimal et garanti de chaque batterie. 0 utilise uniquement ces seuils. Par défaut : 20 %.",
@@ -1886,6 +2038,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Plancher de décharge pour la tarification dynamique : avec Décharger si prix élevé activé, la batterie ne décharge que si le prix est au-dessus de ce niveau. S'applique uniquement si son interrupteur manuel est activé ; l'activer sans valeur part du prix moyen du jour. Doit rester ≥ au plafond de prix de charge. Par défaut : non défini (automatique).",
     min_arbitrage_margin: "Profit minimal par kWh exigé, en plus des pertes aller-retour, avant la charge réseau. À 0 ou vide, seules les pertes comptent : on ne charge pas une énergie qui coûte moins cher à importer au moment de l'utiliser. Si défini, le plafond suit l'écart du jour : la charge est ignorée lorsque les heures chères ne dépassent pas assez les heures creuses pour couvrir les pertes de conversion. La même marge joue dans l'autre sens : avec la vente à prix élevé active, une vente doit dépasser le prix de rachat ultérieur d'au moins autant. Par défaut : 0 (seules les pertes).",
     round_trip_efficiency: "Rendement aller-retour de la batterie (kWh sortis / kWh entrés), servant à valoriser l'énergie stockée pour la marge d'arbitrage et la vente à prix élevé. Des valeurs plus basses rendent le contrôle plus strict. Tant que vous ne fixez pas de valeur, le curseur affiche celle mesurée sur vos batteries, avec l'étiquette « mesuré ». Pour y revenir, touchez la valeur et choisissez « Utiliser la mesure ». Par défaut : mesuré (0,85 jusqu'à ce qu'une batterie ait 50 cycles).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "Comment la voiture charge. Arrêt : elle ne charge pas. Rapide : au courant le plus élevé que permettent les limites. Solaire : uniquement avec le surplus solaire. Solaire + minimum : toujours au moins le courant minimal de la borne, davantage avec du surplus. Heures les moins chères : pendant les heures les moins chères avant le prochain départ, autant que l'objectif en demande. Programmé : suit les créneaux programmés ; en dehors, elle est à l'arrêt. Par défaut : Arrêt.",
+    charger_control_enabled: "Activé : Omnibattery envoie le courant de charge à la borne. Désactivé : surveillance seule ; la carte affiche le courant qu'il appliquerait et aucun ordre n'est envoyé. Par défaut : désactivé.",
+    charger_vehicle: "La voiture sur la borne. Elle suit d'elle-même les capteurs « connectée » des voitures ; choisissez-en une ici si la détection se trompe. Un choix manuel dure jusqu'au débranchement de la voiture. Par défaut : la voiture détectée.",
+    charger_limit_a: "Un plafond pour le courant de charge, modifiable pendant que la voiture charge. Une baisse s'applique aussitôt et le plan des Heures les moins chères est recalculé avec elle. Au maximum de la borne, il ne limite rien. Il n'agit qu'avec le Contrôle Omnibattery activé. Par défaut : le maximum de la borne (aucune limite).",
+    charger_priority: "Qui reçoit d'abord le surplus solaire dans les modes solaires. Voiture d'abord : la voiture le prend et la batterie reçoit le reste. Batterie d'abord : la batterie charge avant la voiture. Batterie jusqu'à X % : batterie d'abord sous ce SOC, voiture d'abord au-dessus. Le jour de la charge complète hebdomadaire impose Batterie d'abord ; un départ menacé impose Voiture d'abord. Par défaut : Batterie d'abord.",
+    charger_battery_until_pct: "Utilisé avec la priorité « Batterie jusqu'à X % » : le SOC de la batterie à partir duquel le surplus va à la voiture plutôt qu'à la batterie (hystérésis de 2 %). Par défaut : 80 %.",
+    charger_target_kwh: "Énergie à ajouter, comptée du branchement au débranchement. La charge s'arrête quand elle est atteinte, dans tous les modes. 0 = aucun objectif : la voiture charge jusqu'à être pleine, et Heures les moins chères ne réserve rien et ne charge pas. Si le capteur de SOC et la capacité de la voiture sont configurés, le SOC cible est utilisé à la place. Par défaut : 0 kWh (aucun objectif).",
+    charger_target_soc: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
+    charger_target_soc_2: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
+    charger_target_soc_3: "SOC de cette voiture auquel la charge s'arrête, dans tous les modes. Ne compte que lorsque cette voiture est celle identifiée sur la borne. Par défaut : 80 %.",
+    charger_next_departure: "Quand la voiture doit être prête. Remplace une fois l'heure de départ hebdomadaire ; cliquez sur la valeur pour la modifier. Heures les moins chères et Garantir le départ planifient jusqu'à cette heure. Sans aucun départ, Heures les moins chères planifie jusqu'au prochain 08:00. Par défaut : non défini (les heures de départ hebdomadaires s'appliquent).",
+    charger_guarantee_departure: "Dans les modes solaires, réserve les heures réseau les moins chères encore nécessaires pour atteindre l'objectif avant le départ quand le soleil ne suffit pas. Nécessite un objectif et un départ. Par défaut : désactivé.",
+    charger_battery_supply: "Activé : la batterie de la maison peut alimenter la voiture tant que son SOC dépasse la réserve maison ci-dessous. Désactivé : la batterie ne se décharge jamais dans la voiture. Par défaut : désactivé.",
+    charger_home_reserve_soc: "SOC de la batterie gardé pour la maison : la batterie n'alimente la voiture qu'au-dessus (hystérésis de 2 %). Ne s'applique qu'avec « La batterie peut alimenter la voiture » activé. Par défaut : 50 %.",
   },
   nl: {
     weekly_full_charge: "Status van de volledige lading van deze week: inactief, ladend tot 100 %, voltooid, overgeslagen (elke batterij bereikte 100 % in de laatste 3 dagen) of uitgeschakeld. De attributen tonen de dag, de reden van afronding en de status van elke batterij.",
@@ -1920,9 +2087,14 @@ const SYS_HELP = {
     diagPredictive: "Laadt de batterijen uit het net tijdens daluren wanneer de zonneprognose van vandaag onvoldoende is.",
     smart_predischarge: "Anti-afschakelbescherming bij dynamische prijzen: maakt ruimte vrij voordat de voorspelde PV-opbrengst een venster met negatieve prijs bereikt, met behoud van de SOC-ondergrenzen, de controle van de gebruiker en de veiligheidsgrenzen van de batterij. Standaard: uit.",
     predictive_charging_notifications: "Aan: de resultaten van het laadplan worden als Home Assistant-meldingen geplaatst: netladen gepland, laden bij negatieve prijzen, SOC-ondergrens. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist; plannen en diagnostiek blijven werken en hier zichtbaar. Batterijalarmen en storingen kunnen niet worden gedempt. Standaard: aan.",
-    notify_plan_info: "Aan: informatieve planresultaten worden geplaatst: laden niet nodig, goedkoopste uren, wachten op prijzen, importeren is goedkoper, geen slots, veilige modus, uitgesteld. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laadplan.",
-    notify_execution: "Aan: uitvoeringsmeldingen worden geplaatst: laden gestart, slot bevestigd, herevaluatie 's avonds. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laadplan.",
-    notify_modes: "Aan: modusmeldingen worden geplaatst: handmatige modus actief, voorspellend laden uitgeschakeld, wekelijks laden zonder genoeg zon. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist. Standaard: aan.",
+    notify_plan_info: "Aan: informatieve planresultaten worden geplaatst: laden niet nodig, goedkoopste uren, importeren is goedkoper. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laadplan.",
+    notify_plan_warning: "Aan: planwaarschuwingen worden geplaatst: wachten op prijzen, geen slots, veilige modus, uitgesteld. Uit: geen van deze, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Plan-info.",
+    notify_execution: "Aan: er wordt een melding geplaatst wanneer het voorspellend laden start. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laadplan.",
+    notify_slot_confirmed: "Aan: er wordt een melding geplaatst wanneer de controle vóór een prijsslot bevestigt dat het nog nodig is. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laden gestart.",
+    notify_modes: "Aan: er wordt een melding geplaatst wanneer de handmatige modus wordt ingeschakeld. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: aan.",
+    notify_predictive_off: "Aan: er wordt een melding geplaatst wanneer het voorspellend laden wordt uitgeschakeld. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Handmatige modus.",
+    notify_weekly_charge: "Aan: er wordt een melding geplaatst wanneer de wekelijkse volledige lading niet genoeg zon zal hebben. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Handmatige modus.",
+    notify_ev_plan: "Aan: het netlaadplan van de auto wordt geplaatst wanneer het verandert: uren, prijzen, energie en kosten. Uit: geen, en meldingen die nu zichtbaar zijn worden gewist. Standaard: zoals Laadplan.",
     negative_price_charging: "Laadt bij dynamische prijzen van het net zolang de genormaliseerde inkoopprijs negatief is, ook zonder voorspeld energietekort. Het laden stopt bij de ingestelde maximale SOC van elke batterij. Standaard: uit.",
     negative_injection_threshold: "Terugleverprijs op of onder welke een toekomstig slot wordt beschermd wanneer de voorspelde PV-opbrengst het geschatte huishoudverbruik overschrijdt. De vergelijking is inclusief (<=). Standaard: 0,00 {unit}.",
     predischarge_reserve_soc: "Laagste SOC tot waar voorontladen mag gaan, bovenop de eigen minimale en gegarandeerde SOC-ondergrenzen van elke batterij. 0 gebruikt alleen die ondergrenzen. Standaard: 20 %.",
@@ -1987,6 +2159,21 @@ const SYS_HELP = {
     discharge_price_threshold: "Ontlaadondergrens voor dynamische prijzen: met Alleen ontladen bij hoge prijs aan ontlaadt de batterij alleen wanneer de prijs boven deze waarde ligt. Geldt alleen zolang de handmatige schakelaar aan staat; inschakelen zonder waarde begint bij de gemiddelde prijs van vandaag. Moet ≥ het laadprijsplafond blijven. Standaard: niet ingesteld (automatisch).",
     min_arbitrage_margin: "Minimale winst per kWh, bovenop de heen-en-terug-verliezen, die vereist is voordat er van het net geladen wordt. Bij 0 of leeg tellen alleen de verliezen: er wordt geen energie geladen die goedkoper is om te importeren op het moment van gebruik. Ingesteld laat het plafond de dagspreiding volgen: er wordt niet geladen wanneer de dure uren niet ver genoeg boven de goedkope liggen om de omzettingsverliezen terug te verdienen. Dezelfde marge werkt ook andersom: met verkoop bij hoge prijs aan moet een verkoop de latere terugkoopprijs met minstens dit bedrag overtreffen. Standaard: 0 (alleen de verliezen).",
     round_trip_efficiency: "Retourrendement van de batterij (kWh eruit / kWh erin), waarmee opgeslagen energie wordt gewaardeerd voor de arbitragemarge en de verkoop bij hoge prijs. Lagere waarden maken de controle strenger. Zolang je geen waarde instelt, toont de schuif de op je batterijen gemeten waarde, met het label “gemeten”. Om daarnaar terug te gaan: tik op de waarde en kies “Gemeten waarde gebruiken”. Standaard: gemeten (0,85 tot een batterij 50 cycli heeft).",
+    // Car tab (EV_CONTROLS)
+    charger_mode: "Hoe de auto laadt. Uit: hij laadt niet. Snel: met de hoogste stroom die de limieten toelaten. Zon: alleen met zonne-overschot. Zon + minimum: altijd minstens de minimumstroom van de lader, meer bij overschot. Goedkoopste uren: in de goedkoopste uren voor het volgende vertrek, zoveel als het doel vraagt. Gepland: volgt de geplande tijdvakken; daarbuiten staat hij uit. Standaard: Uit.",
+    charger_control_enabled: "Aan: Omnibattery stuurt de laadstroom naar de lader. Uit: alleen meekijken; de kaart toont de stroom die het zou instellen en er worden geen opdrachten gestuurd. Standaard: uit.",
+    charger_vehicle: "De auto aan de lader. Volgt vanzelf de ‘verbonden’-sensoren van de auto's; kies er hier een als de herkenning het mis heeft. Een handmatige keuze geldt tot de auto wordt losgekoppeld. Standaard: de herkende auto.",
+    charger_limit_a: "Een bovengrens voor de laadstroom die je kunt verschuiven terwijl de auto laadt. Een lagere waarde geldt meteen en het plan van Goedkoopste uren wordt ermee herberekend. Op het maximum van de lader begrenst hij niets. Hij werkt alleen met Omnibattery-aansturing aan. Standaard: het maximum van de lader (geen limiet).",
+    charger_priority: "Wie het zonne-overschot als eerste krijgt in de zonmodi. Auto eerst: de auto neemt het en de batterij krijgt de rest. Batterij eerst: de batterij laadt voor de auto. Batterij tot X %: onder die SOC batterij eerst, erboven auto eerst. De dag van de wekelijkse volledige lading dwingt Batterij eerst af; een vertrek in gevaar dwingt Auto eerst af. Standaard: Batterij eerst.",
+    charger_battery_until_pct: "Geldt bij de prioriteit ‘Batterij tot X %’: de batterij-SOC vanaf waar het overschot naar de auto gaat in plaats van naar de batterij (2 % hysterese). Standaard: 80 %.",
+    charger_target_kwh: "Toe te voegen energie, geteld van insteken tot uittrekken. Het laden stopt zodra die bereikt is, in elke modus. 0 = geen doel: de auto laadt tot hij vol is, en Goedkoopste uren reserveert niets en laadt niet. Zijn de SOC-sensor en de capaciteit van de auto ingesteld, dan geldt de doel-SOC. Standaard: 0 kWh (geen doel).",
+    charger_target_soc: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
+    charger_target_soc_2: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
+    charger_target_soc_3: "SOC van deze auto waarbij het laden stopt, in elke modus. Telt alleen zolang deze auto de herkende auto aan de lader is. Standaard: 80 %.",
+    charger_next_departure: "Wanneer de auto klaar moet zijn. Vervangt eenmalig de wekelijkse vertrektijd; klik op de waarde om hem te wijzigen. Goedkoopste uren en Vertrek garanderen plannen tot dit tijdstip. Zonder enig vertrek plant Goedkoopste uren tot de eerstvolgende 08:00. Standaard: niet ingesteld (de wekelijkse vertrektijden gelden).",
+    charger_guarantee_departure: "Reserveert in de zonmodi de goedkoopste neturen die nog nodig zijn om het doel voor het vertrek te halen als de zon niet volstaat. Heeft een doel en een vertrek nodig. Standaard: uit.",
+    charger_battery_supply: "Aan: de thuisbatterij mag de auto laden zolang haar SOC boven de huisreserve hieronder ligt. Uit: de batterij ontlaadt nooit in de auto. Standaard: uit.",
+    charger_home_reserve_soc: "Batterij-SOC die voor het huis bewaard blijft: de batterij laadt de auto alleen daarboven (2 % hysterese). Geldt alleen met ‘Batterij mag de auto laden’ aan. Standaard: 50 %.",
   },
 };
 
@@ -2282,6 +2469,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (!devices.length) return null;
     let total = null;
     let included = 0; // portion the home sensor already counts (subtract from Home)
+    let outside = 0; // chargers wired before the grid meter (add to Grid)
     // v2 scene splits EV chargers (is_ev_charger) from the other excluded loads
     let ev = null;
     let other = null;
@@ -2315,9 +2503,10 @@ class MarstekVenusPanel extends HTMLElement {
       // balance. The exclusion % only changes the supply mix (battery covers
       // more, shown as a larger Battery flow) — not the demand-node magnitudes.
       if (device.included_in_consumption !== false) included += w;
+      if (device.outside_grid_meter === true) outside += w;
     }
     if (total == null && !hasEv) return null;
-    return { total, included, ev, other, hasEv, evActive };
+    return { total, included, outside, ev, other, hasEv, evActive };
   }
   /** Mirrors ExternalLoads._state_is_active: on/true/1 or a "charging" word. */
   _activityOn(stateObj) {
@@ -2481,7 +2670,7 @@ class MarstekVenusPanel extends HTMLElement {
       : null;
     const gridW = this._watts(gridObj);
     const gridSign = this._panelConfig.grid_inverted ? -1 : 1;
-    const grid = gridW != null ? (gridW * gridSign) / 1000 : null;
+    let grid = gridW != null ? (gridW * gridSign) / 1000 : null;
 
     // home: explicit sensor (resolved dynamically so entity renames are transparent),
     // else derive  home = grid - battery + solar
@@ -2508,6 +2697,9 @@ class MarstekVenusPanel extends HTMLElement {
     // node, so subtracting avoids double-counting. "Additional" devices are not
     // in the home sensor — subtracting them would wrongly drive Home to 0.
     if (hasExcluded) home = Math.max(0, home - excludedW.included / 1000);
+    // A charger wired before the grid meter: the real grid flow is the meter's
+    // reading plus the car. Added after Home, which the reading alone derives.
+    if (grid != null && excludedW != null) grid += excludedW.outside / 1000;
 
     const netBalance = this._num(this._stateFor(byKey, K.netBalance));
 
@@ -2623,6 +2815,610 @@ class MarstekVenusPanel extends HTMLElement {
     if (this._view === "resumen") this._patch(this._model());
     else if (this._view === "baterias") this._patchBatteries(this._batteryModel());
     else if (this._view === "control") this._patchControl();
+    else if (this._view === "coche") this._patchCoche();
+  }
+
+  // ===== Coche view (managed EV chargers) ====================================
+  /** Device ids of managed chargers, found by their status sensor. */
+  _chargerDevices() {
+    const reg = (this._hass && this._hass.entities) || {};
+    const domain = this._domain();
+    return [...new Set(Object.values(reg)
+      .filter((e) => e.platform === domain && e.translation_key === "charger_status" && e.device_id)
+      .map((e) => e.device_id))];
+  }
+
+  /** One entry per charger device: its live entity_ids by translation_key. */
+  _chargerModel() {
+    const hass = this._hass;
+    const reg = hass.entities || {};
+    return this._chargerDevices().map((dev) => {
+      const ids = {};
+      for (const e of Object.values(reg)) {
+        if (e.device_id === dev && e.translation_key && hass.states[e.entity_id]) ids[e.translation_key] = e.entity_id;
+      }
+      const d = hass.devices && hass.devices[dev];
+      return { dev, name: (d && (d.name_by_user || d.name)) || this._t("evCharger"), ids };
+    });
+  }
+
+  /** Resumen hero, car column: the batteries' ring and power block for the
+   *  car on the charger, or the last one there (the control status names it). */
+  _patchSocCar(r) {
+    const hass = this._hass;
+    const st = (tk) => r.c.ids[tk] && hass.states[r.c.ids[tk]];
+    const num = (s) => Number(this._sval(s) ?? NaN);
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
+    const control = st("charger_control_status");
+    const a = (control && control.attributes) || {};
+    r.title.textContent = this._t("tabCoche") + (a.last_vehicle ? " · " + a.last_vehicle : "");
+
+    const socId = a.last_vehicle_soc_entity || null;
+    const soc = num(hass.states[socId]);
+    const ok = !Number.isNaN(soc);
+    r.fg.setAttribute("stroke-dashoffset", (r.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.fg.setAttribute("stroke", col);
+    r.fg.style.filter = `drop-shadow(0 0 8px ${col})`;
+    const cap = Number(a.last_vehicle_capacity_kwh);
+    r.sub.textContent = ok && cap > 0 ? `${this._nf((soc / 100) * cap, 1)} / ${this._nf(cap, 1)} kWh` : "";
+    this._linkMoreInfo(r.ring, socId);
+
+    const f = this._fmtPower(num(st("charger_power")));
+    r.power.innerHTML = `${f.v}<span class="stat-unit"> ${f.u}</span>`;
+    r.session.textContent = fmt(st("charger_session_energy"));
+    // the bar: the charging current against the charger's maximum
+    const limit = st("charger_limit_a");
+    const share = num(st("charger_current")) / Number(limit && limit.attributes.max);
+    r.bar.style.width = (share > 0 ? this._clamp(share * 100, 0, 100) : 0) + "%";
+    r.bar.style.background = "var(--battery)";
+    r.status.textContent = fmt(control);
+  }
+
+  /** The charging plan's rows (from the control-status sensor's `plan`). */
+  _chargerPlanHtml(plan) {
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    if (!plan || !plan.quarters || !plan.quarters.length) {
+      return `<div class="ev-plan-empty">${esc(this._t("evPlanEmpty"))}</div>`;
+    }
+    const hhmm = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return plan.quarters.map((q) =>
+      `<div class="ev-row"><span>${hhmm(q.start)}–${hhmm(q.end)}</span><b>${(q.power_w / 1000).toFixed(1)} kW · ${q.price}</b></div>`
+    ).join("") + `<div class="ev-row"><span>${plan.energy_kwh} kWh · ${esc(this._t("evCost"))} ${plan.cost}</span>`
+      + `<b>${plan.uncovered_kwh > 0 ? `${plan.uncovered_kwh} kWh ${esc(this._t("evUncovered"))}` : ""}</b></div>`
+      + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
+  }
+
+  _evSlotTimeMinutes(text) {
+    const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(text || "").trim());
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2]), sec = m[3] ? Number(m[3]) : 0;
+    if (h < 0 || h > 23 || min < 0 || min > 59 || sec < 0 || sec > 59) return null;
+    return h * 60 + min;
+  }
+
+  _evSlotsOverlap(a, b) {
+    const sa = this._evSlotTimeMinutes(a && a.start);
+    const ea = this._evSlotTimeMinutes(a && a.end);
+    const sb = this._evSlotTimeMinutes(b && b.start);
+    const eb = this._evSlotTimeMinutes(b && b.end);
+    if (sa == null || ea == null || sb == null || eb == null) return false;
+    const daysA = new Set(Array.isArray(a.days) ? a.days : EV_WEEKDAYS);
+    const daysB = new Set(Array.isArray(b.days) ? b.days : EV_WEEKDAYS);
+    const inWin = (dayIdx, minOfDay, days, s, e) => {
+      const today = EV_WEEKDAYS[dayIdx];
+      const yesterday = EV_WEEKDAYS[(dayIdx + 6) % 7];
+      return s <= e
+        ? (days.has(today) && minOfDay >= s && minOfDay < e)
+        : ((days.has(today) && minOfDay >= s) || (days.has(yesterday) && minOfDay < e));
+    };
+    for (let d = 0; d < 7; d++) {
+      for (let m = 0; m < 1440; m++) {
+        if (inWin(d, m, daysA, sa, ea) && inWin(d, m, daysB, sb, eb)) return true;
+      }
+    }
+    return false;
+  }
+
+  _evSlotErrorText(code, fallback, minA, maxA) {
+    if (code === "charger_slot_days_required") return this._t("evSlotErrDays");
+    if (code === "incomplete_window") return this._t("evSlotErrTime");
+    if (code === "overlapping_slots") return this._t("evSlotErrOverlap");
+    if (code === "charger_too_many_slots") return this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+    if (code === "charger_slot_limit_invalid") return this._t("evSlotErrLimit", { min: minA, max: maxA });
+    if (code === "charger_slot_mode_invalid") return this._t("evSlotErrMode");
+    return fallback || this._t("evSlotErrSave");
+  }
+
+  _evValidateSlots(slots, minA, maxA) {
+    if (!Array.isArray(slots) || slots.length > EV_MAX_SLOTS) {
+      return this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+    }
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i] || {};
+      const days = Array.isArray(s.days) ? s.days.filter((d) => EV_WEEKDAYS.includes(d)) : [];
+      if (!days.length) return this._t("evSlotErrDays");
+      const sm = this._evSlotTimeMinutes(s.start);
+      const em = this._evSlotTimeMinutes(s.end);
+      if (sm == null || em == null || sm === em) return this._t("evSlotErrTime");
+      if (!EV_SLOT_MODES.includes(s.mode)) return this._t("evSlotErrMode");
+      if (s.limit_a !== null && s.limit_a !== undefined && s.limit_a !== "") {
+        const lim = Number(s.limit_a);
+        if (!Number.isFinite(lim) || lim < minA || lim > maxA) {
+          return this._t("evSlotErrLimit", { min: minA, max: maxA });
+        }
+      }
+      for (let j = 0; j < i; j++) {
+        if (this._evSlotsOverlap(s, slots[j])) return this._t("evSlotErrOverlap");
+      }
+    }
+    return null;
+  }
+
+  _evFormatSlotDays(days) {
+    const set = new Set(Array.isArray(days) ? days : []);
+    return EV_WEEKDAYS.filter((d) => set.has(d)).map((d) => this._t(EV_DAY_I18N[d])).join(" · ");
+  }
+
+  _evSlotModeLabel(mode) {
+    return EV_SLOT_MODE_I18N[mode] ? this._t(EV_SLOT_MODE_I18N[mode]) : String(mode || "");
+  }
+
+  async _evSaveSlots(r, nextSlots) {
+    const { chargerKey, minA, maxA } = r.slotsMeta;
+    const validationErr = this._evValidateSlots(nextSlots, minA, maxA);
+    if (validationErr) {
+      r.slotsUi.error = validationErr;
+      this._renderChargerSlots(r);
+      return false;
+    }
+    if (!chargerKey || !this._hass || !this._hass.callWS) {
+      r.slotsUi.error = this._t("evSlotErrSave");
+      this._renderChargerSlots(r);
+      return false;
+    }
+    r.slotsUi.saving = true;
+    r.slotsUi.error = null;
+    this._renderChargerSlots(r);
+    try {
+      const res = await this._hass.callWS({
+        type: "omnibattery/set_charger_slots",
+        charger_key: chargerKey,
+        time_slots: nextSlots,
+      });
+      r.slotsUi.saving = false;
+      r.slotsUi.editing = null;
+      r.slotsUi.error = null;
+      r.slotsMeta.slots = res && Array.isArray(res.time_slots) ? res.time_slots : nextSlots;
+      r.slotsUi.lastSig = null;
+      this._renderChargerSlotsForm(r);
+      this._renderChargerSlots(r);
+      return true;
+    } catch (err) {
+      r.slotsUi.saving = false;
+      r.slotsUi.error = this._evSlotErrorText(err && err.code, err && err.message, minA, maxA);
+      r.slotsUi.lastSig = null;
+      this._renderChargerSlots(r);
+      return false;
+    }
+  }
+
+  _openChargerSlotForm(r, index) {
+    const slots = r.slotsMeta.slots || [];
+    if (index < 0 && slots.length >= EV_MAX_SLOTS) {
+      r.slotsUi.error = this._t("evSlotErrMax", { max: EV_MAX_SLOTS });
+      this._renderChargerSlots(r);
+      return;
+    }
+    const existing = index >= 0 ? slots[index] : null;
+    r.slotsUi.error = null;
+    r.slotsUi.editing = existing
+      ? {
+          index,
+          slot_id: existing.slot_id || null,
+          days: Array.isArray(existing.days) ? [...existing.days] : [...EV_WEEKDAYS],
+          start: String(existing.start || "00:00").slice(0, 5),
+          end: String(existing.end || "06:00").slice(0, 5),
+          mode: EV_SLOT_MODES.includes(existing.mode) ? existing.mode : "fast",
+          limit_a: existing.limit_a == null ? "" : String(existing.limit_a),
+          enabled: existing.enabled !== false,
+        }
+      : {
+          index: -1,
+          slot_id: null,
+          days: [...EV_WEEKDAYS],
+          start: "00:00",
+          end: "06:00",
+          mode: "fast",
+          limit_a: "",
+          enabled: true,
+        };
+    this._renderChargerSlotsForm(r);
+    this._renderChargerSlots(r);
+  }
+
+  _renderChargerSlotsForm(r) {
+    const form = r.slotsForm;
+    const ed = r.slotsUi.editing;
+    if (!ed) {
+      form.hidden = true;
+      form.innerHTML = "";
+      return;
+    }
+    const { minA, maxA } = r.slotsMeta;
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    form.hidden = false;
+    form.innerHTML =
+      `<div class="ev-slot-field">` +
+        `<span class="ev-slot-lbl">${esc(this._t("evSlotDays"))}</span>` +
+        `<div class="ev-day-pills">${EV_WEEKDAYS.map((d) =>
+          `<button type="button" class="ev-day-pill${ed.days.includes(d) ? " on" : ""}" data-day="${d}">${esc(this._t(EV_DAY_I18N[d]))}</button>`
+        ).join("")}</div>` +
+      `</div>` +
+      `<div class="ev-slot-grid">` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotStart"))}</span>` +
+          `<input type="time" class="ev-slot-input ev-slot-start" value="${esc(ed.start)}"></label>` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotEnd"))}</span>` +
+          `<input type="time" class="ev-slot-input ev-slot-end" value="${esc(ed.end)}"></label>` +
+      `</div>` +
+      `<div class="ev-slot-grid">` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotMode"))}</span>` +
+          `<select class="ctl-select ev-slot-mode">${EV_SLOT_MODES.map((m) =>
+            `<option value="${m}"${ed.mode === m ? " selected" : ""}>${esc(this._evSlotModeLabel(m))}</option>`
+          ).join("")}</select></label>` +
+        `<label class="ev-slot-field"><span class="ev-slot-lbl">${esc(this._t("evSlotLimit"))}</span>` +
+          `<div class="ev-slot-limit-wrap"><input type="number" class="ev-slot-input ev-slot-limit" min="${minA}" max="${maxA}" step="1" placeholder="${esc(this._t("evSlotLimitNone"))}" value="${esc(ed.limit_a)}"><span class="dim">A</span></div></label>` +
+      `</div>` +
+      `<div class="ev-slot-form-foot">` +
+        `<label class="ev-slot-enable-row"><span>${esc(this._t("evSlotEnabled"))}</span>` +
+          `<button type="button" class="ctl-toggle ev-slot-form-enabled${ed.enabled ? " on" : ""}"><span class="ctl-knob"></span></button></label>` +
+        `<div class="ev-slot-actions">` +
+          `<button type="button" class="ev-slot-btn ev-slot-cancel">${esc(this._t("evSlotCancel"))}</button>` +
+          `<button type="button" class="ev-slot-btn ev-slot-btn-primary ev-slot-save">${esc(this._t("evSlotSave"))}</button>` +
+        `</div>` +
+      `</div>`;
+
+    for (const pill of form.querySelectorAll(".ev-day-pill")) {
+      pill.addEventListener("click", () => {
+        const day = pill.dataset.day;
+        if (ed.days.includes(day)) {
+          ed.days = ed.days.filter((d) => d !== day);
+          pill.classList.remove("on");
+        } else {
+          ed.days = EV_WEEKDAYS.filter((d) => d === day || ed.days.includes(d));
+          pill.classList.add("on");
+        }
+      });
+    }
+    const startEl = form.querySelector(".ev-slot-start");
+    const endEl = form.querySelector(".ev-slot-end");
+    const modeEl = form.querySelector(".ev-slot-mode");
+    const limitEl = form.querySelector(".ev-slot-limit");
+    const enabledBtn = form.querySelector(".ev-slot-form-enabled");
+    startEl.addEventListener("input", () => { ed.start = startEl.value; });
+    endEl.addEventListener("input", () => { ed.end = endEl.value; });
+    modeEl.addEventListener("change", () => { ed.mode = modeEl.value; });
+    limitEl.addEventListener("input", () => { ed.limit_a = limitEl.value; });
+    enabledBtn.addEventListener("click", () => {
+      ed.enabled = !ed.enabled;
+      enabledBtn.classList.toggle("on", ed.enabled);
+    });
+    form.querySelector(".ev-slot-cancel").addEventListener("click", () => {
+      r.slotsUi.editing = null;
+      r.slotsUi.error = null;
+      this._renderChargerSlotsForm(r);
+      this._renderChargerSlots(r);
+    });
+    form.querySelector(".ev-slot-save").addEventListener("click", () => {
+      if (r.slotsUi.saving) return;
+      const candidate = {
+        ...(ed.slot_id ? { slot_id: ed.slot_id } : {}),
+        enabled: ed.enabled,
+        days: [...ed.days],
+        start: startEl.value,
+        end: endEl.value,
+        mode: modeEl.value,
+        limit_a: limitEl.value === "" ? null : Number(limitEl.value),
+      };
+      const current = [...(r.slotsMeta.slots || [])];
+      if (ed.index >= 0 && ed.index < current.length) current[ed.index] = candidate;
+      else current.push(candidate);
+      this._evSaveSlots(r, current);
+    });
+  }
+
+  _renderChargerSlots(r) {
+    const { slots, activeSlotId } = r.slotsMeta;
+    const saving = Boolean(r.slotsUi.saving);
+    r.slotsAddBtn.disabled = saving || slots.length >= EV_MAX_SLOTS;
+    if (r.slotsUi.error) {
+      r.slotsErr.hidden = false;
+      r.slotsErr.textContent = r.slotsUi.error;
+    } else {
+      r.slotsErr.hidden = true;
+      r.slotsErr.textContent = "";
+    }
+    const saveBtn = r.slotsForm.querySelector && r.slotsForm.querySelector(".ev-slot-save");
+    if (saveBtn) saveBtn.disabled = saving;
+
+    const sig = JSON.stringify([slots, activeSlotId, saving]);
+    if (sig === r.slotsUi.lastSig) return;
+    r.slotsUi.lastSig = sig;
+
+    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    if (!slots.length) {
+      r.slotsList.innerHTML = `<div class="ev-plan-empty">${esc(this._t("evSlotsEmpty"))}</div>`;
+      return;
+    }
+    r.slotsList.innerHTML = slots.map((s, idx) => {
+      const enabled = s.enabled !== false;
+      const isActive = Boolean(activeSlotId && s.slot_id === activeSlotId && enabled);
+      const timeRange = `${String(s.start || "").slice(0, 5)}–${String(s.end || "").slice(0, 5)}`;
+      const limitTxt = s.limit_a != null ? ` · ${esc(s.limit_a)} A` : "";
+      const activeBadge = isActive ? `<span class="chip chip-good ev-slot-active-chip">${esc(this._t("evSlotActive"))}</span>` : "";
+      return (
+        `<div class="ev-slot-item${isActive ? " is-active" : ""}${enabled ? "" : " is-disabled"}" data-slot-idx="${idx}">` +
+          `<button type="button" class="ctl-toggle ev-slot-toggle${enabled ? " on" : ""}" data-slot-idx="${idx}" ${saving ? "disabled" : ""} aria-label="${esc(this._t("evSlotEnabled"))}"><span class="ctl-knob"></span></button>` +
+          `<div class="ev-slot-main">` +
+            `<div class="ev-slot-top"><b>${esc(timeRange)}</b><span>${esc(this._evSlotModeLabel(s.mode))}${limitTxt}</span>${activeBadge}</div>` +
+            `<div class="ev-slot-days">${esc(this._evFormatSlotDays(s.days))}</div>` +
+          `</div>` +
+          `<div class="ev-slot-btns">` +
+            `<button type="button" class="ev-slot-icon-btn ev-slot-edit" data-slot-idx="${idx}" ${saving ? "disabled" : ""} title="${esc(this._t("evSlotEdit"))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>` +
+            `<button type="button" class="ev-slot-icon-btn ev-slot-del" data-slot-idx="${idx}" ${saving ? "disabled" : ""} title="${esc(this._t("evSlotDelete"))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>` +
+          `</div>` +
+        `</div>`
+      );
+    }).join("");
+
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-toggle")) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotIdx);
+        const current = r.slotsMeta.slots || [];
+        if (idx < 0 || idx >= current.length) return;
+        const next = current.map((slot, i) => (i === idx ? { ...slot, enabled: slot.enabled === false } : slot));
+        this._evSaveSlots(r, next);
+      });
+    }
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-edit")) {
+      btn.addEventListener("click", () => this._openChargerSlotForm(r, Number(btn.dataset.slotIdx)));
+    }
+    for (const btn of r.slotsList.querySelectorAll(".ev-slot-del")) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotIdx);
+        const current = r.slotsMeta.slots || [];
+        if (idx < 0 || idx >= current.length) return;
+        if (r.slotsUi.editing && r.slotsUi.editing.index === idx) {
+          r.slotsUi.editing = null;
+          this._renderChargerSlotsForm(r);
+        }
+        const next = current.filter((_, i) => i !== idx);
+        this._evSaveSlots(r, next);
+      });
+    }
+  }
+
+  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
+   *  Built once per entity set; _patchChargerCard only updates values, so an
+   *  open select or a dragged slider survives the telemetry ticks. */
+  _buildChargerCard(c) {
+    const card = document.createElement("div");
+    card.className = "card bat-card";
+    card.innerHTML =
+      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
+      `<span class="bat-name"></span></div>` +
+      `<div class="bat-chips"><span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
+
+    const top = document.createElement("div");
+    top.className = "bat-top";
+    const ring = this._buildBatRing();
+    const pw = document.createElement("div");
+    pw.className = "bat-power";
+    pw.innerHTML =
+      `<div class="bat-pwr"><span class="num ev-pwr-val">—</span><span class="dim ev-pwr-unit"></span></div>` +
+      `<div class="muted ev-pwr-lbl">—</div>`;
+    top.appendChild(ring.ring);
+    top.appendChild(pw);
+    this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
+    this._linkMoreInfo(pw.querySelector(".ev-pwr-lbl"), c.ids.charger_control_status);
+    body.appendChild(top);
+
+    const sect = document.createElement("div");
+    sect.className = "bat-sect";
+    const grid = document.createElement("div");
+    grid.className = "bat-metrics";
+    const M = {};
+    for (const tk of ["charger_current", "charger_effective_limit", "charger_session_energy", "charger_vehicle_plugged"]) {
+      const id = c.ids[tk];
+      if (!id) continue;
+      const m = document.createElement("div");
+      m.className = "metric";
+      m.innerHTML = `<span class="m-k muted"></span><span class="m-v num">—</span>`;
+      m.querySelector(".m-k").textContent = this._entityShortName(this._hass.states[id], id);
+      this._linkMoreInfo(m, id);
+      grid.appendChild(m);
+      M[id] = m.querySelector(".m-v");
+    }
+    sect.appendChild(grid);
+    body.appendChild(sect);
+
+    // open by default: the charging mode is what gets changed day to day
+    const controls = document.createElement("details");
+    controls.className = "bat-info bat-controls";
+    controls.open = true;
+    controls.innerHTML =
+      `<summary><ha-icon icon="mdi:tune-variant"></ha-icon>${this._t("controls")}</summary>` +
+      `<div class="bat-ctl-grid sys-grid"></div>`;
+    const ctlGrid = controls.querySelector(".bat-ctl-grid");
+    const store = {};
+    const rows = {};
+    for (const item of EV_CONTROLS) {
+      const id = c.ids[item.key];
+      if (!id) continue;
+      const frag = this._buildSysControl({ ...item, useName: true }, id, store);
+      rows[item.key] = [...frag.children];
+      ctlGrid.appendChild(frag);
+    }
+    body.appendChild(controls);
+
+    const slotsSect = document.createElement("div");
+    slotsSect.className = "bat-sect ev-slots-sect";
+    slotsSect.style.display = "none";
+    slotsSect.innerHTML =
+      `<div class="ev-slots-head">` +
+        `<div class="bat-sect-t">${this._t("evSlots")}</div>` +
+        `<button type="button" class="ev-slot-add-btn"><ha-icon icon="mdi:plus"></ha-icon><span>${this._t("evSlotAdd")}</span></button>` +
+      `</div>` +
+      `<div class="ev-slot-err" hidden></div>` +
+      `<div class="ev-slots-list"></div>` +
+      `<div class="ev-slot-form" hidden></div>`;
+    body.appendChild(slotsSect);
+
+    const plan = document.createElement("div");
+    plan.className = "bat-sect";
+    plan.innerHTML = `<div class="bat-sect-t">${this._t("evPlan")}</div><div class="ev-plan"></div>`;
+    body.appendChild(plan);
+
+    const ref = {
+      card,
+      name: card.querySelector(".bat-name"),
+      car: card.querySelector(".ev-car"),
+      ctl: card.querySelector(".ev-ctl"),
+      state: card.querySelector(".ev-state"),
+      ring,
+      pwrVal: pw.querySelector(".ev-pwr-val"),
+      pwrUnit: pw.querySelector(".ev-pwr-unit"),
+      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      M,
+      store,
+      rows,
+      slotsSect,
+      slotsAddBtn: slotsSect.querySelector(".ev-slot-add-btn"),
+      slotsErr: slotsSect.querySelector(".ev-slot-err"),
+      slotsList: slotsSect.querySelector(".ev-slots-list"),
+      slotsForm: slotsSect.querySelector(".ev-slot-form"),
+      slotsMeta: { chargerKey: null, slots: [], minA: 6, maxA: 16, activeSlotId: null },
+      slotsUi: { editing: null, saving: false, error: null, lastSig: null },
+      plan: plan.querySelector(".ev-plan"),
+      planHtml: null,
+    };
+    ref.slotsAddBtn.addEventListener("click", () => this._openChargerSlotForm(ref, -1));
+    return ref;
+  }
+
+  _patchChargerCard(r, c) {
+    const hass = this._hass;
+    const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
+    r.name.textContent = c.name;
+
+    const controlled = this._sval(st("charger_control_enabled")) === "on";
+    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
+    const online = st("charger_online");
+    if (online && online.state !== "on") {
+      this._setChip(r.state, this._t("evOffline"), "bad");
+    } else {
+      const status = st("charger_status");
+      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
+    }
+
+    // ring = the car's SOC, only when a real SOC sensor is configured
+    const control = st("charger_control_status");
+    // the car its "connected" sensor points to; none or several = not identified
+    const car = control && control.attributes.vehicle;
+    const unknown = control && control.attributes.vehicle_unknown;
+    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
+    r.car.style.display = car || unknown ? "" : "none";
+    const socId = control && control.attributes.vehicle_soc_entity;
+    r.ring.ring.style.display = socId ? "" : "none";
+    const socVal = socId && this._sval(hass.states[socId]);
+    const soc = socVal == null ? null : Number(socVal);
+    const ok = soc != null && !Number.isNaN(soc);
+    r.ring.fg.setAttribute("stroke-dashoffset",
+      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.ring.fg.setAttribute("stroke", col);
+    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
+    this._linkMoreInfo(r.ring.ring, socId || null);
+
+    const pv = this._sval(st("charger_power"));
+    const w = pv == null ? null : Number(pv);
+    const f = this._fmtPower(w);
+    r.pwrVal.textContent = f.v;
+    r.pwrUnit.textContent = f.u ? " " + f.u : "";
+    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
+    r.pwrLbl.textContent = fmt(control);
+
+    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
+    for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
+    // "Battery first up to" only means something under that priority
+    const until = this._sval(st("charger_priority")) === "battery_until";
+    for (const el of r.rows.charger_battery_until_pct || []) el.style.display = until ? "" : "none";
+    // the house reserve only applies while the battery may feed the car
+    const supply = this._sval(st("charger_battery_supply")) === "on";
+    for (const el of r.rows.charger_home_reserve_soc || []) el.style.display = supply ? "" : "none";
+    // a pick by hand lasts one session: with no car plugged in there is none
+    const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
+    for (const el of r.rows.charger_vehicle || []) el.style.display = plugged ? "" : "none";
+
+    const isScheduled = this._sval(st("charger_mode")) === "scheduled";
+    r.slotsSect.style.display = isScheduled ? "" : "none";
+    const ctlAttrs = (control && control.attributes) || {};
+    const limitAttrs = (st("charger_limit_a") && st("charger_limit_a").attributes) || {};
+    r.slotsMeta = {
+      chargerKey: ctlAttrs.charger_key || c.chargerKey || null,
+      slots: Array.isArray(ctlAttrs.time_slots) ? ctlAttrs.time_slots : [],
+      minA: Number(ctlAttrs.min_current_a ?? limitAttrs.min ?? 6),
+      maxA: Number(ctlAttrs.max_current_a ?? limitAttrs.max ?? 16),
+      activeSlotId: ctlAttrs.slot || null,
+    };
+    if (isScheduled) this._renderChargerSlots(r);
+
+    const html = this._chargerPlanHtml(control && control.attributes.plan);
+    if (html !== r.planHtml) {
+      r.planHtml = html;
+      r.plan.innerHTML = html;
+    }
+  }
+
+  _cocheSig(model) {
+    return JSON.stringify(model.map((c) => [c.dev, Object.keys(c.ids).sort()]));
+  }
+
+  _renderCoche() {
+    const model = this._chargerModel();
+    this._cocheBuilt = this._cocheSig(model);
+    this._cocheCards = {};
+    const grid = document.createElement("div");
+    grid.className = "bat-grid";
+    for (const c of model) {
+      const r = this._buildChargerCard(c);
+      r.card.dataset.tk = c.dev;
+      this._cocheCards[c.dev] = r;
+      grid.appendChild(r.card);
+    }
+    return this._canvasView(grid);
+  }
+
+  _patchCoche() {
+    if (!this._cocheCards || !this._hass) return;
+    const model = this._chargerModel();
+    if (this._cocheSig(model) !== this._cocheBuilt && this._main) {
+      // charger or entity set changed under us: rebuild the whole view, then patch
+      this._main.innerHTML = "";
+      this._main.appendChild(this._renderCoche());
+    }
+    for (const c of model) {
+      const r = this._cocheCards[c.dev];
+      if (r) this._patchChargerCard(r, c);
+    }
   }
 
   _renderShell() {
@@ -2665,6 +3461,8 @@ class MarstekVenusPanel extends HTMLElement {
       ["baterias", "mdi:battery-high", this._t("tabBaterias")],
       ["control", "mdi:tune-variant", this._t("tabControl")],
     ];
+    // Managed EV chargers: the tab exists only when a charger does, between Batteries and Control.
+    if (this._chargerDevices().length) TABS.splice(2, 0, ["coche", "mdi:car-electric", this._t("tabCoche")]);
     this._tabEls = {};
     for (const [id, icon, label] of TABS) {
       const t = document.createElement("button");
@@ -2697,6 +3495,9 @@ class MarstekVenusPanel extends HTMLElement {
     } else if (view === "control") {
       this._main.appendChild(this._renderControl());
       this._patchControl();
+    } else if (view === "coche") {
+      this._main.appendChild(this._renderCoche());
+      this._patchCoche();
     } else {
       this._main.appendChild(this._placeholder(view));
     }
@@ -2801,6 +3602,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<span class="daily-op-legend-item daily-op-legend-solar-margin" hidden><i class="daily-op-line daily-op-line-solar-margin"></i>${this._t("dailyOperationSolarMargin")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-line daily-op-line-consumption"></i>${this._t("dailyOperationConsumption")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-planned-load" hidden><i class="daily-op-line daily-op-line-planned-load"></i>${this._t("dailyOperationPlannedLoad")}</span>` +
+      `<span class="daily-op-legend-item daily-op-legend-ev" hidden><i class="daily-op-line daily-op-line-ev"></i>${this._t("dailyOperationEv")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-line daily-op-line-soc"></i>${this._t("dailyOperationSoc")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-soc-margin" hidden><i class="daily-op-line daily-op-line-soc-margin"></i>${this._t("dailyOperationSocMargin")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-price" hidden><i class="daily-op-line daily-op-line-price"></i><span class="daily-op-legend-price-text"></span></span>` +
@@ -2866,6 +3668,8 @@ class MarstekVenusPanel extends HTMLElement {
       `<path class="daily-op-path daily-op-path-consumption-actual" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-consumption-forecast" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-planned-load" fill="none"></path>` +
+      `<path class="daily-op-path daily-op-path-ev-actual" fill="none"></path>` +
+      `<path class="daily-op-path daily-op-path-ev-forecast" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-actual" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-forecast" fill="none"></path>` +
       `<path class="daily-op-path daily-op-path-soc-margin" fill="none"></path>` +
@@ -3013,6 +3817,7 @@ class MarstekVenusPanel extends HTMLElement {
       solarMarginLegend: legend.querySelector(".daily-op-legend-solar-margin"),
       plannedLoadLegend: legend.querySelector(".daily-op-legend-planned-load"),
       gridStandbyLegend: legend.querySelector(".daily-op-legend-grid-standby"),
+      evLegend: legend.querySelector(".daily-op-legend-ev"),
       priceLegend: legend.querySelector(".daily-op-legend-price"),
       priceLegendText: legend.querySelector(".daily-op-legend-price-text"),
       priceScale,
@@ -3027,6 +3832,8 @@ class MarstekVenusPanel extends HTMLElement {
         consumptionActual: svg.querySelector(".daily-op-path-consumption-actual"),
         consumptionForecast: svg.querySelector(".daily-op-path-consumption-forecast"),
         plannedLoad: svg.querySelector(".daily-op-path-planned-load"),
+        evActual: svg.querySelector(".daily-op-path-ev-actual"),
+        evForecast: svg.querySelector(".daily-op-path-ev-forecast"),
         socActual: svg.querySelector(".daily-op-path-soc-actual"),
         socForecast: svg.querySelector(".daily-op-path-soc-forecast"),
         socMargin: svg.querySelector(".daily-op-path-soc-margin"),
@@ -3173,6 +3980,10 @@ class MarstekVenusPanel extends HTMLElement {
     const actualConsumptionBase = pickSeries(["consumption_actual_kwh", "consumption_actual", "home_actual_kwh"]);
     const forecastConsumptionBase = pickSeries(["consumption_forecast_kwh", "consumption_forecast", "home_forecast_kwh"]);
     const storedActualSocBase = pickOperation(["actual_soc_pct"]);
+    // Managed EV charger: measured and booked energy per quarter (only sent
+    // when a charger exists).
+    const actualEv = pickOperation(["actual_ev_kwh"]);
+    const plannedEv = pickOperation(["planned_ev_kwh"]);
     const forecastSocBase = pickOperation(["planned_soc_pct", "soc_end_pct", "stored_soc_end_pct"]);
     const actualSolar = this._dailyOperationExtendedArray(actualSolarBase, [], []);
     const forecastSolar = this._dailyOperationExtendedArray(
@@ -3385,6 +4196,7 @@ class MarstekVenusPanel extends HTMLElement {
       staleReason: data.stale_reason == null ? null : String(data.stale_reason),
       actualSolar, forecastSolar, actualConsumption, forecastConsumption, actualSoc, forecastSoc,
       marginSoc, solarMarginFactor,
+      actualEv, plannedEv,
       price, plannedLoad,
       actualMask,
       plannedMask: plannedActions,
@@ -4183,7 +4995,9 @@ class MarstekVenusPanel extends HTMLElement {
     const plannedLoad = plannedLoadKwh.map((value, index) => value
       ?? (plannedLoadKwh[index - 1] != null || plannedLoadKwh[index + 1] != null ? 0 : null));
     if (ref.plannedLoadLegend) ref.plannedLoadLegend.hidden = !plannedLoadKwh.some((value) => value != null);
-    const values = [actualSolar, forecastSolar, actualConsumption, forecastConsumption, plannedLoad];
+    const actualEv = this._dailyOperationPlotValues(snapshot.actualEv, snapshot.coverage, snapshot, false);
+    const plannedEv = snapshot.plannedEv;
+    const values = [actualSolar, forecastSolar, actualConsumption, forecastConsumption, plannedLoad, actualEv, plannedEv];
     const [visibleStart, visibleEnd] = this._dailyOperationVisibleRange();
     const yMax = Math.max(0.1, ...values.flatMap((array) => Array.isArray(array)
       ? array.slice(visibleStart, visibleEnd + 1)
@@ -4210,8 +5024,11 @@ class MarstekVenusPanel extends HTMLElement {
       [ref.paths.consumptionActual, actualConsumption, false],
       [ref.paths.consumptionForecast, forecastConsumption, true],
       [ref.paths.plannedLoad, plannedLoad, true],
+      [ref.paths.evActual, actualEv, false],
+      [ref.paths.evForecast, plannedEv, true],
     ];
     for (const [path, series, future] of pathValues) {
+      if (!path) continue; // the car's paths exist only in the full card
       const d = this._dailyOperationPath(series, snapshot, yMax, future);
       path.setAttribute("d", d);
       path.style.display = d ? "" : "none";
@@ -4353,6 +5170,7 @@ class MarstekVenusPanel extends HTMLElement {
       }
       ref.gridStandbyLegend.hidden = !standbySeen;
     }
+    if (ref.evLegend) ref.evLegend.hidden = !(Array.isArray(snapshot.actualEv) || Array.isArray(snapshot.plannedEv));
     const badgeText = `${this._t("dailyOperationReal")} / ${this._t("dailyOperationForecast")} · ${this._t("dailyOperationInterval")}`;
     ref.badge.querySelector("span:last-child").textContent = badgeText;
     ref.badge.classList.toggle("daily-op-badge-stale", snapshot.stale);
@@ -4664,6 +5482,46 @@ class MarstekVenusPanel extends HTMLElement {
     const inner = document.createElement("div");
     inner.className = "soc-inner";
     inner.appendChild(left);
+    // Managed charger: the batteries' column cloned for the car, so the two
+    // read the same. Each gets a title, and the second figure is the
+    // session's energy (a car does not discharge).
+    const charger = this._chargerModel()[0];
+    if (charger) {
+      const col = left.cloneNode(true);
+      const title = (icon, text) => {
+        const t = document.createElement("div");
+        t.className = "soc-diag-title";
+        t.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span></span>`;
+        t.lastChild.textContent = text;
+        return t;
+      };
+      left.prepend(title("mdi:battery-high", this._t("tabBaterias")));
+      const carTitle = title("mdi:car-electric", this._t("tabCoche"));
+      col.prepend(carTitle);
+      const blocks = col.querySelectorAll(".statblock");
+      const sessionId = charger.ids.charger_session_energy;
+      blocks[1].querySelector(".stat-label").innerHTML = `<ha-icon icon="mdi:counter"></ha-icon><span></span>`;
+      blocks[1].querySelector(".stat-label span").textContent =
+        sessionId ? this._entityShortName(this._hass.states[sessionId], sessionId) : "";
+      col.querySelector(".pw-disch").style.color = "var(--ink)";
+      this._linkMoreInfo(blocks[0], charger.ids.charger_power);
+      this._linkMoreInfo(blocks[1], sessionId);
+      this._linkMoreInfo(col.querySelector(".pw-avail"), charger.ids.charger_control_status);
+      inner.appendChild(col);
+      this._r.car = {
+        c: charger,
+        title: carTitle.lastChild,
+        ring: col.querySelector(".ring"),
+        fg: col.querySelector(".ring-fg"),
+        circ,
+        val: col.querySelector(".ring-val"),
+        sub: col.querySelector(".ring-sub"),
+        power: col.querySelector(".pw-charge"),
+        session: col.querySelector(".pw-disch"),
+        bar: col.querySelector(".pw-bar"),
+        status: col.querySelector(".pw-avail"),
+      };
+    }
     inner.appendChild(this._buildDiagBody());
     card.appendChild(inner);
 
@@ -5753,6 +6611,8 @@ class MarstekVenusPanel extends HTMLElement {
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
+    if (r.car) this._patchSocCar(r.car);
+
     // ----- SOC hero (ring colored by charge level) -----
     const socColor =
       m.soc == null ? "var(--battery)"
@@ -6440,8 +7300,26 @@ class MarstekVenusPanel extends HTMLElement {
       wrap.appendChild(e);
       return wrap;
     }
-    for (const b of list) wrap.appendChild(this._buildBatteryCard(b));
-    return wrap;
+    for (const b of list) wrap.appendChild(this._buildBatteryCard(b)).dataset.tk = b.dev;
+    return this._canvasView(wrap);
+  }
+
+  /** Batteries and Car tabs: their cards on the Control tab's canvas, with its
+   *  arrange bar (move, resize, lock), saved per browser under the tab's own
+   *  keys (see _ctlScope). Cards are keyed by device id. */
+  _canvasView(grid) {
+    const order = this._loadCtlOrder() || [];
+    const rank = (c) => (order.indexOf(c.dataset.tk) + 1) || order.length + 1;
+    // saved order first; a new card keeps its place after them (stable sort)
+    [...grid.children].sort((a, b) => rank(a) - rank(b)).forEach((c) => grid.appendChild(c));
+    if (this._ctlRO) this._ctlRO.disconnect(); // the previous canvas is gone
+    this._initCanvas(grid);
+    const root = document.createElement("div");
+    root.className = "ctl-root";
+    this._ctlRoot = root;
+    root.appendChild(this._buildArrangeBar(grid));
+    root.appendChild(grid);
+    return root;
   }
 
   /** Small SOC ring (DOM built once, animated via stroke-dashoffset on patch). */
@@ -6476,6 +7354,10 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="bat-chips"><span class="chip bat-control" style="display:none"></span>` +
       `<span class="chip bat-state">—</span></div>`;
     card.appendChild(head);
+    // what scrolls when the canvas card is made shorter than its content
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
 
     // ----- top: SOC ring + power readout -----
     const top = document.createElement("div");
@@ -6518,7 +7400,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(pw.querySelector(".bat-cell-flow"), b.entIds[K.batteryCellPower]);
     this._linkMoreInfo(pw.querySelector(".bat-mppt-total"), b.entIds[K.solarPower]);
     this._linkMoreInfo(pw.querySelector(".bat-cap"), b.entIds[K.storedEnergy]);
-    card.appendChild(top);
+    body.appendChild(top);
 
     // ----- salud y celdas -----
     const health = document.createElement("div");
@@ -6546,7 +7428,7 @@ class MarstekVenusPanel extends HTMLElement {
     addMetric("rte", this._t("mEfficiency"), K.rte);
     addMetric("hyst", this._t("mHysteresis"), K.chargeHysteresisActive); // col2 row4: right of Efficiency, below Cycles
     health.appendChild(hgrid);
-    card.appendChild(health);
+    body.appendChild(health);
 
     // ----- energía hoy -----
     const en = document.createElement("div");
@@ -6566,27 +7448,27 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(dRows[0], b.entIds[K.dailyCharge]);
     this._linkMoreInfo(dRows[1], b.entIds[K.dailyDischarge]);
     en.appendChild(ebody);
-    card.appendChild(en);
+    body.appendChild(en);
 
     // ----- solar (MPPT) — hidden when the model exposes none -----
     const mppt = document.createElement("div");
     mppt.className = "bat-sect bat-mppt";
     mppt.innerHTML = `<div class="bat-sect-t">${this._t("solarMppt")}</div><div class="bat-mppt-chips"></div>`;
-    card.appendChild(mppt);
+    body.appendChild(mppt);
 
     // ----- controles (collapsible) -----
     const controls = document.createElement("details");
     controls.className = "bat-info bat-controls";
     controls.innerHTML =
       `<summary><ha-icon icon="mdi:tune-variant"></ha-icon>${this._t("controls")}</summary>` +
-      `<div class="bat-ctl-grid"></div>`;
-    card.appendChild(controls);
+      `<div class="bat-ctl-grid sys-grid"></div>`;
+    body.appendChild(controls);
 
     // ----- info (collapsible) -----
     const info = document.createElement("details");
     info.className = "bat-info";
     info.innerHTML = `<summary><ha-icon icon="mdi:information-outline"></ha-icon>${this._t("deviceInfo")}</summary><div class="bat-info-grid"></div>`;
-    card.appendChild(info);
+    body.appendChild(info);
 
     this._batCards[b.dev] = {
       card,
@@ -7419,7 +8301,9 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // --- Control-tab canvas (cards on a grid of columns and rows; per browser) --
-  _ctlGeoKey() { return "omnibattery:control-grid"; }
+  /** Whose canvas this is: Control, Batteries and Car each keep their own layout. */
+  _ctlScope() { return this._view === "baterias" ? "batteries" : this._view === "coche" ? "car" : "control"; }
+  _ctlGeoKey() { return `omnibattery:${this._ctlScope()}-grid`; }
   /** Saved place and size per card: { [tk]: { c, w, h } } in columns and rows.
    *  No `w` = the default 4 columns, no `h` = as many rows as its controls need,
    *  no `c` = the default column whose cards end highest. The vertical place is
@@ -7429,7 +8313,7 @@ class MarstekVenusPanel extends HTMLElement {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlGeoKey()));
       if (v && typeof v === "object") return v;
-      const px = JSON.parse(localStorage.getItem("omnibattery:control-cards"));
+      const px = this._ctlScope() === "control" && JSON.parse(localStorage.getItem("omnibattery:control-cards"));
       if (!px || typeof px !== "object") return {};
       const geo = {};
       for (const [tk, g] of Object.entries(px)) {
@@ -7491,9 +8375,15 @@ class MarstekVenusPanel extends HTMLElement {
     return placed;
   }
 
+  /** The part of a canvas card under its header, which scrolls when the card
+   *  is shorter: a Control card's controls, a battery or car card's body. */
+  _canvasBody(card) {
+    return card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid");
+  }
+
   /** Height the card needs to show all its controls, whatever height it has. */
   _cardNaturalH(card) {
-    const grid = card.querySelector(".bat-ctl-grid");
+    const grid = this._canvasBody(card);
     const pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
     return grid.offsetTop + grid.scrollHeight + pad + card.offsetHeight - card.clientHeight;
   }
@@ -7513,7 +8403,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._ctlRO = new ResizeObserver(() => this._layoutCanvas());
     if (this._main) this._ctlRO.observe(this._main);
     for (const card of cv.querySelectorAll(":scope > .card")) {
-      this._ctlRO.observe(card.querySelector(".bat-ctl-grid"));
+      this._ctlRO.observe(this._canvasBody(card));
       this._wireCanvasCard(card);
     }
     cv.addEventListener("dragover", (e) => {
@@ -7551,8 +8441,8 @@ class MarstekVenusPanel extends HTMLElement {
     // space between the title and the controls, and under the controls when
     // the card is exactly as tall as they need (its bottom padding)
     const room = new Map(cards.map((c) => {
-      const head = c.querySelector(".card-head");
-      const above = c.querySelector(".bat-ctl-grid").offsetTop - head.offsetTop - head.offsetHeight;
+      const head = c.querySelector(".card-head, .bat-head");
+      const above = this._canvasBody(c).offsetTop - head.offsetTop - head.offsetHeight;
       return [c, { above, below: parseFloat(getComputedStyle(c).paddingBottom) || 0 }];
     }));
     const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), natural.get(c), width)]));
@@ -7565,7 +8455,7 @@ class MarstekVenusPanel extends HTMLElement {
       // `room` measure. Controls that scroll stay at the top.
       const spare = b.h - natural.get(c);
       const { above, below } = room.get(c);
-      c.querySelector(".bat-ctl-grid").style.translate =
+      this._canvasBody(c).style.translate =
         spare >= 0 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
     }
     if (d) {
@@ -7690,7 +8580,7 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // --- Control-tab card reordering (drag-and-drop, persisted per browser) -----
-  _ctlOrderKey() { return "omnibattery:control-order"; }
+  _ctlOrderKey() { return `omnibattery:${this._ctlScope()}-order`; }
   _loadCtlOrder() {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlOrderKey()));
@@ -8509,6 +9399,9 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-path-consumption-actual { stroke: var(--home); }
       .daily-op-path-consumption-forecast { stroke: var(--home); stroke-dasharray: 5 4; opacity: .78; }
       .daily-op-path-planned-load { stroke: var(--grid); stroke-dasharray: 2 3; opacity: .78; }
+      .daily-op-path-ev-actual { stroke: var(--grid); }
+      .daily-op-path-ev-forecast { stroke: var(--grid); stroke-dasharray: 2 3; opacity: .78; }
+      .daily-op-line-ev { border-color: var(--grid); }
       .daily-op-path-soc-actual { stroke: var(--daily-op-soc); }
       .daily-op-path-soc-forecast { stroke: var(--daily-op-soc); stroke-dasharray: 5 4; opacity: .82; }
       .daily-op-path-soc-margin { stroke: var(--daily-op-soc); stroke-width: 1.4; stroke-dasharray: 1 5; opacity: .7; }
@@ -8689,6 +9582,46 @@ class MarstekVenusPanel extends HTMLElement {
       .mini-spark { margin-top: 2px; flex: 1 1 auto; min-height: 96px; }
       .mini-axis { display: flex; justify-content: space-between; margin-top: 6px; padding-left: 48px; font-size: 11px; }
 
+      .ev-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .ev-row b { font-weight: 600; text-align: right; }
+      .ev-plan-empty { color: var(--ink-mid); padding: 6px 0; }
+      .ev-slots-sect { border-top: 1px solid var(--line); padding-top: 12px; }
+      .ev-slots-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .ev-slot-add-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); font-family: var(--font-ui); font-size: 12px; font-weight: 600; cursor: pointer; --mdc-icon-size: 14px; }
+      .ev-slot-add-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .ev-slots-list { display: flex; flex-direction: column; gap: 8px; }
+      .ev-slot-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
+      .ev-slot-item.is-active { border-color: var(--accent-line); }
+      .ev-slot-item.is-disabled { opacity: 0.58; }
+      .ev-slot-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+      .ev-slot-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+      .ev-slot-top b { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 600; }
+      .ev-slot-top span { color: var(--ink-mid); font-size: 12.5px; }
+      .ev-slot-active-chip { padding: 1px 7px; font-size: 10.5px; }
+      .ev-slot-days { font-size: 11.5px; color: var(--ink-dim); }
+      .ev-slot-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+      .ev-slot-icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-1); color: var(--ink-mid); cursor: pointer; --mdc-icon-size: 15px; }
+      .ev-slot-icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+      .ev-slot-icon-btn.ev-slot-del:hover { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); }
+      .ev-slot-err { padding: 7px 10px; border-radius: 9px; border: 1px solid oklch(0.7 0.18 25 / 0.45); background: oklch(0.7 0.18 25 / 0.12); color: oklch(0.78 0.15 25); font-size: 12px; }
+      .ev-slot-form { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-2); }
+      .ev-slot-form[hidden], .ev-slot-err[hidden] { display: none; }
+      .ev-slot-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+      .ev-slot-lbl { font-size: 11.5px; font-weight: 600; color: var(--ink-mid); }
+      .ev-day-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+      .ev-day-pill { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+      .ev-day-pill.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .ev-slot-input { width: 100%; box-sizing: border-box; font-family: var(--font-ui); font-size: 13px; color: var(--ink); background: var(--bg-1); border: 1px solid var(--line-strong); border-radius: 9px; padding: 5px 8px; }
+      .ev-slot-limit-wrap { display: flex; align-items: center; gap: 6px; }
+      .ev-slot-limit-wrap .ev-slot-input { flex: 1 1 auto; min-width: 0; }
+      .ev-slot-form-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 4px; }
+      .ev-slot-enable-row { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-mid); }
+      .ev-slot-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+      .ev-slot-btn { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+      .ev-slot-btn:hover { color: var(--ink); }
+      .ev-slot-btn-primary { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-slot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
       .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 80px 20px; color: var(--ink-mid); --mdc-icon-size: 48px; }
       .placeholder ha-icon { color: var(--ink-dim); }
       .placeholder h3 { font-family: var(--font-display); font-size: 22px; color: var(--ink); }
@@ -8696,7 +9629,7 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* ===== Baterías tab ===== */
       .bat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: var(--gap); align-items: start; }
-      .bat-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      .bat-card, .bat-card > .card-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
       .bat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
       .bat-title { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1 1 auto; --mdc-icon-size: 18px; }
       .bat-title .ic { color: var(--ink-dim); display: grid; place-items: center; flex-shrink: 0; }
@@ -8824,28 +9757,28 @@ class MarstekVenusPanel extends HTMLElement {
          2-col grid collapses the slider column to just the thumb. Each card is
          also a size container: its controls respond to the width the auto grid
          actually gives it (including HA's sidebar), not to the viewport. */
-      .sys-stack .card { min-width: 0; container: sys-control-card / inline-size; }
+      :is(.sys-stack, .bat-grid) .card { min-width: 0; container: sys-control-card / inline-size; }
       .sys-stack > .placeholder { grid-column: 1 / -1; }
       .sys-stack .card-head { margin-bottom: 0; }
       /* arrange mode: cards become grabbable, inner controls are locked so a drag
          never grabs a slider; the card being dragged dims */
-      .sys-stack.arranging .card { cursor: grab; border-style: dashed; }
-      .sys-stack.arranging .card:active { cursor: grabbing; }
-      .sys-stack.arranging .card .bat-ctl-grid { pointer-events: none; }
-      .sys-stack .card.dragging { opacity: 0.4; }
+      :is(.sys-stack, .bat-grid).arranging .card { cursor: grab; border-style: dashed; }
+      :is(.sys-stack, .bat-grid).arranging .card:active { cursor: grabbing; }
+      .sys-stack.arranging .card .bat-ctl-grid, .bat-grid.arranging .card-body { pointer-events: none; }
+      :is(.sys-stack, .bat-grid) .card.dragging { opacity: 0.4; }
       /* the canvas: _layoutCanvas sets each card's width, height, left and top,
          and the canvas height. A card given a height shorter than its controls
          scrolls them under its header. While a card is dragged, the dimmed card
          itself shows where it will land and the others make room. */
-      .sys-stack.ctl-canvas { display: block; position: relative; }
+      :is(.sys-stack, .bat-grid).ctl-canvas { display: block; position: relative; }
       .ctl-canvas > .card { position: absolute; display: flex; flex-direction: column;
         transition: left 0.18s ease, top 0.18s ease; }
       /* every card's controls reserve the scrollbar's room, so they wrap the
          same whether they scroll or not (and the height they need doesn't
          change when they start to); only a card with a set height shrinks them */
-      .ctl-canvas > .card > .bat-ctl-grid { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
+      .ctl-canvas > .card > :is(.bat-ctl-grid, .card-body) { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
         scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-      .ctl-canvas > .card.fixed-h > .bat-ctl-grid { flex-shrink: 1; min-height: 0; }
+      .ctl-canvas > .card.fixed-h > :is(.bat-ctl-grid, .card-body) { flex-shrink: 1; min-height: 0; }
       .ctl-size { position: absolute; right: 36px; bottom: 8px; padding: 2px 8px; border-radius: 999px;
         background: var(--bg-2); border: 1px solid var(--accent-line); color: var(--ink);
         font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }

@@ -6,12 +6,16 @@
 
 - **EnerPrice (Netherlands) import-price provider** (PR#1042): added directly in the Dynamic Pricing selector, reusing the ENTSO-e format. Thanks to @LenFaki.
 - **Planned load of an excluded device** (#976, #620, #653): a device that picks its own cheapest hours, such as a car charged by evcc, can give the time it plans to be done and its maximum charging power. Predictive charging estimates when it will draw, keeps that share of the grid import limit free in those quarter hours, charges the battery around them, re-plans when the device's plan moves and draws it on the daily chart. A device allowed to use solar surplus takes the forecast sun first, and only the rest is kept free from the grid.
+- **EV charger coordinated with the batteries** (beta, control off by default): Options → EV chargers adds one wallbox, through the entities of its own integration or Omnibattery's built-in OCPP 1.6J server (`ws://<HA>:9000/<id>`). Modes Off, Fast, Solar, Solar + minimum, Cheapest hours (to a kWh or SOC target by the departure time, under a maximum price) and Scheduled; surplus priority car first, battery first or battery up to X %. A discharging battery never counts as solar for the car, the battery only feeds the car when allowed and above a house reserve, the car is cut first at the import and phase limits, its energy stays out of the learned consumption, and its booked hours take import room from the battery's grid charge. Up to 3 cars per charger (EV chargers → Cars), each with its name, SOC sensor, battery capacity, SOC target and a 'connected' sensor: a car's SOC counts only while the charger and that car both say it is plugged in; with none or several, the charge runs on the kWh target alone, and **Car on the charger** on the card names the car by hand until it is unplugged. New Car tab in the panel; System status on the main tab shows the car next to the batteries, in the same design: the SOC ring of the car on the charger (or of the last one there), its charging power and bar.
 
 ### Changed
 
 - **Zendure full standby enabled for all models** (#633): PV-equipped models now enter full standby (`smartMode=0`) after 15 minutes idle too, waking their MPPT on their own at dawn.
+- **Notification switches split by case**: nine switches instead of four. New ones: Plan Warnings (waiting for prices, no slots, safe mode, postponed), Slot Confirmed, Predictive Charging Off, Weekly Full Charge and EV Charging Plan. *Notifications: Execution* is now *Charging Started* and *Notifications: Modes* is now *Manual Mode*, with the same entity ids. Each new switch starts with the value of the one it was split from.
+- **EV charging plan notification like the battery plan's**: a table of hours, price, energy and cost with a total, in the language of Home Assistant, and why a target cannot be reached.
 - **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside.
 - **Re-plans from an excluded device's solar claim**: the limit of 4 a day is gone. After one, the next waits 15 minutes, then 30, then an hour while they keep coming; a claim that shrinks always waits 15 minutes.
+- **Battery and Car cards can be arranged like the Control cards**: the Batteries and Car tabs have the same Arrange mode (drag a card to move it, its corner to resize it) and padlock, saved per browser for each tab. A card starts 4 grid columns wide; in a narrow card the controls go under their labels.
 
 ### Fixed
 
@@ -19,6 +23,7 @@
 - **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
 - **No charge or discharge pulse when an excluded device switches** (#1048): a device power sensor that updates just after the grid sensor, such as a template built from it, is no longer read at its old value; one polled more slowly than the meter can still cause a pulse. Thanks to @cperer.
+- **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
 
 ## [2.0.1] - 2026-12-13
 
