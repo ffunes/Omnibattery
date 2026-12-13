@@ -60,7 +60,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
-    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
+    evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     evSlots: "Scheduled slots", evSlotsEmpty: "No scheduled slots. Outside slots the charger is off.", evSlotAdd: "Add slot", evSlotSave: "Save", evSlotCancel: "Cancel", evSlotEdit: "Edit slot", evSlotDelete: "Delete slot", evSlotActive: "Active", evSlotDays: "Days", evSlotStart: "Start", evSlotEnd: "End", evSlotMode: "Mode", evSlotLimit: "Current limit (optional)", evSlotLimitNone: "No limit", evSlotEnabled: "Enabled",
     evSlotModeOff: "Off", evSlotModeFast: "Fast", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + minimum", evSlotModeCheap: "Cheapest hours",
     evDayMon: "Mon", evDayTue: "Tue", evDayWed: "Wed", evDayThu: "Thu", evDayFri: "Fri", evDaySat: "Sat", evDaySun: "Sun",
@@ -158,7 +158,7 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
-    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
+    evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     evSlots: "Franjas programadas", evSlotsEmpty: "Sin franjas programadas. Fuera de las franjas el cargador está apagado.", evSlotAdd: "Añadir franja", evSlotSave: "Guardar", evSlotCancel: "Cancelar", evSlotEdit: "Editar franja", evSlotDelete: "Eliminar franja", evSlotActive: "Activa", evSlotDays: "Días", evSlotStart: "Inicio", evSlotEnd: "Fin", evSlotMode: "Modo", evSlotLimit: "Límite de corriente (opcional)", evSlotLimitNone: "Sin límite", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagado", evSlotModeFast: "Rápido", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínimo", evSlotModeCheap: "Horas baratas",
     evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mié", evDayThu: "Jue", evDayFri: "Vie", evDaySat: "Sáb", evDaySun: "Dom",
@@ -259,7 +259,7 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
-    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
+    evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     evSlots: "Franges programades", evSlotsEmpty: "Sense franges programades. Fora de les franges el carregador està apagat.", evSlotAdd: "Afegeix franja", evSlotSave: "Desa", evSlotCancel: "Cancel·la", evSlotEdit: "Edita franja", evSlotDelete: "Suprimeix franja", evSlotActive: "Activa", evSlotDays: "Dies", evSlotStart: "Inici", evSlotEnd: "Fi", evSlotMode: "Mode", evSlotLimit: "Límit de corrent (opcional)", evSlotLimitNone: "Sense límit", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagat", evSlotModeFast: "Ràpid", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínim", evSlotModeCheap: "Hores barates",
     evDayMon: "Dl", evDayTue: "Dm", evDayWed: "Dc", evDayThu: "Dj", evDayFri: "Dv", evDaySat: "Ds", evDaySun: "Dg",
@@ -355,7 +355,7 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
-    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
+    evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     evSlots: "Zeitfenster", evSlotsEmpty: "Keine Zeitfenster konfiguriert. Außerhalb ist das Ladegerät aus.", evSlotAdd: "Zeitfenster hinzufügen", evSlotSave: "Speichern", evSlotCancel: "Abbrechen", evSlotEdit: "Zeitfenster bearbeiten", evSlotDelete: "Zeitfenster löschen", evSlotActive: "Aktiv", evSlotDays: "Tage", evSlotStart: "Beginn", evSlotEnd: "Ende", evSlotMode: "Modus", evSlotLimit: "Stromgrenze (optional)", evSlotLimitNone: "Kein Limit", evSlotEnabled: "Aktiviert",
     evSlotModeOff: "Aus", evSlotModeFast: "Schnell", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + Minimum", evSlotModeCheap: "Günstigste Stunden",
     evDayMon: "Mo", evDayTue: "Di", evDayWed: "Mi", evDayThu: "Do", evDayFri: "Fr", evDaySat: "Sa", evDaySun: "So",
@@ -451,7 +451,7 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
-    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
+    evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     evSlots: "Plages programmées", evSlotsEmpty: "Aucune plage programmée. Hors plage, la borne est arrêtée.", evSlotAdd: "Ajouter une plage", evSlotSave: "Enregistrer", evSlotCancel: "Annuler", evSlotEdit: "Modifier la plage", evSlotDelete: "Supprimer la plage", evSlotActive: "Active", evSlotDays: "Jours", evSlotStart: "Début", evSlotEnd: "Fin", evSlotMode: "Mode", evSlotLimit: "Limite de courant (optionnel)", evSlotLimitNone: "Aucune limite", evSlotEnabled: "Activée",
     evSlotModeOff: "Arrêt", evSlotModeFast: "Rapide", evSlotModeSolar: "Solaire", evSlotModeSolarMin: "Solaire + minimum", evSlotModeCheap: "Heures les moins chères",
     evDayMon: "Lun", evDayTue: "Mar", evDayWed: "Mer", evDayThu: "Jeu", evDayFri: "Ven", evDaySat: "Sam", evDaySun: "Dim",
@@ -547,7 +547,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
-    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
+    evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     evSlots: "Geplande tijdvakken", evSlotsEmpty: "Geen geplande tijdvakken. Daarbuiten staat de lader uit.", evSlotAdd: "Tijdvak toevoegen", evSlotSave: "Opslaan", evSlotCancel: "Annuleren", evSlotEdit: "Tijdvak bewerken", evSlotDelete: "Tijdvak verwijderen", evSlotActive: "Actief", evSlotDays: "Dagen", evSlotStart: "Begin", evSlotEnd: "Einde", evSlotMode: "Modus", evSlotLimit: "Stroomlimiet (optioneel)", evSlotLimitNone: "Geen limiet", evSlotEnabled: "Ingeschakeld",
     evSlotModeOff: "Uit", evSlotModeFast: "Snel", evSlotModeSolar: "Zon", evSlotModeSolarMin: "Zon + minimum", evSlotModeCheap: "Goedkoopste uren",
     evDayMon: "Ma", evDayTue: "Di", evDayWed: "Wo", evDayThu: "Do", evDayFri: "Vr", evDaySat: "Za", evDaySun: "Zo",
@@ -2853,9 +2853,10 @@ class MarstekVenusPanel extends HTMLElement {
       : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
     const control = st("charger_control_status");
     const a = (control && control.attributes) || {};
-    r.title.textContent = this._t("tabCoche") + (a.last_vehicle ? " · " + a.last_vehicle : "");
-
     const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
+    const who = plugged ? a.last_vehicle : this._t("evUnplugged");
+    r.title.textContent = this._t("tabCoche") + (who ? " · " + who : "");
+
     const socId = (plugged && a.last_vehicle_soc_entity) || null;
     const soc = num(hass.states[socId]);
     const ok = !Number.isNaN(soc);
