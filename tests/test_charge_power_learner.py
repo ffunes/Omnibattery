@@ -298,6 +298,58 @@ def test_the_temperature_limit_moving_the_command_a_few_watts_keeps_sampling():
     assert learner.runs("bat")[0]["minutes"] == round(1160 / 60)
 
 
+def _temperature_limited_w(celsius):
+    """The Temperature Charge Limit at 45 degC, band 10, floor 40 %, on 2400 W."""
+    return 2400.0 * (1.0 - 0.6 * max(0.0, celsius - 45.0) / 10.0)
+
+
+def test_a_one_degree_sensor_flipping_under_the_limit_keeps_sampling():
+    """Night of 13 Dec 2026: the Zendure's internal temperature flipped between
+    47, 48 and 49 degC about every 17 s for three hours, each flip moving its
+    limit by 144 W. The learner samples before the cycle's write, so the
+    command trails its limit by one cycle. With every flip restarting the
+    settle the run kept 86 of its minutes, mostly the cool start."""
+    learner, clock = ChargePowerLearner(None, "e"), _Clock()
+    temperatures = [47, 47, 48, 48, 49, 48, 47, 48, 49, 49, 48, 47]
+    previous_limit = _temperature_limited_w(temperatures[0])
+    samples = []
+    for i in range(6 * 60 * 3):
+        limit = _temperature_limited_w(temperatures[(i // 2) % len(temperatures)])
+        samples.append(_sample(commanded=previous_limit, limit=limit,
+                               delivered=previous_limit - 20.0))
+        previous_limit = limit
+    _run(learner, clock, samples)
+
+    power = _close(learner, clock)
+    # All but the first settle counts, the lag cycles at what was delivered:
+    # the mean delivery of the run, 1960 W.
+    assert learner.runs("bat")[0]["minutes"] >= 175
+    assert power == pytest.approx(1960.0, abs=5.0)
+
+
+def test_a_command_cut_below_its_limit_is_not_taken_for_the_lag():
+    # The grid import cap trims 2400 to 2000 W once a minute for one cycle.
+    learner, clock = ChargePowerLearner(None, "e"), _Clock()
+    minute = _steady(5, delivered=2400.0) + _steady(
+        1, commanded=2000.0, delivered=1000.0
+    )
+    _run(learner, clock, minute * 30)
+
+    assert _close(learner, clock) == pytest.approx(2400.0)
+
+
+def test_a_large_step_still_waits_out_its_ramp():
+    # The limit released from 1200 to 2400 W; the battery needs 30 s to follow.
+    learner, clock = ChargePowerLearner(None, "e"), _Clock()
+    held = _steady(120, commanded=1200.0, limit=1200.0, delivered=1200.0)
+    ramp = _steady(3, delivered=0.0)
+    released = _steady(120, delivered=2400.0)
+    _run(learner, clock, held + ramp + released)
+
+    # 116 intervals at 1200 W and 119 at 2400 W; the ramp's 0 W never counts.
+    assert _close(learner, clock) == pytest.approx((116 * 1200 + 119 * 2400) / 235)
+
+
 def test_a_derate_that_ends_is_unlearned_within_four_runs():
     # Limit raised (45 °C) or a warmer room: the battery holds 2360 W again.
     learner = _learner_with_runs([1800.0] * 7 + [2360.0] * 4)
@@ -485,6 +537,22 @@ def test_the_controller_samples_the_command_limit_and_delivery(monkeypatch):
         commanded_w=1800.0, limit_w=1800.0, delivered_w=1785.0,
         soc=50.0, ceiling_soc=95, in_taper_zone=False,
     )
+
+
+@pytest.mark.parametrize(("weekly", "ceiling"), [(True, 100.0), (False, 95.0)])
+def test_the_top_band_is_measured_to_the_ceiling_of_the_run(monkeypatch, weekly, ceiling):
+    """During a Weekly Full Charge the battery charges to 100 %, not to its
+    95 % max_soc: 92 % is not yet its top band."""
+    coordinator = _coordinator(2400, 2360.0, soc=92.0)
+    controller = _controller_for_samples(monkeypatch, coordinator, limit=2400)
+    controller._weekly_charge_mgr = SimpleNamespace(
+        is_active=lambda: weekly, skips=lambda _c: False,
+    )
+
+    sample = controller._charge_power_sample(coordinator, coordinator.data, T0)
+
+    assert sample.ceiling_soc == ceiling
+    assert cpl.in_top_band(sample.soc, sample.ceiling_soc) is not weekly
 
 
 def test_a_battery_within_its_engage_grace_has_no_delivery(monkeypatch):

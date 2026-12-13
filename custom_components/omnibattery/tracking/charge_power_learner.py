@@ -12,7 +12,11 @@ runs. Only time at the full command counts: a battery the executor paces to its
 quarter's target (0 W once met) or caps for another reason (grid import cap,
 phase limit) would otherwise learn the pacing, book more quarters, be paced
 more and spiral down. The top band below the charge ceiling, where the BMS
-tapers, and the seconds a command needs to ramp are left out too.
+tapers, and the seconds a command needs to ramp are left out too. A command
+that only follows its limit is not a new one: the temperature limit moves a
+derated command every few seconds, and the run has to measure the derate,
+not skip it. The top band is measured to the ceiling the battery charges to
+now, 100 % during a Weekly or Force Full Charge.
 
 The value is the median of the last runs weighted by their qualifying time, so
 a short midday charge does not outweigh a long night. Until
@@ -52,6 +56,7 @@ from ..const import (
     CHARGE_POWER_LEARN_MIN_RUN_S,
     CHARGE_POWER_LEARN_MIN_RUNS,
     CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO,
+    CHARGE_POWER_LEARN_RESETTLE_RATIO,
     CHARGE_POWER_LEARN_RUN_GAP_S,
     CHARGE_POWER_LEARN_RUNS_KEPT,
     CHARGE_POWER_LEARN_SETTLE_S,
@@ -97,6 +102,18 @@ def _tolerance(power_w: float) -> float:
     )
 
 
+def _resettle_step(power_w: float) -> float:
+    return max(
+        CHARGE_POWER_LEARN_FULL_TOLERANCE_W,
+        CHARGE_POWER_LEARN_RESETTLE_RATIO * power_w,
+    )
+
+
+def _settle_s(sample: "ChargeSample | None") -> float:
+    grace = float(sample.settle_s or 0.0) if sample is not None else 0.0
+    return max(CHARGE_POWER_LEARN_SETTLE_S, grace)
+
+
 def in_top_band(soc: float | None, ceiling_soc: float | None) -> bool:
     """Whether ``soc`` is in the band below the ceiling where the BMS tapers."""
     if soc is None:
@@ -119,6 +136,8 @@ class _BatteryState:
     last_active_at: datetime | None = None
     command_w: float = 0.0
     command_since: datetime | None = None
+    below_full_since: datetime | None = None
+    last_limit_w: float | None = None
     runs: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -190,15 +209,44 @@ class ChargePowerLearner:
         """
         self._clock = now
         state = self._state(key)
-        # A new command needs time to ramp; the few watts the temperature limit
-        # moves it by do not. Measured from the command the settle started at,
-        # so a command ramped up in small steps restarts it too.
+        # A new command needs time to ramp; following the temperature limit
+        # does not. The settle restarts on a step beyond
+        # CHARGE_POWER_LEARN_RESETTLE_RATIO of the command, measured from the
+        # command it started at, and when the command reaches the full power
+        # after more than a settle below it (a ramp in small steps). The
+        # command trails its limit by one cycle, so a single cycle below full
+        # is that lag, not a new command.
         commanded = max(0.0, float(sample.commanded_w)) if sample is not None else 0.0
-        if state.command_since is None or abs(commanded - state.command_w) > _tolerance(
-            max(commanded, state.command_w)
+        full = sample is not None and is_full_command(sample.commanded_w, sample.limit_w)
+        settle_s = _settle_s(sample)
+        reached_full = (
+            full
+            and state.below_full_since is not None
+            and (now - state.below_full_since).total_seconds() > settle_s
+        )
+        if (
+            state.command_since is None
+            or reached_full
+            or abs(commanded - state.command_w) > _resettle_step(
+                max(commanded, state.command_w)
+            )
         ):
             state.command_since = now
             state.command_w = commanded
+        # A command still at the full power of the previous cycle's limit is
+        # that lag: it counts like a full one, at what the battery delivered.
+        lagging = (
+            sample is not None
+            and not full
+            and state.below_full_since is None
+            and state.last_limit_w is not None
+            and is_full_command(sample.commanded_w, state.last_limit_w)
+        )
+        if full:
+            state.below_full_since = None
+        elif state.below_full_since is None:
+            state.below_full_since = now
+        state.last_limit_w = float(sample.limit_w) if sample is not None else None
 
         if slot_active:
             state.last_active_at = now
@@ -208,7 +256,9 @@ class ChargePowerLearner:
         if run is None:
             return None
 
-        if slot_active and sample is not None and self._qualifies(state, sample, now):
+        if slot_active and sample is not None and self._qualifies(
+            state, sample, now, lagging=lagging
+        ):
             delivered = float(sample.delivered_w)  # type: ignore[arg-type]
             previous = run.last_sample_at
             if previous is not None:
@@ -235,16 +285,17 @@ class ChargePowerLearner:
         return None
 
     @staticmethod
-    def _qualifies(state: _BatteryState, sample: ChargeSample, now: datetime) -> bool:
+    def _qualifies(
+        state: _BatteryState, sample: ChargeSample, now: datetime, *, lagging: bool = False
+    ) -> bool:
         if sample.delivered_w is None:
             return False
-        if not is_full_command(sample.commanded_w, sample.limit_w):
+        if not lagging and not is_full_command(sample.commanded_w, sample.limit_w):
             return False
         if sample.in_taper_zone or in_top_band(sample.soc, sample.ceiling_soc):
             return False
         since = state.command_since
-        settle_s = max(CHARGE_POWER_LEARN_SETTLE_S, float(sample.settle_s or 0.0))
-        return since is not None and (now - since).total_seconds() >= settle_s
+        return since is not None and (now - since).total_seconds() >= _settle_s(sample)
 
     def _close_run(self, key: str, state: _BatteryState, now: datetime) -> float | None:
         run = state.run

@@ -3310,7 +3310,10 @@ class ChargeDischargeController:
             limit_w=float(self._battery_charge_limit_before_slot(coordinator)),
             delivered_w=delivered,
             soc=soc,
-            ceiling_soc=getattr(coordinator, "max_soc", None),
+            # The ceiling the battery charges to: 100 % during a Weekly or
+            # Force Full Charge, so the top band is the last points below 100,
+            # not the five below max_soc it has already passed.
+            ceiling_soc=ChargeDischargeController._charge_ceiling_soc(self, coordinator),
             # Every new command waits out the driver's engage grace too.
             settle_s=float(grace_s),
             # The software taper stays latched down to its exit voltage.
