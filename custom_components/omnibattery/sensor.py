@@ -238,8 +238,10 @@ async def async_setup_entry(
     if controller and controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING:
         entities.append(HighPriceDischargeSensor(hass, entry, controller))
 
-    # Add weekly full charge status sensor (when weekly charge is enabled)
-    if controller and controller.weekly_full_charge_enabled:
+    # Weekly full charge status, created like its switch and day select: the
+    # switch turns the feature on and off live, so a sensor created only while
+    # it was on at setup stayed missing after turning it on until a reload.
+    if controller:
         entities.append(WeeklyFullChargeSensor(hass, entry, controller))
 
     # Add charge delay sensor (when charge delay is configured, regardless of enabled state)
@@ -770,8 +772,17 @@ class WeeklyFullChargeSensor(SensorEntity):
 
     @property
     def native_value(self) -> str:
-        """Return the current weekly charge status as a translation key."""
+        """Return the current weekly charge status as a translation key.
+
+        The switch toggles the feature live, while the stored state says
+        "Disabled" only from setup. So the switch decides: off reads disabled
+        unless a Force Full Charge is running, on never reads disabled.
+        """
         state = self._controller._weekly_charge_status.get("state", "Idle")
+        if not getattr(self._controller, "weekly_full_charge_enabled", True):
+            return "charging" if state == "Charging to 100%" else "disabled"
+        if state == "Disabled":
+            return "idle"
         return {
             "Idle": "idle",
             "Disabled": "disabled",

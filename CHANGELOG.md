@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- **Weekly Full Charge status is there whether the feature was on or off at startup**: the sensor was created only when Weekly Full Charge was on when the integration loaded, so turning it on later with its switch left the status missing until a restart. It now exists like its switch and day, reads `disabled` while the switch is off (also after turning it off during a cycle) and `idle` once turned back on.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
 - **Weekly Full Charge and Force Full Charge: a battery at its Maximum SOC keeps charging beside the others**: with several batteries, one at its Maximum SOC got 0 W until every other battery had reached its own, and the power the others could not take was not used, so the last percent was left for the end of the run. The share of each battery is now measured to the 100 % the run charges to.
 
