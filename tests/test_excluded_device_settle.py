@@ -30,10 +30,9 @@ def _state(entity_id: str, value: float, reported_at: datetime) -> State:
 
 def _bind_settle_helpers(ctl: SimpleNamespace) -> SimpleNamespace:
     for name in (
+        "async_update_charge_discharge",
         "_has_active_metered_excluded_devices",
-        "_schedule_excluded_settle_run",
         "_fire_excluded_settle_run",
-        "_run_excluded_settle_cycle",
         "_cancel_excluded_settle_run",
         "_schedule_no_pd_debounced_run",
         "_fire_no_pd_debounced_run",
@@ -102,7 +101,6 @@ def _excluded_controller(
         _no_pd_command_delay=no_pd_delay,
         _no_pd_debounce_unsub=None,
         _excluded_settle_unsub=None,
-        _excluded_settle_first_monotonic=None,
         _min_cycle_interval_s=min_cycle_interval_s,
         _last_cycle_monotonic=0.0,
         _control_lock=asyncio.Lock(),
@@ -234,48 +232,41 @@ async def test_1hz_meter_with_min_cycle_interval_not_starved_by_settle(monkeypat
     assert len(runs) == 2
 
 
-async def test_back_to_back_events_extend_settle_within_max_cap(monkeypatch):
-    """A burst re-arms settle for a later event, capped so fast meters cannot starve."""
+async def test_events_inside_the_wait_collapse_into_its_single_run(monkeypatch):
+    """A later event neither adds a timer nor restarts the wait: a fast meter keeps its cadence."""
     t0 = datetime(2026, 12, 13, 4, 15, 1, tzinfo=timezone.utc)
     states = {
         "sensor.grid_power": _state("sensor.grid_power", 360.0, t0),
         "sensor.radiator_power": _state("sensor.radiator_power", 256.0, t0),
     }
     ctl, clock, scheduled, created_tasks, runs = _excluded_controller(
-        monkeypatch,
-        states,
-        excluded_devices=[
+        monkeypatch, states, excluded_devices=[
             {
                 "power_sensor": "sensor.radiator_power",
                 "included_in_consumption": True,
                 "enabled": True,
             }
-        ],
+        ]
     )
 
-    # First event at t=10.0.
-    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
-    assert len(scheduled) == 1
-    assert not scheduled[0][2][0]
-
-    # Second event 0.2 s later cancels the first timer and re-arms.
-    clock[0] = 10.2
-    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
-    assert scheduled[0][2][0] is True
-    assert len(scheduled) == 2
-
-    # Continuous 0.2 s events reach the max cap (1.0 s) and stop pushing the timer out.
-    for step in (10.4, 10.6, 10.8, 11.0, 11.2):
+    for step in (10.0, 10.1, 10.2):
         clock[0] = step
         await ChargeDischargeController.async_update_charge_discharge(ctl, None)
 
-    active = [item for item in scheduled if not item[2][0]]
-    assert len(active) == 1
-    # Must fire at or before t=11.0 (10.0 + 1.0 max cap), so the 11.2 call did not extend past cap.
-    _delay, cb, _ = active[0]
+    assert len(scheduled) == 1
+    delay, cb, cancelled = scheduled[0]
+    assert delay == 0.25
+    assert not cancelled[0]
+
+    clock[0] = 10.25
     cb(None)
     await created_tasks.pop(0)
     assert len(runs) == 1
+
+    # The wait is over: the next event starts a new one.
+    clock[0] = 10.3
+    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
+    assert len(scheduled) == 2
 
 
 async def test_safety_timer_during_settle_paces_and_keeps_sample_for_settle_run(monkeypatch):
@@ -317,17 +308,15 @@ async def test_safety_timer_during_settle_paces_and_keeps_sample_for_settle_run(
     assert runs[-1][2] == 104.0
 
 
-async def test_no_pd_short_delay_still_waits_for_excluded_settle(monkeypatch):
-    """No-PD mode with 0 s or tiny command delay still waits out excluded settle."""
+async def test_no_pd_command_delay_starts_after_the_settle_wait(monkeypatch):
+    """No-PD mode: the event waits out the settle first, then its command delay."""
     t0 = datetime(2026, 12, 13, 4, 15, 1, tzinfo=timezone.utc)
     states = {
         "sensor.grid_power": _state("sensor.grid_power", 360.0, t0),
         "sensor.radiator_power": _state("sensor.radiator_power", 1499.0, t0),
     }
     ctl, clock, scheduled, created_tasks, runs = _excluded_controller(
-        monkeypatch,
-        states,
-        excluded_devices=[
+        monkeypatch, states, excluded_devices=[
             {
                 "power_sensor": "sensor.radiator_power",
                 "included_in_consumption": True,
@@ -340,73 +329,52 @@ async def test_no_pd_short_delay_still_waits_for_excluded_settle(monkeypatch):
 
     await ChargeDischargeController.async_update_charge_discharge(ctl, None)
     assert runs == []
-    assert len(scheduled) == 1
-    assert scheduled[0][0] >= 0.25
+    assert [item[0] for item in scheduled] == [0.25]
 
-    # A safety-timer tick during the No-PD settle window must stay paced.
+    # A safety-timer tick during the wait stays paced.
     clock[0] = 10.15
     await ChargeDischargeController.async_update_charge_discharge(ctl, t0)
     assert ctl._timer_tick_paced is True
     assert ctl._last_cycle_monotonic == 0.0
 
-    # A consecutive grid event near the end of the settle window cancels and re-arms.
-    clock[0] = 10.24
-    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
-    assert scheduled[0][2][0] is True
-    assert len(scheduled) == 2
-
     states["sensor.radiator_power"] = _state(
-        "sensor.radiator_power", 256.0, t0 + timedelta(milliseconds=262)
+        "sensor.radiator_power", 256.0, t0 + timedelta(milliseconds=22)
     )
-    delay2, cb2, _ = scheduled[1]
-    clock[0] += delay2
-    cb2(None)
+    clock[0] = 10.25
+    scheduled[0][1](None)
+    await created_tasks.pop(0)
+    assert [item[0] for item in scheduled] == [0.25, 0.1]  # now the command delay
+
+    clock[0] = 10.35
+    scheduled[1][1](None)
     await created_tasks.pop(0)
     assert runs[-1][2] == 104.0
 
 
-async def test_postponed_settle_rearm_cancels_previous_timer(monkeypatch):
-    """Re-arming after a min_cycle_interval deferral must not orphan the prior timer."""
+async def test_settled_run_is_skipped_while_a_cycle_holds_the_lock(monkeypatch):
+    """A slow cycle in flight: the settled run is dropped like any overlapping trigger, not queued."""
     t0 = datetime(2026, 12, 13, 4, 15, 1, tzinfo=timezone.utc)
     states = {
         "sensor.grid_power": _state("sensor.grid_power", 360.0, t0),
         "sensor.radiator_power": _state("sensor.radiator_power", 256.0, t0),
     }
     ctl, clock, scheduled, created_tasks, runs = _excluded_controller(
-        monkeypatch,
-        states,
-        excluded_devices=[
+        monkeypatch, states, excluded_devices=[
             {
                 "power_sensor": "sensor.radiator_power",
                 "included_in_consumption": True,
                 "enabled": True,
             }
-        ],
-        min_cycle_interval_s=1.0,
+        ]
     )
 
-    # First event arms settle at t=10.0; meanwhile a safety tick ran at t=9.5 (elapsed=0.5)
-    # after first firing, or simulate _last_cycle_monotonic updated before settle fires.
     await ChargeDischargeController.async_update_charge_discharge(ctl, None)
-    ctl._last_cycle_monotonic = 9.9  # safety tick acted just before settle fired
-    clock[0] = 10.25
-    scheduled[0][1](None)
-    await created_tasks.pop(0)
+    async with ctl._control_lock:
+        clock[0] = 10.25
+        scheduled[0][1](None)
+        await created_tasks.pop(0)  # returns at once instead of waiting for the lock
     assert runs == []
-    assert len(scheduled) == 2  # re-armed for remaining (~0.65 s)
-    assert not scheduled[1][2][0]
-
-    # Another grid event arrives at t=10.7 (passes throttle while scheduled[1] at 10.90 is still pending);
-    # it must cancel scheduled[1], leaving no orphan.
-    clock[0] = 10.7
-    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
-    assert scheduled[1][2][0] is True
-    assert len(scheduled) == 3
-
-    clock[0] = 11.0
-    scheduled[2][1](None)
-    await created_tasks.pop(0)
-    assert len(runs) == 1
+    assert len(scheduled) == 1
 
 
 async def test_stop_background_tasks_cancels_pending_excluded_settle(monkeypatch):
@@ -439,4 +407,3 @@ async def test_stop_background_tasks_cancels_pending_excluded_settle(monkeypatch
     await ChargeDischargeController.async_stop_background_tasks(ctl)
     assert scheduled[0][2][0] is True
     assert ctl._excluded_settle_unsub is None
-    assert ctl._excluded_settle_first_monotonic is None
