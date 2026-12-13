@@ -12,7 +12,7 @@
 - Indevolt SolidFlex 1200, 2000, 3000 and 3600, and PowerFlex 1200, 2000 and 3000 (Local HTTP API)
 - Marstek Venus E and C (v2 and v3), Venus D and Venus A via Modbus TCP, or Venus E v2 through a LilyGo RS485 board running ESPHome
 - Sessy Home Battery
-- Zendure SolarFlow 4000 Mix Pro, 4000 Mix AC+, 3000 Mix AC+, 2400 AC+, 2400 AC Pro, 1600 AC+, 800 Pro, 800 Plus and 800 (Local API)
+- Zendure SolarFlow 4000 Mix Pro, 4000 Mix AC+, 3000 Mix AC+, 2400 AC+, 2400 AC Pro, 1600 AC+, 800 Pro 2, 800 Pro, 800 Plus and 800 (Local API)
 - Zonneplan Nexus with Solis S6-EH3P10K-H-ZP via native Modbus TCP (physically remove the Zonneplan control dongle; Omnibattery is the only battery controller; thanks @Arnoudd!)
 - Any other battery another Home Assistant integration already reads, monitored only (no power control)
 

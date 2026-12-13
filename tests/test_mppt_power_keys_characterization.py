@@ -281,8 +281,9 @@ GOLDEN: dict = {
     ('zendure-solarflow_800', 'full_and_solar'): {'aggregate': 200.0, 'efficiency': None, 'tracker': 0.5, 'fingerprint': 'a3d25d7296a11430', 'decision': (150.0, 1)},
     ('anker-ac-family', 'none'): {'aggregate': 200.0, 'efficiency': None, 'tracker': None, 'fingerprint': 'a74472309aa6b1ef', 'decision': (200.0, 2)},
     ('anker-ac-family', 'solar_only'): {'aggregate': 200.0, 'efficiency': None, 'tracker': None, 'fingerprint': 'a74472309aa6b1ef', 'decision': (200.0, 2)},
-    ('anker-independent-pv', 'none'): {'aggregate': 200.0, 'efficiency': (0.000555556, 0.001388889), 'tracker': None, 'fingerprint': 'e78cac37dfc21702', 'decision': (200.0, 2)},
-    ('anker-independent-pv', 'solar_only'): {'aggregate': 200.0, 'efficiency': (0.0, 0.0), 'tracker': 0.5, 'fingerprint': 'e78cac37dfc21702', 'decision': (200.0, 1)},
+    # #706: Anker measures at its AC port (10208), no longer in the dual-plane mode.
+    ('anker-independent-pv', 'none'): {'aggregate': 200.0, 'efficiency': None, 'tracker': None, 'fingerprint': 'e78cac37dfc21702', 'decision': (200.0, 2)},
+    ('anker-independent-pv', 'solar_only'): {'aggregate': 200.0, 'efficiency': None, 'tracker': 0.5, 'fingerprint': 'e78cac37dfc21702', 'decision': (200.0, 1)},
     ('sessy', 'none'): {'aggregate': 200.0, 'efficiency': None, 'tracker': None, 'fingerprint': 'a74472309aa6b1ef', 'decision': (150.0, 2)},
     ('sessy', 'solar_only'): {'aggregate': 200.0, 'efficiency': None, 'tracker': None, 'fingerprint': 'a74472309aa6b1ef', 'decision': (150.0, 2)},
     ('indevolt', 'none'): {'aggregate': 200.0, 'efficiency': (0.000555556, 0.001388889), 'tracker': None, 'fingerprint': '1adefd224c3e671b', 'decision': (200.0, 2)},

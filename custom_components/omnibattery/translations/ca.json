@@ -481,7 +481,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si la injecció es paga diferent de la importació: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Deixa'l buit per valorar la injecció al preu d'importació (balanç net), o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -1438,7 +1438,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si la injecció es paga diferent de la importació: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Deixa'l buit per valorar la injecció al preu d'importació (balanç net), o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -2274,6 +2274,54 @@
       },
       "min_cell_voltage_pack_7": {
         "name": "Voltatge Mín. Cel·la Paquet 7"
+      },
+      "cell_1_voltage": {
+        "name": "Tensió Cel·la 1"
+      },
+      "cell_2_voltage": {
+        "name": "Tensió Cel·la 2"
+      },
+      "cell_3_voltage": {
+        "name": "Tensió Cel·la 3"
+      },
+      "cell_4_voltage": {
+        "name": "Tensió Cel·la 4"
+      },
+      "cell_5_voltage": {
+        "name": "Tensió Cel·la 5"
+      },
+      "cell_6_voltage": {
+        "name": "Tensió Cel·la 6"
+      },
+      "cell_7_voltage": {
+        "name": "Tensió Cel·la 7"
+      },
+      "cell_8_voltage": {
+        "name": "Tensió Cel·la 8"
+      },
+      "cell_9_voltage": {
+        "name": "Tensió Cel·la 9"
+      },
+      "cell_10_voltage": {
+        "name": "Tensió Cel·la 10"
+      },
+      "cell_11_voltage": {
+        "name": "Tensió Cel·la 11"
+      },
+      "cell_12_voltage": {
+        "name": "Tensió Cel·la 12"
+      },
+      "cell_13_voltage": {
+        "name": "Tensió Cel·la 13"
+      },
+      "cell_14_voltage": {
+        "name": "Tensió Cel·la 14"
+      },
+      "cell_15_voltage": {
+        "name": "Tensió Cel·la 15"
+      },
+      "cell_16_voltage": {
+        "name": "Tensió Cel·la 16"
       },
       "battery_total_energy": {
         "name": "Energia Total de la Bateria"

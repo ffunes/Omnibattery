@@ -14,7 +14,7 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
 - Selecciona la entidad de precio actual del proveedor salvo que uses Tibber. Tibber usa el servicio `tibber.get_prices` de la integración oficial y no necesita sensor de precio. La Tarifa 2.0TD tampoco: sus precios se escriben a mano.
 - **Solo Tarifa 2.0TD (España):** instala la integración [Workday](https://www.home-assistant.io/integrations/workday/) de Home Assistant y configúrala solo con el país **España**, sin provincia, y añade *Viernes Santo* en **Quitar festivos**. Omnibattery la usa para tratar los festivos nacionales como valle todo el día; sin ella solo lo son los sábados y domingos.
 - La previsión solar es opcional. Una previsión de energía restante mejora la replanificación diurna y evita contar la solar ya producida. **Venta a precio alto** en *Solo excedente* o superior necesita que la integración de previsión configurada proporcione previsiones al panel de Energía de Home Assistant, como Solcast o Forecast.Solar.
-- Decide si necesitas una fuente de precio de exportación. Es opcional y la usan **Retención de excedente por precio** y **Venta a precio alto**; déjala vacía cuando la exportación se remunere al precio de importación.
+- Decide si necesitas una fuente de precio de exportación. Es opcional. Con ella, el plan valora cada kWh exportado a esa curva, y **Retención de excedente por precio** y **Venta a precio alto** también la usan. Sin ella, el plan valora la exportación a 0 y esas dos usan el precio de importación. Con balance neto, elige también tu proveedor y tu sensor de importación como fuente de exportación; no es posible con Tibber ni con la integración oficial de Nord Pool.
 
 ## Cómo activarlo
 
@@ -30,6 +30,8 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
 !!! note "Elección de sensor específica del proveedor"
     Para **BE Electricity Prices** (Bélgica), elige su sensor **Current price**. Lista cada franja de hoy y mañana al precio todo incluido para cualquier contrato, también los de franjas horarias como ENGIE Empower Flextime, así que Dynamic Pricing funciona sin plantilla. Para la curva de exportación, elige su sensor **Injection price** con el mismo tipo.
     Para Zonneplan, elige **Current quarter hourly electricity tariff** para un contrato de cuarto de hora o **Current hourly electricity tariff** para un contrato horario. También se admite el antiguo **Current electricity tariff**. Para Nord Pool, elige una entidad de la integración oficial o el sensor de HACS; Omnibattery detecta el formato.
+
+    Para **EnerPrice** (Países Bajos, v2.7.9 o posterior), elige **ENTSO-e (Plataforma de Transparencia)** y el sensor **All-in price for external integrations**. No hace falta cuenta ni token de ENTSO-e. El sensor da precios de importación, así que selecciona también un sensor de precio de exportación si te pagan la inyección.
 
 ## Qué verás
 

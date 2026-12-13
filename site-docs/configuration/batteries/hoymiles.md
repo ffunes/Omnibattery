@@ -8,8 +8,8 @@ Omnibattery controls supported Hoymiles batteries through the MQTT integration a
 |---|---:|---:|---|
 | MS-A2 | 2.24 kWh per unit; up to 4.48 kWh | 1,000 W per unit; up to 2,000 W | No |
 | HiBattery 1920 AC | 1.92 kWh per unit; up to 11.52 kWh | 1,000 W per unit; up to 6,000 W | No |
-| HiBattery 4020 X | 4.02 kWh per pack; up to 16.08 kWh | 2,500 W charge and discharge | Yes |
-| HiBattery 4020 AC | 4.02 kWh per pack; up to 16.08 kWh | 2,500 W charge and discharge | No |
+| HiBattery 4020 X | 4.02 kWh per pack; up to 16.08 kWh | 2,500 W per unit; up to 5,000 W | Yes |
+| HiBattery 4020 AC | 4.02 kWh per pack; up to 16.08 kWh | 2,500 W per unit; up to 5,000 W | No |
 
 **Use it if** the battery firmware exposes **MQTT Service**, the battery can reach your local MQTT broker, and its complete device ID is known. The device-published MQTT envelope remains authoritative and can reduce the table's ceiling.
 
@@ -48,7 +48,7 @@ State of charge (SOC), battery power, voltage, temperature, capacity, and energy
 ??? "Advanced details"
     Detected MQTT model aliases include `MS-A2`, `MS-A2-FX`, `MS-A2-ZZ`, `HB-1920-AC-SV`, `HB-4020-X`, `HB-4020-XM`, `HB-4020-AC`, and `HB-4020-ACM`. Capacity scales with detected units or packs up to the model total shown above.
 
-    HiBattery 4020 X and 4020 AC profiles use a symmetric `2,500 W` integration ceiling even where larger expansion stacks may support more. Higher-power operation remains outside the current integration scope. A lower retained MQTT `min`/`max` envelope always wins.
+    HiBattery 4020 X and 4020 AC profiles use a `2,500 W` ceiling for one unit and `5,000 W` for a paired system, taken from the envelope its master publishes. Charge above `2,500 W` is limited to the published `max`, which follows the output power set in the S-Miles app: `min` is the battery-side limit and does not change with it. A lower retained MQTT `min`/`max` envelope always wins.
 
     Hoymiles MQTT does not expose writable SOC cutoffs or individual cell voltages. Omnibattery enforces SOC limits in software, and Marstek's cell-balance and voltage-taper features are unavailable.
 

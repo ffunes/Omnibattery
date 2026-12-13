@@ -274,3 +274,10 @@ async def test_device_offline_over_several_polls_raises_failure_counter(monkeypa
 
     s.routes.update(routes())               # device comes back
     assert await _poll(d) is True
+
+
+def test_start_up_grace_covers_the_measured_delay():
+    """Measured: ~140 s from one /setPower (idle) to power; ~15 s to settle."""
+    caps = make()[0].capabilities
+    assert caps.engage_grace_s >= 140 * 1.4      # margin over the measured start-up
+    assert caps.readback_latency_s >= 15         # settling once running

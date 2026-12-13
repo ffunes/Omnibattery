@@ -5584,6 +5584,8 @@ class ChargeDischargeController:
             self._cap_release_samples = 0
         self._cap_shave_engaged = shaving
         self._cap_overrides_policy = shaving and policy_held
+        # Read by the control cycle's discharge clamp (#1030).
+        self._reserve_blocks_discharge = reserve_holding and not shaving
 
         if shaving:
             # The reserve or a policy block holds the battery: cover only the
@@ -5607,7 +5609,19 @@ class ChargeDischargeController:
             sensor_actual += hidden
             self.set_setpoint_override("capacity_protection", sensor_actual, priority=10)
             active_target = self.compute_active_target()
-            if self.previous_power != 0:
+            # The target now equals the meter, so the deadband would keep a
+            # battery that is still discharging: stop again while one we can
+            # write to is, not only while our last command was a move (#1030).
+            if self.previous_power != 0 or any(
+                (ChargeDischargeController._coordinator_delivered_power(c) or 0)
+                <= -IDLE_RUNAWAY_POWER_W
+                and c.is_available
+                and not c.rs485_user_disabled
+                and not ChargeDischargeController._is_battery_manual_owned(c)
+                and not self._is_manual_slot_owned(c)
+                and not self._is_backup_function_active(c)
+                for c in self.coordinators
+            ):
                 self._capacity_protection_force_idle = True
             _LOGGER.info(
                 "Capacity Protection ACTIVE: SOC=%.1f%%, threshold=%d%%, house_load=%.0fW <= cap=%.0fW -> idle (target=%.0fW)",
@@ -5706,6 +5720,7 @@ class ChargeDischargeController:
         while the meter is blind.
         """
         self._cap_overrides_policy = False
+        self._reserve_blocks_discharge = False
         self._cap_shave_engaged = False
         self._cap_release_samples = 0
         status = getattr(self, "_capacity_protection_status", None)
@@ -5874,8 +5889,10 @@ class ChargeDischargeController:
             and ChargeDischargeController._counts_towards_fleet_energy(c)
         ]
         if not coordinators_with_data:
+            # Observed and manual batteries have data, they are just not ours.
             commandable = not self.coordinators or any(
-                can_take_setpoint(c) for c in self.coordinators
+                not ChargeDischargeController._is_battery_manual_owned(c)
+                for c in self.coordinators
             )
             if commandable:
                 _LOGGER.error("No battery coordinators with valid data for predictive charging evaluation")
@@ -10919,6 +10936,8 @@ class ChargeDischargeController:
             self.previous_sensor = sensor_actual
             # Initial power counteracts the difference from target grid power
             self.previous_power = -(sensor_actual - active_target)
+            if self.previous_power < 0 and getattr(self, "_reserve_blocks_discharge", False):
+                self.previous_power = 0  # the reserve holds: no discharge to start from
             self.derivative_filtered = 0.0  # drop any derivative carried across a mode change
             self.first_execution = False
 
@@ -11147,6 +11166,13 @@ class ChargeDischargeController:
             new_power, error, stale_recalc=stale_safety_recalc
         )
 
+        # Below the reserve threshold the battery may take a surplus but only a
+        # cap shave may discharge it. A battery just stopped still reads as
+        # charging for a poll, which the reserve check takes for solar covering
+        # the house, and normal control then discharged (#1030). A plain clamp:
+        # the PD state keeps tracking, so the charge side stays live.
+        if new_power < 0 and getattr(self, "_reserve_blocks_discharge", False):
+            new_power = 0
 
         # Determine if charging or discharging (before applying restrictions)
         is_charging = new_power > 0

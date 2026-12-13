@@ -54,6 +54,10 @@ class HoymilesModelProfile:
     capacity_scales_with_units: bool = False
     infer_units_from_power: bool = True
     correct_asymmetric_discovery: bool = False
+    # "min" is the battery-side charge limit (PV included), alike for one unit
+    # and a pair. Above this AC-side power, charge is trusted only as far as
+    # "max", which follows the app's output setting (#1024).
+    ac_charge_follows_discharge_above_w: int | None = None
     # Model has DC PV inputs of its own (MPPT and/or a microinverter on the
     # off-grid port). The AC-coupled models have none, so they must not
     # advertise solar telemetry — issue #467.
@@ -94,14 +98,14 @@ HOYMILES_MODEL_PROFILES: tuple[HoymilesModelProfile, ...] = (
         4.02,
         2000,
         2000,
-        # Keep the current integration scope symmetric at 2500 W. Higher
-        # charge limits available on larger expansion stacks are reserved for
-        # a future feature request.
-        2500,
-        2500,
+        # shortcut: 5000 W is the measured X + AC pair (#1024), raise it when
+        # a larger system is reported.
+        5000,
+        5000,
         max_units=4,
         capacity_scales_with_units=True,
         infer_units_from_power=False,
+        ac_charge_follows_discharge_above_w=2500,
         has_pv=True,
     ),
     HoymilesModelProfile(
@@ -111,11 +115,12 @@ HOYMILES_MODEL_PROFILES: tuple[HoymilesModelProfile, ...] = (
         4.02,
         2000,
         2000,
-        2500,
-        2500,
+        5000,
+        5000,
         max_units=4,
         capacity_scales_with_units=True,
         infer_units_from_power=False,
+        ac_charge_follows_discharge_above_w=2500,
     ),
 )
 DEFAULT_HOYMILES_MODEL = "ms_a2"
@@ -203,13 +208,21 @@ class HoymilesMqttDriver(BatteryDriver):
 
     @classmethod
     def from_config(cls, battery_config, context: DriverContext) -> "HoymilesMqttDriver":
-        return cls(
+        # Once the device has advertised its envelope the driver bounds on that
+        # alone. The user's ceiling is the coordinator's (apply_power): the limit
+        # entities move it at runtime and never reach this driver (#1017).
+        charge = battery_config.get("device_max_charge_power")
+        discharge = battery_config.get("device_max_discharge_power")
+        driver = cls(
             context.hass,
             battery_config["host"],
             model=battery_config.get("hoymiles_model"),
-            max_charge_power_w=context.max_charge_power_w,
-            max_discharge_power_w=context.max_discharge_power_w,
+            max_charge_power_w=None if charge else context.max_charge_power_w,
+            max_discharge_power_w=None if discharge else context.max_discharge_power_w,
         )
+        # Until discovery arrives: the envelope it advertised last time.
+        driver._handle_power_config({"min": -(charge or 0), "max": discharge or 0})
+        return driver
 
     def __init__(self, hass: HomeAssistant, device_id: str, *, model: str | None = None,
                  max_charge_power_w: int | None = None,
@@ -509,6 +522,11 @@ class HoymilesMqttDriver(BatteryDriver):
             if maximum is not None and maximum > 0
             else None
         )
+        if profile and profile.ac_charge_follows_discharge_above_w and charge_w is not None:
+            charge_w = min(
+                charge_w,
+                max(profile.ac_charge_follows_discharge_above_w, advertised_discharge_w or 0),
+            )
         if advertised_discharge_w is None:
             return charge_w, None
         if profile and profile.correct_asymmetric_discovery:

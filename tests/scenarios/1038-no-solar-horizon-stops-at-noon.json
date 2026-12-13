@@ -1,0 +1,78 @@
+{
+  "source": {
+    "issue": 1038,
+    "kind": "issue",
+    "reporter": "cperer",
+    "date": "2026-12-10",
+    "url": "https://github.com/ffunes/Omnibattery/issues/1038"
+  },
+  "note": [
+    "No solar panels and no solar forecast sensor: the plan stopped at tomorrow's solar noon although tomorrow's prices were published, so nothing was bought for the evening peak.",
+    "REPORTED (evaluation at 2026-12-10 17:21): Marstek Venus E v3, 5.12 kWh at 20 % (min), efficiency 0.81, margin 0, Nord Pool EE quarter-hour prices with tomorrow published, Charge Price Ceiling 0.1414 (eight night slots at 0.137-0.141 at or under it), Price Discharge Control with threshold 0.2363, energy_horizon_end tomorrow 12:14, planning_horizon_reason extended_no_tomorrow_solar, deficit 8.66 kWh, 1.69 kWh booked in 03:30 (0.1379), 03:45 (0.1371) and 05:15 (0.1384). Tomorrow 15:00-21:00 costs 0.29-0.34 and nothing after 06:00 is under ~0.16.",
+    "ASSUMED: every other price; the consumption shape (0.40-0.55 kW); sunrise 09:05; max SOC 100 %; 2500 W charge and discharge; contracted power 9.2 kW. The dates are one week before the report, to keep them in the past. The bank does not model Price Discharge Control: test_no_solar_plan_reaches_the_evening_peak_with_price_discharge_control runs this file with it.",
+    "BEFORE (v2.0.0): horizon to 2026-12-04 12:14 (extended_no_tomorrow_solar); 3.23 kWh here, and with Price Discharge Control the reported 1.69 kWh, in three slots. TODAY: with no panels and no forecast sensor the noon bound does not apply, the horizon runs to the end of the prices (extended_no_solar) and the night fills the battery, 4.10 kWh, with or without Price Discharge Control. The bound only cut plans made before midnight: the 00:05 run, whose horizon is the next day's sunrise, already booked 4.10 kWh here."
+  ],
+  "level": "engine",
+  "now": "2026-12-03T17:21:00",
+  "time_zone": "Europe/Tallinn",
+  "sun": {"sunrise": "09:05", "solar_noon": "12:14"},
+  "prices": {
+    "slot_minutes": 15,
+    "blocks": [
+      {"start": "2026-12-03T17:00:00", "end": "2026-12-03T20:00:00", "price": 0.262},
+      {"start": "2026-12-03T20:00:00", "end": "2026-12-03T22:00:00", "price": 0.205},
+      {"start": "2026-12-03T22:00:00", "end": "2026-12-04T00:00:00", "price": 0.172},
+      {"start": "2026-12-04T00:00:00", "end": "2026-12-04T02:45:00", "price": 0.152},
+      {"start": "2026-12-04T02:45:00", "end": "2026-12-04T03:00:00", "price": 0.1412},
+      {"start": "2026-12-04T03:00:00", "end": "2026-12-04T03:15:00", "price": 0.1406},
+      {"start": "2026-12-04T03:15:00", "end": "2026-12-04T03:30:00", "price": 0.1398},
+      {"start": "2026-12-04T03:30:00", "end": "2026-12-04T03:45:00", "price": 0.1379},
+      {"start": "2026-12-04T03:45:00", "end": "2026-12-04T04:00:00", "price": 0.1371},
+      {"start": "2026-12-04T04:00:00", "end": "2026-12-04T04:15:00", "price": 0.1401},
+      {"start": "2026-12-04T04:15:00", "end": "2026-12-04T05:00:00", "price": 0.147},
+      {"start": "2026-12-04T05:00:00", "end": "2026-12-04T05:15:00", "price": 0.1409},
+      {"start": "2026-12-04T05:15:00", "end": "2026-12-04T05:30:00", "price": 0.1384},
+      {"start": "2026-12-04T05:30:00", "end": "2026-12-04T06:00:00", "price": 0.149},
+      {"start": "2026-12-04T06:00:00", "end": "2026-12-04T07:00:00", "price": 0.185},
+      {"start": "2026-12-04T07:00:00", "end": "2026-12-04T08:00:00", "price": 0.245},
+      {"start": "2026-12-04T08:00:00", "end": "2026-12-04T09:00:00", "price": 0.268},
+      {"start": "2026-12-04T09:00:00", "end": "2026-12-04T10:00:00", "price": 0.251},
+      {"start": "2026-12-04T10:00:00", "end": "2026-12-04T12:00:00", "price": 0.215},
+      {"start": "2026-12-04T12:00:00", "end": "2026-12-04T15:00:00", "price": 0.198},
+      {"start": "2026-12-04T15:00:00", "end": "2026-12-04T16:00:00", "price": 0.29},
+      {"start": "2026-12-04T16:00:00", "end": "2026-12-04T17:00:00", "price": 0.31},
+      {"start": "2026-12-04T17:00:00", "end": "2026-12-04T19:00:00", "price": 0.34},
+      {"start": "2026-12-04T19:00:00", "end": "2026-12-04T20:00:00", "price": 0.32},
+      {"start": "2026-12-04T20:00:00", "end": "2026-12-04T21:00:00", "price": 0.29},
+      {"start": "2026-12-04T21:00:00", "end": "2026-12-04T22:00:00", "price": 0.21},
+      {"start": "2026-12-04T22:00:00", "end": "2026-12-05T00:00:00", "price": 0.175}
+    ]
+  },
+  "consumption": {
+    "profile_kw": [
+      {"from": "00:00", "kw": 0.40},
+      {"from": "07:00", "kw": 0.50},
+      {"from": "10:00", "kw": 0.45},
+      {"from": "17:00", "kw": 0.55},
+      {"from": "23:00", "kw": 0.40}
+    ]
+  },
+  "solar": null,
+  "fleet": [
+    {"capacity_kwh": 5.12, "soc": 20, "min_soc": 20, "max_soc": 100, "max_charge_w": 2500, "max_discharge_w": 2500}
+  ],
+  "settings": {
+    "max_price_threshold": 0.1414,
+    "min_arbitrage_margin": 0.0,
+    "round_trip_efficiency": 0.81,
+    "peak_shaving": null,
+    "contracted_power_w": 9200,
+    "guaranteed_floor_soc": null,
+    "safety_margin_pct": 0.0
+  },
+  "expected": {
+    "horizon_reaches": "2026-12-04T21:00:00",
+    "total_kwh": {"min_kwh": 3.9},
+    "no_slot_after": "2026-12-04T06:00:00"
+  }
+}

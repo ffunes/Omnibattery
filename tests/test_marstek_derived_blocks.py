@@ -165,15 +165,46 @@ def test_the_same_registers_at_different_intervals_do_not_merge() -> None:
 
 
 def test_only_va_and_vd_get_the_per_pack_block() -> None:
-    """#439: a v3 shares the entity map but not the 34000 registers.
+    """#439: a v3 shares the entity map but not the per-pack registers.
 
     The hand-written table had to be told this - the pack blocks were appended
     for vA/vD only, because a group is built unconditionally and a v3 would
     have spent a failing read on it every cycle. Derivation settles it by
-    itself, and this is the test that says so.
+    itself, and this is the test that says so. (A v3 does get pack 1's cell
+    block at 34018, #1013, which holds no per-pack key.)
     """
+    from custom_components.omnibattery.drivers.marstek import _probe_family
+
     v3 = _derive_register_blocks(_definitions("v3"))
-    assert [b for b in v3 if 34000 <= b["start"] < 35000] == []
+    assert [b for b in v3 if any(_probe_family(m["key"]) for m in b["members"])] == []
+
+
+def test_v3_cell_voltages_are_one_low_block_on_v3_only() -> None:
+    """#1013: pack 1's 16 cells ship disabled and are read in one request.
+
+    Disabled means not polled, so nothing may pull them in on its own: they are
+    no control or balance dependency, and no other model carries the keys.
+    """
+    from unittest.mock import AsyncMock
+
+    from custom_components.omnibattery.const import CELL_VOLTAGE_KEYS_V3
+    from custom_components.omnibattery.drivers.marstek import MarstekModbusDriver
+
+    by_key = {d["key"]: d for d in _definitions("v3")}
+    assert [by_key[k]["register"] for k in CELL_VOLTAGE_KEYS_V3] == list(range(34018, 34034))
+    assert not any(by_key[k]["enabled_by_default"] for k in CELL_VOLTAGE_KEYS_V3)
+
+    blocks = [b for b in _derive_register_blocks(_definitions("v3")) if b["start"] == 34018]
+    assert len(blocks) == 1
+    assert (blocks[0]["count"], blocks[0]["scan_interval"]) == (16, "low")
+    assert [m["key"] for m in blocks[0]["members"]] == list(CELL_VOLTAGE_KEYS_V3)
+
+    drv = MarstekModbusDriver("1.2.3.4", 502, "v3", client=AsyncMock())
+    deps = drv.control_dependency_keys | drv.balance_dependency_keys
+    assert deps.isdisjoint(CELL_VOLTAGE_KEYS_V3)
+
+    for version in ("v2", "vA", "vD"):
+        assert set(CELL_VOLTAGE_KEYS_V3).isdisjoint(d["key"] for d in _definitions(version))
 
 
 def test_a_probed_pack_key_is_never_grouped_with_an_ordinary_one() -> None:

@@ -32,6 +32,8 @@ from .apsystems_ezhi_flow import EZHI_SETUP
 _LOGGER = logging.getLogger(__name__)
 
 _RETRY_DELAY_S = 0.05
+_ENGAGE_GRACE_S = 210.0       # start-up from idle measured at ~140 s
+_READBACK_LATENCY_S = 20.0    # settling once running measured at ~15 s
 _ATTEMPTS = 2
 
 SENSOR_DEFINITIONS = [
@@ -128,6 +130,13 @@ class ApsystemsEzhiDriver(BatteryDriver):
             has_nominal_capacity=False,  # capacity lives in the stored config
             has_solar_telemetry=True,  # pvP: independent aggregate PV input
             actuator_latency_s=2.0,
+            # Measured on a real EZHI: after ONE /setPower from idle the output stays
+            # at 0 W for ~140 s (0 W at 135 s, 88 W at 140 s, 462 W at 145 s), then
+            # settles within ~15 s. Without a grace period the controller reads the
+            # still-zero output as a failed battery ("charge_non_delivery") and
+            # excludes it. 210 s = 1.5x the measured start-up delay.
+            engage_grace_s=_ENGAGE_GRACE_S,
+            readback_latency_s=_READBACK_LATENCY_S,
         )
         self._read_groups = [
             # Temperatures come from the same /getOutputData request as the power

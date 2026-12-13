@@ -296,9 +296,10 @@ async def test_4020_x_expansion_is_limited_to_2500_w_bidirectionally(mqtt_mock):
     )
     await driver.connect()
 
+    # One unit with three expansion packs: "min" is the battery-side limit.
     mqtt_mock.callbacks[driver._power_config_topic](SimpleNamespace(payload='''{
-        "min": -7000,
-        "max": 3000,
+        "min": -6500,
+        "max": 2500,
         "device": {"model": "HB-4020-X-3"}
     }'''))
 
@@ -306,6 +307,30 @@ async def test_4020_x_expansion_is_limited_to_2500_w_bidirectionally(mqtt_mock):
     assert driver.capabilities.max_discharge_power_w == 2500
     assert (await driver.apply_setpoint(3000, read_back=False)).net_power_w == 2500
     assert (await driver.apply_setpoint(-3000, read_back=False)).net_power_w == -2500
+    await driver.close()
+
+
+@pytest.mark.asyncio
+async def test_4020_pair_master_takes_the_system_envelope(mqtt_mock):
+    """#1024: the master of an X + AC pair advertises and splits the pair's power."""
+    driver = HoymilesMqttDriver(_hass(), "MSA-master", model="hibattery_4020_x")
+    await driver.connect()
+
+    mqtt_mock.callbacks[driver._power_config_topic](
+        SimpleNamespace(payload='{"min": -5000, "max": 5000}')
+    )
+
+    assert driver.capabilities.max_charge_power_w == 5000
+    assert driver.capabilities.max_discharge_power_w == 5000
+    assert (await driver.apply_setpoint(-6000, read_back=False)).net_power_w == -5000
+    assert (await driver.apply_setpoint(6000, read_back=False)).net_power_w == 5000
+
+    # "min" stays at -5000 when the app's output setting is lowered: charge follows "max".
+    mqtt_mock.callbacks[driver._power_config_topic](
+        SimpleNamespace(payload='{"min": -5000, "max": 3600}')
+    )
+    assert driver.capabilities.max_charge_power_w == 3600
+    assert driver.capabilities.max_discharge_power_w == 3600
     await driver.close()
 
 
@@ -368,21 +393,31 @@ def test_hoymiles_profiles_cover_scalable_1920_and_4020_variants():
     assert HoymilesMqttDriver._device_power_caps(
         {"min": -1000, "max": 800, "device": {"model": "HB-4020-X"}}
     ) == (1000, 800)
-    assert HoymilesMqttDriver._device_power_caps(
-        {"min": -7000, "max": 3000, "device": {"model": "HB-4020-X-3"}}
-    ) == (2500, 2500)
-    assert HoymilesMqttDriver._device_power_caps(
-        {"min": -7000, "max": 3000, "device": {"model": "HB-4020-AC-3"}}
-    ) == (2500, 2500)
+    for model in ("HB-4020-X-3", "HB-4020-AC-3"):
+        for envelope, caps in (
+            # One unit: battery-side charge limit above the 2500 W AC side.
+            ({"min": -6500, "max": 2500}, (2500, 2500)),
+            # A published "max" above 2500 W is trusted, and charge follows it.
+            ({"min": -7000, "max": 3000}, (3000, 3000)),
+            # #1024, X + AC pair: master at two output settings, then the slave.
+            ({"min": -5000, "max": 5000}, (5000, 5000)),
+            ({"min": -5000, "max": 3600}, (3600, 3600)),
+            ({"min": -5000, "max": 1600}, (2500, 1600)),
+            ({"min": -5000}, (2500, None)),
+            ({"min": -9000, "max": 9000}, (5000, 5000)),
+        ):
+            assert HoymilesMqttDriver._device_power_caps(
+                {**envelope, "device": {"model": model}}
+            ) == caps
 
 
-def test_4020_power_ceilings_are_bidirectional_2500_w():
+def test_4020_power_ceilings_cover_a_pair():
     for model in ("hibattery_4020_x", "hibattery_4020_ac"):
         assert _hoymiles_power_ceilings({
             "hoymiles_model": model,
             "device_max_charge_power": 6500,
             "device_max_discharge_power": 3000,
-        }) == (2500, 2500)
+        }) == (5000, 3000)
 
 
 def test_detected_4020_profile_upgrades_only_legacy_ms_a2_defaults():

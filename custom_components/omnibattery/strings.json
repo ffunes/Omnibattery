@@ -566,7 +566,7 @@
         },
         "data_description": {
           "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if export is paid differently from import: the provider of your export/feed-in price sensor, asked on the next screen. Leave empty to value export at the import price (net metering), or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -1429,7 +1429,7 @@
         },
         "data_description": {
           "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if export is paid differently from import: the provider of your export/feed-in price sensor, asked on the next screen. Leave empty to value export at the import price (net metering), or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -2269,6 +2269,54 @@
       },
       "min_cell_voltage_pack_7": {
         "name": "Min Cell Voltage Pack 7"
+      },
+      "cell_1_voltage": {
+        "name": "Cell 1 Voltage"
+      },
+      "cell_2_voltage": {
+        "name": "Cell 2 Voltage"
+      },
+      "cell_3_voltage": {
+        "name": "Cell 3 Voltage"
+      },
+      "cell_4_voltage": {
+        "name": "Cell 4 Voltage"
+      },
+      "cell_5_voltage": {
+        "name": "Cell 5 Voltage"
+      },
+      "cell_6_voltage": {
+        "name": "Cell 6 Voltage"
+      },
+      "cell_7_voltage": {
+        "name": "Cell 7 Voltage"
+      },
+      "cell_8_voltage": {
+        "name": "Cell 8 Voltage"
+      },
+      "cell_9_voltage": {
+        "name": "Cell 9 Voltage"
+      },
+      "cell_10_voltage": {
+        "name": "Cell 10 Voltage"
+      },
+      "cell_11_voltage": {
+        "name": "Cell 11 Voltage"
+      },
+      "cell_12_voltage": {
+        "name": "Cell 12 Voltage"
+      },
+      "cell_13_voltage": {
+        "name": "Cell 13 Voltage"
+      },
+      "cell_14_voltage": {
+        "name": "Cell 14 Voltage"
+      },
+      "cell_15_voltage": {
+        "name": "Cell 15 Voltage"
+      },
+      "cell_16_voltage": {
+        "name": "Cell 16 Voltage"
       },
       "battery_total_energy": {
         "name": "Battery Total Energy"

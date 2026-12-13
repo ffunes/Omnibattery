@@ -10,7 +10,7 @@ from custom_components.omnibattery.const import (
     CONFIG_NUMBER_DEFINITIONS,
     CONF_MAX_CONTRACTED_POWER,
 )
-from tests.conftest import _FakeMarstekDriver
+from tests.conftest import FakeCoordinator, _FakeMarstekDriver
 
 
 def test_grid_import_cap_supports_20_kw():
@@ -65,6 +65,40 @@ def test_conserving_idle_does_not_request_redundant_stop():
 
     assert ctrl._capacity_protection_force_idle is False
     assert ctrl._capacity_protection_status["action"] == "conserving"
+
+
+def _still_discharging(**battery):
+    """Conserving after a stop that did not land: the controller already reset
+    its command to 0 W while the battery still delivers 264 W (#1030)."""
+    ctrl = _controller(previous_power=0.0)
+    ctrl._manual_slot_owned = set()
+    ctrl._backup_cooldown_until = {}
+    ctrl.coordinators = [FakeCoordinator(
+        max_soc=100, data={"battery_soc": 24, "ac_power": 264}, **battery
+    )]
+    return ctrl
+
+
+def test_conserving_stops_a_battery_still_discharging():
+    ctrl = _still_discharging()
+
+    target, _ = ctrl._apply_capacity_protection(247.6, active_target=0.0)
+
+    assert target == pytest.approx(247.6)
+    assert ctrl._capacity_protection_status["action"] == "conserving"
+    assert ctrl._capacity_protection_force_idle is True
+
+
+@pytest.mark.parametrize(
+    "battery", [{"is_available": False}, {"rs485_user_disabled": True}]
+)
+def test_conserving_leaves_a_battery_the_stop_cannot_reach(battery):
+    # Its stop write is refused, so asking again every cycle changes nothing.
+    ctrl = _still_discharging(**battery)
+
+    ctrl._apply_capacity_protection(247.6, active_target=0.0)
+
+    assert ctrl._capacity_protection_force_idle is False
 
 
 def test_solar_surplus_charge_remains_allowed():
@@ -355,3 +389,22 @@ def test_planned_grid_charge_counts_excluded_load_for_peak_shaving():
 
     assert confirmed() is False  # first sample
     assert confirmed() is True
+
+
+@pytest.mark.parametrize(
+    "grid, soc, blocks",
+    [
+        (321.4, 24, True),    # conserving
+        (-89.9, 24, True),    # solar surplus: charge yes, discharge no
+        (3500.0, 24, False),  # above the cap: the shave discharges
+        (321.4, 60, False),   # above the threshold: normal control
+    ],
+)
+def test_reserve_blocks_discharge_unless_it_shaves(grid, soc, blocks):
+    # #1030: the control cycle clamps a discharge while this is set.
+    ctrl = _controller(previous_power=0.0)
+    ctrl.coordinators[0].data["battery_soc"] = soc
+
+    ctrl._apply_capacity_protection(grid, active_target=0.0)
+
+    assert ctrl._reserve_blocks_discharge is blocks

@@ -321,3 +321,69 @@ async def test_lifetime_energy_totals_are_dependencies_for_derived_daily_energy(
 
     driver.read_telemetry.assert_awaited_once_with(["total_charging_energy"])
     assert coordinator.data["total_charging_energy"] == 491.0
+
+
+async def _poll_with_a_write_in_flight(*, write_behind: str):
+    """One poll pass with a -265 W command going in behind the ``write_behind``
+    group's read. Returns (battery registers, coordinator)."""
+    from custom_components.omnibattery.drivers import SetpointResult
+
+    device = {"force_mode": 0, "set_charge_power": 0, "set_discharge_power": 0}
+    reading, answer = asyncio.Event(), asyncio.Event()
+    setpoints = ReadGroup("high", tuple(device))
+    other = ReadGroup("high", ("battery_soc",))
+
+    async def read_telemetry(keys):
+        snapshot = dict(device) if "force_mode" in keys else {"battery_soc": 80}
+        if (write_behind == "setpoints") == ("force_mode" in keys):
+            reading.set()
+            await answer.wait()
+        return snapshot
+
+    async def apply_setpoint(net, read_back=True):
+        device.update(force_mode=2, set_discharge_power=-net)
+        # The echo is the commanded value; the register still ramps to it.
+        return SetpointResult(
+            ok=True, net_power_w=net, confirmed=False,
+            applied={**device, "set_discharge_power": 999},
+        )
+
+    coordinator, _ = _coordinator(critical_succeeds=True)
+    coordinator.driver.read_groups = (
+        [setpoints, other] if write_behind == "setpoints" else [other, setpoints]
+    )
+    coordinator.driver.read_telemetry = read_telemetry
+    coordinator.driver.apply_setpoint = apply_setpoint
+    coordinator._def_by_key.update({key: {"key": key} for key in device})
+    coordinator.data = {**device, "battery_soc": 80}
+    coordinator.max_charge_power = coordinator.max_discharge_power = 2500
+
+    poll = asyncio.create_task(
+        MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+    )
+    await reading.wait()
+    write = asyncio.create_task(
+        MarstekVenusDataUpdateCoordinator.apply_power(coordinator, -265, read_back=False)
+    )
+    await asyncio.sleep(0)  # the control loop now waits on the lock
+    answer.set()
+    await asyncio.gather(poll, write)
+    return device, coordinator
+
+
+async def test_poll_does_not_undo_the_echo_of_a_write_made_during_its_pass():
+    """#1030: the pass read the set-points, yielded, the command went in, and
+    the end-of-pass merge put "idle" back over its echo. The stop one cycle
+    later then read "already idle" and was skipped with no warning."""
+    device, coordinator = await _poll_with_a_write_in_flight(write_behind="setpoints")
+
+    assert device["force_mode"] == 2  # the battery is discharging
+    assert coordinator.data["force_mode"] == 2
+    assert coordinator.data["set_discharge_power"] == 999  # the write's echo
+    assert coordinator.data["battery_soc"] == 80  # the rest of the pass lands
+
+
+async def test_a_read_taken_after_the_write_still_wins():
+    device, coordinator = await _poll_with_a_write_in_flight(write_behind="other")
+
+    assert coordinator.data["set_discharge_power"] == device["set_discharge_power"] == 265

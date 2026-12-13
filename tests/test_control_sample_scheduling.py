@@ -1063,3 +1063,41 @@ def test_predictive_slot_completes_when_empty_pool_is_target_reached():
     asyncio.run(controller._handle_predictive_grid_charging())
 
     assert controller.grid_charging_active is False
+
+
+def _reserve_holding_cycle(*, first_execution: bool):
+    """One cycle importing 100 W with the PD asking for a discharge while the
+    SOC reserve holds. Returns (controller, power writes)."""
+    first_report = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    controller = _main_controller({"state": _state(100, first_report)}, [])
+    controller.previous_power = 0.0
+    controller.last_output_sign = 0
+    controller.first_execution = first_execution
+    controller._reserve_blocks_discharge = True
+    writes = []
+
+    async def _write(_coordinator, charge, discharge, **_kwargs):
+        writes.append((charge, discharge))
+
+    controller._set_battery_power = _write
+    asyncio.run(controller._run_control_cycle(now=first_report + timedelta(seconds=1)))
+    return controller, writes
+
+
+def test_reserve_holding_clamps_a_discharge_without_freezing_the_pd():
+    # #1030: "solar covers the house" read from a stale charge reading let the
+    # PD discharge below the reserve threshold.
+    controller, writes = _reserve_holding_cycle(first_execution=False)
+
+    assert writes == [(0, 0)]
+    assert controller.previous_power == 0
+    # Not a restriction: the error keeps tracking, so the next cycle's
+    # derivative does not turn a falling import into a charge.
+    assert controller.previous_error == 100
+
+
+def test_reserve_holding_starts_the_first_cycle_at_zero():
+    controller, writes = _reserve_holding_cycle(first_execution=True)
+
+    assert writes == [(0, 0)]
+    assert controller.previous_power == 0

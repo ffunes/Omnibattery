@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.1] - 2026-12-13
+
+### Added
+
+- **Zendure SolarFlow 800 Pro 2 supported** (#995): it works with the existing Zendure driver, with the 800 Pro limits (1,000 W charge, 800 W discharge). Thanks to @casperb71.
+- **Marstek Venus E v3: individual cell voltages** (#1013): Cell 1–16 Voltage entities for pack 1, disabled by default and read only when enabled. Thanks to @herc6.
+- **Hoymiles HiBattery 4020: a paired system charges and discharges up to 5,000 W** (#1024): the master's published limit is used above 2,500 W, with charge following the output power set in the S-Miles app. An existing battery keeps its limit until Max Charge Power and Max Discharge Power are raised. Thanks to @tomtom1204.
+- **EnerPrice (Netherlands) documented as a Dynamic Pricing source** (PR#1034): it works with the ENTSO-e type, without an ENTSO-e account. Thanks to @LenFaki.
+
+### Fixed
+
+- **Anker: Lifetime Efficiency is measured at the AC port** (#706, #1010): it no longer shows the battery-side counters (Max AC, XE AC) or a fixed 100 % (models with their own solar), and reads unknown until enough energy has been measured. Max AC and XE AC read AC Power, which does not see the standby draw. The measurement starts over after the update. Thanks to @Rene-63 and @hans-2022.
+- **Lifetime Efficiency no longer reads 100 % from a few watt-hours** (#1020): on batteries with their own solar, a charge or discharge leg counts only after 1 kWh and if it is at most 100 %; until then the other leg stands in. Thanks to @adonix31.
+- **Hoymiles: the Max Charge/Discharge Power entities can raise the limit** (#1017): a battery set up with a lower limit kept charging and discharging at that value after the entities were raised. Thanks to @hbl2bk.
+- **Peak Shaving below the SOC threshold stops a battery that is still discharging** (#1030): a battery still discharging when the status turned to Conserving Capacity could be left running; the stop is now repeated until it takes, and a short solar surplus can no longer start a discharge there. Thanks to @Haf-Linger.
+- **APsystems EZHI: a slow start no longer excludes the battery** (PR#1026): the driver declares the inverter's ~140 s start-up from idle, so a charge or discharge is not judged before it begins. Thanks to @funonwheels.
+- **No "No battery coordinators with valid data" error while every battery is in Manual Control** (#1031): it repeated on every predictive charging evaluation. Thanks to @duffers11.
+- **Dynamic Pricing without solar panels: the plan no longer stops at tomorrow's solar noon** (#1038): with no solar forecast sensor, no measured production and at least 7 days of learned home consumption, a plan made after tomorrow's prices are published runs to their end and also buys for tomorrow's evening peak. Thanks to @cperer.
+- **Other battery via Home Assistant entities: swapping an energy counter for a much larger one no longer adds the difference to today's energy** (#621): a daily counter replaced by the lifetime one booked the whole lifetime value as charged or discharged that day. A single step above twice the battery's capacity is now ignored. Thanks to @Passerati.
+- **Export price help corrected** (#1043): with no export price the Dynamic Pricing plan values export at 0, not at the import price as the help said. With net metering, pick your import sensor as the export source too (not possible with Tibber or the official Nord Pool integration).
+
 ## [2.0.0] - 2026-12-07
 
 > [!WARNING]

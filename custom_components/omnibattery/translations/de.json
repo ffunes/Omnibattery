@@ -481,7 +481,7 @@
         },
         "data_description": {
           "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung anders als der Bezug vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer lassen, um die Einspeisung zum Importpreis zu bewerten (Net Metering) bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
@@ -1438,7 +1438,7 @@
         },
         "data_description": {
           "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung anders als der Bezug vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer lassen, um die Einspeisung zum Importpreis zu bewerten (Net Metering) bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
@@ -2274,6 +2274,54 @@
       },
       "min_cell_voltage_pack_7": {
         "name": "Min. Zellspannung Pack 7"
+      },
+      "cell_1_voltage": {
+        "name": "Zellenspannung 1"
+      },
+      "cell_2_voltage": {
+        "name": "Zellenspannung 2"
+      },
+      "cell_3_voltage": {
+        "name": "Zellenspannung 3"
+      },
+      "cell_4_voltage": {
+        "name": "Zellenspannung 4"
+      },
+      "cell_5_voltage": {
+        "name": "Zellenspannung 5"
+      },
+      "cell_6_voltage": {
+        "name": "Zellenspannung 6"
+      },
+      "cell_7_voltage": {
+        "name": "Zellenspannung 7"
+      },
+      "cell_8_voltage": {
+        "name": "Zellenspannung 8"
+      },
+      "cell_9_voltage": {
+        "name": "Zellenspannung 9"
+      },
+      "cell_10_voltage": {
+        "name": "Zellenspannung 10"
+      },
+      "cell_11_voltage": {
+        "name": "Zellenspannung 11"
+      },
+      "cell_12_voltage": {
+        "name": "Zellenspannung 12"
+      },
+      "cell_13_voltage": {
+        "name": "Zellenspannung 13"
+      },
+      "cell_14_voltage": {
+        "name": "Zellenspannung 14"
+      },
+      "cell_15_voltage": {
+        "name": "Zellenspannung 15"
+      },
+      "cell_16_voltage": {
+        "name": "Zellenspannung 16"
       },
       "battery_total_energy": {
         "name": "Batteriegesamtenergie"

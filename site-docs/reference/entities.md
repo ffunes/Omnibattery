@@ -117,6 +117,7 @@ Battery entities depend on the driver. A missing entity usually means that the d
 
     - Pack charge: `battery_soc_pack_1` through `battery_soc_pack_7`
     - Pack voltage extremes: `max_cell_voltage_pack_1` through `max_cell_voltage_pack_7`, and `min_cell_voltage_pack_1` through `min_cell_voltage_pack_7`
+    - Cell voltages (Venus E v3, pack 1, disabled by default): `cell_1_voltage` through `cell_16_voltage`. Enable all 16 together: they are then read in one request.
     - Pack metadata: `pack_count`, `pack1_firmware_version`, `pack2_firmware_version`, `pack3_firmware_version`, `pack1_serial_number`, `pack2_serial_number`, `pack3_serial_number`
     - Solar input: `solar_power`, `mppt1_power` through `mppt4_power`, and `pv1_voltage` through `pv4_voltage`
 

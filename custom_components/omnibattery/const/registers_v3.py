@@ -280,6 +280,31 @@ SENSOR_DEFINITIONS_V3 = [
     },
 ]
 
+# --- individual cell voltages (#1013) ----------------------------------------
+# Pack 1's 16 cells at 34018-34033 (register table, e_v3 column; not yet read on
+# hardware). Display only: nothing in Omnibattery acts on them, so the entities
+# ship disabled and a disabled entity is not polled. They are adjacent and all
+# "low", so _derive_register_blocks makes them one 16-register request when all
+# are enabled; a partial selection falls back to one read per cell.
+CELL_VOLTAGE_KEYS_V3 = tuple(f"cell_{n}_voltage" for n in range(1, 17))
+
+SENSOR_DEFINITIONS_V3.extend(
+    {
+        "name": f"Cell {n} Voltage",
+        "register": 34017 + n,
+        "scale": 0.001,
+        "unit": "V",
+        "device_class": "voltage",
+        "state_class": "measurement",
+        "key": key,
+        "enabled_by_default": False,
+        "data_type": "int16",
+        "precision": 3,
+        "scan_interval": "low",
+    }
+    for n, key in enumerate(CELL_VOLTAGE_KEYS_V3, start=1)
+)
+
 BINARY_SENSOR_DEFINITIONS_V3 = [
     {
         "name": "WiFi Status",

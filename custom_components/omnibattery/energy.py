@@ -110,6 +110,10 @@ def measured_battery_efficiency(coordinator) -> float | None:
     """Return one battery's measured round trip (0-1), or None if not trustworthy."""
     sensor = getattr(coordinator, "efficiency_sensor", None)
     capabilities = getattr(coordinator, "capabilities", None)
+    # shortcut: the AC-port measure (Anker 10208, #706) is not checked on hardware
+    # yet, so it stays out of the arbitrage; let it in once an owner confirms it.
+    if getattr(capabilities, "ac_port_metered", False):
+        return None
     # Same test as the sensor's integrate mode: a DC-coupled unit's lifetime AC
     # counters are not a round trip, so it only measures through its sensor.
     dual_plane = bool(

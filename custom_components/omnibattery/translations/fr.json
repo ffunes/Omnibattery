@@ -481,7 +481,7 @@
         },
         "data_description": {
           "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
-          "export_price_integration_type": "Uniquement si l'injection est rémunérée différemment de l'import : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laisser vide pour valoriser l'injection au prix d'import (net metering), ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -1438,7 +1438,7 @@
         },
         "data_description": {
           "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
-          "export_price_integration_type": "Uniquement si l'injection est rémunérée différemment de l'import : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laisser vide pour valoriser l'injection au prix d'import (net metering), ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -2274,6 +2274,54 @@
       },
       "min_cell_voltage_pack_7": {
         "name": "Tension Min. Cellule Pack 7"
+      },
+      "cell_1_voltage": {
+        "name": "Tension Cellule 1"
+      },
+      "cell_2_voltage": {
+        "name": "Tension Cellule 2"
+      },
+      "cell_3_voltage": {
+        "name": "Tension Cellule 3"
+      },
+      "cell_4_voltage": {
+        "name": "Tension Cellule 4"
+      },
+      "cell_5_voltage": {
+        "name": "Tension Cellule 5"
+      },
+      "cell_6_voltage": {
+        "name": "Tension Cellule 6"
+      },
+      "cell_7_voltage": {
+        "name": "Tension Cellule 7"
+      },
+      "cell_8_voltage": {
+        "name": "Tension Cellule 8"
+      },
+      "cell_9_voltage": {
+        "name": "Tension Cellule 9"
+      },
+      "cell_10_voltage": {
+        "name": "Tension Cellule 10"
+      },
+      "cell_11_voltage": {
+        "name": "Tension Cellule 11"
+      },
+      "cell_12_voltage": {
+        "name": "Tension Cellule 12"
+      },
+      "cell_13_voltage": {
+        "name": "Tension Cellule 13"
+      },
+      "cell_14_voltage": {
+        "name": "Tension Cellule 14"
+      },
+      "cell_15_voltage": {
+        "name": "Tension Cellule 15"
+      },
+      "cell_16_voltage": {
+        "name": "Tension Cellule 16"
       },
       "battery_total_energy": {
         "name": "Énergie Totale Batterie"

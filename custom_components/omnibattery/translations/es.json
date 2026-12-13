@@ -481,7 +481,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si la inyección se paga distinto que la importación: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Déjalo vacío para valorar la inyección al precio de importación (balance neto), o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -1438,7 +1438,7 @@
         },
         "data_description": {
           "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si la inyección se paga distinto que la importación: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Déjalo vacío para valorar la inyección al precio de importación (balance neto), o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -2274,6 +2274,54 @@
       },
       "min_cell_voltage_pack_7": {
         "name": "Voltaje Mín. Celda Paquete 7"
+      },
+      "cell_1_voltage": {
+        "name": "Tensión Celda 1"
+      },
+      "cell_2_voltage": {
+        "name": "Tensión Celda 2"
+      },
+      "cell_3_voltage": {
+        "name": "Tensión Celda 3"
+      },
+      "cell_4_voltage": {
+        "name": "Tensión Celda 4"
+      },
+      "cell_5_voltage": {
+        "name": "Tensión Celda 5"
+      },
+      "cell_6_voltage": {
+        "name": "Tensión Celda 6"
+      },
+      "cell_7_voltage": {
+        "name": "Tensión Celda 7"
+      },
+      "cell_8_voltage": {
+        "name": "Tensión Celda 8"
+      },
+      "cell_9_voltage": {
+        "name": "Tensión Celda 9"
+      },
+      "cell_10_voltage": {
+        "name": "Tensión Celda 10"
+      },
+      "cell_11_voltage": {
+        "name": "Tensión Celda 11"
+      },
+      "cell_12_voltage": {
+        "name": "Tensión Celda 12"
+      },
+      "cell_13_voltage": {
+        "name": "Tensión Celda 13"
+      },
+      "cell_14_voltage": {
+        "name": "Tensión Celda 14"
+      },
+      "cell_15_voltage": {
+        "name": "Tensión Celda 15"
+      },
+      "cell_16_voltage": {
+        "name": "Tensión Celda 16"
       },
       "battery_total_energy": {
         "name": "Energía Total de la Batería"

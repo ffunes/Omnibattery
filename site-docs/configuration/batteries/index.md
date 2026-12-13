@@ -15,7 +15,7 @@ Choose the route that matches your battery and the way it is connected to Home A
 | Marstek Venus connected directly or through a Modbus gateway | A reachable Ethernet, RS-485, or USB connection | **Marstek Venus** | [Marstek](marstek.md) |
 | Marstek Venus connected through a LilyGo bridge | The supported ESPHome firmware and its device in Home Assistant | **Marstek via LilyGo RS485 (ESPHome)** | [ESPHome / LilyGo](esphome-lilygo.md) |
 | Sessy Home Battery | A reachable Sessy dongle and its credentials | **Sessy** | [Sessy](sessy.md) |
-| Zendure SolarFlow 800, 800 Plus, 800 Pro, 1600 AC+, 2400 AC Pro/+, 3000 Mix AC+, 4000 Mix AC+, or 4000 Mix Pro | The device's local IP address and HEMS disabled | **Zendure SolarFlow** | [Zendure](zendure.md) |
+| Zendure SolarFlow 800, 800 Plus, 800 Pro, 800 Pro 2, 1600 AC+, 2400 AC Pro/+, 3000 Mix AC+, 4000 Mix AC+, or 4000 Mix Pro | The device's local IP address and HEMS disabled | **Zendure SolarFlow** | [Zendure](zendure.md) |
 | Zonneplan Nexus with Solis S6-EH3P10K-H-ZP | Local Modbus TCP enabled on the inverter; physically remove the Zonneplan control dongle | **Zonneplan Nexus (Solis)** | [Zonneplan Nexus](solis-nexus.md) |
 | Any other battery that another Home Assistant integration already reads | Its state-of-charge and power sensors, and its capacity in kWh | **Other battery via Home Assistant entities** | [Other batteries](generic-ha.md) |
 

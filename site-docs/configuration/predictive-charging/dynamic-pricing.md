@@ -14,7 +14,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 - Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand.
 - **Tarifa 2.0TD (Spain) only:** install Home Assistant’s [Workday](https://www.home-assistant.io/integrations/workday/) integration and set it up with country **Spain** only, with no province, and add *Viernes Santo* to **Remove holidays**. Omnibattery uses it to treat national holidays as valle all day; without it only Saturdays and Sundays are.
 - A solar forecast is optional. A remaining-energy forecast improves daytime replanning and avoids counting solar already produced. **High-Price Sale** set to *Surplus only* or above needs the configured forecast integration to provide forecasts to Home Assistant’s Energy dashboard, such as Solcast or Forecast.Solar.
-- Decide whether you need an export-price source. It is optional and is used by **Surplus Price Hold** and **High-Price Sale**; leave it empty when export is credited at the import price.
+- Decide whether you need an export-price source. It is optional. With it, the plan values every exported kWh at that curve, and **Surplus Price Hold** and **High-Price Sale** use it too. Without it, the plan values export at 0 and those two use the import price. With net metering, pick your import provider and sensor as the export source too; that is not possible with Tibber or the official Nord Pool integration.
 
 ## How to enable it
 
@@ -30,6 +30,8 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 !!! note "Provider-specific sensor choice"
     For **BE Electricity Prices** (Belgium), choose its **Current price** sensor. It lists every slot of today and tomorrow at the all-in price for any contract, including time-of-use ones such as ENGIE Empower Flextime, so Dynamic Pricing works without a template. For the export curve, choose its **Injection price** sensor with the same type.
     For Zonneplan, choose **Current quarter hourly electricity tariff** for a quarter-hour contract or **Current hourly electricity tariff** for an hourly contract. The older **Current electricity tariff** sensor is also supported. For Nord Pool, choose either an official-integration entity or the HACS sensor; Omnibattery detects the format.
+
+    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **ENTSO-e (Transparency Platform)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select an export price sensor too if you are paid for export.
 
 ## What you will see
 
