@@ -141,17 +141,22 @@ Under a heading each feature is one group, separated by a line: its switch, its 
 
     Time Slot can notify one hour before a configured period and when charging starts. Dynamic Pricing also checks before future selected periods, during the late-day assessment, after a material SOC drop, and when tomorrow's prices become available. The active mode pages describe the exact behavior.
 
-    Notifications are grouped in five categories. Four have their own switch on the **Notifications** card of the **Control** tab; Health (alarms and failures) has none, so it is never silenced.
+    Notifications are grouped in ten categories. Nine have their own switch on the **Notifications** card of the **Control** tab; Health (alarms and failures) has none, so it is never silenced.
 
     | Category | Switch | Covers |
     |---|---|---|
     | Charge plan | **Notifications: Charge Plan** (`switch.omnibattery_predictive_charging_notifications`) | A scheduled grid charge, charging at negative prices, the SOC floor |
-    | Plan info | **Notifications: Plan Info** (`switch.omnibattery_notify_plan_info`) | No charge needed, cheapest hours, waiting for prices, cheaper to import, no slots, safe mode, postponed |
-    | Execution | **Notifications: Execution** (`switch.omnibattery_notify_execution`) | Charge started, slot confirmed |
-    | Modes | **Notifications: Modes** (`switch.omnibattery_notify_modes`) | Manual mode active, predictive charging turned off, weekly charge without enough sun |
+    | Plan info | **Notifications: Plan Info** (`switch.omnibattery_notify_plan_info`) | No charge needed, cheapest hours, cheaper to import |
+    | Plan warnings | **Notifications: Plan Warnings** (`switch.omnibattery_notify_plan_warning`) | Waiting for prices, no slots, safe mode, postponed |
+    | Charging started | **Notifications: Charging Started** (`switch.omnibattery_notify_execution`) | Charge started |
+    | Slot confirmed | **Notifications: Slot Confirmed** (`switch.omnibattery_notify_slot_confirmed`) | The check before a price slot confirms it is still needed |
+    | Manual mode | **Notifications: Manual Mode** (`switch.omnibattery_notify_modes`) | Manual mode active |
+    | Predictive charging off | **Notifications: Predictive Charging Off** (`switch.omnibattery_notify_predictive_off`) | Predictive charging turned off |
+    | Weekly full charge | **Notifications: Weekly Full Charge** (`switch.omnibattery_notify_weekly_charge`) | Weekly charge without enough sun |
+    | EV charging plan | **Notifications: EV Charging Plan** (`switch.omnibattery_notify_ev_plan`) | The car's grid charging plan (see [EV chargers](../ev-chargers.md)) |
     | Health | none | Alarms, failures, cells, Indevolt, paused migration |
 
-    Turning a switch off skips that category and dismisses its notifications currently shown. Evaluations, the schedule and the decision attributes keep working. After the update, Plan Info and Execution start with the value the **Charge Plan** switch had; Modes starts on. The Charge Plan, Plan Info and Execution switches exist when predictive charging is configured; Modes is always available. The evening re-evaluation publishes the plan notification, so it follows the plan category (Charge plan or Plan info).
+    Turning a switch off skips that category and dismisses its notifications currently shown. Evaluations, the schedule and the decision attributes keep working. After the update, Plan Info, Charging Started and EV Charging Plan start with the value the **Charge Plan** switch had, and Manual Mode starts on. A switch split from another starts with that one's value: Plan Warnings from Plan Info, Slot Confirmed from Charging Started, Predictive Charging Off and Weekly Full Charge from Manual Mode (which was **Notifications: Modes**). The Charge Plan, Plan Info, Plan Warnings, Charging Started, Slot Confirmed and Predictive Charging Off switches exist when predictive charging is configured; EV Charging Plan when an EV charger is configured; Manual Mode and Weekly Full Charge are always available. The evening re-evaluation publishes the plan notification, so it follows the plan category (Charge plan, Plan info or Plan warnings).
 
     Notifications use the language of Home Assistant (English, Spanish, Catalan, German, French or Dutch; English otherwise). Persistent notifications are not per user, so every profile sees the server language. Slots on another day show the date, for example `Wed 25 · 05:00–06:00`, in order, and the charge slots of the plan appear in a table (Slot | Price | Energy). The plan notification also shows an estimated saving compared with buying that energy when it is used; it is an estimate based on the plan, not a measure of what finally happened.
 

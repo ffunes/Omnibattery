@@ -2059,11 +2059,26 @@
       "notify_plan_info": {
         "name": "Notificaciones: Plan Informativo"
       },
+      "notify_plan_warning": {
+        "name": "Notificaciones: Avisos del Plan"
+      },
       "notify_execution": {
-        "name": "Notificaciones: Ejecución"
+        "name": "Notificaciones: Carga Iniciada"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notificaciones: Tramo Confirmado"
       },
       "notify_modes": {
-        "name": "Notificaciones: Modos"
+        "name": "Notificaciones: Modo Manual"
+      },
+      "notify_predictive_off": {
+        "name": "Notificaciones: Predictiva Desactivada"
+      },
+      "notify_weekly_charge": {
+        "name": "Notificaciones: Carga Completa Semanal"
+      },
+      "notify_ev_plan": {
+        "name": "Notificaciones: Plan del Coche"
       },
       "vacation_mode": {
         "name": "Modo vacaciones"

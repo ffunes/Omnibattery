@@ -34,7 +34,7 @@ from ..const import (
     WEEKDAY_MAP,
 )
 from ..drivers.base import InverterStatus, can_take_setpoint
-from ..notifications import MODES, dismiss, notify, text
+from ..notifications import WEEKLY_CHARGE, dismiss, notify, text
 from ..solar_forecast import read_remaining_solar_kwh
 
 if TYPE_CHECKING:
@@ -609,7 +609,7 @@ class WeeklyFullChargeManager:
         self._outlook_notified = True
         notify(
             ctrl.hass,
-            MODES,
+            WEEKLY_CHARGE,
             _OUTLOOK_NOTIFICATION_ID,
             text(ctrl.hass, "weekly.title"),
             text(

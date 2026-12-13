@@ -2039,11 +2039,26 @@
       "notify_plan_info": {
         "name": "Notifications: Plan Info"
       },
+      "notify_plan_warning": {
+        "name": "Notifications: Plan Warnings"
+      },
       "notify_execution": {
-        "name": "Notifications: Execution"
+        "name": "Notifications: Charging Started"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notifications: Slot Confirmed"
       },
       "notify_modes": {
-        "name": "Notifications: Modes"
+        "name": "Notifications: Manual Mode"
+      },
+      "notify_predictive_off": {
+        "name": "Notifications: Predictive Charging Off"
+      },
+      "notify_weekly_charge": {
+        "name": "Notifications: Weekly Full Charge"
+      },
+      "notify_ev_plan": {
+        "name": "Notifications: EV Charging Plan"
       },
       "vacation_mode": {
         "name": "Vacation Mode"

@@ -2044,11 +2044,26 @@
       "notify_plan_info": {
         "name": "Meldingen: Plan-info"
       },
+      "notify_plan_warning": {
+        "name": "Meldingen: Planwaarschuwingen"
+      },
       "notify_execution": {
-        "name": "Meldingen: Uitvoering"
+        "name": "Meldingen: Laden Gestart"
+      },
+      "notify_slot_confirmed": {
+        "name": "Meldingen: Slot Bevestigd"
       },
       "notify_modes": {
-        "name": "Meldingen: Modi"
+        "name": "Meldingen: Handmatige Modus"
+      },
+      "notify_predictive_off": {
+        "name": "Meldingen: Voorspellend Laden Uit"
+      },
+      "notify_weekly_charge": {
+        "name": "Meldingen: Wekelijkse Volledige Lading"
+      },
+      "notify_ev_plan": {
+        "name": "Meldingen: Laadplan Auto"
       },
       "vacation_mode": {
         "name": "Vakantiemodus"

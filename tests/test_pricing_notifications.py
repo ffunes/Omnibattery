@@ -17,6 +17,8 @@ from custom_components.omnibattery.notifications import (
     EXECUTION,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    SLOT_CONFIRMED,
 )
 from custom_components.omnibattery.notifications import plan as notifications
 from custom_components.omnibattery.pricing import PriceSlot
@@ -786,9 +788,9 @@ def _neg_schedule():
 
 _PREDICTIVE_CATEGORY_CASES = [
     (dict(decision=dict(solar_forecast_kwh=None, should_charge=True)),
-     "Predictive Charging: Safe mode", PLAN_INFO),
+     "Predictive Charging: Safe mode", PLAN_WARNING),
     (dict(decision=dict(should_charge=True, chronological_deferred=True, energy_deficit_kwh=2.0)),
-     "Predictive Charging: Deferred by timeline", PLAN_INFO),
+     "Predictive Charging: Deferred by timeline", PLAN_WARNING),
     (dict(decision=dict(should_charge=False)),
      "Predictive Charging: Not required", PLAN_INFO),
     (dict(decision=dict(should_charge=True, energy_deficit_kwh=2.0), daily=True),
@@ -815,15 +817,15 @@ _DYNAMIC_CATEGORY_CASES = [
     (_decision(should_charge=False), lambda: None,
      "Price Optimization - NOT needed", PLAN_INFO),
     (_decision(should_charge=True, energy_deficit_kwh=3.0, deferred_to_next_day=True), lambda: None,
-     "Price Optimization - nothing to charge yet", PLAN_INFO),
+     "Price Optimization - nothing to charge yet", PLAN_WARNING),
     (_decision(should_charge=True, energy_deficit_kwh=4.0,
                chronological_plan_reason="cheaper_to_import", cheaper_to_import_kwh=3.5), lambda: None,
      "Price Optimization - Grid import is cheaper", PLAN_INFO),
     (_decision(should_charge=True, energy_deficit_kwh=4.0,
                chronological_plan_reason="awaiting_prices", awaiting_prices_kwh=3.5), lambda: None,
-     "Price Optimization - Waiting for prices", PLAN_INFO),
+     "Price Optimization - Waiting for prices", PLAN_WARNING),
     (_decision(should_charge=True, energy_deficit_kwh=4.0), lambda: None,
-     "Price Optimization - No slots available", PLAN_INFO),
+     "Price Optimization - No slots available", PLAN_WARNING),
     (_decision(should_charge=True), _neg_schedule,
      "Negative-price charging: ", PLAN_CHARGE),
     (_decision(should_charge=False), lambda: _schedule([0.10, 0.12], charging_needed=False),
@@ -845,14 +847,14 @@ def test_dynamic_formatter_returns_branch_category(decision, schedule, title_par
     assert got_category == category
 
 
-def test_slot_start_and_pre_slot_formatters_are_execution():
+def test_slot_start_is_execution_and_pre_slot_is_slot_confirmed():
     schedule = _schedule([0.10, 0.12])
     assert notifications.format_slot_start_notification(
         schedule.selected_slots[0], schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY
     )[2] == EXECUTION
     assert notifications.format_dp_pre_slot_reevaluation_notification(
         _slots([0.09])[0], _decision(energy_deficit_kwh=1.5), unit="€/kWh", now=_DAY
-    )[2] == EXECUTION
+    )[2] == SLOT_CONFIRMED
 
 
 # ----------------------------------------------------------------------

@@ -145,6 +145,33 @@ def test_explicit_keys_win():
     assert gateway.category_enabled(hass, gateway.MODES) is False
 
 
+_SPLIT = (
+    # (category, its key, the category it was split from, that one's key)
+    (gateway.PLAN_WARNING, gateway.CONF_NOTIFY_PLAN_WARNING_ENABLED,
+     gateway.PLAN_INFO, gateway.CONF_NOTIFY_PLAN_INFO_ENABLED),
+    (gateway.SLOT_CONFIRMED, gateway.CONF_NOTIFY_SLOT_CONFIRMED_ENABLED,
+     gateway.EXECUTION, gateway.CONF_NOTIFY_EXECUTION_ENABLED),
+    (gateway.PREDICTIVE_OFF, gateway.CONF_NOTIFY_PREDICTIVE_OFF_ENABLED,
+     gateway.MODES, gateway.CONF_NOTIFY_MODES_ENABLED),
+    (gateway.WEEKLY_CHARGE, gateway.CONF_NOTIFY_WEEKLY_CHARGE_ENABLED,
+     gateway.MODES, gateway.CONF_NOTIFY_MODES_ENABLED),
+    (gateway.EV_PLAN, gateway.CONF_NOTIFY_EV_PLAN_ENABLED, gateway.PLAN_CHARGE, _PC),
+)
+
+
+def test_a_split_category_follows_its_origin_until_it_has_its_own_key():
+    hass = _FakeHass()
+    for category, key, origin, origin_key in _SPLIT:
+        gateway.load_categories(hass, {origin_key: False})
+        assert gateway.category_enabled(hass, category) is False, category
+        gateway.load_categories(hass, {origin_key: False, key: True})
+        assert gateway.category_enabled(hass, category) is True, category
+        assert gateway.category_enabled(hass, origin) is False, category
+        gateway.load_categories(hass, {key: False})
+        assert gateway.category_enabled(hass, category) is False, category
+        assert gateway.category_enabled(hass, origin) is True, category
+
+
 def test_health_always_sends_and_muted_returns_false():
     hass = _FakeHass()
     gateway.load_categories(
@@ -168,13 +195,13 @@ def test_set_category_enabled_persists_and_dismisses_only_that_category():
         assert asyncio.run(gateway.async_notify(hass, cat, nid, "T", "M"))
     hass.services.calls.clear()
     asyncio.run(gateway.async_set_category_enabled(hass, entry, gateway.PLAN_INFO, False))
+    # Every key is written; the plan warnings split from plan info stay on.
     assert entry.data == {
         "other": 1,
-        gateway.CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED: True,
+        **{key: True for key in gateway.CATEGORY_KEYS.values()},
         gateway.CONF_NOTIFY_PLAN_INFO_ENABLED: False,
-        gateway.CONF_NOTIFY_EXECUTION_ENABLED: True,
-        gateway.CONF_NOTIFY_MODES_ENABLED: True,
     }
+    assert len(gateway.CATEGORY_KEYS) == 9
     assert gateway.category_enabled(hass, gateway.PLAN_INFO) is False
     assert gateway.category_enabled(hass, gateway.MODES) is True
     dismissed = sorted(c[2]["notification_id"] for c in hass.services.calls if c[1] == "dismiss")

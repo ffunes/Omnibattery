@@ -2044,11 +2044,26 @@
       "notify_plan_info": {
         "name": "Notificacions: Pla Informatiu"
       },
+      "notify_plan_warning": {
+        "name": "Notificacions: Avisos del Pla"
+      },
       "notify_execution": {
-        "name": "Notificacions: Execució"
+        "name": "Notificacions: Càrrega Iniciada"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notificacions: Franja Confirmada"
       },
       "notify_modes": {
-        "name": "Notificacions: Modes"
+        "name": "Notificacions: Mode Manual"
+      },
+      "notify_predictive_off": {
+        "name": "Notificacions: Predictiva Desactivada"
+      },
+      "notify_weekly_charge": {
+        "name": "Notificacions: Càrrega Completa Setmanal"
+      },
+      "notify_ev_plan": {
+        "name": "Notificacions: Pla del Cotxe"
       },
       "vacation_mode": {
         "name": "Mode vacances"

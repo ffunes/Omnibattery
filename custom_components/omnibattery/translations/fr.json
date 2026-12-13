@@ -2044,11 +2044,26 @@
       "notify_plan_info": {
         "name": "Notifications : Plan Informatif"
       },
+      "notify_plan_warning": {
+        "name": "Notifications : Alertes du Plan"
+      },
       "notify_execution": {
-        "name": "Notifications : Exécution"
+        "name": "Notifications : Charge Démarrée"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notifications : Créneau Confirmé"
       },
       "notify_modes": {
-        "name": "Notifications : Modes"
+        "name": "Notifications : Mode Manuel"
+      },
+      "notify_predictive_off": {
+        "name": "Notifications : Charge Prédictive Désactivée"
+      },
+      "notify_weekly_charge": {
+        "name": "Notifications : Charge Complète Hebdomadaire"
+      },
+      "notify_ev_plan": {
+        "name": "Notifications : Plan de la Voiture"
       },
       "vacation_mode": {
         "name": "Mode vacances"

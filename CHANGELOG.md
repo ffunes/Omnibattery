@@ -9,6 +9,8 @@
 
 ### Changed
 
+- **Notification switches split by case**: nine switches instead of four. New ones: Plan Warnings (waiting for prices, no slots, safe mode, postponed), Slot Confirmed, Predictive Charging Off, Weekly Full Charge and EV Charging Plan. *Notifications: Execution* is now *Charging Started* and *Notifications: Modes* is now *Manual Mode*, with the same entity ids. Each new switch starts with the value of the one it was split from.
+- **EV charging plan notification like the battery plan's**: a table of hours, price, energy and cost with a total, in the language of Home Assistant, and why a target cannot be reached.
 - **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside.
 - **Re-plans from an excluded device's solar claim**: the limit of 4 a day is gone. After one, the next waits 15 minutes, then 30, then an hour while they keep coming; a claim that shrinks always waits 15 minutes.
 - **Battery and Car cards can be arranged like the Control cards**: the Batteries and Car tabs have the same Arrange mode (drag a card to move it, its corner to resize it) and padlock, saved per browser for each tab. A card starts 4 grid columns wide; in a narrow card the controls go under their labels.

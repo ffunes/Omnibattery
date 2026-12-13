@@ -306,17 +306,50 @@ def test_plan_notification_only_when_the_plan_changes(monkeypatch):
     manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure, "name": "WB"})
     manager.replan("k", T0)
     manager.replan("k", T0)
-    assert len(sent) == 1 and sent[0][0] == "EV charging plan: WB" and "kWh" in sent[0][1]
+    assert len(sent) == 1 and sent[0][0] == "EV Charging: plan for WB"
+    # The battery plan's table: a row per price, then the total.
+    assert "🚗 Grid charging planned: 1.84 kWh" in sent[0][1]
+    assert (
+        "\n\n| Slot | Price | Energy | Cost |\n|---|---|---|---|\n"
+        "| 🚗 20:00–20:15 | 0.1000 €/kWh | 0.92 kWh | ~0.09 € |\n"
+        "| 🚗 20:15–20:30 | 0.2000 €/kWh | 0.92 kWh | ~0.18 € |\n"
+        "| **Total** | 0.1500 €/kWh | 1.84 kWh | ~0.28 € |\n\n"
+    ) in sent[0][1]
     manager.entry.data["chargers"][0]["target_kwh"] = 20
     manager.replan("k", T0)
-    assert len(sent) == 2 and "Not reachable" in sent[1][1]
+    assert len(sent) == 2
+    assert "⚠️ Not reachable before departure: 17.24 kWh short" in sent[1][1]
+    assert sent[1][1].endswith("⏳ Provisional: tomorrow's prices are not published yet.")
     from custom_components.omnibattery.notifications import load_categories
 
+    # Its own switch mutes it; without one it follows the charge plan's.
     manager.hass.data = {}
-    load_categories(manager.hass, {"predictive_charging_notifications_enabled": False})
+    for data in ({"notify_ev_plan_enabled": False},
+                 {"predictive_charging_notifications_enabled": False}):
+        load_categories(manager.hass, data)
+        manager.entry.data["chargers"][0]["target_kwh"] -= 1
+        manager.replan("k", T0)
+        assert len(sent) == 2
+    load_categories(manager.hass, {"predictive_charging_notifications_enabled": False,
+                                   "notify_ev_plan_enabled": True})
     manager.entry.data["chargers"][0]["target_kwh"] = 1
     manager.replan("k", T0)
-    assert len(sent) == 2
+    assert len(sent) == 3
+
+
+def test_plan_notification_reason_and_nothing_to_charge():
+    from custom_components.omnibattery.notifications.plan import format_ev_plan_notification
+    from custom_components.omnibattery.pricing.ev_planner import EVPlan
+
+    def body(plan):
+        return format_ev_plan_notification("WB", plan, unit="€/kWh", now=T0, lang="en")[1]
+
+    assert body(EVPlan(reason="nothing_to_charge")) == "✓ Nothing to charge from the grid."
+    assert body(EVPlan(uncovered_kwh=3, reason="max_price")).splitlines() == [
+        "⚠️ Not reachable before departure: 3.00 kWh short",
+        "💶 The other hours cost more than the charge price ceiling.",
+    ]
+    assert "⏱️ Not enough time" in body(EVPlan(uncovered_kwh=3, reason="not_enough_time"))
 
 
 def test_a_moved_booking_replans_the_batteries():

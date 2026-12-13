@@ -62,10 +62,15 @@ from .infra.entity_naming import (
     SYSTEM_UNIQUE_ID_PREFIX,
 )
 from .notifications import (
+    EV_PLAN,
     EXECUTION,
     MODES,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    PREDICTIVE_OFF,
+    SLOT_CONFIRMED,
+    WEEKLY_CHARGE,
     async_dismiss,
     async_notify,
     async_set_category_enabled,
@@ -157,15 +162,21 @@ async def async_setup_entry(
     # leaving orphaned settings with no toggle (#68).
     if controller and CONF_ENABLE_PREDICTIVE_CHARGING in entry.data:
         entities.append(PredictiveChargingSwitch(hass, entry, controller))
-        # Mute toggles for the three predictive-charging notification
-        # categories (#141); next to the master switch so they exist on every
-        # install that can produce them.
-        for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION):
+        # Mute toggles for the predictive-charging notification categories
+        # (#141); next to the master switch so they exist on every install
+        # that can produce them.
+        for category in (
+            PLAN_CHARGE, PLAN_INFO, PLAN_WARNING, EXECUTION, SLOT_CONFIRMED, PREDICTIVE_OFF,
+        ):
             entities.append(NotificationCategorySwitch(hass, entry, controller, category))
 
-    # The modes category (manual mode, predictive off, ...) exists without it.
+    # Manual mode and the weekly full charge exist without it.
     if controller:
-        entities.append(NotificationCategorySwitch(hass, entry, controller, MODES))
+        for category in (MODES, WEEKLY_CHARGE):
+            entities.append(NotificationCategorySwitch(hass, entry, controller, category))
+        # The car's plan only with a charger to plan for.
+        if entry.data.get("chargers"):
+            entities.append(NotificationCategorySwitch(hass, entry, controller, EV_PLAN))
 
     # Add capacity protection switch (system-level, when configured, regardless of enabled state)
     if controller and CONF_CAPACITY_PROTECTION_ENABLED in entry.data:
@@ -692,7 +703,7 @@ class PredictiveChargingSwitch(SwitchEntity):
             message = text(self.hass, "switch.override.disabled")
         await async_notify(
             self.hass,
-            MODES,
+            PREDICTIVE_OFF,
             f"{NOTIFICATION_ID_PREFIX}predictive_charging_override",
             text(self.hass, "switch.override.title"),
             message,
@@ -729,8 +740,13 @@ class PredictiveChargingSwitch(SwitchEntity):
 _NOTIFICATION_SWITCHES = {
     PLAN_CHARGE: ("predictive_charging_notifications", "mdi:bell-ring-outline"),
     PLAN_INFO: ("notify_plan_info", "mdi:information-outline"),
+    PLAN_WARNING: ("notify_plan_warning", "mdi:alert-circle-outline"),
     EXECUTION: ("notify_execution", "mdi:play-circle-outline"),
+    SLOT_CONFIRMED: ("notify_slot_confirmed", "mdi:check-circle-outline"),
     MODES: ("notify_modes", "mdi:bell-cog-outline"),
+    PREDICTIVE_OFF: ("notify_predictive_off", "mdi:power-plug-off-outline"),
+    WEEKLY_CHARGE: ("notify_weekly_charge", "mdi:calendar-week"),
+    EV_PLAN: ("notify_ev_plan", "mdi:car-electric"),
 }
 
 

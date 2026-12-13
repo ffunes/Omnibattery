@@ -358,4 +358,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Rápida (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Conservadora (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "Carga del coche: plan de {name}",
+    "ev.plan.headline": "🚗 Carga de red planificada: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ No hace falta cargar de la red.",
+    "ev.plan.short": "⚠️ No se alcanza antes de la salida: faltan {kwh:.2f} kWh",
+    "ev.plan.reason.max_price": "💶 Las demás horas cuestan más que el techo de precio de carga.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ No hay tiempo suficiente antes de la salida con la potencia disponible."
+    ),
+    "ev.plan.provisional": "⏳ Provisional: los precios de mañana aún no están publicados.",
 }

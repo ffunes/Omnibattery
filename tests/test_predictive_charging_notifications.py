@@ -37,10 +37,15 @@ from custom_components.omnibattery.const import (
     PREDICTIVE_MODE_TIME_SLOT,
 )
 from custom_components.omnibattery.notifications import (
+    EV_PLAN,
     EXECUTION,
     MODES,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    PREDICTIVE_OFF,
+    SLOT_CONFIRMED,
+    WEEKLY_CHARGE,
     async_notify,
     load_categories,
 )
@@ -310,7 +315,7 @@ def test_turn_off_persists_mutes_and_dismisses_shown_notifications():
     for category, nid in (
         (PLAN_CHARGE, EVAL_ID),
         (PLAN_CHARGE, EVENING_ID),
-        (MODES, f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"),
+        (PREDICTIVE_OFF, f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"),
     ):
         asyncio.run(async_notify(sw.hass, category, nid, "T", "M"))
     calls.clear()
@@ -397,8 +402,13 @@ def test_switch_absent_when_predictive_charging_never_configured():
     [
         (PLAN_CHARGE, "predictive_charging_notifications"),
         (PLAN_INFO, "notify_plan_info"),
+        (PLAN_WARNING, "notify_plan_warning"),
         (EXECUTION, "notify_execution"),
+        (SLOT_CONFIRMED, "notify_slot_confirmed"),
         (MODES, "notify_modes"),
+        (PREDICTIVE_OFF, "notify_predictive_off"),
+        (WEEKLY_CHARGE, "notify_weekly_charge"),
+        (EV_PLAN, "notify_ev_plan"),
     ],
 )
 def test_category_switch_identity(category, key):
@@ -421,17 +431,34 @@ def _setup(data):
     return added
 
 
-def test_setup_adds_four_switches_with_predictive_configured():
+def test_mode_notices_go_through_their_own_switch():
+    """Predictive off and manual mode no longer share one category."""
+    src = Path("custom_components/omnibattery/switch.py").read_text(encoding="utf-8")
+    for category, notice in (("PREDICTIVE_OFF", "predictive_charging_override"),
+                             ("MODES", "manual_mode_active")):
+        sent = r'async_notify\(\s*self\.hass,\s*' + category + r',\s*f"\{NOTIFICATION_ID_PREFIX\}' + notice
+        assert re.search(sent, src), notice
+
+
+_PREDICTIVE_ONLY = (PLAN_CHARGE, PLAN_INFO, PLAN_WARNING, EXECUTION, SLOT_CONFIRMED, PREDICTIVE_OFF)
+
+
+def test_setup_adds_the_switches_with_predictive_configured():
     added = _setup({CONF_ENABLE_PREDICTIVE_CHARGING: False})
-    for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION, MODES):
+    for category in (*_PREDICTIVE_ONLY, MODES, WEEKLY_CHARGE):
         assert _count(added, category) == 1
+    assert _count(added, EV_PLAN) == 0
 
 
-def test_setup_adds_only_modes_without_predictive():
+def test_setup_adds_only_manual_and_weekly_without_predictive():
     added = _setup({})
-    assert _count(added, MODES) == 1
-    for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION):
+    assert _count(added, MODES) == _count(added, WEEKLY_CHARGE) == 1
+    for category in (*_PREDICTIVE_ONLY, EV_PLAN):
         assert _count(added, category) == 0
+
+
+def test_setup_adds_the_ev_plan_switch_with_a_charger():
+    assert _count(_setup({"chargers": [{"charger_key": "k"}]}), EV_PLAN) == 1
 
 
 def test_turning_off_execution_persists_all_keys_with_others_unchanged():

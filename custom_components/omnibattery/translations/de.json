@@ -2044,11 +2044,26 @@
       "notify_plan_info": {
         "name": "Benachrichtigungen: Plan-Info"
       },
+      "notify_plan_warning": {
+        "name": "Benachrichtigungen: Plan-Warnungen"
+      },
       "notify_execution": {
-        "name": "Benachrichtigungen: Ausführung"
+        "name": "Benachrichtigungen: Laden Gestartet"
+      },
+      "notify_slot_confirmed": {
+        "name": "Benachrichtigungen: Slot Bestätigt"
       },
       "notify_modes": {
-        "name": "Benachrichtigungen: Modi"
+        "name": "Benachrichtigungen: Manueller Modus"
+      },
+      "notify_predictive_off": {
+        "name": "Benachrichtigungen: Prädiktives Laden Aus"
+      },
+      "notify_weekly_charge": {
+        "name": "Benachrichtigungen: Wöchentliche Vollladung"
+      },
+      "notify_ev_plan": {
+        "name": "Benachrichtigungen: E-Auto-Ladeplan"
       },
       "vacation_mode": {
         "name": "Urlaubsmodus"
