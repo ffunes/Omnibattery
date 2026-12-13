@@ -4,6 +4,7 @@
 
 ### Added
 
+- **EnerPrice (Netherlands) import-price provider** (PR#1042): added directly in the Dynamic Pricing selector, reusing the ENTSO-e format. Thanks to @LenFaki.
 - **Planned load of an excluded device** (#976, #620, #653): a device that picks its own cheapest hours, such as a car charged by evcc, can give the time it plans to be done and its maximum charging power. Predictive charging estimates when it will draw, keeps that share of the grid import limit free in those quarter hours, charges the battery around them, re-plans when the device's plan moves and draws it on the daily chart. A device allowed to use solar surplus takes the forecast sun first, and only the rest is kept free from the grid.
 
 ### Changed
@@ -14,9 +15,9 @@
 
 ### Fixed
 
-- **Weekly Full Charge status is there whether the feature was on or off at startup**: the sensor was created only when Weekly Full Charge was on when the integration loaded, so turning it on later with its switch left the status missing until a restart. It now exists like its switch and day, reads `disabled` while the switch is off (also after turning it off during a cycle) and `idle` once turned back on.
+- **Weekly Full Charge status sensor always created** (PR#1053): exists whether the feature was on or off at startup and reflects the live switch (`disabled` / `idle`). Thanks to @anorakophobia.
+- **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
-- **Weekly Full Charge and Force Full Charge: a battery at its Maximum SOC keeps charging beside the others**: with several batteries, one at its Maximum SOC got 0 W until every other battery had reached its own, and the power the others could not take was not used, so the last percent was left for the end of the run. The share of each battery is now measured to the 100 % the run charges to.
 
 ## [2.0.1] - Unreleased
 
