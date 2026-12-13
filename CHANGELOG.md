@@ -15,6 +15,7 @@
 ### Fixed
 
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
+- **Weekly Full Charge and Force Full Charge: a battery at its Maximum SOC keeps charging beside the others**: with several batteries, one at its Maximum SOC got 0 W until every other battery had reached its own, and the power the others could not take was not used, so the last percent was left for the end of the run. The share of each battery is now measured to the 100 % the run charges to.
 
 ## [2.0.1] - Unreleased
 
