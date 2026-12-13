@@ -92,12 +92,11 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} ist auch ein ausgeschlossenes Gerät",
-      "description": "Das verwaltete Ladegerät nutzt denselben Leistungssensor ({sensor}) wie ein ausgeschlossenes Gerät. Omnibattery ignoriert dieses Gerät, damit das Auto nicht doppelt gezählt wird; unter Optionen → Ausgeschlossene Geräte entfernen.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "{charger} ist auch ein ausgeschlossenes Gerät",
-            "description": "Absenden entfernt {sensor} aus den ausgeschlossenen Geräten und lädt Omnibattery neu; das verwaltete Ladegerät zählt das Auto weiter."
+            "description": "Das verwaltete Ladegerät nutzt denselben Leistungssensor ({sensor}) wie ein ausgeschlossenes Gerät. Omnibattery ignoriert dieses Gerät, damit das Auto nicht doppelt gezählt wird; unter Optionen → Ausgeschlossene Geräte entfernen.\n\nAbsenden entfernt {sensor} aus den ausgeschlossenen Geräten und lädt Omnibattery neu; das verwaltete Ladegerät zählt das Auto weiter."
           }
         }
       }
@@ -1782,7 +1781,7 @@
       },
       "charger_edit": {
         "title": "E-Auto-Ladegerät",
-        "description": "Backend „Entitäten“ nutzt die Entitäten einer installierten Wallbox-Integration; „OCPP 1.6J“ macht Omnibattery zum Backend des Ladegeräts (Ladegerät auf ws://<HA-IP>:9000/<ID> zeigen lassen). Die Steuerung bleibt aus, bis der Schalter „Omnibattery-Steuerung“ eingeschaltet wird.",
+        "description": "Backend „Entitäten“ nutzt die Entitäten einer installierten Wallbox-Integration; „OCPP 1.6J“ macht Omnibattery zum Backend des Ladegeräts (Ladegerät auf ws://HA-IP:9000/ID zeigen lassen). Die Steuerung bleibt aus, bis der Schalter „Omnibattery-Steuerung“ eingeschaltet wird.",
         "data": {
           "name": "Name",
           "current_entity": "Ladestrom (number)",

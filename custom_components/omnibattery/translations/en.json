@@ -92,12 +92,11 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} is also an excluded device",
-      "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "{charger} is also an excluded device",
-            "description": "Submit removes {sensor} from the excluded devices and reloads Omnibattery; the managed charger keeps counting the car."
+            "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices.\n\nSubmit removes {sensor} from the excluded devices and reloads Omnibattery; the managed charger keeps counting the car."
           }
         }
       }
@@ -1774,7 +1773,7 @@
       },
       "charger_edit": {
         "title": "EV charger",
-        "description": "Backend 'entity' uses the entities of an installed wallbox integration; 'OCPP 1.6J' makes Omnibattery the charger's backend (point the charger to ws://<HA IP>:9000/<ID>). Control stays off until you turn on the charger's Omnibattery control switch.",
+        "description": "Backend 'entity' uses the entities of an installed wallbox integration; 'OCPP 1.6J' makes Omnibattery the charger's backend (point the charger to ws://HA_IP:9000/ID). Control stays off until you turn on the charger's Omnibattery control switch.",
         "data": {
           "name": "Name",
           "current_entity": "Charging current (number)",

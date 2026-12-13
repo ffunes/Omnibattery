@@ -119,8 +119,12 @@ def test_every_charger_string_exists_in_all_languages():
         for slot in ("charger_target_soc", "charger_target_soc_2", "charger_target_soc_3"):
             assert "{vehicle}" in doc["entity"]["number"][slot]["name"], (path.name, slot)
         assert doc["options"]["step"]["charger_edit"]["data"]["outside_grid_meter"], path.name
-        for issue in ("charger_commands_failing", "ocpp_port_unavailable", "charger_duplicate_excluded"):
+        for issue in ("charger_commands_failing", "ocpp_port_unavailable"):
             assert doc["issues"][issue]["description"], (path.name, issue)
+        # hassfest: a fixable issue has a fix_flow and no description of its own
+        twin = doc["issues"]["charger_duplicate_excluded"]
+        assert "description" not in twin, path.name
+        assert twin["fix_flow"]["step"]["confirm"]["description"], path.name
 
 
 def test_decide_reasons_are_all_declared():

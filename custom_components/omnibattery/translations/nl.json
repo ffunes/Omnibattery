@@ -92,12 +92,11 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} is ook een uitgesloten apparaat",
-      "description": "De beheerde lader gebruikt dezelfde vermogenssensor ({sensor}) als een uitgesloten apparaat. Omnibattery negeert dat apparaat zodat de auto niet dubbel telt; verwijder het via Opties → Uitgesloten apparaten.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "{charger} is ook een uitgesloten apparaat",
-            "description": "Verzenden verwijdert {sensor} uit de uitgesloten apparaten en herlaadt Omnibattery; de beheerde lader blijft de auto tellen."
+            "description": "De beheerde lader gebruikt dezelfde vermogenssensor ({sensor}) als een uitgesloten apparaat. Omnibattery negeert dat apparaat zodat de auto niet dubbel telt; verwijder het via Opties → Uitgesloten apparaten.\n\nVerzenden verwijdert {sensor} uit de uitgesloten apparaten en herlaadt Omnibattery; de beheerde lader blijft de auto tellen."
           }
         }
       }
@@ -1782,7 +1781,7 @@
       },
       "charger_edit": {
         "title": "EV-lader",
-        "description": "Backend 'entiteiten' gebruikt de entiteiten van een geïnstalleerde wallbox-integratie; 'OCPP 1.6J' maakt Omnibattery de backend van de lader (laat de lader naar ws://<HA-IP>:9000/<ID> wijzen). De aansturing staat uit tot je de schakelaar 'Omnibattery-aansturing' aanzet.",
+        "description": "Backend 'entiteiten' gebruikt de entiteiten van een geïnstalleerde wallbox-integratie; 'OCPP 1.6J' maakt Omnibattery de backend van de lader (laat de lader naar ws://HA-IP:9000/ID wijzen). De aansturing staat uit tot je de schakelaar 'Omnibattery-aansturing' aanzet.",
         "data": {
           "name": "Naam",
           "current_entity": "Laadstroom (number)",

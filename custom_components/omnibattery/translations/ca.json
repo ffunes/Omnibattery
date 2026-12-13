@@ -92,12 +92,11 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} també és un dispositiu exclòs",
-      "description": "El carregador gestionat fa servir el mateix sensor de potència ({sensor}) que un dispositiu exclòs. Omnibattery ignora aquest exclòs per no comptar el cotxe dues vegades; treu-lo a Opcions → Dispositius exclosos.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "{charger} també és un dispositiu exclòs",
-            "description": "En enviar es treu {sensor} dels dispositius exclosos i es recarrega Omnibattery; el carregador gestionat continua comptant el cotxe."
+            "description": "El carregador gestionat fa servir el mateix sensor de potència ({sensor}) que un dispositiu exclòs. Omnibattery ignora aquest exclòs per no comptar el cotxe dues vegades; treu-lo a Opcions → Dispositius exclosos.\n\nEn enviar es treu {sensor} dels dispositius exclosos i es recarrega Omnibattery; el carregador gestionat continua comptant el cotxe."
           }
         }
       }
@@ -1782,7 +1781,7 @@
       },
       "charger_edit": {
         "title": "Carregador VE",
-        "description": "El backend «entitats» fa servir les entitats d'una integració de wallbox instal·lada; «OCPP 1.6J» fa d'Omnibattery el servidor del carregador (apunta'l a ws://<IP de HA>:9000/<ID>). El control està apagat fins que activis l'interruptor «Control Omnibattery».",
+        "description": "El backend «entitats» fa servir les entitats d'una integració de wallbox instal·lada; «OCPP 1.6J» fa d'Omnibattery el servidor del carregador (apunta'l a ws://IP_DE_HA:9000/ID). El control està apagat fins que activis l'interruptor «Control Omnibattery».",
         "data": {
           "name": "Nom",
           "current_entity": "Corrent de càrrega (number)",

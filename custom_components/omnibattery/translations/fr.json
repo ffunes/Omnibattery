@@ -92,12 +92,11 @@
     },
     "charger_duplicate_excluded": {
       "title": "{charger} est aussi un appareil exclu",
-      "description": "La borne gérée utilise le même capteur de puissance ({sensor}) qu'un appareil exclu. Omnibattery ignore cet appareil pour ne pas compter la voiture deux fois ; retirez-le dans Options → Appareils exclus.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "{charger} est aussi un appareil exclu",
-            "description": "Valider retire {sensor} des appareils exclus et recharge Omnibattery ; la borne gérée continue de compter la voiture."
+            "description": "La borne gérée utilise le même capteur de puissance ({sensor}) qu'un appareil exclu. Omnibattery ignore cet appareil pour ne pas compter la voiture deux fois ; retirez-le dans Options → Appareils exclus.\n\nValider retire {sensor} des appareils exclus et recharge Omnibattery ; la borne gérée continue de compter la voiture."
           }
         }
       }
@@ -1782,7 +1781,7 @@
       },
       "charger_edit": {
         "title": "Borne VE",
-        "description": "Le backend « entités » utilise les entités d'une intégration de wallbox installée ; « OCPP 1.6J » fait d'Omnibattery le serveur de la borne (pointez-la vers ws://<IP de HA>:9000/<ID>). Le contrôle reste désactivé tant que l'interrupteur « Contrôle Omnibattery » est éteint.",
+        "description": "Le backend « entités » utilise les entités d'une intégration de wallbox installée ; « OCPP 1.6J » fait d'Omnibattery le serveur de la borne (pointez-la vers ws://IP_DE_HA:9000/ID). Le contrôle reste désactivé tant que l'interrupteur « Contrôle Omnibattery » est éteint.",
         "data": {
           "name": "Nom",
           "current_entity": "Courant de charge (number)",
