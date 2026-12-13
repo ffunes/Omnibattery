@@ -2843,7 +2843,8 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   /** Resumen hero, car column: the batteries' ring and power block for the
-   *  car on the charger, or the last one there (the control status names it). */
+   *  car on the charger (the control status names it, or the last one there).
+   *  With no car plugged in the ring stays empty: that SOC is not live. */
   _patchSocCar(r) {
     const hass = this._hass;
     const st = (tk) => r.c.ids[tk] && hass.states[r.c.ids[tk]];
@@ -2854,7 +2855,8 @@ class MarstekVenusPanel extends HTMLElement {
     const a = (control && control.attributes) || {};
     r.title.textContent = this._t("tabCoche") + (a.last_vehicle ? " · " + a.last_vehicle : "");
 
-    const socId = a.last_vehicle_soc_entity || null;
+    const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
+    const socId = (plugged && a.last_vehicle_soc_entity) || null;
     const soc = num(hass.states[socId]);
     const ok = !Number.isNaN(soc);
     r.fg.setAttribute("stroke-dashoffset", (r.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));

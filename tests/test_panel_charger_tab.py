@@ -50,6 +50,8 @@ hass.entities["sensor.wb_amps"] = ent("sensor.wb_amps", "charger_current", "d1")
 hass.entities["number.wb_limit"] = ent("number.wb_limit", "charger_limit_a", "d1");
 hass.states["sensor.wb_amps"] = st("8", "Wallbox Current");
 hass.states["number.wb_limit"] = st("16", "Wallbox Current limit", { max: 16 });
+hass.entities["binary_sensor.wb_plug"] = ent("binary_sensor.wb_plug", "charger_vehicle_plugged", "d1");
+hass.states["binary_sensor.wb_plug"] = st("on", "Wallbox Vehicle plugged");
 const el = () => ({ style: {}, classList: { add() {}, remove() {} }, addEventListener() {},
                     removeEventListener() {}, setAttribute(k, v) { this[k] = v; } });
 inst._lang = () => "en";  // number format
@@ -62,6 +64,11 @@ hass.states["sensor.tesla_soc"].state = "unavailable";
 hass.states["sensor.wb_amps"].state = "0";
 inst._patchSocCar(car);
 out.heroIdle = { soc: car.val.innerHTML, sub: car.sub.textContent, bar: car.bar.style.width };
+// unplugged: the last car's SOC is still readable, and not shown
+hass.states["sensor.tesla_soc"].state = "63.6";
+hass.states["binary_sensor.wb_plug"].state = "off";
+inst._patchSocCar(car);
+out.heroUnplugged = { title: car.title.textContent, soc: car.val.innerHTML, sub: car.sub.textContent };
 console.log(JSON.stringify(out));
 """
 
@@ -86,6 +93,7 @@ def test_coche_tab_model_and_plan(tmp_path):
     assert out["hero"] == {"title": "Car · Tesla", "soc": "64<span>%</span>", "offset": "36.40",
                            "sub": "38.2 / 60.0 kWh", "bar": "50%", "status": "solar"}
     assert out["heroIdle"] == {"soc": "—<span>%</span>", "sub": "", "bar": "0%"}
+    assert out["heroUnplugged"] == {"title": "Car · Tesla", "soc": "—<span>%</span>", "sub": ""}
 
 def test_car_card_control_switch_comes_first_then_mode_and_car():
     source = PANEL.read_text(encoding="utf-8")
