@@ -3131,13 +3131,13 @@
 <tr>
 <td>HiBattery 4020 X</td>
 <td style="text-align: right;">4,02 kWh por paquete; hasta 16,08 kWh</td>
-<td style="text-align: right;">2.500 W de carga y descarga</td>
+<td style="text-align: right;">2.500 W por unidad; hasta 5.000 W</td>
 <td>Sí</td>
 </tr>
 <tr>
 <td>HiBattery 4020 AC</td>
 <td style="text-align: right;">4,02 kWh por paquete; hasta 16,08 kWh</td>
-<td style="text-align: right;">2.500 W de carga y descarga</td>
+<td style="text-align: right;">2.500 W por unidad; hasta 5.000 W</td>
 <td>No</td>
 </tr>
 </tbody>
@@ -3202,7 +3202,7 @@
 <details>
 <summary>Detalles avanzados</summary>
 <p>Los alias de modelo MQTT detectados incluyen <code>MS-A2</code>, <code>MS-A2-FX</code>, <code>MS-A2-ZZ</code>, <code>HB-1920-AC-SV</code>, <code>HB-4020-X</code>, <code>HB-4020-XM</code>, <code>HB-4020-AC</code> y <code>HB-4020-ACM</code>. La capacidad escala con las unidades o paquetes detectados hasta el total del modelo indicado arriba.</p>
-<p>Los perfiles HiBattery 4020 X y 4020 AC usan un límite de integración simétrico de <code>2,500 W</code> incluso cuando pilas de expansión mayores pueden admitir más. El funcionamiento a mayor potencia queda fuera del alcance actual de la integración. Una envolvente MQTT <code>min</code>/<code>max</code> retenida menor siempre prevalece.</p>
+<p>Los perfiles HiBattery 4020 X y 4020 AC usan un límite de <code>2.500 W</code> para una unidad y de <code>5.000 W</code> para un sistema emparejado, tomado de la envolvente que publica su maestro. La carga por encima de <code>2.500 W</code> se limita al <code>max</code> publicado, que sigue la potencia de salida ajustada en la app S-Miles: <code>min</code> es el límite del lado de batería y no cambia con ella. Una envolvente MQTT <code>min</code>/<code>max</code> retenida menor siempre prevalece.</p>
 <p>Hoymiles MQTT no expone cortes de SOC escribibles ni tensiones de celdas individuales. Omnibattery aplica los límites de SOC por software y las funciones Marstek de equilibrio de celdas y reducción gradual por tensión no están disponibles.</p>
 <p>Omnibattery publica <code>mqtt_ctrl</code> más el objetivo con signo y después actualiza la orden exacta cada <code>30 s</code>. Una actualización fallida se reintenta tras <code>5 s</code>. Al descargar la integración envía reposo y restaura el modo general del dispositivo.</p>
 <p>Las entradas existentes del anterior asistente exclusivo para MS-A2 se corrigen al reconfigurarlas cuando el descubrimiento identifica un modelo distinto. Solo se sustituyen los valores predeterminados antiguos de MS-A2; se conservan los valores ajustados por el usuario.</p>
