@@ -227,6 +227,8 @@ def test_soc_target_needs_soc_and_capacity():
     manager.hass.states = SimpleNamespace(get=lambda _e: SimpleNamespace(state="40"))
     cfg = {"soc_sensor": "sensor.car", "vehicle_capacity_kwh": 60, "target_soc": 80, "target_kwh": 5}
     assert manager.energy_needed_kwh(cfg, "k") == pytest.approx(24)
+    del cfg["target_soc"]  # never moved: the slider's 80 counts, not the kWh
+    assert manager.energy_needed_kwh(cfg, "k") == pytest.approx(24)
     assert manager.energy_needed_kwh({"target_kwh": 5}, "k") == 5
 
 

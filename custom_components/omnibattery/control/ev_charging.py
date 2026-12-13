@@ -440,14 +440,15 @@ class EVChargingManager:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
         None = no target (0 kWh): the car charges until it is full."""
         soc_entity, capacity = cfg.get("soc_sensor"), cfg.get("vehicle_capacity_kwh")
-        if soc_entity and capacity and cfg.get("target_soc") is not None:
+        if soc_entity and capacity:
             state = self.hass.states.get(soc_entity)
             try:
                 soc = float(state.state)
             except (AttributeError, TypeError, ValueError):
                 soc = None
             if soc is not None:
-                return max(0.0, (float(cfg["target_soc"]) - soc) / 100 * float(capacity))
+                # 80: what the slider shows before anyone moves it.
+                return max(0.0, (float(cfg.get("target_soc", 80)) - soc) / 100 * float(capacity))
         target = float(cfg.get("target_kwh") or 0)
         if target <= 0:
             return None
