@@ -2774,6 +2774,9 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
       `<span class="bat-name"></span></div>` +
       `<div class="bat-chips"><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
 
     const top = document.createElement("div");
     top.className = "bat-top";
@@ -2787,7 +2790,7 @@ class MarstekVenusPanel extends HTMLElement {
     top.appendChild(pw);
     this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
     this._linkMoreInfo(pw.querySelector(".ev-pwr-lbl"), c.ids.charger_control_status);
-    card.appendChild(top);
+    body.appendChild(top);
 
     const sect = document.createElement("div");
     sect.className = "bat-sect";
@@ -2806,7 +2809,7 @@ class MarstekVenusPanel extends HTMLElement {
       M[id] = m.querySelector(".m-v");
     }
     sect.appendChild(grid);
-    card.appendChild(sect);
+    body.appendChild(sect);
 
     // open by default: the charging mode is what gets changed day to day
     const controls = document.createElement("details");
@@ -2814,7 +2817,7 @@ class MarstekVenusPanel extends HTMLElement {
     controls.open = true;
     controls.innerHTML =
       `<summary><ha-icon icon="mdi:tune-variant"></ha-icon>${this._t("controls")}</summary>` +
-      `<div class="bat-ctl-grid"></div>`;
+      `<div class="bat-ctl-grid sys-grid"></div>`;
     const ctlGrid = controls.querySelector(".bat-ctl-grid");
     const store = {};
     const rows = {};
@@ -2825,12 +2828,12 @@ class MarstekVenusPanel extends HTMLElement {
       rows[item.key] = [...frag.children];
       ctlGrid.appendChild(frag);
     }
-    card.appendChild(controls);
+    body.appendChild(controls);
 
     const plan = document.createElement("div");
     plan.className = "bat-sect";
     plan.innerHTML = `<div class="bat-sect-t">${this._t("evPlan")}</div><div class="ev-plan"></div>`;
-    card.appendChild(plan);
+    body.appendChild(plan);
 
     return {
       card,
@@ -2902,21 +2905,32 @@ class MarstekVenusPanel extends HTMLElement {
     }
   }
 
-  _patchCoche() {
-    const host = this._cocheEl;
-    if (!host || !this._hass) return;
+  _cocheSig(model) {
+    return JSON.stringify(model.map((c) => [c.dev, Object.keys(c.ids).sort()]));
+  }
+
+  _renderCoche() {
     const model = this._chargerModel();
-    const sig = JSON.stringify(model.map((c) => [c.dev, Object.keys(c.ids).sort()]));
-    if (sig !== host.__sig) {
-      // charger or entity set changed (or a fresh view): rebuild, then patch
-      host.__sig = sig;
-      host.innerHTML = "";
-      this._cocheCards = {};
-      for (const c of model) {
-        const r = this._buildChargerCard(c);
-        this._cocheCards[c.dev] = r;
-        host.appendChild(r.card);
-      }
+    this._cocheBuilt = this._cocheSig(model);
+    this._cocheCards = {};
+    const grid = document.createElement("div");
+    grid.className = "bat-grid";
+    for (const c of model) {
+      const r = this._buildChargerCard(c);
+      r.card.dataset.tk = c.dev;
+      this._cocheCards[c.dev] = r;
+      grid.appendChild(r.card);
+    }
+    return this._canvasView(grid);
+  }
+
+  _patchCoche() {
+    if (!this._cocheCards || !this._hass) return;
+    const model = this._chargerModel();
+    if (this._cocheSig(model) !== this._cocheBuilt && this._main) {
+      // charger or entity set changed under us: rebuild the whole view, then patch
+      this._main.innerHTML = "";
+      this._main.appendChild(this._renderCoche());
     }
     for (const c of model) {
       const r = this._cocheCards[c.dev];
@@ -2999,9 +3013,7 @@ class MarstekVenusPanel extends HTMLElement {
       this._main.appendChild(this._renderControl());
       this._patchControl();
     } else if (view === "coche") {
-      this._cocheEl = document.createElement("div");
-      this._cocheEl.className = "bat-grid ev-grid";
-      this._main.appendChild(this._cocheEl);
+      this._main.appendChild(this._renderCoche());
       this._patchCoche();
     } else {
       this._main.appendChild(this._placeholder(view));
@@ -6763,8 +6775,26 @@ class MarstekVenusPanel extends HTMLElement {
       wrap.appendChild(e);
       return wrap;
     }
-    for (const b of list) wrap.appendChild(this._buildBatteryCard(b));
-    return wrap;
+    for (const b of list) wrap.appendChild(this._buildBatteryCard(b)).dataset.tk = b.dev;
+    return this._canvasView(wrap);
+  }
+
+  /** Batteries and Car tabs: their cards on the Control tab's canvas, with its
+   *  arrange bar (move, resize, lock), saved per browser under the tab's own
+   *  keys (see _ctlScope). Cards are keyed by device id. */
+  _canvasView(grid) {
+    const order = this._loadCtlOrder() || [];
+    const rank = (c) => (order.indexOf(c.dataset.tk) + 1) || order.length + 1;
+    // saved order first; a new card keeps its place after them (stable sort)
+    [...grid.children].sort((a, b) => rank(a) - rank(b)).forEach((c) => grid.appendChild(c));
+    if (this._ctlRO) this._ctlRO.disconnect(); // the previous canvas is gone
+    this._initCanvas(grid);
+    const root = document.createElement("div");
+    root.className = "ctl-root";
+    this._ctlRoot = root;
+    root.appendChild(this._buildArrangeBar(grid));
+    root.appendChild(grid);
+    return root;
   }
 
   /** Small SOC ring (DOM built once, animated via stroke-dashoffset on patch). */
@@ -6799,6 +6829,10 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="bat-chips"><span class="chip bat-control" style="display:none"></span>` +
       `<span class="chip bat-state">—</span></div>`;
     card.appendChild(head);
+    // what scrolls when the canvas card is made shorter than its content
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
 
     // ----- top: SOC ring + power readout -----
     const top = document.createElement("div");
@@ -6841,7 +6875,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(pw.querySelector(".bat-cell-flow"), b.entIds[K.batteryCellPower]);
     this._linkMoreInfo(pw.querySelector(".bat-mppt-total"), b.entIds[K.solarPower]);
     this._linkMoreInfo(pw.querySelector(".bat-cap"), b.entIds[K.storedEnergy]);
-    card.appendChild(top);
+    body.appendChild(top);
 
     // ----- salud y celdas -----
     const health = document.createElement("div");
@@ -6869,7 +6903,7 @@ class MarstekVenusPanel extends HTMLElement {
     addMetric("rte", this._t("mEfficiency"), K.rte);
     addMetric("hyst", this._t("mHysteresis"), K.chargeHysteresisActive); // col2 row4: right of Efficiency, below Cycles
     health.appendChild(hgrid);
-    card.appendChild(health);
+    body.appendChild(health);
 
     // ----- energía hoy -----
     const en = document.createElement("div");
@@ -6889,27 +6923,27 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(dRows[0], b.entIds[K.dailyCharge]);
     this._linkMoreInfo(dRows[1], b.entIds[K.dailyDischarge]);
     en.appendChild(ebody);
-    card.appendChild(en);
+    body.appendChild(en);
 
     // ----- solar (MPPT) — hidden when the model exposes none -----
     const mppt = document.createElement("div");
     mppt.className = "bat-sect bat-mppt";
     mppt.innerHTML = `<div class="bat-sect-t">${this._t("solarMppt")}</div><div class="bat-mppt-chips"></div>`;
-    card.appendChild(mppt);
+    body.appendChild(mppt);
 
     // ----- controles (collapsible) -----
     const controls = document.createElement("details");
     controls.className = "bat-info bat-controls";
     controls.innerHTML =
       `<summary><ha-icon icon="mdi:tune-variant"></ha-icon>${this._t("controls")}</summary>` +
-      `<div class="bat-ctl-grid"></div>`;
-    card.appendChild(controls);
+      `<div class="bat-ctl-grid sys-grid"></div>`;
+    body.appendChild(controls);
 
     // ----- info (collapsible) -----
     const info = document.createElement("details");
     info.className = "bat-info";
     info.innerHTML = `<summary><ha-icon icon="mdi:information-outline"></ha-icon>${this._t("deviceInfo")}</summary><div class="bat-info-grid"></div>`;
-    card.appendChild(info);
+    body.appendChild(info);
 
     this._batCards[b.dev] = {
       card,
@@ -7742,7 +7776,9 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // --- Control-tab canvas (cards on a grid of columns and rows; per browser) --
-  _ctlGeoKey() { return "omnibattery:control-grid"; }
+  /** Whose canvas this is: Control, Batteries and Car each keep their own layout. */
+  _ctlScope() { return this._view === "baterias" ? "batteries" : this._view === "coche" ? "car" : "control"; }
+  _ctlGeoKey() { return `omnibattery:${this._ctlScope()}-grid`; }
   /** Saved place and size per card: { [tk]: { c, w, h } } in columns and rows.
    *  No `w` = the default 4 columns, no `h` = as many rows as its controls need,
    *  no `c` = the default column whose cards end highest. The vertical place is
@@ -7752,7 +7788,7 @@ class MarstekVenusPanel extends HTMLElement {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlGeoKey()));
       if (v && typeof v === "object") return v;
-      const px = JSON.parse(localStorage.getItem("omnibattery:control-cards"));
+      const px = this._ctlScope() === "control" && JSON.parse(localStorage.getItem("omnibattery:control-cards"));
       if (!px || typeof px !== "object") return {};
       const geo = {};
       for (const [tk, g] of Object.entries(px)) {
@@ -7814,9 +7850,15 @@ class MarstekVenusPanel extends HTMLElement {
     return placed;
   }
 
+  /** The part of a canvas card under its header, which scrolls when the card
+   *  is shorter: a Control card's controls, a battery or car card's body. */
+  _canvasBody(card) {
+    return card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid");
+  }
+
   /** Height the card needs to show all its controls, whatever height it has. */
   _cardNaturalH(card) {
-    const grid = card.querySelector(".bat-ctl-grid");
+    const grid = this._canvasBody(card);
     const pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
     return grid.offsetTop + grid.scrollHeight + pad + card.offsetHeight - card.clientHeight;
   }
@@ -7836,7 +7878,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._ctlRO = new ResizeObserver(() => this._layoutCanvas());
     if (this._main) this._ctlRO.observe(this._main);
     for (const card of cv.querySelectorAll(":scope > .card")) {
-      this._ctlRO.observe(card.querySelector(".bat-ctl-grid"));
+      this._ctlRO.observe(this._canvasBody(card));
       this._wireCanvasCard(card);
     }
     cv.addEventListener("dragover", (e) => {
@@ -7874,8 +7916,8 @@ class MarstekVenusPanel extends HTMLElement {
     // space between the title and the controls, and under the controls when
     // the card is exactly as tall as they need (its bottom padding)
     const room = new Map(cards.map((c) => {
-      const head = c.querySelector(".card-head");
-      const above = c.querySelector(".bat-ctl-grid").offsetTop - head.offsetTop - head.offsetHeight;
+      const head = c.querySelector(".card-head, .bat-head");
+      const above = this._canvasBody(c).offsetTop - head.offsetTop - head.offsetHeight;
       return [c, { above, below: parseFloat(getComputedStyle(c).paddingBottom) || 0 }];
     }));
     const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), natural.get(c), width)]));
@@ -7888,7 +7930,7 @@ class MarstekVenusPanel extends HTMLElement {
       // `room` measure. Controls that scroll stay at the top.
       const spare = b.h - natural.get(c);
       const { above, below } = room.get(c);
-      c.querySelector(".bat-ctl-grid").style.translate =
+      this._canvasBody(c).style.translate =
         spare >= 0 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
     }
     if (d) {
@@ -8013,7 +8055,7 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // --- Control-tab card reordering (drag-and-drop, persisted per browser) -----
-  _ctlOrderKey() { return "omnibattery:control-order"; }
+  _ctlOrderKey() { return `omnibattery:${this._ctlScope()}-order`; }
   _loadCtlOrder() {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlOrderKey()));
@@ -9025,9 +9067,7 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* ===== Baterías tab ===== */
       .bat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: var(--gap); align-items: start; }
-      /* auto-fill keeps the empty columns: a lone car card is one column wide, not the whole screen */
-      .ev-grid { grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); }
-      .bat-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      .bat-card, .bat-card > .card-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
       .bat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
       .bat-title { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1 1 auto; --mdc-icon-size: 18px; }
       .bat-title .ic { color: var(--ink-dim); display: grid; place-items: center; flex-shrink: 0; }
@@ -9155,28 +9195,28 @@ class MarstekVenusPanel extends HTMLElement {
          2-col grid collapses the slider column to just the thumb. Each card is
          also a size container: its controls respond to the width the auto grid
          actually gives it (including HA's sidebar), not to the viewport. */
-      .sys-stack .card { min-width: 0; container: sys-control-card / inline-size; }
+      :is(.sys-stack, .bat-grid) .card { min-width: 0; container: sys-control-card / inline-size; }
       .sys-stack > .placeholder { grid-column: 1 / -1; }
       .sys-stack .card-head { margin-bottom: 0; }
       /* arrange mode: cards become grabbable, inner controls are locked so a drag
          never grabs a slider; the card being dragged dims */
-      .sys-stack.arranging .card { cursor: grab; border-style: dashed; }
-      .sys-stack.arranging .card:active { cursor: grabbing; }
-      .sys-stack.arranging .card .bat-ctl-grid { pointer-events: none; }
-      .sys-stack .card.dragging { opacity: 0.4; }
+      :is(.sys-stack, .bat-grid).arranging .card { cursor: grab; border-style: dashed; }
+      :is(.sys-stack, .bat-grid).arranging .card:active { cursor: grabbing; }
+      .sys-stack.arranging .card .bat-ctl-grid, .bat-grid.arranging .card-body { pointer-events: none; }
+      :is(.sys-stack, .bat-grid) .card.dragging { opacity: 0.4; }
       /* the canvas: _layoutCanvas sets each card's width, height, left and top,
          and the canvas height. A card given a height shorter than its controls
          scrolls them under its header. While a card is dragged, the dimmed card
          itself shows where it will land and the others make room. */
-      .sys-stack.ctl-canvas { display: block; position: relative; }
+      :is(.sys-stack, .bat-grid).ctl-canvas { display: block; position: relative; }
       .ctl-canvas > .card { position: absolute; display: flex; flex-direction: column;
         transition: left 0.18s ease, top 0.18s ease; }
       /* every card's controls reserve the scrollbar's room, so they wrap the
          same whether they scroll or not (and the height they need doesn't
          change when they start to); only a card with a set height shrinks them */
-      .ctl-canvas > .card > .bat-ctl-grid { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
+      .ctl-canvas > .card > :is(.bat-ctl-grid, .card-body) { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
         scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-      .ctl-canvas > .card.fixed-h > .bat-ctl-grid { flex-shrink: 1; min-height: 0; }
+      .ctl-canvas > .card.fixed-h > :is(.bat-ctl-grid, .card-body) { flex-shrink: 1; min-height: 0; }
       .ctl-size { position: absolute; right: 36px; bottom: 8px; padding: 2px 8px; border-radius: 999px;
         background: var(--bg-2); border: 1px solid var(--accent-line); color: var(--ink);
         font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
