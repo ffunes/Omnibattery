@@ -78,6 +78,30 @@ def test_equal_prices_stay_contiguous():
     assert starts == [T0, T0 + Q]
 
 
+def _runs(plan):
+    return sum(1 for a, b in zip((None, *plan.quarters), plan.quarters) if a is None or a.end != b.start)
+
+
+def test_a_start_costs_more_than_a_slightly_dearer_quarter():
+    # Two quarters' worth. Half a cent apart is not worth a second start: one
+    # stretch, the dearer middle quarter at the charger's minimum.
+    prices = [0.100, 0.103, 0.100, 0.300]
+    assert [q.price for q in _plan(prices, 3.68).quarters] == [0.100, 0.100]
+    plan = _plan(prices, 3.68, start_cost=0.01)
+    assert [(q.price, round(q.power_w)) for q in plan.quarters] == [
+        (0.100, 7360), (0.103, 1380), (0.100, 5980)]
+    assert _runs(plan) == 1 and plan.energy_kwh == pytest.approx(3.68)
+    # A real price gap is worth the second start.
+    plan = _plan([0.10, 0.30, 0.10], 3.68, start_cost=0.01)
+    assert [q.price for q in plan.quarters] == [0.10, 0.10] and _runs(plan) == 2
+
+
+def test_going_on_charging_now_is_not_a_start():
+    prices = [0.104, 0.300, 0.100]  # one quarter's worth
+    assert _plan(prices, 1.84, start_cost=0.01).quarters[0].price == 0.100
+    assert _plan(prices, 1.84, start_cost=0.01, running=True).quarters[0].price == 0.104
+
+
 def test_partial_current_quarter_and_solar_credit():
     plan = _plan([0.1, 0.2], 1.84, now=T0 + timedelta(minutes=10))
     assert plan.quarters[0].start == T0 + timedelta(minutes=10)
@@ -102,6 +126,12 @@ def test_ev5_reachable_under_the_price_cap_is_always_reached():
         plan = _plan(prices, energy, max_price=cap)
         assert (not plan.at_risk) == reachable, (prices, energy, cap, plan)
         assert all(cap is None or q.price <= cap for q in plan.quarters)
+        # The start cost changes which quarters, never whether, and it never
+        # pays more for fewer starts than they are worth.
+        joined = _plan(prices, energy, max_price=cap, start_cost=0.01)
+        assert joined.at_risk == plan.at_risk and _runs(joined) <= _runs(plan)
+        assert all(cap is None or q.price <= cap for q in joined.quarters)
+        assert joined.cost - plan.cost <= 0.01 * (_runs(plan) - _runs(joined)) + 1e-9
         # And no cheaper unused quarter was skipped for a dearer one.
         used = {q.start for q in plan.quarters}
         for a, b in itertools.product(_slots(prices), repeat=2):
@@ -142,6 +172,54 @@ def test_cheap_mode_plans_and_off_drops_the_plan():
     manager.entry.data["chargers"][0]["mode"] = "solar"
     manager.replan("k", T0)
     assert "k" not in manager.plans
+
+
+def test_cheap_mode_without_a_departure_plans_until_the_next_eight():
+    from homeassistant.util import dt as dt_util
+
+    # It never charged: no departure meant no plan, and 0 A for ever.
+    manager = _manager({"mode": "cheap", "target_kwh": 0.92})  # one quarter at the sim's 3.68 kW
+    seen = {}
+    manager.controller._pricing_mgr.get_future_price_slots = (
+        lambda horizon_end=None: seen.update(end=horizon_end) or _slots((0.3, 0.1)))
+    manager.replan("k", T0)
+    assert [q.price for q in manager.plans["k"].quarters] == [0.1]
+    local = dt_util.as_local(seen["end"])
+    assert (local.hour, local.minute) == (8, 0)
+    assert timedelta(0) < seen["end"] - T0 <= timedelta(days=1)
+    # A guaranteed departure in a solar mode still needs a real one.
+    manager.entry.data["chargers"][0].update(mode="solar", guarantee_departure=True)
+    manager.replan("k", T0)
+    assert "k" not in manager.plans
+
+
+def test_the_car_never_books_above_the_battery_charge_price_ceiling():
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "target_kwh": 3.68, "next_departure": departure})
+    manager.controller.max_price_threshold = 0.25  # set by hand; None while it is automatic
+    manager.replan("k", T0)
+    plan = manager.plans["k"]
+    assert [q.price for q in plan.quarters] == [0.1, 0.2] and plan.reason == "max_price"
+    manager.controller.max_price_threshold = None
+    manager.replan("k", T0)
+    assert [q.price for q in manager.plans["k"].quarters] == [0.1, 0.2, 0.3]
+
+
+def test_no_target_books_nothing():
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    manager = _manager({"mode": "cheap", "next_departure": departure, "vehicle_capacity_kwh": 60})
+    assert manager.energy_needed_kwh(manager.config("k"), "k") is None
+    manager.replan("k", T0)
+    assert manager.plans["k"].quarters == () and manager.plans["k"].reason == "nothing_to_charge"
+
+
+def test_the_user_limit_slows_the_plan_down():
+    departure = (T0 + timedelta(hours=1)).isoformat()
+    # 1.38 kWh would fit in one quarter at the sim's 16 A; at 8 A it takes the three there are.
+    manager = _manager({"mode": "cheap", "target_kwh": 1.38, "next_departure": departure, "limit_a": 8})
+    manager.replan("k", T0)
+    assert [round(q.power_w) for q in manager.plans["k"].quarters] == [1840] * 3  # 8 A x 230 V
+    assert not manager.plans["k"].at_risk
 
 
 def test_soc_target_needs_soc_and_capacity():

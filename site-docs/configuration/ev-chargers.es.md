@@ -26,9 +26,10 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 2. Elige el backend. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic) y otro puerto.
 3. Fases, corriente mínima, máxima y **corriente segura**: la que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene.
 4. **Latencia orden→potencia**: cuánto tarda el coche en seguir una corriente nueva (10 s por defecto; los wallbox en la nube son más lentos).
-5. Opcional: sensor de SOC del coche y capacidad de su batería, para objetivos en % en vez de kWh.
-6. Paso siguiente: hora habitual de salida por día de la semana (vacío = ninguna).
-7. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
+5. **El cargador está fuera de la pinza de red**: márcalo si el sensor de red con el que regula Omnibattery no ve el consumo del cargador (por ejemplo, un cargador conectado antes de la pinza). Omnibattery suma entonces el coche a la lectura para el límite de importación y los modos solares, y deja de restarlo de los datos de la casa.
+6. Opcional: sensor de SOC del coche y capacidad de su batería, para objetivos en % en vez de kWh.
+7. Paso siguiente: hora habitual de salida por día de la semana (vacío = ninguna).
+8. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
 
 ## Qué verás
 
@@ -39,10 +40,10 @@ Una pestaña **Coche** en el panel de Omnibattery y un dispositivo por cargador 
 | **Modo de carga** | Apagado, Rápido, Solar, Solar + mínimo, Horas baratas, Programado |
 | **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
 | **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |
-| **Energía a añadir** / **SOC objetivo del coche** | Objetivo de Horas baratas y Garantizar salida |
-| **Próxima salida** | Sustituye una vez a la salida semanal |
+| **Límite de corriente** | Un tope que puedes mover mientras el coche carga; una bajada se aplica al momento. En el máximo del cargador no limita nada |
+| **Energía a añadir** / **SOC objetivo del coche** | La carga se detiene al alcanzarlo, en todos los modos; cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
+| **Próxima salida** | Sustituye una vez a la salida semanal. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00 |
 | **Garantizar salida** | En modos solares, reserva las horas baratas que falten para llegar al objetivo |
-| **Precio máximo** | Sin carga de red por encima |
 | **La batería puede alimentar al coche** + **SOC de reserva para la casa** | Deja que la batería cargue el coche por encima de la reserva |
 | **Estado del control** | Por qué la corriente es la que es (esperando excedente, límite de importación, hora planificada…); sus atributos llevan el plan |
 
@@ -50,6 +51,7 @@ Una pestaña **Coche** en el panel de Omnibattery y un dispositivo por cargador 
 
 - **Solar** carga solo con excedente real: una batería descargando nunca cuenta como sol. Arranca tras un minuto de excedente por encima de la corriente mínima y para tras dos minutos por debajo. **Solar + mínimo** carga siempre al menos al mínimo.
 - **Coche primero** da el excedente al coche y la batería toma lo que sobra; **Batería primero** carga antes la batería; **Batería hasta X %** cambia en X % (histéresis del 2 %). El día de la carga completa semanal fuerza Batería primero; una salida en riesgo fuerza Coche primero.
+- **Horas baratas** junta la carga en los menos tramos posibles: una diferencia de precio de décimas de céntimo no compensa otro arranque.
 - El coche es lo primero que se recorta al llegar a la **importación máxima de red** y a los límites de fase.
 - La energía del coche no entra en el consumo aprendido de la casa, y sus horas reservadas dejan menos margen de importación a la carga de red de la batería.
 

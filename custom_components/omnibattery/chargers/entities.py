@@ -219,11 +219,13 @@ def charger_entities(hass, entry, platform: str) -> list:
             out += [ChargerSelect(*a, "mode", MODES, "off"),
                     ChargerSelect(*a, "priority", PRIORITIES, "battery_first")]
         elif platform == "number":
+            top = cfg.get("max_current_a", 16)
             out += [
+                # The user's ceiling, movable mid-charge; at the top = none.
+                ChargerNumber(*a, "limit_a", cfg.get("min_current_a", 6), top, 1, "A", top),
                 ChargerNumber(*a, "battery_until_pct", 0, 100, 1, "%", 80),
                 ChargerNumber(*a, "home_reserve_soc", 0, 100, 1, "%", 50),
                 ChargerNumber(*a, "target_kwh", 0, 200, 0.5, "kWh", 0),
-                ChargerNumber(*a, "max_price", -1, 5, 0.01, None, None),
             ]
             # D3: a % target only with the car's SOC and capacity; never estimated.
             if cfg.get("soc_sensor") and cfg.get("vehicle_capacity_kwh"):

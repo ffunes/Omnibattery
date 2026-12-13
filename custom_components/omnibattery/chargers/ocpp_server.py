@@ -51,6 +51,7 @@ class OcppServer:
         self._states: dict[str, StationState] = {}
         self._drivers: list[Ocpp16ChargerDriver] = []
         self._runner: web.AppRunner | None = None
+        self._refused: set[str] = set()
         self.error: str | None = None
 
     def state(self, cp_id: str) -> StationState:
@@ -83,6 +84,9 @@ class OcppServer:
 
     def driver(self, cfg: dict) -> Ocpp16ChargerDriver:
         self.allowed[str(cfg["charge_point_id"])] = cfg
+        # Known before the first control cycle, so a charger that connects
+        # first is not treated as monitored (maximum default, session started).
+        self.controlled.setdefault(str(cfg["charge_point_id"]), bool(cfg.get("control_enabled")))
         driver = Ocpp16ChargerDriver(self, cfg)
         self._drivers.append(driver)
         return driver
@@ -114,6 +118,10 @@ class OcppServer:
         cfg = self.allowed.get(cp_id)
         if cfg is None:
             # Unknown station: no entity, no session (never log its headers).
+            if cp_id not in self._refused and len(self._refused) < 20:
+                self._refused.add(cp_id)  # once each: chargers retry for ever
+                _LOGGER.warning("OCPP: refused a charger with the unknown ID %r (path %r)",
+                                cp_id, request.path)
             return web.Response(status=404)
         if not self._authorized(request, cfg):
             return web.Response(status=401, headers={"WWW-Authenticate": 'Basic realm="ocpp"'})
@@ -132,6 +140,7 @@ class OcppServer:
         station = Ocpp16Station(
             cp_id, _WsAdapter(ws), state, float(cfg.get("safe_current_a", 6)),
             controlled=lambda: self.controlled.get(cp_id, False),
+            max_current_a=float(cfg.get("max_current_a", 16)),
         )
         self.stations[cp_id] = station
         state.connected = True

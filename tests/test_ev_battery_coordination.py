@@ -46,6 +46,30 @@ def test_policy_adds_to_excluded_devices():
     assert loads.consumption_delta_kw() == pytest.approx(-3.3)
 
 
+def test_a_car_outside_the_grid_meter_is_added_to_the_reading():
+    # 2.3 kW of car the meter never saw, 1.3 kW of it from the grid: the PD
+    # gets the solar part added, capacity protection still re-adds the grid
+    # part, and there is nothing to take out of the home sensor.
+    policy = ManagedLoadPolicy("car", 0.0, 1300.0, False, False, None, "excluded", unseen_w=2300.0)
+    loads = _with_manager(_controller([]), policy)
+    assert loads.calculate_adjustment() == -1000
+    assert loads._controller._excluded_included_adjustment == 1300
+    assert loads.consumption_delta_kw() == 0
+    loads = _with_manager(_controller([_device()], {"sensor.dev": _state(1000)}), policy)
+    assert loads.calculate_adjustment() == 0
+
+
+def test_a_charger_outside_the_grid_meter_is_not_in_the_home_figures():
+    from custom_components.omnibattery import _excluded_devices_panel_config
+    from custom_components.omnibattery.chargers.setup import history_load_devices
+
+    data = {"excluded_devices": [{"power_sensor": "sensor.wb"}],
+            "chargers": [{"charger_key": "k", "power_sensor": "sensor.wb", "outside_grid_meter": True}]}
+    assert history_load_devices(data) == []  # its twin dropped, and never in the home sensor
+    [device] = _excluded_devices_panel_config(data, SimpleNamespace(async_get_entity_id=lambda *_: None))
+    assert device["is_ev_charger"] and device["included_in_consumption"] is False
+
+
 def test_ev7_profile_drops_the_whole_car_whatever_the_battery_does():
     """The learned profile is the same with or without a managed session."""
     for exclude in (0.0, 1300.0, 2300.0):

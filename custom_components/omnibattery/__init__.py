@@ -404,7 +404,8 @@ def _excluded_devices_panel_config(data: dict, ent_reg) -> list[dict]:
         )
         if sensor:
             managed.append({
-                "power_sensor": sensor, "included_in_consumption": True, "enabled": True,
+                "power_sensor": sensor, "enabled": True,
+                "included_in_consumption": not charger.get("outside_grid_meter"),
                 "enabled_entity": None, "is_ev_charger": True, "activity_sensor": None,
                 "ev_charger_no_telemetry": False,
             })

@@ -480,12 +480,14 @@ class ExternalLoads:
         Negative = increase battery discharge
         """
         managed_w = sum(p.exclude_from_battery_w for p in self._managed_policies())
+        # A car outside the grid meter is added to the reading first.
+        unseen_w = sum(p.unseen_w for p in self._managed_policies())
         excluded_devices = self._excluded_devices()
         statuses: dict[int, dict[str, Any]] = {}
         self.device_status = statuses
         if not excluded_devices:
             self._controller._excluded_included_adjustment = managed_w
-            return managed_w
+            return managed_w - unseen_w
 
         solar_surplus_blocks_discharge = False
         solar_sensor_id = getattr(self._controller, "solar_production_sensor", None)
@@ -512,7 +514,7 @@ class ExternalLoads:
 
         # The managed car's grid portion counts like an in-home excluded device
         # (capacity protection re-adds it to see the whole import).
-        total_adjustment = managed_w
+        total_adjustment = managed_w - unseen_w
         included_adjustment = managed_w  # Track included_in_consumption portion separately
         # The status sensors index the configured list, so the managed charger's
         # twin (D10) is skipped here instead of shifting the devices after it.

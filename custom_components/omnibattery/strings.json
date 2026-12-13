@@ -1793,7 +1793,8 @@
           "vehicle_capacity_kwh": "Vehicle battery capacity (optional)",
           "auth_secret": "OCPP password (optional)",
           "ocpp_port": "OCPP server port",
-          "latency_s": "Order-to-power latency"
+          "latency_s": "Order-to-power latency",
+          "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
         }
       },
       "charger_departures": {
@@ -3131,6 +3132,8 @@
           "negative_price": "Negative price",
           "planned": "Planned hour",
           "waiting_cheap_slot": "Waiting for a cheap hour",
+          "target_reached": "Target reached",
+          "no_target": "No charge target set",
           "solar": "Solar surplus",
           "solar_min": "Solar + minimum",
           "telemetry_incomplete": "Incomplete telemetry",
@@ -3530,6 +3533,9 @@
       "charger_battery_until_pct": {
         "name": "Battery first up to"
       },
+      "charger_limit_a": {
+        "name": "Current limit"
+      },
       "charger_home_reserve_soc": {
         "name": "House reserve SOC"
       },
@@ -3538,9 +3544,6 @@
       },
       "charger_target_soc": {
         "name": "Target vehicle SOC"
-      },
-      "charger_max_price": {
-        "name": "Maximum price"
       }
     },
     "button": {

@@ -1028,13 +1028,13 @@ const DELTA_MV_RED = 250;
 const EV_CONTROLS = [
   { key: "charger_mode", domain: "select", icon: "mdi:ev-station" },
   { key: "charger_control_enabled", domain: "switch", icon: "mdi:steering" },
+  { key: "charger_limit_a", domain: "number", icon: "mdi:current-ac" },
   { key: "charger_priority", domain: "select", icon: "mdi:solar-power-variant-outline" },
   { key: "charger_battery_until_pct", domain: "number", icon: "mdi:battery-arrow-up-outline" },
   { key: "charger_target_kwh", domain: "number", icon: "mdi:lightning-bolt-outline" },
   { key: "charger_target_soc", domain: "number", icon: "mdi:car-battery" },
   { key: "charger_next_departure", domain: "sensor", icon: "mdi:clock-end" },
   { key: "charger_guarantee_departure", domain: "switch", icon: "mdi:calendar-check-outline" },
-  { key: "charger_max_price", domain: "number", icon: "mdi:cash-lock" },
   { key: "charger_battery_supply", domain: "switch", icon: "mdi:home-battery-outline" },
   { key: "charger_home_reserve_soc", domain: "number", icon: "mdi:home-percent-outline" },
 ];
@@ -2740,9 +2740,13 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="bat-ctl-grid"></div>`;
     const ctlGrid = controls.querySelector(".bat-ctl-grid");
     const store = {};
+    const rows = {};
     for (const item of EV_CONTROLS) {
       const id = c.ids[item.key];
-      if (id) ctlGrid.appendChild(this._buildSysControl({ ...item, useName: true }, id, store));
+      if (!id) continue;
+      const frag = this._buildSysControl({ ...item, useName: true }, id, store);
+      rows[item.key] = [...frag.children];
+      ctlGrid.appendChild(frag);
     }
     card.appendChild(controls);
 
@@ -2762,6 +2766,7 @@ class MarstekVenusPanel extends HTMLElement {
       pwrLbl: pw.querySelector(".ev-pwr-lbl"),
       M,
       store,
+      rows,
       plan: plan.querySelector(".ev-plan"),
       planHtml: null,
     };
@@ -2809,6 +2814,9 @@ class MarstekVenusPanel extends HTMLElement {
 
     for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
     for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
+    // "Battery first up to" only means something under that priority
+    const until = this._sval(st("charger_priority")) === "battery_until";
+    for (const el of r.rows.charger_battery_until_pct || []) el.style.display = until ? "" : "none";
 
     const html = this._chargerPlanHtml(control && control.attributes.plan);
     if (html !== r.planHtml) {
@@ -2915,7 +2923,7 @@ class MarstekVenusPanel extends HTMLElement {
       this._patchControl();
     } else if (view === "coche") {
       this._cocheEl = document.createElement("div");
-      this._cocheEl.className = "bat-grid";
+      this._cocheEl.className = "bat-grid ev-grid";
       this._main.appendChild(this._cocheEl);
       this._patchCoche();
     } else {
@@ -8940,6 +8948,8 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* ===== Baterías tab ===== */
       .bat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: var(--gap); align-items: start; }
+      /* auto-fill keeps the empty columns: a lone car card is one column wide, not the whole screen */
+      .ev-grid { grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); }
       .bat-card { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
       .bat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
       .bat-title { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1 1 auto; --mdc-icon-size: 18px; }

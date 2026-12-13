@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -48,6 +49,12 @@ def _inp(**kw):
 ])
 def test_unusable_charger_gets_zero(status, reason):
     assert decide(_inp(telemetry=_tel(status=status), mode=ev.MODE_FAST), ChargerState()) == (0.0, reason)
+
+
+def test_a_reached_target_stops_every_mode():
+    for mode in (ev.MODE_FAST, ev.MODE_SOLAR_MIN, ev.MODE_CHEAP):
+        assert decide(_inp(mode=mode, target_reached=True, planned_w=3000, max_surplus=True),
+                      ChargerState()) == (0.0, "target_reached")
 
 
 def test_off_is_zero():
@@ -485,6 +492,84 @@ async def test_switching_control_off_gives_the_charger_back(monkeypatch):
     await _settle(manager)
     assert sim.orders[-2:] == [("resume", None), ("set_limit", None)]  # no cap left
     assert manager.states["k"].sent_a is None
+
+
+async def test_fast_stops_at_the_energy_target_and_zero_means_no_target(monkeypatch):
+    sim = SimCharger()
+    done = [4.0]
+    plain = sim.telemetry
+    sim.telemetry = lambda: replace(plain(), session_energy_kwh=done[0])
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR, target_kwh=5)
+    for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+        monkeypatch.setattr(manager, name, lambda v=value: v)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    for step in range(3):
+        manager.prepare_cycle(NOW + timedelta(seconds=20 * step))
+        await _settle(manager)
+    assert sim.power_w > 0 and manager.states["k"].reason != "target_reached"
+    done[0] = 5.0
+    manager.prepare_cycle(NOW + timedelta(seconds=61))
+    await _settle(manager)
+    assert sim.power_w == 0 and manager.states["k"].reason == "target_reached"
+    manager.entry.data["chargers"][0]["target_kwh"] = 0   # no target: until the car is full
+    manager.prepare_cycle(NOW + timedelta(seconds=80))
+    await _settle(manager)
+    assert sim.power_w > 0 and manager.states["k"].reason == "fast"
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_CHEAP  # nothing to plan, and it says so
+    manager.prepare_cycle(NOW + timedelta(seconds=100))
+    await _settle(manager)
+    assert sim.power_w == 0 and manager.states["k"].reason == "no_target"
+
+
+async def test_the_user_limit_cuts_a_running_charge_at_once(monkeypatch):
+    sim = SimCharger()
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+        monkeypatch.setattr(manager, name, lambda v=value: v)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    for step in range(8):                           # take control, then ramp to the top
+        manager.prepare_cycle(NOW + timedelta(seconds=20 * step))
+        await _settle(manager)
+    assert sim.limit_a == 16
+    manager.entry.data["chargers"][0]["limit_a"] = 10
+    manager.prepare_cycle(NOW + timedelta(seconds=141))  # a second later: a cut does not wait
+    await _settle(manager)
+    assert sim.limit_a == 10 and manager.states["k"].reason == "limit"
+
+
+async def test_a_charger_outside_the_grid_meter_is_added_to_it_not_taken_out(monkeypatch):
+    # The meter clamp sits after the charger: it reads the house alone.
+    sim = SimCharger()
+    sim.limit_a, sim.paused = 16, False             # 3680 W
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR, outside_grid_meter=True)
+    manager.controller.max_contracted_power = 3300
+    # Already charging at 16 A: no plug-in and no ramp in the way.
+    manager._telemetry["k"], manager.states["k"].sent_a = sim.telemetry(), 16
+    readings = {"_grid_w": 1000.0, "_battery_w": 0.0, "_battery_ac_w": 0.0, "_system_soc": 50.0}
+    for name in readings:
+        monkeypatch.setattr(manager, name, lambda n=name: readings[n])
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.prepare_cycle(NOW)
+    await _settle(manager)
+    # 1 kW of house under a 3.3 kW cap leaves the car 10 A; taken out of the
+    # reading it would have looked like 26 A of room.
+    assert (manager.states["k"].target_a, manager.states["k"].reason) == (10, "import_limit")
+    # All of the car is grid: the PD keeps the house's reading (+3680 -3680),
+    # the home sensor has nothing of it, capacity protection sees the import.
+    policy = manager.policies["k"]
+    assert (policy.measured_power_w, policy.exclude_from_battery_w, policy.unseen_w) == (0, 3680, 3680)
+    assert not policy.block_battery_discharge
+
+    # Solar: 3 kW of surplus going into the battery, the car starting at 6 A.
+    # The PD gets the car added, so the battery leaves it that sun.
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_SOLAR
+    sim.limit_a = 6
+    readings.update(_grid_w=0.0, _battery_w=-3000.0, _battery_ac_w=-3000.0)
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    await _settle(manager)
+    policy = manager.policies["k"]
+    assert (policy.exclude_from_battery_w, policy.unseen_w) == (0, 1380)
+    assert manager.states["k"].budget_w == 2900     # what the battery takes, less the margin
 
 
 def _simulate_real(house, solar, *, mode=ev.MODE_SOLAR, step_s=2, battery_lag=2,

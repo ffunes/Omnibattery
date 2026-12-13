@@ -52,7 +52,7 @@ OPTIONAL_FIELDS = (
 OCPP_ONLY = False
 OCPP_FIELDS = frozenset({
     "name", "charge_point_id", "auth_secret", "ocpp_port", "phases", "phase",
-    "min_current_a", "max_current_a", "safe_current_a",
+    "min_current_a", "max_current_a", "safe_current_a", "outside_grid_meter",
 })
 ENTITY_FIELDS = frozenset({
     "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
@@ -265,6 +265,7 @@ class ChargerOptionsFlowMixin:
             vol.Required("safe_current_a", default=c.get("safe_current_a", 6)): _number(0, 80, 1, "A"),
             vol.Required("nominal_voltage_v", default=c.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
             vol.Required("latency_s", default=c.get("latency_s", 10)): _number(2, 120, 1, "s"),
+            vol.Optional("outside_grid_meter", default=bool(c.get("outside_grid_meter", False))): bool,
             _opt("soc_sensor", c): _entity("sensor"),
             _opt("vehicle_capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
         })

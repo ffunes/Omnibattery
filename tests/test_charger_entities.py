@@ -92,6 +92,7 @@ def test_every_charger_string_exists_in_all_languages():
         assert set(states["sensor"]["charger_control_status"]["state"]) == set(REASONS), path.name
         for step in ("chargers", "charger_edit", "charger_departures", "charger_slots", "charger_remove"):
             assert doc["options"]["step"][step]["title"], (path.name, step)
+        assert doc["options"]["step"]["charger_edit"]["data"]["outside_grid_meter"], path.name
         for issue in ("charger_commands_failing", "ocpp_port_unavailable", "charger_duplicate_excluded"):
             assert doc["issues"][issue]["description"], (path.name, issue)
 

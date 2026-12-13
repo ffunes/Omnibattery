@@ -47,7 +47,7 @@ PRIORITIES = (PRIORITY_CAR, PRIORITY_BATTERY, PRIORITY_BATTERY_UNTIL)
 
 # Every reason decide() can report (the control-status enum sensor's options).
 REASONS = (
-    "starting", "offline", "fault", "no_vehicle", "off", "limit", "import_limit",
+    "starting", "offline", "fault", "no_vehicle", "off", "target_reached", "no_target", "limit", "import_limit",
     "grid_stale", "phase_limit", "fast", "negative_price", "planned",
     "waiting_cheap_slot", "solar", "solar_min", "telemetry_incomplete",
     "solar_deficit_hold", "waiting_surplus", "surplus_confirming", "guarantee_departure",
@@ -70,6 +70,7 @@ MAX_BACKOFF = timedelta(minutes=5)
 REPLAN_EVERY = timedelta(hours=1)
 RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity  # also catches tomorrow's prices
 REPAIR_AFTER_FAILURES = 5
+DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,9 @@ class ManagedLoadPolicy:
     block_battery_discharge: bool     # car and house cannot be told apart
     settle_until: datetime | None
     reason: str
+    # A charger outside the grid meter: its power, which the PD gets added to
+    # the reading (measured_power_w is then 0: the home sensor never had it).
+    unseen_w: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,7 @@ class CycleInputs:
     max_surplus: bool = False         # negative import price: take all you can
     safe_current_a: float | None = None  # D11, used when the meter is stale
     battery_ac_w: float | None = None    # batteries at the AC bus, discharge +
+    target_reached: bool = False         # the energy / SOC target is met: every mode stops
 
 
 @dataclass
@@ -157,6 +162,9 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         return 0.0, "no_vehicle"
     if inp.mode == MODE_OFF:
         return 0.0, "off"
+    if inp.target_reached:
+        state.surplus_since = state.deficit_since = None
+        return 0.0, "target_reached"
 
     measured_a = caps.w_to_amps(tel.drawing_w)
     ceiling = caps.max_current_a
@@ -428,8 +436,9 @@ class EVChargingManager:
                 return moment
         return None
 
-    def energy_needed_kwh(self, cfg: dict, key: str) -> float:
-        """D3: % target only with the car's SOC and capacity; else kWh to add."""
+    def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
+        """D3: % target only with the car's SOC and capacity; else kWh to add.
+        None = no target (0 kWh): the car charges until it is full."""
         soc_entity, capacity = cfg.get("soc_sensor"), cfg.get("vehicle_capacity_kwh")
         if soc_entity and capacity and cfg.get("target_soc") is not None:
             state = self.hass.states.get(soc_entity)
@@ -440,19 +449,28 @@ class EVChargingManager:
             if soc is not None:
                 return max(0.0, (float(cfg["target_soc"]) - soc) / 100 * float(capacity))
         target = float(cfg.get("target_kwh") or 0)
+        if target <= 0:
+            return None
         tel = self._telemetry.get(key)
         done = tel.session_energy_kwh if tel is not None else None
         return max(0.0, target - (done or 0.0))
 
     def replan(self, key: str, now: datetime | None = None) -> None:
         """Rebuild the grid plan for Cheap mode or a guaranteed departure."""
-        from ..pricing.ev_planner import plan_ev_charge
+        from ..pricing.ev_planner import START_COST, plan_ev_charge
 
         now = now or dt_util.utcnow()
         cfg = self.config(key)
         driver = self.drivers.get(key)
         mode, _, _ = self._resolve_mode(cfg, now) if cfg else (MODE_OFF, None, None)
         departure = self.next_departure(cfg, now) if cfg else None
+        if departure is None and mode == MODE_CHEAP:
+            # No departure: without a deadline Cheapest hours would never
+            # charge (no plan, 0 A for ever). The next 08:00 stands in.
+            departure = dt_util.as_local(now).replace(
+                hour=DEFAULT_DEPARTURE_HOUR, minute=0, second=0, microsecond=0)
+            if departure <= now:
+                departure += timedelta(days=1)
         if driver is None or departure is None or not (
             mode == MODE_CHEAP or cfg.get("guarantee_departure")
         ):
@@ -465,19 +483,27 @@ class EVChargingManager:
         except Exception:  # noqa: BLE001 - no prices = provisional empty plan
             slots = []
         caps = driver.capabilities()
+        tel = self._telemetry.get(key)
         # ponytail: no solar credit before departure (conservative); the hourly
         # re-plan shrinks the booking as the sun charges the car. Upgrade path:
         # the daily-operation timeline's projected surplus.
         self.plans[key] = plan_ev_charge(
             slots,
-            energy_kwh=self.energy_needed_kwh(cfg, key),
-            max_power_w=caps.amps_to_w(caps.max_current_a),
+            # No target: nothing to book (the amount is never guessed).
+            energy_kwh=self.energy_needed_kwh(cfg, key) or 0.0,
+            max_power_w=caps.amps_to_w(
+                min(caps.max_current_a, cfg.get("limit_a") or caps.max_current_a)
+            ),
             min_power_w=caps.amps_to_w(caps.min_current_a),
             now=now,
             departure=departure,
-            max_price=cfg.get("max_price"),
+            # The battery's charge price ceiling, when one is set by hand:
+            # one price for what the grid may cost, not one per device.
+            max_price=getattr(self.controller, "max_price_threshold", None),
             margin_w=self._import_margin_w(key),
             exclude=self._sale_windows(),
+            start_cost=START_COST,
+            running=tel is not None and tel.drawing_w > CHARGING_POWER_W,
         )
         self._plan_changed(key)
         self._notify_plan(key, cfg)
@@ -538,7 +564,7 @@ class EVChargingManager:
                 and state.priority == PRIORITY_CAR
                 and state.mode in (MODE_SOLAR, MODE_SOLAR_MIN)
             ):
-                total += self.energy_needed_kwh(cfg, key)
+                total += self.energy_needed_kwh(cfg, key) or 0.0
         return total
 
     def reserve_import(self, intervals: list) -> list:
@@ -745,6 +771,10 @@ class EVChargingManager:
             self._record_energy(key, tel, now)
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
+            # Wired before the grid meter: the import is the reading plus the
+            # car, and a charging battery is house load to it (the battery's
+            # own import clamp cannot see this car to give way).
+            outside = bool(cfg.get("outside_grid_meter"))
             plugged_now = tel.plugged and (previous is None or not previous.plugged)
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
@@ -755,14 +785,17 @@ class EVChargingManager:
                 state.planned_at = now
                 self.replan(key, now)
             priority = self._effective_priority(cfg, soc, state)
+            need = self.energy_needed_kwh(cfg, key)
             inputs = CycleInputs(
                 now=now,
                 telemetry=tel,
                 caps=caps,
                 mode=mode,
                 priority=priority,
-                limit_a=slot_limit,
-                grid_w=grid_w,
+                limit_a=min(
+                    (a for a in (slot_limit, cfg.get("limit_a")) if a is not None), default=None
+                ),
+                grid_w=grid_w + tel.drawing_w if outside and grid_w is not None else grid_w,
                 battery_w=battery_w,
                 battery_absorb_w=self._battery_absorb_w() if priority == PRIORITY_BATTERY else 0.0,
                 site_cap_w=cap,
@@ -773,9 +806,14 @@ class EVChargingManager:
                 max_surplus=self._negative_import_price(),
             )
             inputs = replace(
-                inputs, safe_current_a=cfg.get("safe_current_a"), battery_ac_w=battery_ac_w
+                inputs, safe_current_a=cfg.get("safe_current_a"),
+                battery_ac_w=max(0.0, battery_ac_w) if outside and battery_ac_w is not None
+                else battery_ac_w,
+                target_reached=need is not None and need <= 0,
             )
             target, reason = decide(inputs, state)
+            if need is None and reason == "waiting_cheap_slot":
+                reason = "no_target"  # no cheap hour is coming: say what is missing
             state.target_a, state.reason = target, reason
             policy_inputs = inputs
             if tel.online:
@@ -797,9 +835,14 @@ class EVChargingManager:
                 state,
                 hps_active=hps,
             )
-            policies[key] = managed_policy(
+            policy = managed_policy(
                 key, policy_inputs, state, battery_supply=supply, controlled=controlled
             )
+            if outside:
+                # House and car are never mixed up in the reading.
+                policy = replace(policy, measured_power_w=0.0, unseen_w=policy.measured_power_w,
+                                 block_battery_discharge=False)
+            policies[key] = policy
             if controlled != state.controlled:
                 self._hand_over(key, driver, controlled, first=state.controlled is None)
                 state.controlled = controlled

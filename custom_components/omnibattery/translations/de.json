@@ -1802,7 +1802,8 @@
           "vehicle_capacity_kwh": "Akkukapazität des Fahrzeugs (optional)",
           "auth_secret": "OCPP-Passwort (optional)",
           "ocpp_port": "OCPP-Server-Port",
-          "latency_s": "Latenz Befehl→Leistung"
+          "latency_s": "Latenz Befehl→Leistung",
+          "outside_grid_meter": "Die Wallbox liegt außerhalb des Netzzählers (der Netzsensor sieht ihre Leistung nicht)"
         }
       },
       "charger_departures": {
@@ -3136,6 +3137,8 @@
           "negative_price": "Negativer Preis",
           "planned": "Geplante Stunde",
           "waiting_cheap_slot": "Warte auf günstige Stunde",
+          "target_reached": "Ziel erreicht",
+          "no_target": "Kein Ladeziel gesetzt",
           "solar": "Solarüberschuss",
           "solar_min": "Solar + Minimum",
           "telemetry_incomplete": "Telemetrie unvollständig",
@@ -3541,6 +3544,9 @@
       "charger_battery_until_pct": {
         "name": "Batterie zuerst bis"
       },
+      "charger_limit_a": {
+        "name": "Strombegrenzung"
+      },
       "charger_home_reserve_soc": {
         "name": "Hausreserve-SOC"
       },
@@ -3549,9 +3555,6 @@
       },
       "charger_target_soc": {
         "name": "Ziel-SOC des Fahrzeugs"
-      },
-      "charger_max_price": {
-        "name": "Höchstpreis"
       }
     },
     "button": {

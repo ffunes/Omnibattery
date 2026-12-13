@@ -1802,7 +1802,8 @@
           "vehicle_capacity_kwh": "Accucapaciteit van de auto (optioneel)",
           "auth_secret": "OCPP-wachtwoord (optioneel)",
           "ocpp_port": "Poort van de OCPP-server",
-          "latency_s": "Vertraging opdracht→vermogen"
+          "latency_s": "Vertraging opdracht→vermogen",
+          "outside_grid_meter": "De lader zit buiten de netmeter (de netsensor ziet zijn vermogen niet)"
         }
       },
       "charger_departures": {
@@ -3136,6 +3137,8 @@
           "negative_price": "Negatieve prijs",
           "planned": "Gepland uur",
           "waiting_cheap_slot": "Wacht op goedkoop uur",
+          "target_reached": "Doel bereikt",
+          "no_target": "Geen laaddoel ingesteld",
           "solar": "Zonne-overschot",
           "solar_min": "Zon + minimum",
           "telemetry_incomplete": "Telemetrie onvolledig",
@@ -3541,6 +3544,9 @@
       "charger_battery_until_pct": {
         "name": "Batterij eerst tot"
       },
+      "charger_limit_a": {
+        "name": "Stroomlimiet"
+      },
       "charger_home_reserve_soc": {
         "name": "Huisreserve-SOC"
       },
@@ -3549,9 +3555,6 @@
       },
       "charger_target_soc": {
         "name": "Doel-SOC van de auto"
-      },
-      "charger_max_price": {
-        "name": "Maximumprijs"
       }
     },
     "button": {

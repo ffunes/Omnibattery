@@ -47,10 +47,11 @@ def history_load_devices(data: dict, hass=None) -> list[dict]:
 
     A managed charger reads as an in-home excluded device at 100 %; its
     excluded twin (same power sensor, D10) is dropped so it counts once.
+    A charger outside the grid meter was never in the home sensor: left out.
     Without a configured sensor (OCPP backend) the charger's own power entity
     is looked up, when ``hass`` is given.
     """
-    chargers = []
+    chargers, managed = [], set()
     for cfg in data.get("chargers", []) or []:
         sensor = cfg.get("power_sensor")
         if not sensor and hass is not None:
@@ -60,9 +61,10 @@ def history_load_devices(data: dict, hass=None) -> list[dict]:
                 "sensor", "omnibattery", f"omnibattery_charger_{cfg['charger_key']}_power"
             )
         if sensor:
+            managed.add(sensor)
+        if sensor and not cfg.get("outside_grid_meter"):
             chargers.append({"enabled": True, "power_sensor": sensor,
                              "included_in_consumption": True, "managed_charger": True})
-    managed = {c["power_sensor"] for c in chargers}
     excluded = [
         d for d in data.get("excluded_devices", []) or []
         if not isinstance(d, dict) or d.get("power_sensor") not in managed

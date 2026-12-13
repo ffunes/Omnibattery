@@ -65,11 +65,11 @@ async def test_no_charger_starts_with_the_backend():
 
 async def test_add_entity_charger_then_departures():
     flow, saved = await _start()
-    result = await flow.async_step_charger_edit(dict(ENTITY_CHARGER))
+    result = await flow.async_step_charger_edit({**ENTITY_CHARGER, "outside_grid_meter": True})
     assert result["step_id"] == "charger_departures"
     await flow.async_step_charger_departures({"mon": "07:30:00"})
     charger = saved[0]["chargers"][0]
-    assert charger["charger_key"] == "garage_wallbox"
+    assert charger["charger_key"] == "garage_wallbox" and charger["outside_grid_meter"] is True
     assert charger["phases"] == 1 and charger["control_enabled"] is False
     assert charger["mode"] == "off" and charger["departures"] == {"mon": "07:30:00"}
     assert charger["switch_entity"] is None

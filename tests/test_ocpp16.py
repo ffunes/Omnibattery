@@ -155,13 +155,83 @@ async def test_basic_auth_when_a_secret_is_set(server):
     await _close(session, ws, task)
 
 
-async def test_monitor_mode_boot_leaves_no_profile_of_ours(server):
+def _limit(profile):
+    return profile["charging_schedule"]["charging_schedule_period"][0]["limit"]
+
+
+async def test_monitor_mode_boot_writes_the_maximum_and_clears_nothing(server):
     server.driver(CFG)
     session, ws, cp, task = await _connect(server)
     await cp.call(call.BootNotification(charge_point_model="M", charge_point_vendor="V"))
-    await _until(lambda: cp.cleared)
-    assert cp.profiles == []  # never capped while Omnibattery only watches
-    assert cp.cleared[-1]["id"] == ocpp16.DEFAULT_PROFILE_ID
+    await _until(lambda: len(cp.profiles) == 2)  # on connection and after the boot
+    # Never capped while Omnibattery only watches, and never cleared: a V2C
+    # Trydan reads any ClearChargingProfile as 0 A and ends the session.
+    assert {(p["charging_profile_id"], _limit(p)) for _, p in cp.profiles} == {
+        (ocpp16.DEFAULT_PROFILE_ID, 16)}
+    assert cp.cleared == []
+    await _close(session, ws, task)
+
+
+async def test_a_pause_that_ended_the_session_is_resumed_with_a_new_one(server):
+    # V2C Trydan: 0 A ends the transaction (StopTransaction "Local", Finishing),
+    # and its energy register restarts with each one.
+    driver = server.driver({**CFG, "control_enabled": True})
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    connector = server.state("WB1").connector(1)
+
+    async def status(value):
+        await cp.call(call.StatusNotification(
+            connector_id=1, error_code=ChargePointErrorCode.no_error, status=value))
+
+    async def session_with(meter_start, *samples):
+        started = await cp.call(call.StartTransaction(
+            connector_id=1, id_tag=ocpp16.ID_TAG, meter_start=meter_start,
+            timestamp="2026-11-17T10:00:00Z"))
+        for sample in samples:
+            await cp.call(call.MeterValues(
+                connector_id=1, transaction_id=started.transaction_id, meter_value=[{
+                    "timestamp": "2026-11-17T10:00:10Z",
+                    "sampled_value": [{"value": str(sample), "unit": "Wh",
+                                       "measurand": "Energy.Active.Import.Register"}]}]))
+        return started.transaction_id
+
+    await status(ChargePointStatus.preparing)
+    await asyncio.sleep(0.1)
+    assert cp.remote_starts == []  # under control, a car with nothing to take waits
+    assert (await driver.set_limit(8)).detail == "pending_transaction"
+    await driver.set_limit(10)     # the ramp does not start it twice
+    await _until(lambda: cp.remote_starts)
+    first = await session_with(9, 0, 2000)
+    assert cp.remote_starts == [(1, ocpp16.ID_TAG)]
+    assert driver.telemetry().session_energy_kwh == pytest.approx(2.0)
+
+    assert (await driver.pause()).accepted
+    await cp.call(call.StopTransaction(meter_stop=2000, timestamp="2026-11-17T11:00:00Z",
+                                       transaction_id=first, reason="Local"))
+    await status(ChargePointStatus.finishing)
+    assert (connector.stop_reason, connector.ocpp_status) == ("Local", "Finishing")
+    assert driver.telemetry().session_energy_kwh == pytest.approx(2.0)
+
+    connector.start_sent_at = None  # past the retry window
+    await driver.set_limit(6)
+    await _until(lambda: len(cp.remote_starts) == 2)
+    await session_with(7, 0, 500)
+    assert driver.telemetry().session_energy_kwh == pytest.approx(2.5)  # the plug-in, not the transaction
+    await status(ChargePointStatus.available)
+    assert driver.telemetry().session_energy_kwh is None
+    await _close(session, ws, task)
+
+
+async def test_handing_back_a_car_left_without_a_session_starts_it(server):
+    driver = server.driver({**CFG, "control_enabled": True})
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                          status=ChargePointStatus.finishing))
+    await driver.release()
+    assert cp.remote_starts == [(1, ocpp16.ID_TAG)]
+    assert _limit(cp.profiles[-1][1]) == 16 and cp.cleared == []
     await _close(session, ws, task)
 
 
@@ -211,9 +281,8 @@ async def test_session_telemetry_and_own_tx_profile(server):
                                           status=ChargePointStatus.charging))
     started = await cp.call(call.StartTransaction(connector_id=1, id_tag="tag", meter_start=1000,
                                                   timestamp="2026-11-17T10:00:00Z"))
-    await _until(lambda: cp.profiles)
+    await _until(lambda: cp.profiles and cp.profiles[-1][1]["charging_profile_purpose"] == "TxProfile")
     _, profile = cp.profiles[-1]
-    assert profile["charging_profile_purpose"] == "TxProfile"
     assert profile["charging_profile_id"] == ocpp16.TX_PROFILE_ID
     assert profile["stack_level"] == ocpp16.STACK_LEVEL
     assert profile["transaction_id"] == started.transaction_id
@@ -243,14 +312,18 @@ async def test_session_telemetry_and_own_tx_profile(server):
     assert (await driver.pause()).accepted
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 0
 
-    await driver.release()  # control switched off: our TxProfile goes
-    assert cp.cleared[-1]["id"] == ocpp16.TX_PROFILE_ID
-    # The default was already cleared at connection (monitor mode): not resent.
-    assert server.state("WB1").default_profile is False
+    await driver.release()  # control switched off: the session goes on at the maximum
+    _, profile = cp.profiles[-1]
+    assert profile["charging_profile_id"] == ocpp16.TX_PROFILE_ID and _limit(profile) == 16
+    assert "valid_to" not in profile  # nobody is left to renew it
+    # The default was already the maximum since connection (monitor mode): not resent.
+    assert server.state("WB1").default_profile == 16
     assert driver.telemetry().limit_a is None and not server.controlled["WB1"]
 
-    await driver.async_close()
-    assert cp.cleared and cp.cleared[-1]["id"] == ocpp16.TX_PROFILE_ID  # only our own profile
+    await driver.async_close(6)  # shutdown under control: the session keeps the safe current
+    _, profile = cp.profiles[-1]
+    assert _limit(profile) == 6 and "valid_to" not in profile
+    assert cp.cleared == []  # never: a V2C Trydan would end the session
     assert server._runner is None  # last driver gone -> listener closed
     await _close(session, ws, task)
 
@@ -386,7 +459,8 @@ async def test_reconnect_without_boot_syncs_the_default_once(server):
     await asyncio.sleep(0.1)
     assert cp2.profiles == []                         # unchanged: not rewritten
     await driver.release()
-    await _until(lambda: cp2.cleared and cp2.cleared[-1]["id"] == ocpp16.DEFAULT_PROFILE_ID)
+    assert [(p["charging_profile_id"], _limit(p)) for _, p in cp2.profiles] == [
+        (ocpp16.DEFAULT_PROFILE_ID, 16)]
     await _close(session, ws, task)
 
 

@@ -1802,7 +1802,8 @@
           "vehicle_capacity_kwh": "Capacitat de la bateria del cotxe (opcional)",
           "auth_secret": "Contrasenya OCPP (opcional)",
           "ocpp_port": "Port del servidor OCPP",
-          "latency_s": "Latència ordre→potència"
+          "latency_s": "Latència ordre→potència",
+          "outside_grid_meter": "El carregador és fora de la pinça de xarxa (el sensor de xarxa no en veu el consum)"
         }
       },
       "charger_departures": {
@@ -3136,6 +3137,8 @@
           "negative_price": "Preu negatiu",
           "planned": "Hora planificada",
           "waiting_cheap_slot": "Esperant hora barata",
+          "target_reached": "Objectiu assolit",
+          "no_target": "Falta l'objectiu de càrrega",
           "solar": "Excedent solar",
           "solar_min": "Solar + mínim",
           "telemetry_incomplete": "Telemetria incompleta",
@@ -3541,6 +3544,9 @@
       "charger_battery_until_pct": {
         "name": "Bateria primer fins a"
       },
+      "charger_limit_a": {
+        "name": "Límit de corrent"
+      },
       "charger_home_reserve_soc": {
         "name": "SOC de reserva per a la casa"
       },
@@ -3549,9 +3555,6 @@
       },
       "charger_target_soc": {
         "name": "SOC objectiu del cotxe"
-      },
-      "charger_max_price": {
-        "name": "Preu màxim"
       }
     },
     "button": {

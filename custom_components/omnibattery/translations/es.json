@@ -1802,7 +1802,8 @@
           "vehicle_capacity_kwh": "Capacidad de la batería del coche (opcional)",
           "auth_secret": "Contraseña OCPP (opcional)",
           "ocpp_port": "Puerto del servidor OCPP",
-          "latency_s": "Latencia orden→potencia"
+          "latency_s": "Latencia orden→potencia",
+          "outside_grid_meter": "El cargador está fuera de la pinza de red (el sensor de red no ve su consumo)"
         }
       },
       "charger_departures": {
@@ -3136,6 +3137,8 @@
           "negative_price": "Precio negativo",
           "planned": "Hora planificada",
           "waiting_cheap_slot": "Esperando hora barata",
+          "target_reached": "Objetivo alcanzado",
+          "no_target": "Falta el objetivo de carga",
           "solar": "Excedente solar",
           "solar_min": "Solar + mínimo",
           "telemetry_incomplete": "Telemetría incompleta",
@@ -3541,6 +3544,9 @@
       "charger_battery_until_pct": {
         "name": "Batería primero hasta"
       },
+      "charger_limit_a": {
+        "name": "Límite de corriente"
+      },
       "charger_home_reserve_soc": {
         "name": "SOC de reserva para la casa"
       },
@@ -3549,9 +3555,6 @@
       },
       "charger_target_soc": {
         "name": "SOC objetivo del coche"
-      },
-      "charger_max_price": {
-        "name": "Precio máximo"
       }
     },
     "button": {

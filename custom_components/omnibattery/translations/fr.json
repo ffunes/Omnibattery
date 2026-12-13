@@ -1802,7 +1802,8 @@
           "vehicle_capacity_kwh": "Capacité de la batterie du véhicule (optionnel)",
           "auth_secret": "Mot de passe OCPP (optionnel)",
           "ocpp_port": "Port du serveur OCPP",
-          "latency_s": "Latence ordre→puissance"
+          "latency_s": "Latence ordre→puissance",
+          "outside_grid_meter": "La borne est hors du compteur réseau (le capteur réseau ne voit pas sa puissance)"
         }
       },
       "charger_departures": {
@@ -3136,6 +3137,8 @@
           "negative_price": "Prix négatif",
           "planned": "Heure planifiée",
           "waiting_cheap_slot": "En attente d'une heure bon marché",
+          "target_reached": "Objectif atteint",
+          "no_target": "Aucun objectif de charge",
           "solar": "Surplus solaire",
           "solar_min": "Solaire + minimum",
           "telemetry_incomplete": "Télémétrie incomplète",
@@ -3541,6 +3544,9 @@
       "charger_battery_until_pct": {
         "name": "Batterie d'abord jusqu'à"
       },
+      "charger_limit_a": {
+        "name": "Limite de courant"
+      },
       "charger_home_reserve_soc": {
         "name": "SOC de réserve maison"
       },
@@ -3549,9 +3555,6 @@
       },
       "charger_target_soc": {
         "name": "SOC cible du véhicule"
-      },
-      "charger_max_price": {
-        "name": "Prix maximum"
       }
     },
     "button": {
