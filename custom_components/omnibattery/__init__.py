@@ -237,6 +237,8 @@ from .const import (
     IDLE_RUNAWAY_GRACE_S,
     DISCHARGE_MIN_SOC_REENTRY_MARGIN,
     MIN_CHARGE_HYSTERESIS_PERCENT,
+    EXCLUDED_DEVICE_SETTLE_S,
+    EXCLUDED_DEVICE_MAX_SETTLE_S,
     DEBUG_CONTROL_LOOP_DETAIL,
 )
 from .infra.lifecycle import is_reload_pending
@@ -850,6 +852,8 @@ class ChargeDischargeController:
         self._scarce_solar_latched = False
         self._no_pd_command_delay = config_entry.data.get(CONF_NO_PD_COMMAND_DELAY, DEFAULT_NO_PD_COMMAND_DELAY)
         self._no_pd_debounce_unsub = None  # cancel handle for a pending debounced cycle
+        self._excluded_settle_unsub = None  # cancel handle for excluded-device settle (#1048)
+        self._excluded_settle_first_monotonic = None
         self.enable_system_power_limits = config_entry.data.get(
             CONF_ENABLE_SYSTEM_POWER_LIMITS,
             (
@@ -9126,6 +9130,7 @@ class ChargeDischargeController:
         """Stop entry-owned control/pricing tasks before hardware teardown."""
         self._unloading = True
         self._cancel_no_pd_debounced_run()
+        self._cancel_excluded_settle_run()
         current = asyncio.current_task()
         tasks = {
             task
@@ -9161,6 +9166,10 @@ class ChargeDischargeController:
         """
         if getattr(self, "_unloading", False):
             return
+        has_excluded_settle = (
+            now is None
+            and ChargeDischargeController._has_active_metered_excluded_devices(self)
+        )
         # No-PD command delay (debounce): on a sensor event, defer the cycle by
         # the configured delay and collapse any further events in that window into
         # the single deferred run, which reads the latest sensor value at fire time.
@@ -9168,6 +9177,21 @@ class ChargeDischargeController:
         # timer (now is a datetime) is never deferred.
         if now is None and self.no_pd_mode_enabled and self._no_pd_command_delay > 0:
             self._schedule_no_pd_debounced_run()
+            return
+        # Excluded-device settle (#1048): when enabled, metered excluded devices
+        # exist, defer grid-sensor events briefly so derived/template excluded
+        # sensors finish updating before calculate_adjustment() samples them.
+        if has_excluded_settle:
+            if self._min_cycle_interval_s > 0:
+                elapsed = time.monotonic() - self._last_cycle_monotonic
+                if elapsed + EXCLUDED_DEVICE_SETTLE_S < self._min_cycle_interval_s:
+                    if DEBUG_CONTROL_LOOP_DETAIL:
+                        _LOGGER.debug(
+                            "Event trigger throttled: %.2fs since last cycle < %.2fs min interval",
+                            elapsed, self._min_cycle_interval_s,
+                        )
+                    return
+            ChargeDischargeController._schedule_excluded_settle_run(self)
             return
         # Event-driven rate limit: drop a consumption-sensor trigger that lands
         # within _min_cycle_interval_s of the last cycle, so a fast-publishing
@@ -9191,7 +9215,8 @@ class ChargeDischargeController:
         async with self._control_lock:
             previous_cycle_monotonic = self._last_cycle_monotonic
             # Safety-timer pacing (#654): a tick inside the user's pacing window
-            # (No-PD Command Delay, else PD Min Cycle Interval) still runs the
+            # (No-PD Command Delay, else PD Min Cycle Interval) or while an
+            # excluded-device settle timer is pending still runs the
             # structural/safety review, but keeps the last command instead of
             # acting on a fresh meter sample. Otherwise a fast meter turns the
             # 2 s timer into a command every tick, defeating both settings.
@@ -9202,8 +9227,13 @@ class ChargeDischargeController:
             )
             self._timer_tick_paced = (
                 now is not None
-                and pace_s > 0
-                and time.monotonic() - previous_cycle_monotonic < pace_s
+                and (
+                    (
+                        pace_s > 0
+                        and time.monotonic() - previous_cycle_monotonic < pace_s
+                    )
+                    or getattr(self, "_excluded_settle_unsub", None) is not None
+                )
             )
             self._last_cycle_monotonic = time.monotonic()
             self._cycle_kept_last_command = False
@@ -9216,6 +9246,17 @@ class ChargeDischargeController:
             if now is not None and self._cycle_kept_last_command:
                 self._last_cycle_monotonic = previous_cycle_monotonic
 
+    def _has_active_metered_excluded_devices(self) -> bool:
+        """Return whether any enabled excluded device uses a numeric power sensor."""
+        entry = getattr(self, "config_entry", None)
+        data = getattr(entry, "data", None) or {}
+        return any(
+            device.get("enabled", True)
+            and not device.get("ev_charger_no_telemetry", False)
+            and bool(device.get("power_sensor"))
+            for device in (data.get("excluded_devices") or [])
+        )
+
     def _schedule_no_pd_debounced_run(self):
         """Arm a one-shot deferred control cycle for the no-PD command delay.
 
@@ -9225,8 +9266,11 @@ class ChargeDischargeController:
         """
         if self._no_pd_debounce_unsub is not None:
             return
+        delay = self._no_pd_command_delay
+        if ChargeDischargeController._has_active_metered_excluded_devices(self):
+            delay = max(delay, EXCLUDED_DEVICE_SETTLE_S)
         self._no_pd_debounce_unsub = async_call_later(
-            self.hass, self._no_pd_command_delay, self._fire_no_pd_debounced_run
+            self.hass, delay, self._fire_no_pd_debounced_run
         )
 
     @callback
@@ -9274,6 +9318,74 @@ class ChargeDischargeController:
         if self._no_pd_debounce_unsub is not None:
             self._no_pd_debounce_unsub()
             self._no_pd_debounce_unsub = None
+
+    def _schedule_excluded_settle_run(self, delay: float | None = None) -> None:
+        """Defer an event-driven cycle briefly so derived excluded sensors catch up."""
+        now_mono = time.monotonic()
+        if delay is None:
+            first = getattr(self, "_excluded_settle_first_monotonic", None)
+            if first is None:
+                self._excluded_settle_first_monotonic = now_mono
+                delay = EXCLUDED_DEVICE_SETTLE_S
+            else:
+                cap_remaining = (first + EXCLUDED_DEVICE_MAX_SETTLE_S) - now_mono
+                if cap_remaining <= 0.01:
+                    return
+                delay = min(EXCLUDED_DEVICE_SETTLE_S, cap_remaining)
+                unsub = getattr(self, "_excluded_settle_unsub", None)
+                if unsub is not None:
+                    unsub()
+                    self._excluded_settle_unsub = None
+        elif getattr(self, "_excluded_settle_unsub", None) is not None:
+            return
+        self._excluded_settle_unsub = async_call_later(
+            self.hass, delay, self._fire_excluded_settle_run
+        )
+
+    @callback
+    def _fire_excluded_settle_run(self, _now) -> None:
+        """Launch the settled control cycle as a config-entry background task."""
+        self._excluded_settle_unsub = None
+        self._excluded_settle_first_monotonic = None
+        if getattr(self, "_unloading", False):
+            return
+        coroutine = self._run_excluded_settle_cycle()
+        create = getattr(self, "_create_entry_background_task", None)
+        if callable(create):
+            create(coroutine, "omnibattery_excluded_settle_cycle")
+        else:
+            self.config_entry.async_create_background_task(
+                self.hass, coroutine, "omnibattery_excluded_settle_cycle"
+            )
+
+    async def _run_excluded_settle_cycle(self) -> None:
+        """Run the control cycle once the excluded-device settle window closes."""
+        async with self._control_lock:
+            if getattr(self, "_unloading", False):
+                return
+            if getattr(self, "_excluded_settle_unsub", None) is not None:
+                return
+            if self._min_cycle_interval_s > 0:
+                remaining = self._min_cycle_interval_s - (
+                    time.monotonic() - self._last_cycle_monotonic
+                )
+                if remaining > 0.01:
+                    ChargeDischargeController._schedule_excluded_settle_run(
+                        self, delay=remaining
+                    )
+                    return
+            self._timer_tick_paced = False
+            self._last_cycle_monotonic = time.monotonic()
+            self._cycle_kept_last_command = False
+            await self._run_control_cycle()
+
+    def _cancel_excluded_settle_run(self) -> None:
+        """Cancel any pending excluded-device settle timer."""
+        unsub = getattr(self, "_excluded_settle_unsub", None)
+        if unsub is not None:
+            unsub()
+            self._excluded_settle_unsub = None
+        self._excluded_settle_first_monotonic = None
 
     async def _apply_phase_safety_review(self) -> None:
         """Re-limit already-running automatic commands after a phase event.

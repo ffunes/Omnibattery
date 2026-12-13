@@ -724,6 +724,14 @@ DEFAULT_GRID_FILTER_TAU = 2.0
 # (0 = act on every event, paced only by CONF_PD_MIN_CYCLE_INTERVAL).
 DEFAULT_NO_PD_MODE_ENABLED = False
 DEFAULT_NO_PD_COMMAND_DELAY = 0.0
+# Settle window (s) after a grid-sensor event when enabled, metered excluded
+# devices exist (#1048). Templates derived from the grid meter update on a
+# subsequent event-loop turn (~20 ms later), so sampling immediately against the
+# new grid value sees pre-update excluded power and creates a phantom export or
+# import spike. Re-arming on back-to-back events is capped so fast meters never
+# starve control.
+EXCLUDED_DEVICE_SETTLE_S = 0.25
+EXCLUDED_DEVICE_MAX_SETTLE_S = 1.0
 DEFAULT_TARGET_GRID_POWER = 0
 DEFAULT_ENABLE_SYSTEM_POWER_LIMITS = False
 DEFAULT_SYSTEM_MAX_CHARGE_POWER = 0       # 0 = disabled
