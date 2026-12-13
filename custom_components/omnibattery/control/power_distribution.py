@@ -151,7 +151,7 @@ class PowerDistribution:
         # What each share is measured against: the power limit on discharge,
         # the room left on charge. The cap below stays the power limit either way.
         weights = (
-            charge_allocation_weights(available_batteries, limits)
+            charge_allocation_weights(available_batteries, limits, self._controller)
             if is_charging
             else limits
         )

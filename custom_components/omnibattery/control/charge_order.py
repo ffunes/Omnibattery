@@ -67,8 +67,36 @@ def _is_dc_coupled(coordinator) -> bool:
     return bool(getattr(getattr(coordinator, "driver", None), "dc_coupled", False))
 
 
-def battery_remaining_kwh(coordinator):
-    """How much room a battery still has, in kWh, or None if unknown."""
+def charge_ceiling_soc(coordinator, controller=None) -> float:
+    """The state of charge this battery is being charged to.
+
+    Normally its configured ``max_soc``. While a Weekly Full Charge or a Force
+    Full Charge runs, the controller lifts it to 100 % (``_charge_ceiling_soc``),
+    and the room has to be measured against that too. Measured against
+    ``max_soc``, a battery that has reached it reads as full, its share of the
+    charge drops to nothing, and it sits idle until every other battery has
+    reached its own ``max_soc``, with the run's deadline still ahead.
+    Observed: a 2.5 kW battery at its 95 % max_soc took 0 W for two and a half
+    hours of a weekly grid charge beside a battery still filling, while the plan
+    had it charging alongside; the watts its partner could not take were not
+    drawn at all.
+
+    Only a numeric answer is taken; anything else falls back to ``max_soc``.
+    """
+    ceiling = getattr(controller, "_charge_ceiling_soc", None) if controller is not None else None
+    if callable(ceiling):
+        value = ceiling(coordinator)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    return float(getattr(coordinator, "max_soc", 100) or 100)
+
+
+def battery_remaining_kwh(coordinator, controller=None):
+    """How much room a battery still has, in kWh, or None if unknown.
+
+    Measured to :func:`charge_ceiling_soc`; without a controller, to the
+    battery's own ``max_soc``.
+    """
     capacity = getattr(coordinator, "battery_capacity_kwh", 0) or 0
     if capacity <= 0 and coordinator.data:
         capacity = coordinator.data.get("battery_total_energy") or 0
@@ -77,7 +105,7 @@ def battery_remaining_kwh(coordinator):
     soc = coordinator.data.get("battery_soc") if coordinator.data else None
     if soc is None:
         return None
-    ceiling = float(getattr(coordinator, "max_soc", 100) or 100)
+    ceiling = charge_ceiling_soc(coordinator, controller)
     return max(0.0, capacity * (ceiling - float(soc)) / 100.0)
 
 
@@ -89,7 +117,7 @@ def time_to_full_h(controller, coordinator) -> float:
     of charge says nothing about who is at risk of not finishing before the sun
     goes.
     """
-    remaining = battery_remaining_kwh(coordinator)
+    remaining = battery_remaining_kwh(coordinator, controller)
     if remaining is None:
         return 0.0
     limit = controller._battery_power_limit(coordinator, True)
@@ -98,7 +126,7 @@ def time_to_full_h(controller, coordinator) -> float:
     return remaining / (limit / 1000.0)
 
 
-def charge_allocation_weights(batteries, limits) -> dict:
+def charge_allocation_weights(batteries, limits, controller=None) -> dict:
     """What each battery's share of a charge surplus is measured against.
 
     The room it has left, so the fleet finishes together rather than the fastest
@@ -106,10 +134,12 @@ def charge_allocation_weights(batteries, limits) -> dict:
     the power limits -- the previous behaviour -- when the room cannot be worked
     out for *every* battery: a mixed sum of watt-hours and watts is not a
     weaker answer, it is a meaningless one.
+
+    ``controller`` supplies the charge ceiling (see :func:`charge_ceiling_soc`).
     """
     weights = {}
     for coordinator in batteries:
-        remaining = battery_remaining_kwh(coordinator)
+        remaining = battery_remaining_kwh(coordinator, controller)
         if remaining is None:
             return dict(limits)
         weights[coordinator] = remaining * 1000.0
@@ -145,7 +175,7 @@ def charge_outlook_kwh(controller, now=None):
         # Nothing to concentrate the scarce kilowatt-hours into, so the question
         # does not arise. Measuring against the fleet instead is the trap above.
         return None
-    dc_room = sum(battery_remaining_kwh(c) or 0.0 for c in dc_coupled)
+    dc_room = sum(battery_remaining_kwh(c, controller) or 0.0 for c in dc_coupled)
 
     now = now or dt_util.now()
     # One clock for both halves -- see the module docstring.
@@ -233,7 +263,7 @@ def charge_order(controller, batteries) -> list:
         head_start = 1.1 if coordinator in active else 1.0
         if scarce:
             efficient = 0 if _is_dc_coupled(coordinator) else 1
-            room = (battery_remaining_kwh(coordinator) or 0.0) * head_start
+            room = (battery_remaining_kwh(coordinator, controller) or 0.0) * head_start
             return (chosen, efficient, -room)
         return (chosen, -time_to_full_h(controller, coordinator) * head_start)
 

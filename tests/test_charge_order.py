@@ -16,6 +16,7 @@ import pytest
 from custom_components.omnibattery.control import charge_order as mod
 from custom_components.omnibattery.control.charge_order import (
     battery_remaining_kwh,
+    charge_ceiling_soc,
     charge_order,
     charge_outlook_kwh,
     scarce_solar_day,
@@ -539,6 +540,76 @@ def test_the_head_battery_reaches_its_own_rating():
     ]
     assert _split(batteries, 2500)["Marstek"] == 2420    # the old, capped figure
     assert _split(batteries, 6828)["Marstek"] == 2500    # the whole surplus
+
+
+# ----------------------------------------------------------------------
+# the room is measured to the ceiling the controller charges to
+# ----------------------------------------------------------------------
+def _weekly_night():
+    """A weekly grid charge on the night it was observed: the 2.5 kW battery
+    has reached its 95 % max_soc, the other is still filling and derated by its
+    temperature limit to 1900 W. The plan had the first one charging alongside."""
+    return [
+        _battery("Venus", capacity=5.12, soc=95, limit_w=2500, max_soc=95),
+        _battery("Zendure", capacity=7.68, soc=60, limit_w=1900, max_soc=95),
+    ]
+
+
+def _split_with_ceiling(batteries, watts, ceiling):
+    distributor = _distributor(batteries)
+    distributor._controller._charge_ceiling_soc = ceiling
+    allocation = distributor._distribute_power_by_limits(watts, batteries, is_charging=True)
+    return {c.name: allocation[c] for c in batteries}
+
+
+def test_a_weekly_charge_shares_by_the_room_to_100_percent():
+    """Measured to max_soc the battery at 95 % weighed nothing: it took 0 W and
+    the 700 W its partner could not take were not drawn at all."""
+    split = _split_with_ceiling(_weekly_night(), 2600, lambda _c: 100.0)
+    assert split == {"Venus": 700, "Zendure": 1900}
+
+
+def test_outside_a_weekly_charge_max_soc_still_means_full():
+    split = _split_with_ceiling(_weekly_night(), 2600, lambda c: float(c.max_soc))
+    assert split == {"Venus": 0, "Zendure": 1900}
+
+
+def test_the_room_follows_the_controllers_ceiling():
+    battery = _battery("Venus", capacity=5.12, soc=95, limit_w=2500, max_soc=95)
+    controller = _controller([battery])
+    assert battery_remaining_kwh(battery, controller) == 0.0
+    controller._charge_ceiling_soc = lambda _c: 100.0
+    assert battery_remaining_kwh(battery, controller) == pytest.approx(0.256)
+    assert time_to_full_h(controller, battery) == pytest.approx(0.1024)
+
+
+@pytest.mark.parametrize(("weekly", "expected"), [
+    (True, {"Venus": 700, "Zendure": 1900}),
+    (False, {"Venus": 0, "Zendure": 1900}),
+])
+def test_the_controllers_own_ceiling_drives_the_split(weekly, expected):
+    """The controller's real ``_charge_ceiling_soc``, with the weekly run
+    pending and without it."""
+    from custom_components.omnibattery import ChargeDischargeController
+
+    state = SimpleNamespace(_weekly_charge_mgr=SimpleNamespace(
+        is_active=lambda: weekly, skips=lambda _c: False,
+    ))
+    split = _split_with_ceiling(
+        _weekly_night(), 2600,
+        lambda c: ChargeDischargeController._charge_ceiling_soc(state, c),
+    )
+    assert split == expected
+
+
+def test_a_ceiling_that_is_not_a_number_falls_back_to_max_soc():
+    """A stub controller answers anything; only a real figure is taken."""
+    battery = _battery("Venus", capacity=5.12, soc=90, limit_w=2500, max_soc=95)
+    controller = SimpleNamespace(_charge_ceiling_soc=lambda _c: object())
+    assert charge_ceiling_soc(battery, controller) == 95.0
+    controller._charge_ceiling_soc = lambda _c: True
+    assert charge_ceiling_soc(battery, controller) == 95.0
+    assert charge_ceiling_soc(battery) == 95.0
 
 
 # ----------------------------------------------------------------------
