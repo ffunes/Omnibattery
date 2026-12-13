@@ -2887,8 +2887,8 @@ class MarstekVenusPanel extends HTMLElement {
       ["baterias", "mdi:battery-high", this._t("tabBaterias")],
       ["control", "mdi:tune-variant", this._t("tabControl")],
     ];
-    // Managed EV chargers: the tab exists only when a charger does.
-    if (this._chargerDevices().length) TABS.push(["coche", "mdi:car-electric", this._t("tabCoche")]);
+    // Managed EV chargers: the tab exists only when a charger does, between Batteries and Control.
+    if (this._chargerDevices().length) TABS.splice(2, 0, ["coche", "mdi:car-electric", this._t("tabCoche")]);
     this._tabEls = {};
     for (const [id, icon, label] of TABS) {
       const t = document.createElement("button");

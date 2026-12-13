@@ -66,6 +66,13 @@ def test_coche_tab_model_and_plan(tmp_path):
     assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
 
 
+def test_coche_tab_sits_between_batteries_and_control():
+    source = PANEL.read_text(encoding="utf-8")
+    tabs = source[source.index("const TABS = ["):source.index("this._tabEls = {};")]
+    assert tabs.index('["baterias"') < tabs.index('["control"')
+    assert 'TABS.splice(2, 0, ["coche"' in tabs
+
+
 def test_panel_labels_exist_in_all_six_languages():
     source = PANEL.read_text(encoding="utf-8")
     for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional",
