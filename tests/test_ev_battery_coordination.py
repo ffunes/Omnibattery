@@ -59,6 +59,19 @@ def test_a_car_outside_the_grid_meter_is_added_to_the_reading():
     assert loads.calculate_adjustment() == 0
 
 
+def test_the_money_count_adds_a_car_outside_the_grid_meter_once():
+    # The savings card prices the grid reading plus what the sensor misses.
+    outside = ManagedLoadPolicy("car", 0.0, 6400.0, False, False, None, "excluded", unseen_w=6400.0)
+    assert _with_manager(_controller([]), outside).unmetered_power_w() == 6400
+    # inside the meter the reading already has the car
+    assert _with_manager(_controller([]), _policy()).unmetered_power_w() == 0
+    # its excluded twin on the same sensor is not counted on top (D10)
+    twin = _device(power_sensor="sensor.wb", included_in_consumption=False)
+    loads = _with_manager(_controller([twin], {"sensor.wb": _state(6400)}), outside)
+    loads._config_entry.data["chargers"] = [{"charger_key": "car", "power_sensor": "sensor.wb"}]
+    assert loads.unmetered_power_w() == 6400
+
+
 def test_a_charger_outside_the_grid_meter_is_not_in_the_home_figures():
     from custom_components.omnibattery import _excluded_devices_panel_config
     from custom_components.omnibattery.chargers.setup import history_load_devices

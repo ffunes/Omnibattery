@@ -1109,10 +1109,11 @@ class ExternalLoads:
 
         They draw from the same billing meter, so the money count adds them to
         the grid reading. A device with Enabled off is counted too: the battery
-        ignores it, the meter does not.
+        ignores it, the meter does not. A managed charger outside the grid
+        meter counts as well, once (its excluded twin is left out, D10).
         """
-        total = 0.0
-        for device in self._config_entry.data.get("excluded_devices", []):
+        total = sum(p.unseen_w for p in self._managed_policies())
+        for device in self._excluded_devices():
             if device.get("included_in_consumption", True):
                 continue
             if device.get("ev_charger_no_telemetry", False):
