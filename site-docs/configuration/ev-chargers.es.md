@@ -33,7 +33,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 
 ## Qué verás
 
-Una pestaña **Coche** en el panel de Omnibattery y un dispositivo por cargador con:
+Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y un dispositivo por cargador. Cada opción de la tarjeta se explica sola e indica su valor por defecto: pasa el ratón por su nombre, o tócalo en el móvil. El dispositivo tiene:
 
 | Entidad | Para qué |
 |---|---|
