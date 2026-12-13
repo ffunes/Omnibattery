@@ -73,6 +73,14 @@ REPAIR_AFTER_FAILURES = 5
 DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
 
 
+def _utc(moment: datetime) -> datetime:
+    """The pricing engine's clock (slots, plan rows, sales) is naive local
+    time (``local_now``); the car's is aware UTC."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=dt_util.get_default_time_zone())
+    return dt_util.as_utc(moment)
+
+
 @dataclass(frozen=True)
 class ManagedLoadPolicy:
     key: str
@@ -478,11 +486,16 @@ class EVChargingManager:
             self.plans.pop(key, None)
             self._plan_changed(key)
             return
+        from ..pricing import PriceSlot
+
         pricing = getattr(self.controller, "_pricing_mgr", None)
         try:
-            slots = pricing.get_future_price_slots(horizon_end=departure) if pricing else []
+            slots = pricing.get_future_price_slots(
+                horizon_end=dt_util.as_local(departure).replace(tzinfo=None)
+            ) if pricing else []
         except Exception:  # noqa: BLE001 - no prices = provisional empty plan
             slots = []
+        slots = [PriceSlot(_utc(s.start), _utc(s.end), s.price) for s in slots]
         caps = driver.capabilities()
         tel = self._telemetry.get(key)
         # ponytail: no solar credit before departure (conservative); the hourly
@@ -578,9 +591,10 @@ class EVChargingManager:
             return intervals
         out = []
         for item in intervals:
+            start, end = _utc(item.start), _utc(item.end)
             kwh = sum(
                 q.power_w / 1000.0
-                * max(0.0, (min(q.end, item.end) - max(q.start, item.start)).total_seconds()) / 3600
+                * max(0.0, (min(q.end, end) - max(q.start, start)).total_seconds()) / 3600
                 for q in quarters
             )
             if kwh > 0:
@@ -596,7 +610,7 @@ class EVChargingManager:
         hps = getattr(ctrl, "_high_price_discharge_mgr", None)
         plan = getattr(hps, "plan", None)
         windows += [(a.start, a.end) for a in getattr(plan, "allocations", ()) or ()]
-        return windows
+        return [(_utc(a), _utc(b)) for a, b in windows]
 
     def _import_margin_w(self, key: str) -> dict[datetime, float] | None:
         """Per-quarter import room for the car: the cap minus the house's net
@@ -611,7 +625,7 @@ class EVChargingManager:
         for start, end, solar_kwh, load_kwh, *_ in rows:
             hours = (end - start).total_seconds() / 3600
             if hours > 0:
-                margin[start] = max(0.0, cap - max(0.0, (load_kwh - solar_kwh) / hours * 1000))
+                margin[_utc(start)] = max(0.0, cap - max(0.0, (load_kwh - solar_kwh) / hours * 1000))
         return margin
 
     def plan_attributes(self, key: str) -> dict | None:

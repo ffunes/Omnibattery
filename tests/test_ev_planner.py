@@ -184,13 +184,49 @@ def test_cheap_mode_without_a_departure_plans_until_the_next_eight():
         lambda horizon_end=None: seen.update(end=horizon_end) or _slots((0.3, 0.1)))
     manager.replan("k", T0)
     assert [q.price for q in manager.plans["k"].quarters] == [0.1]
-    local = dt_util.as_local(seen["end"])
-    assert (local.hour, local.minute) == (8, 0)
-    assert timedelta(0) < seen["end"] - T0 <= timedelta(days=1)
+    end = seen["end"]  # the engine's clock: naive local
+    assert end.tzinfo is None and (end.hour, end.minute) == (8, 0)
+    assert timedelta(0) < end - dt_util.as_local(T0).replace(tzinfo=None) <= timedelta(days=1)
     # A guaranteed departure in a solar mode still needs a real one.
     manager.entry.data["chargers"][0].update(mode="solar", guarantee_departure=True)
     manager.replan("k", T0)
     assert "k" not in manager.plans
+
+
+def test_cheap_mode_plans_on_the_engines_naive_local_clock():
+    """Live 2026-12-13: the engine's price slots, sale windows and plan rows
+    are naive local time, the car's clock is aware UTC. Comparing them raised,
+    the error read as «no prices», and Cheapest hours waited at 0 A inside the
+    cheapest hour there is."""
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.omnibattery.pricing import PriceSlot
+    from custom_components.omnibattery.pricing.chronological import EnergyInterval
+    from custom_components.omnibattery.pricing.engine import PricingManager
+
+    previous = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(ZoneInfo("Europe/Madrid"))
+    try:
+        local = dt_util.as_local(T0).replace(tzinfo=None)
+        raw = [PriceSlot(local + i * Q, local + (i + 1) * Q, p)
+               for i, p in enumerate((0.3, 0.1, 0.1))]
+        manager = _manager({"mode": "cheap", "target_kwh": 0.92})  # one quarter at 3.68 kW
+        manager.controller._pricing_mgr.get_future_price_slots = (
+            lambda horizon_end=None: PricingManager._filter_future_slots(raw, horizon_end, now=local))
+        manager.controller.max_contracted_power = 6900
+        manager.controller._dp_eval_rows = tuple((s.start, s.end, 0.0, 0.25, 0.0) for s in raw)
+        manager.controller._dp_plan_sales = {PriceSlot(local + Q, local + 2 * Q, 0.3): 1}
+        manager.replan("k", T0)
+        plan = manager.plans["k"]
+        # The first 0.1 quarter is a sale: the second one, back on the UTC clock.
+        assert plan.reason == "ok" and [q.start for q in plan.quarters] == [T0 + 2 * Q]
+        assert manager._planned_w("k", T0 + 2 * Q) == pytest.approx(3680)
+        out = manager.reserve_import([EnergyInterval(s.start, s.end, 0.2, 0.0) for s in raw])
+        assert [round(i.reserved_import_kwh, 2) for i in out] == [0, 0, 0.92]
+    finally:
+        dt_util.set_default_time_zone(previous)
 
 
 def test_the_car_never_books_above_the_battery_charge_price_ceiling():
