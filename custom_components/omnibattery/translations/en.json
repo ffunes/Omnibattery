@@ -3427,6 +3427,9 @@
           "battery_first": "Battery first",
           "battery_until": "Battery up to X %"
         }
+      },
+      "charger_vehicle": {
+        "name": "Car on the charger"
       }
     },
     "number": {

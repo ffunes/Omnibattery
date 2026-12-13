@@ -314,6 +314,8 @@ def test_battery_supply_lets_the_battery_feed_the_car():
 class _Hass:
     def __init__(self):
         self.states = SimpleNamespace(get=lambda _e: None)
+        self.config_entries = SimpleNamespace(
+            async_update_entry=lambda entry, data: setattr(entry, "data", data))
 
     def async_create_task(self, coro, *_):
         return asyncio.get_running_loop().create_task(coro)
@@ -845,3 +847,20 @@ async def test_the_plan_is_rebuilt_when_the_car_is_identified(monkeypatch):
     assert len(planned) == 2 and manager.status("k")["vehicle"] == "Tesla"
     manager.prepare_cycle(NOW + timedelta(seconds=30))
     assert len(planned) == 2
+    # the user says it is the Leaf: that holds over the detection, and re-plans
+    manager.select_vehicle("k", 1)
+    manager.prepare_cycle(NOW + timedelta(seconds=40))
+    status = manager.status("k")
+    assert len(planned) == 4 and status["vehicle"] == "Leaf"
+    assert manager.config("k")["last_vehicle"] == 1
+    # unplugged: the pick ends with the session, and the dashboard keeps the last car
+    manager.drivers["k"].plugged = False
+    manager.prepare_cycle(NOW + timedelta(seconds=50))
+    status = manager.status("k")
+    assert status["vehicle"] is None and status["last_vehicle"] == "Leaf"
+    assert status["last_vehicle_soc_entity"] == "sensor.leaf_soc"
+    manager.select_vehicle("k", 1)  # nothing plugged in: no session to hold a pick
+    manager.drivers["k"].plugged = True
+    manager.prepare_cycle(NOW + timedelta(seconds=60))
+    status = manager.status("k")
+    assert status["vehicle"] == status["last_vehicle"] == "Tesla"  # the detection again

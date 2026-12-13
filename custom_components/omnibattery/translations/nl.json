@@ -3430,6 +3430,9 @@
           "battery_first": "Batterij eerst",
           "battery_until": "Batterij tot X %"
         }
+      },
+      "charger_vehicle": {
+        "name": "Auto aan de lader"
       }
     },
     "number": {

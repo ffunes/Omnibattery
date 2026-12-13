@@ -1026,8 +1026,9 @@ const DELTA_MV_RED = 250;
 // labelled with the entity's own name. The departure is a datetime: shown
 // read-only, a click opens HA's picker.
 const EV_CONTROLS = [
-  { key: "charger_mode", domain: "select", icon: "mdi:ev-station" },
   { key: "charger_control_enabled", domain: "switch", icon: "mdi:steering" },
+  { key: "charger_mode", domain: "select", icon: "mdi:ev-station" },
+  { key: "charger_vehicle", domain: "select", icon: "mdi:car-select" },
   { key: "charger_limit_a", domain: "number", icon: "mdi:current-ac" },
   { key: "charger_priority", domain: "select", icon: "mdi:solar-power-variant-outline" },
   { key: "charger_battery_until_pct", domain: "number", icon: "mdi:battery-arrow-up-outline" },
@@ -1520,6 +1521,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "How the car charges. Off: it does not charge. Fast: at the highest current the limits allow. Solar: only with solar surplus. Solar + minimum: always at least the charger's minimum current, more with surplus. Cheapest hours: in the cheapest hours before the next departure, as many as the target needs. Scheduled: follows the scheduled slots; outside them it is off. Default: Off.",
     charger_control_enabled: "On: Omnibattery sends the charging current to the charger. Off: monitor only; the card shows the current it would apply and no orders are sent. Default: off.",
+    charger_vehicle: "The car on the charger. It follows the cars' “connected” sensors on its own; pick one here if the detection gets it wrong. A pick by hand lasts until the car is unplugged. Default: the detected car.",
     charger_limit_a: "A ceiling for the charging current that can be moved while the car charges. A lower value applies at once and the Cheapest hours plan is recalculated with it. At the charger's maximum it limits nothing. It only acts with Omnibattery control on. Default: the charger's maximum (no limit).",
     charger_priority: "Who gets the solar surplus first in the solar modes. Car first: the car takes it and the battery gets what is left. Battery first: the battery charges before the car. Battery up to X %: battery first below that SOC, car first above it. The weekly full charge day forces Battery first; a departure at risk forces Car first. Default: Battery first.",
     charger_battery_until_pct: "Used with the priority “Battery up to X %”: the battery SOC at which the surplus goes to the car instead of the battery (2 % hysteresis). Default: 80 %.",
@@ -1640,6 +1642,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "Cómo carga el coche. Apagado: no carga. Rápido: a la corriente más alta que permiten los límites. Solar: solo con excedente solar. Solar + mínimo: siempre al menos la corriente mínima del cargador, y más si hay excedente. Horas baratas: en las horas más baratas antes de la próxima salida, las que hagan falta para el objetivo. Programado: sigue las franjas programadas; fuera de ellas está apagado. Por defecto: Apagado.",
     charger_control_enabled: "Activado: Omnibattery envía la corriente de carga al cargador. Desactivado: solo monitor; la tarjeta muestra la corriente que aplicaría y no se envían órdenes. Por defecto: desactivado.",
+    charger_vehicle: "El coche que está en el cargador. Cambia solo, según los sensores «conectado» de los coches; elige uno aquí si la detección falla. La elección manual dura hasta que se desenchufa el coche. Por defecto: el coche detectado.",
     charger_limit_a: "Un tope para la corriente de carga que se puede mover mientras el coche carga. Una bajada se aplica al momento y el plan de Horas baratas se recalcula con ella. En el máximo del cargador no limita nada. Solo actúa con Control Omnibattery activado. Por defecto: el máximo del cargador (sin límite).",
     charger_priority: "Quién recibe primero el excedente solar en los modos solares. Coche primero: lo toma el coche y la batería se queda con lo que sobra. Batería primero: la batería carga antes que el coche. Batería hasta X %: batería primero por debajo de ese SOC y coche primero por encima. El día de la carga completa semanal fuerza Batería primero; una salida en riesgo fuerza Coche primero. Por defecto: Batería primero.",
     charger_battery_until_pct: "Se usa con la prioridad «Batería hasta X %»: el SOC de la batería a partir del cual el excedente va al coche en vez de a la batería (histéresis del 2 %). Por defecto: 80 %.",
@@ -1760,6 +1763,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "Com carrega el cotxe. Apagat: no carrega. Ràpid: al corrent més alt que permeten els límits. Solar: només amb excedent solar. Solar + mínim: sempre almenys el corrent mínim del carregador, i més si hi ha excedent. Hores barates: a les hores més barates abans de la propera sortida, les que calguin per a l'objectiu. Programat: segueix les franges programades; fora d'elles està apagat. Per defecte: Apagat.",
     charger_control_enabled: "Activat: Omnibattery envia el corrent de càrrega al carregador. Desactivat: només monitor; la targeta mostra el corrent que aplicaria i no s'envien ordres. Per defecte: desactivat.",
+    charger_vehicle: "El cotxe que hi ha al carregador. Canvia sol, segons els sensors «connectat» dels cotxes; tria'n un aquí si la detecció falla. La tria manual dura fins que es desendolla el cotxe. Per defecte: el cotxe detectat.",
     charger_limit_a: "Un topall per al corrent de càrrega que es pot moure mentre el cotxe carrega. Una baixada s'aplica a l'instant i el pla d'Hores barates es recalcula amb ella. Al màxim del carregador no limita res. Només actua amb Control Omnibattery activat. Per defecte: el màxim del carregador (sense límit).",
     charger_priority: "Qui rep primer l'excedent solar en els modes solars. Cotxe primer: el pren el cotxe i la bateria es queda amb el que sobra. Bateria primer: la bateria carrega abans que el cotxe. Bateria fins a X %: bateria primer per sota d'aquest SOC i cotxe primer per sobre. El dia de la càrrega completa setmanal força Bateria primer; una sortida en risc força Cotxe primer. Per defecte: Bateria primer.",
     charger_battery_until_pct: "S'usa amb la prioritat «Bateria fins a X %»: el SOC de la bateria a partir del qual l'excedent va al cotxe en lloc de la bateria (histèresi del 2 %). Per defecte: 80 %.",
@@ -1880,6 +1884,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "Wie das Auto lädt. Aus: es lädt nicht. Schnell: mit dem höchsten Strom, den die Grenzen erlauben. Solar: nur mit Solarüberschuss. Solar + Minimum: immer mindestens der Mindeststrom der Wallbox, mit Überschuss mehr. Günstigste Stunden: in den günstigsten Stunden vor der nächsten Abfahrt, so viele wie das Ziel braucht. Geplant: folgt den geplanten Zeitfenstern; außerhalb ist es aus. Standard: Aus.",
     charger_control_enabled: "Ein: Omnibattery sendet den Ladestrom an die Wallbox. Aus: nur Beobachtung; die Karte zeigt den Strom, den es setzen würde, und es werden keine Befehle gesendet. Standard: aus.",
+    charger_vehicle: "Das Auto an der Wallbox. Folgt von selbst den „Verbunden“-Sensoren der Autos; hier eines wählen, wenn die Erkennung falsch liegt. Eine Auswahl von Hand gilt, bis das Auto ausgesteckt wird. Standard: das erkannte Auto.",
     charger_limit_a: "Eine Obergrenze für den Ladestrom, die sich während des Ladens verschieben lässt. Ein niedrigerer Wert gilt sofort und der Plan der Günstigsten Stunden wird damit neu berechnet. Am Maximum der Wallbox begrenzt sie nichts. Sie wirkt nur mit eingeschalteter Omnibattery-Steuerung. Standard: das Maximum der Wallbox (keine Begrenzung).",
     charger_priority: "Wer den Solarüberschuss in den Solarmodi zuerst bekommt. Auto zuerst: das Auto nimmt ihn und die Batterie den Rest. Batterie zuerst: die Batterie lädt vor dem Auto. Batterie bis X %: unter diesem SOC Batterie zuerst, darüber Auto zuerst. Der Tag der wöchentlichen Vollladung erzwingt Batterie zuerst; eine gefährdete Abfahrt erzwingt Auto zuerst. Standard: Batterie zuerst.",
     charger_battery_until_pct: "Gilt mit der Priorität „Batterie bis X %“: der Batterie-SOC, ab dem der Überschuss ans Auto statt an die Batterie geht (2 % Hysterese). Standard: 80 %.",
@@ -2000,6 +2005,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "Comment la voiture charge. Arrêt : elle ne charge pas. Rapide : au courant le plus élevé que permettent les limites. Solaire : uniquement avec le surplus solaire. Solaire + minimum : toujours au moins le courant minimal de la borne, davantage avec du surplus. Heures les moins chères : pendant les heures les moins chères avant le prochain départ, autant que l'objectif en demande. Programmé : suit les créneaux programmés ; en dehors, elle est à l'arrêt. Par défaut : Arrêt.",
     charger_control_enabled: "Activé : Omnibattery envoie le courant de charge à la borne. Désactivé : surveillance seule ; la carte affiche le courant qu'il appliquerait et aucun ordre n'est envoyé. Par défaut : désactivé.",
+    charger_vehicle: "La voiture sur la borne. Elle suit d'elle-même les capteurs « connectée » des voitures ; choisissez-en une ici si la détection se trompe. Un choix manuel dure jusqu'au débranchement de la voiture. Par défaut : la voiture détectée.",
     charger_limit_a: "Un plafond pour le courant de charge, modifiable pendant que la voiture charge. Une baisse s'applique aussitôt et le plan des Heures les moins chères est recalculé avec elle. Au maximum de la borne, il ne limite rien. Il n'agit qu'avec le Contrôle Omnibattery activé. Par défaut : le maximum de la borne (aucune limite).",
     charger_priority: "Qui reçoit d'abord le surplus solaire dans les modes solaires. Voiture d'abord : la voiture le prend et la batterie reçoit le reste. Batterie d'abord : la batterie charge avant la voiture. Batterie jusqu'à X % : batterie d'abord sous ce SOC, voiture d'abord au-dessus. Le jour de la charge complète hebdomadaire impose Batterie d'abord ; un départ menacé impose Voiture d'abord. Par défaut : Batterie d'abord.",
     charger_battery_until_pct: "Utilisé avec la priorité « Batterie jusqu'à X % » : le SOC de la batterie à partir duquel le surplus va à la voiture plutôt qu'à la batterie (hystérésis de 2 %). Par défaut : 80 %.",
@@ -2120,6 +2126,7 @@ const SYS_HELP = {
     // Car tab (EV_CONTROLS)
     charger_mode: "Hoe de auto laadt. Uit: hij laadt niet. Snel: met de hoogste stroom die de limieten toelaten. Zon: alleen met zonne-overschot. Zon + minimum: altijd minstens de minimumstroom van de lader, meer bij overschot. Goedkoopste uren: in de goedkoopste uren voor het volgende vertrek, zoveel als het doel vraagt. Gepland: volgt de geplande tijdvakken; daarbuiten staat hij uit. Standaard: Uit.",
     charger_control_enabled: "Aan: Omnibattery stuurt de laadstroom naar de lader. Uit: alleen meekijken; de kaart toont de stroom die het zou instellen en er worden geen opdrachten gestuurd. Standaard: uit.",
+    charger_vehicle: "De auto aan de lader. Volgt vanzelf de ‘verbonden’-sensoren van de auto's; kies er hier een als de herkenning het mis heeft. Een handmatige keuze geldt tot de auto wordt losgekoppeld. Standaard: de herkende auto.",
     charger_limit_a: "Een bovengrens voor de laadstroom die je kunt verschuiven terwijl de auto laadt. Een lagere waarde geldt meteen en het plan van Goedkoopste uren wordt ermee herberekend. Op het maximum van de lader begrenst hij niets. Hij werkt alleen met Omnibattery-aansturing aan. Standaard: het maximum van de lader (geen limiet).",
     charger_priority: "Wie het zonne-overschot als eerste krijgt in de zonmodi. Auto eerst: de auto neemt het en de batterij krijgt de rest. Batterij eerst: de batterij laadt voor de auto. Batterij tot X %: onder die SOC batterij eerst, erboven auto eerst. De dag van de wekelijkse volledige lading dwingt Batterij eerst af; een vertrek in gevaar dwingt Auto eerst af. Standaard: Batterij eerst.",
     charger_battery_until_pct: "Geldt bij de prioriteit ‘Batterij tot X %’: de batterij-SOC vanaf waar het overschot naar de auto gaat in plaats van naar de batterij (2 % hysterese). Standaard: 80 %.",
@@ -2813,19 +2820,13 @@ class MarstekVenusPanel extends HTMLElement {
       + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
   }
 
-  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
-   *  Built once per entity set; _patchChargerCard only updates values, so an
-   *  open select or a dragged slider survives the telemetry ticks. */
-  _buildChargerCard(c) {
-    const card = document.createElement("div");
-    card.className = "card bat-card";
-    card.innerHTML =
-      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
-      `<span class="bat-name"></span></div>` +
-      `<div class="bat-chips"><span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
-    const body = document.createElement("div");
-    body.className = "card-body";
-    card.appendChild(body);
+  /** A charger at a glance: chips, the car's SOC ring, power and the live
+   *  metrics. Built once, then only patched. The car card lays the parts out
+   *  as a battery card does; Resumen stacks them in the hero. */
+  _buildChargerGlance(c) {
+    const chips = document.createElement("div");
+    chips.className = "bat-chips";
+    chips.innerHTML = `<span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span>`;
 
     const top = document.createElement("div");
     top.className = "bat-top";
@@ -2839,10 +2840,7 @@ class MarstekVenusPanel extends HTMLElement {
     top.appendChild(pw);
     this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
     this._linkMoreInfo(pw.querySelector(".ev-pwr-lbl"), c.ids.charger_control_status);
-    body.appendChild(top);
 
-    const sect = document.createElement("div");
-    sect.className = "bat-sect";
     const grid = document.createElement("div");
     grid.className = "bat-metrics";
     const M = {};
@@ -2857,7 +2855,89 @@ class MarstekVenusPanel extends HTMLElement {
       grid.appendChild(m);
       M[id] = m.querySelector(".m-v");
     }
-    sect.appendChild(grid);
+
+    return {
+      chips,
+      top,
+      grid,
+      car: chips.querySelector(".ev-car"),
+      ctl: chips.querySelector(".ev-ctl"),
+      state: chips.querySelector(".ev-state"),
+      ring,
+      pwrVal: pw.querySelector(".ev-pwr-val"),
+      pwrUnit: pw.querySelector(".ev-pwr-unit"),
+      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      M,
+    };
+  }
+
+  /** `last`: with no car identified, show the last one that was (Resumen). */
+  _patchChargerGlance(r, c, last) {
+    const hass = this._hass;
+    const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
+
+    const controlled = this._sval(st("charger_control_enabled")) === "on";
+    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
+    const online = st("charger_online");
+    if (online && online.state !== "on") {
+      this._setChip(r.state, this._t("evOffline"), "bad");
+    } else {
+      const status = st("charger_status");
+      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
+    }
+
+    // ring = the car's SOC, only when a real SOC sensor is configured
+    const control = st("charger_control_status");
+    const a = (control && control.attributes) || {};
+    // the car its "connected" sensor points to; none or several = not identified
+    const car = a.vehicle || (last && a.last_vehicle);
+    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
+    r.car.style.display = car || a.vehicle_unknown ? "" : "none";
+    const socId = a.vehicle_soc_entity || (last && a.last_vehicle_soc_entity) || null;
+    r.ring.ring.style.display = socId ? "" : "none";
+    const socVal = socId && this._sval(hass.states[socId]);
+    const soc = socVal == null ? null : Number(socVal);
+    const ok = soc != null && !Number.isNaN(soc);
+    r.ring.fg.setAttribute("stroke-dashoffset",
+      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.ring.fg.setAttribute("stroke", col);
+    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
+    this._linkMoreInfo(r.ring.ring, socId);
+
+    const pv = this._sval(st("charger_power"));
+    const w = pv == null ? null : Number(pv);
+    const f = this._fmtPower(w);
+    r.pwrVal.textContent = f.v;
+    r.pwrUnit.textContent = f.u ? " " + f.u : "";
+    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
+    r.pwrLbl.textContent = fmt(control);
+
+    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
+  }
+
+  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
+   *  Built once per entity set; _patchChargerCard only updates values, so an
+   *  open select or a dragged slider survives the telemetry ticks. */
+  _buildChargerCard(c) {
+    const card = document.createElement("div");
+    card.className = "card bat-card";
+    card.innerHTML =
+      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
+      `<span class="bat-name"></span></div></div>`;
+    const g = this._buildChargerGlance(c);
+    card.querySelector(".bat-head").appendChild(g.chips);
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
+    body.appendChild(g.top);
+
+    const sect = document.createElement("div");
+    sect.className = "bat-sect";
+    sect.appendChild(g.grid);
     body.appendChild(sect);
 
     // open by default: the charging mode is what gets changed day to day
@@ -2885,16 +2965,9 @@ class MarstekVenusPanel extends HTMLElement {
     body.appendChild(plan);
 
     return {
+      ...g,
       card,
       name: card.querySelector(".bat-name"),
-      car: card.querySelector(".ev-car"),
-      ctl: card.querySelector(".ev-ctl"),
-      state: card.querySelector(".ev-state"),
-      ring,
-      pwrVal: pw.querySelector(".ev-pwr-val"),
-      pwrUnit: pw.querySelector(".ev-pwr-unit"),
-      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
-      M,
       store,
       rows,
       plan: plan.querySelector(".ev-plan"),
@@ -2905,54 +2978,21 @@ class MarstekVenusPanel extends HTMLElement {
   _patchChargerCard(r, c) {
     const hass = this._hass;
     const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
-    const fmt = (s) => (!this._sval(s) ? "—"
-      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
     r.name.textContent = c.name;
+    this._patchChargerGlance(r, c);
 
-    const controlled = this._sval(st("charger_control_enabled")) === "on";
-    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
-    const online = st("charger_online");
-    if (online && online.state !== "on") {
-      this._setChip(r.state, this._t("evOffline"), "bad");
-    } else {
-      const status = st("charger_status");
-      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
-    }
-
-    // ring = the car's SOC, only when a real SOC sensor is configured
-    const control = st("charger_control_status");
-    // the car its "connected" sensor points to; none or several = not identified
-    const car = control && control.attributes.vehicle;
-    const unknown = control && control.attributes.vehicle_unknown;
-    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
-    r.car.style.display = car || unknown ? "" : "none";
-    const socId = control && control.attributes.vehicle_soc_entity;
-    r.ring.ring.style.display = socId ? "" : "none";
-    const socVal = socId && this._sval(hass.states[socId]);
-    const soc = socVal == null ? null : Number(socVal);
-    const ok = soc != null && !Number.isNaN(soc);
-    r.ring.fg.setAttribute("stroke-dashoffset",
-      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
-    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
-    const col = this._socColor(ok ? soc : null);
-    r.ring.fg.setAttribute("stroke", col);
-    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
-    this._linkMoreInfo(r.ring.ring, socId || null);
-
-    const pv = this._sval(st("charger_power"));
-    const w = pv == null ? null : Number(pv);
-    const f = this._fmtPower(w);
-    r.pwrVal.textContent = f.v;
-    r.pwrUnit.textContent = f.u ? " " + f.u : "";
-    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
-    r.pwrLbl.textContent = fmt(control);
-
-    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
     for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
     // "Battery first up to" only means something under that priority
     const until = this._sval(st("charger_priority")) === "battery_until";
     for (const el of r.rows.charger_battery_until_pct || []) el.style.display = until ? "" : "none";
+    // the house reserve only applies while the battery may feed the car
+    const supply = this._sval(st("charger_battery_supply")) === "on";
+    for (const el of r.rows.charger_home_reserve_soc || []) el.style.display = supply ? "" : "none";
+    // a pick by hand lasts one session: with no car plugged in there is none
+    const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
+    for (const el of r.rows.charger_vehicle || []) el.style.display = plugged ? "" : "none";
 
+    const control = st("charger_control_status");
     const html = this._chargerPlanHtml(control && control.attributes.plan);
     if (html !== r.planHtml) {
       r.planHtml = html;
@@ -5054,6 +5094,21 @@ class MarstekVenusPanel extends HTMLElement {
     const inner = document.createElement("div");
     inner.className = "soc-inner";
     inner.appendChild(left);
+    // Managed charger: the car's ring and what the charger is doing, so the
+    // Car tab is only needed to change something.
+    const charger = this._chargerModel()[0];
+    if (charger) {
+      const g = this._buildChargerGlance(charger);
+      const col = document.createElement("div");
+      col.className = "soc-car";
+      const title = document.createElement("div");
+      title.className = "soc-diag-title";
+      title.innerHTML = `<ha-icon icon="mdi:car-electric"></ha-icon><span></span>`;
+      title.querySelector("span").textContent = charger.name;
+      col.append(title, g.chips, g.top, g.grid);
+      inner.appendChild(col);
+      this._r.car = { g, c: charger };
+    }
     inner.appendChild(this._buildDiagBody());
     card.appendChild(inner);
 
@@ -6142,6 +6197,8 @@ class MarstekVenusPanel extends HTMLElement {
     // hub self-consumption
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
+
+    if (r.car) this._patchChargerGlance(r.car.g, r.car.c, true);
 
     // ----- SOC hero (ring colored by charge level) -----
     const socColor =
@@ -9044,6 +9101,8 @@ class MarstekVenusPanel extends HTMLElement {
       .soc-inner { display: flex; gap: 30px; align-items: stretch; }
       .soc-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; flex: 0 0 auto; }
       .soc-diag { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; border-left: 1px solid var(--line); padding-left: 30px; }
+      .soc-car { flex: 0 0 auto; width: 270px; display: flex; flex-direction: column; justify-content: center; gap: 12px; border-left: 1px solid var(--line); padding-left: 30px; }
+      .soc-car .soc-diag-title { margin-bottom: 0; }
       .soc-diag-title { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); --mdc-icon-size: 17px; }
       .soc-diag-title ha-icon { color: var(--ink-dim); }
       .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
@@ -9052,7 +9111,8 @@ class MarstekVenusPanel extends HTMLElement {
       .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       @media (max-width: 860px) {
         .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
-        .soc-diag { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+        .soc-diag, .soc-car { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+        .soc-car { width: auto; }
       }
       @media (max-width: 560px) { .diag-grid { grid-template-columns: 1fr; } }
       .ring { position: relative; }

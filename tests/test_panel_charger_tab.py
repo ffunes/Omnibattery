@@ -36,13 +36,27 @@ hass.states = {
   "sensor.wb_status": st("charging", "Wallbox Charger status"),
   "sensor.wb_control": st("solar", "Wallbox Control status", { plan: { quarters: [
     { start: "2026-11-17T02:00:00+00:00", end: "2026-11-17T02:15:00+00:00", power_w: 3680, price: 0.1 }],
-    energy_kwh: 0.92, uncovered_kwh: 1.5, cost: 0.09, provisional: true } }),
+    energy_kwh: 0.92, uncovered_kwh: 1.5, cost: 0.09, provisional: true },
+    last_vehicle: "Tesla", last_vehicle_soc_entity: "sensor.tesla_soc" }),
+  "sensor.tesla_soc": st("63.6", "Tesla SOC"),
   "select.wb_mode": st("solar", "Wallbox Charging mode"),
 };
 out.devices = inst._chargerDevices();
 out.model = inst._chargerModel();
 out.html = inst._chargerPlanHtml(hass.states["sensor.wb_control"].attributes.plan);
 out.empty = inst._chargerPlanHtml(null);
+// nothing identified: Resumen (last) keeps the last car's ring, the car card hides it
+const el = () => ({ style: {}, classList: { add() {}, remove() {} }, addEventListener() {},
+                    removeEventListener() {}, setAttribute(k, v) { this[k] = v; } });
+const glance = (last) => {
+  const r = { car: el(), ctl: el(), state: el(), ring: { ring: el(), fg: el(), circ: 100, val: el() },
+              pwrVal: el(), pwrUnit: el(), pwrLbl: el(), M: {} };
+  inst._patchChargerGlance(r, out.model[0], last);
+  return { car: r.car.textContent, carShown: r.car.style.display === "", ring: r.ring.ring.style.display === "",
+           soc: r.ring.val.innerHTML, offset: r.ring.fg["stroke-dashoffset"] };
+};
+out.hero = glance(true);
+out.card = glance(false);
 console.log(JSON.stringify(out));
 """
 
@@ -64,6 +78,16 @@ def test_coche_tab_model_and_plan(tmp_path):
     html = out["html"]
     assert "No plan" in out["empty"]
     assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
+    assert out["hero"] == {"car": "Tesla", "carShown": True, "ring": True,
+                           "soc": "64<span>%</span>", "offset": "36.40"}
+    assert (out["card"]["carShown"], out["card"]["ring"]) == (False, False)
+
+
+def test_car_card_control_switch_comes_first_then_mode_and_car():
+    source = PANEL.read_text(encoding="utf-8")
+    block = source[source.index("const EV_CONTROLS = ["):source.index("const BAT_CONTROLS = [")]
+    keys = re.findall(r'\{ key: "(\w+)"', block)
+    assert keys[:3] == ["charger_control_enabled", "charger_mode", "charger_vehicle"]
 
 
 def test_coche_tab_sits_between_batteries_and_control():

@@ -63,6 +63,23 @@ async def test_select_writes_entry_data_and_tells_the_manager():
     assert mode.current_option == "solar"
 
 
+async def test_car_select_follows_the_manager_and_hands_it_a_pick():
+    hass, entry, _ = _env([{"charger_key": "k", "vehicles": [CAR, {**CAR, "name": "Tesla"}]}])
+    manager = hass.data["omnibattery"]["e1"]["controller"]._ev_charging_mgr
+    picked = []
+    manager.vehicle_index = lambda _cfg, _key: None
+    manager.select_vehicle = lambda key, index: picked.append((key, index))
+    select = next(e for e in charger_entities(hass, entry, "select") if e.translation_key == "charger_vehicle")
+    assert select.options == ["Leaf", "Tesla"] and select.current_option is None
+    await select.async_select_option("Tesla")
+    assert picked == [("k", 1)]
+    manager.vehicle_index = lambda _cfg, _key: 0
+    assert select.current_option == "Leaf"
+    # one car with no "connected" sensor is always that car: nothing to pick
+    hass, entry, _ = _env([{"charger_key": "k", "soc_sensor": "sensor.car", "vehicle_capacity_kwh": 60}])
+    assert "charger_vehicle" not in {e.translation_key for e in charger_entities(hass, entry, "select")}
+
+
 def test_live_values_come_from_the_manager():
     hass, entry, _ = _env([{"charger_key": "k"}])
     sensors = {e.translation_key: e for e in charger_entities(hass, entry, "sensor")}

@@ -3430,6 +3430,9 @@
           "battery_first": "Batterie d'abord",
           "battery_until": "Batterie jusqu'à X %"
         }
+      },
+      "charger_vehicle": {
+        "name": "Voiture sur la borne"
       }
     },
     "number": {

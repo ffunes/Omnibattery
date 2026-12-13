@@ -3430,6 +3430,9 @@
           "battery_first": "Batterie zuerst",
           "battery_until": "Batterie bis X %"
         }
+      },
+      "charger_vehicle": {
+        "name": "Auto an der Wallbox"
       }
     },
     "number": {

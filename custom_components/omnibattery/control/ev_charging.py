@@ -436,6 +436,7 @@ class EVChargingManager:
         self._listeners: list = []
         self._telemetry: dict[str, ChargerTelemetry] = {}
         self._vehicle: dict[str, int | None] = {}
+        self._manual_vehicle: dict[str, int] = {}
         self._notified: dict[str, tuple] = {}
         self._booked: dict[str, tuple] = {}
         self._energy_at: dict[str, datetime] = {}
@@ -496,6 +497,9 @@ class EVChargingManager:
         tel = self._telemetry.get(key)
         if tel is None or not tel.plugged:
             return None
+        manual = self._manual_vehicle.get(key)
+        if manual is not None and manual < len(cars):
+            return manual  # picked by hand for this session: detection got it wrong
         from ..infra.external_loads import _PRESENT_STATES
 
         def connected(car: dict) -> bool:
@@ -504,6 +508,27 @@ class EVChargingManager:
 
         found = [i for i, car in enumerate(cars) if connected(car)]
         return found[0] if len(found) == 1 else None
+
+    def select_vehicle(self, key: str, index: int) -> None:
+        """The user says which car is on the charger. Holds until it is
+        unplugged; with nothing plugged in there is no session to hold it."""
+        tel = self._telemetry.get(key)
+        if tel is None or not tel.plugged:
+            return
+        self._manual_vehicle[key] = index
+        self.on_config_changed(key)
+        self._notify()
+
+    def _remember_vehicle(self, key: str, index: int) -> None:
+        """Kept in the charger's record: the dashboard shows the last car's
+        SOC once it is unplugged, also after a restart."""
+        chargers = [
+            {**c, "last_vehicle": index} if c.get("charger_key") == key else c
+            for c in self.entry.data.get(CONF_CHARGERS, [])
+        ]
+        self.hass.config_entries.async_update_entry(
+            self.entry, data={**self.entry.data, CONF_CHARGERS: chargers}
+        )
 
     def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
@@ -850,6 +875,8 @@ class EVChargingManager:
             # own import clamp cannot see this car to give way).
             outside = bool(cfg.get("outside_grid_meter"))
             plugged_now = tel.plugged and (previous is None or not previous.plugged)
+            if not tel.plugged:
+                self._manual_vehicle.pop(key, None)  # a pick by hand lasts one session
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
                 state.sent_a = state.sent_at = None
@@ -859,6 +886,8 @@ class EVChargingManager:
             vehicle = self.vehicle_index(cfg, key)
             new_car = self._vehicle.get(key, vehicle) != vehicle
             self._vehicle[key] = vehicle
+            if vehicle is not None and cfg.get("last_vehicle") != vehicle:
+                self._remember_vehicle(key, vehicle)
             if plugged_now or (wants_plan and (stale or new_car)) or (key in self.plans and not wants_plan):
                 state.planned_at = now
                 self.replan(key, now)
@@ -1122,6 +1151,8 @@ class EVChargingManager:
         index = self.vehicle_index(cfg, key)
         car = {} if index is None else cars[index]
         tel = self._telemetry.get(key)
+        last = cfg.get("last_vehicle")
+        last_car = car or (cars[last] if isinstance(last, int) and last < len(cars) else {})
         return {
             "mode": state.mode,
             "priority": state.priority,
@@ -1136,6 +1167,9 @@ class EVChargingManager:
             "vehicle": car.get("name"),
             # a car is plugged in and no car, or more than one, says it is connected
             "vehicle_unknown": bool(cars and index is None and tel is not None and tel.plugged),
+            # the dashboard: the car on the charger, or the last one that was
+            "last_vehicle": last_car.get("name"),
+            "last_vehicle_soc_entity": last_car.get("soc_sensor"),
             "failures": state.failures,
             "counts": dict(state.counts),
             "policy": None if policy is None else {

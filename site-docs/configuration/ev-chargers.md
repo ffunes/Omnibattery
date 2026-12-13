@@ -38,6 +38,7 @@ A **Car** tab in the Omnibattery panel, between Batteries and Control, and a dev
 | Entity | Purpose |
 |---|---|
 | **Charging mode** | Off, Fast, Solar, Solar + minimum, Cheapest hours, Scheduled |
+| **Car on the charger** | The detected car; it changes on its own. Pick another one if the detection gets it wrong: the pick lasts until the car is unplugged. Shown only with a car plugged in |
 | **Surplus priority** | Car first, Battery first, Battery up to X % |
 | **Omnibattery control** | Off = monitor only; on = Omnibattery sends orders |
 | **Current limit** | A ceiling you can move while the car charges; a cut is applied at once. At the charger's maximum it limits nothing |

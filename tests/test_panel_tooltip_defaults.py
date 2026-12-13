@@ -160,6 +160,7 @@ DEFAULTS = {
     # Car tab (EV_CONTROLS): the defaults of chargers/entities.py
     "charger_mode": "Off",
     "charger_control_enabled": "off",
+    "charger_vehicle": "the detected car",
     "charger_limit_a": "the charger's maximum (no limit)",
     "charger_priority": "Battery first",
     "charger_battery_until_pct": "80 %",

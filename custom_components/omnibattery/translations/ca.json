@@ -3430,6 +3430,9 @@
           "battery_first": "Bateria primer",
           "battery_until": "Bateria fins a X %"
         }
+      },
+      "charger_vehicle": {
+        "name": "Cotxe al carregador"
       }
     },
     "number": {

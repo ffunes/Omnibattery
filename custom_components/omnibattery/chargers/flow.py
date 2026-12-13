@@ -342,6 +342,7 @@ class ChargerOptionsFlowMixin:
             return await self.async_step_charger_vehicle()
         charger = {k: v for k, v in chargers[0].items() if k not in LEGACY_VEHICLE_KEYS}
         charger["vehicles"] = self._vehicles
+        charger.pop("last_vehicle", None)  # an index into the old list
         # A removed car's target slider would stay behind as a dead entity.
         registry = er.async_get(self.hass)
         for index in range(len(self._vehicles), MAX_VEHICLES):
@@ -349,6 +350,11 @@ class ChargerOptionsFlowMixin:
                 "number", "omnibattery",
                 f"omnibattery_charger_{charger['charger_key']}_{vehicle_target_kind(index)}",
             )
+            if entity_id:
+                registry.async_remove(entity_id)
+        if not any(car.get("connected_sensor") for car in self._vehicles):
+            entity_id = registry.async_get_entity_id(
+                "select", "omnibattery", f"omnibattery_charger_{charger['charger_key']}_vehicle")
             if entity_id:
                 registry.async_remove(entity_id)
         self.config_data["chargers"] = [charger, *chargers[1:]]

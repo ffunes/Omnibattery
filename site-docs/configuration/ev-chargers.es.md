@@ -38,6 +38,7 @@ Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y 
 | Entidad | Para qué |
 |---|---|
 | **Modo de carga** | Apagado, Rápido, Solar, Solar + mínimo, Horas baratas, Programado |
+| **Coche en el cargador** | El coche detectado; cambia solo. Elige otro si la detección falla: la elección dura hasta que se desenchufa. Solo se muestra con un coche enchufado |
 | **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
 | **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |
 | **Límite de corriente** | Un tope que puedes mover mientras el coche carga; una bajada se aplica al momento. En el máximo del cargador no limita nada |

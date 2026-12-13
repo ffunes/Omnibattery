@@ -100,6 +100,31 @@ class ChargerSelect(_ChargerEntity, SelectEntity):
         self._write(self._field, option)
 
 
+class ChargerVehicleSelect(_ChargerEntity, SelectEntity):
+    """Which car is on the charger. It follows the detection; a pick by hand
+    holds until the car is unplugged (the manager drops it then)."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, hass, entry, cfg) -> None:
+        super().__init__(hass, entry, cfg, "vehicle")
+
+    @property
+    def options(self) -> list[str]:
+        # "EV": a car from before the Cars screen has no name
+        return [car.get("name") or "EV" for car in vehicles_of(self.cfg)[:MAX_VEHICLES]]
+
+    @property
+    def current_option(self) -> str | None:
+        manager = self.manager
+        index = None if manager is None else manager.vehicle_index(self.cfg, self.key)
+        return None if index is None or index >= len(self.options) else self.options[index]
+
+    async def async_select_option(self, option: str) -> None:
+        if self.manager is not None:
+            self.manager.select_vehicle(self.key, self.options.index(option))
+
+
 class ChargerNumber(_ChargerEntity, NumberEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
@@ -251,6 +276,9 @@ def charger_entities(hass, entry, platform: str) -> list:
         if platform == "select":
             out += [ChargerSelect(*a, "mode", MODES, "off"),
                     ChargerSelect(*a, "priority", PRIORITIES, "battery_first")]
+            # one car with no "connected" sensor is always that car: nothing to pick
+            if any(car.get("connected_sensor") for car in vehicles_of(cfg)):
+                out.append(ChargerVehicleSelect(*a))
         elif platform == "number":
             top = cfg.get("max_current_a", 16)
             out += [
