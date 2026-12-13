@@ -113,6 +113,7 @@ class CycleInputs:
     safe_current_a: float | None = None  # D11, used when the meter is stale
     battery_ac_w: float | None = None    # batteries at the AC bus, discharge +
     target_reached: bool = False         # the energy / SOC target is met: every mode stops
+    battery_shaving: bool = False        # their discharge is peak shaving, not self-consumption
 
 
 @dataclass
@@ -175,6 +176,17 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         return 0.0, "target_reached"
 
     measured_a = caps.w_to_amps(tel.drawing_w)
+    # Grid watts to amps at the car's measured voltage: live, 27 A drew
+    # 5,994 W (222 V), not the 6,210 W of the nominal 230 V.
+    volts = caps.nominal_voltage_v
+    if tel.current_a and tel.drawing_w > CHARGING_POWER_W:
+        measured_v = tel.drawing_w / (tel.current_a * caps.phases)
+        if 200.0 <= measured_v <= 250.0:  # outside: total vs per-phase current
+            volts = measured_v
+
+    def grid_amps(watts: float) -> float:
+        return watts / (volts * caps.phases)
+
     ceiling = caps.max_current_a
     reason = ""
     if not tel.power_known:
@@ -190,12 +202,15 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
             safe = caps.min_current_a if inp.safe_current_a is None else inp.safe_current_a
             ceiling, reason = min(ceiling, measured_a, safe), "grid_stale"
         else:
-            # The house without car and batteries: the car gives way before
-            # the battery shaves the peak, and before its grid charge (§6.2).
+            # What the grid carries besides the car. A battery covering the
+            # house leaves the car that room; one shaving the peak does not
+            # (the car gives way first, or it would drain the reserve into
+            # the car), nor does its grid charge (§6.2). Never below 0: a
+            # battery past the house is not room for the car either.
             base_w = inp.grid_w - tel.drawing_w
             if inp.battery_ac_w is not None:
-                base_w += inp.battery_ac_w
-            room = caps.w_to_amps(inp.site_cap_w - base_w)
+                base_w += inp.battery_ac_w if inp.battery_shaving else min(0.0, inp.battery_ac_w)
+            room = grid_amps(inp.site_cap_w - max(0.0, base_w))
             if room < ceiling:
                 ceiling, reason = room, "import_limit"
     if inp.phase_headroom_a is not None and inp.phase_headroom_a < ceiling:
@@ -206,7 +221,7 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     if inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
         want, why = ceiling, "fast" if inp.mode == MODE_FAST else "negative_price"
     elif inp.mode == MODE_CHEAP:
-        want = caps.w_to_amps(inp.planned_w)
+        want = grid_amps(inp.planned_w)
         why = "planned" if want > 0 else "waiting_cheap_slot"
     elif inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN) and surplus_a is None:
         want, why = 0.0, "telemetry_incomplete"
@@ -234,8 +249,8 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
                 state.surplus_since = state.surplus_since or now
                 if now - state.surplus_since < SOLAR_START_HOLD:
                     want, why = 0.0, "surplus_confirming"
-        if inp.planned_w > 0 and caps.w_to_amps(inp.planned_w) > want:
-            want, why = caps.w_to_amps(inp.planned_w), "guarantee_departure"
+        if inp.planned_w > 0 and grid_amps(inp.planned_w) > want:
+            want, why = grid_amps(inp.planned_w), "guarantee_departure"
     else:
         want, why = 0.0, "off"
 
@@ -825,6 +840,7 @@ class EVChargingManager:
                 battery_ac_w=max(0.0, battery_ac_w) if outside and battery_ac_w is not None
                 else battery_ac_w,
                 target_reached=need is not None and need <= 0,
+                battery_shaving=bool(getattr(self.controller, "_capacity_protection_active", False)),
             )
             target, reason = decide(inputs, state)
             if need is None and reason == "waiting_cheap_slot":

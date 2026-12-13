@@ -763,7 +763,8 @@ def test_the_car_gives_way_before_the_battery_shaves_or_grid_charges():
     (charge −) must not leave the car its current."""
     car = _tel(3680, STATUS_CHARGING)  # 16 A
     # House 4 kW + car 3.7 kW, cap 6 kW, battery shaving 1.7 kW: meter at the cap.
-    shaving = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=1680)
+    shaving = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=1680,
+                   battery_shaving=True)
     assert decide(shaving, ChargerState(sent_a=16)) == (8, "import_limit")  # 2 kW of room
     # Cheap quarter: house 1 kW, car 3.7 kW, battery charging 1.3 kW to the 6 kW cap.
     charging = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=-1320)
@@ -771,3 +772,27 @@ def test_the_car_gives_way_before_the_battery_shaves_or_grid_charges():
     # Batteries unreadable: the meter as is.
     blind = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=6000, grid_w=6000, battery_ac_w=None)
     assert decide(blind, ChargerState(sent_a=16))[0] == 16
+
+
+def test_a_battery_covering_the_house_leaves_the_car_that_room():
+    """User, 2026-12-13: a battery discharging 1 kW into the house must not
+    take 1 kW from the car. House 1 kW all from the battery, car 3.7 kW, cap
+    3.5 kW: the grid carries only the car."""
+    car = _tel(3680, STATUS_CHARGING)
+    covering = _inp(mode=ev.MODE_FAST, telemetry=car, site_cap_w=3500, grid_w=3680, battery_ac_w=1000)
+    assert decide(covering, ChargerState(sent_a=16)) == (15, "import_limit")  # 3.5 kW, not 2.5
+    # Past the house (exporting) it is still no room above the cap.
+    exporting = replace(covering, grid_w=3180, battery_ac_w=1500)
+    assert decide(exporting, ChargerState(sent_a=16)) == (15, "import_limit")
+
+
+def test_import_room_in_amps_uses_the_cars_measured_voltage():
+    # Live 2026-12-13: 27 A drew 5,994 W at 222 V; 230 V left 900 W unused.
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=32, phases=1, nominal_voltage_v=230)
+    car = ChargerTelemetry(status=STATUS_CHARGING, power_w=5994.0, current_a=27.0)
+    inp = _inp(mode=ev.MODE_FAST, caps=caps, telemetry=car, site_cap_w=6900, grid_w=6004,
+               battery_ac_w=539)
+    assert decide(inp, ChargerState(sent_a=31)) == (31, "import_limit")  # 6,890 W / 222 V
+    # A current that does not fit one phase (a total of three): nominal volts.
+    odd = replace(inp, telemetry=replace(car, current_a=81.0))
+    assert decide(odd, ChargerState(sent_a=31)) == (29, "import_limit")  # 6,890 W / 230 V
