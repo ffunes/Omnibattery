@@ -731,6 +731,11 @@ DEFAULT_GRID_FILTER_TAU = 2.0
 # (0 = act on every event, paced only by CONF_PD_MIN_CYCLE_INTERVAL).
 DEFAULT_NO_PD_MODE_ENABLED = False
 DEFAULT_NO_PD_COMMAND_DELAY = 0.0
+# Wait (s) between a sensor event and its control cycle while enabled, metered
+# excluded devices exist (#1048). A template derived from the grid meter updates
+# ~20 ms after it; a cycle run at once would subtract the old excluded power
+# from the new grid value and see a phantom export or import.
+EXCLUDED_DEVICE_SETTLE_S = 0.25
 DEFAULT_TARGET_GRID_POWER = 0
 DEFAULT_ENABLE_SYSTEM_POWER_LIMITS = False
 DEFAULT_SYSTEM_MAX_CHARGE_POWER = 0       # 0 = disabled
