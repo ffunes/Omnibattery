@@ -793,6 +793,31 @@ def test_import_room_in_amps_uses_the_cars_measured_voltage():
     inp = _inp(mode=ev.MODE_FAST, caps=caps, telemetry=car, site_cap_w=6900, grid_w=6004,
                battery_ac_w=539)
     assert decide(inp, ChargerState(sent_a=31)) == (31, "import_limit")  # 6,890 W / 222 V
-    # A current that does not fit one phase (a total of three): nominal volts.
+    # A sample that does not fit (74 V): nominal volts.
     odd = replace(inp, telemetry=replace(car, current_a=81.0))
     assert decide(odd, ChargerState(sent_a=31)) == (29, "import_limit")  # 6,890 W / 230 V
+    # Three phases: current_a is the busiest one, so nominal volts too.
+    three = replace(inp, caps=replace(caps, phases=3), telemetry=replace(car, current_a=9.0))
+    assert decide(three, ChargerState(sent_a=9))[0] == 9  # 6,890 W / (3 x 230 V) = 9.98
+
+
+async def test_peak_shaving_flag_reaches_the_import_room(monkeypatch):
+    # House 1 kW from the battery, car 16 A, cap 3.5 kW.
+    sim = SimCharger()
+    sim.limit_a, sim.paused = 16, False             # 3680 W
+    manager = _manager(sim, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
+    manager.controller.max_contracted_power = 3500
+    manager._telemetry["k"], manager.states["k"].sent_a = sim.telemetry(), 16
+    manager.states["k"].controlled = True           # handed over: no first-cycle reset
+    readings = {"_battery_w": 1000.0, "_battery_ac_w": 1000.0, "_system_soc": 50.0}
+    for name in readings:
+        monkeypatch.setattr(manager, name, lambda n=name: readings[n])
+    monkeypatch.setattr(manager, "_grid_w", lambda: sim.power_w)  # the meter sees only the car
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    manager.prepare_cycle(NOW)
+    await _settle(manager)
+    assert manager.states["k"].target_a == 15       # covering the house: the car keeps the room
+    manager.controller._capacity_protection_active = True
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    await _settle(manager)
+    assert manager.states["k"].target_a == 10       # shaving the peak: the car gives way

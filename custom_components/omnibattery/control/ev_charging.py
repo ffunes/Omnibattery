@@ -178,10 +178,12 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     measured_a = caps.w_to_amps(tel.drawing_w)
     # Grid watts to amps at the car's measured voltage: live, 27 A drew
     # 5,994 W (222 V), not the 6,210 W of the nominal 230 V.
+    # One phase only: 3-phase current_a is the busiest phase, and an
+    # imbalance would read as low volts and ask too many amps.
     volts = caps.nominal_voltage_v
-    if tel.current_a and tel.drawing_w > CHARGING_POWER_W:
-        measured_v = tel.drawing_w / (tel.current_a * caps.phases)
-        if 200.0 <= measured_v <= 250.0:  # outside: total vs per-phase current
+    if caps.phases == 1 and tel.current_a and tel.drawing_w > CHARGING_POWER_W:
+        measured_v = tel.drawing_w / tel.current_a
+        if 200.0 <= measured_v <= 250.0:  # a glitch or a mismatched sample
             volts = measured_v
 
     def grid_amps(watts: float) -> float:
