@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **Zendure full standby enabled for all models** (#633): PV-equipped models now enter full standby (`smartMode=0`) after 15 minutes idle too, waking their MPPT on their own at dawn.
 - **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside.
 - **Re-plans from an excluded device's solar claim**: the limit of 4 a day is gone. After one, the next waits 15 minutes, then 30, then an hour while they keep coming; a claim that shrinks always waits 15 minutes.
 

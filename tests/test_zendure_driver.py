@@ -1254,13 +1254,17 @@ def _standby_posts(session):
 @pytest.mark.parametrize(("props", "fires"), [
     ({}, True),
     ({"outputPackPower": 30}, False),     # solar still charging the pack
+    ({"solarInputPower": 30}, False),     # PV input active
     ({"gridOffMode": 1}, False),          # off-grid port on (#882)
     ({"socStatus": 1}, False),            # calibrating
     ({"smartMode": 0, "inputLimit": 0}, False),  # already in full standby
-    ({"model": "2400ac_pro"}, False),     # PV model: untested in standby
+    ({"model": "2400ac_pro"}, True),      # PV models qualify once idle (#633)
+    ({"model": "solarflow_800_pro"}, True),
+    ({"pv_in": True}, True),
 ])
 async def test_full_standby_after_15_min_idle(monkeypatch, props, fires):
     model = props.pop("model", "2400ac_plus")
+    pv_in = props.pop("pv_in", False)
     clock = [1000.0]
     monkeypatch.setattr(
         "custom_components.omnibattery.drivers.zendure.time.monotonic", lambda: clock[0]
@@ -1268,6 +1272,7 @@ async def test_full_standby_after_15_min_idle(monkeypatch, props, fires):
     session = _session(get_data=_idle_report(**props))
     drv = _driver(session=session)
     drv._model = model
+    drv._pv_in = pv_in
 
     await drv.read_telemetry()          # starts the idle count
     clock[0] += 14 * 60
