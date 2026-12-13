@@ -324,7 +324,7 @@ async def test_no_pd_short_delay_still_waits_for_excluded_settle(monkeypatch):
         "sensor.grid_power": _state("sensor.grid_power", 360.0, t0),
         "sensor.radiator_power": _state("sensor.radiator_power", 1499.0, t0),
     }
-    ctl, _clock, scheduled, _tasks, runs = _excluded_controller(
+    ctl, clock, scheduled, created_tasks, runs = _excluded_controller(
         monkeypatch,
         states,
         excluded_devices=[
@@ -342,6 +342,71 @@ async def test_no_pd_short_delay_still_waits_for_excluded_settle(monkeypatch):
     assert runs == []
     assert len(scheduled) == 1
     assert scheduled[0][0] >= 0.25
+
+    # A safety-timer tick during the No-PD settle window must stay paced.
+    clock[0] = 10.15
+    await ChargeDischargeController.async_update_charge_discharge(ctl, t0)
+    assert ctl._timer_tick_paced is True
+    assert ctl._last_cycle_monotonic == 0.0
+
+    # A consecutive grid event near the end of the settle window cancels and re-arms.
+    clock[0] = 10.24
+    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
+    assert scheduled[0][2][0] is True
+    assert len(scheduled) == 2
+
+    states["sensor.radiator_power"] = _state(
+        "sensor.radiator_power", 256.0, t0 + timedelta(milliseconds=262)
+    )
+    delay2, cb2, _ = scheduled[1]
+    clock[0] += delay2
+    cb2(None)
+    await created_tasks.pop(0)
+    assert runs[-1][2] == 104.0
+
+
+async def test_postponed_settle_rearm_cancels_previous_timer(monkeypatch):
+    """Re-arming after a min_cycle_interval deferral must not orphan the prior timer."""
+    t0 = datetime(2026, 12, 13, 4, 15, 1, tzinfo=timezone.utc)
+    states = {
+        "sensor.grid_power": _state("sensor.grid_power", 360.0, t0),
+        "sensor.radiator_power": _state("sensor.radiator_power", 256.0, t0),
+    }
+    ctl, clock, scheduled, created_tasks, runs = _excluded_controller(
+        monkeypatch,
+        states,
+        excluded_devices=[
+            {
+                "power_sensor": "sensor.radiator_power",
+                "included_in_consumption": True,
+                "enabled": True,
+            }
+        ],
+        min_cycle_interval_s=1.0,
+    )
+
+    # First event arms settle at t=10.0; meanwhile a safety tick ran at t=9.5 (elapsed=0.5)
+    # after first firing, or simulate _last_cycle_monotonic updated before settle fires.
+    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
+    ctl._last_cycle_monotonic = 9.9  # safety tick acted just before settle fired
+    clock[0] = 10.25
+    scheduled[0][1](None)
+    await created_tasks.pop(0)
+    assert runs == []
+    assert len(scheduled) == 2  # re-armed for remaining (~0.65 s)
+    assert not scheduled[1][2][0]
+
+    # Another grid event arrives at t=10.7 (passes throttle while scheduled[1] at 10.90 is still pending);
+    # it must cancel scheduled[1], leaving no orphan.
+    clock[0] = 10.7
+    await ChargeDischargeController.async_update_charge_discharge(ctl, None)
+    assert scheduled[1][2][0] is True
+    assert len(scheduled) == 3
+
+    clock[0] = 11.0
+    scheduled[2][1](None)
+    await created_tasks.pop(0)
+    assert len(runs) == 1
 
 
 async def test_stop_background_tasks_cancels_pending_excluded_settle(monkeypatch):
