@@ -642,6 +642,12 @@ CHARGE_POWER_LEARN_FULL_TOLERANCE_W = 50.0
 CHARGE_POWER_LEARN_FULL_TOLERANCE_RATIO = 0.02
 # Seconds a command must stand before its delivery is sampled (ramp).
 CHARGE_POWER_LEARN_SETTLE_S = 30.0
+# A command step restarts the settle only beyond this share of the command,
+# measured from the command the settle started at. The temperature limit moves
+# a derated command by about 6 % per degree, and the command follows its limit
+# one cycle late: at the 50 W tolerance every flip of a 1-degree sensor
+# restarted the settle, and a 3-hour derated run kept 86 qualifying minutes.
+CHARGE_POWER_LEARN_RESETTLE_RATIO = 0.25
 # Two samples further apart than this do not join into qualifying time.
 CHARGE_POWER_LEARN_MAX_SAMPLE_GAP_S = 120.0
 # The last few percent below the charge ceiling taper on the BMS.
