@@ -859,6 +859,7 @@ async def test_the_plan_is_rebuilt_when_the_car_is_identified(monkeypatch):
     status = manager.status("k")
     assert status["vehicle"] is None and status["last_vehicle"] == "Leaf"
     assert status["last_vehicle_soc_entity"] == "sensor.leaf_soc"
+    assert status["last_vehicle_capacity_kwh"] == 40
     manager.select_vehicle("k", 1)  # nothing plugged in: no session to hold a pick
     manager.drivers["k"].plugged = True
     manager.prepare_cycle(NOW + timedelta(seconds=60))

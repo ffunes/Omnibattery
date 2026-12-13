@@ -37,7 +37,7 @@ hass.states = {
   "sensor.wb_control": st("solar", "Wallbox Control status", { plan: { quarters: [
     { start: "2026-11-17T02:00:00+00:00", end: "2026-11-17T02:15:00+00:00", power_w: 3680, price: 0.1 }],
     energy_kwh: 0.92, uncovered_kwh: 1.5, cost: 0.09, provisional: true },
-    last_vehicle: "Tesla", last_vehicle_soc_entity: "sensor.tesla_soc" }),
+    last_vehicle: "Tesla", last_vehicle_soc_entity: "sensor.tesla_soc", last_vehicle_capacity_kwh: 60 }),
   "sensor.tesla_soc": st("63.6", "Tesla SOC"),
   "select.wb_mode": st("solar", "Wallbox Charging mode"),
 };
@@ -45,18 +45,23 @@ out.devices = inst._chargerDevices();
 out.model = inst._chargerModel();
 out.html = inst._chargerPlanHtml(hass.states["sensor.wb_control"].attributes.plan);
 out.empty = inst._chargerPlanHtml(null);
-// nothing identified: Resumen (last) keeps the last car's ring, the car card hides it
+// Resumen hero: the last car's ring, its kWh, and the bar at 8 of 16 A
+hass.entities["sensor.wb_amps"] = ent("sensor.wb_amps", "charger_current", "d1");
+hass.entities["number.wb_limit"] = ent("number.wb_limit", "charger_limit_a", "d1");
+hass.states["sensor.wb_amps"] = st("8", "Wallbox Current");
+hass.states["number.wb_limit"] = st("16", "Wallbox Current limit", { max: 16 });
 const el = () => ({ style: {}, classList: { add() {}, remove() {} }, addEventListener() {},
                     removeEventListener() {}, setAttribute(k, v) { this[k] = v; } });
-const glance = (last) => {
-  const r = { car: el(), ctl: el(), state: el(), ring: { ring: el(), fg: el(), circ: 100, val: el() },
-              pwrVal: el(), pwrUnit: el(), pwrLbl: el(), M: {} };
-  inst._patchChargerGlance(r, out.model[0], last);
-  return { car: r.car.textContent, carShown: r.car.style.display === "", ring: r.ring.ring.style.display === "",
-           soc: r.ring.val.innerHTML, offset: r.ring.fg["stroke-dashoffset"] };
-};
-out.hero = glance(true);
-out.card = glance(false);
+inst._lang = () => "en";  // number format
+const car = { c: inst._chargerModel()[0], circ: 100 };
+for (const k of ["title", "ring", "fg", "val", "sub", "power", "session", "bar", "status"]) car[k] = el();
+inst._patchSocCar(car);
+out.hero = { title: car.title.textContent, soc: car.val.innerHTML, offset: car.fg["stroke-dashoffset"],
+             sub: car.sub.textContent, bar: car.bar.style.width, status: car.status.textContent };
+hass.states["sensor.tesla_soc"].state = "unavailable";
+hass.states["sensor.wb_amps"].state = "0";
+inst._patchSocCar(car);
+out.heroIdle = { soc: car.val.innerHTML, sub: car.sub.textContent, bar: car.bar.style.width };
 console.log(JSON.stringify(out));
 """
 
@@ -68,7 +73,7 @@ def test_coche_tab_model_and_plan(tmp_path):
     hass = {"entities": {}, "states": {}}
     out = json.loads(subprocess.run(
         ["node", str(script), str(PANEL), json.dumps(hass)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, encoding="utf-8", check=True,
     ).stdout)
     assert out["devicesBefore"] == [] and out["devices"] == ["d1"]
     # an entity with no state (disabled) gets no widget
@@ -78,10 +83,9 @@ def test_coche_tab_model_and_plan(tmp_path):
     html = out["html"]
     assert "No plan" in out["empty"]
     assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
-    assert out["hero"] == {"car": "Tesla", "carShown": True, "ring": True,
-                           "soc": "64<span>%</span>", "offset": "36.40"}
-    assert (out["card"]["carShown"], out["card"]["ring"]) == (False, False)
-
+    assert out["hero"] == {"title": "Car · Tesla", "soc": "64<span>%</span>", "offset": "36.40",
+                           "sub": "38.2 / 60.0 kWh", "bar": "50%", "status": "solar"}
+    assert out["heroIdle"] == {"soc": "—<span>%</span>", "sub": "", "bar": "0%"}
 
 def test_car_card_control_switch_comes_first_then_mode_and_car():
     source = PANEL.read_text(encoding="utf-8")

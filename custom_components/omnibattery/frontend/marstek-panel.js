@@ -2806,6 +2806,41 @@ class MarstekVenusPanel extends HTMLElement {
     });
   }
 
+  /** Resumen hero, car column: the batteries' ring and power block for the
+   *  car on the charger, or the last one there (the control status names it). */
+  _patchSocCar(r) {
+    const hass = this._hass;
+    const st = (tk) => r.c.ids[tk] && hass.states[r.c.ids[tk]];
+    const num = (s) => Number(this._sval(s) ?? NaN);
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
+    const control = st("charger_control_status");
+    const a = (control && control.attributes) || {};
+    r.title.textContent = this._t("tabCoche") + (a.last_vehicle ? " · " + a.last_vehicle : "");
+
+    const socId = a.last_vehicle_soc_entity || null;
+    const soc = num(hass.states[socId]);
+    const ok = !Number.isNaN(soc);
+    r.fg.setAttribute("stroke-dashoffset", (r.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.fg.setAttribute("stroke", col);
+    r.fg.style.filter = `drop-shadow(0 0 8px ${col})`;
+    const cap = Number(a.last_vehicle_capacity_kwh);
+    r.sub.textContent = ok && cap > 0 ? `${this._nf((soc / 100) * cap, 1)} / ${this._nf(cap, 1)} kWh` : "";
+    this._linkMoreInfo(r.ring, socId);
+
+    const f = this._fmtPower(num(st("charger_power")));
+    r.power.innerHTML = `${f.v}<span class="stat-unit"> ${f.u}</span>`;
+    r.session.textContent = fmt(st("charger_session_energy"));
+    // the bar: the charging current against the charger's maximum
+    const limit = st("charger_limit_a");
+    const share = num(st("charger_current")) / Number(limit && limit.attributes.max);
+    r.bar.style.width = (share > 0 ? this._clamp(share * 100, 0, 100) : 0) + "%";
+    r.bar.style.background = "var(--battery)";
+    r.status.textContent = fmt(control);
+  }
+
   /** The charging plan's rows (from the control-status sensor's `plan`). */
   _chargerPlanHtml(plan) {
     const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -2820,13 +2855,19 @@ class MarstekVenusPanel extends HTMLElement {
       + (plan.provisional ? `<div class="ev-plan-empty">${esc(this._t("evProvisional"))}</div>` : "");
   }
 
-  /** A charger at a glance: chips, the car's SOC ring, power and the live
-   *  metrics. Built once, then only patched. The car card lays the parts out
-   *  as a battery card does; Resumen stacks them in the hero. */
-  _buildChargerGlance(c) {
-    const chips = document.createElement("div");
-    chips.className = "bat-chips";
-    chips.innerHTML = `<span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span>`;
+  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
+   *  Built once per entity set; _patchChargerCard only updates values, so an
+   *  open select or a dragged slider survives the telemetry ticks. */
+  _buildChargerCard(c) {
+    const card = document.createElement("div");
+    card.className = "card bat-card";
+    card.innerHTML =
+      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
+      `<span class="bat-name"></span></div>` +
+      `<div class="bat-chips"><span class="chip ev-car"></span><span class="chip ev-ctl"></span><span class="chip ev-state"></span></div></div>`;
+    const body = document.createElement("div");
+    body.className = "card-body";
+    card.appendChild(body);
 
     const top = document.createElement("div");
     top.className = "bat-top";
@@ -2840,7 +2881,10 @@ class MarstekVenusPanel extends HTMLElement {
     top.appendChild(pw);
     this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
     this._linkMoreInfo(pw.querySelector(".ev-pwr-lbl"), c.ids.charger_control_status);
+    body.appendChild(top);
 
+    const sect = document.createElement("div");
+    sect.className = "bat-sect";
     const grid = document.createElement("div");
     grid.className = "bat-metrics";
     const M = {};
@@ -2855,89 +2899,7 @@ class MarstekVenusPanel extends HTMLElement {
       grid.appendChild(m);
       M[id] = m.querySelector(".m-v");
     }
-
-    return {
-      chips,
-      top,
-      grid,
-      car: chips.querySelector(".ev-car"),
-      ctl: chips.querySelector(".ev-ctl"),
-      state: chips.querySelector(".ev-state"),
-      ring,
-      pwrVal: pw.querySelector(".ev-pwr-val"),
-      pwrUnit: pw.querySelector(".ev-pwr-unit"),
-      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
-      M,
-    };
-  }
-
-  /** `last`: with no car identified, show the last one that was (Resumen). */
-  _patchChargerGlance(r, c, last) {
-    const hass = this._hass;
-    const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
-    const fmt = (s) => (!this._sval(s) ? "—"
-      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
-
-    const controlled = this._sval(st("charger_control_enabled")) === "on";
-    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
-    const online = st("charger_online");
-    if (online && online.state !== "on") {
-      this._setChip(r.state, this._t("evOffline"), "bad");
-    } else {
-      const status = st("charger_status");
-      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
-    }
-
-    // ring = the car's SOC, only when a real SOC sensor is configured
-    const control = st("charger_control_status");
-    const a = (control && control.attributes) || {};
-    // the car its "connected" sensor points to; none or several = not identified
-    const car = a.vehicle || (last && a.last_vehicle);
-    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
-    r.car.style.display = car || a.vehicle_unknown ? "" : "none";
-    const socId = a.vehicle_soc_entity || (last && a.last_vehicle_soc_entity) || null;
-    r.ring.ring.style.display = socId ? "" : "none";
-    const socVal = socId && this._sval(hass.states[socId]);
-    const soc = socVal == null ? null : Number(socVal);
-    const ok = soc != null && !Number.isNaN(soc);
-    r.ring.fg.setAttribute("stroke-dashoffset",
-      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
-    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
-    const col = this._socColor(ok ? soc : null);
-    r.ring.fg.setAttribute("stroke", col);
-    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
-    this._linkMoreInfo(r.ring.ring, socId);
-
-    const pv = this._sval(st("charger_power"));
-    const w = pv == null ? null : Number(pv);
-    const f = this._fmtPower(w);
-    r.pwrVal.textContent = f.v;
-    r.pwrUnit.textContent = f.u ? " " + f.u : "";
-    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
-    r.pwrLbl.textContent = fmt(control);
-
-    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
-  }
-
-  /** Same layout as a battery card: chips, ring + power, metrics, controls, plan.
-   *  Built once per entity set; _patchChargerCard only updates values, so an
-   *  open select or a dragged slider survives the telemetry ticks. */
-  _buildChargerCard(c) {
-    const card = document.createElement("div");
-    card.className = "card bat-card";
-    card.innerHTML =
-      `<div class="bat-head"><div class="bat-title"><span class="ic"><ha-icon icon="mdi:car-electric"></ha-icon></span>` +
-      `<span class="bat-name"></span></div></div>`;
-    const g = this._buildChargerGlance(c);
-    card.querySelector(".bat-head").appendChild(g.chips);
-    const body = document.createElement("div");
-    body.className = "card-body";
-    card.appendChild(body);
-    body.appendChild(g.top);
-
-    const sect = document.createElement("div");
-    sect.className = "bat-sect";
-    sect.appendChild(g.grid);
+    sect.appendChild(grid);
     body.appendChild(sect);
 
     // open by default: the charging mode is what gets changed day to day
@@ -2965,9 +2927,16 @@ class MarstekVenusPanel extends HTMLElement {
     body.appendChild(plan);
 
     return {
-      ...g,
       card,
       name: card.querySelector(".bat-name"),
+      car: card.querySelector(".ev-car"),
+      ctl: card.querySelector(".ev-ctl"),
+      state: card.querySelector(".ev-state"),
+      ring,
+      pwrVal: pw.querySelector(".ev-pwr-val"),
+      pwrUnit: pw.querySelector(".ev-pwr-unit"),
+      pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      M,
       store,
       rows,
       plan: plan.querySelector(".ev-plan"),
@@ -2978,9 +2947,49 @@ class MarstekVenusPanel extends HTMLElement {
   _patchChargerCard(r, c) {
     const hass = this._hass;
     const st = (tk) => c.ids[tk] && hass.states[c.ids[tk]];
+    const fmt = (s) => (!this._sval(s) ? "—"
+      : typeof hass.formatEntityState === "function" ? hass.formatEntityState(s) : s.state);
     r.name.textContent = c.name;
-    this._patchChargerGlance(r, c);
 
+    const controlled = this._sval(st("charger_control_enabled")) === "on";
+    this._setChip(r.ctl, this._t(controlled ? "evControlled" : "evMonitorOnly"), controlled ? "good" : "neutral");
+    const online = st("charger_online");
+    if (online && online.state !== "on") {
+      this._setChip(r.state, this._t("evOffline"), "bad");
+    } else {
+      const status = st("charger_status");
+      this._setChip(r.state, fmt(status), this._sval(status) === "charging" ? "good" : "neutral");
+    }
+
+    // ring = the car's SOC, only when a real SOC sensor is configured
+    const control = st("charger_control_status");
+    // the car its "connected" sensor points to; none or several = not identified
+    const car = control && control.attributes.vehicle;
+    const unknown = control && control.attributes.vehicle_unknown;
+    this._setChip(r.car, car || this._t("evCarUnknown"), car ? "neutral" : "warn");
+    r.car.style.display = car || unknown ? "" : "none";
+    const socId = control && control.attributes.vehicle_soc_entity;
+    r.ring.ring.style.display = socId ? "" : "none";
+    const socVal = socId && this._sval(hass.states[socId]);
+    const soc = socVal == null ? null : Number(socVal);
+    const ok = soc != null && !Number.isNaN(soc);
+    r.ring.fg.setAttribute("stroke-dashoffset",
+      (r.ring.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
+    r.ring.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    const col = this._socColor(ok ? soc : null);
+    r.ring.fg.setAttribute("stroke", col);
+    r.ring.fg.style.filter = `drop-shadow(0 0 6px ${col})`;
+    this._linkMoreInfo(r.ring.ring, socId || null);
+
+    const pv = this._sval(st("charger_power"));
+    const w = pv == null ? null : Number(pv);
+    const f = this._fmtPower(w);
+    r.pwrVal.textContent = f.v;
+    r.pwrUnit.textContent = f.u ? " " + f.u : "";
+    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
+    r.pwrLbl.textContent = fmt(control);
+
+    for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
     for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
     // "Battery first up to" only means something under that priority
     const until = this._sval(st("charger_priority")) === "battery_until";
@@ -2992,7 +3001,6 @@ class MarstekVenusPanel extends HTMLElement {
     const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
     for (const el of r.rows.charger_vehicle || []) el.style.display = plugged ? "" : "none";
 
-    const control = st("charger_control_status");
     const html = this._chargerPlanHtml(control && control.attributes.plan);
     if (html !== r.planHtml) {
       r.planHtml = html;
@@ -5094,20 +5102,45 @@ class MarstekVenusPanel extends HTMLElement {
     const inner = document.createElement("div");
     inner.className = "soc-inner";
     inner.appendChild(left);
-    // Managed charger: the car's ring and what the charger is doing, so the
-    // Car tab is only needed to change something.
+    // Managed charger: the batteries' column cloned for the car, so the two
+    // read the same. Each gets a title, and the second figure is the
+    // session's energy (a car does not discharge).
     const charger = this._chargerModel()[0];
     if (charger) {
-      const g = this._buildChargerGlance(charger);
-      const col = document.createElement("div");
-      col.className = "soc-car";
-      const title = document.createElement("div");
-      title.className = "soc-diag-title";
-      title.innerHTML = `<ha-icon icon="mdi:car-electric"></ha-icon><span></span>`;
-      title.querySelector("span").textContent = charger.name;
-      col.append(title, g.chips, g.top, g.grid);
+      const col = left.cloneNode(true);
+      const title = (icon, text) => {
+        const t = document.createElement("div");
+        t.className = "soc-diag-title";
+        t.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span></span>`;
+        t.lastChild.textContent = text;
+        return t;
+      };
+      left.prepend(title("mdi:battery-high", this._t("tabBaterias")));
+      const carTitle = title("mdi:car-electric", this._t("tabCoche"));
+      col.prepend(carTitle);
+      const blocks = col.querySelectorAll(".statblock");
+      const sessionId = charger.ids.charger_session_energy;
+      blocks[1].querySelector(".stat-label").innerHTML = `<ha-icon icon="mdi:counter"></ha-icon><span></span>`;
+      blocks[1].querySelector(".stat-label span").textContent =
+        sessionId ? this._entityShortName(this._hass.states[sessionId], sessionId) : "";
+      col.querySelector(".pw-disch").style.color = "var(--ink)";
+      this._linkMoreInfo(blocks[0], charger.ids.charger_power);
+      this._linkMoreInfo(blocks[1], sessionId);
+      this._linkMoreInfo(col.querySelector(".pw-avail"), charger.ids.charger_control_status);
       inner.appendChild(col);
-      this._r.car = { g, c: charger };
+      this._r.car = {
+        c: charger,
+        title: carTitle.lastChild,
+        ring: col.querySelector(".ring"),
+        fg: col.querySelector(".ring-fg"),
+        circ,
+        val: col.querySelector(".ring-val"),
+        sub: col.querySelector(".ring-sub"),
+        power: col.querySelector(".pw-charge"),
+        session: col.querySelector(".pw-disch"),
+        bar: col.querySelector(".pw-bar"),
+        status: col.querySelector(".pw-avail"),
+      };
     }
     inner.appendChild(this._buildDiagBody());
     card.appendChild(inner);
@@ -6198,7 +6231,7 @@ class MarstekVenusPanel extends HTMLElement {
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
-    if (r.car) this._patchChargerGlance(r.car.g, r.car.c, true);
+    if (r.car) this._patchSocCar(r.car);
 
     // ----- SOC hero (ring colored by charge level) -----
     const socColor =
@@ -9101,8 +9134,6 @@ class MarstekVenusPanel extends HTMLElement {
       .soc-inner { display: flex; gap: 30px; align-items: stretch; }
       .soc-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; flex: 0 0 auto; }
       .soc-diag { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; border-left: 1px solid var(--line); padding-left: 30px; }
-      .soc-car { flex: 0 0 auto; width: 270px; display: flex; flex-direction: column; justify-content: center; gap: 12px; border-left: 1px solid var(--line); padding-left: 30px; }
-      .soc-car .soc-diag-title { margin-bottom: 0; }
       .soc-diag-title { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); --mdc-icon-size: 17px; }
       .soc-diag-title ha-icon { color: var(--ink-dim); }
       .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
@@ -9111,8 +9142,7 @@ class MarstekVenusPanel extends HTMLElement {
       .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       @media (max-width: 860px) {
         .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
-        .soc-diag, .soc-car { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
-        .soc-car { width: auto; }
+        .soc-diag { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
       }
       @media (max-width: 560px) { .diag-grid { grid-template-columns: 1fr; } }
       .ring { position: relative; }

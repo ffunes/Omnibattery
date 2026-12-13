@@ -1170,6 +1170,7 @@ class EVChargingManager:
             # the dashboard: the car on the charger, or the last one that was
             "last_vehicle": last_car.get("name"),
             "last_vehicle_soc_entity": last_car.get("soc_sensor"),
+            "last_vehicle_capacity_kwh": last_car.get("capacity_kwh"),
             "failures": state.failures,
             "counts": dict(state.counts),
             "policy": None if policy is None else {
