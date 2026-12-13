@@ -2861,7 +2861,9 @@ class MarstekVenusPanel extends HTMLElement {
     const soc = num(hass.states[socId]);
     const ok = !Number.isNaN(soc);
     r.fg.setAttribute("stroke-dashoffset", (r.circ * (1 - (ok ? this._clamp(soc, 0, 100) : 0) / 100)).toFixed(2));
-    r.val.innerHTML = (ok ? Math.round(soc) : "—") + "<span>%</span>";
+    // unplugged: a dimmed car in place of a "—%" that reads as a missing value
+    r.val.innerHTML = plugged ? (ok ? Math.round(soc) : "—") + "<span>%</span>"
+      : `<ha-icon class="ring-nocar" icon="mdi:car-electric"></ha-icon>`;
     const col = this._socColor(ok ? soc : null);
     r.fg.setAttribute("stroke", col);
     r.fg.style.filter = `drop-shadow(0 0 8px ${col})`;
@@ -9535,6 +9537,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; }
       .ring-val { font-size: 50px; font-weight: 600; line-height: 1; }
       .ring-val span { font-size: 0.42em; color: var(--ink-mid); }
+      .ring-nocar { --mdc-icon-size: 64px; display: block; color: var(--ink-mid); opacity: 0.35; }
       .ring-sub { font-size: 12px; }
       .soc-power { width: 100%; max-width: 300px; }
       .soc-power .pw-stats { display: flex; justify-content: space-between; gap: 16px; }

@@ -93,7 +93,8 @@ def test_coche_tab_model_and_plan(tmp_path):
     assert out["hero"] == {"title": "Car · Tesla", "soc": "64<span>%</span>", "offset": "36.40",
                            "sub": "38.2 / 60.0 kWh", "bar": "50%", "status": "solar"}
     assert out["heroIdle"] == {"soc": "—<span>%</span>", "sub": "", "bar": "0%"}
-    assert out["heroUnplugged"] == {"title": "Car · Unplugged", "soc": "—<span>%</span>", "sub": ""}
+    assert out["heroUnplugged"] == {"title": "Car · Unplugged", "sub": "",
+                                    "soc": '<ha-icon class="ring-nocar" icon="mdi:car-electric"></ha-icon>'}
 
 def test_car_card_control_switch_comes_first_then_mode_and_car():
     source = PANEL.read_text(encoding="utf-8")
