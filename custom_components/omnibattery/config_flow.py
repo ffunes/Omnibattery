@@ -7,6 +7,7 @@ import functools
 import inspect
 import logging
 import math
+from types import SimpleNamespace
 from typing import Any
 
 import voluptuous as vol
@@ -150,6 +151,7 @@ from .const import (
 from .chargers.flow import ChargerOptionsFlowMixin
 from .drivers import registry
 from .no_battery import has_batteries, settings_without_batteries
+from .tracking.savings_tracker import has_price_source
 from .drivers.registry import DEFAULT_BRAND
 from .drivers.setup import (
     FlowKind,
@@ -1436,6 +1438,7 @@ class _DynamicPricingSteps:
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Without batteries: is there a price source? It is the car's only use of one."""
+        existing = self._pricing_existing()
         if user_input is not None:
             if user_input["configure_prices"]:
                 return await self.async_step_dynamic_pricing_config()
@@ -1444,13 +1447,20 @@ class _DynamicPricingSteps:
                 CONF_PREDICTIVE_CHARGING_MODE: PREDICTIVE_MODE_TIME_SLOT,
                 "charging_time_slot": None,
             })
+            # A source left in the entry would go on pricing the car's hours.
+            for key, empty in (
+                (CONF_PRICE_SENSOR, None),
+                (CONF_PRICE_INTEGRATION_TYPE, PRICE_INTEGRATION_NORDPOOL),
+            ):
+                if key in existing:
+                    self.config_data[key] = empty
             return await self._pricing_finish()
 
-        existing = self._pricing_existing()
-        has_prices = bool(
-            existing.get("enable_predictive_charging")
-            and existing.get(CONF_PREDICTIVE_CHARGING_MODE) == PREDICTIVE_MODE_DYNAMIC_PRICING
-        )
+        # Ticked whenever the car gets prices, whatever mode a battery left behind.
+        has_prices = has_price_source(SimpleNamespace(
+            price_sensor=existing.get(CONF_PRICE_SENSOR),
+            price_integration_type=existing.get(CONF_PRICE_INTEGRATION_TYPE),
+        ))
         return self.async_show_form(
             step_id="prices",
             data_schema=vol.Schema(

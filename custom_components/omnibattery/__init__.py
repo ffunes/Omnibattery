@@ -3612,6 +3612,8 @@ class ChargeDischargeController:
         price needs neither: it reads the ``_dp_config_dirty_at`` stamp to drop
         its cached "not needed" decision.
         """
+        if _no_batteries(self):
+            return  # no battery, no plan to rebuild (the car's own plan calls this)
         self.last_evaluation_soc = None
         self._dp_config_dirty = True
         self._dp_config_dirty_at = time.monotonic()

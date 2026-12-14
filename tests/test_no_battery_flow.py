@@ -198,14 +198,33 @@ async def test_options_prices_without_batteries(flow_hass, answer, expected_mode
 
 
 async def test_options_prices_shows_what_is_configured(flow_hass):
+    """Ticked whenever the car gets prices, also from a source a battery left behind."""
     hass = flow_hass
     entry = _entry(
-        hass, [], enable_predictive_charging=True, predictive_charging_mode="dynamic_pricing"
+        hass, [], enable_predictive_charging=False, predictive_charging_mode="time_slot",
+        price_integration_type="fixed_tariff",
     )
 
     form, _ = await _options(hass, entry, {"init": "prices"}, stop_at="prices")
 
     assert form["data_schema"]({})["configure_prices"] is True
+    assert (await _options(hass, _entry(hass, []), {"init": "prices"}, stop_at="prices"))[0][
+        "data_schema"
+    ]({})["configure_prices"] is False
+
+
+async def test_unticking_prices_leaves_the_car_without_a_source(flow_hass):
+    hass = flow_hass
+    entry = _entry(
+        hass, [], enable_predictive_charging=True, predictive_charging_mode="dynamic_pricing",
+        price_integration_type="fixed_tariff", price_sensor="sensor.old_price",
+    )
+
+    await _options(hass, entry, {"init": "prices", "prices": {"configure_prices": False}})
+
+    assert entry.data["enable_predictive_charging"] is False
+    assert entry.data["price_sensor"] is None
+    assert entry.data["price_integration_type"] == "nordpool"  # the default: no sensor, no prices
 
 
 # ------------------------------------------------------------------ reconfigure

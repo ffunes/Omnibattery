@@ -82,3 +82,14 @@ def test_a_stub_without_an_entry_counts_as_having_batteries():
     assert not _no_batteries(SimpleNamespace(config_entry=SimpleNamespace(data=ONE_BATTERY)))
     assert not _no_batteries(SimpleNamespace(config_entry=SimpleNamespace(data={})))
     assert not _no_batteries(object.__new__(ChargeDischargeController))
+
+
+@pytest.mark.parametrize("data,invalidated", [(NO_BATTERIES, False), (ONE_BATTERY, True)])
+def test_the_cars_plan_invalidates_a_battery_plan_only_where_there_is_one(data, invalidated):
+    controller = object.__new__(ChargeDischargeController)
+    controller.config_entry = SimpleNamespace(data=data)
+    controller._dp_config_dirty = False
+
+    controller.invalidate_predictive_plan("EV plan changed")
+
+    assert controller._dp_config_dirty is invalidated
