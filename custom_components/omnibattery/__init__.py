@@ -3358,6 +3358,9 @@ class ChargeDischargeController:
         apply — if a safety block is set, the manual write is skipped.
         """
         self._manual_slot_owned = set()
+        if ChargeDischargeController._offgrid_former(self) is not None:
+            # A fixed-power slot would charge from, or discharge into, the former.
+            return
         for coord in self.coordinators:
             if ChargeDischargeController._is_battery_manual_owned(coord):
                 continue
@@ -11090,6 +11093,11 @@ class ChargeDischargeController:
                     self, former_limits, sensor_actual
                 )
             )
+            if former_low == former_high:
+                # An explicit 0 W, not the deadband's "keep the last command": a
+                # support may still run one (a discharge entering "full", an
+                # order from before a restart or a measurement hold).
+                await self._stop_all_batteries_for_block("off-grid idle")
 
         # After the excluded-device correction, which belongs to both views: taken
         # afterwards the two corrections could add up to an export nobody makes.

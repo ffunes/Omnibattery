@@ -39,7 +39,7 @@ La configuración de un medidor de circuito de respaldo crea un **Modo de medido
 | Desde el 90 %, hasta que baja del 85 % | Se llevan todo lo que pase de 300 W hacia ella; no descargan |
 | Desde el 97 %, hasta que baja del 90 % | No cargan; descargan solo cuando ella aporta más de 300 W |
 
-El límite de importación de red, su reserva y los dispositivos excluidos no se aplican en isla. Si el medidor o esa batería dejan de informar, las demás baterías se paran.
+El límite de importación de red, su reserva, los dispositivos excluidos y las franjas manuales no se aplican en isla. Si el medidor o esa batería dejan de informar, las demás baterías se paran.
 
 Omnibattery no limita la producción solar. **Techo Solar Off-grid** da, con el signo del medidor, la potencia de la que no debe bajar el puerto de la batería que forma la red: cópielo al objetivo de su limitador solar (por ejemplo el limitador dinámico de OpenDTU-OnBattery) y no escriba nada mientras el sensor no esté disponible. Sin limitador, la batería puede recibir más de lo que admite.
 

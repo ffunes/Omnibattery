@@ -394,6 +394,25 @@ def test_cycle_in_top_phase_never_charges_on_a_positive_reading():
     assert rig.cycle(299) == 0
 
 
+def test_cycle_stops_a_standing_discharge_when_the_former_enters_full():
+    # Evening: in "top" the supports cover the house; under 90 % they may not.
+    # The target is then the reading itself, and the deadband must not hold it.
+    rig = _island(500, soc=98, pd=-200.0)
+    assert rig.cycle() == -200
+    rig.former.data["battery_soc"] = 89
+    assert rig.cycle() == 0
+    assert rig.stops == ["off-grid idle"]
+
+
+def test_manual_time_slots_do_not_act_on_the_island():
+    # Fact 4: a fixed-power slot is not a surplus charge.
+    former = _former()
+    ctrl, support = _fleet(former, in_island=True)
+    ctrl._get_active_slot = lambda *_a: pytest.fail("a manual slot was evaluated")
+    asyncio.run(ChargeDischargeController._try_apply_manual_slot(ctrl))
+    assert ctrl._manual_slot_owned == set()
+
+
 def test_cycle_shares_between_two_supports_as_always():
     # Invariant 7.
     rig = _island(600, pd=-600.0, supports=2)
@@ -419,7 +438,7 @@ def test_cycle_stops_the_supports_when_the_island_is_blind(blind):
         power = rig.cycle(state=old)
     else:
         power = rig.cycle()
-    assert power == 0 and rig.stops, blind
+    assert power == 0 and "off-grid former" in rig.stops, blind
     assert not any(power_w for _, power_w in rig.commands)
 
 
@@ -487,20 +506,41 @@ def test_closed_loop_settles_on_the_share_with_all_the_sun_released(monkeypatch)
     for name in ("_compute_pd_new_power", "_apply_min_power"):
         setattr(ctrl, name, getattr(ChargeDischargeController, name).__get__(ctrl))
 
-    readings = []
-    for step in range(120):
-        reading = house + plant["support"] - plant["sun"]
-        readings.append(reading)
-        plant["support"] = max(0.0, rig.cycle(reading))
-        clock.now += 1.0
-        # The limiter: cut under the ceiling, release over it.
-        plant["sun"] = min(sun_available, max(0.0, plant["sun"] + 0.5 * (reading + 2200.0)))
+    def run(steps):
+        trace = []
+        for _ in range(steps):
+            reading = house + plant["support"] - plant["sun"]
+            before = plant["support"]
+            # What the support delivers is what the mixed-fleet guards rebuild
+            # the uncovered load from (Marstek sign: + discharge).
+            rig.support.data["ac_power"] = -before
+            plant["support"] = rig.cycle(reading)
+            trace.append((reading, before, plant["support"]))
+            clock.now += 1.0
+            # The limiter: cut under the ceiling, release over it.
+            plant["sun"] = min(sun_available, max(0.0, plant["sun"] + 0.5 * (reading + 2200.0)))
+        return trace
 
-    tail = readings[-30:]
+    tail = [reading for reading, _, _ in run(120)[-30:]]
     assert plant["sun"] == sun_available
     assert max(tail) - min(tail) < 60, tail
     assert all(abs(r + 2100.0) <= 30.0 for r in tail), tail
     assert plant["support"] == pytest.approx(sun_available - house - 2100.0, abs=30)
+
+    # Sunset under a running support charge, with the house at 1.5 kW.
+    sun_available, house = 0.0, 1500.0
+    plant["sun"] = 0.0
+    trace = run(120)
+    for reading, before, after in trace:
+        assert before * after >= 0, "a command changed sign within one cycle"
+        if after < before < 0 or after < 0 == before:
+            assert reading >= -30.0, "discharge grew while the former was not giving"
+        if after > before:
+            assert reading <= -2100.0 + 30.0, "charge grew with the former under its share"
+    assert uncovered_load_w(ctrl, 0.0) is not None, "the guards ran blind"
+    tail = [reading for reading, _, _ in trace[-30:]]
+    assert all(abs(r) <= 30.0 for r in tail), tail
+    assert plant["support"] == pytest.approx(-house, abs=30)
 
 
 # --- Home Assistant stop -----------------------------------------------------------

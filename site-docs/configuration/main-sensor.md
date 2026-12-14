@@ -39,7 +39,7 @@ Configuring a backup-circuit meter creates **Off-grid Meter Mode**. Turn it on w
 | From 90 %, until it drops below 85 % | Take everything above a 300 W trickle to it; do not discharge |
 | From 97 %, until it drops below 90 % | Do not charge; discharge only once it gives more than 300 W |
 
-The grid import limit, its reserve and excluded devices do not apply in island. If the meter or that battery stops reporting, the other batteries stop.
+The grid import limit, its reserve, excluded devices and manual time slots do not apply in island. If the meter or that battery stops reporting, the other batteries stop.
 
 Omnibattery does not limit solar production. **Off-grid Solar Ceiling** gives, in the meter's sign, the power the grid-forming battery's port should not go below: copy it to the target of your solar limiter (for example the dynamic power limiter of OpenDTU-OnBattery), and write nothing while the sensor is unavailable. Without a limiter the battery can receive more than it accepts.
 
