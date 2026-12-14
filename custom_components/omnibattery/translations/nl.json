@@ -3609,6 +3609,9 @@
       "reset_device": {
         "name": "Apparaat Resetten"
       },
+      "reset_non_responsive": {
+        "name": "Status Niet-reagerend Resetten"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Voorspellend Laden Herevalueren"
       }

@@ -3609,6 +3609,9 @@
       "reset_device": {
         "name": "Gerät zurücksetzen"
       },
+      "reset_non_responsive": {
+        "name": "Status „Nicht reagierend“ zurücksetzen"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Prädiktives Laden neu bewerten"
       }

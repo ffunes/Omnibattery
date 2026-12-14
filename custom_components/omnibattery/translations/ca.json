@@ -3609,6 +3609,9 @@
       "reset_device": {
         "name": "Reinicia el Dispositiu"
       },
+      "reset_non_responsive": {
+        "name": "Restableix l'Estat Sense Resposta"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Reavalua la Càrrega Predictiva"
       }
