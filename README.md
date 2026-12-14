@@ -50,7 +50,7 @@
 
 If you find this integration useful, you can support my work:
 
-<a href="https://ko-fi.com/ffunes" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Support me on Ko-fi" height="36"></a>
+<a href="https://ko-fi.com/ffunes" target="_blank"><img src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_dark.png" alt="Support me on Ko-fi" width="150"></a>
 ## Documentation
 
 Full documentation (configuration, features, entities, troubleshooting) is available at:
