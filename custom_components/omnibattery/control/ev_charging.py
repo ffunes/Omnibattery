@@ -27,6 +27,7 @@ from ..chargers.base import (
     STATUS_FAULT,
     STATUS_IDLE,
 )
+from ..no_battery import has_batteries
 from ..notifications import EV_PLAN, category_enabled, language, notify
 from ..notifications.plan import format_ev_plan_notification
 
@@ -738,7 +739,7 @@ class EVChargingManager:
         total = 0.0
         coordinators = list(getattr(self.controller, "coordinators", []) or [])
         if not coordinators:
-            return None
+            return self._no_battery_w()
         for coordinator in coordinators:
             ac = _battery_ac_power_w(coordinator)
             if ac is None:
@@ -756,9 +757,17 @@ class EVChargingManager:
 
         coordinators = list(getattr(self.controller, "coordinators", []) or [])
         values = [_battery_ac_power_w(c) for c in coordinators]
-        if not values or any(v is None for v in values):
+        if not values:
+            return self._no_battery_w()
+        if any(v is None for v in values):
             return None
         return float(sum(values))
+
+    def _no_battery_w(self) -> float | None:
+        """Battery power of an empty fleet: 0 W in a home configured without
+        batteries, unknown otherwise (a battery that cannot be read blocks
+        Solar, as it must)."""
+        return None if has_batteries(self.entry.data) else 0.0
 
     def _grid_w(self) -> float | None:
         """Raw meter, import +; None when stale (never the PD's adjusted figure:

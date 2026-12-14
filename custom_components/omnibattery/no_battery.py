@@ -66,8 +66,12 @@ _CHARGER_BATTERY_CONTROLS = (
 
 
 def has_batteries(data: Mapping[str, Any]) -> bool:
-    """Whether the entry has a battery configured."""
-    return bool(data.get("batteries"))
+    """Whether the entry has a battery configured.
+
+    "No batteries" is only an entry saved with an empty list; a missing key
+    says nothing (setup itself requires it).
+    """
+    return data.get("batteries") != []
 
 
 def kept_without_batteries(unique_id: str | None) -> bool:

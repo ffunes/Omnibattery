@@ -918,3 +918,32 @@ async def test_the_plan_goes_when_the_car_leaves_not_on_a_blip_or_offline(monkey
     sim.plugged = True  # back: planned again, and the same plan is not told twice
     manager.prepare_cycle(left + timedelta(minutes=5))
     assert "k" in manager.plans and len(sent) == 1
+
+
+# ------------------------------------------------- a home without batteries
+
+def _fleet_manager(batteries, coordinators):
+    manager = _manager(SimCharger())
+    manager.entry.data["batteries"] = batteries
+    manager.controller.coordinators = coordinators
+    return manager
+
+
+def test_no_batteries_configured_reads_as_zero_battery_power():
+    """Solar then runs on the meter alone: surplus = car - grid - margin."""
+    manager = _fleet_manager([], [])
+    assert (manager._battery_w(), manager._battery_ac_w()) == (0.0, 0.0)
+    target, reason = decide(
+        _inp(grid_w=-2000, battery_w=manager._battery_w(), now=NOW + ev.SOLAR_START_HOLD),
+        ChargerState(surplus_since=NOW),
+    )
+    assert (target, reason) == (8, "solar")
+
+
+def test_a_configured_battery_that_cannot_be_read_stays_unknown():
+    """Configured is what counts, not whether it answers: Solar stays blocked."""
+    silent = SimpleNamespace(data={}, driver=SimpleNamespace(
+        net_power_from_data=lambda _d: None, ac_contribution_w=lambda _d: None))
+    for coordinators in ([], [silent]):
+        manager = _fleet_manager([{"name": "Venus"}], coordinators)
+        assert (manager._battery_w(), manager._battery_ac_w()) == (None, None)
