@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .infra.clock import local_now
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_CAPACITY_PROTECTION_ENABLED,
@@ -73,7 +74,9 @@ async def async_setup_entry(
     if controller and CONF_ENABLE_TEMP_CHARGE_LIMIT in entry.data:
         entities.append(TemperatureChargeLimitStatusSensor(hass, entry, controller))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusBinarySensor(CoordinatorEntity, BinarySensorEntity):

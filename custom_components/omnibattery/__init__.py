@@ -13516,6 +13516,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
 
     for _entity_id in async_remove_orphaned_entities(hass, entry):
         _LOGGER.info("Removed %s: its excluded device no longer exists", _entity_id)
+    # The last battery is gone: so is every entity that described or commanded one.
+    for _entity_id in remove_battery_entities(hass, entry):
+        _LOGGER.info("Removed %s: no batteries are configured", _entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
