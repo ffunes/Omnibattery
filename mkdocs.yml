@@ -135,7 +135,7 @@ extra:
     - icon: fontawesome/brands/github
       link: https://github.com/ffunes/omnibattery
     - icon: fontawesome/solid/mug-hot
-      link: https://buymeacoffee.com/ffunes
+      link: https://ko-fi.com/ffunes
   version:
     provider: mike
 
