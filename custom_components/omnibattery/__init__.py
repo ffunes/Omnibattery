@@ -61,6 +61,7 @@ from .const import (
     CONF_OFFGRID_POWER_SENSOR,
     CONF_OFFGRID_METER_INVERTED,
     CONF_OFFGRID_MODE_ENABLED,
+    CONF_OFFGRID_GRID_FORMER,
     CONF_THREE_PHASE_ENABLED,
     CONF_PHASE_1_CURRENT_SENSOR,
     CONF_PHASE_2_CURRENT_SENSOR,
@@ -248,6 +249,7 @@ from .const import (
 from .infra.lifecycle import is_reload_pending
 from .control.autonomous_mode import AutonomousBatteryModeManager
 from .control.charge_delay import ChargeDelayManager, _plan_owns_delay
+from .control import offgrid_former
 from .control.residual_load import apply_guards, guards_pending
 from .drivers.base import (
     AC_REGISTER_ONLY,
@@ -803,6 +805,7 @@ class ChargeDischargeController:
             self.offgrid_power_sensor
             and config_entry.data.get(CONF_OFFGRID_MODE_ENABLED, False)
         )
+        self.offgrid_grid_former = config_entry.data.get(CONF_OFFGRID_GRID_FORMER)
 
         # State tracking
         self.previous_sensor = None
@@ -1607,7 +1610,81 @@ class ChargeDischargeController:
         if enabled == self.offgrid_mode_enabled:
             return
         self.offgrid_mode_enabled = enabled
+        # Left behind, the island target would make the grid export.
+        getattr(self, "_setpoint_overrides", {}).pop("offgrid_former", None)
         self._reset_consumption_source_tracking()
+
+    def _offgrid_former(self, *, in_island: bool = True):
+        """The designated grid-forming battery, or None.
+
+        By default only while off-grid mode is on: that is when its rule
+        replaces the grid target and it leaves the automatic pool.
+        """
+        key = getattr(self, "offgrid_grid_former", None)
+        if not key or (in_island and not getattr(self, "offgrid_mode_enabled", False)):
+            return None
+        return next(
+            (c for c in self.coordinators if getattr(c, "device_key", None) == key),
+            None,
+        )
+
+    def _offgrid_former_limits(self, former):
+        """(t_charge, t_discharge, ceiling) for the former's SOC; None while unreadable."""
+        soc = (getattr(former, "data", None) or {}).get("battery_soc")
+        if soc is None or not former.is_available:
+            return None
+        state = getattr(self, "_offgrid_former_state", None)
+        if state is None:
+            state = self._offgrid_former_state = offgrid_former.FormerState()
+        state.phase = offgrid_former.next_phase(
+            state.phase, float(soc), float(getattr(former, "max_soc", None) or 100)
+        )
+        return offgrid_former.limits(
+            state.phase,
+            former.max_charge_power,
+            self.min_charge_power,
+            self.min_discharge_power,
+            self.deadband,
+        )
+
+    def offgrid_solar_ceiling(self):
+        """(ceiling W, phase) to copy to an external solar limiter, or None.
+
+        Follows the former's SOC with the island on or off.
+        """
+        former = ChargeDischargeController._offgrid_former(self, in_island=False)
+        limits = (
+            None if former is None
+            else ChargeDischargeController._offgrid_former_limits(self, former)
+        )
+        if limits is None:
+            return None
+        return limits[2], self._offgrid_former_state.phase
+
+    def _offgrid_former_target(self, limits, reading):
+        """Register this cycle's island target; return it with the command bounds."""
+        state = self._offgrid_former_state
+        target, low, high = offgrid_former.decide(
+            state, time.monotonic(), reading, self.previous_power, limits[0], limits[1],
+            gated=state.phase == offgrid_former.PHASE_NORMAL,
+            min_charge_w=self.min_charge_power,
+            deadband_w=self.deadband,
+        )
+        direction = "idle" if low == high else "charge" if high > 0 else "discharge"
+        if (state.phase, direction) != state.mode:
+            # A new target is not a load step: no derivative kick out of it.
+            state.mode = (state.phase, direction)
+            self.previous_error = reading - target
+            self.derivative_filtered = 0.0
+        self.set_setpoint_override("offgrid_former", target, priority=20)
+        return target, low, high
+
+    async def _offgrid_former_stop(self) -> None:
+        """Blind island (meter or former unreadable): supports to 0 W, not their last command."""
+        await self._stop_all_batteries_for_block("off-grid former")
+        state = getattr(self, "_offgrid_former_state", None)
+        if state is not None:
+            state.mode = None
 
     def _schedule_charge_delay_state_save(self) -> None:
         """Persist charge delay latch state (delegates to ChargeDelayManager)."""
@@ -3283,6 +3360,9 @@ class ChargeDischargeController:
         apply — if a safety block is set, the manual write is skipped.
         """
         self._manual_slot_owned = set()
+        if ChargeDischargeController._offgrid_former(self) is not None:
+            # A fixed-power slot would charge from, or discharge into, the former.
+            return
         for coord in self.coordinators:
             if ChargeDischargeController._is_battery_manual_owned(coord):
                 continue
@@ -3538,6 +3618,9 @@ class ChargeDischargeController:
             self.offgrid_power_sensor
             and self.config_entry.data.get(CONF_OFFGRID_MODE_ENABLED, False)
         )
+        self.offgrid_grid_former = self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER)
+        # Re-registered by the next cycle if the island rule still applies.
+        getattr(self, "_setpoint_overrides", {}).pop("offgrid_former", None)
         if self.consumption_sensor != old_consumption_sensor:
             self._reset_consumption_source_tracking()
         self.meter_inverted = self.config_entry.data.get(CONF_METER_INVERTED, False)
@@ -5054,8 +5137,9 @@ class ChargeDischargeController:
         For discharging: only checks min_soc
         """
         available_batteries = []
+        former = ChargeDischargeController._offgrid_former(self)
         for coordinator in self.coordinators:
-            if coordinator.data is None:
+            if coordinator.data is None or coordinator is former:
                 continue
 
             # Individual manual mode is an ownership boundary, not an
@@ -7955,6 +8039,10 @@ class ChargeDischargeController:
             )
             return False
 
+        if owner == "automatic" and coordinator is ChargeDischargeController._offgrid_former(self):
+            # It is the island's slack bus: its power is whatever the rest leaves.
+            return False
+
         # Skip if battery is unreachable
         if not coordinator.is_available:
             _LOGGER.debug(
@@ -8931,7 +9019,11 @@ class ChargeDischargeController:
     def _uncommanded_battery_powers(self) -> list:
         """(battery, signed AC power, + charge) of each one not under control."""
         powers = []
+        # In island the meter IS the former's port: counting it again doubles it.
+        former = ChargeDischargeController._offgrid_former(self)
         for coordinator in self.coordinators:
+            if coordinator is former:
+                continue
             observed = is_observed(coordinator)
             if not observed and not ChargeDischargeController._is_battery_manual_owned(
                 coordinator
@@ -10594,6 +10686,11 @@ class ChargeDischargeController:
         """
         self._accumulation_frozen = True
         try:
+            if ChargeDischargeController._offgrid_former(self) is not None:
+                # In island the supports would keep their last command through
+                # the restart, against a former nobody regulates for.
+                for coordinator in self.coordinators:
+                    await self._set_battery_power(coordinator, 0, 0)
             await self._autonomous_mode_mgr.async_rest_all()
         finally:
             if self._consumption_tracker is not None:
@@ -10849,6 +10946,18 @@ class ChargeDischargeController:
         self._check_missing_configured_sensors()
         consumption_state = self.hass.states.get(self.consumption_sensor)
         sensor_raw = self._apply_meter_transform(consumption_state)
+        # Island with a designated grid former: its rule replaces the grid target.
+        former = ChargeDischargeController._offgrid_former(self)
+        former_limits = (
+            None if former is None
+            else ChargeDischargeController._offgrid_former_limits(self, former)
+        )
+        if former is None:
+            getattr(self, "_setpoint_overrides", {}).pop("offgrid_former", None)
+        elif sensor_raw is None or former_limits is None:
+            await ChargeDischargeController._offgrid_former_stop(self)
+            if sensor_raw is not None:
+                return
         if sensor_raw is None:
             self._log_consumption_sensor_issue(consumption_state)
             if self._phase_safety_pending:
@@ -10887,6 +10996,10 @@ class ChargeDischargeController:
             sensor_report_time is None
             or self._sensor_is_within_stale_tolerance(sensor_report_time, now)
         )
+
+        if former is not None and not sensor_within_stale_tolerance:
+            await ChargeDischargeController._offgrid_former_stop(self)
+            return
 
         if is_stale and not has_new_control_sample:
             self._stale_cycles += 1
@@ -10973,6 +11086,21 @@ class ChargeDischargeController:
             await self._hourly_balance_mgr.async_process()
             active_target = self.compute_active_target()
 
+        former_low = former_high = None
+        if former_limits is not None:
+            # No grid to leave an excluded load on: the former would carry it alone.
+            sensor_actual = sensor_filtered
+            active_target, former_low, former_high = (
+                ChargeDischargeController._offgrid_former_target(
+                    self, former_limits, sensor_actual
+                )
+            )
+            if former_low == former_high:
+                # An explicit 0 W, not the deadband's "keep the last command": a
+                # support may still run one (a discharge entering "full", an
+                # order from before a restart or a measurement hold).
+                await self._stop_all_batteries_for_block("off-grid idle")
+
         # After the excluded-device correction, which belongs to both views: taken
         # afterwards the two corrections could add up to an export nobody makes.
         physical = sensor_actual
@@ -10997,7 +11125,14 @@ class ChargeDischargeController:
         # before deadband and first-execution handling, otherwise a previous
         # hourly-balance discharge can be kept alive by an early return.
         before_cap = sensor_actual
-        active_target, sensor_actual = self._apply_capacity_protection(sensor_actual, active_target)
+        if former_limits is None:
+            active_target, sensor_actual = self._apply_capacity_protection(sensor_actual, active_target)
+        else:
+            # No grid to cap: its reserve and forced idle would hold the supports.
+            self._setpoint_overrides.pop("capacity_protection", None)
+            self._capacity_protection_force_idle = False
+            self._reserve_blocks_discharge = False
+            self._cap_overrides_policy = False
         if sensor_actual > before_cap:
             uncommanded_left = 0.0
 
@@ -11294,6 +11429,10 @@ class ChargeDischargeController:
                 new_power, guarded, self.compute_active_target(),
             )
         new_power = guarded
+        if former_low is not None:
+            # After the guards: their feedforward floor may not flip a support
+            # charge into a discharge towards the former.
+            new_power = min(max(new_power, former_low), former_high)
 
         # ZERO-CROSS HOLD: a charge<->discharge flip must survive the actuator
         # settle window before it becomes a real opposite-direction command (see

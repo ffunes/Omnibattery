@@ -237,6 +237,11 @@ async def async_setup_entry(
     if controller:
         entities.append(ThreePhaseProtectionSensor(hass, entry, controller))
 
+    # Only with a designated grid-forming battery: the value to copy to an
+    # external solar limiter.
+    if controller and controller.offgrid_grid_former:
+        entities.append(OffgridSolarCeilingSensor(controller))
+
     # Add high-price discharge status sensor. The feature only runs under
     # dynamic pricing (control/high_price_discharge.py), so elsewhere this was
     # a permanently-idle diagnostic.
@@ -2861,6 +2866,53 @@ class SystemSolarPowerSensor(SensorEntity):
         if power_kw is None:
             return None
         return round(power_kw * 1000.0)
+
+    @property
+    def device_info(self):
+        """Return device information for the system."""
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
+class OffgridSolarCeilingSensor(SensorEntity):
+    """Ceiling for the grid former's port, for an external solar limiter to hold.
+
+    In the off-grid meter's sign (negative = the former charging), so it can be
+    copied as it is to the limiter's target. Unavailable while the former's SOC
+    is unknown: a consumer must then keep its last value, not release the sun.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "offgrid_solar_ceiling"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}offgrid_solar_ceiling"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "W"
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:solar-power-variant"
+    _attr_should_poll = True
+
+    def __init__(self, controller) -> None:
+        self._controller = controller
+        self.entity_id = system_entity_id("sensor", "offgrid_solar_ceiling")
+
+    @property
+    def available(self) -> bool:
+        return self._controller.offgrid_solar_ceiling() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        ceiling = self._controller.offgrid_solar_ceiling()
+        return None if ceiling is None else round(ceiling[0])
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        ceiling = self._controller.offgrid_solar_ceiling()
+        return {} if ceiling is None else {"phase": ceiling[1]}
 
     @property
     def device_info(self):

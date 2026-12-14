@@ -1136,6 +1136,7 @@
           "consumption_sensor": "Netzverbrauchssensor",
           "offgrid_power_sensor": "Off-Grid-Leistungssensor (optional)",
           "offgrid_meter_inverted": "Vorzeichen des Off-Grid-Zählers invertiert",
+          "offgrid_grid_former": "Netzbildende Batterie (optional)",
           "solar_forecast_sensor": "Solarprognose-Sensor für den gesamten Tag (veraltet)",
           "solar_forecast_remaining_sensor": "Sensor für die heute verbleibende Solarprognose (empfohlen)",
           "solar_production_sensor": "Solarproduktionssensor (optional)",
@@ -1147,6 +1148,7 @@
           "consumption_sensor": "Echtzeitsensor für importierte (+) oder exportierte (-) Netzleistung. Aktualisierungen alle 1-2 Sekunden werden empfohlen. Langsamere Sensoren werden akzeptiert, verzögerte Messwerte verringern jedoch die Regelqualität; dem letzten Messwert wird bis zu 65 Sekunden lang gefolgt.",
           "offgrid_power_sensor": "Separater W/kW-Zähler für den versorgten Ersatzstromkreis. Er muss sich vom normalen Netzsensor unterscheiden. Die Konfiguration stellt einen Software-Schalter bereit, der diese Quelle für die Regelung auswählt. Solange er an ist, gibt es kein Netz: Netzbezug und Einspeisung werden nicht gezählt und Prädiktives Laden pausiert. Der physische Off-Grid/EPS-Port der Batterie wird dadurch nicht aktiviert.",
           "offgrid_meter_inverted": "Aktivieren, wenn der Off-Grid-Sensor die umgekehrte Konvention verwendet: positiv = Export und negativ = Verbrauch. Gilt nur bei aktivem Off-Grid-Zählermodus.",
+          "offgrid_grid_former": "Die Batterie, die das Netz des abgesicherten Stromkreises bildet und deren Anschluss der Off-Grid-Sensor misst. Bei aktivem Off-Grid-Zählermodus lädt sie zuerst: Die anderen Batterien laden nur den Überschuss, den sie übrig lässt, und entladen nur, solange sie das Haus versorgt; die PD-Netzzielleistung wird nicht verwendet. Ein Sensor mit der Obergrenze für einen externen Solarbegrenzer wird hinzugefügt. Leer lassen, um das bisherige Verhalten beizubehalten.",
           "solar_forecast_sensor": "Veralteter Sensor für die Solarprognose des gesamten Tages. Bestehende Installationen können ihn während der Übergangszeit weiterverwenden; für neue Konfigurationen wird Heute verbleibend empfohlen.",
           "solar_forecast_remaining_sensor": "Sensor für die heute noch erwartete Solarproduktion in kWh. Beim Speichern ersetzt er die veraltete Ganztagesprognose und wird nicht um die bereits gemessene Produktion reduziert.",
           "solar_production_sensor": "Echtzeit-PV-Produktionsleistungssensor (W/kW) von einem externen Wechselrichter, der nicht über die MPPT-Eingänge der Batterie geführt wird. Wird verwendet, um den Solar-Knoten im Energiefluss-Diagramm des Dashboards anzuzeigen. Leer lassen, wenn deine Module direkt den MPPT der Batterie speisen.",
@@ -2326,6 +2328,9 @@
       },
       "system_battery_cell_power": {
         "name": "System-Batteriezellenleistung"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Off-Grid-Solarobergrenze"
       },
       "system_solar_power": {
         "name": "Gesamt-Solarleistung"

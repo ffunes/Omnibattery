@@ -1106,6 +1106,7 @@
           "consumption_sensor": "Grid consumption sensor",
           "offgrid_power_sensor": "Off-grid power sensor (optional)",
           "offgrid_meter_inverted": "Off-grid meter sign inverted",
+          "offgrid_grid_former": "Grid-forming battery (optional)",
           "solar_forecast_sensor": "Whole-day solar forecast sensor (legacy)",
           "solar_forecast_remaining_sensor": "Solar forecast remaining today sensor (recommended)",
           "solar_production_sensor": "Solar production sensor (optional)",
@@ -1117,6 +1118,7 @@
           "consumption_sensor": "Real-time sensor for imported (+) or exported (-) grid power. Updates every 1-2 seconds are recommended. Slower sensors are accepted, but delayed readings reduce regulation quality; the latest reading is followed for up to 65 seconds.",
           "offgrid_power_sensor": "Separate W/kW meter for the backed-up circuit. It must differ from the normal grid sensor. Configuring it exposes a software switch that selects this source for control. While it is on there is no grid: no grid import or export is counted and Predictive Charging pauses. It does not enable the battery's physical off-grid/EPS port.",
           "offgrid_meter_inverted": "Enable when the off-grid sensor uses the opposite convention: positive = export and negative = consumption. This setting applies only while off-grid meter mode is active.",
+          "offgrid_grid_former": "The battery that forms the grid on the backed-up circuit, whose port the off-grid sensor measures. While off-grid meter mode is on it charges first: the other batteries only take the surplus it leaves and only discharge while it is supplying the house, and the PD target grid power is not used. A sensor with the ceiling for an external solar limiter is added. Leave empty to keep the current behaviour.",
           "solar_forecast_sensor": "Legacy sensor providing the whole-day solar forecast. Existing installations can keep using it during the transition; prefer Remaining Today for new configurations.",
           "solar_forecast_remaining_sensor": "Sensor providing solar production still expected today in kWh. Saving it replaces the legacy whole-day forecast and it is never reduced by production already measured.",
           "solar_production_sensor": "Real-time PV production power sensor (W/kW) from an external inverter not wired through the battery MPPT inputs. Used to show the Solar node in the dashboard energy-flow diagram. Leave empty if your panels feed the battery MPPT directly.",
@@ -2321,6 +2323,9 @@
       },
       "system_battery_cell_power": {
         "name": "System Battery Cell Power"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Off-grid Solar Ceiling"
       },
       "system_solar_power": {
         "name": "Total Solar Power"

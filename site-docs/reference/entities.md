@@ -44,6 +44,7 @@ These entities belong to **Omnibattery System** rather than one battery.
     | `home_consumption`, `system_daily_home_energy`, `system_daily_grid_import_energy`, `system_daily_grid_export_energy`, `system_daily_grid_at_min_soc_energy` | Grid meter and controller available |
     | `system_daily_charging_energy`, `system_daily_discharging_energy` | Core aggregate energy |
     | `system_solar_power`, `system_daily_solar_energy` | Supported battery solar telemetry or configured solar source, as applicable |
+    | `offgrid_solar_ceiling` | A grid-forming battery is selected for off-grid meter mode |
     | `expected_home_consumption_profile`, `consumption_profile_capture` | Consumption learning available |
     | `balance_neto` | Hourly net balance configured |
 

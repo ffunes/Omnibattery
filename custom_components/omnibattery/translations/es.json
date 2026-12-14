@@ -1136,6 +1136,7 @@
           "consumption_sensor": "Sensor de consumo de la red",
           "offgrid_power_sensor": "Sensor de potencia off-grid (opcional)",
           "offgrid_meter_inverted": "Signo del medidor off-grid invertido",
+          "offgrid_grid_former": "Batería que forma la red (opcional)",
           "solar_forecast_sensor": "Sensor de previsión solar del día completo (legado)",
           "solar_forecast_remaining_sensor": "Sensor de previsión solar restante de hoy (recomendado)",
           "solar_production_sensor": "Sensor de producción solar (opcional)",
@@ -1147,6 +1148,7 @@
           "consumption_sensor": "Sensor en tiempo real de potencia importada (+) o exportada (-) a la red. Se recomiendan actualizaciones cada 1-2 segundos. Se aceptan sensores más lentos, pero las lecturas retrasadas reducen la calidad de la regulación; la última lectura se sigue durante un máximo de 65 segundos.",
           "offgrid_power_sensor": "Medidor W/kW independiente para el circuito respaldado. Debe ser distinto del sensor de red normal. Al configurarlo se expone un switch de software que selecciona esta fuente para el control. Mientras está activado no hay red: no se cuenta importación ni exportación y la Carga Predictiva se pausa. No habilita el puerto off-grid/EPS físico de la batería.",
           "offgrid_meter_inverted": "Actívalo cuando el sensor off-grid use el convenio opuesto: positivo = exportación y negativo = consumo. Solo se aplica mientras el modo de medidor off-grid está activo.",
+          "offgrid_grid_former": "La batería que forma la red del circuito respaldado, cuyo puerto mide el sensor off-grid. Con el modo de medidor off-grid activo carga primero: las demás solo cargan el excedente que deja y solo descargan mientras ella alimenta la casa, y no se usa el objetivo de red del PD. Añade un sensor con el techo para un limitador solar externo. Déjalo vacío para mantener el comportamiento actual.",
           "solar_forecast_sensor": "Sensor legado con la previsión solar del día completo. Las instalaciones existentes pueden mantenerlo durante la transición; para configuraciones nuevas se recomienda Restante de hoy.",
           "solar_forecast_remaining_sensor": "Sensor con la producción solar que todavía se espera hoy en kWh. Al guardarlo sustituye el forecast legado y nunca se reduce con la producción ya medida.",
           "solar_production_sensor": "Sensor de potencia de producción fotovoltaica en tiempo real (W/kW) de un inversor externo que no pasa por las entradas MPPT de la batería. Se usa para mostrar el nodo Solar en el diagrama de flujo del panel. Déjalo vacío si tus paneles alimentan directamente el MPPT de la batería.",
@@ -2326,6 +2328,9 @@
       },
       "system_battery_cell_power": {
         "name": "Potencia de Celda del Sistema"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Techo Solar Off-grid"
       },
       "system_solar_power": {
         "name": "Potencia Solar Total"

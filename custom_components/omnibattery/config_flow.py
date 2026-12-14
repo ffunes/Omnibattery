@@ -69,6 +69,7 @@ from .const import (
     CONF_OFFGRID_POWER_SENSOR,
     CONF_OFFGRID_METER_INVERTED,
     CONF_OFFGRID_MODE_ENABLED,
+    CONF_OFFGRID_GRID_FORMER,
     CONF_THREE_PHASE_ENABLED,
     CONF_PHASE_1_CURRENT_SENSOR,
     CONF_PHASE_2_CURRENT_SENSOR,
@@ -433,6 +434,15 @@ def _export_sensor_errors(
         hass, export_sensor, export_type, allow_service_cache=False
     )
     return {CONF_EXPORT_PRICE_SENSOR: error} if error else {}
+
+
+def _battery_device_key(battery: dict) -> str:
+    """A configured battery's ``coordinator.device_key``."""
+    return device_key_for(
+        battery.get(CONF_HOST),
+        battery.get(CONF_PORT),
+        battery.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
+    )
 
 
 def _validate_offgrid_power_sensor(
@@ -2622,6 +2632,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
             new_data.pop(CONF_OFFGRID_POWER_SENSOR, None)
             new_data.pop(CONF_OFFGRID_METER_INVERTED, None)
             new_data.pop(CONF_OFFGRID_MODE_ENABLED, None)
+            new_data.pop(CONF_OFFGRID_GRID_FORMER, None)
+        if not new_data.get(CONF_OFFGRID_GRID_FORMER):
+            new_data.pop(CONF_OFFGRID_GRID_FORMER, None)
         new_data = normalize_solar_forecast_config(new_data)
         new_data[CONF_ENABLE_BALANCE_MONITOR] = True
         entry_id = self.config_entry.entry_id
@@ -2668,6 +2681,8 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
             self.config_data["batteries"] = batteries
             if self.config_entry.data.get(CONF_PRIMARY_BATTERY) == removed.get(CONF_NAME):
                 self.config_data[CONF_PRIMARY_BATTERY] = ""
+            if self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER) == _battery_device_key(removed):
+                self.config_data[CONF_OFFGRID_GRID_FORMER] = None
             result = await self._save_and_finish()
             # Drop the now-orphaned device (and its entities); same key as coordinator.device_key.
             slave = removed.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
@@ -2737,6 +2752,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
                     self.config_data[CONF_OFFGRID_METER_INVERTED] = user_input.get(
                         CONF_OFFGRID_METER_INVERTED, False
                     )
+                    self.config_data[CONF_OFFGRID_GRID_FORMER] = (
+                        user_input.get(CONF_OFFGRID_GRID_FORMER) or None
+                    )
                     if remaining_sensor:
                         self.config_data.pop(CONF_SOLAR_FORECAST_SENSOR, None)
                         self.config_data[CONF_SOLAR_FORECAST_REMAINING_SENSOR] = remaining_sensor
@@ -2768,6 +2786,13 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
             current_offgrid_inverted = self.config_entry.data.get(
                 CONF_OFFGRID_METER_INVERTED, False
             )
+            former_options = [
+                {"value": _battery_device_key(b), "label": b.get(CONF_NAME, "")}
+                for b in self.config_entry.data.get("batteries", [])
+            ]
+            current_former = self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER)
+            if current_former not in {o["value"] for o in former_options}:
+                current_former = None
             current_inverted = self.config_entry.data.get(CONF_METER_INVERTED, False)
             current_max_power = self.config_entry.data.get("max_contracted_power", 7000)
         except Exception as e:
@@ -2800,6 +2825,11 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
                         CONF_OFFGRID_METER_INVERTED,
                         default=current_offgrid_inverted,
                     ): BooleanSelector(),
+                    vol.Optional(CONF_OFFGRID_GRID_FORMER, description={"suggested_value": current_former} if current_former else {}):
+                        SelectSelector(SelectSelectorConfig(
+                            options=former_options,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )),
                     vol.Required(
                         CONF_THREE_PHASE_ENABLED,
                         default=current_three_phase_enabled,
