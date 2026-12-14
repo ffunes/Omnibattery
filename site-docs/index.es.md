@@ -96,4 +96,4 @@ El panel lateral se instala con la integración; no requiere otra tarjeta de Hom
 
 Si esta integración te resulta útil, puedes apoyar el proyecto:
 
-<a href="https://ko-fi.com/ffunes" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Support me on Ko-fi" height="36"></a>
+<a href="https://ko-fi.com/ffunes" target="_blank"><img src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_dark.png" alt="Support me on Ko-fi" width="150"></a>
