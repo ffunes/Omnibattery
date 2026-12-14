@@ -10,7 +10,7 @@ La tarjeta **Ahorro de hoy** muestra lo que te han ahorrado hoy la batería y la
 
 ## Antes de empezar
 
-- Hace falta una fuente de precios (un sensor de precio, Tibber o la tarifa 2.0TD). Sin ella, la tarjeta y sus entidades no existen.
+- Hace falta una fuente de precios (un sensor de precio, Tibber, la tarifa 2.0TD o una tarifa fija por franjas). Sin ella, la tarjeta y sus entidades no existen.
 - No es tu factura. Deja fuera el término fijo, los impuestos que tu fuente de precios no incluya y lo que el peak shaving ahorra en potencia contratada.
 
 ## Cómo activarlo

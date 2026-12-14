@@ -10,7 +10,7 @@ The **Savings today** card shows what the battery and the panels saved you today
 
 ## Before you start
 
-- A price source must be configured (a price sensor, Tibber, or the 2.0TD tariff). Without one the card and its entities do not exist.
+- A price source must be configured (a price sensor, Tibber, the 2.0TD tariff, or a fixed tariff by time bands). Without one the card and its entities do not exist.
 - This is not your bill. It leaves out the fixed term, any tax your price source does not include, and what peak shaving saves on contracted power.
 
 ## How to enable it
