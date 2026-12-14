@@ -294,8 +294,11 @@ class HourlyBalanceManager:
             self.clear_offset()
             return
 
-        # Edge case: manual mode — clear offset and do nothing
-        if self._controller.manual_mode_enabled:
+        # Edge case: manual mode, or off-grid mode (no grid, no bill to balance)
+        # — clear offset and do nothing
+        if self._controller.manual_mode_enabled or getattr(
+            self._controller, "offgrid_mode_enabled", False
+        ):
             self.clear_offset()
             return
 

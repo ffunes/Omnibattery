@@ -2375,6 +2375,7 @@ class PricingManager:
         return bool(
             getattr(self._controller, "smart_predischarge_enabled", False)
             and getattr(self._controller, "predictive_charging_enabled", False)
+            and not getattr(self._controller, "predictive_charging_overridden", False)
             and getattr(self._controller, "predictive_charging_mode", None)
             == PREDICTIVE_MODE_DYNAMIC_PRICING
         )

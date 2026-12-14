@@ -1541,6 +1541,18 @@ class ChargeDischargeController:
         return self.price_discharge_control
 
     @property
+    def predictive_charging_overridden(self) -> bool:
+        """Predictive charging is paused: by the user, or by off-grid mode (no grid)."""
+        return bool(
+            getattr(self, "predictive_charging_user_overridden", False)
+            or getattr(self, "offgrid_mode_enabled", False)
+        )
+
+    @predictive_charging_overridden.setter
+    def predictive_charging_overridden(self, value: bool) -> None:
+        self.predictive_charging_user_overridden = bool(value)
+
+    @property
     def consumption_sensor(self) -> str:
         """Return the meter currently feeding control and derived statistics."""
         if self.offgrid_mode_enabled and self.offgrid_power_sensor:
@@ -11450,7 +11462,13 @@ class ChargeDischargeController:
             c.is_available for c in self.coordinators if can_take_setpoint(c)
         )
         all_at_min_soc = (len(discharge_available) == 0) and has_reachable
-        if all_at_min_soc and not self.grid_charging_active and sensor_actual > 0:
+        # Off-grid mode: the meter is the island's grid former, not a grid import.
+        if (
+            all_at_min_soc
+            and not self.grid_charging_active
+            and sensor_actual > 0
+            and not getattr(self, "offgrid_mode_enabled", False)
+        ):
             if self._is_grid_at_min_soc_discharge_window():
                 # Cycle cadence is now variable (event- and timer-driven), so integrate
                 # over the real elapsed time since the last accumulation instead of a

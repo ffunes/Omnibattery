@@ -445,7 +445,8 @@ class SavingsTracker:
         ctrl = self._controller
         grid_w = ctrl._apply_meter_transform(self._hass.states.get(ctrl.consumption_sensor))
         prices = self._current_prices(now)
-        if grid_w is None or prices is None:
+        # Off-grid mode: no grid, no bill; the alternate meter is not a grid reading.
+        if grid_w is None or prices is None or getattr(ctrl, "offgrid_mode_enabled", False):
             self._last = None
             return
         # Loads behind the billing meter that the grid sensor does not see:

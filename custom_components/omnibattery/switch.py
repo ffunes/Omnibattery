@@ -654,9 +654,11 @@ class PredictiveChargingSwitch(SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return True when predictive charging is enabled and not paused."""
-        return (
-            self.controller.predictive_charging_enabled
-            and not self.controller.predictive_charging_overridden
+        # The user's own choice: an off-grid pause does not turn the switch off.
+        return self.controller.predictive_charging_enabled and not getattr(
+            self.controller,
+            "predictive_charging_user_overridden",
+            self.controller.predictive_charging_overridden,
         )
 
     async def async_turn_on(self, **kwargs) -> None:
@@ -1908,10 +1910,24 @@ class OffgridModeSwitch(SwitchEntity):
         new_data[CONF_OFFGRID_MODE_ENABLED] = enabled
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
 
+        was_enabled = bool(self.controller.offgrid_mode_enabled)
         async with self.controller._control_lock:
             self.controller.set_offgrid_mode(enabled)
 
         self.controller.schedule_control_cycle()
+        # Off-grid paused predictive charging and skipped its re-plans: rebuild
+        # the price calendar from the current state, as enabling the feature does.
+        if (
+            was_enabled
+            and not enabled
+            and self.controller.predictive_charging_enabled
+            and not self.controller.predictive_charging_overridden
+            and self.controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
+        ):
+            self.controller._create_entry_background_task(
+                PredictiveChargingSwitch._async_rebuild_dynamic_schedule(self),
+                "omnibattery_dynamic_pricing_rebuild",
+            )
         _LOGGER.info(
             "Off-grid meter mode %s; active source is %s",
             "ENABLED" if enabled else "DISABLED",

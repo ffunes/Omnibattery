@@ -23,6 +23,7 @@
 - **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
 - **No charge or discharge pulse when an excluded device switches** (#1048): a device power sensor that updates just after the grid sensor, such as a template built from it, is no longer read at its old value; one polled more slowly than the meter can still cause a pulse. Thanks to @cperer.
+- **Off-grid Meter Mode means no grid**: the off-grid meter no longer books grid import, export, savings or grid at min SOC; Predictive Charging (with Smart Pre-discharge) and Net Balance pause while it is on; power through a battery's backup port counts as battery power on the panel and the system power sensors.
 - **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
 
 ## [2.0.1] - 2026-12-13

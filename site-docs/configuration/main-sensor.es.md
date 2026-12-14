@@ -29,7 +29,7 @@ Omnibattery utiliza su sensor de energía de la red para decidir cuánto deben c
 
 El diagrama de flujo de energía del tablero utiliza el sensor de red y los datos solares y de batería disponibles. Omnibattery también crea **Consumo doméstico** al combinar esas fuentes; no selecciona un sensor de consumo doméstico independiente.
 
-La configuración de un medidor de circuito de respaldo crea un **Modo de medidor fuera de la red**. Actívelo para usar ese medidor para control y estadísticas de la red, y apáguelo para regresar al medidor principal. Este interruptor de software no habilita la salida de respaldo física (EPS) de la batería.
+La configuración de un medidor de circuito de respaldo crea un **Modo de medidor fuera de la red**. Actívelo cuando la casa funcione sin red: el control usa ese medidor, no se cuenta importación ni exportación, la **Carga Predictiva** y el **Balance Neto** se pausan y la potencia del puerto de respaldo de cada batería cuenta como potencia de batería. Apáguelo para regresar al medidor principal; con precios dinámicos el plan se rehace entonces. Este interruptor de software no habilita la salida de respaldo física (EPS) de la batería.
 
 Un pronóstico solar del resto del día estará disponible para predecir la carga y el retraso de la carga solar. La producción solar externa añade el nodo solar al diagrama de flujo de energía cuando los paneles están conectados a un inversor independiente.
 

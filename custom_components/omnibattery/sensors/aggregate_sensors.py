@@ -415,11 +415,10 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
                 # charging the cells, so adding it double-counts PV (#738).
                 mppt = sum(mppt_values) if mppt_values else 0.0
                 # Off-grid/backup output only draws from the cells in Backup Mode
-                # (inverter_state == 4, grid down). With the grid present it's fed
-                # by passthrough, so counting it would inflate discharge / eat charge.
-                aco = 0.0
-                if coordinator.driver.inverter_status(data) is InverterStatus.BACKUP:
-                    aco = data.get("ac_offgrid_power") or 0.0
+                # (inverter_state == 4, grid down) or in off-grid mode. With the grid
+                # present it's fed by passthrough, so counting it would inflate
+                # discharge / eat charge.
+                aco = self._cell_backup_port_w(coordinator)
                 total += -ac - aco + mppt
                 has_data = True
             else:
@@ -474,6 +473,43 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         precision = max(decimals) if decimals else self.definition.get("precision", 0)
         return round(weighted_soc, precision)
 
+    def _cell_backup_port_w(self, coordinator) -> float:
+        """Backup-port power the cells supply (+) or absorb (−), else 0.
+
+        In Backup Mode, or always in off-grid mode: with no grid nothing passes
+        through, and a grid-forming battery charging from its island reports
+        Charge, not Backup.
+        """
+        # shortcut: off-grid counts every battery's backup port as cells; a support
+        # battery whose grid port is on the island passes its port loads through,
+        # so they would read as discharge. Upgrade if such a setup reports it.
+        data = coordinator.data
+        entry_data = getattr(getattr(self, "entry", None), "data", {})
+        offgrid_active = bool(
+            entry_data.get(CONF_OFFGRID_MODE_ENABLED, False)
+            and entry_data.get(CONF_OFFGRID_POWER_SENSOR)
+        )
+        if offgrid_active or coordinator.driver.inverter_status(data) is InverterStatus.BACKUP:
+            return data.get("ac_offgrid_power") or 0.0
+        return 0.0
+
+    def _battery_bus_power(self, coordinator) -> float | None:
+        """AC-convention battery power, its backup port included when the cells feed it.
+
+        Only on the ac_power path: delivered-AC and battery_power sources already
+        cover the whole unit. Not for Home Consumption, whose off-grid meter is
+        that port.
+        """
+        data = coordinator.data
+        power = self._ac_convention_power(data)
+        if (
+            power is not None
+            and data.get(DELIVERED_AC_POWER_KEY) is None
+            and data.get("ac_power") is not None
+        ):
+            power += self._cell_backup_port_w(coordinator)
+        return power
+
     @staticmethod
     def _ac_convention_power(data: dict) -> float | None:
         """Return battery power at the AC bus (charge negative, discharge positive).
@@ -507,7 +543,7 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         for coordinator in self.coordinators:
             # Disconnected units keep a stale ac_power (merged dict, never expired).
             if coordinator.is_available and coordinator.data:
-                power = self._ac_convention_power(coordinator.data)
+                power = self._battery_bus_power(coordinator)
                 if power is not None:
                     # Only count negative values (charging)
                     if power < 0:
@@ -531,7 +567,7 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         for coordinator in self.coordinators:
             # Disconnected units keep a stale ac_power (merged dict, never expired).
             if coordinator.is_available and coordinator.data:
-                power = self._ac_convention_power(coordinator.data)
+                power = self._battery_bus_power(coordinator)
                 if power is not None:
                     ac_powers.append(f"{coordinator.name}={power}W")
                     # Only count positive values (discharging)

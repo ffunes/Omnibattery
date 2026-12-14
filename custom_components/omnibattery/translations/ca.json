@@ -124,7 +124,7 @@
         },
         "data_description": {
           "consumption_sensor": "Sensor en temps real de potència importada (+) o exportada (-) a la xarxa. Es recomanen actualitzacions cada 1-2 segons. S'accepten sensors més lents, però les lectures retardades redueixen la qualitat de la regulació; l'última lectura se segueix durant un màxim de 65 segons.",
-          "offgrid_power_sensor": "Mesurador W/kW independent per al circuit amb suport. Ha de ser diferent del sensor de xarxa normal. Configurar-lo exposa un interruptor de programari que selecciona aquesta font per al control i les estadístiques; no activa el port off-grid/EPS físic de la bateria.",
+          "offgrid_power_sensor": "Mesurador W/kW independent per al circuit amb suport. Ha de ser diferent del sensor de xarxa normal. Configurar-lo exposa un interruptor de programari que selecciona aquesta font per al control. Mentre està activat no hi ha xarxa: no es compta importació ni exportació i la Càrrega Predictiva es pausa. No activa el port off-grid/EPS físic de la bateria.",
           "offgrid_meter_inverted": "Activa-ho quan el sensor off-grid utilitzi la convenció oposada: positiu = exportació i negatiu = consum. Només s'aplica mentre el mode de mesurador off-grid està actiu.",
           "solar_forecast_sensor": "Sensor heretat que proporciona la predicció solar del dia complet. Les instal·lacions existents poden continuar utilitzant-lo durant la transició; per a configuracions noves es recomana Restant d'avui.",
           "solar_forecast_remaining_sensor": "Sensor que proporciona la producció solar que encara s'espera avui en kWh. En desar-lo substitueix el sensor heretat del dia complet i mai es redueix amb la producció ja mesurada.",
@@ -1109,7 +1109,7 @@
         },
         "data_description": {
           "consumption_sensor": "Sensor en temps real de potència importada (+) o exportada (-) a la xarxa. Es recomanen actualitzacions cada 1-2 segons. S'accepten sensors més lents, però les lectures retardades redueixen la qualitat de la regulació; l'última lectura se segueix durant un màxim de 65 segons.",
-          "offgrid_power_sensor": "Mesurador W/kW independent per al circuit amb suport. Ha de ser diferent del sensor de xarxa normal. Configurar-lo exposa un interruptor de programari que selecciona aquesta font per al control i les estadístiques; no activa el port off-grid/EPS físic de la bateria.",
+          "offgrid_power_sensor": "Mesurador W/kW independent per al circuit amb suport. Ha de ser diferent del sensor de xarxa normal. Configurar-lo exposa un interruptor de programari que selecciona aquesta font per al control. Mentre està activat no hi ha xarxa: no es compta importació ni exportació i la Càrrega Predictiva es pausa. No activa el port off-grid/EPS físic de la bateria.",
           "offgrid_meter_inverted": "Activa-ho quan el sensor off-grid utilitzi la convenció oposada: positiu = exportació i negatiu = consum. Només s'aplica mentre el mode de mesurador off-grid està actiu.",
           "solar_forecast_sensor": "Sensor heretat que proporciona la predicció solar del dia complet. Les instal·lacions existents poden continuar utilitzant-lo durant la transició; per a configuracions noves es recomana Restant d'avui.",
           "solar_forecast_remaining_sensor": "Sensor que proporciona la producció solar que encara s'espera avui en kWh. En desar-lo substitueix el sensor heretat del dia complet i mai es redueix amb la producció ja mesurada.",

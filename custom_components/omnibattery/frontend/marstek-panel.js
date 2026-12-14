@@ -984,6 +984,7 @@ const K = {
   phaseProtection: "three_phase_protection_status",
   dischargeWindow: "discharge_window",
   predictiveSwitch: "predictive_charging",
+  offgridMode: "offgrid_mode", // switch: no grid, the backup ports carry the island
   peakSwitch: "capacity_protection",
   smartPredischargeSwitch: "smart_predischarge",
   surplusHoldSwitch: "surplus_price_hold",
@@ -1458,7 +1459,7 @@ const SYS_HELP = {
     hourly_balance: "On: “Hourly balance” applies and its settings below are shown. Default: off.",
     charge_delay: "On: “Charge delay” applies and its settings below are shown. Default: off.",
     no_pd_mode: "On: “No-PD direct tracking” applies and its settings below are shown. The PD settings are hidden meanwhile. Default: off.",
-    offgrid_mode: "On: control and statistics read the off-grid meter; off: the main grid meter. Default: off.",
+    offgrid_mode: "On: no grid. Control reads the off-grid meter, no grid import or export is counted and Predictive Charging pauses; off: the main grid meter. Default: off.",
     manual_mode: "On: “Manual mode” applies. Default: off.",
     weekly_full_charge_delay: "Only with Charge Delay on (shown only then). On: the weekly full charge waits, like any other charge, until Charge Delay unlocks. Off: it skips the delay and charges right away. Default: off.",
     predictive_charging: "Plans grid charging ahead from the solar forecast, the consumption profile and, with dynamic pricing, the prices: it charges in the cheapest slots that cover what the sun leaves short. Off: no predictive grid charging; the battery follows the house and the sun only. Default: off.",
@@ -1579,7 +1580,7 @@ const SYS_HELP = {
     hourly_balance: "Activado: se aplica «Balance horario» y se muestran sus ajustes de abajo. Por defecto: desactivado.",
     charge_delay: "Activado: se aplica «Retardo de carga» y se muestran sus ajustes de abajo. Por defecto: desactivado.",
     no_pd_mode: "Activado: se aplica «Seguimiento directo sin PD» y se muestran sus ajustes de abajo. Mientras tanto, los ajustes del PD se ocultan. Por defecto: desactivado.",
-    offgrid_mode: "Activado: el control y las estadísticas leen el medidor off-grid; desactivado: el medidor de red principal. Por defecto: desactivado.",
+    offgrid_mode: "Activado: sin red. El control lee el medidor off-grid, no se cuenta importación ni exportación y la Carga Predictiva se pausa; desactivado: el medidor de red principal. Por defecto: desactivado.",
     manual_mode: "Activado: se aplica «Modo manual». Por defecto: desactivado.",
     weekly_full_charge_delay: "Solo con el retardo de carga activado (solo se muestra entonces). Activado: la carga semanal completa espera, como cualquier otra carga, a que el retardo de carga se desbloquee. Desactivado: se salta el retardo y carga enseguida. Por defecto: desactivado.",
     predictive_charging: "Planifica la carga de red por adelantado a partir de la previsión solar, el perfil de consumo y, con precios dinámicos, los precios: carga en las franjas más baratas que cubren lo que no aporta el sol. Desactivado: sin carga predictiva de red; la batería solo sigue a la casa y al sol. Por defecto: desactivado.",
@@ -1700,7 +1701,7 @@ const SYS_HELP = {
     hourly_balance: "Activat: s'aplica «Balanç horari» i es mostren els seus ajustos de sota. Per defecte: desactivat.",
     charge_delay: "Activat: s'aplica «Retard de càrrega» i es mostren els seus ajustos de sota. Per defecte: desactivat.",
     no_pd_mode: "Activat: s'aplica «Seguiment directe sense PD» i es mostren els seus ajustos de sota. Mentrestant, els ajustos del PD s'amaguen. Per defecte: desactivat.",
-    offgrid_mode: "Activat: el control i les estadístiques llegeixen el mesurador off-grid; desactivat: el mesurador de xarxa principal. Per defecte: desactivat.",
+    offgrid_mode: "Activat: sense xarxa. El control llegeix el mesurador off-grid, no es compta importació ni exportació i la Càrrega Predictiva es pausa; desactivat: el mesurador de xarxa principal. Per defecte: desactivat.",
     manual_mode: "Activat: s'aplica «Mode manual». Per defecte: desactivat.",
     weekly_full_charge_delay: "Només amb el retard de càrrega activat (només es mostra aleshores). Activat: la càrrega setmanal completa espera, com qualsevol altra càrrega, que el retard de càrrega es desbloquegi. Desactivat: se salta el retard i carrega de seguida. Per defecte: desactivat.",
     predictive_charging: "Planifica la càrrega de xarxa per avançat a partir de la previsió solar, el perfil de consum i, amb preus dinàmics, els preus: carrega a les franges més barates que cobreixen el que no aporta el sol. Desactivat: sense càrrega predictiva de xarxa; la bateria només segueix la casa i el sol. Per defecte: desactivat.",
@@ -1821,7 +1822,7 @@ const SYS_HELP = {
     hourly_balance: "Ein: „Stündliche Balance“ gilt und die Einstellungen darunter werden angezeigt. Standard: aus.",
     charge_delay: "Ein: „Ladeverzögerung“ gilt und die Einstellungen darunter werden angezeigt. Standard: aus.",
     no_pd_mode: "Ein: „Direkte Nachführung ohne PD“ gilt und die Einstellungen darunter werden angezeigt. Die PD-Einstellungen sind solange ausgeblendet. Standard: aus.",
-    offgrid_mode: "Ein: Regelung und Statistiken lesen den Off-Grid-Zähler; aus: den Hauptnetzzähler. Standard: aus.",
+    offgrid_mode: "Ein: kein Netz. Die Regelung liest den Off-Grid-Zähler, Netzbezug und Einspeisung werden nicht gezählt und Prädiktives Laden pausiert; aus: der Hauptnetzzähler. Standard: aus.",
     manual_mode: "Ein: „Manueller Modus“ gilt. Standard: aus.",
     weekly_full_charge_delay: "Nur bei eingeschalteter Ladeverzögerung (nur dann sichtbar). Ein: die wöchentliche Vollladung wartet wie jede andere Ladung, bis die Ladeverzögerung freigibt. Aus: sie überspringt die Verzögerung und lädt sofort. Standard: aus.",
     predictive_charging: "Plant das Netzladen im Voraus aus Solarprognose, Verbrauchsprofil und, bei dynamischen Preisen, den Preisen: es lädt in den günstigsten Zeitfenstern, die abdecken, was die Sonne nicht liefert. Aus: kein prädiktives Netzladen; die Batterie folgt nur dem Haus und der Sonne. Standard: aus.",
@@ -1942,7 +1943,7 @@ const SYS_HELP = {
     hourly_balance: "Activé : « Bilan horaire » s'applique et ses réglages ci-dessous s'affichent. Par défaut : désactivé.",
     charge_delay: "Activé : « Délai de charge » s'applique et ses réglages ci-dessous s'affichent. Par défaut : désactivé.",
     no_pd_mode: "Activé : « Suivi direct sans PD » s'applique et ses réglages ci-dessous s'affichent. Pendant ce temps, les réglages du PD sont masqués. Par défaut : désactivé.",
-    offgrid_mode: "Activé : la régulation et les statistiques lisent le compteur hors réseau ; désactivé : le compteur réseau principal. Par défaut : désactivé.",
+    offgrid_mode: "Activé : pas de réseau. La régulation lit le compteur hors réseau, aucune importation ni exportation n'est comptée et la Charge Prédictive est en pause ; désactivé : le compteur réseau principal. Par défaut : désactivé.",
     manual_mode: "Activé : « Mode manuel » s'applique. Par défaut : désactivé.",
     weekly_full_charge_delay: "Uniquement avec le délai de charge activé (affiché seulement alors). Activé : la charge complète hebdomadaire attend, comme toute autre charge, que le délai de charge se libère. Désactivé : elle ignore le délai et charge tout de suite. Par défaut : désactivé.",
     predictive_charging: "Planifie la charge réseau à l'avance à partir de la prévision solaire, du profil de consommation et, en tarification dynamique, des prix : elle charge dans les créneaux les moins chers qui couvrent ce que le soleil ne fournit pas. Désactivé : pas de charge réseau prédictive ; la batterie suit seulement la maison et le soleil. Par défaut : désactivé.",
@@ -2063,7 +2064,7 @@ const SYS_HELP = {
     hourly_balance: "Aan: ‘Uurbalans’ geldt en de instellingen hieronder worden getoond. Standaard: uit.",
     charge_delay: "Aan: ‘Laadvertraging’ geldt en de instellingen hieronder worden getoond. Standaard: uit.",
     no_pd_mode: "Aan: ‘Directe tracking zonder PD’ geldt en de instellingen hieronder worden getoond. De PD-instellingen zijn dan verborgen. Standaard: uit.",
-    offgrid_mode: "Aan: regeling en statistieken lezen de off-grid-meter; uit: de hoofdnetmeter. Standaard: uit.",
+    offgrid_mode: "Aan: geen net. De regeling leest de off-grid-meter, er wordt geen afname of teruglevering geteld en Voorspellend Laden pauzeert; uit: de hoofdnetmeter. Standaard: uit.",
     manual_mode: "Aan: ‘Handmatige modus’ geldt. Standaard: uit.",
     weekly_full_charge_delay: "Alleen met laadvertraging aan (alleen dan zichtbaar). Aan: de wekelijkse volledige lading wacht, zoals elke andere lading, tot de laadvertraging vrijgeeft. Uit: ze slaat de vertraging over en laadt meteen. Standaard: uit.",
     predictive_charging: "Plant het laden van het net vooruit op basis van de zonneprognose, het verbruiksprofiel en, bij dynamische prijzen, de prijzen: het laadt in de goedkoopste slots die dekken wat de zon tekortschiet. Uit: geen voorspellend laden van het net; de batterij volgt alleen het huis en de zon. Standaard: uit.",
@@ -2524,6 +2525,7 @@ class MarstekVenusPanel extends HTMLElement {
 
     // Per-battery list (one device per unit, excluding the "system" virtual one).
     const batteries = [];
+    const offgridOn = (this._stateFor(byKey, K.offgridMode) || {}).state === "on";
     for (const [dev, ids] of byDevice) {
       const socObj = ids.map((id) => hass.states[id]).find((s) => {
         const e = hass.entities[s && s.entity_id];
@@ -2566,10 +2568,11 @@ class MarstekVenusPanel extends HTMLElement {
       // Zendure exposes no ac_power; fall back to its synthesised battery_power
       // sensor (already + charge / - discharge, MPPT-inclusive).
       const battPwrW = this._watts(get(K.batteryPower));
-      // Off-grid output only draws from the cells in Backup Mode (grid down);
+      // Off-grid output only draws from the cells in Backup Mode (grid down) or
+      // in off-grid mode (a grid former charging from its island reports Charge);
       // with the grid present it's fed by passthrough, not the battery.
       const invBackup = /backup/i.test(this._sval(get(K.inverterState)) || "");
-      const cellAcoW = invBackup ? acoW || 0 : 0;
+      const cellAcoW = invBackup || offgridOn ? acoW || 0 : 0;
       const powerW =
         acW != null ? -acW - cellAcoW + (cellMpptW || 0) : battPwrW;
       batteries.push({
@@ -7163,9 +7166,10 @@ class MarstekVenusPanel extends HTMLElement {
 
   /** One model object per battery device (has a battery_soc entity). */
   _batteryModel() {
-    const { byDevice } = this._index();
+    const { byKey, byDevice } = this._index();
     const hass = this._hass;
     const list = [];
+    const offgridOn = (this._stateFor(byKey, K.offgridMode) || {}).state === "on";
     for (const [dev, ids] of byDevice) {
       const byTk = {};
       // translation_key -> entity_id (last wins; used for sensors/metrics).
@@ -7195,14 +7199,16 @@ class MarstekVenusPanel extends HTMLElement {
       const mpptTotalW = hasMppt ? mppt.reduce((sum, value) => sum + (value || 0), 0) : null;
       const inverter = byTk[K.inverterState] || null;
       const invBackup = /backup/i.test(this._sval(inverter) || "");
+      // Backup output comes from the cells in Backup Mode or in off-grid mode.
+      const cellAcoW = invBackup || offgridOn ? offgridW || 0 : 0;
       // Venus A/D can feed the AC bus while DC-coupled PV charges the cells.
       // Show the real cell balance as the battery flow, while retaining acW as a
       // separate AC-port flow: cell = MPPT - AC output - active backup output.
       const powerW =
         hasMppt && acW != null
-          ? -acW - (invBackup ? offgridW || 0 : 0) + (mpptTotalW || 0)
+          ? -acW - cellAcoW + (mpptTotalW || 0)
           : acW != null
-            ? -acW
+            ? -acW - cellAcoW
             : batteryW;
       const devReg = (hass.devices && hass.devices[dev]) || null;
       const name =

@@ -1349,6 +1349,10 @@ class ConsumptionTracker:
             self._daily_grid_last_power_kw = None
             self.update_grid_window(local_now, None, None)
             return
+        # Off-grid mode means no grid: the alternate meter is the island's
+        # source (the grid-forming battery), never an import or an export.
+        if getattr(ctrl, "offgrid_mode_enabled", False):
+            grid_w = 0.0
         power_kw = grid_w / 1000.0
         now = monotonic()
         imported_kwh = 0.0
