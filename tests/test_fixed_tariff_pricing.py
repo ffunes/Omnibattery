@@ -230,3 +230,108 @@ def test_price_discharge_control_reads_it_without_a_sensor():
     ctrl._price_based_discharge_blocked = None
     manager(ctrl, datetime(2026, 11, 25, 12)).apply_price_discharge_block()
     assert ctrl._price_based_discharge_blocked is False
+
+
+# ----------------------------------------------------------------------
+# The form: a second step with no sensor
+# ----------------------------------------------------------------------
+from unittest.mock import AsyncMock  # noqa: E402
+
+import pytest  # noqa: E402
+
+ROW_FIELDS = {
+    f"{name}{suffix}"
+    for name in ("start_time", "end_time", "days", "price")
+    for suffix in ("", "_2", "_3", "_4")
+}
+
+
+@pytest.mark.parametrize("options", [False, True])
+async def test_flow_asks_the_bands_in_a_second_step_without_a_sensor(options):
+    from custom_components.omnibattery.config_flow import (
+        MarstekVenusConfigFlow,
+        OptionsFlowHandler,
+        _price_integration_export_options,
+    )
+
+    assert "fixed_tariff" not in _price_integration_export_options()
+    config_entry = SimpleNamespace(
+        entry_id="test", data={"solar_forecast_sensor": "sensor.forecast"}, options={}
+    )
+    flow = OptionsFlowHandler(config_entry) if options else MarstekVenusConfigFlow()
+    flow.handler = "test"
+    flow.config_data = {"solar_forecast_sensor": "sensor.forecast"}
+    forecast = SimpleNamespace(state="5", attributes={"unit_of_measurement": "kWh"})
+    flow.hass = SimpleNamespace(
+        async_create_task=lambda coro, _name=None: coro.close(),
+        config=SimpleNamespace(currency="GBP"),
+        config_entries=SimpleNamespace(async_get_known_entry=lambda _: config_entry),
+        states=SimpleNamespace(get=lambda _: forecast),
+    )
+    finish = AsyncMock(return_value={"type": "create_entry"})
+    flow._finish_setup = flow._save_and_finish = finish
+
+    form = await flow.async_step_dynamic_pricing_config(
+        {"price_integration_type": "fixed_tariff", "solar_forecast_sensor": "sensor.forecast"}
+    )
+    assert form["step_id"] == "fixed_tariff_config"
+    fields = {marker.schema: marker for marker in form["data_schema"].schema}
+    assert set(fields) == ROW_FIELDS | {
+        "fixed_tariff_base_price", "td20_export_price", "td20_workday_entity",
+    }
+    assert len(fields) == 19
+    required = {key for key, marker in fields.items() if marker.__class__.__name__ == "Required"}
+    assert required == {"start_time", "end_time", "price", "fixed_tariff_base_price"}
+    # Typed in Home Assistant's currency, with a floor of 0 and no ceiling.
+    price = form["data_schema"].schema[fields["price"]].config
+    assert price["unit_of_measurement"] == "GBP/kWh"
+    assert price["min"] == 0 and price.get("max") is None
+    finish.assert_not_awaited()
+
+    night = {"start_time": "23:00:00", "end_time": "07:00:00", "days": WEEKDAYS, "price": 0.07}
+    # A row with its times but no price is half done.
+    half = await flow.async_step_fixed_tariff_config(
+        {**night, "start_time_3": "10:00:00", "end_time_3": "12:00:00",
+         "fixed_tariff_base_price": 300}
+    )
+    assert half["errors"] == {"start_time_3": "incomplete_band"}
+    finish.assert_not_awaited()
+
+    # Rows 2 and 4 are empty (only their default days arrive) and are skipped;
+    # row 3 is free: zero is a price.
+    await flow.async_step_fixed_tariff_config(
+        {**night, "days_2": ALL_DAYS,
+         "start_time_3": "13:00:00", "end_time_3": "14:00:00", "days_3": ["sun"], "price_3": 0,
+         "days_4": ALL_DAYS, "fixed_tariff_base_price": 300}
+    )
+    finish.assert_awaited_once()
+    assert flow.config_data["fixed_tariff_bands"] == [
+        night,
+        {"start_time": "13:00:00", "end_time": "14:00:00", "days": ["sun"], "price": 0},
+    ]
+    assert flow.config_data["fixed_tariff_base_price"] == 300
+    assert flow.config_data["price_sensor"] is None
+    assert flow.config_data["td20_export_price"] is None
+    assert flow.config_data["td20_workday_entity"] is None
+    # What the form stores is what the curve reads.
+    stored = calculations.fixed_tariff_price_slots(
+        [SUNDAY], flow.config_data["fixed_tariff_bands"], 300
+    )
+    assert [slot.price for slot in stored[52:56]] == [0] * 4
+
+
+async def test_flow_prefills_the_stored_bands():
+    from custom_components.omnibattery.config_flow import _fixed_tariff_schema
+
+    hass = SimpleNamespace(config=SimpleNamespace(currency="EUR"))
+    existing = {
+        "fixed_tariff_bands": [band("23:00:00", "07:00:00", 0.0, WEEKDAYS)],
+        "fixed_tariff_base_price": 0.2,
+    }
+    schema = _fixed_tariff_schema(hass, existing)
+    fields = {marker.schema: marker for marker in schema.schema}
+    assert fields["start_time"].default() == "23:00:00"
+    assert fields["days"].default() == WEEKDAYS
+    assert fields["price"].description == {"suggested_value": 0.0}
+    assert fields["fixed_tariff_base_price"].description == {"suggested_value": 0.2}
+    assert schema.schema[fields["price"]].config["unit_of_measurement"] == "€/kWh"

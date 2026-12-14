@@ -125,6 +125,9 @@ from .const import (
     CONF_TD20_PRICE_VALLE,
     CONF_TD20_EXPORT_PRICE,
     CONF_TD20_WORKDAY_ENTITY,
+    PRICE_INTEGRATION_FIXED_TARIFF,
+    CONF_FIXED_TARIFF_BANDS,
+    CONF_FIXED_TARIFF_BASE_PRICE,
     PRICE_INTEGRATION_ZONNEPLAN,
     PRICE_INTEGRATION_FRANK_ENERGIE,
     CONF_METER_INVERTED,
@@ -188,6 +191,7 @@ def _price_integration_options() -> list[str]:
         PRICE_INTEGRATION_FRANK_ENERGIE,
         PRICE_INTEGRATION_BE_ELECTRICITY,
         PRICE_INTEGRATION_TD20,
+        PRICE_INTEGRATION_FIXED_TARIFF,
     ]
 
 
@@ -196,14 +200,16 @@ def _price_integration_export_options() -> list[str]:
 
     Tibber is absent: it is service-based and its cache is keyed on the import
     sensor, so it cannot supply a second, independent curve. The 2.0TD tariff
-    has no sensor either; its surplus price is a number in its own step.
+    and the fixed tariff by time bands have no sensor either; their surplus
+    price is a number in their own step.
     EnerPrice's external all-in feed supplies import prices only.
     """
     return [
         option
         for option in _price_integration_options()
         if option not in (
-            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_ENERPRICE
+            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_ENERPRICE,
+            PRICE_INTEGRATION_FIXED_TARIFF,
         )
     ]
 
@@ -308,6 +314,41 @@ def _td20_config_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
         key: user_input.get(key)
         for key in (*_TD20_PRICE_KEYS, CONF_TD20_EXPORT_PRICE, CONF_TD20_WORKDAY_ENTITY)
     }
+
+
+def _fixed_tariff_schema(
+    hass: HomeAssistant, existing: dict[str, Any], export_type: str | None = None
+) -> vol.Schema:
+    """Form of the fixed tariff by time bands: priced rows and the price of the rest.
+
+    Prices are typed in Home Assistant's currency and have no ceiling: 2 fits
+    euros, not zloty or crowns. The surplus price and the Workday entity are
+    the 2.0TD keys, asked the same way as in ``_td20_schema``.
+    """
+    price = NumberSelector(
+        NumberSelectorConfig(
+            min=0, step="any", mode=NumberSelectorMode.BOX,
+            unit_of_measurement=f"{hass.config.currency}/kWh".replace("EUR/", "€/"),
+        )
+    )
+    schema = _charging_window_schema_fields(
+        existing.get(CONF_FIXED_TARIFF_BANDS) or [], FIXED_TARIFF_BANDS, price
+    )
+    schema[vol.Required(
+        CONF_FIXED_TARIFF_BASE_PRICE,
+        description=_suggested(existing, CONF_FIXED_TARIFF_BASE_PRICE),
+    )] = price
+    if not export_type:
+        schema[vol.Optional(
+            CONF_TD20_EXPORT_PRICE, description=_suggested(existing, CONF_TD20_EXPORT_PRICE)
+        )] = price
+    schema[vol.Optional(
+        CONF_TD20_WORKDAY_ENTITY, description=_suggested(existing, CONF_TD20_WORKDAY_ENTITY)
+    )] = EntitySelector(
+        EntitySelectorConfig(domain="binary_sensor", integration="workday")
+    )
+    schema.update(_export_sensor_fields(existing, export_type))
+    return vol.Schema(schema)
 
 
 def _price_integration_type_selector(options: list[str] | None = None) -> SelectSelector:
@@ -638,6 +679,8 @@ _LOGGER = logging.getLogger(__name__)
 _ALL_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 # How many predictive-charging windows the user may configure.
 MAX_CHARGING_WINDOWS = 3
+# Rows of the fixed tariff by time bands (the fourth is for Octopus Cosy).
+FIXED_TARIFF_BANDS = 4
 
 
 def _setup_brand(brand: str | None) -> str:
@@ -659,31 +702,44 @@ def _normalize_charging_windows(raw) -> list[dict]:
     return list(raw)
 
 
-def _parse_charging_windows(user_input: dict) -> tuple[list[dict], dict]:
-    """Build the windows list from up to MAX_CHARGING_WINDOWS form rows.
+def _parse_charging_windows(
+    user_input: dict, rows: int = MAX_CHARGING_WINDOWS, with_price: bool = False
+) -> tuple[list[dict], dict]:
+    """Build the windows list from up to ``rows`` form rows.
 
     Window 1 is required (enforced by the schema). Rows 2..N are optional: a row
     with neither start nor end is skipped; a row with only one of them is an error.
-    Returns (windows, errors).
+    ``with_price`` rows (the fixed tariff bands) also carry a price, and need all
+    three or none. Returns (windows, errors).
     """
     windows: list[dict] = []
     errors: dict = {}
-    for i in range(1, MAX_CHARGING_WINDOWS + 1):
+    for i in range(1, rows + 1):
         sfx = "" if i == 1 else f"_{i}"
         start = user_input.get(f"start_time{sfx}")
         end = user_input.get(f"end_time{sfx}")
         days = user_input.get(f"days{sfx}", _ALL_WEEKDAYS)
-        if not start and not end:
+        # Zero is a price, so only an absent one is missing.
+        price = user_input.get(f"price{sfx}") if with_price else None
+        if not start and not end and price is None:
             continue
-        if not start or not end:
-            errors[f"start_time{sfx}"] = "incomplete_window"
+        if not start or not end or (with_price and price is None):
+            errors[f"start_time{sfx}"] = "incomplete_band" if with_price else "incomplete_window"
             continue
-        windows.append({"start_time": start, "end_time": end, "days": days})
+        window = {"start_time": start, "end_time": end, "days": days}
+        if with_price:
+            window["price"] = price
+        windows.append(window)
     return windows, errors
 
 
-def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
-    """Schema fragment for the window rows (row 1 required, rows 2..N optional)."""
+def _charging_window_schema_fields(
+    existing_windows: list[dict], rows: int = MAX_CHARGING_WINDOWS, price_selector=None
+) -> dict:
+    """Schema fragment for the window rows (row 1 required, rows 2..N optional).
+
+    With ``price_selector`` every row ends in a price field.
+    """
     days_selector = SelectSelector(
         SelectSelectorConfig(
             options=_ALL_WEEKDAYS,
@@ -693,7 +749,7 @@ def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
         )
     )
     fields: dict = {}
-    for i in range(1, MAX_CHARGING_WINDOWS + 1):
+    for i in range(1, rows + 1):
         sfx = "" if i == 1 else f"_{i}"
         existing = existing_windows[i - 1] if i - 1 < len(existing_windows) else None
         req = vol.Required if i == 1 else vol.Optional
@@ -709,6 +765,10 @@ def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
             fields[req(f"start_time{sfx}")] = TimeSelector()
             fields[req(f"end_time{sfx}")] = TimeSelector()
             fields[vol.Optional(f"days{sfx}", default=_ALL_WEEKDAYS)] = days_selector
+        if price_selector is not None:
+            fields[req(f"price{sfx}", description=_suggested(existing or {}, "price"))] = (
+                price_selector
+            )
     return fields
 
 
@@ -1385,6 +1445,8 @@ class _DynamicPricingSteps:
                 })
                 if integration_type == PRICE_INTEGRATION_TD20:
                     return await self.async_step_td20_config()
+                if integration_type == PRICE_INTEGRATION_FIXED_TARIFF:
+                    return await self.async_step_fixed_tariff_config()
                 if integration_type == PRICE_INTEGRATION_TIBBER and not export_type:
                     # Service-based and no export curve: nothing left to ask.
                     self.config_data[CONF_PRICE_SENSOR] = None
@@ -1475,6 +1537,36 @@ class _DynamicPricingSteps:
         return self.async_show_form(
             step_id="td20_config",
             data_schema=_td20_schema(self._pricing_existing(), export_type),
+            errors=errors,
+        )
+
+    async def async_step_fixed_tariff_config(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Fixed tariff by time bands: priced rows, the rest of the day, surplus, Workday."""
+        export_type = self.config_data.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            bands, errors = _parse_charging_windows(
+                user_input, FIXED_TARIFF_BANDS, with_price=True
+            )
+            errors.update(_export_sensor_errors(self.hass, user_input, export_type))
+            if not errors:
+                self.config_data.update({
+                    CONF_FIXED_TARIFF_BANDS: bands,
+                    CONF_FIXED_TARIFF_BASE_PRICE: user_input[CONF_FIXED_TARIFF_BASE_PRICE],
+                    # A cleared optional field arrives absent and is stored None.
+                    CONF_TD20_EXPORT_PRICE: user_input.get(CONF_TD20_EXPORT_PRICE),
+                    CONF_TD20_WORKDAY_ENTITY: user_input.get(CONF_TD20_WORKDAY_ENTITY),
+                    CONF_PRICE_SENSOR: None,
+                })
+                self._store_export_sensor(user_input)
+                return await self._pricing_finish()
+        return self.async_show_form(
+            step_id="fixed_tariff_config",
+            data_schema=_fixed_tariff_schema(
+                self.hass, self._pricing_existing(), export_type
+            ),
             errors=errors,
         )
 

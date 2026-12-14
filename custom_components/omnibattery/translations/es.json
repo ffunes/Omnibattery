@@ -455,7 +455,7 @@
       },
       "predictive_charging_config": {
         "title": "Carga predictiva — Franja horaria",
-        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.",
+        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.\n\nSi tu tarifa tiene precios fijos por horas (día/noche, discriminación horaria...), valora usar **Precio dinámico** con el proveedor **Tarifa fija por franjas**: escribes tus horas y precios, y el optimizador decide cuándo compensa cargar.",
         "data": {
           "start_time": "Franja 1 — hora de inicio (tarifa valle)",
           "end_time": "Franja 1 — hora de fin (tarifa valle)",
@@ -494,6 +494,41 @@
           "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarifa fija por franjas",
+        "description": "Para contratos cuyo precio solo depende de la hora (día/noche, discriminación horaria, Economy 7, Octopus Go...). Introduce las horas y el precio de cada franja, con impuestos, y el precio del resto del día. Solo la franja 1 es obligatoria: deja vacías las filas que no necesites.\n\n- Si dos franjas se pisan, gana la que está más abajo.\n- Una franja puede cruzar la medianoche (23:00 a 07:00): cada día marcado recibe su parte de madrugada y su parte de noche.\n- Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.\n- Los precios cambian en los cuartos de hora: las 09:10 cuentan como las 09:15.\n\n**Los festivos** se cobran como domingos si eliges abajo la entidad de la integración **Workday** de Home Assistant. Sin ella solo cuenta el calendario.",
+        "data": {
+          "start_time": "Franja 1 — hora de inicio",
+          "end_time": "Franja 1 — hora de fin",
+          "days": "Franja 1 — días de la semana",
+          "price": "Franja 1 — precio",
+          "start_time_2": "Franja 2 — hora de inicio (opcional)",
+          "end_time_2": "Franja 2 — hora de fin (opcional)",
+          "days_2": "Franja 2 — días de la semana",
+          "price_2": "Franja 2 — precio (opcional)",
+          "start_time_3": "Franja 3 — hora de inicio (opcional)",
+          "end_time_3": "Franja 3 — hora de fin (opcional)",
+          "days_3": "Franja 3 — días de la semana",
+          "price_3": "Franja 3 — precio (opcional)",
+          "start_time_4": "Franja 4 — hora de inicio (opcional)",
+          "end_time_4": "Franja 4 — hora de fin (opcional)",
+          "days_4": "Franja 4 — días de la semana",
+          "price_4": "Franja 4 — precio (opcional)",
+          "fixed_tariff_base_price": "Precio del resto del día",
+          "td20_export_price": "Precio del excedente (opcional)",
+          "td20_workday_entity": "Entidad Workday (opcional)",
+          "export_price_sensor": "Sensor de precio de inyección/exportación",
+          "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
+        },
+        "data_description": {
+          "days": "Días en los que se aplica la franja. Con una entidad Workday, un festivo entre semana se cobra como un domingo.",
+          "fixed_tariff_base_price": "Precio de todas las horas que quedan fuera de las franjas, con impuestos.",
+          "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
+          "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
+          "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
         "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
@@ -503,8 +538,8 @@
           "solar_forecast_sensor": "Sensor de predicción solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo. La Tarifa fija por franjas tampoco necesita sensor: escribes las horas y los precios de tu contrato.",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD o la Tarifa fija por franjas. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -1015,6 +1050,7 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corriente de fase y el tamaño del fusible, o deja ambos campos vacíos.",
       "battery_phase_required": "Selecciona la fase física de esta batería.",
       "incomplete_window": "Cada franja de carga adicional necesita hora de inicio y de fin. Rellena ambas o deja ambas vacías para omitirla.",
+      "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
       "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
@@ -1419,7 +1455,7 @@
       },
       "predictive_charging_config": {
         "title": "Carga predictiva — Franja horaria",
-        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.",
+        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.\n\nSi tu tarifa tiene precios fijos por horas (día/noche, discriminación horaria...), valora usar **Precio dinámico** con el proveedor **Tarifa fija por franjas**: escribes tus horas y precios, y el optimizador decide cuándo compensa cargar.",
         "data": {
           "start_time": "Franja 1 — hora de inicio (tarifa valle)",
           "end_time": "Franja 1 — hora de fin (tarifa valle)",
@@ -1458,6 +1494,41 @@
           "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarifa fija por franjas",
+        "description": "Para contratos cuyo precio solo depende de la hora (día/noche, discriminación horaria, Economy 7, Octopus Go...). Introduce las horas y el precio de cada franja, con impuestos, y el precio del resto del día. Solo la franja 1 es obligatoria: deja vacías las filas que no necesites.\n\n- Si dos franjas se pisan, gana la que está más abajo.\n- Una franja puede cruzar la medianoche (23:00 a 07:00): cada día marcado recibe su parte de madrugada y su parte de noche.\n- Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.\n- Los precios cambian en los cuartos de hora: las 09:10 cuentan como las 09:15.\n\n**Los festivos** se cobran como domingos si eliges abajo la entidad de la integración **Workday** de Home Assistant. Sin ella solo cuenta el calendario.",
+        "data": {
+          "start_time": "Franja 1 — hora de inicio",
+          "end_time": "Franja 1 — hora de fin",
+          "days": "Franja 1 — días de la semana",
+          "price": "Franja 1 — precio",
+          "start_time_2": "Franja 2 — hora de inicio (opcional)",
+          "end_time_2": "Franja 2 — hora de fin (opcional)",
+          "days_2": "Franja 2 — días de la semana",
+          "price_2": "Franja 2 — precio (opcional)",
+          "start_time_3": "Franja 3 — hora de inicio (opcional)",
+          "end_time_3": "Franja 3 — hora de fin (opcional)",
+          "days_3": "Franja 3 — días de la semana",
+          "price_3": "Franja 3 — precio (opcional)",
+          "start_time_4": "Franja 4 — hora de inicio (opcional)",
+          "end_time_4": "Franja 4 — hora de fin (opcional)",
+          "days_4": "Franja 4 — días de la semana",
+          "price_4": "Franja 4 — precio (opcional)",
+          "fixed_tariff_base_price": "Precio del resto del día",
+          "td20_export_price": "Precio del excedente (opcional)",
+          "td20_workday_entity": "Entidad Workday (opcional)",
+          "export_price_sensor": "Sensor de precio de inyección/exportación",
+          "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
+        },
+        "data_description": {
+          "days": "Días en los que se aplica la franja. Con una entidad Workday, un festivo entre semana se cobra como un domingo.",
+          "fixed_tariff_base_price": "Precio de todas las horas que quedan fuera de las franjas, con impuestos.",
+          "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
+          "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
+          "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
         "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
@@ -1467,8 +1538,8 @@
           "solar_forecast_sensor": "Sensor de predicción solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo. La Tarifa fija por franjas tampoco necesita sensor: escribes las horas y los precios de tu contrato.",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD o la Tarifa fija por franjas. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -1887,6 +1958,7 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corriente de fase y el tamaño del fusible, o deja ambos campos vacíos.",
       "battery_phase_required": "Selecciona la fase física de esta batería.",
       "incomplete_window": "Cada franja de carga adicional necesita hora de inicio y de fin. Rellena ambas o deja ambas vacías para omitirla.",
+      "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
       "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
@@ -1979,6 +2051,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (España, 3 tramos fijos)",
+        "fixed_tariff": "Tarifa fija por franjas (horas y precios escritos a mano)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basado en servicio)",
         "be_electricity_prices": "BE Electricity Prices (Bélgica, todo incluido)"

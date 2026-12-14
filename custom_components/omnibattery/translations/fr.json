@@ -445,7 +445,7 @@
       },
       "predictive_charging_config": {
         "title": "Configuration de la charge prédictive",
-        "description": "Configurez quand et comment charger les batteries depuis le réseau en fonction des prévisions solaires. Vous pouvez définir jusqu'à 3 fenêtres de charge — remplissez uniquement la fenêtre 1 pour une seule fenêtre, ou ajoutez les fenêtres 2 et 3 si nécessaire.",
+        "description": "Configurez quand et comment charger les batteries depuis le réseau en fonction des prévisions solaires. Vous pouvez définir jusqu'à 3 fenêtres de charge — remplissez uniquement la fenêtre 1 pour une seule fenêtre, ou ajoutez les fenêtres 2 et 3 si nécessaire.\n\nSi votre tarif a des prix fixes selon l'heure (jour/nuit, heures pleines/heures creuses...), envisagez plutôt **Prix dynamique** avec le fournisseur **Tarif fixe par plages horaires** : vous saisissez vos heures et vos prix, et l'optimiseur décide quand la charge est rentable.",
         "data": {
           "start_time": "Fenêtre 1 — heure de début (tarif heures creuses)",
           "end_time": "Fenêtre 1 — heure de fin (tarif heures creuses)",
@@ -494,6 +494,41 @@
           "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarif fixe par plages horaires",
+        "description": "Pour les contrats dont le prix ne dépend que de l'heure (jour/nuit, heures pleines/heures creuses, Economy 7, Octopus Go...). Saisissez les heures et le prix de chaque plage, taxes comprises, ainsi que le prix du reste de la journée. Seule la plage 1 est obligatoire : laissez vides les lignes dont vous n'avez pas besoin.\n\n- Si deux plages se chevauchent, celle située plus bas l'emporte.\n- Une plage peut franchir minuit (23:00 à 07:00) : chaque jour sélectionné reçoit sa partie du petit matin et sa partie du soir.\n- Une heure de fin à 00:00 correspond à la fin de la journée. Une heure de début égale à l'heure de fin correspond à la journée entière.\n- Les prix changent au quart d'heure : 09:10 compte comme 09:15.\n\n**Les jours fériés** sont facturés comme des dimanches si vous choisissez ci-dessous l'entité de l'intégration **Workday** de Home Assistant. Sans elle, seul le calendrier compte.",
+        "data": {
+          "start_time": "Plage 1 — heure de début",
+          "end_time": "Plage 1 — heure de fin",
+          "days": "Plage 1 — jours de la semaine",
+          "price": "Plage 1 — prix",
+          "start_time_2": "Plage 2 — heure de début (optionnel)",
+          "end_time_2": "Plage 2 — heure de fin (optionnel)",
+          "days_2": "Plage 2 — jours de la semaine",
+          "price_2": "Plage 2 — prix (optionnel)",
+          "start_time_3": "Plage 3 — heure de début (optionnel)",
+          "end_time_3": "Plage 3 — heure de fin (optionnel)",
+          "days_3": "Plage 3 — jours de la semaine",
+          "price_3": "Plage 3 — prix (optionnel)",
+          "start_time_4": "Plage 4 — heure de début (optionnel)",
+          "end_time_4": "Plage 4 — heure de fin (optionnel)",
+          "days_4": "Plage 4 — jours de la semaine",
+          "price_4": "Plage 4 — prix (optionnel)",
+          "fixed_tariff_base_price": "Prix du reste de la journée",
+          "td20_export_price": "Prix du surplus (optionnel)",
+          "td20_workday_entity": "Entité Workday (optionnel)",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "days": "Jours où la plage s'applique. Avec une entité Workday, un jour férié en semaine est facturé comme un dimanche.",
+          "fixed_tariff_base_price": "Prix de toutes les heures hors des plages, taxes comprises.",
+          "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
+          "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
         "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
@@ -503,8 +538,8 @@
           "solar_forecast_sensor": "Capteur de prévision solaire (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
-          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
+          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période. Le Tarif fixe par plages horaires n'a pas besoin de capteur non plus : vous saisissez les heures et les prix de votre contrat.",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD ou le Tarif fixe par plages horaires. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -1015,6 +1050,7 @@
       "phase_sensor_and_limit_required": "Renseignez à la fois le capteur de courant de phase et la taille du fusible, ou laissez les deux champs vides.",
       "battery_phase_required": "Sélectionnez la phase physique de cette batterie.",
       "incomplete_window": "Chaque fenêtre de charge supplémentaire nécessite une heure de début et de fin. Remplissez les deux, ou laissez les deux vides pour l'ignorer.",
+      "incomplete_band": "Chaque plage du tarif nécessite une heure de début, une heure de fin et un prix. Remplissez les trois, ou laissez la ligne vide pour l'ignorer.",
       "overlapping_slots": "Ce créneau chevauche un autre créneau pour la même batterie. Ajustez les horaires, jours ou batterie cible.",
       "midnight_crossing": "L'heure de début doit être antérieure à l'heure de fin. Pour les périodes nocturnes, créez deux créneaux séparés (ex: 22:00-23:59 et 00:00-06:00).",
       "slot_does_nothing": "Le créneau doit autoriser au moins une direction (charge ou décharge).",
@@ -1409,7 +1445,7 @@
       },
       "predictive_charging_config": {
         "title": "Configuration de la charge prédictive",
-        "description": "Configurez quand et comment charger les batteries depuis le réseau en fonction des prévisions solaires. Vous pouvez définir jusqu'à 3 fenêtres de charge — remplissez uniquement la fenêtre 1 pour une seule fenêtre, ou ajoutez les fenêtres 2 et 3 si nécessaire.",
+        "description": "Configurez quand et comment charger les batteries depuis le réseau en fonction des prévisions solaires. Vous pouvez définir jusqu'à 3 fenêtres de charge — remplissez uniquement la fenêtre 1 pour une seule fenêtre, ou ajoutez les fenêtres 2 et 3 si nécessaire.\n\nSi votre tarif a des prix fixes selon l'heure (jour/nuit, heures pleines/heures creuses...), envisagez plutôt **Prix dynamique** avec le fournisseur **Tarif fixe par plages horaires** : vous saisissez vos heures et vos prix, et l'optimiseur décide quand la charge est rentable.",
         "data": {
           "start_time": "Fenêtre 1 — heure de début (tarif heures creuses)",
           "end_time": "Fenêtre 1 — heure de fin (tarif heures creuses)",
@@ -1458,6 +1494,41 @@
           "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarif fixe par plages horaires",
+        "description": "Pour les contrats dont le prix ne dépend que de l'heure (jour/nuit, heures pleines/heures creuses, Economy 7, Octopus Go...). Saisissez les heures et le prix de chaque plage, taxes comprises, ainsi que le prix du reste de la journée. Seule la plage 1 est obligatoire : laissez vides les lignes dont vous n'avez pas besoin.\n\n- Si deux plages se chevauchent, celle située plus bas l'emporte.\n- Une plage peut franchir minuit (23:00 à 07:00) : chaque jour sélectionné reçoit sa partie du petit matin et sa partie du soir.\n- Une heure de fin à 00:00 correspond à la fin de la journée. Une heure de début égale à l'heure de fin correspond à la journée entière.\n- Les prix changent au quart d'heure : 09:10 compte comme 09:15.\n\n**Les jours fériés** sont facturés comme des dimanches si vous choisissez ci-dessous l'entité de l'intégration **Workday** de Home Assistant. Sans elle, seul le calendrier compte.",
+        "data": {
+          "start_time": "Plage 1 — heure de début",
+          "end_time": "Plage 1 — heure de fin",
+          "days": "Plage 1 — jours de la semaine",
+          "price": "Plage 1 — prix",
+          "start_time_2": "Plage 2 — heure de début (optionnel)",
+          "end_time_2": "Plage 2 — heure de fin (optionnel)",
+          "days_2": "Plage 2 — jours de la semaine",
+          "price_2": "Plage 2 — prix (optionnel)",
+          "start_time_3": "Plage 3 — heure de début (optionnel)",
+          "end_time_3": "Plage 3 — heure de fin (optionnel)",
+          "days_3": "Plage 3 — jours de la semaine",
+          "price_3": "Plage 3 — prix (optionnel)",
+          "start_time_4": "Plage 4 — heure de début (optionnel)",
+          "end_time_4": "Plage 4 — heure de fin (optionnel)",
+          "days_4": "Plage 4 — jours de la semaine",
+          "price_4": "Plage 4 — prix (optionnel)",
+          "fixed_tariff_base_price": "Prix du reste de la journée",
+          "td20_export_price": "Prix du surplus (optionnel)",
+          "td20_workday_entity": "Entité Workday (optionnel)",
+          "export_price_sensor": "Capteur de prix d'injection/revente",
+          "zonneplan_export_bonus_enabled": "Appliquer le bonus d'injection Zonneplan"
+        },
+        "data_description": {
+          "days": "Jours où la plage s'applique. Avec une entité Workday, un jour férié en semaine est facturé comme un dimanche.",
+          "fixed_tariff_base_price": "Prix de toutes les heures hors des plages, taxes comprises.",
+          "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
+          "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
+          "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
         "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
@@ -1467,8 +1538,8 @@
           "solar_forecast_sensor": "Capteur de prévision solaire (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période.",
-          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
+          "price_integration_type": "Sélectionnez l'intégration qui fournit les prix de l'électricité. Son capteur est demandé à l'écran suivant ; Tibber n'en a pas besoin (il repose sur un service) et la Tarifa 2.0TD (Espagne) demande à la place les prix de chaque période. Le Tarif fixe par plages horaires n'a pas besoin de capteur non plus : vous saisissez les heures et les prix de votre contrat.",
+          "export_price_integration_type": "Uniquement si l'injection est rémunérée : le fournisseur de votre capteur de prix d'injection, demandé à l'écran suivant. Laissé vide, le plan de Prix dynamique valorise l'injection à 0, ou au prix des excédents avec la Tarifa 2.0TD ou le Tarif fixe par plages horaires. Tibber n'est pas disponible ici : il repose sur un service et son cache appartient à la courbe d'import. Pour le bonus d'injection Zonneplan, choisissez aussi Zonneplan ici (ce peut être le même capteur).",
           "solar_forecast_sensor": "Capteur fournissant la prévision de production solaire en kWh (ex : Solcast). Avec panneaux solaires : configurez ce capteur — le système ne chargera depuis le réseau que si la prévision est insuffisante. Sans panneaux solaires : laissez vide — le système chargera quand l'énergie de la batterie est insuffisante pour la journée. Non requis si ce capteur a déjà été configuré à l'étape initiale — il sera utilisé automatiquement."
         }
       },
@@ -1887,6 +1958,7 @@
       "phase_sensor_and_limit_required": "Renseignez à la fois le capteur de courant de phase et la taille du fusible, ou laissez les deux champs vides.",
       "battery_phase_required": "Sélectionnez la phase physique de cette batterie.",
       "incomplete_window": "Chaque fenêtre de charge supplémentaire nécessite une heure de début et de fin. Remplissez les deux, ou laissez les deux vides pour l'ignorer.",
+      "incomplete_band": "Chaque plage du tarif nécessite une heure de début, une heure de fin et un prix. Remplissez les trois, ou laissez la ligne vide pour l'ignorer.",
       "overlapping_slots": "Ce créneau chevauche un autre créneau pour la même batterie. Ajustez les horaires, jours ou batterie cible.",
       "midnight_crossing": "L'heure de début doit être antérieure à l'heure de fin. Pour les périodes nocturnes, créez deux créneaux séparés (ex: 22:00-23:59 et 00:00-06:00).",
       "slot_does_nothing": "Le créneau doit autoriser au moins une direction (charge ou décharge).",
@@ -1979,6 +2051,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Espagne, 3 périodes fixes)",
+        "fixed_tariff": "Tarif fixe par plages horaires (heures et prix saisis à la main)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basé sur un service)",
         "be_electricity_prices": "BE Electricity Prices (Belgique, tout compris)"

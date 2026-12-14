@@ -455,7 +455,7 @@
       },
       "predictive_charging_config": {
         "title": "Càrrega predictiva — Franja horària",
-        "description": "Configura quan i com carregar les bateries des de la xarxa elèctrica basant-se en la predicció solar. Pots configurar fins a 3 franges de càrrega — omple només la franja 1 per mantenir una única franja, o afegeix les franges 2 i 3 si les necessites.",
+        "description": "Configura quan i com carregar les bateries des de la xarxa elèctrica basant-se en la predicció solar. Pots configurar fins a 3 franges de càrrega — omple només la franja 1 per mantenir una única franja, o afegeix les franges 2 i 3 si les necessites.\n\nSi la teva tarifa té preus fixos per hores (dia/nit, discriminació horària...), valora fer servir **Preu dinàmic** amb el proveïdor **Tarifa fixa per franges**: escrius les teves hores i preus, i l'optimitzador decideix quan surt a compte carregar.",
         "data": {
           "start_time": "Franja 1 — hora d'inici (tarifa vall)",
           "end_time": "Franja 1 — hora de fi (tarifa vall)",
@@ -494,6 +494,41 @@
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarifa fixa per franges",
+        "description": "Per a contractes en què el preu només depèn de l'hora (dia/nit, discriminació horària, Economy 7, Octopus Go...). Introdueix les hores i el preu de cada franja, amb impostos, i el preu de la resta del dia. Només la franja 1 és obligatòria: deixa buides les files que no necessitis.\n\n- Si dues franges se solapen, guanya la que està més avall.\n- Una franja pot creuar la mitjanit (23:00 a 07:00): cada dia marcat rep la seva part de matinada i la seva part de nit.\n- Un final a les 00:00 és el final del dia. El mateix inici i final és el dia sencer.\n- Els preus canvien als quarts d'hora: les 09:10 compten com les 09:15.\n\n**Els festius** es cobren com a diumenges si tries a sota l'entitat de la integració **Workday** de Home Assistant. Sense ella només compta el calendari.",
+        "data": {
+          "start_time": "Franja 1 — hora d'inici",
+          "end_time": "Franja 1 — hora de fi",
+          "days": "Franja 1 — dies de la setmana",
+          "price": "Franja 1 — preu",
+          "start_time_2": "Franja 2 — hora d'inici (opcional)",
+          "end_time_2": "Franja 2 — hora de fi (opcional)",
+          "days_2": "Franja 2 — dies de la setmana",
+          "price_2": "Franja 2 — preu (opcional)",
+          "start_time_3": "Franja 3 — hora d'inici (opcional)",
+          "end_time_3": "Franja 3 — hora de fi (opcional)",
+          "days_3": "Franja 3 — dies de la setmana",
+          "price_3": "Franja 3 — preu (opcional)",
+          "start_time_4": "Franja 4 — hora d'inici (opcional)",
+          "end_time_4": "Franja 4 — hora de fi (opcional)",
+          "days_4": "Franja 4 — dies de la setmana",
+          "price_4": "Franja 4 — preu (opcional)",
+          "fixed_tariff_base_price": "Preu de la resta del dia",
+          "td20_export_price": "Preu de l'excedent (opcional)",
+          "td20_workday_entity": "Entitat Workday (opcional)",
+          "export_price_sensor": "Sensor de preu d'injecció/exportació",
+          "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
+        },
+        "data_description": {
+          "days": "Dies en què s'aplica la franja. Amb una entitat Workday, un festiu entre setmana es cobra com un diumenge.",
+          "fixed_tariff_base_price": "Preu de totes les hores que queden fora de les franges, amb impostos.",
+          "td20_export_price": "El que et paguen per cada kWh abocat. Deixa-ho buit si no et paguen els excedents.",
+          "td20_workday_entity": "Sensor binari de la integració Workday, configurada per al teu país.",
+          "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Càrrega predictiva — Preu dinàmic",
         "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten.",
@@ -503,8 +538,8 @@
           "solar_forecast_sensor": "Sensor de predicció solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període. La Tarifa fixa per franges tampoc necessita sensor: escrius les hores i els preus del teu contracte.",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD o la Tarifa fixa per franges. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -1015,6 +1050,7 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corrent de fase i la mida del fusible, o deixa tots dos camps buits.",
       "battery_phase_required": "Selecciona la fase física d'aquesta bateria.",
       "incomplete_window": "Cada franja de càrrega addicional necessita hora d'inici i de fi. Omple les dues o deixa-les buides per ometre-la.",
+      "incomplete_band": "Cada franja de la tarifa necessita hora d'inici, hora de fi i preu. Omple tots tres o deixa la fila buida per ometre-la.",
       "overlapping_slots": "Aquesta franja es solapa amb una altra ja configurada per a la mateixa bateria. Ajusta els horaris, dies o bateria.",
       "midnight_crossing": "L'hora d'inici ha de ser anterior a l'hora de fi. Per a períodes nocturns, crea dues franges separades (ex: 22:00-23:59 i 00:00-06:00).",
       "slot_does_nothing": "La franja ha de permetre almenys una direcció (càrrega o descàrrega).",
@@ -1419,7 +1455,7 @@
       },
       "predictive_charging_config": {
         "title": "Càrrega predictiva — Franja horària",
-        "description": "Configura quan i com carregar les bateries des de la xarxa elèctrica basant-se en la predicció solar. Pots configurar fins a 3 franges de càrrega — omple només la franja 1 per mantenir una única franja, o afegeix les franges 2 i 3 si les necessites.",
+        "description": "Configura quan i com carregar les bateries des de la xarxa elèctrica basant-se en la predicció solar. Pots configurar fins a 3 franges de càrrega — omple només la franja 1 per mantenir una única franja, o afegeix les franges 2 i 3 si les necessites.\n\nSi la teva tarifa té preus fixos per hores (dia/nit, discriminació horària...), valora fer servir **Preu dinàmic** amb el proveïdor **Tarifa fixa per franges**: escrius les teves hores i preus, i l'optimitzador decideix quan surt a compte carregar.",
         "data": {
           "start_time": "Franja 1 — hora d'inici (tarifa vall)",
           "end_time": "Franja 1 — hora de fi (tarifa vall)",
@@ -1458,6 +1494,41 @@
           "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Tarifa fixa per franges",
+        "description": "Per a contractes en què el preu només depèn de l'hora (dia/nit, discriminació horària, Economy 7, Octopus Go...). Introdueix les hores i el preu de cada franja, amb impostos, i el preu de la resta del dia. Només la franja 1 és obligatòria: deixa buides les files que no necessitis.\n\n- Si dues franges se solapen, guanya la que està més avall.\n- Una franja pot creuar la mitjanit (23:00 a 07:00): cada dia marcat rep la seva part de matinada i la seva part de nit.\n- Un final a les 00:00 és el final del dia. El mateix inici i final és el dia sencer.\n- Els preus canvien als quarts d'hora: les 09:10 compten com les 09:15.\n\n**Els festius** es cobren com a diumenges si tries a sota l'entitat de la integració **Workday** de Home Assistant. Sense ella només compta el calendari.",
+        "data": {
+          "start_time": "Franja 1 — hora d'inici",
+          "end_time": "Franja 1 — hora de fi",
+          "days": "Franja 1 — dies de la setmana",
+          "price": "Franja 1 — preu",
+          "start_time_2": "Franja 2 — hora d'inici (opcional)",
+          "end_time_2": "Franja 2 — hora de fi (opcional)",
+          "days_2": "Franja 2 — dies de la setmana",
+          "price_2": "Franja 2 — preu (opcional)",
+          "start_time_3": "Franja 3 — hora d'inici (opcional)",
+          "end_time_3": "Franja 3 — hora de fi (opcional)",
+          "days_3": "Franja 3 — dies de la setmana",
+          "price_3": "Franja 3 — preu (opcional)",
+          "start_time_4": "Franja 4 — hora d'inici (opcional)",
+          "end_time_4": "Franja 4 — hora de fi (opcional)",
+          "days_4": "Franja 4 — dies de la setmana",
+          "price_4": "Franja 4 — preu (opcional)",
+          "fixed_tariff_base_price": "Preu de la resta del dia",
+          "td20_export_price": "Preu de l'excedent (opcional)",
+          "td20_workday_entity": "Entitat Workday (opcional)",
+          "export_price_sensor": "Sensor de preu d'injecció/exportació",
+          "zonneplan_export_bonus_enabled": "Aplica la bonificació d'exportació de Zonneplan"
+        },
+        "data_description": {
+          "days": "Dies en què s'aplica la franja. Amb una entitat Workday, un festiu entre setmana es cobra com un diumenge.",
+          "fixed_tariff_base_price": "Preu de totes les hores que queden fora de les franges, amb impostos.",
+          "td20_export_price": "El que et paguen per cada kWh abocat. Deixa-ho buit si no et paguen els excedents.",
+          "td20_workday_entity": "Sensor binari de la integració Workday, configurada per al teu país.",
+          "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Càrrega predictiva — Preu dinàmic",
         "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten.",
@@ -1467,8 +1538,8 @@
           "solar_forecast_sensor": "Sensor de predicció solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període.",
-          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
+          "price_integration_type": "Selecciona la teva integració de preus d'electricitat. El seu sensor es demana a la pantalla següent; Tibber no en necessita cap (funciona per servei) i la Tarifa 2.0TD (Espanya) demana en canvi els preus de cada període. La Tarifa fixa per franges tampoc necessita sensor: escrius les hores i els preus del teu contracte.",
+          "export_price_integration_type": "Només si et paguen la injecció: el proveïdor del teu sensor de preu d'injecció, que es demana a la pantalla següent. Si el deixes buit, el pla de Preu dinàmic valora la injecció a 0, o al preu d'excedents amb la Tarifa 2.0TD o la Tarifa fixa per franges. Tibber no hi és disponible: està basat en servei i la seva memòria cau pertany a la corba d'importació. Per a la bonificació d'exportació de Zonneplan, tria Zonneplan també aquí (pot ser el mateix sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicció de producció solar en kWh (ex: Solcast). Si tens panells solars, configura'l — el sistema només carregarà des de la xarxa quan la previsió solar sigui insuficient. Si no tens panells, deixa'l buit — el sistema carregarà quan la bateria no tingui energia suficient per al dia. No cal si ja has configurat aquest sensor al pas inicial: s'utilitzarà automàticament."
         }
       },
@@ -1887,6 +1958,7 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corrent de fase i la mida del fusible, o deixa tots dos camps buits.",
       "battery_phase_required": "Selecciona la fase física d'aquesta bateria.",
       "incomplete_window": "Cada franja de càrrega addicional necessita hora d'inici i de fi. Omple les dues o deixa-les buides per ometre-la.",
+      "incomplete_band": "Cada franja de la tarifa necessita hora d'inici, hora de fi i preu. Omple tots tres o deixa la fila buida per ometre-la.",
       "overlapping_slots": "Aquesta franja es solapa amb una altra ja configurada per a la mateixa bateria. Ajusta els horaris, dies o bateria.",
       "midnight_crossing": "L'hora d'inici ha de ser anterior a l'hora de fi. Per a períodes nocturns, crea dues franges separades (ex: 22:00-23:59 i 00:00-06:00).",
       "slot_does_nothing": "La franja ha de permetre almenys una direcció (càrrega o descàrrega).",
@@ -1979,6 +2051,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Espanya, 3 trams fixos)",
+        "fixed_tariff": "Tarifa fixa per franges (hores i preus escrits a mà)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basat en servei)",
         "be_electricity_prices": "BE Electricity Prices (Bèlgica, tot inclòs)"
