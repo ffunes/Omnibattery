@@ -3549,15 +3549,10 @@ class ChargeDischargeController:
         day_changed = new_weekly_day != self.weekly_full_charge_day
         feature_disabled = self.weekly_full_charge_enabled and not new_weekly_enabled
         if day_changed or feature_disabled:
-            _LOGGER.info("Weekly Full Charge: %s - resetting completion state",
-                         f"day changed from {self.weekly_full_charge_day.upper()} to {new_weekly_day.upper()}"
-                         if day_changed else "feature disabled")
-            # If registers were written for a charge still in progress, schedule a hardware restore
-            if self.weekly_full_charge_registers_written and not self.weekly_full_charge_complete:
-                _LOGGER.info("Weekly Full Charge: Mid-charge abort detected - hardware restore pending")
-                self._weekly_charge_needs_restore = True
-            self.weekly_full_charge_complete = False
-            self.weekly_full_charge_registers_written = False
+            self._weekly_charge_mgr.reset_run(
+                f"day changed from {self.weekly_full_charge_day.upper()} to {new_weekly_day.upper()}"
+                if day_changed else "feature disabled"
+            )
         self.weekly_full_charge_enabled = new_weekly_enabled
         self.weekly_full_charge_day = new_weekly_day
 

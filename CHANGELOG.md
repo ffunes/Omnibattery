@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **Weekly Full Charge status after a change of day**: moving the day away from a skipped or completed run no longer leaves the status at `skipped` or `complete` until the new day; it returns to `idle` at once, and a restart the same day no longer brings the old day's state back.
 - **Weekly Full Charge status sensor always created** (PR#1053): exists whether the feature was on or off at startup and reflects the live switch (`disabled` / `idle`). Thanks to @anorakophobia.
 - **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
