@@ -451,7 +451,7 @@
       },
       "predictive_charging_config": {
         "title": "Predictive Charging — Time Slot",
-        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.",
+        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.\n\nIf your tariff has fixed prices by time of day (day/night, Economy 7...), consider **Dynamic Pricing** with the **Fixed tariff by time bands** provider instead: you type your hours and prices, and the optimizer decides when charging pays off.",
         "data": {
           "start_time": "Window 1 — start time (off-peak tariff)",
           "end_time": "Window 1 — end time (off-peak tariff)",
@@ -490,6 +490,41 @@
           "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Fixed tariff by time bands",
+        "description": "For contracts whose price depends only on the time of day (day/night, Economy 7, Octopus Go, heures creuses, dal/normaal...). Enter the hours and the price of each band, taxes included, and the price of the rest of the day. Only band 1 is required: leave the other rows empty if you do not need them.\n\n- Where two bands overlap, the one further down wins.\n- A band can cross midnight (23:00 to 07:00): each selected day gets its early-morning part and its night part.\n- An end time of 00:00 is the end of the day. The same start and end time is the whole day.\n- Prices change on the quarter hour: 09:10 counts as 09:15.\n\n**Public holidays** are priced as Sundays if you pick the entity of Home Assistant's **Workday** integration below. Without it only the calendar counts.",
+        "data": {
+          "start_time": "Band 1 — start time",
+          "end_time": "Band 1 — end time",
+          "days": "Band 1 — days of the week",
+          "price": "Band 1 — price",
+          "start_time_2": "Band 2 — start time (optional)",
+          "end_time_2": "Band 2 — end time (optional)",
+          "days_2": "Band 2 — days of the week",
+          "price_2": "Band 2 — price (optional)",
+          "start_time_3": "Band 3 — start time (optional)",
+          "end_time_3": "Band 3 — end time (optional)",
+          "days_3": "Band 3 — days of the week",
+          "price_3": "Band 3 — price (optional)",
+          "start_time_4": "Band 4 — start time (optional)",
+          "end_time_4": "Band 4 — end time (optional)",
+          "days_4": "Band 4 — days of the week",
+          "price_4": "Band 4 — price (optional)",
+          "fixed_tariff_base_price": "Price of the rest of the day",
+          "td20_export_price": "Surplus price (optional)",
+          "td20_workday_entity": "Workday entity (optional)",
+          "export_price_sensor": "Export/feed-in price sensor",
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+        },
+        "data_description": {
+          "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
+          "fixed_tariff_base_price": "Price of every hour outside the bands, taxes included.",
+          "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
+          "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
+          "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
         "description": "Choose your price providers. The next screen asks only for what they need.",
@@ -499,8 +534,8 @@
           "solar_forecast_sensor": "Solar forecast sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead. Fixed tariff by time bands needs no sensor either: you type the hours and prices of your contract.",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD or the fixed tariff by time bands. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -1011,6 +1046,7 @@
       "phase_sensor_and_limit_required": "Set both the phase current sensor and its fuse size, or leave both fields empty.",
       "battery_phase_required": "Select the physical phase for this battery.",
       "incomplete_window": "Each extra charging window needs both a start and an end time. Fill both, or leave both empty to skip it.",
+      "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
       "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
@@ -1411,7 +1447,7 @@
       },
       "predictive_charging_config": {
         "title": "Predictive Charging — Time Slot",
-        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.",
+        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.\n\nIf your tariff has fixed prices by time of day (day/night, Economy 7...), consider **Dynamic Pricing** with the **Fixed tariff by time bands** provider instead: you type your hours and prices, and the optimizer decides when charging pays off.",
         "data": {
           "start_time": "Window 1 — start time (off-peak tariff)",
           "end_time": "Window 1 — end time (off-peak tariff)",
@@ -1450,6 +1486,41 @@
           "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Fixed tariff by time bands",
+        "description": "For contracts whose price depends only on the time of day (day/night, Economy 7, Octopus Go, heures creuses, dal/normaal...). Enter the hours and the price of each band, taxes included, and the price of the rest of the day. Only band 1 is required: leave the other rows empty if you do not need them.\n\n- Where two bands overlap, the one further down wins.\n- A band can cross midnight (23:00 to 07:00): each selected day gets its early-morning part and its night part.\n- An end time of 00:00 is the end of the day. The same start and end time is the whole day.\n- Prices change on the quarter hour: 09:10 counts as 09:15.\n\n**Public holidays** are priced as Sundays if you pick the entity of Home Assistant's **Workday** integration below. Without it only the calendar counts.",
+        "data": {
+          "start_time": "Band 1 — start time",
+          "end_time": "Band 1 — end time",
+          "days": "Band 1 — days of the week",
+          "price": "Band 1 — price",
+          "start_time_2": "Band 2 — start time (optional)",
+          "end_time_2": "Band 2 — end time (optional)",
+          "days_2": "Band 2 — days of the week",
+          "price_2": "Band 2 — price (optional)",
+          "start_time_3": "Band 3 — start time (optional)",
+          "end_time_3": "Band 3 — end time (optional)",
+          "days_3": "Band 3 — days of the week",
+          "price_3": "Band 3 — price (optional)",
+          "start_time_4": "Band 4 — start time (optional)",
+          "end_time_4": "Band 4 — end time (optional)",
+          "days_4": "Band 4 — days of the week",
+          "price_4": "Band 4 — price (optional)",
+          "fixed_tariff_base_price": "Price of the rest of the day",
+          "td20_export_price": "Surplus price (optional)",
+          "td20_workday_entity": "Workday entity (optional)",
+          "export_price_sensor": "Export/feed-in price sensor",
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+        },
+        "data_description": {
+          "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
+          "fixed_tariff_base_price": "Price of every hour outside the bands, taxes included.",
+          "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
+          "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
+          "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
         "description": "Choose your price providers. The next screen asks only for what they need.",
@@ -1459,8 +1530,8 @@
           "solar_forecast_sensor": "Solar forecast sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead. Fixed tariff by time bands needs no sensor either: you type the hours and prices of your contract.",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD or the fixed tariff by time bands. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -1879,6 +1950,7 @@
       "phase_sensor_and_limit_required": "Set both the phase current sensor and its fuse size, or leave both fields empty.",
       "battery_phase_required": "Select the physical phase for this battery.",
       "incomplete_window": "Each extra charging window needs both a start and an end time. Fill both, or leave both empty to skip it.",
+      "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
       "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
@@ -1976,6 +2048,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spain, fixed 3 periods)",
+        "fixed_tariff": "Fixed tariff by time bands (hours and prices typed by hand)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (service-based)",
         "be_electricity_prices": "BE Electricity Prices (Belgium, all-in)"

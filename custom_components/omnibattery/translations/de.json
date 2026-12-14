@@ -445,7 +445,7 @@
       },
       "predictive_charging_config": {
         "title": "Konfiguration der prädiktiven Ladung",
-        "description": "Konfigurieren Sie, wann und wie die Batterien aus dem Netz basierend auf der Solarprognose geladen werden sollen. Sie können bis zu 3 Ladefenster einrichten — füllen Sie nur Fenster 1 für ein einzelnes Fenster aus oder fügen Sie bei Bedarf Fenster 2 und 3 hinzu.",
+        "description": "Konfigurieren Sie, wann und wie die Batterien aus dem Netz basierend auf der Solarprognose geladen werden sollen. Sie können bis zu 3 Ladefenster einrichten — füllen Sie nur Fenster 1 für ein einzelnes Fenster aus oder fügen Sie bei Bedarf Fenster 2 und 3 hinzu.\n\nHat Ihr Tarif feste Preise nach Uhrzeit (Tag/Nacht, HT/NT ...), ist **Dynamischer Preis** mit dem Anbieter **Fester Tarif mit Zeitfenstern** eine Alternative: Sie geben Ihre Zeiten und Preise ein, und der Optimierer entscheidet, wann sich das Laden lohnt.",
         "data": {
           "start_time": "Fenster 1 — Startzeit (Niedrigtarif)",
           "end_time": "Fenster 1 — Endzeit (Niedrigtarif)",
@@ -494,6 +494,41 @@
           "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Fester Tarif mit Zeitfenstern",
+        "description": "Für Verträge, deren Preis nur von der Uhrzeit abhängt (Tag/Nacht, HT/NT, Economy 7, Octopus Go ...). Gib die Zeiten und den Preis jedes Zeitfensters inklusive Steuern ein, dazu den Preis für den Rest des Tages. Nur Zeitfenster 1 ist Pflicht: Lass die übrigen Zeilen leer, wenn du sie nicht brauchst.\n\n- Überschneiden sich zwei Zeitfenster, gilt das weiter unten stehende.\n- Ein Zeitfenster darf über Mitternacht gehen (23:00 bis 07:00): Jeder gewählte Tag erhält seinen Teil am frühen Morgen und seinen Teil am späten Abend.\n- Eine Endzeit von 00:00 ist das Tagesende. Gleiche Start- und Endzeit bedeutet den ganzen Tag.\n- Preise wechseln zur Viertelstunde: 09:10 zählt als 09:15.\n\n**Feiertage** werden wie Sonntage berechnet, wenn du unten die Entität der Home-Assistant-Integration **Workday** wählst. Ohne sie zählt nur der Kalender.",
+        "data": {
+          "start_time": "Zeitfenster 1 — Startzeit",
+          "end_time": "Zeitfenster 1 — Endzeit",
+          "days": "Zeitfenster 1 — Wochentage",
+          "price": "Zeitfenster 1 — Preis",
+          "start_time_2": "Zeitfenster 2 — Startzeit (optional)",
+          "end_time_2": "Zeitfenster 2 — Endzeit (optional)",
+          "days_2": "Zeitfenster 2 — Wochentage",
+          "price_2": "Zeitfenster 2 — Preis (optional)",
+          "start_time_3": "Zeitfenster 3 — Startzeit (optional)",
+          "end_time_3": "Zeitfenster 3 — Endzeit (optional)",
+          "days_3": "Zeitfenster 3 — Wochentage",
+          "price_3": "Zeitfenster 3 — Preis (optional)",
+          "start_time_4": "Zeitfenster 4 — Startzeit (optional)",
+          "end_time_4": "Zeitfenster 4 — Endzeit (optional)",
+          "days_4": "Zeitfenster 4 — Wochentage",
+          "price_4": "Zeitfenster 4 — Preis (optional)",
+          "fixed_tariff_base_price": "Preis für den Rest des Tages",
+          "td20_export_price": "Überschusspreis (optional)",
+          "td20_workday_entity": "Workday-Entität (optional)",
+          "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+        },
+        "data_description": {
+          "days": "Tage, an denen das Zeitfenster gilt. Mit einer Workday-Entität wird ein Feiertag unter der Woche wie ein Sonntag berechnet.",
+          "fixed_tariff_base_price": "Preis aller Stunden außerhalb der Zeitfenster, inklusive Steuern.",
+          "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
+          "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
+          "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Konfiguration dynamischer Preisladung",
         "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen.",
@@ -503,8 +538,8 @@
           "solar_forecast_sensor": "Solarprognose-Sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab. Der feste Tarif mit Zeitfenstern braucht ebenfalls keinen Sensor: Sie geben die Zeiten und Preise Ihres Vertrags ein.",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD oder dem festen Tarif mit Zeitfenstern zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
@@ -1015,6 +1050,7 @@
       "phase_sensor_and_limit_required": "Geben Sie sowohl den Phasenstromsensor als auch die Sicherungsgröße an oder lassen Sie beide Felder leer.",
       "battery_phase_required": "Wählen Sie die physische Phase dieser Batterie aus.",
       "incomplete_window": "Jedes zusätzliche Ladefenster benötigt eine Start- und eine Endzeit. Füllen Sie beide aus oder lassen Sie beide leer, um es zu überspringen.",
+      "incomplete_band": "Jedes Zeitfenster des Tarifs benötigt eine Startzeit, eine Endzeit und einen Preis. Füllen Sie alle drei aus oder lassen Sie die Zeile leer, um sie zu überspringen.",
       "overlapping_slots": "Dieses Zeitfenster überschneidet sich mit einem bestehenden für dieselbe Batterie. Passen Sie Zeiten, Tage oder die Batterie an.",
       "midnight_crossing": "Die Startzeit muss vor der Endzeit liegen. Für Nachtperioden erstellen Sie zwei separate Zeitfenster (z.B. 22:00-23:59 und 00:00-06:00).",
       "slot_does_nothing": "Das Zeitfenster muss mindestens eine Richtung erlauben (Laden oder Entladen).",
@@ -1409,7 +1445,7 @@
       },
       "predictive_charging_config": {
         "title": "Konfiguration der prädiktiven Ladung",
-        "description": "Konfigurieren Sie, wann und wie die Batterien aus dem Netz basierend auf der Solarprognose geladen werden sollen. Sie können bis zu 3 Ladefenster einrichten — füllen Sie nur Fenster 1 für ein einzelnes Fenster aus oder fügen Sie bei Bedarf Fenster 2 und 3 hinzu.",
+        "description": "Konfigurieren Sie, wann und wie die Batterien aus dem Netz basierend auf der Solarprognose geladen werden sollen. Sie können bis zu 3 Ladefenster einrichten — füllen Sie nur Fenster 1 für ein einzelnes Fenster aus oder fügen Sie bei Bedarf Fenster 2 und 3 hinzu.\n\nHat Ihr Tarif feste Preise nach Uhrzeit (Tag/Nacht, HT/NT ...), ist **Dynamischer Preis** mit dem Anbieter **Fester Tarif mit Zeitfenstern** eine Alternative: Sie geben Ihre Zeiten und Preise ein, und der Optimierer entscheidet, wann sich das Laden lohnt.",
         "data": {
           "start_time": "Fenster 1 — Startzeit (Niedrigtarif)",
           "end_time": "Fenster 1 — Endzeit (Niedrigtarif)",
@@ -1458,6 +1494,41 @@
           "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Fester Tarif mit Zeitfenstern",
+        "description": "Für Verträge, deren Preis nur von der Uhrzeit abhängt (Tag/Nacht, HT/NT, Economy 7, Octopus Go ...). Gib die Zeiten und den Preis jedes Zeitfensters inklusive Steuern ein, dazu den Preis für den Rest des Tages. Nur Zeitfenster 1 ist Pflicht: Lass die übrigen Zeilen leer, wenn du sie nicht brauchst.\n\n- Überschneiden sich zwei Zeitfenster, gilt das weiter unten stehende.\n- Ein Zeitfenster darf über Mitternacht gehen (23:00 bis 07:00): Jeder gewählte Tag erhält seinen Teil am frühen Morgen und seinen Teil am späten Abend.\n- Eine Endzeit von 00:00 ist das Tagesende. Gleiche Start- und Endzeit bedeutet den ganzen Tag.\n- Preise wechseln zur Viertelstunde: 09:10 zählt als 09:15.\n\n**Feiertage** werden wie Sonntage berechnet, wenn du unten die Entität der Home-Assistant-Integration **Workday** wählst. Ohne sie zählt nur der Kalender.",
+        "data": {
+          "start_time": "Zeitfenster 1 — Startzeit",
+          "end_time": "Zeitfenster 1 — Endzeit",
+          "days": "Zeitfenster 1 — Wochentage",
+          "price": "Zeitfenster 1 — Preis",
+          "start_time_2": "Zeitfenster 2 — Startzeit (optional)",
+          "end_time_2": "Zeitfenster 2 — Endzeit (optional)",
+          "days_2": "Zeitfenster 2 — Wochentage",
+          "price_2": "Zeitfenster 2 — Preis (optional)",
+          "start_time_3": "Zeitfenster 3 — Startzeit (optional)",
+          "end_time_3": "Zeitfenster 3 — Endzeit (optional)",
+          "days_3": "Zeitfenster 3 — Wochentage",
+          "price_3": "Zeitfenster 3 — Preis (optional)",
+          "start_time_4": "Zeitfenster 4 — Startzeit (optional)",
+          "end_time_4": "Zeitfenster 4 — Endzeit (optional)",
+          "days_4": "Zeitfenster 4 — Wochentage",
+          "price_4": "Zeitfenster 4 — Preis (optional)",
+          "fixed_tariff_base_price": "Preis für den Rest des Tages",
+          "td20_export_price": "Überschusspreis (optional)",
+          "td20_workday_entity": "Workday-Entität (optional)",
+          "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+        },
+        "data_description": {
+          "days": "Tage, an denen das Zeitfenster gilt. Mit einer Workday-Entität wird ein Feiertag unter der Woche wie ein Sonntag berechnet.",
+          "fixed_tariff_base_price": "Preis aller Stunden außerhalb der Zeitfenster, inklusive Steuern.",
+          "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
+          "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
+          "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Konfiguration dynamischer Preisladung",
         "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen.",
@@ -1467,8 +1538,8 @@
           "solar_forecast_sensor": "Solarprognose-Sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab.",
-          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
+          "price_integration_type": "Wählen Sie die Integration, die Strompreisdaten liefert. Ihr Sensor wird im nächsten Schritt abgefragt; Tibber braucht keinen (dienstbasiert), und Tarifa 2.0TD (Spanien) fragt stattdessen die Preise der Zeiträume ab. Der feste Tarif mit Zeitfenstern braucht ebenfalls keinen Sensor: Sie geben die Zeiten und Preise Ihres Vertrags ein.",
+          "export_price_integration_type": "Nur wenn die Einspeisung vergütet wird: der Anbieter Ihres Einspeisepreis-Sensors, der im nächsten Schritt abgefragt wird. Leer gelassen bewertet der Plan von Dynamischer Preis die Einspeisung mit 0, bzw. mit Tarifa 2.0TD oder dem festen Tarif mit Zeitfenstern zum Überschusspreis. Tibber steht hier nicht zur Verfügung: Es ist dienstbasiert und sein Cache gehört zur Importkurve. Für den Zonneplan-Einspeisebonus wählen Sie auch hier Zonneplan (es kann derselbe Sensor sein).",
           "solar_forecast_sensor": "Sensor, der die Solarproduktionsprognose in kWh liefert (z.B. Solcast). Mit Solaranlage: konfigurieren — das System lädt nur dann aus dem Netz, wenn die Solarprognose unzureichend ist. Ohne Solaranlage: leer lassen — das System lädt, wenn die Batterieenergie für den Tag nicht ausreicht. Nicht erforderlich, wenn dieser Sensor bereits im ersten Schritt konfiguriert wurde — er wird automatisch verwendet."
         }
       },
@@ -1887,6 +1958,7 @@
       "phase_sensor_and_limit_required": "Geben Sie sowohl den Phasenstromsensor als auch die Sicherungsgröße an oder lassen Sie beide Felder leer.",
       "battery_phase_required": "Wählen Sie die physische Phase dieser Batterie aus.",
       "incomplete_window": "Jedes zusätzliche Ladefenster benötigt eine Start- und eine Endzeit. Füllen Sie beide aus oder lassen Sie beide leer, um es zu überspringen.",
+      "incomplete_band": "Jedes Zeitfenster des Tarifs benötigt eine Startzeit, eine Endzeit und einen Preis. Füllen Sie alle drei aus oder lassen Sie die Zeile leer, um sie zu überspringen.",
       "overlapping_slots": "Dieses Zeitfenster überschneidet sich mit einem bestehenden für dieselbe Batterie. Passen Sie Zeiten, Tage oder die Batterie an.",
       "midnight_crossing": "Die Startzeit muss vor der Endzeit liegen. Für Nachtperioden erstellen Sie zwei separate Zeitfenster (z.B. 22:00-23:59 und 00:00-06:00).",
       "slot_does_nothing": "Das Zeitfenster muss mindestens eine Richtung erlauben (Laden oder Entladen).",
@@ -1979,6 +2051,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spanien, 3 feste Zeitzonen)",
+        "fixed_tariff": "Fester Tarif mit Zeitfenstern (Zeiten und Preise von Hand)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (dienstbasiert)",
         "be_electricity_prices": "BE Electricity Prices (Belgien, Endpreis)"

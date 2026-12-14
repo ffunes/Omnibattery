@@ -610,7 +610,7 @@ def _wire_weekly(controller, weekly: dict) -> None:
 def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> Outcome:
     controller = _controller(scenario)
     hass = SimpleNamespace(
-        config=SimpleNamespace(time_zone=scenario.time_zone),
+        config=SimpleNamespace(time_zone=scenario.time_zone, currency="EUR"),
         states=SimpleNamespace(get=lambda _entity_id: None),
     )
     if executor:  # Home Assistant's: a worker thread, the loop stays free
@@ -633,7 +633,8 @@ def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> O
     )
     # The only replaced collaborators are the ones that would do I/O: the
     # price feed, the forecast sensor, the service refresh and the notification.
-    manager._raw_price_slots = lambda *, quiet=False: (list(scenario.slots), "no_slots")
+    if controller.price_sensor:  # a tariff typed by hand is its own feed
+        manager._raw_price_slots = lambda *, quiet=False: (list(scenario.slots), "no_slots")
     if not scenario.no_solar:  # without a forecast sensor the real reader runs
         manager._read_remaining_solar_input = lambda **_kwargs: solar_input
     manager._maybe_refresh_service_prices = _no_io
@@ -1121,6 +1122,52 @@ def test_pre_slot_gate_keeps_the_optimizer_charge(monkeypatch):
     assert manager._effective_slot_purpose(first) == SLOT_PURPOSE_DEFICIT
     assert controller._last_decision_data["planner"] == "optimizer"
     assert sent == []  # no balance was taken: nothing to announce
+
+
+def _on_a_day_night_tariff(monkeypatch, *, night_price: float) -> Outcome:
+    """#1038's house (no panels, 5.12 kWh at its minimum, a Thursday at 17:21)
+    on a day/night tariff typed by hand: 0.25 by day, ``night_price`` from
+    23:00 to 07:00. The provider is the price feed; no slot is stubbed."""
+    scenario = load_scenario(SCENARIO_DIR / "1038-no-solar-horizon-stops-at-noon.json")
+    scenario = dataclasses.replace(
+        scenario, settings={**scenario.settings, "max_price_threshold": None}
+    )
+    make = _controller
+
+    def _with_the_fixed_tariff(s):
+        controller = make(s)
+        controller.price_sensor = None
+        controller.price_integration_type = "fixed_tariff"
+        controller.fixed_tariff_bands = [{
+            "start_time": "23:00:00", "end_time": "07:00:00", "price": night_price,
+            "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        }]
+        controller.fixed_tariff_base_price = 0.25
+        controller._td20_workdays = {}
+        return controller
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", _with_the_fixed_tariff)
+    return _run_engine(scenario, monkeypatch)
+
+
+def test_fixed_tariff_plans_to_the_end_of_tomorrow_and_charges_in_the_cheap_band(monkeypatch):
+    outcome = _on_a_day_night_tariff(monkeypatch, night_price=0.08)
+    assert outcome.planner == "optimizer"
+    assert outcome.request.horizon_end == datetime(2026, 12, 5, 0, 0)
+    assert sum(kwh for _slot, kwh in outcome.booked) > 1.0
+    assert {slot.price for slot, _kwh in outcome.booked} == {0.08}
+    night = (datetime(2026, 12, 3, 23, 0), datetime(2026, 12, 4, 7, 0))
+    late = datetime(2026, 12, 4, 23, 0)
+    assert all(
+        night[0] <= slot.start < night[1] or slot.start >= late
+        for slot, _kwh in outcome.booked
+    )
+
+
+def test_fixed_tariff_with_one_price_all_day_does_not_charge(monkeypatch):
+    outcome = _on_a_day_night_tariff(monkeypatch, night_price=0.25)
+    assert outcome.request.horizon_end == datetime(2026, 12, 5, 0, 0)
+    assert outcome.booked == ()
 
 
 def _entsoe_sensor(slots) -> SimpleNamespace:

@@ -1082,6 +1082,11 @@ CONF_TD20_PRICE_LLANO = "td20_price_llano"
 CONF_TD20_PRICE_VALLE = "td20_price_valle"
 CONF_TD20_EXPORT_PRICE = "td20_export_price"
 CONF_TD20_WORKDAY_ENTITY = "td20_workday_entity"
+# Fixed tariff by time bands: typed by hand like the 2.0TD, hours included.
+# Its surplus price and Workday entity live in the two 2.0TD keys above.
+PRICE_INTEGRATION_FIXED_TARIFF = "fixed_tariff"
+CONF_FIXED_TARIFF_BANDS = "fixed_tariff_bands"
+CONF_FIXED_TARIFF_BASE_PRICE = "fixed_tariff_base_price"
 
 # Tibber and the official Nord Pool integration are service-based rather than
 # forecast-attribute based. How stale either cache may get before a refresh.

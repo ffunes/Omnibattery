@@ -28,6 +28,7 @@ def _flow(data: dict) -> OptionsFlowHandler:
     flow = OptionsFlowHandler(entry)
     flow.handler = entry.entry_id
     flow.hass = SimpleNamespace(
+        config=SimpleNamespace(currency="EUR"),
         states=SimpleNamespace(get=lambda _e: SimpleNamespace(attributes={})),
         services=SimpleNamespace(has_service=lambda *_a: True),
         config_entries=SimpleNamespace(
@@ -75,6 +76,12 @@ async def test_dynamic_pricing_picks_providers_first():
         ("tarifa_20td", "pvpc", "td20_config",
          {"td20_price_punta", "td20_price_llano", "td20_price_valle",
           "td20_workday_entity", "export_price_sensor"}),
+        ("fixed_tariff", "pvpc", "fixed_tariff_config",
+         {"start_time", "end_time", "days", "price",
+          "start_time_2", "end_time_2", "days_2", "price_2",
+          "start_time_3", "end_time_3", "days_3", "price_3",
+          "start_time_4", "end_time_4", "days_4", "price_4",
+          "fixed_tariff_base_price", "td20_workday_entity", "export_price_sensor"}),
     ],
 )
 async def test_second_screen_asks_only_what_the_providers_need(

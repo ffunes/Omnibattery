@@ -39,7 +39,12 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.storage import Store
 
-from ..const import DOMAIN, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_TIBBER
+from ..const import (
+    DOMAIN,
+    PRICE_INTEGRATION_FIXED_TARIFF,
+    PRICE_INTEGRATION_TD20,
+    PRICE_INTEGRATION_TIBBER,
+)
 from ..infra.clock import local_now
 from ..control.residual_load import _battery_ac_power_w as battery_ac_power_w
 from ..pricing.engine import _counts_towards_fleet_energy
@@ -64,7 +69,7 @@ def has_price_source(controller: Any) -> bool:
     """Whether a price is configured: a sensor, or a provider that needs none."""
     return bool(getattr(controller, "price_sensor", None)) or getattr(
         controller, "price_integration_type", None
-    ) in (PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_TIBBER)
+    ) in (PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_FIXED_TARIFF)
 
 
 class TradePrices(NamedTuple):

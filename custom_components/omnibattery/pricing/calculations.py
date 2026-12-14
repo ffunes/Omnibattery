@@ -306,6 +306,53 @@ def td20_price_slots(
     return slots
 
 
+_WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def fixed_tariff_price_slots(
+    days, bands: list, base_price: float, workdays: dict | None = None
+) -> list:
+    """Quarter-hour slots of a hand-typed tariff for ``days``: 96 a day, all priced.
+
+    ``bands`` are rows of ``start_time``, ``end_time``, ``days`` and ``price``;
+    a quarter outside every row costs ``base_price``. A quarter takes the price
+    of the last row holding its start. A row whose start is later than its end
+    covers both ends of each of its days (23:00-07:00 is 00:00-07:00 plus
+    23:00-24:00), so an end at 00:00 is the end of the day; equal start and end
+    is the whole day. ``workdays`` is the Workday answer per date, as in
+    ``td20_price_slots``: a holiday on a weekday counts as a Sunday.
+    """
+    from datetime import time as _time
+
+    rows = []
+    for band in bands:
+        start = _time.fromisoformat(str(band["start_time"]))
+        end = _time.fromisoformat(str(band["end_time"]))
+        rows.append((
+            start.hour * 60 + start.minute,
+            end.hour * 60 + end.minute,
+            band.get("days", _WEEKDAY_KEYS),
+            band["price"],
+        ))
+    slots = []
+    for day in days:
+        holiday = day.weekday() < 5 and not (workdays or {}).get(day, True)
+        day_key = "sun" if holiday else _WEEKDAY_KEYS[day.weekday()]
+        midnight = datetime.combine(day, _time())
+        for minute in range(0, 24 * 60, 15):
+            price = base_price
+            for start, end, band_days, band_price in rows:
+                if day_key in band_days and (
+                    start <= minute < end
+                    if start < end
+                    else start == end or minute < end or minute >= start
+                ):
+                    price = band_price
+            slot_start = midnight + timedelta(minutes=minute)
+            slots.append(PriceSlot(slot_start, slot_start + timedelta(minutes=15), price))
+    return slots
+
+
 def parse_ckw_prices(attrs: dict) -> list:
     """Parse CKW (Switzerland) price attributes.
 

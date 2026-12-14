@@ -445,7 +445,7 @@
       },
       "predictive_charging_config": {
         "title": "Configuratie voorspellend laden",
-        "description": "Configureer wanneer en hoe batterijen vanuit het net geladen moeten worden op basis van de zonnevoorspelling. U kunt maximaal 3 laadvensters instellen — vul alleen venster 1 in voor één venster, of voeg vensters 2 en 3 toe indien nodig.",
+        "description": "Configureer wanneer en hoe batterijen vanuit het net geladen moeten worden op basis van de zonnevoorspelling. U kunt maximaal 3 laadvensters instellen — vul alleen venster 1 in voor één venster, of voeg vensters 2 en 3 toe indien nodig.\n\nHeeft uw tarief vaste prijzen per tijdstip (dag/nacht, dal/normaal...), overweeg dan **Dynamische prijs** met de leverancier **Vast tarief met tijdvakken**: u vult uw tijden en prijzen in, en de optimizer bepaalt wanneer laden loont.",
         "data": {
           "start_time": "Venster 1 — starttijd (daltarief)",
           "end_time": "Venster 1 — eindtijd (daltarief)",
@@ -494,6 +494,41 @@
           "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Vast tarief met tijdvakken",
+        "description": "Voor contracten waarvan de prijs alleen van het tijdstip afhangt (dag/nacht, dal/normaal, Economy 7, Octopus Go...). Vul de tijden en de prijs van elk tijdvak in, inclusief belastingen, en de prijs voor de rest van de dag. Alleen tijdvak 1 is verplicht: laat de andere rijen leeg als je ze niet nodig hebt.\n\n- Als twee tijdvakken overlappen, geldt het onderste.\n- Een tijdvak mag over middernacht lopen (23:00 tot 07:00): elke gekozen dag krijgt zijn deel in de vroege ochtend en zijn deel in de late avond.\n- Een eindtijd van 00:00 is het einde van de dag. Dezelfde start- en eindtijd is de hele dag.\n- Prijzen wisselen op het kwartier: 09:10 telt als 09:15.\n\n**Feestdagen** worden als zondag gerekend als je hieronder de entiteit van de Home Assistant-integratie **Workday** kiest. Zonder die entiteit telt alleen de kalender.",
+        "data": {
+          "start_time": "Tijdvak 1 — starttijd",
+          "end_time": "Tijdvak 1 — eindtijd",
+          "days": "Tijdvak 1 — dagen van de week",
+          "price": "Tijdvak 1 — prijs",
+          "start_time_2": "Tijdvak 2 — starttijd (optioneel)",
+          "end_time_2": "Tijdvak 2 — eindtijd (optioneel)",
+          "days_2": "Tijdvak 2 — dagen van de week",
+          "price_2": "Tijdvak 2 — prijs (optioneel)",
+          "start_time_3": "Tijdvak 3 — starttijd (optioneel)",
+          "end_time_3": "Tijdvak 3 — eindtijd (optioneel)",
+          "days_3": "Tijdvak 3 — dagen van de week",
+          "price_3": "Tijdvak 3 — prijs (optioneel)",
+          "start_time_4": "Tijdvak 4 — starttijd (optioneel)",
+          "end_time_4": "Tijdvak 4 — eindtijd (optioneel)",
+          "days_4": "Tijdvak 4 — dagen van de week",
+          "price_4": "Tijdvak 4 — prijs (optioneel)",
+          "fixed_tariff_base_price": "Prijs voor de rest van de dag",
+          "td20_export_price": "Overschotprijs (optioneel)",
+          "td20_workday_entity": "Workday-entiteit (optioneel)",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "days": "Dagen waarop het tijdvak geldt. Met een Workday-entiteit wordt een feestdag op een doordeweekse dag als zondag gerekend.",
+          "fixed_tariff_base_price": "Prijs van alle uren buiten de tijdvakken, inclusief belastingen.",
+          "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
+          "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
         "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
@@ -503,8 +538,8 @@
           "solar_forecast_sensor": "Zonnevoorspellingssensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode.",
-          "export_price_integration_type": "Alleen als teruglevering wordt vergoed: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Leeg gelaten waardeert het plan van Dynamische prijs teruglevering op 0, of met Tarifa 2.0TD tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
+          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode. Het Vast tarief met tijdvakken heeft ook geen sensor nodig: je vult de tijden en prijzen van je contract in.",
+          "export_price_integration_type": "Alleen als teruglevering wordt vergoed: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Leeg gelaten waardeert het plan van Dynamische prijs teruglevering op 0, of met Tarifa 2.0TD of het Vast tarief met tijdvakken tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
         }
       },
@@ -1015,6 +1050,7 @@
       "phase_sensor_and_limit_required": "Vul zowel de fasestroomsensor als de zekeringgrootte in, of laat beide velden leeg.",
       "battery_phase_required": "Selecteer de fysieke fase van deze batterij.",
       "incomplete_window": "Elk extra laadvenster heeft een start- en een eindtijd nodig. Vul beide in, of laat beide leeg om het over te slaan.",
+      "incomplete_band": "Elk tijdvak van het tarief heeft een starttijd, een eindtijd en een prijs nodig. Vul alle drie in, of laat de rij leeg om die over te slaan.",
       "overlapping_slots": "Dit tijdslot overlapt met een bestaand slot voor dezelfde batterij. Pas tijden, dagen of de batterij aan.",
       "midnight_crossing": "De starttijd moet vóór de eindtijd liggen. Maak voor nachtperiodes twee aparte tijdslots aan (bijv. 22:00-23:59 en 00:00-06:00).",
       "slot_does_nothing": "Het slot moet ten minste één richting toestaan (laden of ontladen).",
@@ -1409,7 +1445,7 @@
       },
       "predictive_charging_config": {
         "title": "Configuratie voorspellend laden",
-        "description": "Configureer wanneer en hoe batterijen vanuit het net geladen moeten worden op basis van de zonnevoorspelling. U kunt maximaal 3 laadvensters instellen — vul alleen venster 1 in voor één venster, of voeg vensters 2 en 3 toe indien nodig.",
+        "description": "Configureer wanneer en hoe batterijen vanuit het net geladen moeten worden op basis van de zonnevoorspelling. U kunt maximaal 3 laadvensters instellen — vul alleen venster 1 in voor één venster, of voeg vensters 2 en 3 toe indien nodig.\n\nHeeft uw tarief vaste prijzen per tijdstip (dag/nacht, dal/normaal...), overweeg dan **Dynamische prijs** met de leverancier **Vast tarief met tijdvakken**: u vult uw tijden en prijzen in, en de optimizer bepaalt wanneer laden loont.",
         "data": {
           "start_time": "Venster 1 — starttijd (daltarief)",
           "end_time": "Venster 1 — eindtijd (daltarief)",
@@ -1458,6 +1494,41 @@
           "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
         }
       },
+      "fixed_tariff_config": {
+        "title": "Vast tarief met tijdvakken",
+        "description": "Voor contracten waarvan de prijs alleen van het tijdstip afhangt (dag/nacht, dal/normaal, Economy 7, Octopus Go...). Vul de tijden en de prijs van elk tijdvak in, inclusief belastingen, en de prijs voor de rest van de dag. Alleen tijdvak 1 is verplicht: laat de andere rijen leeg als je ze niet nodig hebt.\n\n- Als twee tijdvakken overlappen, geldt het onderste.\n- Een tijdvak mag over middernacht lopen (23:00 tot 07:00): elke gekozen dag krijgt zijn deel in de vroege ochtend en zijn deel in de late avond.\n- Een eindtijd van 00:00 is het einde van de dag. Dezelfde start- en eindtijd is de hele dag.\n- Prijzen wisselen op het kwartier: 09:10 telt als 09:15.\n\n**Feestdagen** worden als zondag gerekend als je hieronder de entiteit van de Home Assistant-integratie **Workday** kiest. Zonder die entiteit telt alleen de kalender.",
+        "data": {
+          "start_time": "Tijdvak 1 — starttijd",
+          "end_time": "Tijdvak 1 — eindtijd",
+          "days": "Tijdvak 1 — dagen van de week",
+          "price": "Tijdvak 1 — prijs",
+          "start_time_2": "Tijdvak 2 — starttijd (optioneel)",
+          "end_time_2": "Tijdvak 2 — eindtijd (optioneel)",
+          "days_2": "Tijdvak 2 — dagen van de week",
+          "price_2": "Tijdvak 2 — prijs (optioneel)",
+          "start_time_3": "Tijdvak 3 — starttijd (optioneel)",
+          "end_time_3": "Tijdvak 3 — eindtijd (optioneel)",
+          "days_3": "Tijdvak 3 — dagen van de week",
+          "price_3": "Tijdvak 3 — prijs (optioneel)",
+          "start_time_4": "Tijdvak 4 — starttijd (optioneel)",
+          "end_time_4": "Tijdvak 4 — eindtijd (optioneel)",
+          "days_4": "Tijdvak 4 — dagen van de week",
+          "price_4": "Tijdvak 4 — prijs (optioneel)",
+          "fixed_tariff_base_price": "Prijs voor de rest van de dag",
+          "td20_export_price": "Overschotprijs (optioneel)",
+          "td20_workday_entity": "Workday-entiteit (optioneel)",
+          "export_price_sensor": "Sensor voor teruglever-/exportprijs",
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+        },
+        "data_description": {
+          "days": "Dagen waarop het tijdvak geldt. Met een Workday-entiteit wordt een feestdag op een doordeweekse dag als zondag gerekend.",
+          "fixed_tariff_base_price": "Prijs van alle uren buiten de tijdvakken, inclusief belastingen.",
+          "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
+          "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
+          "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+        }
+      },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
         "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
@@ -1467,8 +1538,8 @@
           "solar_forecast_sensor": "Zonnevoorspellingssensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode.",
-          "export_price_integration_type": "Alleen als teruglevering wordt vergoed: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Leeg gelaten waardeert het plan van Dynamische prijs teruglevering op 0, of met Tarifa 2.0TD tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
+          "price_integration_type": "Selecteer de integratie die stroomprijzen levert. De sensor wordt in het volgende scherm gevraagd; Tibber heeft er geen nodig (servicegebaseerd) en Tarifa 2.0TD (Spanje) vraagt in plaats daarvan de prijzen per periode. Het Vast tarief met tijdvakken heeft ook geen sensor nodig: je vult de tijden en prijzen van je contract in.",
+          "export_price_integration_type": "Alleen als teruglevering wordt vergoed: de leverancier van je terugleverprijssensor, die in het volgende scherm wordt gevraagd. Leeg gelaten waardeert het plan van Dynamische prijs teruglevering op 0, of met Tarifa 2.0TD of het Vast tarief met tijdvakken tegen de overschotprijs. Tibber is hier niet beschikbaar: die is servicegebaseerd en de cache hoort bij de importcurve. Voor de Zonneplan-exportbonus kies je hier ook Zonneplan (het mag dezelfde sensor zijn).",
           "solar_forecast_sensor": "Sensor die de zonneproductievoorspelling in kWh levert (bijv. Solcast). Met zonnepanelen: configureer deze sensor — het systeem laadt alleen van het net als de voorspelling onvoldoende is. Zonder zonnepanelen: laat leeg — het systeem laadt wanneer de batterij-energie niet voldoende is voor de dag. Niet vereist als u deze sensor al in de eerste stap heeft geconfigureerd — hij wordt automatisch gebruikt."
         }
       },
@@ -1887,6 +1958,7 @@
       "phase_sensor_and_limit_required": "Vul zowel de fasestroomsensor als de zekeringgrootte in, of laat beide velden leeg.",
       "battery_phase_required": "Selecteer de fysieke fase van deze batterij.",
       "incomplete_window": "Elk extra laadvenster heeft een start- en een eindtijd nodig. Vul beide in, of laat beide leeg om het over te slaan.",
+      "incomplete_band": "Elk tijdvak van het tarief heeft een starttijd, een eindtijd en een prijs nodig. Vul alle drie in, of laat de rij leeg om die over te slaan.",
       "overlapping_slots": "Dit tijdslot overlapt met een bestaand slot voor dezelfde batterij. Pas tijden, dagen of de batterij aan.",
       "midnight_crossing": "De starttijd moet vóór de eindtijd liggen. Maak voor nachtperiodes twee aparte tijdslots aan (bijv. 22:00-23:59 en 00:00-06:00).",
       "slot_does_nothing": "Het slot moet ten minste één richting toestaan (laden of ontladen).",
@@ -1979,6 +2051,7 @@
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spanje, 3 vaste perioden)",
+        "fixed_tariff": "Vast tarief met tijdvakken (tijden en prijzen zelf invullen)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (servicegebaseerd)",
         "be_electricity_prices": "BE Electricity Prices (België, all-in)"

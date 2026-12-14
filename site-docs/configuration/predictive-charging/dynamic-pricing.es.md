@@ -6,12 +6,12 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
 
 **Úsalo si…** tu proveedor publica precios por intervalos para hoy y el futuro y quieres que Omnibattery elija cuándo cargar.
 
-**No lo necesitas si…** tu tarifa tiene periodos baratos fijos que se repiten; usa [Franja horaria](time-slot.md), salvo que sea la **Tarifa 2.0TD** española, que tiene aquí su propia fuente con los tres tramos. Si tu fuente solo expone el precio vigente ahora, usa [Precio en tiempo real](real-time-price.md).
+**No lo necesitas si…** tu tarifa tiene periodos baratos fijos que se repiten y solo quieres cargar en ellos; usa [Franja horaria](time-slot.md). Para que el plan tenga en cuenta los precios de una tarifa así, usa aquí la fuente [Tarifa fija por franjas](#tarifa-fija-por-franjas), o la **Tarifa 2.0TD** para el contrato español de tres tramos. Si tu fuente solo expone el precio vigente ahora, usa [Precio en tiempo real](real-time-price.md).
 
 ## Antes de empezar
 
-- Configura una fuente compatible: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Países Bajos, importación todo incluido), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Bélgica) o **Tarifa 2.0TD** (España, contrato de precio fijo en tres tramos).
-- Selecciona la entidad de precio actual del proveedor salvo que uses Tibber. Tibber usa el servicio `tibber.get_prices` de la integración oficial y no necesita sensor de precio. La Tarifa 2.0TD tampoco: sus precios se escriben a mano.
+- Configura una fuente compatible: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Países Bajos, importación todo incluido), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Bélgica), **Tarifa 2.0TD** (España, contrato de precio fijo en tres tramos) o **Tarifa fija por franjas** (cualquier contrato con precios fijos por horas).
+- Selecciona la entidad de precio actual del proveedor salvo que uses Tibber. Tibber usa el servicio `tibber.get_prices` de la integración oficial y no necesita sensor de precio. La Tarifa 2.0TD tampoco: sus precios se escriben a mano. Lo mismo vale para la Tarifa fija por franjas.
 - **Solo Tarifa 2.0TD (España):** instala la integración [Workday](https://www.home-assistant.io/integrations/workday/) de Home Assistant y configúrala solo con el país **España**, sin provincia, y añade *Viernes Santo* en **Quitar festivos**. Omnibattery la usa para tratar los festivos nacionales como valle todo el día; sin ella solo lo son los sábados y domingos.
 - La previsión solar es opcional. Una previsión de energía restante mejora la replanificación diurna y evita contar la solar ya producida. **Venta a precio alto** en *Solo excedente* o superior necesita que la integración de previsión configurada proporcione previsiones al panel de Energía de Home Assistant, como Solcast o Forecast.Solar.
 - Decide si necesitas una fuente de precio de exportación. Es opcional. Con ella, el plan valora cada kWh exportado a esa curva, y **Retención de excedente por precio** y **Venta a precio alto** también la usan. Sin ella, el plan valora la exportación a 0 y esas dos usan el precio de importación. Con balance neto, elige también tu proveedor y tu sensor de importación como fuente de exportación; no es posible con Tibber ni con la integración oficial de Nord Pool.
@@ -21,6 +21,7 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar** y elige **Precio dinámico** como modo de carga predictiva.
 2. Selecciona **Tipo de integración de precios** y después **Sensor de precio de electricidad**. Deja el sensor vacío para Tibber y para Tarifa 2.0TD.
    Con **Tarifa 2.0TD** aparece un segundo formulario: escribe el **precio punta**, **llano** y **valle** de tu contrato (€/kWh, con impuestos), el **precio del excedente** si tienes compensación (opcional) y elige la **entidad Workday** (opcional).
+   Con **Tarifa fija por franjas** también aparece un segundo formulario: escribe tus franjas (inicio, fin, días y precio) y el **precio del resto del día**; el **precio del excedente** y la **entidad Workday** son opcionales. Consulta [Tarifa fija por franjas](#tarifa-fija-por-franjas).
 3. Selecciona una previsión solar opcional y, si hace falta, un sensor de precio de exportación/inyección y su tipo de integración.
 4. Termina el formulario y confirma que **Carga predictiva** está activada en la pestaña **Control** de Omnibattery.
 5. Deja desactivados los controles de precio opcionales hasta que el horario básico se comporte como esperas; activa solo la política que corresponda a tu objetivo.
@@ -32,6 +33,29 @@ Precio dinámico lee un calendario de precios futuros y compra el déficit energ
     Para Zonneplan, elige **Current quarter hourly electricity tariff** para un contrato de cuarto de hora o **Current hourly electricity tariff** para un contrato horario. También se admite el antiguo **Current electricity tariff**. Para Nord Pool, elige una entidad de la integración oficial o el sensor de HACS; Omnibattery detecta el formato.
 
     Para **EnerPrice** (Países Bajos, v2.7.9 o posterior), elige **EnerPrice (NL, all-in)** y el sensor **All-in price for external integrations**. No hace falta cuenta ni token de ENTSO-e. El sensor da precios de importación, así que selecciona un sensor de precio de exportación aparte si te pagan la inyección. Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no añadas IVA ni conviertas a céntimos de nuevo. Por eso EnerPrice solo se ofrece como proveedor de importación. Las configuraciones existentes que seleccionaron ENTSO-e siguen funcionando; cambiar a EnerPrice es opcional y utiliza el mismo formato de precios.
+
+## Tarifa fija por franjas
+
+Para un contrato cuyo precio solo depende de la hora: día/noche, discriminación horaria, Economy 7, Octopus Go, heures creuses, dal/normaal y similares. Escribes las horas y los precios, Omnibattery genera con ellos la curva de precios de hoy y de mañana, y el plan decide cuándo compensa cargar de la red. A diferencia de [Franja horaria](time-slot.md), una franja barata no es una orden de cargar: si la diferencia de precio no cubre las pérdidas de la batería, el plan no carga.
+
+- Una franja tiene hora de inicio, hora de fin, sus días y un precio. Solo la franja 1 es obligatoria; hay cuatro.
+- **Precio del resto del día** se aplica a todas las horas que quedan fuera de las franjas.
+- Si dos franjas se pisan, gana la que está más abajo en el formulario.
+- Una franja puede cruzar la medianoche: de 23:00 a 07:00 cubre las 00:00–07:00 y las 23:00–24:00 de cada día marcado.
+- Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.
+- Los precios cambian en los cuartos de hora: una franja que empieza a las 09:10 cuenta desde las 09:15.
+- Los precios se escriben en la moneda de Home Assistant, con impuestos. El **precio del excedente** es un solo número para todo el día.
+- Con una **entidad Workday**, un festivo entre semana se cobra como un domingo. Sin ella solo cuenta el calendario.
+
+Tres ejemplos. Las horas son orientativas: usa las de tu contrato.
+
+| Tarifa | Precio del resto del día | Franjas |
+|---|---|---|
+| Día/noche (Economy 7, Octopus Go, heures creuses) | Precio de día | **1:** precio de noche, todos los días, 00:30–07:30 |
+| Tarifa baja de noche y todo el fin de semana (dal/normaal, día/noche belga) | Precio bajo | **1:** precio normal, de lunes a viernes, 07:00–23:00 |
+| Tres precios (Italia F1/F2/F3) | Precio F3 | **1:** precio F2, de lunes a sábado, 07:00–23:00<br>**2:** precio F1, de lunes a viernes, 08:00–19:00 |
+
+No cubre: precios que cambian con la estación (edita las franjas al cambiar de estación), un precio de excedente por franja ni las tarifas cuyo precio se anuncia la víspera, como Tempo.
 
 ## Qué verás
 
@@ -71,7 +95,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 ??? "Detalles avanzados"
     ### Normalización de fuentes de precio
 
-    Omnibattery admite **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Países Bajos, importación todo incluido), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** y **Tarifa 2.0TD**. Los analizadores de proveedores normalizan los periodos de precios fechados al mismo horario local.
+    Omnibattery admite **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Países Bajos, importación todo incluido), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, **Tarifa 2.0TD** y **Tarifa fija por franjas**. Los analizadores de proveedores normalizan los periodos de precios fechados al mismo horario local.
 
     Frank Energie necesita la [integración HACS de Frank Energie](https://github.com/HiDiHo01/home-assistant-frank_energie). Lee el atributo `prices` del sensor elegido (`from`, `till`, `price`), incluido mañana cuando está disponible. Los precios ya están en moneda principal/kWh con impuestos incluidos y no se reescalan. Usa el sensor de precio all-in para importación, por ejemplo `sensor.frank_energie_electricity_prices_current_electricity_price_all_in`, y el sensor con impuestos y margen para exportación, por ejemplo `sensor.frank_energie_electricity_prices_current_electricity_price_including_tax_and_markup`. Los periodos pueden ser horarios o cuartohorarios.
     EnergyZero llama a `energyzero.get_energy_prices` para hoy y mañana usando la entidad eléctrica seleccionada, su entrada de integración, el tipo de precio de mercado/todo incluido y el intervalo horario/cuarto horario. Los precios incluyen IVA y ya están en EUR/kWh. Si los precios de mañana aún no están disponibles, se conservan los de hoy.
@@ -83,6 +107,8 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
     Tibber llama a `tibber.get_prices`, almacena en caché los precios de hoy y los de mañana una vez publicados y actualiza la caché cada hora. La integración oficial de Tibber debe estar ya configurada.
 
     Tarifa 2.0TD (España) no lee ningún sensor: genera los tramos horarios de hoy y mañana a partir del reloj y de los tres precios que has escrito. En días laborables, valle de 00 a 08, punta de 10 a 14 y de 18 a 22, y llano el resto; sábados, domingos y festivos son valle todo el día. Los festivos se consultan cada día a la integración Workday con `workday.check_date` para hoy y mañana (el sensor de Workday solo conoce el día en curso). Configura Workday con el país España y sin provincia: con provincia, los festivos autonómicos y locales se tomarían por valle sin serlo. Workday también marca el Viernes Santo, que en la 2.0TD no es valle por no tener fecha fija: quítalo en **Quitar festivos** de Workday o ese día el plan lo tratará como valle. Si la entidad Workday falta o no responde, solo los fines de semana cuentan como valle. Las horas son las de península, Baleares y Canarias; Ceuta y Melilla (una hora más tarde) no están contempladas.
+
+    La Tarifa fija por franjas tampoco lee ningún sensor: genera los tramos de cuarto de hora de hoy y mañana a partir del reloj, las franjas y el precio del resto del día, así que el plan siempre tiene precios hasta el final de mañana. Los festivos se consultan a la integración Workday de la misma forma, para hoy y mañana; un festivo que cae en sábado sigue siendo sábado. Si la entidad Workday falta o no responde, solo cuenta el calendario.
 
     El planificador usa horas locales de reloj. Durante la transición de horario de verano (DST) de otoño, los periodos locales repetidos no pueden representarse por separado; se omite un periodo cuyo final local precede al inicio. Revisa el horario los días de cambio de hora.
 
@@ -159,7 +185,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 
     La falta de precios, previsión, SOC/capacidad utilizable o entradas finitas libera la retención. El retraso de carga, un periodo activo de carga desde red, carga con precio negativo, antilimitación de producción, carga completa semanal, protección de picos, pausa de vehículo eléctrico, control manual, control de franjas horarias y una batería en su suelo de SOC también la liberan.
 
-    **Sensor de precio de exportación/inyección** es opcional. Cuando falta, se reutiliza la curva de importación. Con Tarifa 2.0TD, el **precio del excedente** hace de curva de exportación plana sin necesidad de sensor; déjalo vacío si no tienes compensación. Un sensor de exportación configurado tiene prioridad sobre ese precio. Tibber no puede suministrar la curva de exportación porque su caché de servicio pertenece a la fuente de importación. Un sensor de exportación fallido no plantea el problema de reparación del precio de importación.
+    **Sensor de precio de exportación/inyección** es opcional. Cuando falta, se reutiliza la curva de importación. Con Tarifa 2.0TD o Tarifa fija por franjas, el **precio del excedente** hace de curva de exportación plana sin necesidad de sensor; déjalo vacío si no tienes compensación. Un sensor de exportación configurado tiene prioridad sobre ese precio. Tibber no puede suministrar la curva de exportación porque su caché de servicio pertenece a la fuente de importación. Un sensor de exportación fallido no plantea el problema de reparación del precio de importación.
 
     **Estado de retención de excedente por precio** informa de estado, motivo, objetivo diario, capacidad de absorción restante, plazo, próxima liberación, periodos seleccionados y sus precios, y la fuente de curva. **Estado de integración** informa de `surplus_price_hold` mientras está activa.
 

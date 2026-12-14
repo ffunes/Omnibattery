@@ -188,6 +188,8 @@ from .const import (
     CONF_TD20_PRICE_VALLE,
     CONF_TD20_EXPORT_PRICE,
     CONF_TD20_WORKDAY_ENTITY,
+    CONF_FIXED_TARIFF_BANDS,
+    CONF_FIXED_TARIFF_BASE_PRICE,
     CONF_AVERAGE_PRICE_SENSOR,
     CONF_DP_PRICE_DISCHARGE_CONTROL,
     CONF_RT_PRICE_DISCHARGE_CONTROL,
@@ -1188,6 +1190,8 @@ class ChargeDischargeController:
         self.td20_price_valle = config_entry.data.get(CONF_TD20_PRICE_VALLE)
         self.td20_export_price = config_entry.data.get(CONF_TD20_EXPORT_PRICE)
         self.td20_workday_entity = config_entry.data.get(CONF_TD20_WORKDAY_ENTITY)
+        self.fixed_tariff_bands = config_entry.data.get(CONF_FIXED_TARIFF_BANDS)
+        self.fixed_tariff_base_price = config_entry.data.get(CONF_FIXED_TARIFF_BASE_PRICE)
         self.max_price_threshold = effective_price_threshold(
             config_entry.data, CONF_MAX_PRICE_THRESHOLD, CONF_MAX_PRICE_THRESHOLD_ENABLED
         )
@@ -3653,6 +3657,8 @@ class ChargeDischargeController:
         self.td20_price_valle = self.config_entry.data.get(CONF_TD20_PRICE_VALLE)
         self.td20_export_price = self.config_entry.data.get(CONF_TD20_EXPORT_PRICE)
         self.td20_workday_entity = self.config_entry.data.get(CONF_TD20_WORKDAY_ENTITY)
+        self.fixed_tariff_bands = self.config_entry.data.get(CONF_FIXED_TARIFF_BANDS)
+        self.fixed_tariff_base_price = self.config_entry.data.get(CONF_FIXED_TARIFF_BASE_PRICE)
         self.max_price_threshold = effective_price_threshold(
             self.config_entry.data, CONF_MAX_PRICE_THRESHOLD, CONF_MAX_PRICE_THRESHOLD_ENABLED
         )

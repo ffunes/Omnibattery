@@ -98,6 +98,8 @@ RELOAD = {
     "average_price_sensor",
     "export_price_integration_type",
     "export_price_sensor",
+    "fixed_tariff_bands",
+    "fixed_tariff_base_price",
     "meter_inverted",
     "offgrid_meter_inverted",
     "offgrid_power_sensor",

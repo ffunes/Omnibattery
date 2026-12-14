@@ -6,12 +6,12 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 
 **Use it if** your provider publishes today’s and future interval prices and you want Omnibattery to choose when to charge.
 
-**You do not need it if** your tariff has fixed repeating cheap periods; use [Time Slot](time-slot.md), unless it is the Spanish **Tarifa 2.0TD**, which has its own three-period source here. If your source exposes only the price in effect now, use [Real-Time Price](real-time-price.md).
+**You do not need it if** your tariff has fixed repeating cheap periods and you only want to charge in them; use [Time Slot](time-slot.md). To let the plan weigh the prices of such a tariff, use the [Fixed tariff by time bands](#fixed-tariff-by-time-bands) source here, or **Tarifa 2.0TD** for the Spanish three-period contract. If your source exposes only the price in effect now, use [Real-Time Price](real-time-price.md).
 
 ## Before you start
 
-- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), or **Tarifa 2.0TD** (Spain, fixed-price three-period contract).
-- Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand.
+- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), **Tarifa 2.0TD** (Spain, fixed-price three-period contract), or **Fixed tariff by time bands** (any contract with fixed prices by time of day).
+- Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand. The same goes for Fixed tariff by time bands.
 - **Tarifa 2.0TD (Spain) only:** install Home Assistant’s [Workday](https://www.home-assistant.io/integrations/workday/) integration and set it up with country **Spain** only, with no province, and add *Viernes Santo* to **Remove holidays**. Omnibattery uses it to treat national holidays as valle all day; without it only Saturdays and Sundays are.
 - A solar forecast is optional. A remaining-energy forecast improves daytime replanning and avoids counting solar already produced. **High-Price Sale** set to *Surplus only* or above needs the configured forecast integration to provide forecasts to Home Assistant’s Energy dashboard, such as Solcast or Forecast.Solar.
 - Decide whether you need an export-price source. It is optional. With it, the plan values every exported kWh at that curve, and **Surplus Price Hold** and **High-Price Sale** use it too. Without it, the plan values export at 0 and those two use the import price. With net metering, pick your import provider and sensor as the export source too; that is not possible with Tibber or the official Nord Pool integration.
@@ -21,6 +21,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 1. Open **Settings → Devices & services → Omnibattery → Configure** and choose **Dynamic Pricing** as the predictive charging mode.
 2. Select **Price integration type**, then choose **Electricity price sensor**. Leave the sensor empty for Tibber and for Tarifa 2.0TD.
    With **Tarifa 2.0TD** a second form follows: enter your contract’s **punta**, **llano** and **valle** prices (€/kWh, taxes included), the **surplus price** if you have compensation (optional), and pick the **Workday entity** (optional).
+   With **Fixed tariff by time bands** a second form follows too: enter your bands (start, end, days and price) and the **price of the rest of the day**; the **surplus price** and the **Workday entity** are optional. See [Fixed tariff by time bands](#fixed-tariff-by-time-bands).
 3. Select an optional solar forecast and, if required, an export/feed-in price sensor and its integration type.
 4. Finish the form, then confirm **Predictive Charging** is on in the Omnibattery **Control** tab.
 5. Leave the optional price controls off until the basic schedule behaves as expected; enable only the policy that matches your goal.
@@ -32,6 +33,29 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
     For Zonneplan, choose **Current quarter hourly electricity tariff** for a quarter-hour contract or **Current hourly electricity tariff** for an hourly contract. The older **Current electricity tariff** sensor is also supported. For Nord Pool, choose either an official-integration entity or the HACS sensor; Omnibattery detects the format.
 
     For **EnerPrice** (Netherlands, v2.7.9 or later), choose **EnerPrice (NL, all-in)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select a separate export price sensor if you are paid for export. Prices already include the configured supplier fees and taxes in EUR/kWh; do not add VAT or convert to cents again. EnerPrice is therefore offered as an import provider only. Existing setups that selected ENTSO-e keep working; switching to EnerPrice is optional and uses the same price format.
+
+## Fixed tariff by time bands
+
+For a contract whose price depends only on the time of day: day/night, Economy 7, Octopus Go, heures creuses, dal/normaal and the like. You type the hours and the prices, Omnibattery builds today’s and tomorrow’s price curve from them, and the plan decides when charging from the grid pays off. Unlike [Time Slot](time-slot.md), a cheap band is not an order to charge: when the price difference does not cover the battery’s losses, the plan does not charge.
+
+- A band has a start time, an end time, its days and a price. Only band 1 is required; there are four.
+- **Price of the rest of the day** applies to every hour outside the bands.
+- Where two bands overlap, the one further down the form wins.
+- A band can cross midnight: 23:00 to 07:00 covers 00:00–07:00 and 23:00–24:00 of each selected day.
+- An end time of 00:00 is the end of the day. The same start and end time is the whole day.
+- Prices change on the quarter hour: a band that starts at 09:10 counts from 09:15.
+- Prices are typed in Home Assistant’s currency, taxes included. The **surplus price** is one number for the whole day.
+- With a **Workday entity**, a public holiday on a weekday is priced as a Sunday. Without it only the calendar counts.
+
+Three examples. The hours are illustrative: use the ones in your contract.
+
+| Tariff | Price of the rest of the day | Bands |
+|---|---|---|
+| Day/night (Economy 7, Octopus Go, heures creuses) | Day price | **1:** night price, every day, 00:30–07:30 |
+| Low rate at night and all weekend (dal/normaal, Belgian day/night) | Low price | **1:** normal price, Monday to Friday, 07:00–23:00 |
+| Three prices (Italy F1/F2/F3) | F3 price | **1:** F2 price, Monday to Saturday, 07:00–23:00<br>**2:** F1 price, Monday to Friday, 08:00–19:00 |
+
+Not covered: prices that change with the season (edit the bands when the season changes), a surplus price per band, and tariffs whose price is announced the day before, such as Tempo.
 
 ## What you will see
 
@@ -71,7 +95,7 @@ Optional controls in the **Control** tab solve different problems:
 ??? "Advanced details"
     ### Price-source normalization
 
-    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, and **Tarifa 2.0TD**. Provider parsers normalize dated price periods into the same local schedule.
+    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in import), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, **Tarifa 2.0TD**, and **Fixed tariff by time bands**. Provider parsers normalize dated price periods into the same local schedule.
 
     Frank Energie needs the [Frank Energie HACS integration](https://github.com/HiDiHo01/home-assistant-frank_energie). It reads the chosen sensor’s `prices` attribute (`from`, `till`, `price`), including tomorrow when available. Prices are already tax-inclusive major currency/kWh and are not rescaled. Use the all-in price sensor for import, for example `sensor.frank_energie_electricity_prices_current_electricity_price_all_in`, and the including-tax-and-markup sensor for export, for example `sensor.frank_energie_electricity_prices_current_electricity_price_including_tax_and_markup`. Periods may be hourly or quarter-hourly.
     EnergyZero calls `energyzero.get_energy_prices` for today and tomorrow using the selected electricity sensor's integration entry, market/all-in price type, and hourly/quarter-hourly interval. Prices include VAT and are already in EUR/kWh; tomorrow is retained when published, while unavailable tomorrow data does not discard today's prices.
@@ -83,6 +107,8 @@ Optional controls in the **Control** tab solve different problems:
     Tibber calls `tibber.get_prices`, caches today’s prices and tomorrow’s once published, and refreshes the cache hourly. The official Tibber integration must already be configured.
 
     Tarifa 2.0TD (Spain) reads no sensor: it builds today’s and tomorrow’s hourly periods from the clock and the three prices you typed. On working days, valle runs 00–08, punta 10–14 and 18–22, and llano the rest; Saturdays, Sundays and holidays are valle all day. Holidays are asked from the Workday integration once a day through `workday.check_date` for today and tomorrow (the Workday sensor only knows the current day). Set Workday up with country Spain and no province: with a province, regional and local holidays would wrongly count as valle. Workday also marks Good Friday (*Viernes Santo*), which is not valle under 2.0TD because its date moves: remove it in Workday’s **Remove holidays** or the plan treats that day as valle. If the Workday entity is missing or does not answer, only weekends count as valle. The hours are those of the peninsula, the Balearic and the Canary Islands; Ceuta and Melilla (one hour later) are not covered.
+
+    Fixed tariff by time bands reads no sensor either: it builds today’s and tomorrow’s quarter-hour periods from the clock, the bands and the price of the rest of the day, so the plan always has prices up to the end of tomorrow. Holidays are asked from the Workday integration the same way, for today and tomorrow; a holiday that falls on a Saturday stays a Saturday. If the Workday entity is missing or does not answer, only the calendar counts.
 
     The planner uses local wall-clock times. During the autumn daylight saving time (DST) transition, repeated local periods cannot be represented separately; a period whose local end precedes its start is skipped. Review the schedule on clock-change days.
 
@@ -159,7 +185,7 @@ Optional controls in the **Control** tab solve different problems:
 
     Missing prices, forecast, usable SOC/capacity, or finite inputs releases the hold. Charge delay, an active grid-charge period, negative-price charging, anti-curtailment, weekly full charge, peak shaving, electric-vehicle pause, manual control, operating-time ownership, and a battery on its SOC floor also release it.
 
-    **Export/feed-in price sensor** is optional. When absent, the import curve is reused. With Tarifa 2.0TD, the **surplus price** acts as a flat export curve with no sensor; leave it empty if you have no compensation. A configured export sensor takes precedence over that price. Tibber cannot supply the export curve because its service cache belongs to the import source. A failed export sensor does not raise the import-price repair issue.
+    **Export/feed-in price sensor** is optional. When absent, the import curve is reused. With Tarifa 2.0TD or Fixed tariff by time bands, the **surplus price** acts as a flat export curve with no sensor; leave it empty if you have no compensation. A configured export sensor takes precedence over that price. Tibber cannot supply the export curve because its service cache belongs to the import source. A failed export sensor does not raise the import-price repair issue.
 
     **Surplus Price Hold Status** reports state, reason, daily target, remaining absorption capacity, deadline, next release, selected periods and their prices, and the curve source. **Integration Status** reports `surplus_price_hold` while active.
 
