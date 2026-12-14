@@ -383,17 +383,25 @@ def parse_epex_prices(attrs: dict) -> list:
     return slots
 
 
-def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
-    """Parse zonneplan_one hourly, quarter-hourly and legacy forecasts.
+def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
+    """Derive bare EPEX in EUR/kWh from the scaled ``price_tax_excluded`` amount."""
+    excl = entry.get("price_tax_excluded")
+    if isinstance(excl, dict):
+        amount = excl.get("amount")
+        if amount is not None and not isinstance(amount, bool):
+            try:
+                price_excl = float(amount) / 10_000_000
+                if math.isfinite(price_excl):
+                    return zonneplan_bare_epex(price_excl)
+            except (TypeError, ValueError, OverflowError):
+                pass
+    return None
 
-    Forecast amounts are tax-inclusive EUR/kWh multiplied by 10,000,000;
-    the sensor state is already EUR/kWh and must not be scaled again.
-    Modern entries have explicit start_date/end_date. Legacy electricity_price
-    entries are hourly, with only datetime/start_date. Never bridge missing
-    intervals by inferring an end from the next available price.
-    With ``tax_excluded`` the ``price_tax_excluded`` amount is used instead and
-    legacy entries (which carry no such amount) are skipped.
-    """
+
+def _parse_zonneplan_slots(
+    attrs: dict, *, include_bare_epex: bool = False
+) -> list:
+    """Shared Zonneplan forecast parser for import and single-pass export curves."""
     from homeassistant.util import dt as dt_util
 
     if attrs.get("unit_of_measurement", "€/kWh") not in ("€/kWh", "EUR/kWh"):
@@ -411,14 +419,12 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
             if not isinstance(start, datetime):
                 continue
             if "price_tax_included" in entry:
-                amount = entry["price_tax_excluded" if tax_excluded else "price_tax_included"]["amount"]
+                amount = entry["price_tax_included"]["amount"]
                 end = entry.get("end_date")
                 if isinstance(end, str):
                     end = datetime.fromisoformat(end)
                 if not isinstance(end, datetime):
                     continue
-            elif tax_excluded:
-                continue
             else:
                 amount = entry["electricity_price"]
                 # Add elapsed time in UTC across daylight-saving changes.
@@ -437,10 +443,42 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
             # a negative duration.
             if end <= start:
                 continue
-            slots[(start, end)] = PriceSlot(start, end, price)
+            slot = PriceSlot(start, end, price)
+            if include_bare_epex:
+                bare_epex = (
+                    _zonneplan_bare_epex_from_entry(entry)
+                    if "price_tax_included" in entry
+                    else None
+                )
+                slots[(start, end)] = (slot, bare_epex)
+            else:
+                slots[(start, end)] = slot
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
             _LOGGER.debug("Dynamic pricing: invalid Zonneplan forecast entry %s: %s", entry, exc)
-    return sorted(slots.values(), key=lambda slot: slot.start)
+    key_fn = (lambda item: item[0].start) if include_bare_epex else (lambda slot: slot.start)
+    return sorted(slots.values(), key=key_fn)
+
+
+def parse_zonneplan_prices(attrs: dict) -> list:
+    """Parse zonneplan_one hourly, quarter-hourly and legacy forecasts.
+
+    Forecast amounts are tax-inclusive EUR/kWh multiplied by 10,000,000;
+    the sensor state is already EUR/kWh and must not be scaled again.
+    Modern entries have explicit start_date/end_date. Legacy electricity_price
+    entries are hourly, with only datetime/start_date. Never bridge missing
+    intervals by inferring an end from the next available price.
+    """
+    return _parse_zonneplan_slots(attrs)
+
+
+def parse_zonneplan_export_slots(attrs: dict) -> list[tuple[PriceSlot, float | None]]:
+    """Parse Zonneplan forecast entries in a single pass for export pricing.
+
+    Returns ``(PriceSlot, bare_epex)`` pairs sorted by start time, where
+    ``PriceSlot.price`` is the tax-inclusive rate and ``bare_epex`` is derived
+    from ``price_tax_excluded``, or ``None`` when that amount is unavailable.
+    """
+    return _parse_zonneplan_slots(attrs, include_bare_epex=True)
 
 
 def zonneplan_bare_epex(price_tax_excluded: float) -> float:

@@ -18,6 +18,7 @@ from custom_components.omnibattery.const import (
     PRICE_INTEGRATION_NORDPOOL,
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_TIBBER,
+    PRICE_INTEGRATION_ZONNEPLAN,
 )
 from custom_components.omnibattery.config_flow import (
     _price_integration_export_options,
@@ -132,18 +133,31 @@ def test_export_curve_reads_its_own_sensor():
     assert {slot.price for slot in slots} == {0.10}
 
 
-def test_export_parsing_never_touches_the_import_health_status():
+@pytest.mark.parametrize("export_type", [PRICE_INTEGRATION_NORDPOOL, PRICE_INTEGRATION_ZONNEPLAN])
+@pytest.mark.parametrize("export_state, expected_status", [
+    (None, "sensor_unavailable"),
+    (SimpleNamespace(state="unavailable", attributes={}), "sensor_unavailable"),
+    (SimpleNamespace(state="0.1", attributes={"raw_today": "[]", "forecast": "[]"}), "bad_format"),
+    (SimpleNamespace(state="0.1", attributes={}), "no_slots"),
+])
+def test_export_parsing_never_touches_the_import_health_status(export_type, export_state, expected_status):
     """A broken export sensor must not raise the import-price repair issue."""
-    states = {IMPORT_SENSOR: SimpleNamespace(state="0.1", attributes=_raw_today([0.1]))}
-    controller = _controller(export_price_sensor=EXPORT_SENSOR)
+    states = {
+        IMPORT_SENSOR: SimpleNamespace(state="0.1", attributes=_raw_today([0.1])),
+        EXPORT_SENSOR: export_state,
+    }
+    controller = _controller(
+        export_price_sensor=EXPORT_SENSOR, export_price_integration_type=export_type
+    )
     manager = PricingManager(_hass(states), controller)
 
-    # Prime the import status, then read a missing export sensor.
+    # Prime the import status, then read a broken export sensor.
     manager.get_future_price_slots()
     healthy_status = controller._price_data_status
     assert healthy_status.startswith("ok")
 
     assert manager.get_future_export_price_slots() == []
+    assert manager._last_sensor_parse_status == expected_status
     assert controller._price_data_status == healthy_status
 
 

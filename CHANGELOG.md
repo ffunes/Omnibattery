@@ -10,6 +10,7 @@
 
 ### Changed
 
+- **Zonneplan export parsing** (#1057): parses forecast entries in a single pass for the export curve and memoizes sunrise/sunset per date.
 - **Zendure full standby enabled for all models** (#633): PV-equipped models now enter full standby (`smartMode=0`) after 15 minutes idle too, waking their MPPT on their own at dawn.
 - **Notification switches split by case**: nine switches instead of four. New ones: Plan Warnings (waiting for prices, no slots, safe mode, postponed), Slot Confirmed, Predictive Charging Off, Weekly Full Charge and EV Charging Plan. *Notifications: Execution* is now *Charging Started* and *Notifications: Modes* is now *Manual Mode*, with the same entity ids. Each new switch starts with the value of the one it was split from.
 - **EV charging plan notification like the battery plan's**: a table of hours, price, energy and cost with a total, in the language of Home Assistant, and why a target cannot be reached.

@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, time as dt_time, timedelta
 from enum import Enum
@@ -1635,13 +1635,24 @@ class PricingManager:
             getattr(controller, "export_price_integration_type", None)
             or controller.price_integration_type
         )
+        now = self._now()
+        if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
+            export_entries = self._parse_sensor_price_slots(
+                entity_id, integration_type, quiet=True,
+                parser=calculations.parse_zonneplan_export_slots,
+            )
+            horizon = self._effective_horizon(horizon_end, now=now)
+            future_entries = [
+                (slot, bare_epex)
+                for slot, bare_epex in export_entries
+                if slot.end > now and slot.start <= horizon
+            ]
+            return self._apply_zonneplan_export_curve_entries(future_entries)
+
         raw_slots = self._parse_sensor_price_slots(
             entity_id, integration_type, quiet=True
         )
-        slots = self._filter_future_slots(raw_slots, horizon_end, now=self._now())
-        if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
-            return self._apply_zonneplan_export_curve(slots, entity_id)
-        return slots
+        return self._filter_future_slots(raw_slots, horizon_end, now=now)
 
     def _td20_export_price(self) -> float | None:
         """The flat 2.0TD surplus price, when that tariff is the import curve."""
@@ -1673,16 +1684,16 @@ class PricingManager:
                 return buy, slot.price, slot.price
         return None
 
-    def _apply_zonneplan_export_curve(
+    def _apply_zonneplan_export_curve_entries(
         self,
-        slots: list,
-        entity_id: str | None = None,
+        slot_entries: list[tuple[PriceSlot, float | None]],
     ) -> list:
-        """Apply Zonneplan export pricing: bare EPEX post-2026 and daylight bonus.
+        """Apply Zonneplan export pricing to ``(slot, bare_epex)`` pairs.
 
         Under Dutch net metering (through 31 December 2026), export is credited
         at the full tax-inclusive import price. From 1 January 2027, net metering
-        expires and export is compensated at bare EPEX:
+        expires and export is compensated at bare EPEX derived from
+        ``price_tax_excluded``:
             bare EPEX = (price_tax_excluded - 0.02) / 1.21
 
         When ``zonneplan_export_bonus_enabled`` is on, daylight slots with
@@ -1690,29 +1701,22 @@ class PricingManager:
         battery export, per #997):
             uplift = (bare EPEX + 0.02) * 1.10 - bare EPEX
         Night export stays at the base export price. Legacy entries without
-        ``price_tax_excluded`` keep their existing price with no bonus.
+        ``bare_epex`` keep their existing price with no bonus.
         """
-        if not entity_id:
-            return slots
-        state = self._hass.states.get(entity_id)
-        attrs = getattr(state, "attributes", None)
-        if not attrs:
-            return slots
-        excluded = {
-            slot.start: slot.price
-            for slot in calculations.parse_zonneplan_prices(attrs, tax_excluded=True)
-        }
         controller = self._controller
         bonus_enabled = bool(getattr(controller, "zonneplan_export_bonus_enabled", False))
         tracker = getattr(controller, "_consumption_tracker", None)
         calculate_sunrise = getattr(tracker, "calculate_sunrise", None)
         calculate_sunset = getattr(tracker, "calculate_sunset", None)
+        sun_times: dict = {}
 
         def in_daylight(slot) -> bool:
             if not callable(calculate_sunrise) or not callable(calculate_sunset):
                 return False
             day = slot.start.date()
-            sunrise, sunset = calculate_sunrise(day), calculate_sunset(day)
+            if day not in sun_times:
+                sun_times[day] = (calculate_sunrise(day), calculate_sunset(day))
+            sunrise, sunset = sun_times[day]
             if sunrise is None or sunset is None:
                 return False
             midpoint = slot.start + (slot.end - slot.start) / 2
@@ -1720,14 +1724,11 @@ class PricingManager:
             return float(sunrise) <= hour < float(sunset)
 
         result = []
-        for slot in slots:
-            excl = excluded.get(slot.start)
-            # Legacy entries without price_tax_excluded keep their price without a bonus
-            if excl is None:
+        for slot, bare_epex in slot_entries:
+            # Entries without price_tax_excluded keep their price without a bonus.
+            if bare_epex is None:
                 result.append(slot)
                 continue
-
-            bare_epex = calculations.zonneplan_bare_epex(excl)
 
             if slot.start < DUTCH_NET_METERING_END_DATE:
                 base_price = slot.price
@@ -1752,13 +1753,18 @@ class PricingManager:
         return result
 
     def _parse_sensor_price_slots(
-        self, entity_id: str, integration_type: str, *, quiet: bool = False
+        self,
+        entity_id: str,
+        integration_type: str,
+        *,
+        quiet: bool = False,
+        parser: Callable[[dict], list] | None = None,
     ) -> list:
-        """Parse one price sensor into raw PriceSlots without touching status.
+        """Parse one price sensor without changing the import-price health status.
 
-        Shared by the import and export curves. Status bookkeeping and the
-        repair issue stay with the import caller in :meth:`_parse_price_data`;
-        this helper only reports through the logger.
+        ``parser`` overrides the provider's default parser for Zonneplan export
+        entries that also carry bare EPEX. Failures are reported through the
+        logger and ``_last_sensor_parse_status`` for the import caller.
         """
         _warn = _LOGGER.debug if quiet else _LOGGER.warning
         # Service-based: the cache does not depend on the sensor's state.
@@ -1795,7 +1801,10 @@ class PricingManager:
             self._last_sensor_parse_status = "bad_format"
             return []
 
-        raw_slots = calculations.parse_prices_for_integration(integration_type, attrs)
+        raw_slots = (
+            parser(attrs) if parser is not None
+            else calculations.parse_prices_for_integration(integration_type, attrs)
+        )
         if not raw_slots:
             _warn(
                 "Dynamic pricing: no price data parsed from %s (integration=%s)",
@@ -1808,15 +1817,21 @@ class PricingManager:
         return raw_slots
 
     @staticmethod
-    def _filter_future_slots(raw_slots: list, horizon_end=None, *, now: datetime) -> list:
+    def _effective_horizon(horizon_end, *, now: datetime) -> datetime:
+        """Default to end of local day when ``horizon_end`` is omitted."""
+        if horizon_end is not None:
+            return horizon_end
+        return now.replace(hour=23, minute=59, second=59, microsecond=0)
+
+    @classmethod
+    def _filter_future_slots(cls, raw_slots: list, horizon_end=None, *, now: datetime) -> list:
         """Keep slots that end in the future and start within the horizon.
 
         Default (``horizon_end=None``) keeps today-only semantics so mid-day
         restarts do not pull in tomorrow — callers that need cross-midnight
         slots pass an explicit horizon.
         """
-        end_of_day = now.replace(hour=23, minute=59, second=59, microsecond=0)
-        effective_horizon = horizon_end if horizon_end is not None else end_of_day
+        effective_horizon = cls._effective_horizon(horizon_end, now=now)
         return [s for s in raw_slots if s.end > now and s.start <= effective_horizon]
 
     def _raw_price_slots(self, *, quiet=False) -> tuple[list, str]:
