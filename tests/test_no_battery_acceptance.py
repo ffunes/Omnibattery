@@ -176,7 +176,6 @@ async def test_removing_the_last_battery_with_manual_mode_on(real_hass, caplog):
     assert entry.data["manual_mode_enabled"] is False
     assert entry.data["enable_weekly_full_charge"] is False
     assert entry.data["enable_predictive_charging"] is False
-    assert entry.data.get("max_price_threshold") is None
     assert not entry.data.get("primary_battery")
     assert dr.async_get(hass).async_get(device.id) is None
     leftovers = [e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)]
@@ -185,6 +184,7 @@ async def test_removing_the_last_battery_with_manual_mode_on(real_hass, caplog):
 
     # The cycle is no longer cut short by manual mode: the price feed check runs.
     controller = _controller(hass, entry)
+    assert controller.max_price_threshold is None  # no hidden cap on what the car pays
     with patch.object(
         controller._pricing_mgr, "maybe_check_price_data_health",
         wraps=controller._pricing_mgr.maybe_check_price_data_health,

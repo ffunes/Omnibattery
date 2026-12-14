@@ -149,6 +149,7 @@ from .const import (
 )
 from .chargers.flow import ChargerOptionsFlowMixin
 from .drivers import registry
+from .no_battery import has_batteries, settings_without_batteries
 from .drivers.registry import DEFAULT_BRAND
 from .drivers.setup import (
     FlowKind,
@@ -830,12 +831,15 @@ def _battery_scope_options(battery_configs: list[dict]) -> list[dict]:
 
 
 def _battery_count_schema(default: int = 1) -> vol.Schema:
-    """Build the shared selector for the number of controllable batteries."""
+    """Build the shared selector for the number of controllable batteries.
+
+    0 = no batteries: the integration then only manages the car's charger.
+    """
     return vol.Schema(
         {
             vol.Required("num_batteries", default=default): NumberSelector(
                 NumberSelectorConfig(
-                    min=1, max=MAX_BATTERIES, mode=NumberSelectorMode.SLIDER
+                    min=0, max=MAX_BATTERIES, mode=NumberSelectorMode.SLIDER
                 )
             )
         }
@@ -1428,6 +1432,32 @@ class _DynamicPricingSteps:
     sources live here: thresholds and limits are dashboard entities.
     """
 
+    async def async_step_prices(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Without batteries: is there a price source? It is the car's only use of one."""
+        if user_input is not None:
+            if user_input["configure_prices"]:
+                return await self.async_step_dynamic_pricing_config()
+            self.config_data.update({
+                "enable_predictive_charging": False,
+                CONF_PREDICTIVE_CHARGING_MODE: PREDICTIVE_MODE_TIME_SLOT,
+                "charging_time_slot": None,
+            })
+            return await self._pricing_finish()
+
+        existing = self._pricing_existing()
+        has_prices = bool(
+            existing.get("enable_predictive_charging")
+            and existing.get(CONF_PREDICTIVE_CHARGING_MODE) == PREDICTIVE_MODE_DYNAMIC_PRICING
+        )
+        return self.async_show_form(
+            step_id="prices",
+            data_schema=vol.Schema(
+                {vol.Required("configure_prices", default=has_prices): bool}
+            ),
+        )
+
     async def async_step_dynamic_pricing_config(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -1783,6 +1813,12 @@ class MarstekVenusConfigFlow(
         """Step 2: Ask for the number of batteries."""
         if user_input is not None:
             self.config_data["num_batteries"] = int(user_input["num_batteries"])
+            if not self.config_data["num_batteries"]:
+                # Nothing to connect, to limit or to schedule: straight to the prices.
+                self.config_data["batteries"] = []
+                self.config_data["no_discharge_time_slots"] = []
+                self.config_data["excluded_devices"] = []
+                return await self.async_step_prices()
             return await self.async_step_battery_brand()
 
         return self.async_show_form(
@@ -2368,6 +2404,8 @@ class MarstekVenusConfigFlow(
         return self.async_create_entry(
             title="Omnibattery",
             data=normalize_solar_forecast_config(self.config_data),
+            # Without batteries the next step is the charger, which lives in Configure.
+            description=None if has_batteries(self.config_data) else "no_batteries",
         )
 
     def _migrate_battery_registry_ids(
@@ -2415,6 +2453,8 @@ class MarstekVenusConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Handle reconfiguration — update battery connection settings (IP/port)."""
+        if not has_batteries(self._get_reconfigure_entry().data):
+            return self.async_abort(reason="no_batteries")
         self.battery_index = 0
         self._reconfigure_batteries: list[dict] = []
         return await self.async_step_reconfigure_battery()
@@ -2671,7 +2711,23 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
             "chargers",
             "predictive_charging",
         ]
+        if not has_batteries(self.config_entry.data):
+            # No battery to schedule or to charge from the grid: only the prices.
+            menu_options = ["sensors", "batteries", "excluded_devices", "chargers", "prices"]
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def _remove_all_batteries(self) -> FlowResult:
+        """Save an entry with no batteries: the meter, the prices and the car stay."""
+        removed = self.config_entry.data.get("batteries", [])
+        self.config_data["batteries"] = []
+        self.config_data.update(settings_without_batteries(self.config_entry.data))
+        result = await self._save_and_finish()
+        dev_reg = dr.async_get(self.hass)
+        for battery in removed:
+            key = (DOMAIN, _battery_device_key(battery))
+            if device := get_entry_device(dev_reg, key, self.config_entry.entry_id):
+                dev_reg.async_remove_device(device.id)
+        return result
 
     async def async_step_remove_battery(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Remove one specific battery (the count flow can only drop the last one)."""
@@ -2939,11 +2995,13 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
         try:
             if user_input is not None:
                 self.config_data["num_batteries"] = int(user_input["num_batteries"])
+                if not self.config_data["num_batteries"]:
+                    return await self._remove_all_batteries()
                 return await self.async_step_battery_brand()
 
             # Load current number of batteries with defensive handling
             batteries = self.config_entry.data.get("batteries", [])
-            current_batteries = len(batteries) if batteries else 1
+            current_batteries = len(batteries or [])
         except Exception as e:
             _LOGGER.error("Error in options flow batteries step: %s", e, exc_info=True)
             return self.async_abort(reason="unknown_error")

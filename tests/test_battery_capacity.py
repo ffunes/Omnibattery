@@ -20,7 +20,7 @@ def _battery_count_selector(schema):
 def test_battery_count_selector_allows_ten_batteries():
     selector = _battery_count_selector(_battery_count_schema(default=MAX_BATTERIES))
 
-    assert selector.config["min"] == 1
+    assert selector.config["min"] == 0  # 0 = no batteries: only the car's charger
     assert selector.config["max"] == MAX_BATTERIES == 10
 
 
