@@ -531,6 +531,9 @@ async def _async_register_frontend_panel(hass: HomeAssistant, entry: ConfigEntry
             )
 
             data = entry.data
+            if not has_batteries(data):
+                # The panel hides the battery node, column, rows and tab.
+                panel_config["no_batteries"] = True
             # consumption_sensor is the net grid meter (+import / -export) the PD
             # loop regulates — it is the Grid node of the flow diagram.
             if data.get("consumption_sensor"):

@@ -2519,6 +2519,22 @@ class MarstekVenusPanel extends HTMLElement {
 
   // --- model builder ---------------------------------------------------------
   /** Build the single source-of-truth model (mirrors the prototype `s`/`agg`). */
+  /** A home set up with no batteries: the backend reads the configured list. */
+  _noBatteries() {
+    return !!(this._panelConfig && this._panelConfig.no_batteries);
+  }
+
+  /** Resumen without batteries: no battery node or cable, column or energy row. */
+  _hideBatteryParts(r) {
+    const hide = (el) => { if (el) el.style.display = "none"; };
+    hide(r.nBatt && r.nBatt.node);
+    ((r.leads && r.leads.batt) || []).forEach(hide);
+    ((r.flows && r.flows.batt) || []).forEach(hide);
+    hide(r.socLeft);
+    hide(r.dChRow);
+    hide(r.dDisRow);
+  }
+
   _model() {
     const { byKey, byDevice } = this._index();
     const hass = this._hass;
@@ -2755,6 +2771,7 @@ class MarstekVenusPanel extends HTMLElement {
 
     return {
       nBat,
+      hasBattery: !this._noBatteries(),
       solar,
       hasSolar,
       home,
@@ -3446,6 +3463,21 @@ class MarstekVenusPanel extends HTMLElement {
     this._setView(this._view); // builds the active view
   }
 
+  _tabList() {
+    const TABS = [
+      ["resumen", "mdi:view-dashboard-outline", this._t("tabResumen")],
+      ["baterias", "mdi:battery-high", this._t("tabBaterias")],
+      ["control", "mdi:tune-variant", this._t("tabControl")],
+    ];
+    // Managed EV chargers: the tab exists only when a charger does, between Batteries and Control.
+    if (this._chargerDevices().length) {
+      TABS.splice(2, 0, ["coche", "mdi:car-electric", this._t("tabCoche")]);
+      // A home without batteries: the car takes the place of the empty tab.
+      if (this._noBatteries()) TABS.splice(1, 1);
+    }
+    return TABS;
+  }
+
   _renderAppbar() {
     const bar = document.createElement("div");
     bar.className = "appbar";
@@ -3464,13 +3496,7 @@ class MarstekVenusPanel extends HTMLElement {
 
     const tabs = document.createElement("div");
     tabs.className = "tabs";
-    const TABS = [
-      ["resumen", "mdi:view-dashboard-outline", this._t("tabResumen")],
-      ["baterias", "mdi:battery-high", this._t("tabBaterias")],
-      ["control", "mdi:tune-variant", this._t("tabControl")],
-    ];
-    // Managed EV chargers: the tab exists only when a charger does, between Batteries and Control.
-    if (this._chargerDevices().length) TABS.splice(2, 0, ["coche", "mdi:car-electric", this._t("tabCoche")]);
+    const TABS = this._tabList();
     this._tabEls = {};
     for (const [id, icon, label] of TABS) {
       const t = document.createElement("button");
@@ -5544,6 +5570,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(sb[0], cellId || this._sysEntityId(K.sysChargePower));
     this._linkMoreInfo(sb[1], cellId || this._sysEntityId(K.sysDischargePower));
 
+    this._r.socLeft = left;
     this._r.ringFg = ring.querySelector(".ring-fg");
     this._r.ringCirc = circ;
     this._r.ringVal = ring.querySelector(".ring-val");
@@ -5609,7 +5636,7 @@ class MarstekVenusPanel extends HTMLElement {
     const day = this._stateFor(byKey, K.sysDailySavings);
     const saving = this._num(day);
     card.hidden = saving == null;
-    if (this._cards && this._cards.mini) this._cards.mini.hidden = saving != null;
+    if (this._cards && this._cards.mini) this._cards.mini.hidden = saving != null || this._noBatteries();
     if (saving == null) return;
     const body = this._r.savBody;
     const symbol = this._dailyOperationPriceUnit().replace("/kWh", "");
@@ -5729,6 +5756,8 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dRemainingRow = rows[7];
     this._linkForecastRows();
     this._linkMoreInfo(rows[8], this._sysEntityId(K.consumptionProfile));
+    this._r.dChRow = rows[0];
+    this._r.dDisRow = rows[1];
     this._r.dChV = body.querySelector(".daily-ch-v");
     this._r.dChBar = body.querySelector(".daily-ch-bar");
     this._r.dDisV = body.querySelector(".daily-dis-v");
@@ -6170,6 +6199,16 @@ class MarstekVenusPanel extends HTMLElement {
     return card;
   }
 
+  /** Bar groups of the week: charge and discharge only where there are batteries. */
+  _weeklyGroups(wk) {
+    const groups = [];
+    if (wk.charge) groups.push({ label: this._t("charge"), color: "var(--battery)", values: wk.charge });
+    if (wk.discharge) groups.push({ label: this._t("discharge"), color: "var(--grid)", values: wk.discharge });
+    if (wk.import) groups.push({ label: this._t("imported"), color: "var(--flow-purple)", values: wk.import });
+    if (wk.export) groups.push({ label: this._t("exported"), color: "var(--flow-orange)", values: wk.export });
+    return groups;
+  }
+
   _drawWeekly() {
     const plot = this._r.weeklyPlot;
     if (!plot) return;
@@ -6181,12 +6220,7 @@ class MarstekVenusPanel extends HTMLElement {
       if (this._r.weeklyLegend) this._r.weeklyLegend.innerHTML = "";
       return;
     }
-    const groups = [
-      { label: this._t("charge"), color: "var(--battery)", values: wk.charge },
-      { label: this._t("discharge"), color: "var(--grid)", values: wk.discharge },
-    ];
-    if (wk.import) groups.push({ label: this._t("imported"), color: "var(--flow-purple)", values: wk.import });
-    if (wk.export) groups.push({ label: this._t("exported"), color: "var(--flow-orange)", values: wk.export });
+    const groups = this._weeklyGroups(wk);
     if (this._r.weeklyLegend) this._r.weeklyLegend.innerHTML = this._legendHTML(groups);
     const { svg, yMax } = this._barChartSVG({ groups, count: wk.days.length });
     plot.innerHTML = this._chartWithYAxis(svg, { yMin: 0, yMax, unit: "kWh" });
@@ -6368,6 +6402,8 @@ class MarstekVenusPanel extends HTMLElement {
       this._r.diag[row.key] = cell.querySelector(".chip");
       // click a diagnostic -> more-info (history graph)
       this._linkMoreInfo(cell, this._sysEntityId(row.key));
+      // Without batteries most of these entities do not exist: no "—" rows.
+      if (this._noBatteries() && !this._sysEntityId(row.key)) cell.style.display = "none";
     });
     wrap.appendChild(grid);
     return wrap;
@@ -6489,6 +6525,7 @@ class MarstekVenusPanel extends HTMLElement {
   _patch(m) {
     const r = this._r;
     if (!r.flowSvg) return; // not on Resumen
+    if (!m.hasBattery) this._hideBatteryParts(r);
     const p = (kw) => {
       const f = this._fmtPower(Math.abs(kw * 1000));
       return f.v + (f.u ? " " + f.u : "");
@@ -7021,11 +7058,13 @@ class MarstekVenusPanel extends HTMLElement {
     const diSys = (byKey.get(K.sysDailyDischarge) || [])[0];
     const chIds = chSys ? [chSys] : (byKey.get(K.dailyCharge) || []);
     const diIds = diSys ? [diSys] : (byKey.get(K.dailyDischarge) || []);
-    if (!chIds.length && !diIds.length) { this._weekly = null; this._drawWeekly(); return; }
     const impSys = (byKey.get(K.sysDailyGridImport) || [])[0];
     const expSys = (byKey.get(K.sysDailyGridExport) || [])[0];
     const impIds = impSys ? [impSys] : [];
     const expIds = expSys ? [expSys] : [];
+    // Without batteries the week is the grid's import and export alone.
+    const noBat = this._noBatteries() && (impIds.length || expIds.length);
+    if (!chIds.length && !diIds.length && !noBat) { this._weekly = null; this._drawWeekly(); return; }
     const days = 7;
     const boundaries = Array.from(
       { length: days + 1 }, (_, k) => this._dayStartEpoch(k - (days - 1))
@@ -7135,8 +7174,8 @@ class MarstekVenusPanel extends HTMLElement {
     }
     this._weekly = {
       days: labels,
-      charge: charge.map((v) => v || 0),
-      discharge: discharge.map((v) => v || 0),
+      charge: noBat ? null : charge.map((v) => v || 0),
+      discharge: noBat ? null : discharge.map((v) => v || 0),
       import: impTot ? impTot.map((v) => v || 0) : null,
       export: expTot ? expTot.map((v) => v || 0) : null,
     };
