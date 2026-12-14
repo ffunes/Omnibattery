@@ -3439,6 +3439,7 @@ class MarstekVenusPanel extends HTMLElement {
       // charger or entity set changed under us: rebuild the whole view, then patch
       this._main.innerHTML = "";
       this._main.appendChild(this._renderCoche());
+      this._main.appendChild(this._kofi());
     }
     for (const c of model) {
       const r = this._cocheCards[c.dev];
@@ -3509,7 +3510,24 @@ class MarstekVenusPanel extends HTMLElement {
 
     bar.appendChild(brand);
     bar.appendChild(tabs);
+    bar.appendChild(this._kofi("kofi-top"));
     return bar;
+  }
+
+  // Ko-fi cup: top right on a computer, at the end of every view on a phone.
+  // The bottom one is a single node, so appending it again only moves it.
+  _kofi(where = "kofi-bottom") {
+    if (where === "kofi-bottom" && this._kofiEl) return this._kofiEl;
+    const a = document.createElement("a");
+    a.className = `kofi ${where}`;
+    a.href = "https://ko-fi.com/ffunes";
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.title = "Ko-fi";
+    a.setAttribute("aria-label", "Ko-fi");
+    a.innerHTML = `<ha-icon icon="mdi:coffee"></ha-icon>`;
+    if (where === "kofi-bottom") this._kofiEl = a;
+    return a;
   }
 
   _setView(view) {
@@ -3535,6 +3553,7 @@ class MarstekVenusPanel extends HTMLElement {
     } else {
       this._main.appendChild(this._placeholder(view));
     }
+    this._main.appendChild(this._kofi());
   }
 
   _placeholder(view) {
@@ -7571,6 +7590,7 @@ class MarstekVenusPanel extends HTMLElement {
       // battery set changed under us: rebuild the whole view, then patch fresh
       this._main.innerHTML = "";
       this._main.appendChild(this._renderBaterias());
+      this._main.appendChild(this._kofi());
       list = this._batteryModel();
     }
     for (const b of list) {
@@ -8056,6 +8076,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (this._view !== "control" || !this._main) return;
     this._main.innerHTML = "";
     this._main.appendChild(this._renderControl());
+    this._main.appendChild(this._kofi());
   }
 
   /** Toolbar above the Control grid: the arrange-mode toggle. While ON, cards
@@ -8700,6 +8721,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (sig !== this[sigKey] && this._main && this._view === view) {
       this._main.innerHTML = "";
       this._main.appendChild(renderFn()); // resets store + sig
+      this._main.appendChild(this._kofi());
     }
     for (const [id, w] of Object.entries(this[storeKey])) {
       const st = this._hass.states[w.realId || id];
@@ -9309,6 +9331,10 @@ class MarstekVenusPanel extends HTMLElement {
 
       .tabs { display: flex; align-items: stretch; gap: 2px; height: 100%; overflow-x: auto; scrollbar-width: none; }
       .tabs::-webkit-scrollbar { display: none; }
+      .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
+      .kofi:hover { color: var(--ink-mid); }
+      .kofi-top { margin-left: auto; }
+      .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
         display: flex; align-items: center; gap: 9px; padding: 0 17px; height: 100%;
         border: none; background: none; cursor: pointer; color: var(--ink-mid);
@@ -9898,6 +9924,8 @@ class MarstekVenusPanel extends HTMLElement {
         .brand .btext { display: none; }
         .tab { padding: 0 12px; }
         .tab .tab-label { display: none; }
+        .kofi-top { display: none; }
+        .kofi-bottom { display: flex; }
         .main { --main-pt: 18px; --main-px: 14px; padding: var(--main-pt) var(--main-px) 32px; }
       }
     `;
