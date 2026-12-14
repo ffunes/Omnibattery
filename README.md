@@ -49,7 +49,7 @@
 
 If you find this integration useful, you can support my work:
 
-<a href="https://buymeacoffee.com/ffunes" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" width="145" ></a>
+<a href="https://ko-fi.com/ffunes" target="_blank"><img src="https://storage.ko-fi.com/cdn/brandasset/v2/support_me_on_kofi_dark.png" alt="Support me on Ko-fi" width="150"></a>
 ## Documentation
 
 Full documentation (configuration, features, entities, troubleshooting) is available at:
