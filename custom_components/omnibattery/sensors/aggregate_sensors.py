@@ -4,7 +4,8 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -13,6 +14,7 @@ import logging
 
 _LOGGER = logging.getLogger(__name__)
 
+from ..no_battery import has_batteries
 from ..const import (
     DOMAIN,
     DEBUG_POLL_SENSOR_VALUES,
@@ -344,7 +346,31 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
             self.async_on_remove(
                 coordinator.async_add_listener(self._handle_coordinator_update)
             )
-    
+        if self._follows_the_meter:
+            # No battery refresh to ride on: follow the meter and the sun.
+            sources = [
+                entity_id
+                for entity_id in (
+                    self.entry.data.get("consumption_sensor"),
+                    self.entry.data.get(CONF_SOLAR_PRODUCTION_SENSOR),
+                )
+                if entity_id
+            ]
+            self.async_on_remove(
+                async_track_state_change_event(self.hass, sources, self._handle_source_event)
+            )
+
+    @property
+    def _follows_the_meter(self) -> bool:
+        """Home consumption in a home without batteries: grid + solar."""
+        return self.definition["key"] == "home_consumption" and not has_batteries(
+            self.entry.data
+        )
+
+    @callback
+    def _handle_source_event(self, _event) -> None:
+        self.async_write_ha_state()
+
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from any coordinator."""
         if self._daily_source_key is not None:
@@ -802,7 +828,9 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
     def available(self) -> bool:
         """Return if entity is available."""
         # Available if at least one coordinator has data
-        return any(coordinator.data is not None for coordinator in self.coordinators)
+        return self._follows_the_meter or any(
+            coordinator.data is not None for coordinator in self.coordinators
+        )
 
 
 class SystemAlarmSensor(SensorEntity):

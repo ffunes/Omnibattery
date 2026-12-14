@@ -12,6 +12,8 @@ Omnibattery conecta baterías domésticas compatibles a Home Assistant para que 
 
 Comprueba [si tu batería exacta es compatible](compatibility.md) antes de instalar.
 
+**¿Sin batería?** Omnibattery también funciona solo con el sensor de red, para cargar un coche eléctrico con el excedente solar o en las horas más baratas: consulta [Cargador VE sin baterías](configuration/ev-chargers.md#without-batteries).
+
 ## Marcas compatibles de un vistazo
 
 | Marca | Cómo se conecta Omnibattery | Empieza aquí |

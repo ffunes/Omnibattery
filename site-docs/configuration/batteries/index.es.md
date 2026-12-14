@@ -26,7 +26,7 @@ La opción LilyGo es una vía de conexión independiente para una batería Marst
 ## Añade cada batería
 
 1. Abre **Ajustes → Dispositivos y servicios → Añadir integración** y selecciona **Omnibattery**. En una instalación existente, abre Omnibattery y elige **Configurar**.
-2. Elige el número de unidades de batería de la instalación.
+2. Elige el número de unidades de batería de la instalación. **0** significa sin baterías: Omnibattery gestiona entonces solo un [cargador VE](../ev-chargers.md#without-batteries). En una instalación existente, 0 elimina todas las baterías, sus dispositivos y sus entidades.
 3. Selecciona la marca o vía de conexión de la primera batería.
 4. Sigue su guía de configuración y repite los pasos de marca y conexión para cada unidad restante.
 5. Completa los límites comunes de potencia y estado de carga.

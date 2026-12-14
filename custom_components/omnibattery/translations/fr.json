@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Configurer Omnibattery",
-        "description": "Sélectionnez le capteur qui mesure l'importation/exportation du réseau électrique. Optionnellement, configurez le capteur de prévision solaire pour les fonctionnalités avancées.",
+        "description": "Sélectionnez le capteur qui mesure l'importation/exportation du réseau électrique. Optionnellement, configurez le capteur de prévision solaire pour les fonctionnalités avancées. Sans batterie, seul le capteur réseau est nécessaire : le capteur hors réseau et la prévision solaire servent aux batteries.",
         "data": {
           "consumption_sensor": "Capteur de consommation réseau",
           "offgrid_power_sensor": "Capteur de puissance hors réseau (facultatif)",
@@ -161,9 +161,19 @@
       },
       "batteries": {
         "title": "Nombre de batteries",
-        "description": "Combien de batteries avez-vous installées ?",
+        "description": "Combien de batteries avez-vous installées ? Saisissez 0 si vous n'en avez aucune : l'intégration fonctionne alors avec le compteur réseau, les prix et une borne de recharge.",
         "data": {
           "num_batteries": "Nombre de batteries"
+        }
+      },
+      "prices": {
+        "title": "Prix",
+        "description": "Sans batterie, les prix servent à la borne de recharge : Heures les moins chères réserve les heures les moins chères avant le départ de la voiture, et le coût du jour est calculé. Vous pourrez le modifier plus tard dans Configurer → Prix.",
+        "data": {
+          "configure_prices": "Configurer une source de prix"
+        },
+        "data_description": {
+          "configure_prices": "Une intégration de prix (Nord Pool, Tibber, PVPC...) ou un tarif fixe par plages horaires. Sans elle, Heures les moins chères n'a aucun prix parmi lesquels choisir."
         }
       },
       "battery_brand": {
@@ -531,7 +541,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
-        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
+        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin. Sans batterie, la voiture n'utilise que le prix d'achat : le prix d'export et la prévision solaire peuvent rester vides.",
         "data": {
           "price_integration_type": "Type d'intégration de prix",
           "export_price_integration_type": "Intégration du prix d'export (optionnel)",
@@ -1074,7 +1084,11 @@
       "reconfigure_successful": "Paramètres de connexion de la batterie mis à jour avec succès.",
       "no_legacy_entries": "Aucune configuration Marstek Venus existante n’a été trouvée pour la migration.",
       "migration_successful": "{count} configuration(s) ont été migrées vers Omnibattery. Vos entités, votre historique et vos paramètres ont été conservés.",
-      "restore_successful": "{count} configuration(s) restaurée(s). Vos entités, votre historique et vos réglages ont été récupérés."
+      "restore_successful": "{count} configuration(s) restaurée(s). Vos entités, votre historique et vos réglages ont été récupérés.",
+      "no_batteries": "Aucune batterie n'est configurée : il n'y a donc aucune connexion de batterie à modifier. Ajoutez-en une dans Configurer → Batteries."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery est configuré sans batterie. Étape suivante : ouvrez Configurer → Bornes VE dans l'intégration et ajoutez votre borne."
     }
   },
   "options": {
@@ -1126,7 +1140,8 @@
           "capacity_protection": "Protection de capacité",
           "pd_advanced": "Contrôleur PD (avancé)",
           "hourly_balance": "Bilan horaire net",
-          "chargers": "Bornes VE"
+          "chargers": "Bornes VE",
+          "prices": "Prix"
         }
       },
       "sensors": {
@@ -1167,9 +1182,19 @@
       },
       "battery_count": {
         "title": "Nombre de batteries",
-        "description": "Modifiez le nombre de batteries. Si vous réduisez le nombre, les dernières batteries configurées seront supprimées.",
+        "description": "Modifiez le nombre de batteries. Si vous réduisez le nombre, les dernières batteries configurées seront supprimées. Saisissez 0 pour les supprimer toutes et ne garder que le compteur réseau, les prix et la borne de recharge.",
         "data": {
           "num_batteries": "Nombre de batteries"
+        }
+      },
+      "prices": {
+        "title": "Prix",
+        "description": "Sans batterie, les prix servent à la borne de recharge : Heures les moins chères réserve les heures les moins chères avant le départ de la voiture, et le coût du jour est calculé. Vous pourrez le modifier plus tard dans Configurer → Prix.",
+        "data": {
+          "configure_prices": "Configurer une source de prix"
+        },
+        "data_description": {
+          "configure_prices": "Une intégration de prix (Nord Pool, Tibber, PVPC...) ou un tarif fixe par plages horaires. Sans elle, Heures les moins chères n'a aucun prix parmi lesquels choisir."
         }
       },
       "battery_brand": {
@@ -1533,7 +1558,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Configuration de la charge à prix dynamique",
-        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin.",
+        "description": "Choisissez vos fournisseurs de prix. L'écran suivant ne demande que ce dont ils ont besoin. Sans batterie, la voiture n'utilise que le prix d'achat : le prix d'export et la prévision solaire peuvent rester vides.",
         "data": {
           "price_integration_type": "Type d'intégration de prix",
           "export_price_integration_type": "Intégration du prix d'export (optionnel)",

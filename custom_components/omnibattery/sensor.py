@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .infra.clock import local_now
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
+from .no_battery import entities_for, has_batteries
 from .const import (
     DOMAIN,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
@@ -334,15 +335,18 @@ async def async_setup_entry(
 
 
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
     # Balance monitor sensors (registered separately so they get their own setup call)
     from .sensors import balance_sensors as _balance_sensors
     await _balance_sensors.async_setup_entry(hass, entry, async_add_entities)
 
-    # Hourly balance sensors
-    from .sensors import hourly_balance_sensors as _hourly_balance_sensors
-    await _hourly_balance_sensors.async_setup_entry(hass, entry, async_add_entities)
+    # Hourly balance sensors (an offset on the batteries' target: none without them)
+    if has_batteries(entry.data):
+        from .sensors import hourly_balance_sensors as _hourly_balance_sensors
+        await _hourly_balance_sensors.async_setup_entry(hass, entry, async_add_entities)
 
 
 class MarstekVenusSensor(CoordinatorEntity, SensorEntity):

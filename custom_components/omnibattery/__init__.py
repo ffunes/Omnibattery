@@ -268,6 +268,7 @@ from .control.surplus_price_hold import SurplusPriceHoldManager
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.mac_tracking import publishable_macs
 from .infra.device_lookup import get_entry_device
+from .no_battery import has_batteries, remove_battery_entities
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
 from .tracking.savings_tracker import SavingsTracker, has_price_source
@@ -530,6 +531,9 @@ async def _async_register_frontend_panel(hass: HomeAssistant, entry: ConfigEntry
             )
 
             data = entry.data
+            if not has_batteries(data):
+                # The panel hides the battery node, column, rows and tab.
+                panel_config["no_batteries"] = True
             # consumption_sensor is the net grid meter (+import / -export) the PD
             # loop regulates — it is the Grid node of the flow diagram.
             if data.get("consumption_sensor"):
@@ -786,6 +790,12 @@ POLICY_DISCHARGE_BLOCKERS = ECONOMIC_DISCHARGE_BLOCKERS | frozenset({
     # A managed car is cut first at the cap; above it the battery may help.
     "managed_ev_settling",
 })
+
+
+def _no_batteries(controller) -> bool:
+    """A home configured with no batteries: the meter, the prices and the car."""
+    entry = getattr(controller, "config_entry", None)
+    return not has_batteries(getattr(entry, "data", None) or {})
 
 
 class ChargeDischargeController:
@@ -3602,6 +3612,8 @@ class ChargeDischargeController:
         price needs neither: it reads the ``_dp_config_dirty_at`` stamp to drop
         its cached "not needed" decision.
         """
+        if _no_batteries(self):
+            return  # no battery, no plan to rebuild (the car's own plan calls this)
         self.last_evaluation_soc = None
         self._dp_config_dirty = True
         self._dp_config_dirty_at = time.monotonic()
@@ -5834,11 +5846,15 @@ class ChargeDischargeController:
             and getattr(self, "grid_import_window_enabled", False)
             and getattr(tracker, "window_valid", False)
         )
+        # Without batteries nothing here could have covered it: the car's own
+        # limit is what keeps the import down, so there is nothing to warn of.
+        warn = not _no_batteries(self)
         if window:
             # The bill is the quarter's mean: one warning per quarter whose
             # budget is spent, not per instant above a moving cap.
             if (
-                tracker.window_import_kwh * 3.6e6 > configured * 900.0
+                warn
+                and tracker.window_import_kwh * 3.6e6 > configured * 900.0
                 and getattr(self, "_cap_warned_quarter", None) != tracker.window_quarter
             ):
                 self._cap_warned_quarter = tracker.window_quarter
@@ -5852,7 +5868,7 @@ class ChargeDischargeController:
             now = time.monotonic()
             if since is None:
                 self._cap_shortfall_since = now
-            elif now - since >= 30 and not getattr(self, "_cap_shortfall_warned", False):
+            elif warn and now - since >= 30 and not getattr(self, "_cap_shortfall_warned", False):
                 self._cap_shortfall_warned = True
                 _LOGGER.warning(
                     "Grid import cap: could not keep the grid import under %.0fW "
@@ -10784,6 +10800,10 @@ class ChargeDischargeController:
         # would otherwise starve it, and a persistent issue raised earlier could
         # never be cleared. Self-throttled, so running it every cycle is cheap.
         self._pricing_mgr.maybe_check_price_data_health()
+        if _no_batteries(self):
+            # No battery plan asks for them (it is what refreshes them with
+            # batteries): the car's price slots are kept fresh here.
+            await self._pricing_mgr._maybe_refresh_service_prices()
 
         # === NATIVE MODE OF AUTONOMOUS BATTERIES ===
         # Ahead of every path that can command power and of every early return.
@@ -10882,7 +10902,8 @@ class ChargeDischargeController:
             return
 
         # === Predictive Grid Charging Logic (mode dispatch) ===
-        if self.predictive_charging_enabled:
+        # Every mode plans a battery's charge: without one there is no plan.
+        if self.predictive_charging_enabled and not _no_batteries(self):
             try:
                 if self.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING:
                     await self._handle_dynamic_pricing_predictive_charging()
@@ -11073,7 +11094,9 @@ class ChargeDischargeController:
         self._resolve_home_consumption_sensor()
         excluded_adjustment = self._external_loads.calculate_adjustment()
         if excluded_adjustment != 0:
-            if excluded_adjustment > 0:
+            if _no_batteries(self):
+                pass  # the correction stays; there is no battery demand to report
+            elif excluded_adjustment > 0:
                 _LOGGER.info("Reducing battery demand by %.1fW (excluded devices)", excluded_adjustment)
             else:
                 _LOGGER.info("Increasing battery demand by %.1fW (additional devices)", abs(excluded_adjustment))
@@ -13213,8 +13236,10 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # before Daily Operation consumes them.  The dashboard is strictly a
     # read-only view and must never use a refresh to rebuild control state.
     startup_now = dt_util.now()
+    # The plan is the battery's: without one only the price source is used.
+    plans_battery = predictive_configured and has_batteries(entry.data)
     if (
-        predictive_configured
+        plans_battery
         and controller.predictive_charging_enabled
         and not controller.predictive_charging_overridden
     ):
@@ -13233,7 +13258,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # High-Price Sale must not sell from its own plan (#1000). True exactly
     # when that evaluation is scheduled below.
     controller._dp_startup_pending = bool(
-        predictive_configured
+        plans_battery
         and controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
         and controller.predictive_charging_enabled
         and not controller.predictive_charging_overridden
@@ -13437,7 +13462,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
                 if solar_profile.invalidate_if_configuration_changed():
                     tracker.start_solar_profile_backfill()
             if (
-                controller.predictive_charging_enabled
+                has_batteries(updated_entry.data)
+                and controller.predictive_charging_enabled
                 and not controller.predictive_charging_overridden
             ):
                 diagnostic_now = dt_util.now()
@@ -13495,6 +13521,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
 
     for _entity_id in async_remove_orphaned_entities(hass, entry):
         _LOGGER.info("Removed %s: its excluded device no longer exists", _entity_id)
+    # The last battery is gone: so is every entity that described or commanded one.
+    for _entity_id in remove_battery_entities(hass, entry):
+        _LOGGER.info("Removed %s: no batteries are configured", _entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -13533,7 +13562,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
 
     # Dynamic pricing: schedule daily evaluation at 00:05 and run startup catch-up
     if (
-        predictive_configured
+        plans_battery
         and controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
     ):
         async def _daily_pricing_evaluation(_now):

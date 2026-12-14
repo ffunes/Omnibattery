@@ -2,7 +2,7 @@
 
 ![Logo](assets/logo-github.png)
 
-**Omnibattery** is your one stop Home Assistant integration designed to monitor and control pluggable solar batteries, as of today, the following ones are supported:
+**Omnibattery** is your one stop Home Assistant integration designed to monitor and control pluggable solar batteries. A battery is optional: with none, it manages an EV charger from the grid meter and the electricity prices. As of today, the following batteries are supported:
 
 - AlphaESS SMILE and Zinvolt Base via Modbus TCP (thanks @bochelork!)
 - Anker SOLIX Solarbank Max, Max AC, XE AC and Solarbank 4 E5000 Pro via Modbus TCP (thanks @wouterbouvy!)
@@ -31,6 +31,7 @@
 - **Solar-Aware Charge Delay**: Holds back grid charging while solar can still cover the required energy.
 - **Peak Shaving**: Reserves battery capacity to cover demand spikes above a configurable power threshold, keeping energy in reserve rather than covering all consumption.
 - **Load Exclusion**: Mask high-power devices (e.g. EV chargers) so the battery doesn't try to cover them.
+- **EV charger, with or without batteries** (beta): one wallbox charged from solar surplus, in the cheapest hours before a departure or on a schedule, under the maximum grid import. Set the number of batteries to 0 to use it with only a grid sensor.
 
 > [!CAUTION]
 > **LIABILITY DISCLAIMER:**
@@ -60,11 +61,11 @@ Full documentation (configuration, features, entities, troubleshooting) is avail
 
 | Requirement | Details |
 |---|---|
-| Battery | One of the batteries listed at the top; check your exact model in [Is my battery compatible?](https://ffunes.github.io/Omnibattery/compatibility/) |
+| Battery *(optional)* | One of the batteries listed at the top; check your exact model in [Is my battery compatible?](https://ffunes.github.io/Omnibattery/compatibility/). Without one, Omnibattery manages an [EV charger](https://ffunes.github.io/Omnibattery/configuration/ev-chargers/#without-batteries) only. |
 | Modbus bridge | Elfin-EW11 or compatible RS485-to-TCP converter. Venus E v3, Venus A and Venus D can also be connected via Ethernet with native Modbus TCP support. Anker Solarbank Max, Max AC and 4 E5000 Pro use native Modbus TCP (enable in the Anker app under Third-Party Control; only one Modbus client at a time). Zonneplan Nexus uses the Solis inverter's local Modbus TCP interface (port 502). |
 | Wireless connection | Required for Zendure SolarFlow 4000 Mix AC+, 3000 Mix AC+, 2400 AC+ and 2400 AC Pro |
 | Grid sensor | HA sensor measuring total grid consumption (e.g. Shelly EM3, Neurio, smart meter) |
-| Network | Battery reachable by IP from Home Assistant |
+| Network | Battery (if any) reachable by IP from Home Assistant |
 | Home Assistant | Recent version (tested on 2024.x+) |
 | Solar panels *(optional)* | Without panels the battery still follows home consumption and charges from the grid in cheap hours; leave the solar forecast and production sensors empty. |
 | Solar forecast *(optional)* | Prefer a sensor providing the production remaining today in kWh (Solcast, Forecast.Solar, …); whole-day sensors remain supported during the transition. |

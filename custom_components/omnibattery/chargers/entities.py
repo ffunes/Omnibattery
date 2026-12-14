@@ -19,6 +19,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
+from ..no_battery import entities_for
 from ..control.ev_charging import (
     MAX_VEHICLES,
     MODES,
@@ -321,4 +322,5 @@ def charger_entities(hass, entry, platform: str) -> list:
                 ChargerBinarySensor(*a, "online", BinarySensorDeviceClass.CONNECTIVITY),
                 ChargerBinarySensor(*a, "fault", BinarySensorDeviceClass.PROBLEM),
             ]
-    return out
+    # Without batteries: not the controls that place the car against one.
+    return entities_for(entry.data, out)

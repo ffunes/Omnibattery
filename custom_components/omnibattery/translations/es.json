@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Configurar Omnibattery",
-        "description": "Selecciona el sensor que mide la importación/exportación de la red eléctrica. Opcionalmente, configura el sensor de predicción solar para funciones avanzadas.",
+        "description": "Selecciona el sensor que mide la importación/exportación de la red eléctrica. Opcionalmente, configura el sensor de predicción solar para funciones avanzadas. Sin baterías solo hace falta el sensor de red: el sensor off-grid y la previsión solar son para las baterías.",
         "data": {
           "consumption_sensor": "Sensor de consumo de la red",
           "offgrid_power_sensor": "Sensor de potencia off-grid (opcional)",
@@ -161,9 +161,19 @@
       },
       "batteries": {
         "title": "Número de baterías",
-        "description": "¿Cuántas baterías tienes instaladas?",
+        "description": "¿Cuántas baterías tienes instaladas? Pon 0 si no tienes ninguna: la integración funciona entonces con el medidor de red, los precios y un cargador de coche.",
         "data": {
           "num_batteries": "Número de baterías"
+        }
+      },
+      "prices": {
+        "title": "Precios",
+        "description": "Sin baterías, los precios son para el cargador del coche: Horas baratas reserva las horas más baratas antes de la salida del coche, y se calcula el coste del día. Puedes cambiarlo más adelante en Configurar → Precios.",
+        "data": {
+          "configure_prices": "Configurar un origen de precios"
+        },
+        "data_description": {
+          "configure_prices": "Una integración de precios (Nord Pool, Tibber, PVPC...) o una tarifa fija por franjas horarias. Sin él, Horas baratas no tiene precios entre los que elegir."
         }
       },
       "battery_brand": {
@@ -531,7 +541,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
-        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
+        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan. Sin baterías el coche solo usa el precio de compra: el precio de exportación y la previsión solar pueden quedarse vacíos.",
         "data": {
           "price_integration_type": "Integración de precios",
           "export_price_integration_type": "Integración del precio de exportación (opcional)",
@@ -1074,7 +1084,11 @@
       "reconfigure_successful": "Configuración de conexión de batería actualizada correctamente.",
       "no_legacy_entries": "No se encontró ninguna configuración antigua de Marstek Venus para migrar.",
       "migration_successful": "Se migraron {count} configuración(es) a Omnibattery. Tus entidades, histórico y ajustes se conservaron.",
-      "restore_successful": "Se restauraron {count} configuración(es). Tus entidades, histórico y ajustes se recuperaron."
+      "restore_successful": "Se restauraron {count} configuración(es). Tus entidades, histórico y ajustes se recuperaron.",
+      "no_batteries": "No hay baterías configuradas, así que no hay conexión de batería que cambiar. Añade una en Configurar → Baterías."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery queda configurado sin baterías. Siguiente paso: abre Configurar → Cargadores VE en la integración y añade tu cargador."
     }
   },
   "options": {
@@ -1126,7 +1140,8 @@
           "capacity_protection": "Protección de capacidad",
           "hourly_balance": "Balance neto horario",
           "pd_advanced": "Controlador PD (avanzado)",
-          "chargers": "Cargadores VE"
+          "chargers": "Cargadores VE",
+          "prices": "Precios"
         }
       },
       "sensors": {
@@ -1167,9 +1182,19 @@
       },
       "battery_count": {
         "title": "Número de baterías",
-        "description": "Modifica el número de baterías. Si reduces el número, se eliminarán las últimas baterías configuradas.",
+        "description": "Modifica el número de baterías. Si reduces el número, se eliminarán las últimas baterías configuradas. Pon 0 para quitarlas todas y quedarte con el medidor de red, los precios y el cargador del coche.",
         "data": {
           "num_batteries": "Número de baterías"
+        }
+      },
+      "prices": {
+        "title": "Precios",
+        "description": "Sin baterías, los precios son para el cargador del coche: Horas baratas reserva las horas más baratas antes de la salida del coche, y se calcula el coste del día. Puedes cambiarlo más adelante en Configurar → Precios.",
+        "data": {
+          "configure_prices": "Configurar un origen de precios"
+        },
+        "data_description": {
+          "configure_prices": "Una integración de precios (Nord Pool, Tibber, PVPC...) o una tarifa fija por franjas horarias. Sin él, Horas baratas no tiene precios entre los que elegir."
         }
       },
       "battery_brand": {
@@ -1533,7 +1558,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
-        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
+        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan. Sin baterías el coche solo usa el precio de compra: el precio de exportación y la previsión solar pueden quedarse vacíos.",
         "data": {
           "price_integration_type": "Integración de precios",
           "export_price_integration_type": "Integración del precio de exportación (opcional)",

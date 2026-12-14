@@ -11,6 +11,24 @@ Omnibattery can drive one wallbox together with the batteries: it sets the charg
 
 **You do not need it if** another system (evcc, the wallbox's own app) already controls the current. Then add the wallbox as an [excluded device](excluded-devices.md) instead. Never configure both for the same wallbox: Omnibattery raises a Repair and ignores the excluded entry.
 
+## Without batteries
+
+Omnibattery also runs with no battery, to manage the charger with only the grid sensor. In the setup wizard set **Number of batteries** to **0**: the wizard then only asks whether to configure a price source, and ends. Add the charger afterwards in **Configure → EV chargers**. To add a battery later, raise the number in **Configure → Batteries**.
+
+| What works | How |
+|---|---|
+| **Solar** and **Solar + minimum** | From the export the grid sensor sees: no solar sensor or forecast is needed. Without panels, Solar waits and Solar + minimum charges at the minimum |
+| **Cheapest hours** and **Guarantee departure** | They need a price source: tick **Configure a price source** in the wizard, or open **Configure → Prices**. Any Dynamic Pricing provider works, the fixed tariff by time bands included |
+| **Fast** and **Scheduled** | As with batteries |
+| Maximum grid import and phase limits | The car is cut to stay under them, as with batteries |
+| Home consumption and the energy of the day | From the grid sensor plus the solar production sensor. With panels that sensor is needed: without it the house's consumption is unknown while the meter exports. The cost of the day needs a price source |
+
+What is not there:
+
+- No battery entities, no Batteries tab and no battery in the panel; no time slots, predictive charging, weekly full charge or any other battery feature. The charger has no **Surplus priority**, **Battery can feed the car** or **House reserve SOC**.
+- Prices come from Dynamic Pricing only. Time Slot and Real-Time Price are ways to charge a battery and give the car no price per hour. Without a price source, Cheapest hours books nothing.
+- Setting the number of batteries to 0 in an installation that had them removes the batteries, their devices and their entities, and switches off the battery features that would still act: manual mode, weekly full charge, charge delay, the charge price ceiling, and predictive charging in Time Slot or Real-Time Price mode.
+
 ## Before you start
 
 Choose how Omnibattery talks to the charger:
@@ -73,4 +91,4 @@ The charging plan is rebuilt when the car is identified or changes. With a singl
 
 - One charger. No 1↔3 phase switching: a three-phase car needs about 4.1 kW of surplus to start in Solar mode.
 - With the entities backend, what the charger does when Omnibattery is gone depends on its integration.
-- Not validated on real hardware yet: report your charger model and results in the Feature Ideas discussion.
+- Still beta: tested on real hardware with one charger only (V2C Trydan, over OCPP). Report your charger model and results in the Feature Ideas discussion.

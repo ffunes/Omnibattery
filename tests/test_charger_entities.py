@@ -209,3 +209,18 @@ async def test_a_car_stored_on_the_charger_is_car_one():
     await target.async_set_native_value(75)
     assert entry.data["chargers"][0]["vehicles"] == [
         {"soc_sensor": "sensor.car", "capacity_kwh": 60, "target_soc": 75}]
+
+
+def test_without_batteries_the_battery_controls_are_not_created():
+    """Priority, "battery first up to", house reserve and "battery may feed the car"."""
+    cfg = {"charger_key": "garage", "name": "A", "vehicles": [CAR]}
+    hass, entry, _ = _env([cfg])
+    with_battery = {e.unique_id for p in PLATFORMS for e in charger_entities(hass, entry, p)}
+    entry.data["batteries"] = []
+    without = {e.unique_id for p in PLATFORMS for e in charger_entities(hass, entry, p)}
+
+    assert with_battery - without == {
+        f"omnibattery_charger_garage_{kind}"
+        for kind in ("priority", "battery_until_pct", "home_reserve_soc", "battery_supply")
+    }
+    assert without < with_battery

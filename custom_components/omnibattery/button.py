@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_ENABLE_PREDICTIVE_CHARGING,
@@ -49,7 +50,9 @@ async def async_setup_entry(
     ):
         entities.append(ReevaluateDynamicPricingButton(controller))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusButton(ButtonEntity):
