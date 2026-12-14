@@ -70,10 +70,11 @@ async def _cycle(hass, entry, grid_w: float) -> ev.ChargerState:
 
 
 def _assert_quiet(hass, caplog) -> None:
-    assert integration_problems(caplog) == []
+    problems = integration_problems(caplog)
+    assert not problems, " | ".join(problems)
     # Battery talk at INFO: the excluded-device correction of the PD input.
     assert [r.getMessage() for r in caplog.records if "battery demand" in r.getMessage()] == []
-    assert notification_ids(hass) <= {EV_PLAN_NOTICE}
+    assert notification_ids(hass) <= {EV_PLAN_NOTICE}, notification_ids(hass)
     assert repair_ids(hass) == set()
 
 
@@ -182,18 +183,23 @@ async def test_removing_the_last_battery_with_manual_mode_on(real_hass, caplog):
     assert "192.0.2.10_502_battery_soc" not in leftovers
     assert "marstek_venus_system_manual_mode" not in leftovers
 
-    # The cycle is no longer cut short by manual mode: the price feed check runs.
+    # The cycle is no longer cut short by manual mode: the price feed is
+    # checked and the price providers are refreshed, with no battery plan.
     controller = _controller(hass, entry)
     assert controller.max_price_threshold is None  # no hidden cap on what the car pays
     with patch.object(
         controller._pricing_mgr, "maybe_check_price_data_health",
         wraps=controller._pricing_mgr.maybe_check_price_data_health,
-    ) as price_health:
+    ) as price_health, patch.object(
+        controller._pricing_mgr, "_maybe_refresh_service_prices",
+        wraps=controller._pricing_mgr._maybe_refresh_service_prices,
+    ) as price_refresh:
         for grid_w in (800, -600, 2000):
             hass.states.async_set(GRID, str(grid_w), {"unit_of_measurement": "W"})
             await controller.async_update_charge_discharge(dt_util.utcnow())
         await hass.async_block_till_done(wait_background_tasks=True)
     assert price_health.call_count == 3
+    assert price_refresh.await_count == 3
     assert controller.manual_mode_enabled is False
 
     assert integration_problems(caplog) == []
