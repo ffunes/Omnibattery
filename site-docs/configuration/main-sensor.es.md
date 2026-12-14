@@ -31,6 +31,18 @@ El diagrama de flujo de energía del tablero utiliza el sensor de red y los dato
 
 La configuración de un medidor de circuito de respaldo crea un **Modo de medidor fuera de la red**. Actívelo cuando la casa funcione sin red: el control usa ese medidor, no se cuenta importación ni exportación, la **Carga Predictiva** y el **Balance Neto** se pausan y la potencia del puerto de respaldo de cada batería cuenta como potencia de batería. Apáguelo para regresar al medidor principal; con precios dinámicos el plan se rehace entonces. Este interruptor de software no habilita la salida de respaldo física (EPS) de la batería.
 
+**Batería que forma la red (opcional)**, en **Opciones → Sensores**, indica la batería cuyo puerto de respaldo mide el medidor off-grid. Con el **Modo de medidor off-grid** activo, esa batería carga primero: las demás solo cargan el excedente que deja y solo descargan mientras ella alimenta la casa, y no se usa el objetivo de red del PD. La regla sigue su SOC:
+
+| SOC de la batería que forma la red | Las demás baterías |
+|---|---|
+| Por debajo del 90 % | Cargan solo cuando ella ya carga a su parte (el 88 % de su potencia máxima de carga, menos 100 W); descargan mientras ella alimenta la casa |
+| Desde el 90 %, hasta que baja del 85 % | Se llevan todo lo que pase de 300 W hacia ella; no descargan |
+| Desde el 97 %, hasta que baja del 90 % | No cargan; descargan solo cuando ella aporta más de 300 W |
+
+El límite de importación de red, su reserva y los dispositivos excluidos no se aplican en isla. Si el medidor o esa batería dejan de informar, las demás baterías se paran.
+
+Omnibattery no limita la producción solar. **Techo Solar Off-grid** da, con el signo del medidor, la potencia de la que no debe bajar el puerto de la batería que forma la red: cópielo al objetivo de su limitador solar (por ejemplo el limitador dinámico de OpenDTU-OnBattery) y no escriba nada mientras el sensor no esté disponible. Sin limitador, la batería puede recibir más de lo que admite.
+
 Un pronóstico solar del resto del día estará disponible para predecir la carga y el retraso de la carga solar. La producción solar externa añade el nodo solar al diagrama de flujo de energía cuando los paneles están conectados a un inversor independiente.
 
 ## Si no funciona

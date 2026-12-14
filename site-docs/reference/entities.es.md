@@ -44,6 +44,7 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     | `home_consumption`, `system_daily_home_energy`, `system_daily_grid_import_energy`, `system_daily_grid_export_energy`, `system_daily_grid_at_min_soc_energy` | Medidor de red y controlador disponibles |
     | `system_daily_charging_energy`, `system_daily_discharging_energy` | Energía agregada básica |
     | `system_solar_power`, `system_daily_solar_energy` | Telemetría solar de batería admitida o fuente solar configurada, según corresponda |
+    | `offgrid_solar_ceiling` | Hay una batería que forma la red elegida para el modo de medidor off-grid |
     | `expected_home_consumption_profile`, `consumption_profile_capture` | Aprendizaje de consumo disponible |
     | `balance_neto` | Balance neto horario configurado |
 
