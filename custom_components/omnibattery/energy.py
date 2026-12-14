@@ -11,14 +11,30 @@ from .drivers.base import can_take_setpoint
 BACKUP_DISCHARGING_ENERGY_KEY = "backup_discharging_energy"
 BACKUP_DAILY_DISCHARGING_ENERGY_KEY = "backup_daily_discharging_energy"
 EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY = "effective_total_discharging_energy"
+BACKUP_CHARGING_ENERGY_KEY = "backup_charging_energy"
+BACKUP_DAILY_CHARGING_ENERGY_KEY = "backup_daily_charging_energy"
+EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY = "effective_total_charging_energy"
 _MAX_BACKUP_INTEGRATION_GAP_S = 600.0
 
 
 def effective_total_discharging_energy(data: dict | None) -> float | None:
     """Return hardware discharge plus software-integrated backup output."""
+    return _effective_total(
+        data, EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY, "total_discharging_energy"
+    )
+
+
+def effective_total_charging_energy(data: dict | None) -> float | None:
+    """Return hardware charge plus software-integrated backup-port charge."""
+    return _effective_total(
+        data, EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY, "total_charging_energy"
+    )
+
+
+def _effective_total(data: dict | None, effective_key: str, raw_key: str) -> float | None:
     if not data:
         return None
-    effective = data.get(EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY)
+    effective = data.get(effective_key)
     if effective is not None:
         try:
             value = float(effective)
@@ -27,7 +43,7 @@ def effective_total_discharging_energy(data: dict | None) -> float | None:
         else:
             return value if math.isfinite(value) and value >= 0 else None
 
-    raw = data.get("total_discharging_energy")
+    raw = data.get(raw_key)
     try:
         value = float(raw)
     except (TypeError, ValueError):
@@ -37,13 +53,20 @@ def effective_total_discharging_energy(data: dict | None) -> float | None:
 
 @dataclass
 class BackupDischargeAccumulator:
-    """Integrate driver-normalized discharge omitted by a hardware counter."""
+    """Integrate driver-normalized discharge omitted by a hardware counter.
+
+    The key fields default to discharge; the charge leg passes its own.
+    """
 
     kwh: float = 0.0
     daily_kwh: float = 0.0
     reset_date: str | None = None
     last_sample_monotonic: float | None = None
     last_sample_active: bool = False
+    raw_key: str = "total_discharging_energy"
+    backup_key: str = BACKUP_DISCHARGING_ENERGY_KEY
+    backup_daily_key: str = BACKUP_DAILY_DISCHARGING_ENERGY_KEY
+    effective_key: str = EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY
 
     def observe(
         self,
@@ -84,19 +107,19 @@ class BackupDischargeAccumulator:
         return True
 
     def publish(self, data: dict) -> None:
-        """Publish raw backup and corrected discharge totals to coordinator data."""
-        data[BACKUP_DISCHARGING_ENERGY_KEY] = self.kwh
-        data[BACKUP_DAILY_DISCHARGING_ENERGY_KEY] = self.daily_kwh
-        raw = data.get("total_discharging_energy")
+        """Publish raw backup and corrected totals to coordinator data."""
+        data[self.backup_key] = self.kwh
+        data[self.backup_daily_key] = self.daily_kwh
+        raw = data.get(self.raw_key)
         try:
             raw_value = float(raw)
         except (TypeError, ValueError):
-            data.pop(EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY, None)
+            data.pop(self.effective_key, None)
             return
         if not math.isfinite(raw_value) or raw_value < 0:
-            data.pop(EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY, None)
+            data.pop(self.effective_key, None)
             return
-        data[EFFECTIVE_TOTAL_DISCHARGING_ENERGY_KEY] = raw_value + self.kwh
+        data[self.effective_key] = raw_value + self.kwh
 
 
 # Measured round-trip efficiency feeding the arbitrage gate / High-Price Sale
@@ -138,7 +161,7 @@ def measured_battery_efficiency(coordinator) -> float | None:
             return None
         data = getattr(coordinator, "data", None) or {}
         try:
-            charge = float(data.get("total_charging_energy"))
+            charge = float(effective_total_charging_energy(data))
             capacity = float(data.get("battery_total_energy"))
         except (TypeError, ValueError):
             return None

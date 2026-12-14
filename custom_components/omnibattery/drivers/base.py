@@ -971,6 +971,18 @@ class BatteryDriver(ABC):
         """
         return None
 
+    def supplemental_charge_power_w(
+        self,
+        data: dict,
+        updated_keys: frozenset[str],
+    ) -> Optional[float]:
+        """Charge counterpart of ``supplemental_discharge_power_w``.
+
+        Same telemetry (``supplemental_discharge_dependency_keys``) and the same
+        ``None`` / ``0`` / positive contract, for charge the counter omits.
+        """
+        return None
+
     # --- control (write) ----------------------------------------------------
 
     @abstractmethod

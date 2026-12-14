@@ -1336,3 +1336,23 @@ async def test_apply_config_writes_a_setting_it_cannot_read():
     )
 
     assert client.async_write_register.await_count == 2
+
+
+def test_v3_driver_counts_backup_port_inflow_as_charge():
+    """A grid former charging from its island: port negative, state Charge or Backup."""
+    driver = _driver("v3")
+    fresh = frozenset({"ac_offgrid_power"})
+
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -1656, "inverter_state": 2}, fresh) == 1656.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -900, "inverter_state": 4}, fresh) == 900.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": 300, "inverter_state": 4}, fresh) == 0.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -500, "inverter_state": 6}, fresh) == 0.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -500, "inverter_state": 2}, frozenset()) is None
+
+
+@pytest.mark.parametrize("version", ["v2", "vA", "vD"])
+def test_other_marstek_models_do_not_supplement_charge(version):
+    assert _driver(version).supplemental_charge_power_w(
+        {"ac_offgrid_power": -1000, "inverter_state": 2},
+        frozenset({"ac_offgrid_power"}),
+    ) is None

@@ -833,6 +833,32 @@ class MarstekModbusDriver(BatteryDriver):
             return 0.0
         return power_w
 
+    def supplemental_charge_power_w(
+        self,
+        data: dict,
+        updated_keys: frozenset[str],
+    ) -> Optional[float]:
+        """Return backup-port charge omitted by the Venus E v3 lifetime counter.
+
+        A grid former charging from its island: power enters the backup port
+        (negative) while the state alternates Charge / Backup Mode.
+        """
+        if (
+            not self.supplemental_discharge_dependency_keys
+            or "ac_offgrid_power" not in updated_keys
+        ):
+            return None
+        try:
+            state = int(data.get("inverter_state"))
+            power_w = float(data.get("ac_offgrid_power"))
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+        # shortcut: inflow only seen with the grid down (island); a grid-present
+        # source on the backup port would read as charge. Check if one appears.
+        if state not in (2, 4) or not math.isfinite(power_w) or power_w >= 0:
+            return 0.0
+        return -power_w
+
     @property
     def _power_dtype(self) -> str:
         return "int16" if self._is_v3_family else "int32"

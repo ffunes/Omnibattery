@@ -49,7 +49,9 @@ from .drivers.base import (
     has_connected_mppt_pv,
 )
 from .energy import (
+    BACKUP_CHARGING_ENERGY_KEY,
     BACKUP_DISCHARGING_ENERGY_KEY,
+    effective_total_charging_energy,
     effective_total_discharging_energy,
 )
 from .tracking.consumption_profile import INTERVAL_COUNT, INTERVAL_MINUTES
@@ -371,8 +373,12 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
             return None
         key = self.definition["key"]
         value = self.coordinator.data.get(key)
-        if key == KEY_TOTAL_DISCHARGING_ENERGY:
-            corrected = effective_total_discharging_energy(self.coordinator.data)
+        if key in (KEY_TOTAL_DISCHARGING_ENERGY, "total_charging_energy"):
+            corrected = (
+                effective_total_discharging_energy
+                if key == KEY_TOTAL_DISCHARGING_ENERGY
+                else effective_total_charging_energy
+            )(self.coordinator.data)
             if corrected is not None:
                 value = round(corrected, self.definition.get("precision", 2))
         
@@ -418,15 +424,16 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
         (Marstek version / Zendure product) rides along here on the always-present
         battery_soc entity the panel already reads.
         """
-        if self.definition["key"] == KEY_TOTAL_DISCHARGING_ENERGY:
-            backup = self.coordinator.data.get(BACKUP_DISCHARGING_ENERGY_KEY)
+        if self.definition["key"] in (KEY_TOTAL_DISCHARGING_ENERGY, "total_charging_energy"):
+            leg = "discharging" if self.definition["key"] == KEY_TOTAL_DISCHARGING_ENERGY else "charging"
+            backup = self.coordinator.data.get(
+                BACKUP_DISCHARGING_ENERGY_KEY if leg == "discharging" else BACKUP_CHARGING_ENERGY_KEY
+            )
             if backup is None:
                 return None
             return {
-                "hardware_discharging_energy": self.coordinator.data.get(
-                    "total_discharging_energy"
-                ),
-                "backup_discharging_energy": backup,
+                f"hardware_{leg}_energy": self.coordinator.data.get(f"total_{leg}_energy"),
+                f"backup_{leg}_energy": backup,
             }
         if self.definition["key"] != KEY_BATTERY_SOC:
             return None
@@ -630,7 +637,9 @@ class ActiveBatteriesSensor(SensorEntity):
                 discharge_kwh = effective_total_discharging_energy(c.data)
                 if discharge_kwh is None:
                     discharge_kwh = "N/A"
-                charge_kwh = c.data.get("total_charging_energy", "N/A")
+                charge_kwh = effective_total_charging_energy(c.data)
+                if charge_kwh is None:
+                    charge_kwh = "N/A"
                 attrs[f"{c.name}_soc"] = f"{soc}%"
                 attrs[f"{c.name}_total_discharged"] = f"{discharge_kwh} kWh"
                 attrs[f"{c.name}_total_charged"] = f"{charge_kwh} kWh"

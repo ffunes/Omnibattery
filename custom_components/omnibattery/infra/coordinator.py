@@ -42,7 +42,12 @@ from ..drivers.base import (
 )
 from ..drivers.registry import DEFAULT_BRAND, driver_class, traits_for_brand
 from ..backup_discharge_store import BackupDischargeEnergyStore
-from ..energy import BackupDischargeAccumulator
+from ..energy import (
+    BACKUP_CHARGING_ENERGY_KEY,
+    BACKUP_DAILY_CHARGING_ENERGY_KEY,
+    EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY,
+    BackupDischargeAccumulator,
+)
 from .alarm_notifier import AlarmNotifier
 from .mac_tracking import device_key_for, normalise_mac
 
@@ -365,7 +370,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
 
         self._backup_discharge_store = backup_discharge_store
         self._backup_discharge_store_key = backup_discharge_store_key
+        self._backup_charge_store_key = (
+            f"{backup_discharge_store_key}:charge" if backup_discharge_store_key else None
+        )
         self._backup_discharge_accumulator = None
+        self._backup_charge_accumulator = None
 
         # Installation topology is distinct from the model's hardware MPPT
         # capability. Only Venus A/D expose those inputs; existing callers keep
@@ -509,20 +518,28 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         # The coordinator only runs the shared accumulator and persistence layer.
         if self.driver.supplemental_discharge_dependency_keys:
             today = dt_util.now().date().isoformat()
-            restored = (
-                backup_discharge_store.get(backup_discharge_store_key, today)
-                if backup_discharge_store is not None
-                and backup_discharge_store_key is not None
-                else {
-                    "total_kwh": 0.0,
-                    "daily_kwh": 0.0,
-                    "reset_date": today,
-                }
-            )
+
+            def restored(store_key):
+                if backup_discharge_store is None or store_key is None:
+                    return {"total_kwh": 0.0, "daily_kwh": 0.0, "reset_date": today}
+                return backup_discharge_store.get(store_key, today)
+
+            discharge = restored(backup_discharge_store_key)
             self._backup_discharge_accumulator = BackupDischargeAccumulator(
-                kwh=restored["total_kwh"],
-                daily_kwh=restored["daily_kwh"],
-                reset_date=restored["reset_date"],
+                kwh=discharge["total_kwh"],
+                daily_kwh=discharge["daily_kwh"],
+                reset_date=discharge["reset_date"],
+            )
+            # The charge leg shares the store under its own key (same telemetry).
+            charge = restored(self._backup_charge_store_key)
+            self._backup_charge_accumulator = BackupDischargeAccumulator(
+                kwh=charge["total_kwh"],
+                daily_kwh=charge["daily_kwh"],
+                reset_date=charge["reset_date"],
+                raw_key="total_charging_energy",
+                backup_key=BACKUP_CHARGING_ENERGY_KEY,
+                backup_daily_key=BACKUP_DAILY_CHARGING_ENERGY_KEY,
+                effective_key=EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY,
             )
 
         # Driver capabilities are the fallback physical envelope. Config-flow
@@ -1496,35 +1513,42 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         return self.data
 
     def _update_backup_discharge_energy(self, updated_data: dict) -> None:
-        """Integrate driver-declared discharge omitted by a hardware counter."""
-        accumulator = self._backup_discharge_accumulator
-        if accumulator is None:
-            return
-
-        changed = False
-        power_w = self.driver.supplemental_discharge_power_w(
-            self.data,
-            frozenset(updated_data),
-        )
-        if power_w is not None:
-            changed = accumulator.observe(
-                now_monotonic=time.monotonic(),
-                power_w=power_w,
-                local_date=dt_util.now().date().isoformat(),
-            )
-        accumulator.publish(self.data)
-
-        if (
-            changed
-            and self._backup_discharge_store is not None
-            and self._backup_discharge_store_key is not None
-        ):
-            self._backup_discharge_store.set(
+        """Integrate driver-declared discharge and charge omitted by hardware counters."""
+        for accumulator, sample, store_key in (
+            (
+                self._backup_discharge_accumulator,
+                "supplemental_discharge_power_w",
                 self._backup_discharge_store_key,
-                total_kwh=accumulator.kwh,
-                daily_kwh=accumulator.daily_kwh,
-                reset_date=accumulator.reset_date,
-            )
+            ),
+            (
+                getattr(self, "_backup_charge_accumulator", None),
+                "supplemental_charge_power_w",
+                getattr(self, "_backup_charge_store_key", None),
+            ),
+        ):
+            if accumulator is None:
+                continue
+            changed = False
+            power_w = getattr(self.driver, sample)(self.data, frozenset(updated_data))
+            if power_w is not None:
+                changed = accumulator.observe(
+                    now_monotonic=time.monotonic(),
+                    power_w=power_w,
+                    local_date=dt_util.now().date().isoformat(),
+                )
+            accumulator.publish(self.data)
+
+            if (
+                changed
+                and self._backup_discharge_store is not None
+                and store_key is not None
+            ):
+                self._backup_discharge_store.set(
+                    store_key,
+                    total_kwh=accumulator.kwh,
+                    daily_kwh=accumulator.daily_kwh,
+                    reset_date=accumulator.reset_date,
+                )
 
     def _get_entity_type(self, sensor_definition: dict, fallback_key: str | None = None) -> str:
         """Determine entity type based on sensor definition.

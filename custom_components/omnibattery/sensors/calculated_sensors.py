@@ -16,9 +16,17 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN, EFFICIENCY_SENSOR_DEFINITIONS, STORED_ENERGY_SENSOR_DEFINITIONS, CYCLE_SENSOR_DEFINITIONS
 from ..energy import (
+    BACKUP_DAILY_CHARGING_ENERGY_KEY,
     BACKUP_DAILY_DISCHARGING_ENERGY_KEY,
+    effective_total_charging_energy,
     effective_total_discharging_energy,
 )
+
+# Daily sensors add today's software-integrated backup leg of their lifetime source.
+_BACKUP_DAILY_KEYS = {
+    "total_discharging_energy": BACKUP_DAILY_DISCHARGING_ENERGY_KEY,
+    "total_charging_energy": BACKUP_DAILY_CHARGING_ENERGY_KEY,
+}
 from ..drivers.base import (
     AC_PORT_POWER_KEY,
     BATTERY_DC_POWER_KEY,
@@ -169,6 +177,8 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
             return None
 
         charge_energy = self.coordinator.data.get(self._dependency_keys["charge"], 0)
+        if self._dependency_keys["charge"] == "total_charging_energy":
+            charge_energy = effective_total_charging_energy(self.coordinator.data) or 0
         if self._dependency_keys["discharge"] == "total_discharging_energy":
             discharge_energy = effective_total_discharging_energy(
                 self.coordinator.data
@@ -479,6 +489,8 @@ class MarstekVenusCycleSensor(CoordinatorEntity, SensorEntity):
                 self._dependency_keys["discharge"], 0
             )
         charge = self.coordinator.data.get(self._dependency_keys["charge"], 0)
+        if self._dependency_keys["charge"] == "total_charging_energy":
+            charge = effective_total_charging_energy(self.coordinator.data) or 0
         capacity = self.coordinator.data.get(self._dependency_keys["capacity"], 0)
 
         if not capacity or capacity <= 0:
@@ -824,19 +836,12 @@ class CumulativeDailyEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity
         )
 
     def _backup_daily_discharge_kwh(self) -> float:
-        """Return today's software-integrated backup leg for discharge sensors."""
-        if (
-            getattr(self, "_source_key", None) != "total_discharging_energy"
-            or self.coordinator.data is None
-        ):
+        """Return today's software-integrated backup leg of the source counter."""
+        backup_key = _BACKUP_DAILY_KEYS.get(getattr(self, "_source_key", None))
+        if backup_key is None or self.coordinator.data is None:
             return 0.0
         try:
-            value = float(
-                self.coordinator.data.get(
-                    BACKUP_DAILY_DISCHARGING_ENERGY_KEY,
-                    0.0,
-                )
-            )
+            value = float(self.coordinator.data.get(backup_key, 0.0))
         except (TypeError, ValueError):
             return 0.0
         return max(0.0, value)
@@ -853,14 +858,14 @@ class CumulativeDailyEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity
             "reset_date": self._energy_data.reset_date,
             "source": self._source_key,
         }
+        backup_key = _BACKUP_DAILY_KEYS.get(self._source_key)
         if (
-            self._source_key == "total_discharging_energy"
+            backup_key is not None
             and self.coordinator.data is not None
-            and BACKUP_DAILY_DISCHARGING_ENERGY_KEY in self.coordinator.data
+            and backup_key in self.coordinator.data
         ):
-            attributes["backup_discharging_energy"] = (
-                self._backup_daily_discharge_kwh()
-            )
+            leg = "discharging" if self._source_key == "total_discharging_energy" else "charging"
+            attributes[f"backup_{leg}_energy"] = self._backup_daily_discharge_kwh()
         return attributes
 
     @property
