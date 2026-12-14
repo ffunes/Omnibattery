@@ -21,7 +21,7 @@ Omnibattery también funciona sin ninguna batería, para gestionar el cargador s
 | **Horas baratas** y **Garantizar salida** | Necesitan un origen de precios: marca **Configurar un origen de precios** en el asistente, o abre **Configurar → Precios**. Sirve cualquier proveedor de Precios Dinámicos, incluida la tarifa fija por franjas |
 | **Rápido** y **Programado** | Igual que con baterías |
 | Importación máxima de red y límites por fase | El coche se recorta para no superarlos, igual que con baterías |
-| Consumo de casa y energía del día | Con el sensor de red, más el sensor de producción solar si lo tienes. El coste del día necesita un origen de precios |
+| Consumo de casa y energía del día | Con el sensor de red más el sensor de producción solar. Con paneles ese sensor hace falta: sin él, el consumo de la casa no se puede saber mientras el medidor exporta. El coste del día necesita un origen de precios |
 
 Lo que no hay:
 

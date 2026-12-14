@@ -21,7 +21,7 @@ Omnibattery also runs with no battery, to manage the charger with only the grid 
 | **Cheapest hours** and **Guarantee departure** | They need a price source: tick **Configure a price source** in the wizard, or open **Configure → Prices**. Any Dynamic Pricing provider works, the fixed tariff by time bands included |
 | **Fast** and **Scheduled** | As with batteries |
 | Maximum grid import and phase limits | The car is cut to stay under them, as with batteries |
-| Home consumption and the energy of the day | From the grid sensor, plus the solar production sensor if you have one. The cost of the day needs a price source |
+| Home consumption and the energy of the day | From the grid sensor plus the solar production sensor. With panels that sensor is needed: without it the house's consumption is unknown while the meter exports. The cost of the day needs a price source |
 
 What is not there:
 

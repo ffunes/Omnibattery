@@ -6,15 +6,23 @@ created, and home consumption works from the meter alone.
 """
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.omnibattery.no_battery import entities_for, kept_without_batteries
 from tests.charger_sim import SimCharger
-from tests.real_hass import DOMAIN, GRID, LOGGER, real_hass  # noqa: F401  (fixture used by name)
+from tests.real_hass import (  # noqa: F401  (fixture used by name)
+    DOMAIN,
+    GRID,
+    LOGGER,
+    integration_problems,
+    real_hass,
+)
 from tests.test_no_battery_acceptance import CHARGER, KEY
 
 SOLAR = "sensor.solar_power"
@@ -28,10 +36,28 @@ RICH = {
     "no_discharge_time_slots": [
         {"start_time": "10:00:00", "end_time": "12:00:00", "days": ["mon"], "enabled": True}
     ],
-    "excluded_devices": [{"power_sensor": "sensor.heater_power", "included_in_consumption": True}],
+    "excluded_devices": [
+        {"power_sensor": "sensor.heater_power", "included_in_consumption": True,
+         "allow_solar_surplus": True},
+        {"power_sensor": "sensor.pool_power", "included_in_consumption": False},
+    ],
     "chargers": [dict(CHARGER)],
-    "enable_weekly_full_charge": False, "enable_charge_delay": False,
-    "capacity_protection_enabled": False, "enable_hourly_balance": False,
+    # every optional part of the first screens, and every feature key present
+    "solar_forecast_sensor": "sensor.forecast_day",
+    "solar_forecast_remaining_sensor": "sensor.forecast_remaining",
+    "offgrid_power_sensor": "sensor.offgrid_power", "offgrid_mode_enabled": False,
+    "three_phase_enabled": True,
+    "phase_1_current_sensor": "sensor.l1", "phase_2_current_sensor": "sensor.l2",
+    "phase_3_current_sensor": "sensor.l3",
+    "phase_1_fuse_size": 25, "phase_2_fuse_size": 25, "phase_3_fuse_size": 25,
+    "export_price_integration_type": "fixed_tariff",
+    "enable_weekly_full_charge": True, "enable_charge_delay": True,
+    "capacity_protection_enabled": True, "enable_hourly_balance": True,
+    "enable_temp_charge_limit": True, "high_price_discharge_enabled": True,
+    "high_price_surplus_export_enabled": True, "surplus_price_hold_enabled": True,
+    "enable_system_power_limits": True, "negative_price_charging_enabled": True,
+    "dp_price_discharge_control": True, "vacation_mode_enabled": False,
+    "manual_mode_enabled": False, "no_pd_mode_enabled": False,
 }
 PREFIX = "marstek_venus_system_"
 CHARGER_PREFIX = f"omnibattery_charger_{KEY}_"
@@ -39,6 +65,8 @@ CHARGER_PREFIX = f"omnibattery_charger_{KEY}_"
 
 async def _setup(hass, data: dict) -> MockConfigEntry:
     hass.states.async_set(SOLAR, "0", {"unit_of_measurement": "W"})
+    for phase in ("sensor.l1", "sensor.l2", "sensor.l3"):
+        hass.states.async_set(phase, "4", {"unit_of_measurement": "A"})
     entry = MockConfigEntry(domain=DOMAIN, title="Omnibattery", version=22, data=data)
     entry.add_to_hass(hass)
     with patch(
@@ -57,7 +85,8 @@ def _by_platform(hass, entry) -> dict[str, set[str]]:
     return out
 
 
-async def test_every_platform_with_an_empty_battery_list(real_hass):
+async def test_every_platform_with_an_empty_battery_list(real_hass, caplog):
+    caplog.set_level(logging.DEBUG)
     entry = await _setup(real_hass, RICH)
 
     created = _by_platform(real_hass, entry)
@@ -73,18 +102,18 @@ async def test_every_platform_with_an_empty_battery_list(real_hass):
     assert set(created) == {"binary_sensor", "datetime", "number", "select", "sensor", "switch"}
     assert system == {
         "binary_sensor": set(), "datetime": set(), "select": set(),
-        "number": {"exclusion_pct_0", "max_contracted_power"},
+        "number": {"exclusion_pct_0", "exclusion_pct_1", "max_contracted_power"},
         "sensor": {
             "home_consumption", "daily_home_energy", "daily_grid_import_energy",
             "daily_grid_export_energy", "daily_solar_energy", "daily_cost",
             "daily_cost_without_solar", "daily_solar_savings", "total_solar_savings",
             "three_phase_protection_status", "daily_operation_timeline",
             "consumption_profile_capture", "expected_home_consumption_profile",
-            "excluded_device_status_0",
+            "excluded_device_status_0", "excluded_device_status_1",
         },
         "switch": {
-            "excluded_device_enabled_0", "grid_import_window_15min", "notify_ev_plan",
-            "three_phase_protection",
+            "excluded_device_enabled_0", "excluded_device_enabled_1",
+            "grid_import_window_15min", "notify_ev_plan", "three_phase_protection",
         },
     }
     assert charger == {
@@ -101,6 +130,23 @@ async def test_every_platform_with_an_empty_battery_list(real_hass):
     assert sum(len(ids) for ids in created.values()) == sum(
         len(ids) for group in (system, charger) for ids in group.values()
     )
+
+    # Each of them works: it wrote a state, also after a poll, and nothing
+    # raised on the way (Home Assistant logs an entity's failure itself).
+    for platform in entity_platform.async_get_platforms(real_hass, DOMAIN):
+        for entity in list(platform.entities.values()):
+            if entity.should_poll:
+                await entity.async_update_ha_state(force_refresh=True)
+    await real_hass.async_block_till_done()
+    registry = er.async_get(real_hass)
+    stateless = [
+        item.entity_id
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if not item.disabled and real_hass.states.get(item.entity_id) is None
+    ]
+    assert stateless == []
+    problems = integration_problems(caplog)
+    assert not problems, " | ".join(problems)
 
 
 async def test_home_consumption_follows_the_meter(real_hass):

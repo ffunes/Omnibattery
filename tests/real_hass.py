@@ -61,11 +61,16 @@ def repair_ids(hass) -> set[str]:
 
 
 def integration_problems(caplog) -> list[str]:
-    """WARNING and ERROR records written by the integration."""
+    """The integration's WARNING and ERROR records, and anybody's ERROR.
+
+    Home Assistant itself reports an entity that fails to write its state, a
+    platform that fails to set up or a listener that raises.
+    """
     import logging
 
     return [
         f"{record.levelname} {record.name}: {record.getMessage()}"
         for record in caplog.records
-        if record.name.startswith(LOGGER) and record.levelno >= logging.WARNING
+        if record.levelno >= logging.ERROR
+        or (record.name.startswith(LOGGER) and record.levelno >= logging.WARNING)
     ]

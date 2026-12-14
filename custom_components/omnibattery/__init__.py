@@ -13462,7 +13462,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
                 if solar_profile.invalidate_if_configuration_changed():
                     tracker.start_solar_profile_backfill()
             if (
-                plans_battery
+                has_batteries(updated_entry.data)
                 and controller.predictive_charging_enabled
                 and not controller.predictive_charging_overridden
             ):
