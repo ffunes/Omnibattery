@@ -865,3 +865,56 @@ async def test_the_plan_is_rebuilt_when_the_car_is_identified(monkeypatch):
     manager.prepare_cycle(NOW + timedelta(seconds=60))
     status = manager.status("k")
     assert status["vehicle"] == status["last_vehicle"] == "Tesla"  # the detection again
+
+
+def _plan_manager(monkeypatch, sim):
+    """Cheapest hours with one identified car; the manager and the titles it notified."""
+    from homeassistant.components import persistent_notification
+
+    sent = []
+    monkeypatch.setattr(persistent_notification, "async_create",
+                        lambda hass, message, title=None, notification_id=None: sent.append(title))
+    car = {"name": "Tesla", "soc_sensor": "sensor.soc", "capacity_kwh": 60,
+           "connected_sensor": "binary_sensor.plug"}
+    manager = _manager(sim, control_enabled=False, mode=ev.MODE_CHEAP,
+                       priority=ev.PRIORITY_CAR, vehicles=[car])
+    manager.hass.states = SimpleNamespace(get=lambda e: SimpleNamespace(
+        state={"binary_sensor.plug": "on", "sensor.soc": "40"}.get(e, "off")))
+    monkeypatch.setattr(manager, "_grid_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_battery_w", lambda: 0.0)
+    monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    return manager, sent
+
+
+async def test_no_car_on_the_charger_means_no_plan_and_no_notification(monkeypatch):
+    manager, sent = _plan_manager(monkeypatch, SimCharger(plugged=False))
+    manager.prepare_cycle(NOW)                    # a restart
+    manager.prepare_cycle(NOW + ev.REPLAN_EVERY)  # the hourly re-plan
+    assert "k" not in manager.plans and sent == []
+
+
+async def test_the_plan_goes_when_the_car_leaves_not_on_a_blip_or_offline(monkeypatch):
+    sim = SimCharger()
+    manager, sent = _plan_manager(monkeypatch, sim)
+    manager.prepare_cycle(NOW)
+    assert "k" in manager.plans and len(sent) == 1
+    sim.plugged = False  # a Trydan says "Available" for seconds between transactions
+    manager.prepare_cycle(NOW + timedelta(seconds=5))
+    assert "k" in manager.plans
+    sim.plugged = True
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    sim.telemetry = lambda: ChargerTelemetry(status=STATUS_UNAVAILABLE)
+    manager.prepare_cycle(NOW + timedelta(seconds=15))
+    manager.prepare_cycle(NOW + timedelta(hours=2))
+    assert "k" in manager.plans  # offline is not "no car": the booking holds
+    del sim.telemetry
+    sim.plugged = False  # the car left
+    left = NOW + timedelta(hours=2, seconds=5)
+    manager.prepare_cycle(left)
+    assert "k" in manager.plans
+    manager.prepare_cycle(left + ev.UNPLUG_GRACE)
+    assert "k" not in manager.plans
+    sim.plugged = True  # back: planned again, and the same plan is not told twice
+    manager.prepare_cycle(left + timedelta(minutes=5))
+    assert "k" in manager.plans and len(sent) == 1

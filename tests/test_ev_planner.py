@@ -148,7 +148,9 @@ def _manager(cfg, prices=(0.1, 0.2, 0.3)):
     pricing = SimpleNamespace(get_future_price_slots=lambda horizon_end=None: _slots(prices))
     controller = SimpleNamespace(_pricing_mgr=pricing)
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None))
-    return ev.EVChargingManager(hass, entry, controller, {"k": SimCharger()})
+    manager = ev.EVChargingManager(hass, entry, controller, {"k": SimCharger()})
+    manager._telemetry["k"] = manager.drivers["k"].telemetry()  # a car on the charger
+    return manager
 
 
 def test_override_departure_wins_once_then_the_calendar():
@@ -304,7 +306,11 @@ def test_plan_notification_only_when_the_plan_changes(monkeypatch):
                         lambda hass, message, title=None, notification_id=None: sent.append((title, message)))
     departure = (T0 + timedelta(hours=1)).isoformat()
     manager = _manager({"mode": "cheap", "target_kwh": 1.84, "next_departure": departure, "name": "WB"})
+    plugged = manager._telemetry.pop("k")
     manager.replan("k", T0)
+    assert sent == [] and "k" not in manager.plans  # no car on the charger: no plan, nothing to tell
+    manager._telemetry["k"] = plugged
+    manager.replan("k", T0)  # now with a car: told once
     manager.replan("k", T0)
     assert len(sent) == 1 and sent[0][0] == "EV Charging: plan for WB"
     # The battery plan's table: a row per price, then the total.

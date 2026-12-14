@@ -25,6 +25,7 @@ from ..chargers.base import (
     ChargerDriver,
     ChargerTelemetry,
     STATUS_FAULT,
+    STATUS_IDLE,
 )
 from ..notifications import EV_PLAN, category_enabled, language, notify
 from ..notifications.plan import format_ev_plan_notification
@@ -69,6 +70,7 @@ SOC_HYSTERESIS_PCT = 2.0  # same floor as battery charge hysteresis (#561)
 COMMAND_TIMEOUT_S = 10.0
 MAX_BACKOFF = timedelta(minutes=5)
 REPLAN_EVERY = timedelta(hours=1)
+UNPLUG_GRACE = timedelta(seconds=60)
 RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity  # also catches tomorrow's prices
 REPAIR_AFTER_FAILURES = 5
 DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
@@ -159,6 +161,7 @@ class ChargerState:
     priority: str | None = None
     slot_id: str | None = None
     planned_at: datetime | None = None
+    unplugged_since: datetime | None = None
     offline_since: datetime | None = None
     controlled: bool | None = None     # None until the first cycle
     counts: dict[str, int] = field(default_factory=dict)
@@ -554,7 +557,8 @@ class EVChargingManager:
         return max(0.0, target - (done or 0.0))
 
     def replan(self, key: str, now: datetime | None = None) -> None:
-        """Rebuild the grid plan for Cheap mode or a guaranteed departure."""
+        """Rebuild the grid plan for Cheap mode or a guaranteed departure,
+        only with a car on the charger."""
         from ..pricing.ev_planner import START_COST, plan_ev_charge
 
         now = now or dt_util.utcnow()
@@ -569,7 +573,9 @@ class EVChargingManager:
                 hour=DEFAULT_DEPARTURE_HOUR, minute=0, second=0, microsecond=0)
             if departure <= now:
                 departure += timedelta(days=1)
-        if driver is None or departure is None or not (
+        tel = self._telemetry.get(key)
+        # No car on the charger, no plan: nothing booked, shown or notified.
+        if driver is None or departure is None or tel is None or not tel.plugged or not (
             mode == MODE_CHEAP or cfg.get("guarantee_departure")
         ):
             self.plans.pop(key, None)
@@ -586,7 +592,6 @@ class EVChargingManager:
             slots = []
         slots = [PriceSlot(_utc(s.start), _utc(s.end), s.price) for s in slots]
         caps = driver.capabilities()
-        tel = self._telemetry.get(key)
         # ponytail: no solar credit before departure (conservative); the hourly
         # re-plan shrinks the booking as the sun charges the car. Upgrade path:
         # the daily-operation timeline's projected surplus.
@@ -606,7 +611,7 @@ class EVChargingManager:
             margin_w=self._import_margin_w(key),
             exclude=self._sale_windows(),
             start_cost=START_COST,
-            running=tel is not None and tel.drawing_w > CHARGING_POWER_W,
+            running=tel.drawing_w > CHARGING_POWER_W,
         )
         self._plan_changed(key)
         self._notify_plan(key, cfg, now)
@@ -878,6 +883,14 @@ class EVChargingManager:
             plugged_now = tel.plugged and (previous is None or not previous.plugged)
             if not tel.plugged:
                 self._manual_vehicle.pop(key, None)  # a pick by hand lasts one session
+            if tel.plugged:
+                state.unplugged_since = None
+            elif tel.status == STATUS_IDLE:  # offline or in fault is not "no car"
+                state.unplugged_since = state.unplugged_since or now
+            # The car left: its plan goes. Not on a blip of the status (a Trydan
+            # reports "Available" for seconds between transactions): dropping
+            # and rebuilding the booking would re-plan the batteries twice.
+            gone =state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
                 state.sent_a = state.sent_at = None
@@ -889,7 +902,11 @@ class EVChargingManager:
             self._vehicle[key] = vehicle
             if vehicle is not None and cfg.get("last_vehicle") != vehicle:
                 self._remember_vehicle(key, vehicle)
-            if plugged_now or (wants_plan and (stale or new_car)) or (key in self.plans and not wants_plan):
+            if (
+                plugged_now
+                or (tel.plugged and wants_plan and (stale or new_car))
+                or (key in self.plans and (gone or not wants_plan))
+            ):
                 state.planned_at = now
                 self.replan(key, now)
             priority = self._effective_priority(cfg, soc, state)
