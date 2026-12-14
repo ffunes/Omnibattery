@@ -3485,7 +3485,7 @@ class MarstekVenusPanel extends HTMLElement {
     const brand = document.createElement("div");
     brand.className = "brand";
     brand.innerHTML = `
-      <div class="logo">O</div>
+      <img class="logo" src="${new URL("logo.png", import.meta.url).href}" alt="">
       <div class="btext">
         <div class="bt-name">${this._title()}</div>
         <div class="bt-sub">${this._t("subtitle")}</div>
@@ -9301,9 +9301,7 @@ class MarstekVenusPanel extends HTMLElement {
       }
       .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
       .brand .logo {
-        width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; cursor: pointer;
-        background: var(--accent); color: var(--accent-ink);
-        font-family: var(--font-display); font-weight: 700; font-size: 17px;
+        width: 36px; height: 36px; border-radius: 11px; cursor: pointer;
         box-shadow: 0 5px 16px oklch(0.78 0.15 var(--accent-h) / 0.4);
       }
       .brand .bt-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; }
