@@ -42,6 +42,7 @@ from ..const import (
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_TIBBER,
     PRICE_INTEGRATION_TD20,
+    PRICE_INTEGRATION_FIXED_TARIFF,
     PRICE_INTEGRATION_ZONNEPLAN,
     ZONNEPLAN_EXPORT_BONUS_RATE,
     ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
@@ -161,6 +162,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
+
+# Import curves typed by hand: no sensor, the slots come from the clock.
+_CLOCK_TARIFFS = (PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_FIXED_TARIFF)
 
 
 def _counts_towards_fleet_energy(controller, coordinator) -> bool:
@@ -991,6 +995,9 @@ class PricingManager:
                 unit = state.attributes.get("unit_of_measurement")
                 if unit:
                     return str(unit).replace("EUR/", "€/")
+        if self._controller.price_integration_type == PRICE_INTEGRATION_FIXED_TARIFF:
+            # Typed by hand, in the currency Home Assistant is set to.
+            return f"{self._hass.config.currency}/kWh".replace("EUR/", "€/")
         return "€/kWh"
 
     def _get_current_price(self) -> Optional[float]:
@@ -1003,9 +1010,9 @@ class PricingManager:
                     return slot.price
             return None
 
-        if self._controller.price_integration_type == PRICE_INTEGRATION_TD20:
+        if self._controller.price_integration_type in _CLOCK_TARIFFS:
             now = self._now()
-            for slot in self._td20_price_slots():
+            for slot in self._clock_tariff_price_slots():
                 if slot.start <= now < slot.end:
                     return slot.price
             return None
@@ -1297,6 +1304,24 @@ class PricingManager:
             (today, today + timedelta(days=1)), *prices, ctrl._td20_workdays
         )
 
+    def _fixed_tariff_price_slots(self) -> list:
+        """Slots of the fixed tariff by time bands for today and tomorrow."""
+        ctrl = self._controller
+        bands = getattr(ctrl, "fixed_tariff_bands", None)
+        base_price = getattr(ctrl, "fixed_tariff_base_price", None)
+        if not bands or base_price is None:
+            return []
+        today = self._now().date()
+        return calculations.fixed_tariff_price_slots(
+            (today, today + timedelta(days=1)), bands, base_price, ctrl._td20_workdays
+        )
+
+    def _clock_tariff_price_slots(self) -> list:
+        """Slots of whichever hand-typed tariff is the import curve."""
+        if self._controller.price_integration_type == PRICE_INTEGRATION_FIXED_TARIFF:
+            return self._fixed_tariff_price_slots()
+        return self._td20_price_slots()
+
     async def _maybe_refresh_td20_workdays(self) -> None:
         """Ask the Workday integration whether today and tomorrow are holidays.
 
@@ -1307,7 +1332,7 @@ class PricingManager:
         """
         ctrl = self._controller
         entity_id = getattr(ctrl, "td20_workday_entity", None)
-        if ctrl.price_integration_type != PRICE_INTEGRATION_TD20 or not entity_id:
+        if ctrl.price_integration_type not in _CLOCK_TARIFFS or not entity_id:
             return
         today = self._now().date()
         days = (today, today + timedelta(days=1))
@@ -1328,8 +1353,11 @@ class PricingManager:
             failures = self._record_refresh_result("td20", False)
             (_LOGGER.warning if failures == 1 else _LOGGER.debug)(
                 "Dynamic pricing: workday.check_date on %s failed (%d in a row), "
-                "2.0TD holidays are not applied: %r",
-                entity_id, failures, exc,
+                "%s holidays are not applied: %r",
+                entity_id, failures,
+                "2.0TD" if ctrl.price_integration_type == PRICE_INTEGRATION_TD20
+                else "fixed tariff",
+                exc,
             )
             return
         ctrl._td20_workdays = workdays
@@ -1614,7 +1642,7 @@ class PricingManager:
         if not entity_id and self._td20_export_price() is not None:
             # Flat surplus compensation on the hourly grid of the import curve.
             slots = self._filter_future_slots(
-                normalize_price_slots(self._td20_price_slots()),
+                normalize_price_slots(self._clock_tariff_price_slots()),
                 horizon_end,
                 now=self._now(),
             )
@@ -1645,7 +1673,7 @@ class PricingManager:
 
     def _td20_export_price(self) -> float | None:
         """The flat 2.0TD surplus price, when that tariff is the import curve."""
-        if getattr(self._controller, "price_integration_type", None) != PRICE_INTEGRATION_TD20:
+        if getattr(self._controller, "price_integration_type", None) not in _CLOCK_TARIFFS:
             return None
         return getattr(self._controller, "td20_export_price", None)
 
@@ -1850,6 +1878,11 @@ class PricingManager:
             raw_slots = self._td20_price_slots()
             if not raw_slots:
                 _warn("Dynamic pricing: the 2.0TD period prices are not configured")
+            return raw_slots, "no_slots"
+        if self._controller.price_integration_type == PRICE_INTEGRATION_FIXED_TARIFF:
+            raw_slots = self._fixed_tariff_price_slots()
+            if not raw_slots:
+                _warn("Dynamic pricing: the fixed tariff bands and prices are not configured")
             return raw_slots, "no_slots"
         if self._controller.price_integration_type == PRICE_INTEGRATION_ENERGYZERO:
             raw_slots = self._energyzero_price_slots(self._controller.price_sensor)
@@ -9551,7 +9584,7 @@ class PricingManager:
         # Tibber has no price sensor (service-based); treat it as a valid price source.
         has_price_source = bool(self._controller.price_sensor) or (
             self._controller.price_integration_type
-            in (PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20)
+            in (PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_FIXED_TARIFF)
         )
 
         if mode == PREDICTIVE_MODE_DYNAMIC_PRICING:

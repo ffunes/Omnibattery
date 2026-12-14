@@ -117,3 +117,116 @@ def test_the_spanish_20td_in_three_rows_matches_its_own_provider_for_a_week():
         for quarter in quarterly[index * 4:index * 4 + 4]:
             assert hour.start <= quarter.start and quarter.end <= hour.end
             assert quarter.price == hour.price, quarter.start
+
+
+# ----------------------------------------------------------------------
+# The engine reads the provider like any other curve
+# ----------------------------------------------------------------------
+import asyncio  # noqa: E402
+import logging  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from custom_components.omnibattery.pricing.engine import PricingManager  # noqa: E402
+from custom_components.omnibattery.tracking.savings_tracker import (  # noqa: E402
+    has_price_source,
+)
+
+NIGHT = 0.05
+
+
+def controller(**overrides):
+    values = dict(
+        price_integration_type="fixed_tariff",
+        price_sensor=None,
+        export_price_sensor=None,
+        fixed_tariff_bands=[band("23:00:00", "07:00:00", NIGHT, WEEKDAYS)],
+        fixed_tariff_base_price=BASE,
+        td20_export_price=None,
+        td20_workday_entity=None,
+        _td20_workdays={},
+    )
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def manager(ctrl, now, hass=None):
+    mgr = PricingManager(hass or SimpleNamespace(), ctrl)
+    mgr._now = lambda: now
+    return mgr
+
+
+def test_engine_reads_current_price_and_two_days_of_slots():
+    assert manager(controller(), datetime(2026, 11, 25, 23, 20))._get_current_price() == NIGHT
+    mgr = manager(controller(), datetime(2026, 11, 25, 12))
+    assert mgr._get_current_price() == BASE
+    slots, _status = mgr._raw_price_slots()
+    assert len(slots) == 192
+    assert slots[0].start == datetime(2026, 11, 25) and slots[-1].end == datetime(2026, 11, 27)
+
+
+def test_without_the_base_price_or_the_bands_there_are_no_slots_and_a_warning(caplog):
+    for missing in ({"fixed_tariff_base_price": None}, {"fixed_tariff_bands": None}):
+        caplog.clear()
+        mgr = manager(controller(**missing), datetime(2026, 11, 25, 12))
+        with caplog.at_level(logging.WARNING):
+            assert mgr._raw_price_slots() == ([], "no_slots")
+        assert "fixed tariff bands and prices are not configured" in caplog.text
+        assert mgr._get_current_price() is None
+
+
+def test_surplus_price_is_a_flat_export_curve_on_the_quarter_hour_grid():
+    now = datetime(2026, 11, 25, 12)
+    mgr = manager(controller(td20_export_price=0.04), now)
+    assert mgr._has_export_curve()
+    exports = mgr.get_future_export_price_slots(datetime(2026, 11, 25, 23, 59))
+    assert len(exports) == 48 and {slot.price for slot in exports} == {0.04}
+    assert mgr.current_trade_prices() == (BASE, 0.04, 0.04)
+    assert manager(controller(td20_export_price=0.0), now)._has_export_curve()
+    assert not manager(controller(), now)._has_export_curve()
+
+
+def test_workday_service_prices_the_holiday_of_tomorrow_as_a_sunday():
+    async def async_call(_domain, _service, data, **_kwargs):
+        return {data["entity_id"]: {"workday": data["check_date"] != "2026-12-08"}}
+
+    hass = SimpleNamespace(services=SimpleNamespace(async_call=async_call))
+    ctrl = controller(
+        td20_workday_entity="binary_sensor.workday_sensor",
+        fixed_tariff_bands=[band("08:00:00", "20:00:00", 0.3, WEEKDAYS)],
+    )
+    mgr = manager(ctrl, datetime(2026, 12, 7, 21), hass)
+    asyncio.run(mgr._maybe_refresh_td20_workdays())
+    slots, _status = mgr._raw_price_slots()
+    assert slots[quarters(12)].price == 0.3  # Monday noon
+    assert {slot.price for slot in slots[96:]} == {BASE}  # Tuesday 8 December
+
+
+def test_price_unit_is_the_currency_of_home_assistant():
+    def unit(currency):
+        hass = SimpleNamespace(config=SimpleNamespace(currency=currency))
+        return manager(controller(), datetime(2026, 11, 25, 12), hass)._get_price_unit()
+
+    assert unit("GBP") == "GBP/kWh"
+    assert unit("PLN") == "PLN/kWh"
+    assert unit("EUR") == "€/kWh"
+
+
+def test_the_savings_tracker_counts_it_as_a_price_source():
+    assert has_price_source(controller())
+
+
+def test_price_discharge_control_reads_it_without_a_sensor():
+    calls = []
+    ctrl = controller(
+        predictive_charging_mode="dynamic_pricing",
+        dp_price_discharge_control=True,
+        discharge_price_threshold=0.08,
+        set_discharge_block=lambda *args: calls.append(args[0]),
+        remove_discharge_block=lambda source: calls.append(f"removed {source}"),
+        _price_based_discharge_blocked=False,
+    )
+    manager(ctrl, datetime(2026, 11, 25, 23, 20)).apply_price_discharge_block()
+    assert calls == ["price_discharge"] and ctrl._price_based_discharge_blocked is True
+    ctrl._price_based_discharge_blocked = None
+    manager(ctrl, datetime(2026, 11, 25, 12)).apply_price_discharge_block()
+    assert ctrl._price_based_discharge_blocked is False
