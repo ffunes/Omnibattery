@@ -14,8 +14,8 @@ import math
 
 PHASE_NORMAL, PHASE_FULL, PHASE_TOP = "normal", "full", "top"
 
-# Former SOC bands (enter, leave). Constants: its max SOC cannot serve, an
-# island sets it to 100.
+# Former SOC bands (enter, leave), for a former that charges to 100 %. They
+# hang from its max SOC: one that stops at 80 % is "full" from 70 %.
 FULL_SOC, FULL_EXIT_SOC = 90.0, 85.0
 TOP_SOC, TOP_EXIT_SOC = 97.0, 90.0
 
@@ -38,8 +38,14 @@ FAILED_START_S = 60.0   # a charge that ends sooner had no sun behind it
 RETRY_AFTER_S = 300.0
 
 
-def next_phase(phase: str, soc: float) -> str:
-    """Phase for the former's SOC, with the hysteresis of the two bands."""
+def next_phase(phase: str, soc: float, max_soc: float = 100.0) -> str:
+    """Phase for the former's SOC, with the hysteresis of the two bands.
+
+    Counted down from ``max_soc``: a former that stops charging below 90 %
+    would otherwise stay in "normal", never reach its share, and the supports
+    would wait for it all day with the surplus lost.
+    """
+    soc += 100.0 - max_soc
     if soc >= TOP_SOC or (phase == PHASE_TOP and soc >= TOP_EXIT_SOC):
         return PHASE_TOP
     if soc >= FULL_SOC or (phase != PHASE_NORMAL and soc >= FULL_EXIT_SOC):

@@ -1636,7 +1636,9 @@ class ChargeDischargeController:
         state = getattr(self, "_offgrid_former_state", None)
         if state is None:
             state = self._offgrid_former_state = offgrid_former.FormerState()
-        state.phase = offgrid_former.next_phase(state.phase, float(soc))
+        state.phase = offgrid_former.next_phase(
+            state.phase, float(soc), float(getattr(former, "max_soc", None) or 100)
+        )
         return offgrid_former.limits(
             state.phase,
             former.max_charge_power,

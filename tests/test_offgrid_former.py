@@ -36,6 +36,7 @@ def _former(soc=50, **data):
     former = FakeCoordinator(
         name="Venus 2",
         device_key="venus2",
+        max_soc=100,
         battery_manual_mode_enabled=True,
         data={"battery_soc": soc, "ac_power": 0, **data},
     )
@@ -56,6 +57,15 @@ def test_phase_follows_the_formers_soc_with_both_hysteresis_bands():
         "normal", "normal", "full", "full", "normal",
         "full", "top", "top", "top", "full", "full", "normal",
     ]
+
+
+def test_phase_bands_hang_from_the_formers_own_max_soc():
+    phase = rule.PHASE_NORMAL
+    seen = []
+    for soc in (60, 70, 66, 64, 77, 71, 70, 69):
+        phase = rule.next_phase(phase, soc, max_soc=80)
+        seen.append(phase)
+    assert seen == ["normal", "full", "full", "normal", "top", "top", "top", "full"]
 
 
 def test_thresholds_of_the_reference_venus():
@@ -411,6 +421,16 @@ def test_manual_time_slots_do_not_act_on_the_island():
     ctrl._get_active_slot = lambda *_a: pytest.fail("a manual slot was evaluated")
     asyncio.run(ChargeDischargeController._try_apply_manual_slot(ctrl))
     assert ctrl._manual_slot_owned == set()
+
+
+def test_cycle_feeds_the_supports_when_the_former_stops_below_90():
+    # A former with max SOC 80 % takes a trickle at 72 %: on the fixed bands it
+    # stayed "normal", never reached its 2100 W share and the supports waited.
+    rig = _island(-700, soc=72, pd=250.0)
+    rig.former.max_soc = 80
+    assert rig.cycle() == 250
+    assert rig.ctrl._offgrid_former_state.phase == "full"
+    assert ChargeDischargeController.offgrid_solar_ceiling(rig.ctrl) == (-900.0, "full")
 
 
 def test_cycle_shares_between_two_supports_as_always():

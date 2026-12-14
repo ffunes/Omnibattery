@@ -31,7 +31,7 @@ El diagrama de flujo de energía del tablero utiliza el sensor de red y los dato
 
 La configuración de un medidor de circuito de respaldo crea un **Modo de medidor fuera de la red**. Actívelo cuando la casa funcione sin red: el control usa ese medidor, no se cuenta importación ni exportación, la **Carga Predictiva** y el **Balance Neto** se pausan y la potencia del puerto de respaldo de cada batería cuenta como potencia de batería. Apáguelo para regresar al medidor principal; con precios dinámicos el plan se rehace entonces. Este interruptor de software no habilita la salida de respaldo física (EPS) de la batería.
 
-**Batería que forma la red (opcional)**, en **Opciones → Sensores**, indica la batería cuyo puerto de respaldo mide el medidor off-grid. Con el **Modo de medidor off-grid** activo, esa batería carga primero: las demás solo cargan el excedente que deja y solo descargan mientras ella alimenta la casa, y no se usa el objetivo de red del PD. La regla sigue su SOC:
+**Batería que forma la red (opcional)**, en **Opciones → Sensores**, indica la batería cuyo puerto de respaldo mide el medidor off-grid. Con el **Modo de medidor off-grid** activo, esa batería carga primero: las demás solo cargan el excedente que deja y solo descargan mientras ella alimenta la casa, y no se usa el objetivo de red del PD. La regla sigue su SOC, contado desde su propio SOC máximo (las cifras son para un máximo del 100 %; con el 80 % son 70, 65 y 77 %):
 
 | SOC de la batería que forma la red | Las demás baterías |
 |---|---|
