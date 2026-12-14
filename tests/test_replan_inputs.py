@@ -101,6 +101,7 @@ RELOAD = {
     "fixed_tariff_bands",
     "fixed_tariff_base_price",
     "meter_inverted",
+    "offgrid_grid_former",
     "offgrid_meter_inverted",
     "offgrid_power_sensor",
     "predictive_charging_mode",

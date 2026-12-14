@@ -150,6 +150,7 @@ CONF_MAX_CONTRACTED_POWER = "max_contracted_power"
 CONF_OFFGRID_POWER_SENSOR = "offgrid_power_sensor"
 CONF_OFFGRID_METER_INVERTED = "offgrid_meter_inverted"
 CONF_OFFGRID_MODE_ENABLED = "offgrid_mode_enabled"
+CONF_OFFGRID_GRID_FORMER = "offgrid_grid_former"  # device_key of the battery forming the island
 
 # Optional three-phase current protection.  The main consumption sensor remains
 # the only control input; these current sensors are safety limits for the phase

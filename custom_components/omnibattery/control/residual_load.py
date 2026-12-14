@@ -99,7 +99,11 @@ def uncovered_load_w(controller, grid_w):
     if not coordinators:
         return None
     total = float(grid_w)
+    # In island the meter IS the grid former's port: it is not a term of its own.
+    former = getattr(controller, "_offgrid_former", lambda: None)()
     for coordinator in coordinators:
+        if coordinator is former:
+            continue
         contribution = _battery_ac_power_w(coordinator)
         if contribution is None:
             return None

@@ -1136,6 +1136,7 @@
           "consumption_sensor": "Capteur de consommation réseau",
           "offgrid_power_sensor": "Capteur de puissance hors réseau (facultatif)",
           "offgrid_meter_inverted": "Signe du compteur hors réseau inversé",
+          "offgrid_grid_former": "Batterie qui forme le réseau (facultatif)",
           "solar_forecast_sensor": "Capteur de prévision solaire de la journée entière (ancien)",
           "solar_forecast_remaining_sensor": "Capteur de prévision solaire restante aujourd'hui (recommandé)",
           "solar_production_sensor": "Capteur de production solaire (optionnel)",
@@ -1147,6 +1148,7 @@
           "consumption_sensor": "Capteur temps réel de puissance importée (+) ou exportée (-) vers le réseau. Des mises à jour toutes les 1-2 secondes sont recommandées. Les capteurs plus lents sont acceptés, mais les mesures retardées réduisent la qualité de régulation ; la dernière mesure est suivie pendant 65 secondes au maximum.",
           "offgrid_power_sensor": "Compteur W/kW séparé pour le circuit secouru. Il doit être différent du capteur réseau normal. Sa configuration expose un interrupteur logiciel qui sélectionne cette source pour la régulation. Tant qu'il est activé, il n'y a pas de réseau : aucune importation ni exportation n'est comptée et la Charge Prédictive est en pause. Elle n'active pas le port physique hors réseau/EPS de la batterie.",
           "offgrid_meter_inverted": "Activez cette option lorsque le capteur hors réseau utilise la convention opposée : positif = exportation et négatif = consommation. Elle ne s'applique que lorsque le mode compteur hors réseau est actif.",
+          "offgrid_grid_former": "La batterie qui forme le réseau du circuit secouru, dont le capteur hors réseau mesure le port. Lorsque le mode compteur hors réseau est actif, elle charge en premier : les autres batteries ne chargent que le surplus qu'elle laisse et ne déchargent que lorsqu'elle alimente la maison, et la puissance réseau cible du PD n'est pas utilisée. Un capteur avec le plafond pour un limiteur solaire externe est ajouté. Laissez vide pour conserver le comportement actuel.",
           "solar_forecast_sensor": "Ancien capteur fournissant la prévision solaire de la journée entière. Les installations existantes peuvent continuer à l'utiliser pendant la transition ; pour les nouvelles configurations, préférez Restant aujourd'hui.",
           "solar_forecast_remaining_sensor": "Capteur fournissant la production solaire encore attendue aujourd'hui en kWh. Lors de l'enregistrement, il remplace l'ancienne prévision de la journée entière et n'est jamais diminué de la production déjà mesurée.",
           "solar_production_sensor": "Capteur de puissance de production photovoltaïque en temps réel (W/kW) d'un onduleur externe non raccordé aux entrées MPPT de la batterie. Utilisé pour afficher le nœud Solaire dans le diagramme de flux d'énergie du tableau de bord. Laissez vide si vos panneaux alimentent directement le MPPT de la batterie.",
@@ -2326,6 +2328,9 @@
       },
       "system_battery_cell_power": {
         "name": "Puissance de cellule batterie du système"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Plafond Solaire Hors Réseau"
       },
       "system_solar_power": {
         "name": "Puissance Solaire Totale"
