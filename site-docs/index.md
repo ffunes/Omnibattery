@@ -12,6 +12,8 @@ Omnibattery connects compatible home batteries to Home Assistant so they can fol
 
 Check [whether your exact battery is compatible](compatibility.md) before installing.
 
+**No battery?** Omnibattery also runs with only the grid sensor, to charge an electric car from solar surplus or in the cheapest hours: see [EV charger without batteries](configuration/ev-chargers.md#without-batteries).
+
 ## Supported brands at a glance
 
 | Brand | How Omnibattery connects | Start here |

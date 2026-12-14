@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Configure Omnibattery",
-        "description": "Select the sensor that measures grid import/export power. Optionally, configure the solar forecast sensor for advanced features.",
+        "description": "Select the sensor that measures grid import/export power. Optionally, configure the solar forecast sensor for advanced features. Without batteries only the grid sensor is needed: the off-grid sensor and the solar forecast are for batteries.",
         "data": {
           "consumption_sensor": "Grid consumption sensor",
           "offgrid_power_sensor": "Off-grid power sensor (optional)",
@@ -163,9 +163,19 @@
       },
       "batteries": {
         "title": "Number of batteries",
-        "description": "How many batteries do you have installed?",
+        "description": "How many batteries do you have installed? Enter 0 if you have none: the integration then works with the grid meter, the prices and an EV charger.",
         "data": {
           "num_batteries": "Number of batteries"
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Without batteries the prices are for the EV charger: Cheapest hours books the cheapest hours before the car leaves, and the cost of the day is counted. You can change this later in Configure → Prices.",
+        "data": {
+          "configure_prices": "Configure a price source"
+        },
+        "data_description": {
+          "configure_prices": "A price integration (Nord Pool, Tibber, PVPC...) or a fixed tariff by time bands. Without one, Cheapest hours has no prices to choose from."
         }
       },
       "battery_brand": {
@@ -616,7 +626,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
-        "description": "Choose your price providers. The next screen asks only for what they need.",
+        "description": "Choose your price providers. The next screen asks only for what they need. Without batteries the car only uses the purchase price: the export price and the solar forecast can stay empty.",
         "data": {
           "price_integration_type": "Price integration",
           "export_price_integration_type": "Export price integration (optional)",
@@ -1069,7 +1079,11 @@
       "reconfigure_successful": "Battery connection settings updated successfully.",
       "no_legacy_entries": "No legacy Marstek Venus configuration was found to migrate.",
       "migration_successful": "Migrated {count} configuration(s) to Omnibattery. Your entities, history and settings were preserved.",
-      "restore_successful": "Restored {count} configuration(s). Your entities, history and settings were recovered."
+      "restore_successful": "Restored {count} configuration(s). Your entities, history and settings were recovered.",
+      "no_batteries": "No batteries are configured, so there is no battery connection to change. Add one in Configure → Batteries."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery is set up without batteries. Next step: open Configure → EV chargers on the integration and add your charger."
     }
   },
   "options": {
@@ -1096,7 +1110,8 @@
           "capacity_protection": "Capacity protection",
           "hourly_balance": "Hourly net balance",
           "pd_advanced": "PD controller (advanced)",
-          "chargers": "EV chargers"
+          "chargers": "EV chargers",
+          "prices": "Prices"
         }
       },
       "sensors": {
@@ -1164,9 +1179,19 @@
       },
       "battery_count": {
         "title": "Number of batteries",
-        "description": "Modify the number of batteries. If you reduce the number, the last configured batteries will be removed.",
+        "description": "Modify the number of batteries. If you reduce the number, the last configured batteries will be removed. Set it to 0 to remove them all and keep the grid meter, the prices and the EV charger.",
         "data": {
           "num_batteries": "Number of batteries"
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Without batteries the prices are for the EV charger: Cheapest hours books the cheapest hours before the car leaves, and the cost of the day is counted. You can change this later in Configure → Prices.",
+        "data": {
+          "configure_prices": "Configure a price source"
+        },
+        "data_description": {
+          "configure_prices": "A price integration (Nord Pool, Tibber, PVPC...) or a fixed tariff by time bands. Without one, Cheapest hours has no prices to choose from."
         }
       },
       "battery_brand": {
@@ -1524,7 +1549,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
-        "description": "Choose your price providers. The next screen asks only for what they need.",
+        "description": "Choose your price providers. The next screen asks only for what they need. Without batteries the car only uses the purchase price: the export price and the solar forecast can stay empty.",
         "data": {
           "price_integration_type": "Price integration",
           "export_price_integration_type": "Export price integration (optional)",

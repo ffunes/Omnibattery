@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Omnibattery konfigurieren",
-        "description": "Wählen Sie den Sensor aus, der die Netzimport-/Exportleistung misst. Optional können Sie den Solarprognose-Sensor für erweiterte Funktionen konfigurieren.",
+        "description": "Wählen Sie den Sensor aus, der die Netzimport-/Exportleistung misst. Optional können Sie den Solarprognose-Sensor für erweiterte Funktionen konfigurieren. Ohne Batterien wird nur der Netzsensor benötigt: Der Off-Grid-Sensor und die Solarprognose sind für Batterien.",
         "data": {
           "consumption_sensor": "Netzverbrauchssensor",
           "offgrid_power_sensor": "Off-Grid-Leistungssensor (optional)",
@@ -161,9 +161,19 @@
       },
       "batteries": {
         "title": "Anzahl der Batterien",
-        "description": "Wie viele Batterien haben Sie installiert?",
+        "description": "Wie viele Batterien haben Sie installiert? Geben Sie 0 ein, wenn Sie keine haben: Die Integration arbeitet dann mit dem Netzzähler, den Preisen und einem E-Auto-Ladegerät.",
         "data": {
           "num_batteries": "Anzahl der Batterien"
+        }
+      },
+      "prices": {
+        "title": "Preise",
+        "description": "Ohne Batterien sind die Preise für das E-Auto-Ladegerät: Günstigste Stunden reserviert die günstigsten Stunden vor der Abfahrt, und die Tageskosten werden berechnet. Das lässt sich später unter Konfigurieren → Preise ändern.",
+        "data": {
+          "configure_prices": "Eine Preisquelle einrichten"
+        },
+        "data_description": {
+          "configure_prices": "Eine Preisintegration (Nord Pool, Tibber, PVPC...) oder ein fester Tarif nach Zeitfenstern. Ohne sie hat Günstigste Stunden keine Preise zur Auswahl."
         }
       },
       "battery_brand": {
@@ -531,7 +541,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Konfiguration dynamischer Preisladung",
-        "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen.",
+        "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen. Ohne Batterien nutzt das Auto nur den Einkaufspreis: Exportpreis und Solarprognose können leer bleiben.",
         "data": {
           "price_integration_type": "Preisintegration",
           "export_price_integration_type": "Integration für den Exportpreis (optional)",
@@ -1074,7 +1084,11 @@
       "reconfigure_successful": "Verbindungseinstellungen der Batterie erfolgreich aktualisiert.",
       "no_legacy_entries": "Es wurde keine ältere Marstek Venus-Konfiguration zum Migrieren gefunden.",
       "migration_successful": "Es wurden {count} Konfiguration(en) zu Omnibattery migriert. Ihre Entitäten, der Verlauf und die Einstellungen wurden beibehalten.",
-      "restore_successful": "{count} Konfiguration(en) wiederhergestellt. Deine Entitäten, der Verlauf und die Einstellungen wurden wiederhergestellt."
+      "restore_successful": "{count} Konfiguration(en) wiederhergestellt. Deine Entitäten, der Verlauf und die Einstellungen wurden wiederhergestellt.",
+      "no_batteries": "Es sind keine Batterien konfiguriert, also gibt es keine Batterieverbindung zu ändern. Fügen Sie eine unter Konfigurieren → Batterien hinzu."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery ist ohne Batterien eingerichtet. Nächster Schritt: Öffnen Sie in der Integration Konfigurieren → E-Auto-Ladegeräte und fügen Sie Ihr Ladegerät hinzu."
     }
   },
   "options": {
@@ -1126,7 +1140,8 @@
           "capacity_protection": "Kapazitätsschutz",
           "pd_advanced": "PD-Regler (erweitert)",
           "hourly_balance": "Stündliche Netzbalance",
-          "chargers": "E-Auto-Ladegeräte"
+          "chargers": "E-Auto-Ladegeräte",
+          "prices": "Preise"
         }
       },
       "sensors": {
@@ -1167,9 +1182,19 @@
       },
       "battery_count": {
         "title": "Anzahl der Batterien",
-        "description": "Ändern Sie die Anzahl der Batterien. Wenn Sie die Anzahl reduzieren, werden die zuletzt konfigurierten Batterien entfernt.",
+        "description": "Ändern Sie die Anzahl der Batterien. Wenn Sie die Anzahl reduzieren, werden die zuletzt konfigurierten Batterien entfernt. Mit 0 werden alle entfernt; es bleiben der Netzzähler, die Preise und das E-Auto-Ladegerät.",
         "data": {
           "num_batteries": "Anzahl der Batterien"
+        }
+      },
+      "prices": {
+        "title": "Preise",
+        "description": "Ohne Batterien sind die Preise für das E-Auto-Ladegerät: Günstigste Stunden reserviert die günstigsten Stunden vor der Abfahrt, und die Tageskosten werden berechnet. Das lässt sich später unter Konfigurieren → Preise ändern.",
+        "data": {
+          "configure_prices": "Eine Preisquelle einrichten"
+        },
+        "data_description": {
+          "configure_prices": "Eine Preisintegration (Nord Pool, Tibber, PVPC...) oder ein fester Tarif nach Zeitfenstern. Ohne sie hat Günstigste Stunden keine Preise zur Auswahl."
         }
       },
       "battery_brand": {
@@ -1533,7 +1558,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Konfiguration dynamischer Preisladung",
-        "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen.",
+        "description": "Wählen Sie Ihre Preisanbieter. Der nächste Schritt fragt nur ab, was diese benötigen. Ohne Batterien nutzt das Auto nur den Einkaufspreis: Exportpreis und Solarprognose können leer bleiben.",
         "data": {
           "price_integration_type": "Preisintegration",
           "export_price_integration_type": "Integration für den Exportpreis (optional)",

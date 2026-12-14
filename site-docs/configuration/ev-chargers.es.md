@@ -11,6 +11,24 @@ Omnibattery puede gobernar un wallbox junto con las baterías: fija la corriente
 
 **No lo necesitas si** otro sistema (evcc, la app del wallbox) ya controla la corriente. En ese caso añade el wallbox como [dispositivo excluido](excluded-devices.md). Nunca configures los dos para el mismo wallbox: Omnibattery crea un aviso en Reparaciones e ignora el excluido.
 
+## Sin baterías {#without-batteries}
+
+Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, sube el número en **Configurar → Baterías**.
+
+| Qué funciona | Cómo |
+|---|---|
+| **Solar** y **Solar + mínimo** | Con la exportación que ve el sensor de red: no hace falta sensor solar ni previsión. Sin paneles, Solar espera y Solar + mínimo carga al mínimo |
+| **Horas baratas** y **Garantizar salida** | Necesitan un origen de precios: marca **Configurar un origen de precios** en el asistente, o abre **Configurar → Precios**. Sirve cualquier proveedor de Precios Dinámicos, incluida la tarifa fija por franjas |
+| **Rápido** y **Programado** | Igual que con baterías |
+| Importación máxima de red y límites por fase | El coche se recorta para no superarlos, igual que con baterías |
+| Consumo de casa y energía del día | Con el sensor de red, más el sensor de producción solar si lo tienes. El coste del día necesita un origen de precios |
+
+Lo que no hay:
+
+- No hay entidades de batería, ni pestaña Baterías, ni batería en el panel; tampoco franjas horarias, carga predictiva, carga completa semanal ni el resto de funciones de batería. El cargador no tiene **Prioridad del excedente**, **La batería puede alimentar al coche** ni **SOC de reserva para la casa**.
+- Los precios salen solo de Precios Dinámicos. Time Slot y Precio en tiempo real son formas de cargar una batería y no dan al coche un precio por hora. Sin origen de precios, Horas baratas no reserva nada.
+- Poner el número de baterías a 0 en una instalación que las tenía elimina las baterías, sus dispositivos y sus entidades, y apaga las funciones de batería que seguirían actuando: modo manual, carga completa semanal, retraso de carga, el techo de precio de carga y la carga predictiva en modo Time Slot o Precio en tiempo real.
+
 ## Antes de empezar
 
 Elige cómo habla Omnibattery con el cargador:
@@ -73,4 +91,4 @@ El plan de carga se rehace cuando el coche se identifica o cambia. Con un solo c
 
 - Un solo cargador. Sin cambio 1↔3 fases: un coche trifásico necesita unos 4,1 kW de excedente para arrancar en modo Solar.
 - Con el backend de entidades, lo que hace el cargador cuando falta Omnibattery depende de su integración.
-- Aún sin validar en hardware real: cuenta tu modelo de cargador y los resultados en la discusión de Feature Ideas.
+- Sigue en beta: probado en hardware real con un solo cargador (V2C Trydan, por OCPP). Cuenta tu modelo de cargador y los resultados en la discusión de Feature Ideas.

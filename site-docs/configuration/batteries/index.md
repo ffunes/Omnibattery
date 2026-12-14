@@ -26,7 +26,7 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 ## Add each battery
 
 1. Open **Settings → Devices & services → Add integration** and select **Omnibattery**. For an existing installation, open Omnibattery and choose **Configure**.
-2. Choose the number of battery units in the installation.
+2. Choose the number of battery units in the installation. **0** means no batteries: Omnibattery then manages only an [EV charger](../ev-chargers.md#without-batteries). In an existing installation, 0 removes every battery, its device and its entities.
 3. Select the brand or connection route for the first battery.
 4. Follow its setup guide, then repeat the brand and connection steps for each remaining unit.
 5. Complete the common power and state-of-charge limits.

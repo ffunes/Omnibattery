@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Configura Omnibattery",
-        "description": "Selecciona el sensor que mesura la importació/exportació de la xarxa elèctrica. Opcionalment, configura el sensor de predicció solar per a funcions avançades.",
+        "description": "Selecciona el sensor que mesura la importació/exportació de la xarxa elèctrica. Opcionalment, configura el sensor de predicció solar per a funcions avançades. Sense bateries només cal el sensor de xarxa: el sensor off-grid i la previsió solar són per a les bateries.",
         "data": {
           "consumption_sensor": "Sensor de consum de la xarxa",
           "offgrid_power_sensor": "Sensor de potència off-grid (opcional)",
@@ -161,9 +161,19 @@
       },
       "batteries": {
         "title": "Nombre de bateries",
-        "description": "Quantes bateries tens instal·lades?",
+        "description": "Quantes bateries tens instal·lades? Posa 0 si no en tens cap: la integració funciona llavors amb el comptador de xarxa, els preus i un carregador de cotxe.",
         "data": {
           "num_batteries": "Nombre de bateries"
+        }
+      },
+      "prices": {
+        "title": "Preus",
+        "description": "Sense bateries, els preus són per al carregador del cotxe: Hores barates reserva les hores més barates abans de la sortida del cotxe, i es calcula el cost del dia. Ho pots canviar més endavant a Configura → Preus.",
+        "data": {
+          "configure_prices": "Configura un origen de preus"
+        },
+        "data_description": {
+          "configure_prices": "Una integració de preus (Nord Pool, Tibber, PVPC...) o una tarifa fixa per franges horàries. Sense ell, Hores barates no té preus entre els quals triar."
         }
       },
       "battery_brand": {
@@ -531,7 +541,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Càrrega predictiva — Preu dinàmic",
-        "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten.",
+        "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten. Sense bateries el cotxe només fa servir el preu de compra: el preu d'exportació i la previsió solar poden quedar buits.",
         "data": {
           "price_integration_type": "Integració de preus",
           "export_price_integration_type": "Integració del preu d'exportació (opcional)",
@@ -1074,7 +1084,11 @@
       "reconfigure_successful": "Configuració de connexió de bateria actualitzada correctament.",
       "no_legacy_entries": "No s’ha trobat cap configuració antiga de Marstek Venus per migrar.",
       "migration_successful": "S’han migrat {count} configuració/ons a Omnibattery. Les teves entitats, historial i ajustos s’han conservat.",
-      "restore_successful": "S'han restaurat {count} configuració(ns). Les teves entitats, historial i ajustos s'han recuperat."
+      "restore_successful": "S'han restaurat {count} configuració(ns). Les teves entitats, historial i ajustos s'han recuperat.",
+      "no_batteries": "No hi ha bateries configurades, així que no hi ha cap connexió de bateria per canviar. Afegeix-ne una a Configura → Bateries."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery queda configurat sense bateries. Pas següent: obre Configura → Carregadors VE a la integració i afegeix el teu carregador."
     }
   },
   "options": {
@@ -1126,7 +1140,8 @@
           "capacity_protection": "Protecció de capacitat",
           "hourly_balance": "Balanç net horari",
           "pd_advanced": "Controlador PD (avançat)",
-          "chargers": "Carregadors VE"
+          "chargers": "Carregadors VE",
+          "prices": "Preus"
         }
       },
       "sensors": {
@@ -1167,9 +1182,19 @@
       },
       "battery_count": {
         "title": "Nombre de bateries",
-        "description": "Modifica el nombre de bateries. Si reduceixes el nombre, s'eliminaran les últimes bateries configurades.",
+        "description": "Modifica el nombre de bateries. Si reduceixes el nombre, s'eliminaran les últimes bateries configurades. Posa 0 per treure-les totes i quedar-te amb el comptador de xarxa, els preus i el carregador del cotxe.",
         "data": {
           "num_batteries": "Nombre de bateries"
+        }
+      },
+      "prices": {
+        "title": "Preus",
+        "description": "Sense bateries, els preus són per al carregador del cotxe: Hores barates reserva les hores més barates abans de la sortida del cotxe, i es calcula el cost del dia. Ho pots canviar més endavant a Configura → Preus.",
+        "data": {
+          "configure_prices": "Configura un origen de preus"
+        },
+        "data_description": {
+          "configure_prices": "Una integració de preus (Nord Pool, Tibber, PVPC...) o una tarifa fixa per franges horàries. Sense ell, Hores barates no té preus entre els quals triar."
         }
       },
       "battery_brand": {
@@ -1533,7 +1558,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Càrrega predictiva — Preu dinàmic",
-        "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten.",
+        "description": "Tria els teus proveïdors de preu. La pantalla següent només demana el que necessiten. Sense bateries el cotxe només fa servir el preu de compra: el preu d'exportació i la previsió solar poden quedar buits.",
         "data": {
           "price_integration_type": "Integració de preus",
           "export_price_integration_type": "Integració del preu d'exportació (opcional)",

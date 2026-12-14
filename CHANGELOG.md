@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Use without batteries, for the EV charger**: the number of batteries can be 0, in the setup wizard and in Options → Batteries. The integration then keeps the grid meter, the prices (Dynamic Pricing providers only, the fixed tariff included) and the charger: Solar from the meter's export, Cheapest hours, Fast and Scheduled under the maximum grid import. No battery entities, plan, notices or panel parts are created. Going from batteries to 0 removes them and switches the battery features off.
 - **Fixed tariff by time bands price provider**: Dynamic Pricing for contracts with fixed prices by time of day (day/night, Economy 7, Octopus Go, dal/normaal, Italy's F1/F2/F3), with no price sensor. Type up to four bands with their days and price, plus the price of the rest of the day, in Home Assistant's currency; the surplus price and the Workday entity (holidays priced as Sundays) are optional. The Time Slot screen points to it.
 - **Grid-forming battery charges first in off-grid meter mode**: Options → Sensors → *Grid-forming battery*. While the off-grid switch is on, the other batteries only take the surplus it leaves and only discharge while it carries the house; new sensor *Off-grid Solar Ceiling* to copy to an external solar limiter.
 - **EnerPrice (Netherlands) import-price provider** (PR#1042): added directly in the Dynamic Pricing selector, reusing the ENTSO-e format. Thanks to @LenFaki.

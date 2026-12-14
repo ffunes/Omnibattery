@@ -257,3 +257,29 @@ def test_dynamic_pricing_survives_the_last_battery():
     data = {"enable_predictive_charging": True, "predictive_charging_mode": "dynamic_pricing"}
 
     assert settings_without_batteries(data) == {}
+
+
+# ------------------------------------------------------------------ texts
+
+
+def test_every_new_text_exists_in_all_languages():
+    import json
+    from pathlib import Path
+
+    base = Path("custom_components/omnibattery")
+    files = [base / "strings.json", *sorted((base / "translations").glob("*.json"))]
+    assert len(files) == 7
+    for path in files:
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        config, options = texts["config"], texts["options"]
+        for flow in (config, options):
+            step = flow["step"]["prices"]
+            assert step["title"] and step["description"], path.name
+            assert step["data"]["configure_prices"], path.name
+            assert step["data_description"]["configure_prices"], path.name
+        assert options["step"]["init"]["menu_options"]["prices"], path.name
+        assert config["abort"]["no_batteries"], path.name
+        assert config["create_entry"]["no_batteries"], path.name
+        # the selector says what 0 means, on both screens that show it
+        assert "0" in config["step"]["batteries"]["description"], path.name
+        assert "0" in options["step"]["battery_count"]["description"], path.name

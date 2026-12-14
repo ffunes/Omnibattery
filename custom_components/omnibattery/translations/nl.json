@@ -110,7 +110,7 @@
       },
       "user": {
         "title": "Omnibattery configureren",
-        "description": "Selecteer de sensor die het netimport/-exportvermogen meet. Optioneel kunt u de zonne-voorspellingssensor configureren voor geavanceerde functies.",
+        "description": "Selecteer de sensor die het netimport/-exportvermogen meet. Optioneel kunt u de zonne-voorspellingssensor configureren voor geavanceerde functies. Zonder batterijen is alleen de netsensor nodig: de off-grid-sensor en de zonne-voorspelling zijn voor batterijen.",
         "data": {
           "consumption_sensor": "Netverbruikssensor",
           "offgrid_power_sensor": "Off-grid vermogenssensor (optioneel)",
@@ -161,9 +161,19 @@
       },
       "batteries": {
         "title": "Aantal batterijen",
-        "description": "Hoeveel batterijen heeft u geïnstalleerd?",
+        "description": "Hoeveel batterijen heeft u geïnstalleerd? Vul 0 in als u er geen heeft: de integratie werkt dan met de netmeter, de prijzen en een EV-lader.",
         "data": {
           "num_batteries": "Aantal batterijen"
+        }
+      },
+      "prices": {
+        "title": "Prijzen",
+        "description": "Zonder batterijen zijn de prijzen voor de EV-lader: Goedkoopste uren reserveert de goedkoopste uren vóór het vertrek van de auto, en de kosten van de dag worden berekend. Je kunt dit later wijzigen via Configureren → Prijzen.",
+        "data": {
+          "configure_prices": "Een prijsbron instellen"
+        },
+        "data_description": {
+          "configure_prices": "Een prijsintegratie (Nord Pool, Tibber, PVPC...) of een vast tarief per tijdvak. Zonder prijsbron heeft Goedkoopste uren geen prijzen om uit te kiezen."
         }
       },
       "battery_brand": {
@@ -531,7 +541,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
-        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
+        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben. Zonder batterijen gebruikt de auto alleen de inkoopprijs: de exportprijs en de zonne-voorspelling mogen leeg blijven.",
         "data": {
           "price_integration_type": "Prijsintegratie",
           "export_price_integration_type": "Integratie voor de exportprijs (optioneel)",
@@ -1074,7 +1084,11 @@
       "reconfigure_successful": "Verbindingsinstellingen van de batterij succesvol bijgewerkt.",
       "no_legacy_entries": "Er is geen bestaande Marstek Venus-configuratie gevonden om te migreren.",
       "migration_successful": "{count} configuratie(s) zijn gemigreerd naar Omnibattery. Uw entiteiten, geschiedenis en instellingen zijn behouden.",
-      "restore_successful": "{count} configuratie(s) hersteld. Je entiteiten, geschiedenis en instellingen zijn hersteld."
+      "restore_successful": "{count} configuratie(s) hersteld. Je entiteiten, geschiedenis en instellingen zijn hersteld.",
+      "no_batteries": "Er zijn geen batterijen geconfigureerd, dus er is geen batterijverbinding om te wijzigen. Voeg er een toe via Configureren → Batterijen."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery is ingesteld zonder batterijen. Volgende stap: open Configureren → EV-laders in de integratie en voeg je lader toe."
     }
   },
   "options": {
@@ -1126,7 +1140,8 @@
           "capacity_protection": "Capaciteitsbescherming",
           "pd_advanced": "PD-regelaar (geavanceerd)",
           "hourly_balance": "Uurlijks netsaldo",
-          "chargers": "EV-laders"
+          "chargers": "EV-laders",
+          "prices": "Prijzen"
         }
       },
       "sensors": {
@@ -1167,9 +1182,19 @@
       },
       "battery_count": {
         "title": "Aantal batterijen",
-        "description": "Wijzig het aantal batterijen. Als u het aantal vermindert, worden de laatst geconfigureerde batterijen verwijderd.",
+        "description": "Wijzig het aantal batterijen. Als u het aantal vermindert, worden de laatst geconfigureerde batterijen verwijderd. Vul 0 in om ze allemaal te verwijderen en alleen de netmeter, de prijzen en de EV-lader te houden.",
         "data": {
           "num_batteries": "Aantal batterijen"
+        }
+      },
+      "prices": {
+        "title": "Prijzen",
+        "description": "Zonder batterijen zijn de prijzen voor de EV-lader: Goedkoopste uren reserveert de goedkoopste uren vóór het vertrek van de auto, en de kosten van de dag worden berekend. Je kunt dit later wijzigen via Configureren → Prijzen.",
+        "data": {
+          "configure_prices": "Een prijsbron instellen"
+        },
+        "data_description": {
+          "configure_prices": "Een prijsintegratie (Nord Pool, Tibber, PVPC...) of een vast tarief per tijdvak. Zonder prijsbron heeft Goedkoopste uren geen prijzen om uit te kiezen."
         }
       },
       "battery_brand": {
@@ -1533,7 +1558,7 @@
       },
       "dynamic_pricing_config": {
         "title": "Configuratie dynamische prijslading",
-        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben.",
+        "description": "Kies je prijsleveranciers. Het volgende scherm vraagt alleen wat zij nodig hebben. Zonder batterijen gebruikt de auto alleen de inkoopprijs: de exportprijs en de zonne-voorspelling mogen leeg blijven.",
         "data": {
           "price_integration_type": "Prijsintegratie",
           "export_price_integration_type": "Integratie voor de exportprijs (optioneel)",
