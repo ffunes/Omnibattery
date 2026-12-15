@@ -3554,6 +3554,15 @@
           "automatic": "Automatic (by hours to full)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Charge priority with observed batteries",
+        "state": {
+          "none": "No priority (whoever reacts first)",
+          "observed_first": "Observed battery first",
+          "fleet_first": "Controlled batteries first",
+          "by_soc": "Lowest state of charge first"
+        }
+      },
       "primary_battery": {
         "name": "Primary battery",
         "state": {

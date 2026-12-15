@@ -3541,6 +3541,15 @@
           "automatic": "Automatisch (nach Ladedauer)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Ladepriorität mit nicht gesteuerten Batterien",
+        "state": {
+          "none": "Keine Priorität (wer zuerst reagiert)",
+          "observed_first": "Nicht gesteuerte Batterie zuerst",
+          "fleet_first": "Gesteuerte Batterien zuerst",
+          "by_soc": "Niedrigster Ladestand zuerst"
+        }
+      },
       "primary_battery": {
         "name": "Primärbatterie",
         "state": {

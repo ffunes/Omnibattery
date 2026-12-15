@@ -80,6 +80,7 @@ LIVE = {
     "min_charge_power",
     "min_discharge_power",
     "no_pd_mode_enabled",
+    "observed_charge_priority",
     "offgrid_mode_enabled",
     "primary_battery",
     "primary_feedforward_enabled",

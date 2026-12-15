@@ -127,6 +127,8 @@ from .const import (
     CONF_NO_PD_MODE_ENABLED,
     CONF_CHARGE_PRIORITY,
     DEFAULT_CHARGE_PRIORITY,
+    CONF_OBSERVED_CHARGE_PRIORITY,
+    DEFAULT_OBSERVED_CHARGE_PRIORITY,
     CONF_PRIMARY_BATTERY,
     DEFAULT_PRIMARY_BATTERY,
     CONF_PRIMARY_FEEDFORWARD_ENABLED,
@@ -247,14 +249,15 @@ from .const import (
     DEBUG_CONTROL_LOOP_DETAIL,
 )
 from .infra.lifecycle import is_reload_pending
-from .control.autonomous_mode import AutonomousBatteryModeManager
+from .control.autonomous_mode import GRID_TARGET_W, AutonomousBatteryModeManager
 from .control.charge_delay import ChargeDelayManager, _plan_owns_delay
-from .control import offgrid_former
+from .control import observed_priority, offgrid_former
 from .control.residual_load import apply_guards, guards_pending
 from .drivers.base import (
     AC_REGISTER_ONLY,
     DELIVERED_AC_POWER_KEY,
     InverterStatus,
+    NativeOperatingMode,
     can_take_setpoint,
     has_connected_mppt_pv,
     is_observed,
@@ -875,6 +878,9 @@ class ChargeDischargeController:
         # Which battery is filled first, which serves the house first, and whether
         # that one is handed the real demand instead of waiting for a grid error.
         self.charge_priority = config_entry.data.get(CONF_CHARGE_PRIORITY, DEFAULT_CHARGE_PRIORITY)
+        self.observed_charge_priority = config_entry.data.get(
+            CONF_OBSERVED_CHARGE_PRIORITY, DEFAULT_OBSERVED_CHARGE_PRIORITY
+        )
         self.primary_battery = config_entry.data.get(CONF_PRIMARY_BATTERY, DEFAULT_PRIMARY_BATTERY)
         self.primary_feedforward_enabled = config_entry.data.get(
             CONF_PRIMARY_FEEDFORWARD_ENABLED, DEFAULT_PRIMARY_FEEDFORWARD_ENABLED
@@ -3692,6 +3698,9 @@ class ChargeDischargeController:
         # Must run after the PD params above are reloaded so the override wins.
         self.no_pd_mode_enabled = self.config_entry.data.get(CONF_NO_PD_MODE_ENABLED, DEFAULT_NO_PD_MODE_ENABLED)
         self.charge_priority = self.config_entry.data.get(CONF_CHARGE_PRIORITY, DEFAULT_CHARGE_PRIORITY)
+        self.observed_charge_priority = self.config_entry.data.get(
+            CONF_OBSERVED_CHARGE_PRIORITY, DEFAULT_OBSERVED_CHARGE_PRIORITY
+        )
         self.primary_battery = self.config_entry.data.get(CONF_PRIMARY_BATTERY, DEFAULT_PRIMARY_BATTERY)
         self.primary_feedforward_enabled = self.config_entry.data.get(
             CONF_PRIMARY_FEEDFORWARD_ENABLED, DEFAULT_PRIMARY_FEEDFORWARD_ENABLED
@@ -9100,6 +9109,60 @@ class ChargeDischargeController:
             )
         return adjusted
 
+    def _observed_priority_shift(self, now: float, error_w: float, target_w: float) -> float:
+        """This cycle's offer to or from the observed batteries (control/observed_priority.py)."""
+        mode = getattr(self, "observed_charge_priority", observed_priority.NONE)
+        state = getattr(self, "_observed_priority_state", None)
+        if state is None:
+            if mode == observed_priority.NONE:
+                return 0.0
+            state = self._observed_priority_state = observed_priority.PriorityState()
+        manager = getattr(self, "_autonomous_mode_mgr", None)
+        # Only the ones that can answer: readable, and not resting in Manual.
+        observed = [
+            (c, power)
+            for c, power in ChargeDischargeController._uncommanded_battery_powers(self)
+            if is_observed(c) and c.is_available and not (
+                supports_nom_mode(c) and manager is not None
+                and manager.effective(c) is not NativeOperatingMode.NOM
+            )
+        ]
+
+        def _mean_soc(batteries):
+            socs = [
+                float(soc)
+                for soc in ((getattr(c, "data", None) or {}).get("battery_soc") for c in batteries)
+                if soc is not None
+            ]
+            return sum(socs) / len(socs) if socs else None
+
+        lead = None
+        # A target away from 0 W is an import or an export made on purpose.
+        if observed and not self._setpoint_overrides and abs(target_w) <= GRID_TARGET_W:
+            lead = observed_priority.leader(
+                state,
+                mode,
+                _mean_soc([c for c, _ in observed]),
+                _mean_soc(
+                    [c for c in self.coordinators if can_take_setpoint(c) and c.is_available]
+                ),
+            )
+        shift = observed_priority.shift(
+            state, now, lead, error_w, self.previous_power,
+            sum(max(0.0, power) for _, power in observed),
+            deadband_w=self.deadband, min_charge_w=self.min_charge_power,
+        )
+        if shift != state.shift_w:
+            if not shift and state.shift_w and lead is not None and now < state.retry_at:
+                _LOGGER.info(
+                    "Charge priority (%s): the %.0fW offered were not taken, trying again in %.0fs",
+                    lead, abs(state.shift_w), state.retry_at - now,
+                )
+            # A new offer is not a load step: no derivative kick out of it.
+            self.previous_error += shift - state.shift_w
+            state.shift_w = shift
+        return shift
+
     def _measured_battery_power(self):
         """Aggregate measured automatic-battery power in controller convention.
 
@@ -11169,6 +11232,18 @@ class ChargeDischargeController:
             self._active_discharge_batteries = []
             self._active_charge_batteries = []
             return
+
+        # WHO CHARGES FIRST, an observed battery or the fleet: an offer on the
+        # reading. Not in island, where the former leads, nor while the import
+        # cap asks for cover.
+        if former_limits is None and sensor_actual == before_cap:
+            offer = ChargeDischargeController._observed_priority_shift(
+                self, (now or dt_util.utcnow()).timestamp(),
+                sensor_actual - active_target, active_target,
+            )
+            sensor_actual += offer
+            # The guards rebuild the physical meter, and the offer is not on it.
+            uncommanded_charge -= offer
 
         # CRITICAL: Check deadband on the automatic-control sensor before the
         # external-load and capacity-protection adjustments below.
