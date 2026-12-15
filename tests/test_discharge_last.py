@@ -78,32 +78,35 @@ def test_the_last_is_the_primary_when_no_other_can_discharge():
 
 
 def test_it_is_an_order_not_a_reserve():
-    """Three 2500 W batteries, the other two already running: the last joins
-    above 3500 W (the 1500 W crossover per battery plus the 10-point activation
-    hysteresis), well before those two are at full power, and then takes its
-    proportional share."""
-    for demand, expected in ((3500, {"b", "c"}), (3505, {"a", "b", "c"})):
-        pd, a, b, c = _fleet(last="a")
-        pd._controller._active_discharge_batteries = [c, b]
-        selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
-        assert {x.name for x in selected} == expected
-    assert pd._distribute_power_by_limits(3600, [a, b, c], False) == {a: 1200, b: 1200, c: 1200}
+    """Three 2500 W batteries: the last waits for the other two to reach 95 % of
+    their power, past the 1500 W efficiency crossover the others follow, then
+    takes its proportional share."""
+    for active in ([], ["c", "b"]):
+        for demand, expected in ((4750, {"b", "c"}), (4755, {"a", "b", "c"})):
+            pd, a, b, c = _fleet(last="a")
+            pd._controller._active_discharge_batteries = [
+                {"b": b, "c": c}[name] for name in active
+            ]
+            selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
+            assert {x.name for x in selected} == expected, (active, demand)
+    assert pd._distribute_power_by_limits(4800, [a, b, c], False) == {a: 1600, b: 1600, c: 1600}
 
 
-def test_from_idle_the_last_joins_at_the_bare_crossover():
-    """No battery running yet: the activation hysteresis does not apply."""
-    for demand, expected in ((3000, {"b", "c"}), (3005, {"a", "b", "c"})):
-        pd, a, b, c = _fleet(last="a")
-        selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
-        assert {x.name for x in selected} == expected
+def test_the_others_still_share_at_the_efficiency_crossover():
+    pd, a, b, c = _fleet(last="a")
+    selected = pd._select_batteries_for_operation(3005, [a, b, c], False)
+    assert {x.name for x in selected} == {"b", "c"}
 
 
-def test_with_two_batteries_the_last_joins_above_1750_w():
+def test_with_two_batteries_the_last_joins_above_2375_w_and_leaves_at_2125_w():
     a, b = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
-    for demand, expected in ((1750, {b}), (1755, {a, b})):
-        pd = _build([a, b], active_discharge=[b])
+    for active, demand, expected in (
+        ([b], 2375, {b}), ([b], 2380, {a, b}),
+        ([b, a], 2130, {a, b}), ([b, a], 2125, {b}),
+    ):
+        pd = _build([a, b], active_discharge=active)
         pd._controller.discharge_last_battery = "a"
-        assert set(pd._select_batteries_for_operation(demand, [a, b], False)) == expected
+        assert set(pd._select_batteries_for_operation(demand, [a, b], False)) == expected, demand
 
 
 def test_the_soc_edge_of_the_active_battery_does_not_bring_the_last_back_to_front():
@@ -138,7 +141,7 @@ def test_after_a_real_split_the_last_keeps_its_deactivation_hysteresis():
     x, y = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
     pd = _build([x, y], active_discharge=[y, x])
     pd._controller.discharge_last_battery = "a"
-    assert set(pd._select_batteries_for_operation(1300, [x, y], False)) == {x, y}
+    assert set(pd._select_batteries_for_operation(2200, [x, y], False)) == {x, y}
 
     small = _coord("b", 800, soc=50)
     pd = _build([x, small], active_discharge=[small, x])

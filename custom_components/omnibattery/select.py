@@ -471,8 +471,9 @@ class PrimaryBatterySelect(_BatteryNameSelect):
 class DischargeLastBatterySelect(_BatteryNameSelect):
     """Which battery discharges after all the others, such as a backup one.
 
-    An order, not a reserve: it joins once the demand calls for it. Named
-    primary too, the primary wins.
+    An order, not a reserve: it joins once the demand passes 95 % of what the
+    others can give, not at the efficiency crossover. Named primary too, the
+    primary wins.
     """
 
     _conf_key = CONF_DISCHARGE_LAST_BATTERY
