@@ -25,7 +25,7 @@ Para comprobar la conexión, el controlador lee el registro de entrada `33139` (
 
 ## Quién controla la batería
 
-Omnibattery envía objetivos de potencia con signo directamente por Modbus TCP local, con los registros de forzado RC del Solis. Un objetivo positivo es carga y uno negativo, descarga. Los comandos distintos de cero escriben el modo forzado, la potencia de carga o descarga y un tiempo de espera RC de un minuto. El controlador renueva el comando activo periódicamente, así que un objetivo que no cambia no caduca mientras Omnibattery está en marcha. Solo Omnibattery envía comandos; el dongle de Zonneplan no forma parte de este control.
+Omnibattery envía objetivos de potencia con signo directamente por Modbus TCP local, con los registros de forzado RC del Solis. Un objetivo positivo es carga y uno negativo, descarga. Los comandos distintos de cero escriben el modo forzado, la potencia de carga o descarga y un tiempo de espera RC de un minuto. Algunos firmwares no tienen el registro de tiempo de espera RC: el controlador lo avisa una vez en el registro y funciona sin él, así que un comando forzado no caduca solo si Omnibattery deja de enviar comandos. El controlador renueva el comando activo periódicamente, así que un objetivo que no cambia no caduca mientras Omnibattery está en marcha. Solo Omnibattery envía comandos; el dongle de Zonneplan no forma parte de este control.
 
 **Reposo a 0 W:** un objetivo de cero vatios escribe el modo forzado `0` (ninguno) y deja sin cambiar los registros de potencia de carga y descarga. En unidades Nexus sin el dongle, la batería se queda entonces en 0 W: en las pruebas mantuvo su SOC durante horas mientras la casa importaba de la red. El dongle de Zonneplan debe seguir retirado físicamente.
 
