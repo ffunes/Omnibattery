@@ -41,6 +41,7 @@
 - **Off-grid Meter Mode means no grid**: the off-grid meter no longer books grid import, export, savings or grid at min SOC; Predictive Charging (with Smart Pre-discharge) and Net Balance pause while it is on; power through a battery's backup port counts as battery power on the panel and the system power sensors.
 - **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
 - **Hoymiles power limits follow the S-Miles output setting** (#1062): no longer stuck at the value seen at setup. Thanks to @melmager.
+- **Below the Peak Shaving SOC threshold, the daily chart stays flat** (#1067): after sunrise it ran the battery down to the minimum SOC, and the plan counted that reserve as energy for normal load. Thanks to @EDplusED.
 
 ## [2.0.1] - 2026-12-13
 

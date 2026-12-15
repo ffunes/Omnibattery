@@ -1058,7 +1058,9 @@ def _battery_limits(
     maximum_soc = _bounded(battery.max_soc_pct, minimum_soc, 100.0, minimum_soc)
     minimum = capacity * minimum_soc / 100.0
     maximum = capacity * maximum_soc / 100.0
-    stored = min(maximum, max(minimum, _non_negative(battery.stored_kwh)))
+    # Below its floor (held under the peak-shaving threshold) the line starts
+    # at the real SOC instead of jumping up to the floor (#1067).
+    stored = min(maximum, _non_negative(battery.stored_kwh))
     charge_power = _non_negative(battery.charge_power_w)
     discharge_power = _non_negative(battery.discharge_power_w)
     return stored, minimum, maximum, charge_power, discharge_power, capacity

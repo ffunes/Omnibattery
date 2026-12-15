@@ -4561,12 +4561,15 @@ class PricingManager:
             # guaranteed-floor charge for a battery that never moved.
             # ponytail: assumes the hold lasts until sunrise; a release inside
             # a slot re-evaluates (see handle_time_slot_predictive_charging).
+            # After sunrise nothing is trimmed, so the band stays a peak
+            # reserve instead of feeding normal load to min_soc (#1067).
             held_check = getattr(
                 self._controller, "_is_capacity_protection_soc_limited", None
             )
             held_until = (
                 solar_start_dt
                 if solar_start_dt is not None
+                and solar_start_dt > now
                 and callable(held_check)
                 and held_check() is True
                 else None

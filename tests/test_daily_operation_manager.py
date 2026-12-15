@@ -568,11 +568,11 @@ def test_projection_ceiling_follows_pending_weekly_full_charge(weekly_active, ex
 
 @pytest.mark.parametrize(
     ("threshold", "held", "expected"),
-    [(25, False, 25), (25, True, 12), (90, False, 12)],
+    [(25, False, 25), (25, True, 25), (90, False, 12)],
 )
 def test_projection_floor_is_the_plan_floor(threshold, held, expected):
-    """#941: peak shaving's SOC band is not drained by normal load, unless
-    peak shaving already holds the battery or its threshold is at max SOC."""
+    """#941: peak shaving's SOC band is not drained by normal load, unless its
+    threshold is at max SOC; a held battery's line stays flat (#1067)."""
     coordinator = SimpleNamespace(
         name="battery",
         min_soc=12,

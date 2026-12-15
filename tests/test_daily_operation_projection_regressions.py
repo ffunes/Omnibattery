@@ -906,3 +906,34 @@ def test_house_line_keeps_the_load_while_the_plan_idles_the_battery():
     assert tomorrow["stored_energy_end_kwh"] == pytest.approx(
         today["stored_energy_end_kwh"]
     )
+
+
+def test_held_battery_below_its_floor_stays_flat_until_the_sun():
+    """#1067: 27 % under a 31 % peak-shaving floor neither jumps to the floor
+    nor drains to min_soc; the sun lifts it and normal load stops at 31 %."""
+    now = datetime(2026, 12, 15, 15, 30, tzinfo=MADRID)
+    quarter = timedelta(minutes=15)
+    intervals = [
+        ProjectionIntervalInput(
+            now + quarter * index,
+            now + quarter * (index + 1),
+            consumption_kwh=0.1,
+            solar_kwh=1.1 if index == 2 else 0.0,
+        )
+        for index in range(8)
+    ]
+    controller = _controller_for_projection(
+        now,
+        intervals,
+        [],
+        [BatteryProjectionInput("a", 2.7, 10, 31, 100, 4000, 4000)],
+    )
+
+    result = ChargeDischargeController._daily_operation_build_projection(
+        controller, now
+    )
+
+    soc = [item["soc_end_pct"] for item in result["intervals"]]
+    assert soc[:2] == pytest.approx([27.0, 27.0])
+    assert soc[2] > 31.0
+    assert min(soc[2:]) == pytest.approx(31.0)
