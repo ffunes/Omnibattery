@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+from pymodbus.pdu import ExceptionResponse
 
 from custom_components.omnibattery.drivers.solis_nexus import (
     HOLDING_REGISTERS,
@@ -249,6 +250,42 @@ async def test_partial_setpoint_write_failure_releases_force_mode(monkeypatch):
         (HOLDING_REGISTERS["set_discharge_power"], 90),
         (HOLDING_REGISTERS["force_mode"], 0),
     ]
+    assert client.holding[HOLDING_REGISTERS["force_mode"]] == 0
+
+
+class _NoRcTimeoutClient(_FakeClient):
+    """Firmware that answers a Modbus exception to the RC timeout write (#1050)."""
+    def __init__(self, exception_code=2):
+        super().__init__()
+        self.exception_code = exception_code
+    async def write_register(self, address, value, slave=1):
+        if address == HOLDING_REGISTERS["rc_timeout"]:
+            self.writes.append((address, value, slave))
+            return ExceptionResponse(6, self.exception_code)
+        return await super().write_register(address, value, slave)
+
+
+@pytest.mark.asyncio
+async def test_firmware_without_rc_timeout_register_still_takes_power_commands():
+    client = _NoRcTimeoutClient()
+    driver = _driver(client)
+    assert (await driver.apply_setpoint(1000, read_back=False)).ok is True
+    assert await driver._refresh_command() is True  # the keepalive refresh
+    assert (await driver.apply_setpoint(-500, read_back=False)).ok is True
+    assert client.holding[HOLDING_REGISTERS["force_mode"]] == 2
+    # Asked once; later commands and refreshes skip the missing register.
+    assert [w for w in client.writes if w[0] == HOLDING_REGISTERS["rc_timeout"]] == [
+        (HOLDING_REGISTERS["rc_timeout"], 1, 1)
+    ]
+    await driver.close()
+
+
+@pytest.mark.asyncio
+async def test_other_rc_timeout_errors_still_fail_and_release_force_mode():
+    client = _NoRcTimeoutClient(exception_code=4)
+    result = await _driver(client).apply_setpoint(1000, read_back=False)
+    assert result.ok is False
+    assert result.failure_reason == "modbus_write_failed"
     assert client.holding[HOLDING_REGISTERS["force_mode"]] == 0
 
 

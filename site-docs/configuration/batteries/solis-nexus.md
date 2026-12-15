@@ -25,7 +25,7 @@ The driver probes input register `33139` (battery SOC) to verify connectivity. I
 
 ## Control ownership
 
-Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
+Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. Some firmware has no RC timeout register: the driver then logs a warning once and works without it, so a force command does not expire on its own if Omnibattery stops sending commands. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.
 
 **Zero/idle behaviour:** a zero-watt target writes force mode `0` (None) and leaves the charge- and discharge-wattage registers unchanged. On Nexus units with the dongle removed, the battery then stays at 0 W: in testing it held its SOC for hours while the house imported from the grid. The Zonneplan dongle must remain physically removed.
 

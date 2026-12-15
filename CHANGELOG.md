@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- **Zonneplan Nexus takes power commands on firmware without the RC timeout register** (#1050): the inverter's "illegal address" answer no longer fails every setpoint; a warning says the command then has no inverter-side expiry. Thanks to @TjappieW.
 - **Weekly Full Charge status sensor always created** (PR#1053): exists whether the feature was on or off at startup and reflects the live switch (`disabled` / `idle`). Thanks to @anorakophobia.
 - **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
