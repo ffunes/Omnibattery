@@ -10,8 +10,6 @@ import pytest
 from custom_components.omnibattery.drivers import dyness
 from custom_components.omnibattery.drivers.base import DriverContext, DriverTraits
 from custom_components.omnibattery.drivers.dyness import (
-    EMS_EFFECTIVE_TIME_S,
-    EMS_EXIT_MODE,
     EMS_MODE_CHARGE,
     EMS_MODE_DISCHARGE,
     EMS_MODE_IDLE,
@@ -20,8 +18,6 @@ from custom_components.omnibattery.drivers.dyness import (
 from custom_components.omnibattery.drivers.setup import FlowKind, SetupContext
 
 MODE, POWER, TIME, EXIT = 27511, 27512, 27547, 27548
-# First command of a connection: exit mode, effective time, power, mode.
-PREAMBLE = [(EXIT, EMS_EXIT_MODE, 1), (TIME, EMS_EFFECTIVE_TIME_S, 1)]
 
 
 def _s16(value: int) -> int:
@@ -68,7 +64,7 @@ class _FakeClient:
         raise AssertionError("the Dyness protocol has no function 04")
 
     async def write_registers(self, *args, **kwargs):
-        raise AssertionError("only function 06 is proven on this hardware")
+        raise AssertionError("the driver writes with function 06 only")
 
     async def read_holding_registers(self, address, count, slave=1):
         for register in range(address, address + count):
@@ -334,7 +330,7 @@ async def test_charge_setpoint_sequence_and_readback():
     client = _FakeClient()
     driver = _driver(client)
     result = await driver.apply_setpoint(500)
-    assert client.writes == PREAMBLE + [(POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
+    assert client.writes == [(POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
     assert (result.ok, result.net_power_w, result.confirmed, result.exact) == (True, 500, True, True)
     assert result.applied == {"power_setpoint": 500}
     assert client.reads == [(MODE, 2, 1)]
@@ -350,7 +346,7 @@ async def test_discharge_setpoint_sequence_and_readback():
     client = _FakeClient()
     driver = _driver(client)
     result = await driver.apply_setpoint(-300)
-    assert client.writes == PREAMBLE + [(POWER, 300, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
+    assert client.writes == [(POWER, 300, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
     assert (result.ok, result.net_power_w, result.confirmed, result.exact) == (True, -300, True, True)
     assert result.applied == {"power_setpoint": -300}
 
@@ -364,7 +360,7 @@ async def test_zero_setpoint_writes_idle_mode():
     client = _FakeClient()
     driver = _driver(client)
     result = await driver.apply_setpoint(0)
-    assert client.writes == PREAMBLE + [(POWER, 0, 1), (MODE, EMS_MODE_IDLE, 1)]
+    assert client.writes == [(POWER, 0, 1), (MODE, EMS_MODE_IDLE, 1)]
     assert (result.ok, result.net_power_w, result.confirmed) == (True, 0, True)
     await driver.close()
 
@@ -402,16 +398,16 @@ async def test_same_mode_power_change_writes_only_power():
     assert client.writes == [(POWER, 600, 1)]
     assert (result.ok, result.net_power_w) == (True, 600)
     # A power change must not restart the refresh timer: that path does not
-    # rewrite the effective time, so the running loop has to reach its tick.
+    # rewrite the mode, so the running loop has to reach its tick.
     assert driver._keepalive_task is keepalive and not keepalive.done()
 
     client.writes.clear()
     assert await driver._refresh_command() is True
-    assert client.writes == [(TIME, EMS_EFFECTIVE_TIME_S, 1), (POWER, 600, 1), (MODE, EMS_MODE_CHARGE, 1)]
+    assert client.writes == [(POWER, 600, 1), (MODE, EMS_MODE_CHARGE, 1)]
 
     client.writes.clear()   # a mode change is a full sequence again, exit mode aside
     await driver.apply_setpoint(-600, read_back=False)
-    assert client.writes == [(TIME, EMS_EFFECTIVE_TIME_S, 1), (POWER, 600, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
+    assert client.writes == [(POWER, 600, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
     await driver.close()
 
 
@@ -453,7 +449,7 @@ async def test_mode_255_is_never_written():
     await driver._refresh_command()
     client.connected = False   # dropped link: reconnect inside the refresh
     await driver._refresh_command()
-    for register in (EXIT, TIME, POWER, MODE):
+    for register in (POWER, MODE):
         client.fail_writes = {register}
         await driver.apply_setpoint(300)
         await driver.apply_setpoint(-300)
@@ -476,20 +472,20 @@ async def test_keepalive_refreshes_active_command():
     assert driver._keepalive_task is not None and not driver._keepalive_task.done()
     client.writes.clear()
     assert await driver._refresh_command() is True
-    assert client.writes == [(TIME, EMS_EFFECTIVE_TIME_S, 1), (POWER, 400, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
+    assert client.writes == [(POWER, 400, 1), (MODE, EMS_MODE_DISCHARGE, 1)]
     await driver.close()
 
 
 @pytest.mark.asyncio
 async def test_keepalive_also_refreshes_idle():
-    """Idle is an EMS mode like the others: unrefreshed, it expires after a minute."""
+    """Idle is an EMS mode like the others: a power cycle loses it too."""
     client = _FakeClient()
     driver = _driver(client)
     await driver.apply_setpoint(0, read_back=False)
     assert driver._keepalive_task is not None and not driver._keepalive_task.done()
     client.writes.clear()
     assert await driver._refresh_command() is True
-    assert client.writes == [(TIME, EMS_EFFECTIVE_TIME_S, 1), (POWER, 0, 1), (MODE, EMS_MODE_IDLE, 1)]
+    assert client.writes == [(POWER, 0, 1), (MODE, EMS_MODE_IDLE, 1)]
     await driver.close()
 
 
@@ -498,7 +494,7 @@ async def test_keepalive_refresh_failure_keeps_the_command_for_the_retry():
     client = _FakeClient()
     driver = _driver(client)
     await driver.apply_setpoint(500, read_back=False)
-    client.fail_writes = {TIME}
+    client.fail_writes = {POWER}
     assert await driver._refresh_command() is False
     client.fail_writes = set()
     client.writes.clear()
@@ -508,23 +504,22 @@ async def test_keepalive_refresh_failure_keeps_the_command_for_the_retry():
 
 
 @pytest.mark.asyncio
-async def test_exit_mode_written_once_per_connection():
+async def test_expiry_registers_are_never_written():
+    """27547 and 27548 do nothing on this firmware (D#1061 H3)."""
     client = _FakeClient()
     driver = _driver(client)
     for net in (500, 600, -300, 0, 200):
         await driver.apply_setpoint(net, read_back=False)
         await driver._refresh_command()
-    assert [w for w in client.writes if w[0] == EXIT] == [(EXIT, EMS_EXIT_MODE, 1)]
-
     client.connected = False   # the link drops and the refresh reconnects
     assert await driver._refresh_command() is True
-    assert [w for w in client.writes if w[0] == EXIT] == [(EXIT, EMS_EXIT_MODE, 1)] * 2
+    assert not [w for w in client.writes if w[0] in (TIME, EXIT)]
     await driver.close()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("raises", [False, True])
-@pytest.mark.parametrize("register", [EXIT, TIME, POWER, MODE])
+@pytest.mark.parametrize("register", [POWER, MODE])
 async def test_write_failure_at_each_step(register, raises):
     client = _FakeClient()
     driver = _driver(client)
@@ -536,7 +531,7 @@ async def test_write_failure_at_each_step(register, raises):
     assert client.writes[-1][0] == register   # nothing after the failed write
     assert client.reads == []
 
-    # Nothing is refreshed: the safe state is the device's own expiry.
+    # Nothing is refreshed: the controller's next cycle sends it again.
     writes = list(client.writes)
     assert await driver._refresh_command() is False
     assert client.writes == writes
@@ -545,8 +540,7 @@ async def test_write_failure_at_each_step(register, raises):
     client.writes.clear()
     retry = await driver.apply_setpoint(500, read_back=False)
     assert retry.ok is True
-    assert client.writes[-3:] == [(TIME, EMS_EFFECTIVE_TIME_S, 1), (POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
-    assert ((EXIT, EMS_EXIT_MODE, 1) in client.writes) is (register == EXIT)
+    assert client.writes == [(POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
     await driver.close()
 
 
@@ -595,10 +589,10 @@ async def test_reconnect_keeps_the_command_alive():
 
     assert await driver.connect() is True
     for _ in range(20):                            # the first refresh is immediate
-        if len(client.writes) >= 4:
+        if len(client.writes) >= 2:
             break
         await asyncio.sleep(0)
-    assert client.writes == PREAMBLE + [(POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
+    assert client.writes == [(POWER, 500, 1), (MODE, EMS_MODE_CHARGE, 1)]
     assert driver._keepalive_task is not None and not driver._keepalive_task.done()
 
     # A reconnect with the loop still running (no close first) keeps that loop.
