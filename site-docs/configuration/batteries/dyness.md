@@ -11,7 +11,6 @@ Omnibattery controls the Dyness AquaVolt over Modbus, through the battery's EMS 
 - Set the gateway to **Modbus TCP**, not to transparent (raw RTU) mode.
 - Give the gateway a stable local IP address and confirm Home Assistant can reach it on its TCP port (normally `502`).
 - Remove or set to read-only anything else that writes to the battery over Modbus: another integration, a Home Assistant Modbus package or a script.
-- In the Dyness app, set the battery's own minimum and maximum SOC equal to or wider than the limits you give Omnibattery.
 - Never use the manufacturer's **Stop** mode. It leaves the battery in a fault that only clears after unplugging it for five minutes. Omnibattery never writes it.
 
 ## Add the battery
@@ -25,9 +24,11 @@ To check the connection, the wizard reads the battery's rated power (holding reg
 
 ## Control ownership
 
-Omnibattery sends a charge, discharge or idle command through the battery's EMS power mode and repeats it every 20 seconds. Each command is valid for one minute. If Home Assistant stops or the gateway loses the connection, the command expires and the battery returns to the mode it was in before, about a minute later.
+Omnibattery sends a charge, discharge or idle command through the battery's EMS power mode and repeats it every 20 seconds. The battery holds the last command until it gets a new one: on firmware 17.0.269-10.238 a command does not expire. If Home Assistant stops or the gateway loses the connection, the battery keeps charging or discharging at the last power until Omnibattery is back or the battery is full or empty.
 
-SOC limits are enforced by Omnibattery in software. They are not written to the battery.
+When you disable or remove Omnibattery, it leaves the battery in standby (0 W). The battery stays there until you set another mode yourself.
+
+SOC limits are enforced by Omnibattery in software. They are not written to the battery, and the battery's own SOC limits do not act while it follows these commands.
 
 Manual charge and discharge from Omnibattery use the same commands, so they are refreshed too.
 
@@ -42,6 +43,6 @@ Solar input, cell voltages, battery current, alarms and the battery's own energy
 | Symptom | What to check |
 |---|---|
 | Connection test fails | Gateway IP address and port, gateway set to Modbus TCP, slave ID and the RS485 wiring on the EMS port |
-| A command is accepted but power does not change | That nothing else writes to the battery, and the operation mode and SOC limits in the Dyness app |
-| The battery charges or discharges on its own | That Home Assistant and the gateway are running: without a fresh command the battery returns to its own mode after a minute |
+| A command is accepted but power does not change | That nothing else writes to the battery, and the operation mode and power limits in the Dyness app |
+| The battery keeps charging or discharging with Home Assistant stopped | This is expected: the battery holds the last command until it gets a new one. Start Home Assistant again, or set the battery's mode yourself |
 | The battery reports an EMS fault and stops responding | Another tool wrote the Stop mode: unplug the battery for five minutes |
