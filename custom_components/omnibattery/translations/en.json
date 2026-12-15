@@ -994,6 +994,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
         "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
@@ -1817,6 +1849,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_dyness": {
+        "title": "Configure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
         }
       },
       "battery_connection_solis_nexus": {

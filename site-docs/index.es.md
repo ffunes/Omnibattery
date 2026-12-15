@@ -21,6 +21,7 @@ Comprueba [si tu batería exacta es compatible](compatibility.md) antes de insta
 | **AlphaESS SMILE / Zinvolt** | Modbus TCP | [Configuración de AlphaESS](configuration/batteries/alphaess.md) |
 | **Anker SOLIX Solarbank** | Modbus TCP | [Configuración de Anker SOLIX](configuration/batteries/anker.md) |
 | **APsystems EZHI** | API HTTP local | [Configuración de APsystems EZHI](configuration/batteries/apsystems-ezhi.md) |
+| **Dyness AquaVolt** | Modbus TCP a través de una pasarela RS485 | [Configuración de Dyness AquaVolt](configuration/batteries/dyness.md) |
 | **Hoymiles MS-A2 y HiBattery** | MQTT a través de Home Assistant | [Configuración MQTT de Hoymiles](configuration/batteries/hoymiles.md) |
 | **Huawei SUN2000 + LUNA2000** | Modbus TCP a través del inversor | [Configuración de Huawei](configuration/batteries/huawei.md) |
 | **Indevolt SolidFlex y PowerFlex** | API HTTP local | [Configuración de Indevolt](configuration/batteries/indevolt.md) |

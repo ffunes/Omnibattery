@@ -998,6 +998,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configura la bateria {battery_num} — Connexió (Dyness AquaVolt)",
+        "description": "Introdueix les dades Modbus TCP de la passarel·la RS485 connectada al port EMS de la bateria. Omnibattery ha de ser l'únic que escriu a la bateria.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptiu per a aquesta bateria",
+          "host": "Adreça IP de la passarel·la RS485 a Modbus TCP connectada al port EMS de la bateria",
+          "port": "Port Modbus TCP de la passarel·la; normalment 502",
+          "slave_id": "ID d'esclau Modbus de la bateria; normalment 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigura la bateria {battery_num} — Connexió (Dyness AquaVolt)",
+        "description": "Introdueix les dades Modbus TCP de la passarel·la RS485 connectada al port EMS de la bateria. Omnibattery ha de ser l'únic que escriu a la bateria.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptiu per a aquesta bateria",
+          "host": "Adreça IP de la passarel·la RS485 a Modbus TCP connectada al port EMS de la bateria",
+          "port": "Port Modbus TCP de la passarel·la; normalment 502",
+          "slave_id": "ID d'esclau Modbus de la bateria; normalment 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configura la bateria {battery_num} — Connexió (Zonneplan Nexus)",
         "description": "Introdueix les dades de connexió Modbus TCP local de l'inversor. Cal retirar físicament el dongle de control de Zonneplan; Omnibattery ha de ser l'únic controlador.",
@@ -1825,6 +1857,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_dyness": {
+        "title": "Configura la bateria {battery_num} — Connexió (Dyness AquaVolt)",
+        "description": "Introdueix les dades Modbus TCP de la passarel·la RS485 connectada al port EMS de la bateria. Omnibattery ha de ser l'únic que escriu a la bateria.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptiu per a aquesta bateria",
+          "host": "Adreça IP de la passarel·la RS485 a Modbus TCP connectada al port EMS de la bateria",
+          "port": "Port Modbus TCP de la passarel·la; normalment 502",
+          "slave_id": "ID d'esclau Modbus de la bateria; normalment 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigura la bateria {battery_num} — Connexió (Dyness AquaVolt)",
+        "description": "Introdueix les dades Modbus TCP de la passarel·la RS485 connectada al port EMS de la bateria. Omnibattery ha de ser l'únic que escriu a la bateria.",
+        "data": {
+          "name": "Nom",
+          "host": "Host / adreça IP",
+          "port": "Port Modbus TCP (per defecte 502)",
+          "slave_id": "ID d'esclau Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptiu per a aquesta bateria",
+          "host": "Adreça IP de la passarel·la RS485 a Modbus TCP connectada al port EMS de la bateria",
+          "port": "Port Modbus TCP de la passarel·la; normalment 502",
+          "slave_id": "ID d'esclau Modbus de la bateria; normalment 1"
         }
       },
       "battery_connection_solis_nexus": {
