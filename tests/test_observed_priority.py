@@ -325,6 +325,13 @@ def test_in_island_the_grid_former_leads_and_this_rule_stays_out():
     house = _house(FLEET_FIRST, solar=1000, nom=regulate(1500)).run(4)
     assert house.controller._observed_priority_state.lead == FLEET_FIRST
 
+    # Off-grid mode without a former: the meter is still not the one the
+    # observed battery follows, so there is nobody to make an offer to.
+    house = _house(FLEET_FIRST, solar=1000, nom=regulate(1500))
+    house.controller.offgrid_mode_enabled = True
+    house.run(4)
+    assert house.controller._observed_priority_state.lead is None
+
 
 # ------------------------------------- what could fool it, and the settings
 

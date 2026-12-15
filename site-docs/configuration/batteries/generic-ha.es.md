@@ -99,7 +99,7 @@ Con una batería de este tipo y al menos una que Omnibattery controla aparece el
 
 Omnibattery no puede dar órdenes a esta batería. Deja unos 100 W en el contador para que ella reaccione: exportación para que cargue más, importación para que suelte. Por eso el traspaso va por pasos y con una batería lenta puede tardar un par de minutos. Si nadie responde en 30 segundos retira la oferta y la repite a los 5 minutos, después cada vez más tarde, hasta una vez por hora. Los atributos `leading` y `offer_w` del selector muestran quién lidera y la oferta en curso.
 
-Solo decide la carga, no quién descarga primero. No actúa en **Modo de medidor off-grid** con batería formadora de red, con el objetivo de red a más de 100 W de cero, mientras el **Máximo de Importación de Red** pide cobertura, ni con la batería en Manual.
+Solo decide la carga, no quién descarga primero. No actúa en **Modo de medidor off-grid**, con el objetivo de red a más de 100 W de cero, mientras el **Máximo de Importación de Red** pide cobertura, ni con la batería en Manual.
 
 !!! warning "Límites de la prioridad"
     - **Una batería que no sigue el contador** (la gobierna su operador, o carga de red por su propia programación) ni cede ni toma. Cada intento cuesta unos 100 W durante medio minuto, exportados o importados, y los intentos se espacian hasta uno por hora. Mientras carga de red, *Primero las controladas* no lo intenta.

@@ -99,7 +99,7 @@ With a battery of this kind and at least one that Omnibattery controls, the **Ch
 
 Omnibattery cannot command this battery. It leaves about 100 W on the meter for it to react to: an export so that it charges more, an import so that it lets go. That is why the hand-over goes in steps and can take a couple of minutes with a slow battery. If nobody answers within 30 seconds it withdraws the offer and makes it again after 5 minutes, then later each time, down to once an hour. The `leading` and `offer_w` attributes of the select show who leads and the offer in course.
 
-It decides charging only, not who discharges first. It does not act in **Off-grid Meter Mode** with a grid-forming battery, with the grid target more than 100 W away from zero, while **Maximum Grid Import** asks for cover, or with the battery in Manual.
+It decides charging only, not who discharges first. It does not act in **Off-grid Meter Mode**, with the grid target more than 100 W away from zero, while **Maximum Grid Import** asks for cover, or with the battery in Manual.
 
 !!! warning "Limits of the priority"
     - **A battery that does not follow the meter** (run by its operator, or charging from the grid on its own schedule) neither gives way nor takes. Each try costs about 100 W for half a minute, exported or imported, and the tries move apart to one an hour. While it charges from the grid, *Controlled batteries first* does not try.

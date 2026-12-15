@@ -11238,14 +11238,15 @@ class ChargeDischargeController:
             return
 
         # WHO CHARGES FIRST, an observed battery or the fleet: an offer on the
-        # reading. Not in island, where the former leads, nor while the import
-        # cap asks for cover, nor under a target away from 0 W: that is an
-        # import or an export made on purpose.
+        # reading. Not in off-grid mode, where the meter is one the observed
+        # battery does not follow (and a former, if named, leads), nor while the
+        # import cap asks for cover, nor under a target away from 0 W: that is
+        # an import or an export made on purpose.
         offer = ChargeDischargeController._observed_priority_shift(
             self, (now or dt_util.utcnow()).timestamp(),
             sensor_actual - active_target, physical - active_target,
             allowed=(
-                former_limits is None
+                not getattr(self, "offgrid_mode_enabled", False)
                 and sensor_actual == before_cap
                 and abs(active_target) <= GRID_TARGET_W
             ),
