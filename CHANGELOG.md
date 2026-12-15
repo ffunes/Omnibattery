@@ -25,7 +25,7 @@
 
 ### Fixed
 
-- **Zonneplan Nexus takes power commands on firmware without the RC timeout register** (#1050): the inverter's "illegal address" answer no longer fails every setpoint; a warning says the command then has no inverter-side expiry. Thanks to @TjappieW.
+- **Zonneplan Nexus works on firmware without the RC timeout register** (#1050): setpoints no longer fail; a warning says commands then have no inverter-side expiry. Thanks to @TjappieW.
 - **Weekly Full Charge status sensor always created** (PR#1053): exists whether the feature was on or off at startup and reflects the live switch (`disabled` / `idle`). Thanks to @anorakophobia.
 - **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
 - **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
@@ -33,7 +33,7 @@
 - **Venus E v3 counts charge through its backup port**: a grid former charging from its island was missing from Total and daily Charging Energy (the firmware counter skips that port); the integration now adds it, as it already did for backup discharge. Counts from the update on.
 - **Off-grid Meter Mode means no grid**: the off-grid meter no longer books grid import, export, savings or grid at min SOC; Predictive Charging (with Smart Pre-discharge) and Net Balance pause while it is on; power through a battery's backup port counts as battery power on the panel and the system power sensors.
 - **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
-- **Hoymiles power limits follow the S-Miles output setting** (#1062): the Max Charge/Discharge Power numbers stayed at the value seen at setup until a reconfigure, because their source sensors ship disabled. Thanks to @melmager.
+- **Hoymiles power limits follow the S-Miles output setting** (#1062): no longer stuck at the value seen at setup. Thanks to @melmager.
 
 ## [2.0.1] - 2026-12-13
 
