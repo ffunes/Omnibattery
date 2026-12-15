@@ -397,8 +397,14 @@ class DynessModbusDriver(BatteryDriver):
         return False
 
     def net_power_from_data(self, data: dict) -> Optional[int]:
+        # With no command of its own in force (first start, a failed write) the
+        # echo is not Omnibattery's: a battery in its own mode reads 0 W, and
+        # the shared code skips a write whose target equals the echo, so an
+        # idle target would never be sent and never refreshed.
         value = data.get("power_setpoint")
-        return int(value) if value is not None else None
+        if value is None or self._active_command is None:
+            return None
+        return int(value)
 
     @property
     def control_dependency_keys(self) -> frozenset:

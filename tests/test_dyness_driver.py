@@ -288,14 +288,42 @@ async def test_power_setpoint_echo(mode, power, expected):
     assert data == {"power_setpoint": expected}
 
 
-def test_net_power_from_data():
+@pytest.mark.asyncio
+async def test_net_power_from_data():
     driver = _driver()
+    await driver.apply_setpoint(-250, read_back=False)
     assert driver.net_power_from_data({"power_setpoint": -250}) == -250
     assert driver.net_power_from_data({"power_setpoint": 0}) == 0
     assert driver.net_power_from_data({"battery_power": 100}) is None
     assert driver.control_dependency_keys == frozenset(
         {"battery_soc", "battery_power", "power_setpoint", "internal_temperature"}
     )
+    await driver.close()
+
+
+@pytest.mark.asyncio
+async def test_no_echo_until_a_command_is_in_force():
+    """The shared code skips a write whose target equals the echo. A battery in
+    its own mode reads 0 W, so an idle target would never reach it."""
+    client = _FakeClient()   # vendor Auto
+    driver = _driver(client)
+    data = await driver.read_telemetry(["power_setpoint"])
+    assert data == {"power_setpoint": 0}                  # the sensor still reads 0
+    assert driver.net_power_from_data(data) is None       # but it is not our command
+
+    await driver.apply_setpoint(0, read_back=False)       # idle held: the echo counts
+    assert driver.net_power_from_data(await driver.read_telemetry(["power_setpoint"])) == 0
+    await driver.apply_setpoint(-300, read_back=False)
+    assert driver.net_power_from_data(await driver.read_telemetry(["power_setpoint"])) == -300
+
+    await driver.close()                                  # the kept command still stands
+    assert driver.net_power_from_data({"power_setpoint": -300}) == -300
+
+    await driver.connect()
+    client.fail_writes = {POWER}                          # a failed write drops the command
+    assert (await driver.apply_setpoint(-400, read_back=False)).ok is False
+    assert driver.net_power_from_data({"power_setpoint": -300}) is None
+    await driver.close()
 
 
 # --------------------------------------------------------------------------- commands
