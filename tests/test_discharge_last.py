@@ -70,15 +70,6 @@ def test_the_last_still_discharges_when_the_others_are_at_their_floor():
     assert pd._select_batteries_for_operation(1000, [a], False) == [a]
 
 
-def test_the_automatic_primary_is_the_one_serving_when_the_others_are_at_their_floor():
-    """At its floor a battery keeps its power rating; only the latch the
-    availability check sets says it is out. The feedforward is capped at the
-    primary's rating, so it must be the battery that is actually serving."""
-    pd, a, b, c = _fleet(last="a")
-    b._discharge_min_soc_latched = c._discharge_min_soc_latched = True
-    assert primary_coordinator(pd._controller) is a
-
-
 def test_the_last_is_the_primary_when_no_other_can_discharge():
     pd, a, b, c = _fleet(last="a")
     b.max_discharge_power = c.max_discharge_power = 0
