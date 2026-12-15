@@ -125,7 +125,7 @@ async def test_install_and_charge_a_car_without_batteries(real_hass, caplog):
     slots = _controller(hass, entry)._pricing_mgr.get_future_price_slots(horizon_end=horizon)
     assert {slot.price for slot in slots} == {0.08, 0.20}
     plan = manager.plans[KEY]
-    assert plan.quarters and plan.uncovered_kwh == 0
+    assert plan.quarters and not plan.at_risk   # not `== 0`: float dust (3.5e-15) on some clocks
     assert {round(q.price, 2) for q in plan.quarters} == {0.08}
 
     # 3c. Fast: the car is cut to what the maximum import leaves.
