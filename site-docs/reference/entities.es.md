@@ -93,6 +93,7 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     | `weekly_full_charge_day` | Controlador disponible |
     | `battery_phase` | Por batería, para asignación de fase |
     | `primary_battery`, `charge_priority` | Hay más de una batería configurada |
+    | `observed_charge_priority` | Hay una batería no controlada y al menos una controlada |
     | `high_price_sale` | Modo predictivo de Precio dinámico |
     | `reevaluate_dynamic_pricing` | Modo predictivo de Precio dinámico o Franja horaria |
 

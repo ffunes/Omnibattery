@@ -3541,6 +3541,15 @@
           "automatic": "Automàtica (per hores fins a omplir)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Prioritat de càrrega amb bateries no controlades",
+        "state": {
+          "none": "Sense prioritat (la que reaccioni abans)",
+          "observed_first": "Primer la no controlada",
+          "fleet_first": "Primer les controlades",
+          "by_soc": "Primer la de menys càrrega"
+        }
+      },
       "primary_battery": {
         "name": "Bateria principal",
         "state": {

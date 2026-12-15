@@ -86,6 +86,29 @@ Restarting or reloading keeps your choice: the battery goes to Manual when the i
 !!! warning "Check your solar production sensor on a hybrid inverter"
     Omnibattery derives household load as `grid + battery power + solar production`. On a hybrid inverter, pick the sensor that measures **DC** production (the sum of the string inputs). The inverter's AC output already has battery charging subtracted from it, so using that instead subtracts the battery twice once this battery is configured.
 
+## Who charges first {#who-charges-first}
+
+With a battery of this kind and at least one that Omnibattery controls, the **Charge priority with observed batteries** select appears in the *Priority between batteries* card of the panel. It decides where the solar surplus goes when there is not enough for all of them:
+
+| Position | What it does |
+|---|---|
+| **No priority** (default) | The surplus goes to whichever reacts first, and the one that has it keeps it |
+| **Observed battery first** | The controlled batteries hand their charge over and take only what it leaves |
+| **Controlled batteries first** | They take the surplus and the observed battery gets the rest |
+| **Lowest state of charge first** | The side with the lower state of charge leads, until it is 5 points above the other |
+
+Omnibattery cannot command this battery. It leaves about 100 W on the meter for it to react to: an export so that it charges more, an import so that it lets go. That is why the hand-over goes in steps and can take a couple of minutes with a slow battery. If nobody answers within 30 seconds it withdraws the offer and makes it again after 5 minutes, then later each time, down to once an hour. The `leading` and `offer_w` attributes of the select show who leads and the offer in course.
+
+It decides charging only, not who discharges first. It does not act in **Off-grid Meter Mode**, with the grid target more than 100 W away from zero, while **Maximum Grid Import** asks for cover, or with the battery in Manual.
+
+!!! warning "Limits of the priority"
+    - **A battery that does not follow the meter** (run by its operator, or charging from the grid on its own schedule) neither gives way nor takes. Each try costs about 100 W for half a minute, exported or imported, and the tries move apart to one an hour. While it charges from the grid, *Controlled batteries first* does not try.
+    - **A battery that charges from its own DC panels**: that charge never reaches the meter, so *Controlled batteries first* cannot take it and tries in vain.
+    - **With a minimum charge power**, the step of *Controlled batteries first* is that minimum, and a failed try can start and stop the controlled batteries once.
+    - **After a failed try** of *Controlled batteries first*, a few watts of grid charging can remain, inside the deadband, until the meter moves.
+    - **If the battery is slow and also reports its power less often than every 30 seconds**, the hand-over breaks off and advances in pieces.
+    - **The predictive charging plan does not take this priority into account.** With *Observed battery first*, the controlled batteries may get less sun than the plan expected.
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
@@ -98,6 +121,7 @@ Restarting or reloading keeps your choice: the battery goes to Manual when the i
 | Predictive charging buys grid energy although this battery is full | Working as intended, for now | Its kilowatt-hours are deliberately kept out of the energy balance. See the note below |
 | **Operating Mode** says NOM but the battery rests | A cause is holding it in Manual | `status` and `suspension_causes` of the select, or the line under it in the panel |
 | NOM never comes back and the cause is an excluded device | Its sensor cannot be read, or it draws more than 10 W on standby | The entity named in `suspension_causes` |
+| The charge priority select changes nothing | The other battery does not follow the meter, is full or at its power limit | `offer_w` of the select: if it goes back to 0 after 30 seconds, nobody answered. See [Who charges first](#who-charges-first) |
 | Repair "could not be stopped" | The mode entity did not take the change | Change it by hand in **Developer tools → Actions**; the repair clears itself once the battery shows Manual |
 
 !!! warning "Without a mode entity"

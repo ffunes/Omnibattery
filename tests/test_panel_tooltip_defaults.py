@@ -130,6 +130,7 @@ DEFAULTS = {
     "pd_min_cycle_interval": _unit(DEFAULT_PD_MIN_CYCLE_INTERVAL, "s"),
     "no_pd_command_delay": _unit(DEFAULT_NO_PD_COMMAND_DELAY, "s"),
     "charge_priority": "automatic",
+    "observed_charge_priority": "no priority",
     "primary_battery": "automatic",
     "primary_feedforward": "off",
     # charge delay

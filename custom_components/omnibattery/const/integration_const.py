@@ -685,6 +685,10 @@ DEFAULT_PRIMARY_FEEDFORWARD_ENABLED = False
 # Which battery is filled first. Empty = follow the day's outlook.
 CONF_CHARGE_PRIORITY = "charge_priority"
 DEFAULT_CHARGE_PRIORITY = ""
+# Who charges first, the batteries that take no setpoint or the fleet. One of
+# control/observed_priority.MODES; "none" leaves it to whoever reacts first.
+CONF_OBSERVED_CHARGE_PRIORITY = "observed_charge_priority"
+DEFAULT_OBSERVED_CHARGE_PRIORITY = "none"
 # How far the guards have to want to move the standing command before the
 # deadband/stale shortcuts are skipped to let them. Below this a correction is
 # not worth a write.

@@ -86,6 +86,29 @@ Reiniciar o recargar conserva tu elección: la batería pasa a Manual al descarg
 !!! warning "Revisa tu sensor de producción solar en un inversor híbrido"
     Omnibattery deriva la carga doméstica como `red + potencia de batería + producción solar`. En un inversor híbrido, elige el sensor que mide la producción de **continua** (la suma de las entradas de string). La salida de alterna del inversor ya lleva restada la carga de la batería, así que usarla restaría la batería dos veces en cuanto configures esta conexión.
 
+## Quién carga primero {#quien-carga-primero}
+
+Con una batería de este tipo y al menos una que Omnibattery controla aparece el selector **Prioridad de carga con baterías no controladas**, en la tarjeta *Prioridad entre baterías* del panel. Decide a quién va el excedente solar cuando no alcanza para todas:
+
+| Posición | Qué hace |
+|---|---|
+| **Sin prioridad** (por defecto) | El excedente es de la que reaccione antes, y la que lo tiene se lo queda |
+| **Primero la no controlada** | Las controladas le ceden su carga y toman solo lo que ella deja |
+| **Primero las controladas** | Toman el excedente y la no controlada se queda con el resto |
+| **Primero la de menor carga** | Lidera el lado con menos estado de carga, hasta que supera al otro en 5 puntos |
+
+Omnibattery no puede dar órdenes a esta batería. Deja unos 100 W en el contador para que ella reaccione: exportación para que cargue más, importación para que suelte. Por eso el traspaso va por pasos y con una batería lenta puede tardar un par de minutos. Si nadie responde en 30 segundos retira la oferta y la repite a los 5 minutos, después cada vez más tarde, hasta una vez por hora. Los atributos `leading` y `offer_w` del selector muestran quién lidera y la oferta en curso.
+
+Solo decide la carga, no quién descarga primero. No actúa en **Modo de medidor off-grid**, con el objetivo de red a más de 100 W de cero, mientras el **Máximo de Importación de Red** pide cobertura, ni con la batería en Manual.
+
+!!! warning "Límites de la prioridad"
+    - **Una batería que no sigue el contador** (la gobierna su operador, o carga de red por su propia programación) ni cede ni toma. Cada intento cuesta unos 100 W durante medio minuto, exportados o importados, y los intentos se espacian hasta uno por hora. Mientras carga de red, *Primero las controladas* no lo intenta.
+    - **Una batería que carga de sus propios paneles en continua**: esa carga no pasa por el contador, así que *Primero las controladas* no puede quitársela y lo intenta en vano.
+    - **Con potencia mínima de carga**, el paso de *Primero las controladas* es esa potencia mínima, y un intento fallido puede arrancar y parar las baterías controladas una vez.
+    - **Tras un intento fallido** de *Primero las controladas* pueden quedar unos vatios de carga de red, dentro de la banda muerta, hasta que el contador se mueva.
+    - **Si la batería es lenta y además publica su potencia cada más de 30 segundos**, el traspaso se interrumpe y avanza a trozos.
+    - **El plan de la carga predictiva no tiene en cuenta esta prioridad.** Con *Primero la no controlada*, las baterías controladas pueden recibir menos sol del que el plan esperaba.
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |
@@ -98,6 +121,7 @@ Reiniciar o recargar conserva tu elección: la batería pasa a Manual al descarg
 | La carga predictiva compra energía de red aunque esta batería esté llena | Funciona según lo previsto, por ahora | Sus kilovatios hora se mantienen deliberadamente fuera del balance energético. Consulta la nota siguiente |
 | **Modo de operación** dice NOM pero la batería reposa | Una causa la mantiene en Manual | `status` y `suspension_causes` del selector, o la línea bajo él en el panel |
 | NOM no vuelve nunca y la causa es un dispositivo excluido | Su sensor no se puede leer, o consume más de 10 W en reposo | La entidad que aparece en `suspension_causes` |
+| El selector de prioridad de carga no cambia nada | La otra batería no sigue el contador, está llena o en su límite de potencia | `offer_w` del selector: si vuelve a 0 a los 30 segundos, nadie respondió. Consulta [Quién carga primero](#quien-carga-primero) |
 | Aviso «No se ha podido parar» | La entidad de modo no aceptó el cambio | Cámbiala a mano en **Herramientas para desarrolladores → Acciones**; el aviso se borra solo cuando la batería muestre Manual |
 
 !!! warning "Sin entidad de modo"

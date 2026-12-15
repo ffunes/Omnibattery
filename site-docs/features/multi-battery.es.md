@@ -19,7 +19,7 @@ Omnibattery coordina todas las baterías configuradas como un sistema, respetand
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar**.
 2. Añade o revisa cada batería en la sección de configuración de baterías.
 3. Termina el formulario y deja que la integración se recargue.
-4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control**, **Primary Battery** y **Charge Priority**.
+4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control** y, en la tarjeta *Prioridad entre baterías*, **Primary Battery** y **Charge Priority**.
 
 Este comportamiento es automático cuando la entrada de configuración contiene varias baterías; no hay un interruptor independiente para varias baterías.
 
@@ -29,9 +29,22 @@ Este comportamiento es automático cuando la entrada de configuración contiene 
 
 **Active Batteries** identifica las baterías que están cargando, descargando, en reposo o bajo control manual. **Non-Responsive Batteries** identifica exclusiones temporales. **Integration Status** expone bloqueadores globales y por batería.
 
-Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también muestran **Primary Battery** y **Charge Priority**. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
+Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
 
-La selección automática normalmente prefiere mayor SOC para descargar y menor SOC para cargar. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
+La selección automática normalmente prefiere mayor SOC para descargar y, para cargar, la batería que más horas necesita para llenarse. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
+
+## Prioridad entre baterías {#prioridad-entre-baterias}
+
+La tarjeta del panel con este nombre es para instalaciones con baterías de distinta marca, modelo o potencia, o con alguna que solo se lee. Aparece en esos casos, y siempre que alguno de sus ajustes ya no esté en su valor por defecto. Dos baterías iguales en automático no la ven; las entidades siguen existiendo en el dispositivo del sistema.
+
+Con los valores por defecto no hace falta tocar nada: el orden automático ya tiene en cuenta las diferencias entre las baterías.
+
+| Ajuste | En automático o apagado | Cuándo cambiarlo |
+|---|---|---|
+| **Prioridad de carga** (Charge Priority) | Empieza la batería que más horas necesita para llenarse, y un excedente que da para varias se reparte según el hueco de cada una, para que terminen a la vez. En un día cuyo excedente cabe en una batería acoplada en continua, esa va primero | Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Decide quién arranca mientras el excedente no da para todas |
+| **Batería principal** (Primary Battery) | Descarga primero la más llena | Quieres que una batería atienda la casa mientras baste con una sola. Hace más ciclos que las demás |
+| **Anticipar la demanda real** (Feed the real demand forward) | Apagado | Otro regulador comparte el contador, normalmente un inversor híbrido en autoconsumo, y hace el trabajo antes de que Omnibattery vea una desviación, de modo que una batería no llega a funcionar. Comprueba `feedforward_w` en el interruptor antes de activarlo |
+| **Prioridad de carga con baterías no controladas** | Sin prioridad | Solo con una batería a la que Omnibattery no da órdenes. Consulta [Quién carga primero](../configuration/batteries/generic-ha.md#quien-carga-primero) |
 
 ## Si no funciona
 

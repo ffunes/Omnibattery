@@ -3541,6 +3541,15 @@
           "automatic": "Automatique (par heures de charge)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Priorité de charge avec les batteries non pilotées",
+        "state": {
+          "none": "Aucune priorité (la première à réagir)",
+          "observed_first": "Batterie non pilotée d’abord",
+          "fleet_first": "Batteries pilotées d’abord",
+          "by_soc": "La moins chargée d’abord"
+        }
+      },
       "primary_battery": {
         "name": "Batterie principale",
         "state": {
