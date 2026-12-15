@@ -15,7 +15,7 @@ Usa esta conexión para una batería Marstek Venus a la que se llega directament
 
 ## Antes de empezar
 
-- Para Venus E v2, prepara una pasarela de RS-485 a TCP o un adaptador USB a RS-485.
+- Para Venus E v2, prepara una pasarela de RS-485 a TCP o un adaptador USB a RS-485. Para una Elfin EW11, usa los [ajustes probados de la pasarela](../../hardware/elfin-ew11.md).
 - Para Venus E v3, Venus A o Venus D, confirma que Home Assistant puede acceder a la dirección Ethernet de la batería.
 - Conoce el ID de esclavo Modbus y la versión exacta de Venus.
 - Si varias baterías comparten una pasarela, asigna a cada unidad su propio ID de esclavo.
