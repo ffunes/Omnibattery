@@ -313,10 +313,18 @@ class PowerDistribution:
 
         # Power hysteresis: avoid oscillating near the activation threshold.
         if len(available_batteries) > 1 and previous_active:
+            # The battery named to discharge last gets no deactivation hysteresis:
+            # active alone while the others were out, it would otherwise keep
+            # sharing the load once they are back. The hold below still applies.
+            last = "" if is_charging else (
+                getattr(self._controller, "discharge_last_battery", "") or ""
+            ).strip()
             # Case A — deactivation hysteresis: the loop dropped a previously-active battery.
             # Only confirm its removal if power fell clearly below the activation threshold;
             # otherwise re-add it so it stays active until the load genuinely drops.
             for battery in previous_active:
+                if last and battery.name == last:
+                    continue
                 if battery not in selected and battery in available_batteries:
                     limit = self._controller._battery_power_limit(battery, is_charging)
                     if limit <= 0:

@@ -70,6 +70,15 @@ def test_the_last_still_discharges_when_the_others_are_at_their_floor():
     assert pd._select_batteries_for_operation(1000, [a], False) == [a]
 
 
+def test_the_automatic_primary_is_the_one_serving_when_the_others_are_at_their_floor():
+    """At its floor a battery keeps its power rating; only the latch the
+    availability check sets says it is out. The feedforward is capped at the
+    primary's rating, so it must be the battery that is actually serving."""
+    pd, a, b, c = _fleet(last="a")
+    b._discharge_min_soc_latched = c._discharge_min_soc_latched = True
+    assert primary_coordinator(pd._controller) is a
+
+
 def test_the_last_is_the_primary_when_no_other_can_discharge():
     pd, a, b, c = _fleet(last="a")
     b.max_discharge_power = c.max_discharge_power = 0
@@ -113,6 +122,28 @@ def test_the_soc_edge_of_the_active_battery_does_not_bring_the_last_back_to_fron
     pd._controller._active_discharge_batteries = [a]
     assert _order(pd, [a, b, c]) == ["c", "b", "a"]
     assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [c]
+
+
+def test_the_last_does_not_stay_on_through_the_hysteresis_of_the_active_set():
+    """«a» served alone while the others were out. Once they are back, the
+    deactivation hysteresis must not keep it sharing the load while another
+    battery sits idle, nor make the selection jump around with the demand."""
+    for demand, expected in ((1300, ["c"]), (1505, ["c"]), (1755, ["c", "b"])):
+        pd, a, b, c = _fleet(last="a")
+        pd._controller._active_discharge_batteries = [a]
+        selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
+        assert [x.name for x in selected] == expected, demand
+
+    x, y = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
+    pd = _build([x, y], active_discharge=[x])
+    pd._controller.discharge_last_battery = "a"
+    assert pd._select_batteries_for_operation(1300, [x, y], False) == [y]
+
+
+def test_any_other_battery_keeps_its_deactivation_hysteresis():
+    pd, a, b, c = _fleet(last="b")
+    pd._controller._active_discharge_batteries = [a, c]
+    assert set(pd._select_batteries_for_operation(1300, [a, b, c], False)) == {a, c}
 
 
 def test_once_its_hold_expires_the_last_leaves_the_split():

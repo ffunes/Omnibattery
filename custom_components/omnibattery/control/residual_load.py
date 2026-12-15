@@ -231,7 +231,13 @@ def primary_coordinator(controller):
     ]
     if not able:
         return None
-    return min(able, key=lambda c: discharge_order_key(controller, c))
+    # At its floor a battery keeps its rating; the availability check's latch
+    # is what takes it out of the ladder.
+    serving = [
+        coordinator for coordinator in able
+        if not getattr(coordinator, "_discharge_min_soc_latched", False)
+    ]
+    return min(serving or able, key=lambda c: discharge_order_key(controller, c))
 
 
 # ---------------------------------------------------------------------------
