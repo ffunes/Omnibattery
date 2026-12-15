@@ -22,9 +22,11 @@ from copy import deepcopy
 from dataclasses import replace
 import logging
 import math
+import time
 from typing import Optional
 
 from ..const import (
+    CELL_VOLTAGE_KEYS_V3,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
     CONF_RS485_GATEWAY,
@@ -103,6 +105,28 @@ def slot_power_ceiling_by_version(battery_config) -> Optional[int]:
 # Firmware families that share the v3 quirks: single TCP slot, int16 power, no
 # hardware SOC cut-off registers, packet correction.
 _V3_FAMILY = ("v3", "vA", "vD")
+
+# Venus E v3 BMS telemetry keys that cannot legitimately be 0 while the BMS
+# answers over CAN. On firmware 151, a BMS CAN timeout clears both the
+# aggregate and pack BMS structs in RAM while Modbus TCP keeps serving 0.
+# Silence state toggles solely on the atomic 2 s cell-extrema block (37007/37008)
+# so 5 s / 30 s groups cannot oscillate it during staged recovery. Live BMS
+# values are held for at most _MAX_BMS_SILENCE_HOLD_S so lasting BMS outages
+# surface rather than freezing stale SOC forever. Scoped to ``v3`` because
+# multi-pack Venus A/D map 37007/37008 to pack 1 only and probe absent slots as 0.
+_BMS_LIVENESS_KEYS = frozenset({"max_cell_voltage", "min_cell_voltage"})
+_NONZERO_BMS_KEYS = (
+    _BMS_LIVENESS_KEYS
+    | frozenset({"battery_total_energy", "battery_voltage"})
+    | frozenset(CELL_VOLTAGE_KEYS_V3)
+)
+_MAX_BMS_SILENCE_HOLD_S = 300.0
+# Minimum prior SOC (%) for treating a sudden single-poll drop to 0 % as a
+# CAN-silence onset race before the 2 s 37007/37008 block notices.
+_BMS_SILENCE_MIN_PRIOR_SOC = 5
+# Grace window (s) after 37007/37008 recover during which battery_soc = 0 is
+# still treated as a staged-recovery placeholder before accepting 0 %.
+_BMS_RECOVERY_SOC_GRACE_S = 30.0
 
 
 def _message_wait_ms(version: str, rs485_gateway: bool = False) -> int:
@@ -570,6 +594,13 @@ class MarstekModbusDriver(BatteryDriver):
         # from a real pack that is genuinely flat. It arrives in a different read
         # group, hence the cache.
         self._last_aggregate_soc: Optional[float] = None
+        # Tracks BMS CAN-silence duration (started on zeroed 37007/37008),
+        # hold expiry, and last healthy SOC for v3 firmware 151 placeholder filtering.
+        self._bms_silent_since: Optional[float] = None
+        self._bms_hold_expired_logged = False
+        self._bms_recovered_at: Optional[float] = None
+        self._last_good_soc: Optional[float] = None
+        self._pending_zero_soc = False
 
         # The apply-path clamp (apply_setpoint) must be this model's *hardware*
         # ceiling — the writable power register's max — not the user's per-battery
@@ -870,6 +901,11 @@ class MarstekModbusDriver(BatteryDriver):
         return self._client.connected
 
     async def connect(self) -> bool:
+        self._bms_silent_since = None
+        self._bms_hold_expired_logged = False
+        self._bms_recovered_at = None
+        self._last_good_soc = None
+        self._pending_zero_soc = False
         return await self._client.async_connect()
 
     async def close(self) -> None:
@@ -1026,6 +1062,108 @@ class MarstekModbusDriver(BatteryDriver):
     @property
     def read_groups(self) -> list[ReadGroup]:
         return self._read_groups
+
+    def untrusted_telemetry_keys(self, snapshot: TelemetrySnapshot) -> frozenset[str]:
+        """Flag Venus E v3 zero placeholders emitted during BMS CAN silence.
+
+        On firmware 151, a BMS CAN timeout clears the aggregate and pack BMS
+        structs in RAM while Modbus TCP keeps answering 0. Only 37007/37008
+        (always polled together every 2 s) toggle silence state so separate
+        5 s / 30 s groups cannot oscillate it. Live BMS values are held for
+        at most ``_MAX_BMS_SILENCE_HOLD_S`` so a lasting BMS fault surfaces;
+        nominal capacity (``battery_total_energy``) stays protected from 0.
+        Scoped to ``v3`` because Venus A/D map 37007/37008 to pack 1 only.
+        """
+        if self._version != "v3":
+            return frozenset()
+
+        now = time.monotonic()
+        was_silent = self._bms_silent_since is not None
+        saw_silent = False
+        saw_live = False
+
+        for key in _BMS_LIVENESS_KEYS.intersection(snapshot):
+            value = snapshot[key]
+            if not isinstance(value, (int, float)):
+                continue
+            if value <= 0:
+                saw_silent = True
+            else:
+                saw_live = True
+
+        if saw_silent and not saw_live:
+            self._pending_zero_soc = False
+            self._bms_recovered_at = None
+            if self._bms_silent_since is None:
+                self._bms_silent_since = now
+                self._bms_hold_expired_logged = False
+                _LOGGER.warning(
+                    "Marstek Venus E v3 BMS reports zeroed telemetry (likely BMS CAN "
+                    "timeout); holding last known BMS values for up to %d s.",
+                    int(_MAX_BMS_SILENCE_HOLD_S),
+                )
+        elif saw_live and not saw_silent:
+            if was_silent:
+                _LOGGER.info("Marstek Venus E v3 BMS telemetry recovered.")
+                self._bms_recovered_at = now
+            self._bms_silent_since = None
+            self._bms_hold_expired_logged = False
+
+        hold_expired = (
+            self._bms_silent_since is not None
+            and (now - self._bms_silent_since) >= _MAX_BMS_SILENCE_HOLD_S
+        )
+        if hold_expired and not self._bms_hold_expired_logged:
+            self._bms_hold_expired_logged = True
+            _LOGGER.warning(
+                "Marstek Venus E v3 BMS has remained silent for over %d s; "
+                "stopping placeholder hold for live BMS telemetry.",
+                int(_MAX_BMS_SILENCE_HOLD_S),
+            )
+
+        discarded: set[str] = set()
+        for key in _NONZERO_BMS_KEYS.intersection(snapshot):
+            value = snapshot[key]
+            if not isinstance(value, (int, float)) or value > 0:
+                continue
+            if key == "battery_total_energy" or not hold_expired:
+                discarded.add(key)
+
+        soc = snapshot.get("battery_soc")
+        if isinstance(soc, (int, float)):
+            if soc < 0 or soc > 100:
+                discarded.add("battery_soc")
+            elif soc > 0:
+                self._last_good_soc = soc
+                self._pending_zero_soc = False
+                self._bms_recovered_at = None
+            elif self._bms_silent_since is not None:
+                if not hold_expired:
+                    discarded.add("battery_soc")
+                else:
+                    self._last_good_soc = 0
+                    self._pending_zero_soc = False
+            elif self._bms_recovered_at is not None:
+                if (now - self._bms_recovered_at) < _BMS_RECOVERY_SOC_GRACE_S:
+                    discarded.add("battery_soc")
+                else:
+                    self._bms_recovered_at = None
+                    self._last_good_soc = 0
+                    self._pending_zero_soc = False
+            elif (
+                self._last_good_soc is not None
+                and self._last_good_soc > _BMS_SILENCE_MIN_PRIOR_SOC
+                and not self._pending_zero_soc
+            ):
+                # Guard the gap where battery_soc (5 s) polls just after CAN
+                # silence starts and before the 2 s 37007/37008 block notices.
+                self._pending_zero_soc = True
+                discarded.add("battery_soc")
+            else:
+                self._last_good_soc = 0
+                self._pending_zero_soc = False
+
+        return frozenset(discarded)
 
     async def read_telemetry(self, keys: Optional[list[str]] = None) -> TelemetrySnapshot:
         """Read the requested logical keys and return raw decoded values.

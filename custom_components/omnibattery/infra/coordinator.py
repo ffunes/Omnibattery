@@ -1,6 +1,7 @@
 """Data update coordinator for the Marstek Venus Energy Manager integration."""
 import asyncio
 import logging
+import math
 import time
 from collections import deque
 from datetime import timedelta, datetime
@@ -248,20 +249,141 @@ def group_scan_interval_s(
     return nominal_interval_s
 
 
+# Sanity ceilings for total_increasing counters (kWh for energy counters;
+# also safely above all non-energy integer counters such as cycle counts).
+# Guards against corrupted 32-bit reads (e.g. 0xFFFFFFFF -> 42,949,672.95 kWh
+# or signed -0.01 kWh, or a +655.36 kWh high-word rollover glitch on
+# 0.01 kWh uint32 counters) poisoning HA statistics.
+MAX_PLAUSIBLE_ENERGY_KWH = 1_000_000.0
+MAX_PLAUSIBLE_ENERGY_JUMP_KWH = 500.0
+
+
+def _is_structurally_invalid_energy(value) -> bool:
+    """True for values that cannot be valid regardless of baseline."""
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and (not math.isfinite(value) or value < 0 or value > MAX_PLAUSIBLE_ENERGY_KWH)
+    )
+
+
+# Consecutive consistent readings required before adopting a new baseline after
+# a jump/drop rejection (recovers from a bad partial first read on startup or a
+# genuine battery replacement / counter reset, without accepting a 1-poll spike).
+# Structurally invalid values (NaN/<0/>ceiling) and mid-day zeros are never adopted.
+_ENERGY_BASELINE_CONFIRM_POLLS = 3
+_ENERGY_CANDIDATE_TOLERANCE_KWH = 5.0
+
+
+def _resolve_untrusted_energy(
+    rejection_state: dict[str, tuple[object, int]],
+    coordinator_name: str,
+    key: str,
+    value,
+    prev,
+) -> tuple[bool, bool]:
+    """Handle a rejected total_increasing reading.
+
+    Returns ``(accept_as_new_baseline, advance_poll_clock)``.
+    - Structurally invalid readings (NaN/inf/<0/>ceiling): never accepted,
+      poll clock advances so error registers stay on their 30 s schedule,
+      logs WARNING once at ``_ENERGY_BASELINE_CONFIRM_POLLS``.
+    - Unexpected mid-day zeros: never accepted (would double-count HA
+      lifetime statistics), retries quickly then backs off to the normal
+      schedule with one WARNING at ``_ENERGY_BASELINE_CONFIRM_POLLS``.
+    - Positive jump/drop readings: after ``_ENERGY_BASELINE_CONFIRM_POLLS``
+      consecutive readings within ``_ENERGY_CANDIDATE_TOLERANCE_KWH``, accept
+      as the new baseline with a WARNING (unblocking a bad first read or
+      counter reset).
+    """
+    prev_cand, prev_count = rejection_state.get(key, (None, 0))
+
+    if _is_structurally_invalid_energy(value):
+        count = prev_count + 1 if prev_cand == "invalid" else 1
+        rejection_state[key] = ("invalid", count)
+        if count == _ENERGY_BASELINE_CONFIRM_POLLS:
+            _LOGGER.warning(
+                "[%s] Repeatedly discarding invalid total_increasing reading "
+                "for '%s': %s -> %s (%d consecutive polls).",
+                coordinator_name, key, prev, value, count,
+            )
+        else:
+            _LOGGER.debug(
+                "[%s] Discarding implausible total_increasing reading for '%s': "
+                "%s -> %s. Likely firmware noise.",
+                coordinator_name, key, prev, value,
+            )
+        return False, True
+
+    if value == 0:
+        count = prev_count + 1 if prev_cand == 0 else 1
+        rejection_state[key] = (0, count)
+        if count == _ENERGY_BASELINE_CONFIRM_POLLS:
+            _LOGGER.warning(
+                "[%s] Repeatedly discarding unexpected zero on total_increasing "
+                "'%s' (holding %s; %d consecutive polls).",
+                coordinator_name, key, prev, count,
+            )
+        else:
+            _LOGGER.debug(
+                "[%s] Discarding implausible total_increasing reading for '%s': "
+                "%s -> %s. Likely firmware noise.",
+                coordinator_name, key, prev, value,
+            )
+        return False, count >= _ENERGY_BASELINE_CONFIRM_POLLS
+
+    consistent = (
+        not isinstance(prev_cand, bool)
+        and isinstance(prev_cand, (int, float))
+        and prev_cand > 0
+        and abs(value - prev_cand) <= _ENERGY_CANDIDATE_TOLERANCE_KWH
+    )
+    count = prev_count + 1 if consistent else 1
+    if count >= _ENERGY_BASELINE_CONFIRM_POLLS:
+        rejection_state.pop(key, None)
+        _LOGGER.warning(
+            "[%s] Accepting new total_increasing baseline for '%s' after %d "
+            "consistent readings: %s -> %s.",
+            coordinator_name, key, count, prev, value,
+        )
+        return True, True
+
+    rejection_state[key] = (value, count)
+    _LOGGER.debug(
+        "[%s] Discarding implausible total_increasing reading for '%s': "
+        "%s -> %s (%d/%d before adopting new baseline).",
+        coordinator_name, key, prev, value, count, _ENERGY_BASELINE_CONFIRM_POLLS,
+    )
+    return False, False
+
+
 def is_untrusted_energy_reading(key: str, value, prev) -> bool:
     """True if a total_increasing energy reading must be discarded as noise.
 
-    The battery occasionally returns a partial 32-bit read mid-update, yielding
-    a value far below the real counter (e.g. 50 kWh instead of 491 kWh) or a
-    garbled exact 0. A non-zero value below 90% of the last known value is
-    physically impossible and must be discarded. A drop to exactly 0 is only
-    trusted for "daily" counters within a few minutes of local midnight (their
-    real reset window) - anywhere else it's comm noise, not a reset, and HA's
-    total_increasing statistics would double-count the energy once the real
-    reading reappears.
+    Rejects:
+    - non-finite, negative (e.g. signed int32 0xFFFFFFFF -> -0.01), or
+      implausibly huge readings above ``MAX_PLAUSIBLE_ENERGY_KWH`` (e.g.
+      uint32 0xFFFFFFFF -> 42,949,672.95 kWh), even when no previous value
+      exists yet;
+    - single-poll upward jumps exceeding ``MAX_PLAUSIBLE_ENERGY_JUMP_KWH``
+      once a positive baseline exists (e.g. +655.36 kWh high-word spikes);
+    - backward jumps below 90% of the previous reading (partial 32-bit read);
+    - drops to exactly 0 outside a daily counter's local-midnight reset
+      window (00:00-00:04).
     """
-    if not isinstance(value, (int, float)) or not isinstance(prev, (int, float)) or prev <= 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
+    if _is_structurally_invalid_energy(value):
+        return True
+    if (
+        isinstance(prev, bool)
+        or not isinstance(prev, (int, float))
+        or not math.isfinite(prev)
+        or prev <= 0
+    ):
+        return False
+    if value - prev > MAX_PLAUSIBLE_ENERGY_JUMP_KWH:
+        return True
     if 0 < value < prev * 0.9:
         return True
     if value == 0:
@@ -1326,9 +1448,24 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
             # that way even when the battery read nothing at all (#934).
             if any(value is not None for value in snapshot.values()):
                 sensors_succeeded += 1
+            untrusted_keys = getattr(self.driver, "untrusted_telemetry_keys", None)
+            driver_discarded = (
+                untrusted_keys(snapshot) if untrusted_keys is not None else frozenset()
+            )
             stored = 0
+            persistent_discard = False
+            rejection_state = getattr(self, "_energy_rejection_state", None)
+            if rejection_state is None:
+                rejection_state = {}
+                self._energy_rejection_state = rejection_state
             for key, value in snapshot.items():
                 sensor = self._def_by_key.get(key, {})
+                if key in driver_discarded:
+                    _LOGGER.debug(
+                        "[%s] Discarding driver-flagged telemetry placeholder for '%s': %s",
+                        self.name, key, value,
+                    )
+                    continue
                 # A driver may emit None to signal "currently unknown" (e.g. an
                 # idle sentinel mapped to None); store as-is rather than trying to
                 # scale/round NoneType.
@@ -1346,22 +1483,26 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 if sensor.get("state_class") == "total_increasing":
                     prev = self.data.get(key) if self.data else None
                     if is_untrusted_energy_reading(key, value, prev):
-                        _LOGGER.debug(
-                            "[%s] Discarding implausible backward jump for '%s': "
-                            "%.2f -> %.2f. Likely firmware noise.",
-                            self.name, key, prev, value,
+                        accept, advance_clock = _resolve_untrusted_energy(
+                            rejection_state, self.name, key, value, prev,
                         )
-                        continue
+                        if advance_clock:
+                            persistent_discard = True
+                        if not accept:
+                            continue
+                    else:
+                        rejection_state.pop(key, None)
 
                 updated_data[key] = value
                 stored += 1
                 if DEBUG_POLL_SENSOR_VALUES and group.scan_interval == "high":
                     _LOGGER.debug("[%s] Updated %s: %s", self.name, key, value)
 
-            # Only advance the group's poll clock when something was actually
-            # stored, so a value rejected by the backward-jump guard is retried on
-            # the next cycle rather than waiting out the interval.
-            if stored:
+            # Advance the poll clock when values were stored, intentionally ignored as
+            # driver placeholders, or structurally invalid (NaN/negative/over-ceiling,
+            # which could otherwise hammer a 30 s register every 1.5 s); transient
+            # backward/upward partial-read spikes still retry on the next cycle.
+            if stored or driver_discarded or persistent_discard:
                 self._last_update_times[group.keys] = now
 
         # Aggregate connection health considers any successful group sufficient.
