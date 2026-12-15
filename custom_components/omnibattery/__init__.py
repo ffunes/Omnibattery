@@ -9109,8 +9109,13 @@ class ChargeDischargeController:
             )
         return adjusted
 
-    def _observed_priority_shift(self, now: float, error_w: float, target_w: float) -> float:
-        """This cycle's offer to or from the observed batteries (control/observed_priority.py)."""
+    def _observed_priority_shift(
+        self, now: float, error_w: float, import_w: float, allowed: bool = True
+    ) -> float:
+        """This cycle's offer to or from the observed batteries (control/observed_priority.py).
+
+        ``allowed`` False is a cycle the rule sits out: the offer comes off.
+        """
         mode = getattr(self, "observed_charge_priority", observed_priority.NONE)
         state = getattr(self, "_observed_priority_state", None)
         if state is None:
@@ -9137,8 +9142,7 @@ class ChargeDischargeController:
             return sum(socs) / len(socs) if socs else None
 
         lead = None
-        # A target away from 0 W is an import or an export made on purpose.
-        if observed and not self._setpoint_overrides and abs(target_w) <= GRID_TARGET_W:
+        if observed and allowed:
             lead = observed_priority.leader(
                 state,
                 mode,
@@ -9148,7 +9152,7 @@ class ChargeDischargeController:
                 ),
             )
         shift = observed_priority.shift(
-            state, now, lead, error_w, self.previous_power,
+            state, now, lead, error_w, import_w, self.previous_power,
             sum(max(0.0, power) for _, power in observed),
             deadband_w=self.deadband, min_charge_w=self.min_charge_power,
         )
@@ -11235,15 +11239,20 @@ class ChargeDischargeController:
 
         # WHO CHARGES FIRST, an observed battery or the fleet: an offer on the
         # reading. Not in island, where the former leads, nor while the import
-        # cap asks for cover.
-        if former_limits is None and sensor_actual == before_cap:
-            offer = ChargeDischargeController._observed_priority_shift(
-                self, (now or dt_util.utcnow()).timestamp(),
-                sensor_actual - active_target, active_target,
-            )
-            sensor_actual += offer
-            # The guards rebuild the physical meter, and the offer is not on it.
-            uncommanded_charge -= offer
+        # cap asks for cover, nor under a target away from 0 W: that is an
+        # import or an export made on purpose.
+        offer = ChargeDischargeController._observed_priority_shift(
+            self, (now or dt_util.utcnow()).timestamp(),
+            sensor_actual - active_target, physical - active_target,
+            allowed=(
+                former_limits is None
+                and sensor_actual == before_cap
+                and abs(active_target) <= GRID_TARGET_W
+            ),
+        )
+        sensor_actual += offer
+        # The guards rebuild the physical meter, and the offer is not on it.
+        uncommanded_charge -= offer
 
         # CRITICAL: Check deadband on the automatic-control sensor before the
         # external-load and capacity-protection adjustments below.
