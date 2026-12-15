@@ -85,6 +85,7 @@ plugins:
             Huawei: Huawei
             Zonneplan Nexus (Solis): Zonneplan Nexus (Solis)
             APsystems EZHI: APsystems EZHI
+            Dyness AquaVolt: Dyness AquaVolt
             AlphaESS / Zinvolt: AlphaESS / Zinvolt
             Other: Otras
             Hoymiles MS-A2 setup: Instalación de Hoymiles MS-A2
@@ -178,6 +179,7 @@ nav:
           - AlphaESS / Zinvolt: configuration/batteries/alphaess.md
           - Anker SOLIX: configuration/batteries/anker.md
           - APsystems EZHI: configuration/batteries/apsystems-ezhi.md
+          - Dyness AquaVolt: configuration/batteries/dyness.md
           - Hoymiles MQTT: configuration/batteries/hoymiles.md
           - Huawei: configuration/batteries/huawei.md
           - Indevolt: configuration/batteries/indevolt.md

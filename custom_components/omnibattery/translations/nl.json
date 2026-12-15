@@ -998,6 +998,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Batterij {battery_num} configureren — Verbinding (Dyness AquaVolt)",
+        "description": "Voer de Modbus TCP-gegevens in van de RS485-gateway op de EMS-poort van de batterij. Alleen Omnibattery mag naar de batterij schrijven.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "IP-adres van de RS485-naar-Modbus TCP-gateway op de EMS-poort van de batterij",
+          "port": "Modbus TCP-poort van de gateway; normaal 502",
+          "slave_id": "Modbus-slave-ID van de batterij; normaal 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Dyness AquaVolt)",
+        "description": "Voer de Modbus TCP-gegevens in van de RS485-gateway op de EMS-poort van de batterij. Alleen Omnibattery mag naar de batterij schrijven.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "IP-adres van de RS485-naar-Modbus TCP-gateway op de EMS-poort van de batterij",
+          "port": "Modbus TCP-poort van de gateway; normaal 502",
+          "slave_id": "Modbus-slave-ID van de batterij; normaal 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Batterij {battery_num} configureren — Verbinding (Zonneplan Nexus)",
         "description": "Voer de lokale Modbus TCP-verbindingsgegevens van de omvormer in. De Zonneplan-aansturingsdongle moet fysiek verwijderd zijn; Omnibattery is de enige regelaar.",
@@ -1825,6 +1857,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_dyness": {
+        "title": "Batterij {battery_num} configureren — Verbinding (Dyness AquaVolt)",
+        "description": "Voer de Modbus TCP-gegevens in van de RS485-gateway op de EMS-poort van de batterij. Alleen Omnibattery mag naar de batterij schrijven.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "IP-adres van de RS485-naar-Modbus TCP-gateway op de EMS-poort van de batterij",
+          "port": "Modbus TCP-poort van de gateway; normaal 502",
+          "slave_id": "Modbus-slave-ID van de batterij; normaal 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Batterij {battery_num} opnieuw configureren — Verbinding (Dyness AquaVolt)",
+        "description": "Voer de Modbus TCP-gegevens in van de RS485-gateway op de EMS-poort van de batterij. Alleen Omnibattery mag naar de batterij schrijven.",
+        "data": {
+          "name": "Naam",
+          "host": "Host / IP-adres",
+          "port": "Modbus TCP-poort (standaard 502)",
+          "slave_id": "Modbus-slave-ID (1–247)"
+        },
+        "data_description": {
+          "name": "Een herkenbare naam voor deze batterij",
+          "host": "IP-adres van de RS485-naar-Modbus TCP-gateway op de EMS-poort van de batterij",
+          "port": "Modbus TCP-poort van de gateway; normaal 502",
+          "slave_id": "Modbus-slave-ID van de batterij; normaal 1"
         }
       },
       "battery_connection_solis_nexus": {

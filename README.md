@@ -7,6 +7,7 @@
 - AlphaESS SMILE and Zinvolt Base via Modbus TCP (thanks @bochelork!)
 - Anker SOLIX Solarbank Max, Max AC, XE AC and Solarbank 4 E5000 Pro via Modbus TCP (thanks @wouterbouvy!)
 - APsystems EZHI (Local HTTP API, thanks @funonwheels!)
+- Dyness AquaVolt via Modbus TCP through an RS485 gateway on its EMS port (not yet verified on hardware)
 - Hoymiles MS-A2 and HiBattery MQTT models
 - Huawei SUN2000 inverters with LUNA2000 batteries via Modbus TCP
 - Indevolt SolidFlex 1200, 2000, 3000 and 3600, and PowerFlex 1200, 2000 and 3000 (Local HTTP API)

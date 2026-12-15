@@ -9,6 +9,7 @@ Elige la vía que coincida con tu batería y con cómo está conectada a Home As
 | AlphaESS SMILE o Zinvolt Base | Modbus TCP, un cliente cada vez | **AlphaESS SMILE / Zinvolt** | [AlphaESS SMILE / Zinvolt](alphaess.md) |
 | Anker SOLIX Solarbank Max AC, 4 E5000 Pro o XE AC | Modbus TCP y Third-Party Control activados | **Anker SOLIX Solarbank Max AC / 4 E5000 Pro** (también detecta XE AC) | [Anker SOLIX](anker.md) |
 | APsystems EZHI | Local Mode activado en la app AP EasyPower | **APsystems EZHI** | [APsystems EZHI](apsystems-ezhi.md) |
+| Dyness AquaVolt | Una pasarela RS485 a Modbus TCP en el puerto EMS de la batería | **Dyness AquaVolt** | [Dyness AquaVolt](dyness.md) |
 | Hoymiles MS-A2 o HiBattery compatible | MQTT configurado en Home Assistant y el ID completo del dispositivo | **Hoymiles MQTT** | [Hoymiles MQTT](hoymiles.md) |
 | Huawei SUN2000 con LUNA2000 | Un extremo Modbus TCP y Huawei Solar o escrituras Modbus directas | **Huawei SUN2000 + LUNA2000** | [Huawei](huawei.md) |
 | Indevolt SolidFlex o PowerFlex | La API local activada y el modo Tiempo real elegido en la app de Indevolt | **Indevolt SolidFlex / PowerFlex** | [Indevolt](indevolt.md) |

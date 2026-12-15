@@ -998,6 +998,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configurer la batterie {battery_num} — Connexion (Dyness AquaVolt)",
+        "description": "Saisissez les paramètres Modbus TCP de la passerelle RS485 branchée sur le port EMS de la batterie. Omnibattery doit être le seul à écrire dans la batterie.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP de la passerelle RS485 vers Modbus TCP branchée sur le port EMS de la batterie",
+          "port": "Port Modbus TCP de la passerelle ; normalement 502",
+          "slave_id": "ID esclave Modbus de la batterie ; normalement 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Dyness AquaVolt)",
+        "description": "Saisissez les paramètres Modbus TCP de la passerelle RS485 branchée sur le port EMS de la batterie. Omnibattery doit être le seul à écrire dans la batterie.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP de la passerelle RS485 vers Modbus TCP branchée sur le port EMS de la batterie",
+          "port": "Port Modbus TCP de la passerelle ; normalement 502",
+          "slave_id": "ID esclave Modbus de la batterie ; normalement 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configurer la batterie {battery_num} — Connexion (Zonneplan Nexus)",
         "description": "Saisissez les paramètres de connexion Modbus TCP locale de l'onduleur. Le dongle de commande Zonneplan doit être physiquement retiré ; Omnibattery est le seul contrôleur.",
@@ -1825,6 +1857,38 @@
           "host": "IP address shown in the Anker app under Third-Party Control",
           "port": "Modbus TCP port (default 502)",
           "slave_id": "Modbus slave/unit id (default 1)"
+        }
+      },
+      "battery_connection_dyness": {
+        "title": "Configurer la batterie {battery_num} — Connexion (Dyness AquaVolt)",
+        "description": "Saisissez les paramètres Modbus TCP de la passerelle RS485 branchée sur le port EMS de la batterie. Omnibattery doit être le seul à écrire dans la batterie.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP de la passerelle RS485 vers Modbus TCP branchée sur le port EMS de la batterie",
+          "port": "Port Modbus TCP de la passerelle ; normalement 502",
+          "slave_id": "ID esclave Modbus de la batterie ; normalement 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigurer la batterie {battery_num} — Connexion (Dyness AquaVolt)",
+        "description": "Saisissez les paramètres Modbus TCP de la passerelle RS485 branchée sur le port EMS de la batterie. Omnibattery doit être le seul à écrire dans la batterie.",
+        "data": {
+          "name": "Nom",
+          "host": "Hôte / adresse IP",
+          "port": "Port Modbus TCP (par défaut 502)",
+          "slave_id": "ID esclave Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nom descriptif pour cette batterie",
+          "host": "Adresse IP de la passerelle RS485 vers Modbus TCP branchée sur le port EMS de la batterie",
+          "port": "Port Modbus TCP de la passerelle ; normalement 502",
+          "slave_id": "ID esclave Modbus de la batterie ; normalement 1"
         }
       },
       "battery_connection_solis_nexus": {
