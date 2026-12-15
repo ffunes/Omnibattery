@@ -85,6 +85,10 @@ MAX_CHARGE_HYSTERESIS_PERCENT = 50
 # Keep additional batteries active long enough to avoid pulsing when bursty loads
 # repeatedly cross the split-load threshold. Refreshed while the split condition holds.
 MULTI_BATTERY_SELECTION_HOLD_SECONDS = 120
+# The battery named to discharge last joins only once the request has stayed
+# above its line this long: one PD overshoot is not saturation. Longer than the
+# slowest actuator (v3, 3-4 s), which is how long an overshoot can last.
+MULTI_BATTERY_LAST_JOIN_SECONDS = 10
 
 # Predictive Grid Charging Configuration
 CONF_ENABLE_PREDICTIVE_CHARGING = "enable_predictive_charging"
