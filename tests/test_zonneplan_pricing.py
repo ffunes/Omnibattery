@@ -493,3 +493,63 @@ async def test_setup_and_options_validate_and_save_zonneplan(options, valid, bon
         assert result.get("errors", {}) == {}
     else:
         assert result["errors"]["price_sensor"] == "no_price_data"
+
+
+@pytest.mark.parametrize("bonus_enabled, day_expected", [(True, 0.132), (False, 0.100)])
+def test_zonneplan_export_ignores_return_price_and_memoizes_sun_times(bonus_enabled, day_expected):
+    """Derive bare EPEX, ignore return_price, and memoize sunrise/sunset per date."""
+    sunrise_calls = []
+    sunset_calls = []
+
+    def calc_sunrise(day):
+        sunrise_calls.append(day)
+        return 8.0
+
+    def calc_sunset(day):
+        sunset_calls.append(day)
+        return 18.0
+
+    controller = SimpleNamespace(
+        price_integration_type="zonneplan",
+        price_sensor="sensor.import",
+        export_price_sensor="sensor.export",
+        export_price_integration_type="zonneplan",
+        zonneplan_export_bonus_enabled=bonus_enabled,
+        _consumption_tracker=SimpleNamespace(
+            calculate_sunrise=calc_sunrise,
+            calculate_sunset=calc_sunset,
+        ),
+        _price_data_status="ok",
+    )
+    # Intentionally set return_price to 0.120 at night (epex + 0.02) as zonneplan_one 2026.12.0 does:
+    # Omnibattery must still use bare EPEX (0.100) at night.
+    day_1 = entry("2999-01-01T12:00:00", "2999-01-01T12:15:00", amount=2518481, excluded=1410000)
+    day_1.update(return_price=0.132, bonus_active=True)
+    day_2 = entry("2999-01-01T12:15:00", "2999-01-01T12:30:00", amount=2518481, excluded=1410000)
+    day_2.update(return_price=0.132, bonus_active=True)
+    night = entry("2999-01-01T22:00:00", "2999-01-01T22:15:00", amount=2518481, excluded=1410000)
+    night.update(return_price=0.120, bonus_active=False)
+
+    state = SimpleNamespace(
+        state="0.2518481",
+        attributes={"forecast": [day_1, day_2, night]},
+    )
+    manager = PricingManager(SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller)
+    slots = manager.get_future_export_price_slots(datetime(2999, 1, 2))
+    assert [s.price for s in slots] == pytest.approx([day_expected, day_expected, 0.100])
+    # Memoized per date: 1 sunrise + 1 sunset call across all 3 slots on 2999-01-01.
+    if bonus_enabled:
+        assert len(sunrise_calls) == 1
+        assert len(sunset_calls) == 1
+
+
+def test_zonneplan_2026_12_standalone_epex_and_return_sensors_rejected():
+    """Standalone current_epex_price / current_return_price lack forecast and are rejected."""
+    from custom_components.omnibattery.config_flow import _validate_price_sensor
+
+    for attrs in (
+        {"next_quarter": 0.10, "unit_of_measurement": "€/kWh"},
+        {"bonus_active": True, "next_quarter": 0.132, "unit_of_measurement": "€/kWh"},
+    ):
+        hass = SimpleNamespace(states=SimpleNamespace(get=lambda _, a=attrs: SimpleNamespace(attributes=a)))
+        assert _validate_price_sensor(hass, "sensor.zonneplan_current_epex_price", "zonneplan") == "no_price_data"
