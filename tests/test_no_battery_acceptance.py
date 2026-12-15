@@ -119,7 +119,10 @@ async def test_install_and_charge_a_car_without_batteries(real_hass, caplog):
     assert (state.reason, state.target_a) == ("solar", 8)
 
     # 3b. Cheapest hours: gets the tariff's price slots and books hours.
-    await _set_charger(hass, entry, mode=ev.MODE_CHEAP)
+    # Departure 24 h ahead, not the default 08:00: any 24 h holds the whole cheap
+    # band, while 05:17-08:00 local left too little of it for 10 kWh.
+    await _set_charger(hass, entry, mode=ev.MODE_CHEAP,
+                       next_departure=(dt_util.utcnow() + timedelta(hours=24)).isoformat())
     await _cycle(hass, entry, 300)
     horizon = dt_util.now().replace(tzinfo=None) + timedelta(hours=24)
     slots = _controller(hass, entry)._pricing_mgr.get_future_price_slots(horizon_end=horizon)
