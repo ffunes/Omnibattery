@@ -680,6 +680,9 @@ CONF_NO_PD_MODE_ENABLED = "no_pd_mode_enabled"
 # quantity directly instead of waiting for the meter to deviate. Both opt-in.
 CONF_PRIMARY_BATTERY = "primary_battery"
 DEFAULT_PRIMARY_BATTERY = ""
+# The battery that discharges after all the others. Empty = none.
+CONF_DISCHARGE_LAST_BATTERY = "discharge_last_battery"
+DEFAULT_DISCHARGE_LAST_BATTERY = ""
 CONF_PRIMARY_FEEDFORWARD_ENABLED = "primary_feedforward_enabled"
 DEFAULT_PRIMARY_FEEDFORWARD_ENABLED = False
 # Which battery is filled first. Empty = follow the day's outlook.

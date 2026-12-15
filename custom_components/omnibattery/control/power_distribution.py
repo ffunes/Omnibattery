@@ -96,7 +96,9 @@ class PowerDistribution:
 
         Discharging keeps the fullest-first ladder, with a nominated primary
         battery sorted ahead of it so it is the one that serves the house while
-        a single battery suffices.
+        a single battery suffices, and the battery named to discharge last
+        behind it (see :func:`~.residual_load.discharge_order_key`). Named both,
+        the primary wins.
         """
         available_batteries = [
             coordinator for coordinator in available_batteries

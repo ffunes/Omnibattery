@@ -3556,6 +3556,12 @@
           "automatic": "Automatisch (volste eerst)"
         }
       },
+      "discharge_last_battery": {
+        "name": "Als laatste ontladen",
+        "state": {
+          "automatic": "Automatisch (geen)"
+        }
+      },
       "high_price_sale": {
         "name": "Verkoop bij hoge prijs",
         "state": {

@@ -131,6 +131,8 @@ from .const import (
     DEFAULT_OBSERVED_CHARGE_PRIORITY,
     CONF_PRIMARY_BATTERY,
     DEFAULT_PRIMARY_BATTERY,
+    CONF_DISCHARGE_LAST_BATTERY,
+    DEFAULT_DISCHARGE_LAST_BATTERY,
     CONF_PRIMARY_FEEDFORWARD_ENABLED,
     DEFAULT_PRIMARY_FEEDFORWARD_ENABLED,
     CONF_NO_PD_COMMAND_DELAY,
@@ -882,6 +884,9 @@ class ChargeDischargeController:
             CONF_OBSERVED_CHARGE_PRIORITY, DEFAULT_OBSERVED_CHARGE_PRIORITY
         )
         self.primary_battery = config_entry.data.get(CONF_PRIMARY_BATTERY, DEFAULT_PRIMARY_BATTERY)
+        self.discharge_last_battery = config_entry.data.get(
+            CONF_DISCHARGE_LAST_BATTERY, DEFAULT_DISCHARGE_LAST_BATTERY
+        )
         self.primary_feedforward_enabled = config_entry.data.get(
             CONF_PRIMARY_FEEDFORWARD_ENABLED, DEFAULT_PRIMARY_FEEDFORWARD_ENABLED
         )
@@ -3702,6 +3707,9 @@ class ChargeDischargeController:
             CONF_OBSERVED_CHARGE_PRIORITY, DEFAULT_OBSERVED_CHARGE_PRIORITY
         )
         self.primary_battery = self.config_entry.data.get(CONF_PRIMARY_BATTERY, DEFAULT_PRIMARY_BATTERY)
+        self.discharge_last_battery = self.config_entry.data.get(
+            CONF_DISCHARGE_LAST_BATTERY, DEFAULT_DISCHARGE_LAST_BATTERY
+        )
         self.primary_feedforward_enabled = self.config_entry.data.get(
             CONF_PRIMARY_FEEDFORWARD_ENABLED, DEFAULT_PRIMARY_FEEDFORWARD_ENABLED
         )

@@ -1,0 +1,148 @@
+"""Tests for «Discharge last»: one named battery goes behind the others.
+
+The case it exists for: a backup battery that should reach an outage as full as
+it can. Charge priority already fills it first and the primary battery already
+picks who serves first; this puts it at the end of the discharge ladder. It is
+an order, not a reserve: once the demand calls for it, it joins and takes its
+proportional share like any other battery.
+"""
+from __future__ import annotations
+
+import time
+
+from custom_components.omnibattery.control.residual_load import primary_coordinator
+from tests.test_power_distribution import _build, _coord
+
+
+def _fleet(*, last="", primary=""):
+    """Backup «a» the fullest, as it is after charging first."""
+    a = _coord("a", 2500, soc=90)
+    b = _coord("b", 2500, soc=50)
+    c = _coord("c", 2500, soc=70)
+    pd = _build([a, b, c])
+    pd._controller.discharge_last_battery = last
+    pd._controller.primary_battery = primary
+    return pd, a, b, c
+
+
+def _order(pd, batteries):
+    return [x.name for x in pd._ordered_batteries_for_operation(batteries, False)]
+
+
+def test_the_named_battery_discharges_after_the_others():
+    pd, a, b, c = _fleet(last="a")
+    assert _order(pd, [a, b, c]) == ["c", "b", "a"]
+    assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [c]
+
+
+def test_left_on_automatic_nothing_changes():
+    for last in ("", "Gone"):  # a name no battery carries reads as automatic
+        pd, a, b, c = _fleet(last=last)
+        assert _order(pd, [a, b, c]) == ["a", "c", "b"]
+        assert primary_coordinator(pd._controller) is a
+
+
+def test_the_automatic_primary_is_the_head_of_the_ladder_not_the_last():
+    """The feedforward is capped at the primary's rating, so the battery it
+    addresses has to be the one that actually serves first."""
+    pd, a, b, c = _fleet(last="a")
+    head = pd._ordered_batteries_for_operation([a, b, c], False)[0]
+    assert primary_coordinator(pd._controller) is head is c
+
+
+def test_a_battery_named_both_primary_and_last_goes_first():
+    """The primary wins: it is the explicit «first», and the feedforward
+    addresses it. The last setting is then simply not applied."""
+    pd, a, b, c = _fleet(last="a", primary="a")
+    assert _order(pd, [a, b, c]) == ["a", "c", "b"]
+    assert primary_coordinator(pd._controller) is a
+
+
+def test_a_nominated_primary_is_untouched_by_the_last():
+    pd, a, b, c = _fleet(last="a", primary="b")
+    assert _order(pd, [a, b, c]) == ["b", "c", "a"]
+    assert primary_coordinator(pd._controller) is b
+
+
+def test_the_last_still_discharges_when_the_others_are_at_their_floor():
+    """The others at minimum SOC drop out of the available list."""
+    pd, a, b, c = _fleet(last="a")
+    assert pd._select_batteries_for_operation(1000, [a], False) == [a]
+
+
+def test_the_last_is_the_primary_when_no_other_can_discharge():
+    pd, a, b, c = _fleet(last="a")
+    b.max_discharge_power = c.max_discharge_power = 0
+    assert primary_coordinator(pd._controller) is a
+    assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [a]
+
+
+def test_it_is_an_order_not_a_reserve():
+    """Three 2500 W batteries, the other two already running: the last joins
+    above 3500 W (the 1500 W crossover per battery plus the 10-point activation
+    hysteresis), well before those two are at full power, and then takes its
+    proportional share."""
+    for demand, expected in ((3500, {"b", "c"}), (3505, {"a", "b", "c"})):
+        pd, a, b, c = _fleet(last="a")
+        pd._controller._active_discharge_batteries = [c, b]
+        selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
+        assert {x.name for x in selected} == expected
+    assert pd._distribute_power_by_limits(3600, [a, b, c], False) == {a: 1200, b: 1200, c: 1200}
+
+
+def test_from_idle_the_last_joins_at_the_bare_crossover():
+    """No battery running yet: the activation hysteresis does not apply."""
+    for demand, expected in ((3000, {"b", "c"}), (3005, {"a", "b", "c"})):
+        pd, a, b, c = _fleet(last="a")
+        selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
+        assert {x.name for x in selected} == expected
+
+
+def test_with_two_batteries_the_last_joins_above_1750_w():
+    a, b = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
+    for demand, expected in ((1750, {b}), (1755, {a, b})):
+        pd = _build([a, b], active_discharge=[b])
+        pd._controller.discharge_last_battery = "a"
+        assert set(pd._select_batteries_for_operation(demand, [a, b], False)) == expected
+
+
+def test_the_soc_edge_of_the_active_battery_does_not_bring_the_last_back_to_front():
+    """«a» discharged alone while the others were empty. Its 5 % edge must not
+    keep it at the head once another battery can serve again."""
+    pd, a, b, c = _fleet(last="a")
+    pd._controller._active_discharge_batteries = [a]
+    assert _order(pd, [a, b, c]) == ["c", "b", "a"]
+    assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [c]
+
+
+def test_once_its_hold_expires_the_last_leaves_the_split():
+    pd, a, b, c = _fleet(last="a")
+    pd._controller._active_discharge_batteries = [a, b, c]
+    pd._discharge_selection_hold_until = {a: time.monotonic() - 1}
+    assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [c]
+
+
+def test_a_battery_outside_the_distribution_changes_nothing():
+    """Manual mode, an observed battery, or the grid former in off-grid mode are
+    all removed before the sort: naming one of them last leaves the others'
+    order as it was, and one of the others being out leaves the last alone."""
+    pd, a, b, c = _fleet(last="a")
+    pd._controller._is_battery_manual_owned = lambda x: x is a
+    assert _order(pd, [a, b, c]) == ["c", "b"]
+    # the former is never in the available list it is handed
+    assert _order(pd, [b, c]) == ["c", "b"]
+
+    pd, a, b, c = _fleet(last="a")
+    pd._controller._is_battery_manual_owned = lambda x: x is not a
+    assert _order(pd, [a, b, c]) == ["a"]
+
+
+def test_the_priority_card_counts_the_new_setting():
+    from custom_components.omnibattery.select import battery_priority_applies as applies
+
+    battery = {"brand": "marstek", "battery_version": "v2",
+               "max_charge_power": 2500, "max_discharge_power": 2500}
+    data = {"batteries": [{**battery, "name": "A"}, {**battery, "name": "B"}]}
+    assert not applies(data)
+    assert applies({**data, "discharge_last_battery": "A"})
+    assert not applies({**data, "discharge_last_battery": "Gone"})
