@@ -300,6 +300,8 @@ class HoymilesMqttDriver(BatteryDriver):
         return frozenset({
             "battery_soc", "battery_power", "commanded_net_power",
             DELIVERED_AC_POWER_KEY,
+            # Their sensors ship disabled; the limit numbers still follow them (#1062).
+            "max_charge_power", "max_discharge_power",
         })
 
     def _topic(self, component: str, object_id: str, suffix: str) -> str:
