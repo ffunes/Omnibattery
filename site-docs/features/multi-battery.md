@@ -31,7 +31,20 @@ This behavior is automatic when the config entry contains multiple batteries; th
 
 Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery** and **Charge Priority**; the panel shows them, in the *Priority between batteries* card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
 
-Automatic selection normally prefers higher SOC for discharge and lower SOC for charge. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
+Automatic selection normally prefers higher SOC for discharge and, for charge, the battery that needs the most hours to fill. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
+
+## Priority between batteries {#priority-between-batteries}
+
+The panel card of this name is for installations whose batteries differ in brand, model or power, or where one of them is only read. It appears in those cases, and whenever one of its settings is no longer on its default. Two identical batteries left on automatic do not see it; the entities still exist on the system device.
+
+Left on its defaults, nothing here needs touching: the automatic order already takes the differences between the batteries into account.
+
+| Setting | Automatic or off | When to change it |
+|---|---|---|
+| **Charge Priority** | The battery needing the most hours to fill starts first, and a surplus large enough for several is shared by the room each has left, so they finish together. On a day whose surplus fits in a DC-coupled battery, that one goes first | You want one battery full before the others, for instance the one that powers a backup output. It decides who starts while the surplus is too small for all of them |
+| **Primary Battery** | The fullest battery discharges first | You want one battery to serve the house while a single one is enough. It cycles more than the others |
+| **Feed the real demand forward** | Off | Another regulator shares the meter, typically a hybrid inverter on self-consumption, and takes the work before Omnibattery sees a deviation, so one battery never runs. Check `feedforward_w` on the switch before turning it on |
+| **Charge priority with observed batteries** | No priority | Only with a battery Omnibattery does not command. See [Who charges first](../configuration/batteries/generic-ha.md#who-charges-first) |
 
 ## If it does not work
 
