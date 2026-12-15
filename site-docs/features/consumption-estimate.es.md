@@ -76,7 +76,7 @@ Consulta la [cronología diaria de funcionamiento](daily-operation-timeline.md) 
     expected_consumption = Σ(daily_consumption) / number_of_days
     ```
 
-    Las entradas que faltan al inicio usan `5.0 kWh` hasta que el relleno de Recorder o una captura real las reemplaza. El relleno integra **Consumo de la casa** de cada día local que falta, incluidos los ajustes de dispositivos excluidos/adicionales. Los historiales de versiones antiguas que solo cubrían franjas de carga se descartan y reconstruyen para que nunca se mezclen totales de días parciales y completos.
+    Hasta que el relleno de Recorder o una captura real los reemplaza, los días que faltan al inicio cuentan como el 80 % de la capacidad total de las baterías (5.0 kWh mientras no se conoce la capacidad); `daily_consumption_history` los sigue mostrando como `5.0`. El relleno integra **Consumo de la casa** de cada día local que falta, incluidos los ajustes de dispositivos excluidos/adicionales. Los historiales de versiones antiguas que solo cubrían franjas de carga se descartan y reconstruyen para que nunca se mezclen totales de días parciales y completos.
 
     Ejemplo:
 

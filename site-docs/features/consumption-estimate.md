@@ -78,7 +78,7 @@ See the [daily operation timeline](daily-operation-timeline.md) to compare learn
     expected_consumption = Σ(daily_consumption) / number_of_days
     ```
 
-    Missing startup entries use `5.0 kWh` until Recorder backfill or a real capture replaces them. Backfill integrates **Home Consumption** over each missing local day, including excluded/additional-device adjustments. Histories from older versions that covered only charging windows are discarded and rebuilt so partial-day and full-day totals are never mixed.
+    Until Recorder backfill or a real capture replaces them, missing startup days count as 80 % of the batteries' total capacity (5.0 kWh while the capacity is unknown); `daily_consumption_history` still lists them as `5.0`. Backfill integrates **Home Consumption** over each missing local day, including excluded/additional-device adjustments. Histories from older versions that covered only charging windows are discarded and rebuilt so partial-day and full-day totals are never mixed.
 
     Example:
 
