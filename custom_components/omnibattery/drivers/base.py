@@ -933,6 +933,17 @@ class BatteryDriver(ABC):
         Missing/failed values are omitted rather than set to None.
         """
 
+    def untrusted_telemetry_keys(self, snapshot: TelemetrySnapshot) -> frozenset[str]:
+        """Return keys in ``snapshot`` whose values are firmware placeholders.
+
+        Called by the coordinator **exactly once per polled snapshot**, *after*
+        transport liveness checks, so stateful drivers may update per-poll
+        tracking here and a live link serving zeroed placeholders (e.g. a BMS
+        CAN timeout) holds the last valid values without triggering false
+        read-failure warnings, tight retry loops, or fresh TCP reconnects.
+        """
+        return frozenset()
+
     @property
     def balance_dependency_keys(self) -> frozenset[str]:
         """Telemetry the cell-balance monitor needs beyond max/min cell voltage.
