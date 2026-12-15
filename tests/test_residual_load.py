@@ -726,8 +726,58 @@ def test_the_panel_offers_the_controls_in_every_language():
     assert '{ key: "primary_battery", domain: "select"' in panel
     assert '{ key: "charge_priority", domain: "select"' in panel
     assert '{ key: "primary_feedforward", domain: "switch"' in panel
-    for key in ("secPrimary", "itemPrimaryBattery", "itemPrimaryFeedforward",
-                "itemChargePriority"):
+    for key in ("itemPrimaryBattery", "itemPrimaryFeedforward", "itemChargePriority"):
         assert len(re.findall(r"\b%s:" % key, panel)) == 6, key
+    # the card's title, and the help that says whom it is for
+    assert len(re.findall(r"\bsecPrimary:", panel)) == 12
     for key in ("primary_battery", "primary_feedforward", "charge_priority"):
         assert len(re.findall(r'^    %s: "' % key, panel, re.M)) == 6, key
+
+
+def _fleet_config(*batteries, **settings):
+    return {"batteries": list(batteries), **settings}
+
+
+def _battery_config(name, brand="marstek", version="v2", power=2500):
+    return {"name": name, "brand": brand, "battery_version": version,
+            "max_charge_power": power, "max_discharge_power": power}
+
+
+def test_the_priority_card_is_for_batteries_that_differ():
+    """Two identical batteries left on automatic have nothing to decide there,
+    so the card's entities say they do not apply and the panel draws no card."""
+    from custom_components.omnibattery.select import battery_priority_applies as applies
+
+    a, b = _battery_config("A"), _battery_config("B")
+    assert not applies(_fleet_config(a, b))
+    assert not applies(_fleet_config(a, {**b, "brand": None}))     # an entry older than the brand key
+    assert applies(_fleet_config(a, _battery_config("B", brand="zendure")))
+    assert applies(_fleet_config(a, _battery_config("B", version="v3")))
+    assert applies(_fleet_config(a, _battery_config("B", power=800)))
+    assert applies(_fleet_config(a, _battery_config("B", brand="generic_ha", version=None, power=0)))
+    # a setting somebody already moved stays in sight
+    assert applies(_fleet_config(a, b, primary_battery="B"))
+    assert applies(_fleet_config(a, b, charge_priority="A"))
+    assert applies(_fleet_config(a, b, primary_feedforward_enabled=True))
+    # a name no battery carries any more reads as automatic
+    assert not applies(_fleet_config(a, b, primary_battery="Gone", charge_priority=""))
+
+
+def test_the_priority_card_s_entities_say_whether_they_apply():
+    from types import SimpleNamespace
+
+    from custom_components.omnibattery.select import ChargePrioritySelect, PrimaryBatterySelect
+
+    entry = SimpleNamespace(entry_id="e", data=_fleet_config(_battery_config("A"), _battery_config("B")))
+    hass = SimpleNamespace(data={})
+    selects = [PrimaryBatterySelect(hass, entry), ChargePrioritySelect(hass, entry)]
+    assert [s.extra_state_attributes["applies"] for s in selects] == [False, False]
+    entry.data["primary_feedforward_enabled"] = True
+    assert [s.extra_state_attributes["applies"] for s in selects] == [True, True]
+    # nothing reloads on such a change: unpolled, the rows would stay hidden
+    assert all(s.should_poll for s in selects)
+
+    panel = open("custom_components/omnibattery/frontend/marstek-panel.js", encoding="utf-8").read()
+    assert "st.attributes.applies !== false" in panel
+    switch = open("custom_components/omnibattery/switch.py", encoding="utf-8").read()
+    assert '"applies": battery_priority_applies(self.entry.data)' in switch

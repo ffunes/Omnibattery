@@ -19,7 +19,7 @@ Omnibattery coordina todas las baterías configuradas como un sistema, respetand
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar**.
 2. Añade o revisa cada batería en la sección de configuración de baterías.
 3. Termina el formulario y deja que la integración se recargue.
-4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control**, **Primary Battery** y **Charge Priority**.
+4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control** y, en la tarjeta *Prioridad entre baterías*, **Primary Battery** y **Charge Priority**.
 
 Este comportamiento es automático cuando la entrada de configuración contiene varias baterías; no hay un interruptor independiente para varias baterías.
 
@@ -29,7 +29,7 @@ Este comportamiento es automático cuando la entrada de configuración contiene 
 
 **Active Batteries** identifica las baterías que están cargando, descargando, en reposo o bajo control manual. **Non-Responsive Batteries** identifica exclusiones temporales. **Integration Status** expone bloqueadores globales y por batería.
 
-Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también muestran **Primary Battery** y **Charge Priority**. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
+Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
 
 La selección automática normalmente prefiere mayor SOC para descargar y menor SOC para cargar. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
 

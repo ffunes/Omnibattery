@@ -88,7 +88,7 @@ Restarting or reloading keeps your choice: the battery goes to Manual when the i
 
 ## Who charges first {#who-charges-first}
 
-With a battery of this kind and at least one that Omnibattery controls, the **Charge priority with observed batteries** select appears in the *Mixed fleet* card of the panel. It decides where the solar surplus goes when there is not enough for all of them:
+With a battery of this kind and at least one that Omnibattery controls, the **Charge priority with observed batteries** select appears in the *Priority between batteries* card of the panel. It decides where the solar surplus goes when there is not enough for all of them:
 
 | Position | What it does |
 |---|---|

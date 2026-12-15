@@ -13,9 +13,11 @@ from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_BATTERY_PHASE,
+    CONF_BATTERY_VERSION,
     CONF_CHARGE_PRIORITY,
     CONF_OBSERVED_CHARGE_PRIORITY,
     CONF_PRIMARY_BATTERY,
+    CONF_PRIMARY_FEEDFORWARD_ENABLED,
     CONF_THREE_PHASE_ENABLED,
     DEFAULT_CHARGE_PRIORITY,
     DEFAULT_OBSERVED_CHARGE_PRIORITY,
@@ -32,10 +34,12 @@ from .const import (
     PD_PROFILE_CUSTOM,
     PD_TUNING_PROFILES,
     PD_TUNING_PROFILE_OPTIONS,
+    effective_battery_power_limits,
     normalize_battery_phase,
     pd_profile_from_params,
 )
 from .control import observed_priority
+from .drivers.registry import DEFAULT_BRAND
 from .drivers.base import (
     KEY_FORCE_MODE,
     NativeOperatingMode,
@@ -343,6 +347,34 @@ class WeeklyFullChargeDaySelect(SelectEntity):
         }
 
 
+def battery_priority_applies(data) -> bool:
+    """Whether the panel's battery priority card concerns this installation.
+
+    It does when the batteries differ in brand, model or power, and when one of
+    its settings is already away from its default. Identical batteries left on
+    automatic need none of it, so every entity of the card says it does not
+    apply and the panel draws no card.
+    """
+    batteries = data.get("batteries", [])
+    # shortcut: brands that keep their model under a key of their own are told
+    # apart by power only; add a per-driver kind if two such models ever share it.
+    kinds = {
+        (
+            battery.get("brand") or DEFAULT_BRAND,
+            battery.get(CONF_BATTERY_VERSION),
+            *effective_battery_power_limits(battery),
+        )
+        for battery in batteries
+    }
+    names = {battery.get("name") for battery in batteries} - {None, ""}
+    return (
+        len(kinds) > 1
+        or data.get(CONF_PRIMARY_BATTERY) in names
+        or data.get(CONF_CHARGE_PRIORITY) in names
+        or bool(data.get(CONF_PRIMARY_FEEDFORWARD_ENABLED))
+    )
+
+
 class _BatteryNameSelect(SelectEntity):
     """Base for a system-level select whose options are the battery names.
 
@@ -353,6 +385,13 @@ class _BatteryNameSelect(SelectEntity):
     _AUTOMATIC = "automatic"
     _conf_key: str = ""
     _default: str = ""
+    # ``applies`` follows the other settings of the card, which reload nothing.
+    _attr_should_poll = True
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Whether the panel shows this row."""
+        return {"applies": battery_priority_applies(self.entry.data)}
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the select."""
@@ -423,7 +462,6 @@ class PrimaryBatterySelect(_BatteryNameSelect):
     _default = DEFAULT_PRIMARY_BATTERY
     _attr_translation_key = "primary_battery"
     _attr_icon = "mdi:numeric-1-box-outline"
-    _attr_should_poll = False
 
 
 class ChargePrioritySelect(_BatteryNameSelect):
@@ -452,9 +490,10 @@ class ChargePrioritySelect(_BatteryNameSelect):
 
         controller = self._controller
         if controller is None:
-            return {}
+            return super().extra_state_attributes
         batteries = list(getattr(controller, "coordinators", []))
         return {
+            **super().extra_state_attributes,
             "order": [c.name for c in charge_order(controller, batteries)],
             "hours_to_full": {
                 c.name: round(time_to_full_h(controller, c), 1) for c in batteries

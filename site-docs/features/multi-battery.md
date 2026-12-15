@@ -19,7 +19,7 @@ Omnibattery coordinates all configured batteries as one system while keeping per
 1. Open **Settings → Devices & services → Omnibattery → Configure**.
 2. Add or review each battery in the battery setup section.
 3. Finish the form and let the integration reload.
-4. Open the Omnibattery panel and review **Allow Charge**, **Allow Discharge**, **Manual Battery Control**, **Primary Battery**, and **Charge Priority**.
+4. Open the Omnibattery panel and review **Allow Charge**, **Allow Discharge**, **Manual Battery Control**, and, in the *Priority between batteries* card, **Primary Battery** and **Charge Priority**.
 
 This behavior is automatic when the config entry contains multiple batteries; there is no separate multi-battery switch.
 
@@ -29,7 +29,7 @@ This behavior is automatic when the config entry contains multiple batteries; th
 
 **Active Batteries** identifies the batteries currently charging, discharging, idle, or manually owned. **Non-Responsive Batteries** identifies temporary exclusions. **Integration Status** exposes global and per-battery blockers.
 
-Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery** and **Charge Priority**. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
+Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery** and **Charge Priority**; the panel shows them, in the *Priority between batteries* card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
 
 Automatic selection normally prefers higher SOC for discharge and lower SOC for charge. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
 

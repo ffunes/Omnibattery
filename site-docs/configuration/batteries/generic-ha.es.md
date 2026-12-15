@@ -88,7 +88,7 @@ Reiniciar o recargar conserva tu elección: la batería pasa a Manual al descarg
 
 ## Quién carga primero {#quien-carga-primero}
 
-Con una batería de este tipo y al menos una que Omnibattery controla aparece el selector **Prioridad de carga con baterías no controladas**, en la tarjeta *Flota mixta* del panel. Decide a quién va el excedente solar cuando no alcanza para todas:
+Con una batería de este tipo y al menos una que Omnibattery controla aparece el selector **Prioridad de carga con baterías no controladas**, en la tarjeta *Prioridad entre baterías* del panel. Decide a quién va el excedente solar cuando no alcanza para todas:
 
 | Posición | Qué hace |
 |---|---|

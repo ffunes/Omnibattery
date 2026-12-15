@@ -1774,11 +1774,15 @@ class PrimaryFeedforwardSwitch(SwitchEntity):
             uncovered_load_w,
         )
 
+        from .select import battery_priority_applies
+
         primary = primary_coordinator(self.controller)
         grid_w = grid_reading_w(self.controller)
         uncovered = uncovered_load_w(self.controller, grid_w)
         demand = residual_demand_w(self.controller, grid_w)
         return {
+            # False: identical batteries, everything on automatic; no panel row.
+            "applies": battery_priority_applies(self.entry.data),
             "primary_battery": primary.name if primary else None,
             # What the meter would read if every battery stopped, and the same
             # figure measured against the target actually in force.
