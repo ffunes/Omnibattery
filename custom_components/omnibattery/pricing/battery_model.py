@@ -44,6 +44,16 @@ class Quarter:
     ceiling_kwh: float = BIG  # grid import ceiling x hours
     export_limit_kwh: float | None = None
     hours: float = 0.25  # the interval's length (the bands are powers)
+    # A slot's grid charge x hours, when below ``charge_kwh`` (the learned
+    # power, #1021); ``charge_kwh`` then caps the stored solar only.
+    slot_charge_kwh: float | None = None
+
+    @property
+    def slot_kwh(self) -> float:
+        """AC kWh a slot's grid charge takes in the quarter at most."""
+        if self.slot_charge_kwh is None:
+            return self.charge_kwh
+        return min(self.charge_kwh, self.slot_charge_kwh)
 
 
 @dataclass(frozen=True)
@@ -91,7 +101,7 @@ class BatteryModel:
         """Stored kWh a slot charge adds in the quarter at most: the power the
         grid ceiling leaves after the house, through the charge efficiency."""
         net = q.house_kwh - q.solar_kwh
-        return min(q.charge_kwh, max(0.0, q.ceiling_kwh - max(0.0, net))) * self.eff
+        return min(q.slot_kwh, max(0.0, q.ceiling_kwh - max(0.0, net))) * self.eff
 
     def charge_hours(self, e: float, upto: float, power_kw: float) -> float:
         """Hours a charge takes from ``e`` to ``upto`` at ``power_kw`` AC, at

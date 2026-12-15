@@ -295,6 +295,12 @@ class ChronologicalEvaluationRequest:
     full_headroom_kwh: float | None = None
     charge_curve: tuple[tuple[float, float], ...] = ()
     full_by_power_kw: float | None = None
+    # The fleet's power for storing solar surplus, when above
+    # ``effective_power_kw``: the configured power, not the power a battery
+    # held over its recent grid charges (#1021). That one is measured at
+    # full power for hours; solar mostly charges below it, cooler. None =
+    # ``effective_power_kw``.
+    solar_charge_power_kw: float | None = None
     # A price slot is charging at ``now``: going on with it is no new start
     # (the optimizer's start cost).
     charging_now: bool = False
