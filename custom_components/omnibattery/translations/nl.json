@@ -3505,6 +3505,7 @@
               "nom_active": "NOM actief",
               "nom_pending": "NOM komt zo terug",
               "nom_suspended_excluded_load": "NOM onderbroken: uitgesloten apparaat draait",
+              "nom_suspended_ev_charging": "NOM onderbroken: auto laadt",
               "nom_suspended_grid_charge": "NOM onderbroken: laden van het net",
               "nom_suspended_global_manual": "NOM onderbroken: algemene handmatige modus",
               "nom_suspended_cross_charge": "NOM onderbroken: ontlaadde in een andere batterij",

@@ -3505,6 +3505,7 @@
               "nom_active": "NOM activo",
               "nom_pending": "NOM a punto de volver",
               "nom_suspended_excluded_load": "NOM suspendido: dispositivo excluido en marcha",
+              "nom_suspended_ev_charging": "NOM suspendido: coche cargando",
               "nom_suspended_grid_charge": "NOM suspendido: carga de red",
               "nom_suspended_global_manual": "NOM suspendido: modo manual global",
               "nom_suspended_cross_charge": "NOM suspendido: descargaba hacia otra batería",

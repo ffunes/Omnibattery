@@ -35,6 +35,7 @@ from ..drivers.base import (
     is_observed,
     supports_nom_mode,
 )
+from ..infra.external_loads import DEVICE_ACTIVE_POWER_W
 from .residual_load import _battery_ac_power_w
 
 _LOGGER = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ GRID_TARGET_W = 100.0
 CAUSE_GLOBAL_MANUAL = "global_manual_mode"
 CAUSE_GRID_CHARGE = "grid_charge"
 CAUSE_EXCLUDED = "excluded_device"
+CAUSE_EV = "ev_charging"
 CAUSE_CROSS_CHARGE = "cross_charge"
 CAUSE_IMPORT_CAP = "import_cap"
 CAUSE_GRID_TARGET = "grid_target"
@@ -205,7 +207,23 @@ class AutonomousBatteryModeManager:
         if callable(target) and abs(target("capacity_protection")) > GRID_TARGET_W:
             causes[CAUSE_GRID_TARGET] = {}
         causes.update(self._excluded_causes())
+        causes.update(self._ev_causes())
         return causes
+
+    def _ev_causes(self) -> dict[str, dict]:
+        """Managed chargers the battery must not feed: drawing, or plugged in
+        with no power reading. Not when the battery may supply the car, nor for
+        a charger outside the grid meter (its power is not measured there)."""
+        manager = getattr(self._controller, "_ev_charging_mgr", None)
+        return {
+            f"{CAUSE_EV}:{policy.key}": {}
+            for policy in (getattr(manager, "policies", None) or {}).values()
+            if policy.reason != "battery_supply"
+            and (
+                policy.measured_power_w > DEVICE_ACTIVE_POWER_W
+                or policy.block_battery_discharge
+            )
+        }
 
     def _excluded_devices(self) -> list[dict]:
         """The excluded devices as ``ExternalLoads`` reads them now."""
@@ -579,6 +597,7 @@ class AutonomousBatteryModeManager:
             (CAUSE_GLOBAL_MANUAL, "nom_suspended_global_manual"),
             (CAUSE_GRID_CHARGE, "nom_suspended_grid_charge"),
             (CAUSE_EXCLUDED, "nom_suspended_excluded_load"),
+            (CAUSE_EV, "nom_suspended_ev_charging"),
             (CAUSE_CROSS_CHARGE, "nom_suspended_cross_charge"),
             (CAUSE_IMPORT_CAP, "nom_suspended_import_cap"),
             (CAUSE_GRID_TARGET, "nom_suspended_grid_target"),
