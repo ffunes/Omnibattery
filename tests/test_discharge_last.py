@@ -9,7 +9,10 @@ proportional share like any other battery.
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 
+from custom_components.omnibattery.const import MULTI_BATTERY_LAST_JOIN_SECONDS
+from custom_components.omnibattery.control import power_distribution
 from custom_components.omnibattery.control.residual_load import primary_coordinator
 from tests.test_power_distribution import _build, _coord
 
@@ -27,6 +30,22 @@ def _fleet(*, last="", primary=""):
 
 def _order(pd, batteries):
     return [x.name for x in pd._ordered_batteries_for_operation(batteries, False)]
+
+
+def _clock(monkeypatch):
+    """The selector's clock, as a one-item list the test moves forward."""
+    now = [1000.0]
+    monkeypatch.setattr(
+        power_distribution, "time", SimpleNamespace(monotonic=lambda: now[0])
+    )
+    return now
+
+
+def _sustained(pd, now, demand, batteries):
+    """The selection once ``demand`` has been asked for long enough to count."""
+    pd._select_batteries_for_operation(demand, batteries, False)
+    now[0] += MULTI_BATTERY_LAST_JOIN_SECONDS
+    return pd._select_batteries_for_operation(demand, batteries, False)
 
 
 def test_the_named_battery_discharges_after_the_others():
@@ -77,17 +96,18 @@ def test_the_last_is_the_primary_when_no_other_can_discharge():
     assert pd._select_batteries_for_operation(1000, [a, b, c], False) == [a]
 
 
-def test_it_is_an_order_not_a_reserve():
+def test_it_is_an_order_not_a_reserve(monkeypatch):
     """Three 2500 W batteries: the last waits for the other two to reach 95 % of
     their power, past the 1500 W efficiency crossover the others follow, then
     takes its proportional share."""
+    now = _clock(monkeypatch)
     for active in ([], ["c", "b"]):
         for demand, expected in ((4750, {"b", "c"}), (4755, {"a", "b", "c"})):
             pd, a, b, c = _fleet(last="a")
             pd._controller._active_discharge_batteries = [
                 {"b": b, "c": c}[name] for name in active
             ]
-            selected = pd._select_batteries_for_operation(demand, [a, b, c], False)
+            selected = _sustained(pd, now, demand, [a, b, c])
             assert {x.name for x in selected} == expected, (active, demand)
     assert pd._distribute_power_by_limits(4800, [a, b, c], False) == {a: 1600, b: 1600, c: 1600}
 
@@ -98,7 +118,8 @@ def test_the_others_still_share_at_the_efficiency_crossover():
     assert {x.name for x in selected} == {"b", "c"}
 
 
-def test_with_two_batteries_the_last_joins_above_2375_w_and_leaves_at_2125_w():
+def test_with_two_batteries_the_last_joins_above_2375_w_and_leaves_at_2125_w(monkeypatch):
+    now = _clock(monkeypatch)
     a, b = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
     for active, demand, expected in (
         ([b], 2375, {b}), ([b], 2380, {a, b}),
@@ -106,7 +127,40 @@ def test_with_two_batteries_the_last_joins_above_2375_w_and_leaves_at_2125_w():
     ):
         pd = _build([a, b], active_discharge=active)
         pd._controller.discharge_last_battery = "a"
-        assert set(pd._select_batteries_for_operation(demand, [a, b], False)) == expected, demand
+        assert set(_sustained(pd, now, demand, [a, b])) == expected, demand
+
+
+def _live_fleet(monkeypatch):
+    """The installation it failed on: 2400 W ahead of the 2500 W backup."""
+    now = _clock(monkeypatch)
+    z, v = _coord("z", 2400, soc=50), _coord("v", 2500, soc=90)
+    pd = _build([z, v])
+    pd._controller.discharge_last_battery = "v"
+    return now, z, v, lambda w: pd._select_batteries_for_operation(w, [z, v], False)
+
+
+def test_one_overshoot_of_the_request_does_not_bring_the_last_in(monkeypatch):
+    """Live, 2026-12-15: a 1900 W house, 380 W under the join line. A load step,
+    and then every hand-over when the split hold ran out, put a single request
+    at 2350 W: the backup joined, the hold started again, and it never left."""
+    now, z, v, select = _live_fleet(monkeypatch)
+    assert select(1900) == [z]
+    now[0] += 1
+    assert select(2350) == [z]
+    now[0] += 1
+    assert select(1725) == [z]
+    # A later overshoot starts counting afresh, however long ago the first was.
+    now[0] += 60
+    assert select(2350) == [z]
+
+
+def test_the_last_joins_once_the_request_stays_above_the_line(monkeypatch):
+    now, z, v, select = _live_fleet(monkeypatch)
+    assert select(2350) == [z]
+    now[0] += MULTI_BATTERY_LAST_JOIN_SECONDS - 1
+    assert select(2400) == [z]
+    now[0] += 1
+    assert set(select(2400)) == {z, v}
 
 
 def test_the_soc_edge_of_the_active_battery_does_not_bring_the_last_back_to_front():
@@ -204,3 +258,4 @@ def test_the_priority_card_counts_the_new_setting():
     assert not applies(data)
     assert applies({**data, "discharge_last_battery": "A"})
     assert not applies({**data, "discharge_last_battery": "Gone"})
+
