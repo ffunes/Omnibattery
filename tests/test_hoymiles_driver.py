@@ -788,3 +788,53 @@ async def test_ac_coupled_model_advertises_no_solar(mqtt_mock):
     assert driver.capabilities.has_solar_telemetry is False
     assert "solar_power" not in {d["key"] for d in driver.sensor_definitions}
     assert "solar_power" not in {d["key"] for d in driver.all_definitions}
+
+
+@pytest.mark.asyncio
+async def test_poll_follows_an_app_limit_raised_after_setup(mqtt_mock):
+    """#1062: the Maximum Charge/Discharge Power sensors ship disabled, yet the
+    poll must still carry the published caps, or the limit numbers stay at the
+    figure seen at setup when the S-Miles output setting is raised."""
+    from custom_components.omnibattery.infra.coordinator import (
+        MarstekVenusDataUpdateCoordinator,
+    )
+
+    driver = HoymilesMqttDriver(_hass(), "HB-4020", model="hibattery_4020_ac")
+    assert await driver.connect()
+    mqtt_mock.callbacks[driver._power_config_topic](
+        SimpleNamespace(payload='{"min": -5000, "max": 2500}')
+    )
+
+    disabled = SimpleNamespace(disabled=True, disabled_by="integration")
+    registry = SimpleNamespace(
+        async_get_entity_id=lambda domain, platform, unique_id: (
+            f"sensor.{unique_id}" if unique_id.endswith("_power") else None
+        ),
+        entities={
+            "sensor.HB-4020_max_charge_power": disabled,
+            "sensor.HB-4020_max_discharge_power": disabled,
+        },
+    )
+    coordinator = SimpleNamespace(
+        name="Battery", host="HB-4020", device_key="HB-4020", driver=driver,
+        _def_by_key={}, _get_entity_type=lambda definition, fallback_key=None: "sensor",
+        _entity_registry=registry, _is_shutting_down=False, _suspension_reset_time=None,
+        _last_update_times={}, _critical_group_failures={}, boost_fast_poll_until=0.0,
+        lock=asyncio.Lock(), _consecutive_failures=0, _max_failures_before_reconnect=99,
+        _max_failures_before_suspend=100, _is_connected=True, data={},
+        async_reconnect_fresh=AsyncMock(return_value=True),
+        capabilities=driver.capabilities, battery_capacity_kwh=0,
+        _alarm_notifier=SimpleNamespace(check=AsyncMock()),
+        number_definitions=[], needs_software_max_charge=True,
+        needs_software_max_discharge=True, needs_software_power_cap=False,
+        user_max_charge_power=5000, user_max_discharge_power=5000,
+        device_max_charge_power=200, device_max_discharge_power=200,
+        max_charge_power=200, max_discharge_power=200,
+    )
+
+    await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    assert coordinator.device_max_discharge_power == 2500
+    assert coordinator.max_discharge_power == 2500
+    assert coordinator.device_max_charge_power == 2500
+    await driver.close()

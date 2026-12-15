@@ -33,6 +33,7 @@
 - **Venus E v3 counts charge through its backup port**: a grid former charging from its island was missing from Total and daily Charging Energy (the firmware counter skips that port); the integration now adds it, as it already did for backup discharge. Counts from the update on.
 - **Off-grid Meter Mode means no grid**: the off-grid meter no longer books grid import, export, savings or grid at min SOC; Predictive Charging (with Smart Pre-discharge) and Net Balance pause while it is on; power through a battery's backup port counts as battery power on the panel and the system power sensors.
 - **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
+- **Hoymiles power limits follow the S-Miles output setting** (#1062): the Max Charge/Discharge Power numbers stayed at the value seen at setup until a reconfigure, because their source sensors ship disabled. Thanks to @melmager.
 
 ## [2.0.1] - 2026-12-13
 
