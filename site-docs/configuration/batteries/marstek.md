@@ -15,7 +15,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 
 ## Before you start
 
-- For Venus E v2, prepare an RS-485-to-TCP gateway or a USB-to-RS-485 adapter.
+- For Venus E v2, prepare an RS-485-to-TCP gateway or a USB-to-RS-485 adapter. For an Elfin EW11, use the [tested gateway settings](../../hardware/elfin-ew11.md).
 - For Venus E v3, Venus A, or Venus D, confirm that Home Assistant can reach the battery's Ethernet address.
 - Know the Modbus slave ID and the exact Venus version.
 - If several batteries share one gateway, give each unit its own slave ID.
