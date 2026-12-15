@@ -15,11 +15,13 @@ from .const import (
     CONF_BATTERY_PHASE,
     CONF_BATTERY_VERSION,
     CONF_CHARGE_PRIORITY,
+    CONF_DISCHARGE_LAST_BATTERY,
     CONF_OBSERVED_CHARGE_PRIORITY,
     CONF_PRIMARY_BATTERY,
     CONF_PRIMARY_FEEDFORWARD_ENABLED,
     CONF_THREE_PHASE_ENABLED,
     DEFAULT_CHARGE_PRIORITY,
+    DEFAULT_DISCHARGE_LAST_BATTERY,
     DEFAULT_OBSERVED_CHARGE_PRIORITY,
     DEFAULT_PRIMARY_BATTERY,
     CONF_WEEKLY_FULL_CHARGE_DAY,
@@ -104,6 +106,7 @@ async def async_setup_entry(
     # and the battery count is structural: changing it reloads the entry.
     if len(entry.data.get("batteries", [])) > 1:
         entities.append(PrimaryBatterySelect(hass, entry))
+        entities.append(DischargeLastBatterySelect(hass, entry))
         entities.append(ChargePrioritySelect(hass, entry))
     # Who charges first only has two sides with a battery on each of them.
     if len({is_observed(coordinator) for coordinator in coordinators}) == 2:
@@ -370,6 +373,7 @@ def battery_priority_applies(data) -> bool:
     return (
         len(kinds) > 1
         or data.get(CONF_PRIMARY_BATTERY) in names
+        or data.get(CONF_DISCHARGE_LAST_BATTERY) in names
         or data.get(CONF_CHARGE_PRIORITY) in names
         or bool(data.get(CONF_PRIMARY_FEEDFORWARD_ENABLED))
     )
@@ -462,6 +466,20 @@ class PrimaryBatterySelect(_BatteryNameSelect):
     _default = DEFAULT_PRIMARY_BATTERY
     _attr_translation_key = "primary_battery"
     _attr_icon = "mdi:numeric-1-box-outline"
+
+
+class DischargeLastBatterySelect(_BatteryNameSelect):
+    """Which battery discharges after all the others, such as a backup one.
+
+    An order, not a reserve: it joins once the demand passes 95 % of what the
+    others can give, not at the efficiency crossover. Named primary too, the
+    primary wins.
+    """
+
+    _conf_key = CONF_DISCHARGE_LAST_BATTERY
+    _default = DEFAULT_DISCHARGE_LAST_BATTERY
+    _attr_translation_key = "discharge_last_battery"
+    _attr_icon = "mdi:battery-lock"
 
 
 class ChargePrioritySelect(_BatteryNameSelect):

@@ -93,6 +93,7 @@ from .const import (
     CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_DELAY_SOC_SETPOINT_ENABLED,
     CONF_BATTERY_VERSION,
+    CONF_DISCHARGE_LAST_BATTERY,
     CONF_PRIMARY_BATTERY,
     CONF_SLAVE_ID,
     DEFAULT_SLAVE_ID,
@@ -2745,8 +2746,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
         if user_input is not None:
             removed = batteries.pop(int(user_input["battery"]))
             self.config_data["batteries"] = batteries
-            if self.config_entry.data.get(CONF_PRIMARY_BATTERY) == removed.get(CONF_NAME):
-                self.config_data[CONF_PRIMARY_BATTERY] = ""
+            for key in (CONF_PRIMARY_BATTERY, CONF_DISCHARGE_LAST_BATTERY):
+                if self.config_entry.data.get(key) == removed.get(CONF_NAME):
+                    self.config_data[key] = ""
             if self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER) == _battery_device_key(removed):
                 self.config_data[CONF_OFFGRID_GRID_FORMER] = None
             result = await self._save_and_finish()

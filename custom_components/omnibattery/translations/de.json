@@ -3556,6 +3556,12 @@
           "automatic": "Automatisch (vollste zuerst)"
         }
       },
+      "discharge_last_battery": {
+        "name": "Zuletzt entladen",
+        "state": {
+          "automatic": "Automatisch (keine)"
+        }
+      },
       "high_price_sale": {
         "name": "Verkauf bei Hochpreis",
         "state": {

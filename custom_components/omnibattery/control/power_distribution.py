@@ -96,7 +96,9 @@ class PowerDistribution:
 
         Discharging keeps the fullest-first ladder, with a nominated primary
         battery sorted ahead of it so it is the one that serves the house while
-        a single battery suffices.
+        a single battery suffices, and the battery named to discharge last
+        behind it (see :func:`~.residual_load.discharge_order_key`). Named both,
+        the primary wins.
         """
         available_batteries = [
             coordinator for coordinator in available_batteries
@@ -230,6 +232,9 @@ class PowerDistribution:
         Hysteresis:
         - SOC: Active batteries get 5% effective SOC advantage to avoid ping-pong
         - Power: Deactivation threshold = activation threshold − 10 pp
+
+        The battery named to discharge last ignores the crossover: it joins only
+        above MAX_ACTIVATION of the others' power and leaves 10 pp below that.
         """
         available_batteries = [
             coordinator for coordinator in available_batteries
@@ -288,6 +293,16 @@ class PowerDistribution:
             available_batteries,
             is_charging,
         )
+        # The battery named to discharge last, when it sorts last: named primary
+        # too it sorts first, and the primary wins.
+        last_name = "" if is_charging else (
+            getattr(self._controller, "discharge_last_battery", "") or ""
+        ).strip()
+        held_back = (
+            sorted_batteries[-1]
+            if last_name and sorted_batteries[-1].name == last_name
+            else None
+        )
 
         # Select minimum batteries needed
         selected = []
@@ -300,6 +315,13 @@ class PowerDistribution:
                 # max_charge/discharge_power register reads 0) — skipping also
                 # avoids a ZeroDivisionError below (issue: Venus D idle).
                 continue
+            # Kept full for an outage, it waits until the others are near their
+            # limit rather than joining where sharing would be more efficient.
+            if (
+                battery is held_back
+                and total_power <= combined_capacity * MULTI_BATTERY_MAX_ACTIVATION
+            ):
+                break
             selected.append(battery)
             combined_capacity += limit
             activation_threshold = max(
@@ -311,10 +333,21 @@ class PowerDistribution:
 
         # Power hysteresis: avoid oscillating near the activation threshold.
         if len(available_batteries) > 1 and previous_active:
+            # The battery named to discharge last gets no deactivation hysteresis
+            # while another one was idle: active alone while the others were out,
+            # it would otherwise keep sharing the load once they are back. After a
+            # real split the band applies; the hold below applies either way.
+            idle_other = any(
+                b not in previous_active
+                and self._controller._battery_power_limit(b, is_charging) > 0
+                for b in available_batteries
+            )
             # Case A — deactivation hysteresis: the loop dropped a previously-active battery.
             # Only confirm its removal if power fell clearly below the activation threshold;
             # otherwise re-add it so it stays active until the load genuinely drops.
             for battery in previous_active:
+                if battery is held_back and idle_other:
+                    continue
                 if battery not in selected and battery in available_batteries:
                     limit = self._controller._battery_power_limit(battery, is_charging)
                     if limit <= 0:
@@ -325,6 +358,8 @@ class PowerDistribution:
                     act_thr = max(MULTI_BATTERY_MIN_ACTIVATION,
                                   min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / first_limit))
                     deact_thr = max(MULTI_BATTERY_MIN_ACTIVATION, act_thr - MULTI_BATTERY_HYSTERESIS_GAP)
+                    if battery is held_back:
+                        deact_thr = MULTI_BATTERY_MAX_ACTIVATION - MULTI_BATTERY_HYSTERESIS_GAP
                     if total_power > combined_capacity * deact_thr:
                         selected.append(battery)
                         combined_capacity += limit

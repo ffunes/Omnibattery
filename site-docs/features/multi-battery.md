@@ -29,7 +29,7 @@ This behavior is automatic when the config entry contains multiple batteries; th
 
 **Active Batteries** identifies the batteries currently charging, discharging, idle, or manually owned. **Non-Responsive Batteries** identifies temporary exclusions. **Integration Status** exposes global and per-battery blockers.
 
-Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery** and **Charge Priority**; the panel shows them, in the *Priority between batteries* card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
+Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery**, **Discharge Last** and **Charge Priority**; the panel shows them, in the *Priority between batteries* card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
 
 Automatic selection normally prefers higher SOC for discharge and, for charge, the battery that needs the most hours to fill. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
 
@@ -43,8 +43,15 @@ Left on its defaults, nothing here needs touching: the automatic order already t
 |---|---|---|
 | **Charge Priority** | The battery needing the most hours to fill starts first, and a surplus large enough for several is shared by the room each has left, so they finish together. On a day whose surplus fits in a DC-coupled battery, that one goes first | You want one battery full before the others, for instance the one that powers a backup output. It decides who starts while the surplus is too small for all of them |
 | **Primary Battery** | The fullest battery discharges first | You want one battery to serve the house while a single one is enough. It cycles more than the others |
+| **Discharge Last** | No battery is held back | You want one battery, such as a backup one, to discharge after all the others. It is an order, not a reserve: it joins when the demand passes 95 % of what the others can give, not at the efficiency point the others follow (with 2500 W batteries, above about 2375 W with one ahead of it and 4750 W with two; it leaves below 85 %, after 2 minutes), then takes its share like the others. That share follows its power, so a large battery behind a smaller one carries most of the load once it joins. It also discharges when it is the only one above its minimum. Named **Primary Battery** as well, the primary wins |
 | **Feed the real demand forward** | Off | Another regulator shares the meter, typically a hybrid inverter on self-consumption, and takes the work before Omnibattery sees a deviation, so one battery never runs. Check `feedforward_w` on the switch before turning it on |
 | **Charge priority with observed batteries** | No priority | Only with a battery Omnibattery does not command. See [Who charges first](../configuration/batteries/generic-ha.md#who-charges-first) |
+
+### Keep a backup battery full {#backup-battery}
+
+To have one battery as full as possible when the grid fails, name it in both **Charge Priority** and **Discharge Last**. It fills first from the surplus and is the last to serve the house. Leave **Primary Battery** on automatic or name another battery: naming the backup one there puts it first again.
+
+This keeps it fuller, it does not lock energy away. A large load, or the other batteries reaching their minimum, still discharges it.
 
 ## If it does not work
 
@@ -130,7 +137,7 @@ See [troubleshooting](../troubleshooting.md) for symptom-led checks.
 
     ### Discharge
 
-    **Highest SOC first**: the most charged battery discharges first to balance the state of charge across the system.
+    **Highest SOC first**: the most charged battery discharges first to balance the state of charge across the system. A **Primary Battery** goes ahead of that, and a **Discharge Last** battery behind it; the latter ignores the efficiency crossover and joins only above 95 % of the others' power.
 
     ### Charging
 

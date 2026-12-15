@@ -68,6 +68,7 @@ LIVE = {
     "grid_import_window_enabled",
     "charge_priority",
     "deadband",
+    "discharge_last_battery",
     "direction_hysteresis",
     "high_price_discharge_enabled",
     "high_price_discharge_max_power_w",

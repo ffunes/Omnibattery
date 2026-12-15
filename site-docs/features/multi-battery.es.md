@@ -29,7 +29,7 @@ Este comportamiento es automático cuando la entrada de configuración contiene 
 
 **Active Batteries** identifica las baterías que están cargando, descargando, en reposo o bajo control manual. **Non-Responsive Batteries** identifica exclusiones temporales. **Integration Status** expone bloqueadores globales y por batería.
 
-Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
+Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery**, **Discharge Last** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
 
 La selección automática normalmente prefiere mayor SOC para descargar y, para cargar, la batería que más horas necesita para llenarse. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
 
@@ -43,8 +43,15 @@ Con los valores por defecto no hace falta tocar nada: el orden automático ya ti
 |---|---|---|
 | **Prioridad de carga** (Charge Priority) | Empieza la batería que más horas necesita para llenarse, y un excedente que da para varias se reparte según el hueco de cada una, para que terminen a la vez. En un día cuyo excedente cabe en una batería acoplada en continua, esa va primero | Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Decide quién arranca mientras el excedente no da para todas |
 | **Batería principal** (Primary Battery) | Descarga primero la más llena | Quieres que una batería atienda la casa mientras baste con una sola. Hace más ciclos que las demás |
+| **Descargar la última** (Discharge Last) | Ninguna batería se deja para el final | Quieres que una batería, por ejemplo la de respaldo, descargue después de todas las demás. Es un orden, no una reserva: entra cuando la demanda pasa del 95 % de lo que dan las demás, no en el punto de eficiencia que siguen las otras (con baterías de 2500 W, por encima de unos 2375 W con una delante y de 4750 W con dos; sale por debajo del 85 %, pasados 2 minutos), y entonces toma su parte como las demás. Esa parte va según su potencia: una batería grande detrás de otra pequeña lleva la mayor parte de la carga en cuanto entra. También descarga cuando es la única por encima de su mínimo. Si también es la **Batería principal**, manda la principal |
 | **Anticipar la demanda real** (Feed the real demand forward) | Apagado | Otro regulador comparte el contador, normalmente un inversor híbrido en autoconsumo, y hace el trabajo antes de que Omnibattery vea una desviación, de modo que una batería no llega a funcionar. Comprueba `feedforward_w` en el interruptor antes de activarlo |
 | **Prioridad de carga con baterías no controladas** | Sin prioridad | Solo con una batería a la que Omnibattery no da órdenes. Consulta [Quién carga primero](../configuration/batteries/generic-ha.md#quien-carga-primero) |
+
+### Mantener llena una batería de respaldo {#bateria-de-respaldo}
+
+Para tener una batería lo más llena posible cuando se va la red, elígela en **Prioridad de carga** y en **Descargar la última**. Se llena la primera con el excedente y es la última en atender la casa. Deja la **Batería principal** en automático o elige otra: elegir ahí la de respaldo la vuelve a poner la primera.
+
+Así llega más llena, pero no aparta energía. Un consumo grande, o que las demás lleguen a su mínimo, la sigue descargando.
 
 ## Si no funciona
 
@@ -130,7 +137,7 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
 
     ### Descarga
 
-    **Mayor SOC primero**: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema.
+    **Mayor SOC primero**: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema. Una **Batería principal** va por delante, y una batería en **Descargar la última** va detrás; esta no sigue el punto de cruce de eficiencia y solo entra por encima del 95 % de la potencia de las demás.
 
     ### Carga
 

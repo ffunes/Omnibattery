@@ -92,7 +92,7 @@ These entities belong to **Omnibattery System** rather than one battery.
     | `pd_tuning_profile` | Controller available |
     | `weekly_full_charge_day` | Controller available |
     | `battery_phase` | Per battery, for phase assignment |
-    | `primary_battery`, `charge_priority` | More than one battery configured |
+    | `primary_battery`, `discharge_last_battery`, `charge_priority` | More than one battery configured |
     | `observed_charge_priority` | An observed battery and at least one controlled battery |
     | `high_price_sale` | Dynamic Pricing predictive mode |
     | `reevaluate_dynamic_pricing` | Dynamic Pricing or Time Slot predictive mode |

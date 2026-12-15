@@ -3556,6 +3556,12 @@
           "automatic": "Automàtica (la més carregada primer)"
         }
       },
+      "discharge_last_battery": {
+        "name": "Descarregar l'última",
+        "state": {
+          "automatic": "Automàtic (cap)"
+        }
+      },
       "high_price_sale": {
         "name": "Venda a preu alt",
         "state": {

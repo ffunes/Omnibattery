@@ -183,7 +183,15 @@ def discharge_order_key(controller, coordinator):
     with :func:`primary_coordinator` rather than repeated there: an automatic
     primary picked on raw SOC would outrank the edge and reintroduce exactly the
     swapping it exists to prevent.
+
+    The battery named to discharge last sorts behind every other one before SOC
+    is looked at, edge included, so the automatic primary is never that battery
+    while another has discharge power. shortcut: a battery at its floor keeps its
+    power limit, so with the others there the automatic primary can be one of
+    them while the last serves alone; only the feedforward cap and the switch's
+    primary_battery attribute see it. Upgrade if feedforward users run into it.
     """
+    last = (getattr(controller, "discharge_last_battery", "") or "").strip()
     data = coordinator.data or {}
     soc = data.get("battery_soc", 50)
     if soc is None:
@@ -192,7 +200,11 @@ def discharge_order_key(controller, coordinator):
     is_active = coordinator in active
     effective_soc = float(soc) + (5.0 if is_active else 0.0)
     energy = effective_total_discharging_energy(data) or 0
-    return (-effective_soc, energy - (2.5 if is_active else 0.0))
+    return (
+        bool(last) and coordinator.name == last,
+        -effective_soc,
+        energy - (2.5 if is_active else 0.0),
+    )
 
 
 def primary_coordinator(controller):

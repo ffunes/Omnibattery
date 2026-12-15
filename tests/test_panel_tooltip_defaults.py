@@ -132,6 +132,7 @@ DEFAULTS = {
     "charge_priority": "automatic",
     "observed_charge_priority": "no priority",
     "primary_battery": "automatic",
+    "discharge_last_battery": "automatic",
     "primary_feedforward": "off",
     # charge delay
     "delay_safety_margin_min": _unit(DEFAULT_DELAY_SAFETY_MARGIN_MIN / 60, "h"),
