@@ -319,7 +319,6 @@ class PowerDistribution:
             # limit rather than joining where sharing would be more efficient.
             if (
                 battery is held_back
-                and selected
                 and total_power <= combined_capacity * MULTI_BATTERY_MAX_ACTIVATION
             ):
                 break
@@ -338,7 +337,11 @@ class PowerDistribution:
             # while another one was idle: active alone while the others were out,
             # it would otherwise keep sharing the load once they are back. After a
             # real split the band applies; the hold below applies either way.
-            idle_other = any(b not in previous_active for b in available_batteries)
+            idle_other = any(
+                b not in previous_active
+                and self._controller._battery_power_limit(b, is_charging) > 0
+                for b in available_batteries
+            )
             # Case A — deactivation hysteresis: the loop dropped a previously-active battery.
             # Only confirm its removal if power fell clearly below the activation threshold;
             # otherwise re-add it so it stays active until the load genuinely drops.

@@ -136,8 +136,7 @@ def test_the_last_does_not_stay_on_through_the_hysteresis_of_the_active_set():
 
 def test_after_a_real_split_the_last_keeps_its_deactivation_hysteresis():
     """Every battery was already running, so none sits idle: the usual band
-    applies and the last does not switch on and off at the join line. With an
-    800 W battery ahead of it, that line has no gap of its own."""
+    applies and the last does not switch on and off at the join line."""
     x, y = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
     pd = _build([x, y], active_discharge=[y, x])
     pd._controller.discharge_last_battery = "a"
@@ -147,6 +146,25 @@ def test_after_a_real_split_the_last_keeps_its_deactivation_hysteresis():
     pd = _build([x, small], active_discharge=[small, x])
     pd._controller.discharge_last_battery = "a"
     assert set(pd._select_batteries_for_operation(700, [x, small], False)) == {x, small}
+
+
+def test_a_battery_that_cannot_discharge_is_not_an_idle_one():
+    """A battery whose limit reads 0 is never active. Counted as idle, it would
+    take the band away from the last for good."""
+    x, y = _coord("a", 2500, soc=90), _coord("b", 2500, soc=50)
+    z = _coord("z", 0, soc=70)
+    pd = _build([x, y, z], active_discharge=[y, x])
+    pd._controller.discharge_last_battery = "a"
+    assert set(pd._select_batteries_for_operation(2200, [x, y, z], False)) == {x, y}
+
+
+def test_behind_a_small_battery_the_last_does_not_stay_on_while_another_is_idle():
+    """800 W at the head: the last's band starts at 680 W, under what the head
+    alone covers, so without the idle check it would keep sharing at 700 W."""
+    pd, a, b, c = _fleet(last="a")
+    c.max_discharge_power = 800
+    pd._controller._active_discharge_batteries = [a]
+    assert pd._select_batteries_for_operation(700, [a, b, c], False) == [c]
 
 
 def test_any_other_battery_keeps_its_deactivation_hysteresis():
