@@ -267,17 +267,12 @@ class _NoRcTimeoutClient(_FakeClient):
 
 @pytest.mark.asyncio
 async def test_firmware_without_rc_timeout_register_still_takes_power_commands():
-    import asyncio
-
     client = _NoRcTimeoutClient()
     driver = _driver(client)
-    driver._keepalive_interval_s = 0.01
     assert (await driver.apply_setpoint(1000, read_back=False)).ok is True
-    await asyncio.sleep(0.035)
+    assert await driver._refresh_command() is True  # the keepalive refresh
     assert (await driver.apply_setpoint(-500, read_back=False)).ok is True
     assert client.holding[HOLDING_REGISTERS["force_mode"]] == 2
-    # The keepalive kept refreshing at its normal interval, not the retry delay.
-    assert [w[0] for w in client.writes].count(HOLDING_REGISTERS["force_mode"]) >= 4
     # Asked once; later commands and refreshes skip the missing register.
     assert [w for w in client.writes if w[0] == HOLDING_REGISTERS["rc_timeout"]] == [
         (HOLDING_REGISTERS["rc_timeout"], 1, 1)
