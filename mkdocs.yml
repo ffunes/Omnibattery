@@ -115,6 +115,7 @@ plugins:
             Battery savings: Ahorro de la batería
             Hardware and meters: Hardware y medidores
             Shelly Pro 3EM MQTT scripts: Scripts MQTT para Shelly Pro 3EM
+            Elfin EW11 gateway settings: Ajustes de la pasarela Elfin EW11
             Automations: Automatizaciones
             Blueprints: Blueprints
             Support: Soporte
@@ -214,6 +215,7 @@ nav:
       - Battery savings: features/battery-savings.md
   - Hardware and meters:
       - Shelly Pro 3EM MQTT scripts: hardware/shelly-pro-3em-mqtt-script.md
+      - Elfin EW11 gateway settings: hardware/elfin-ew11.md
   - Automations:
       - Blueprints: automations/blueprints.md
   - Support:
