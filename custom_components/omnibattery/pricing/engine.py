@@ -3870,6 +3870,8 @@ class PricingManager:
         coordinators: Sequence[Any],
         room_kwh: Sequence[float],
         energy_kwh: float,
+        *,
+        learned: bool = True,
     ) -> float | None:
         """Average power at which ``coordinators`` charge ``energy_kwh``; ``None`` if unknown.
 
@@ -3877,12 +3879,17 @@ class PricingManager:
         the slots are charged later, after the top-of-charge taper and the
         temperature derate of now are gone (#984: a battery tapering at
         200 W sized the whole night at 0.175 kWh an hour). A battery that
-        held less over its recent grid charges is sized with that (#1021).
+        held less over its recent grid charges is sized with that (#1021),
+        unless ``learned`` is False (solar surplus).
         """
         batteries = []
         for coordinator, room in zip(coordinators, room_kwh):
             try:
-                power_w = float(self._planning_battery_power_w(coordinator))
+                power_w = float(
+                    self._planning_battery_power_w(coordinator)
+                    if learned
+                    else coordinator.effective_max_charge_power
+                )
             except (TypeError, ValueError, AttributeError):
                 return None
             batteries.append((room, max(0.0, power_w) / 1000.0))
@@ -4994,6 +5001,19 @@ class PricingManager:
             )
             if fleet_kw is not None:
                 power_kw = min(power_kw, fleet_kw)
+            # Solar surplus stores at the configured power: the learned one
+            # is measured over hours of grid charge at full power, and a
+            # varying surplus, often below it, warms the packs less (#1021).
+            solar_kw = min(
+                self._contracted_charge_ceiling(),
+                self._configured_charge_capacity(),
+            ) / 1000.0
+            solar_fleet_kw = self._fleet_charge_power_kw(
+                eligible, fleet_room, min(sum(fleet_room), fleet_energy),
+                learned=False,
+            )
+            if solar_fleet_kw is not None:
+                solar_kw = min(solar_kw, solar_fleet_kw)
             margin = max(
                 0.0,
                 float(getattr(self._controller, "min_arbitrage_margin", None) or 0.0),
@@ -5069,6 +5089,9 @@ class PricingManager:
                     price_slots=tuple(slots),
                     total_required_kwh=required,
                     effective_power_kw=power_kw,
+                    solar_charge_power_kw=(
+                        solar_kw if solar_kw > power_kw + 1e-9 else None
+                    ),
                     headroom_kwh=headroom,
                     usable_initial_kwh=usable,
                     max_price_threshold=price_ceiling,

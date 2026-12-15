@@ -737,3 +737,111 @@ def test_the_solar_headroom_plan_keeps_the_configured_power():
     )
     assert engine._configured_charge_capacity() == 4800
     assert engine._planning_charge_capacity() == 4200
+
+
+# ----------------------------------------------------------------------
+# Solar surplus keeps the configured power in the optimizer model
+# ----------------------------------------------------------------------
+
+
+def _solar_request(solar_kw):
+    from custom_components.omnibattery.pricing import PriceSlot
+    from custom_components.omnibattery.pricing.chronological import (
+        ChronologicalEvaluationRequest,
+        EnergyInterval,
+    )
+
+    start = datetime(2026, 12, 17, 11, 0)
+    q = timedelta(minutes=15)
+    return ChronologicalEvaluationRequest(
+        now=start,
+        horizon_end=start + 4 * q,
+        intervals=tuple(
+            EnergyInterval(start + i * q, start + (i + 1) * q, 0.1, 0.9)
+            for i in range(4)
+        ),
+        price_slots=(PriceSlot(start, start + 4 * q, 0.2),),
+        total_required_kwh=0.0,
+        effective_power_kw=1.8,
+        solar_charge_power_kw=solar_kw,
+        headroom_kwh=10.0,
+    )
+
+
+def test_solar_stores_at_the_configured_power_and_slots_charge_at_the_learned():
+    """ffunes on #1040: the learned power capped the surplus the plan lets
+    the battery store as well. That power is measured over hours of grid
+    charge at full power; a varying surplus, mostly below it, warms the packs
+    less. The slot's grid charge keeps the learned 1.8 kW, the sun the
+    configured 2.4 kW."""
+    from custom_components.omnibattery.pricing import optimizer as opt
+    from custom_components.omnibattery.pricing.battery_model import BatteryModel
+
+    [(_slot, quarters, _ends)] = opt._slot_groups(_solar_request(2.4))
+    quarter = quarters[0]
+    assert quarter.charge_kwh == pytest.approx(0.6)
+    assert quarter.slot_kwh == pytest.approx(0.45)
+
+    model = BatteryModel(capacity_kwh=20.0, round_trip_efficiency=0.81)
+    assert model.charge_rate(quarter) == pytest.approx(0.45 * 0.9)
+    # 0.8 kWh of surplus in the quarter: 0.6 of it stored, not 0.45.
+    stored, _cost = model.normal_step(quarter, 5.0)
+    assert float(stored) - 5.0 == pytest.approx(0.6 * 0.9)
+
+
+def test_without_a_learned_derate_the_quarters_are_unchanged():
+    from custom_components.omnibattery.pricing import optimizer as opt
+
+    [(_slot, quarters, _ends)] = opt._slot_groups(_solar_request(None))
+    assert quarters[0].charge_kwh == pytest.approx(0.45)
+    assert quarters[0].slot_charge_kwh is None
+    assert quarters[0].slot_kwh == pytest.approx(0.45)
+
+
+def test_the_fleet_power_for_the_sun_ignores_the_learned_power():
+    rooms = [4.352, 9.384]
+    fleet = [_battery("venus", 2400), _battery("zendure", 2400)]
+    engine = PricingManager(
+        SimpleNamespace(),
+        SimpleNamespace(_charge_power_learner=_learned(zendure=1800.0)),
+    )
+    assert engine._fleet_charge_power_kw(
+        fleet, rooms, sum(rooms), learned=False
+    ) == pytest.approx(13.736 / (9.384 / 2.4), rel=1e-6)
+    assert engine._fleet_charge_power_kw(
+        fleet, rooms, sum(rooms)
+    ) == pytest.approx(13.736 / (9.384 / 1.8), rel=1e-6)
+
+
+@pytest.mark.parametrize("learned", [False, True])
+def test_the_engine_hands_the_optimizer_the_configured_power_for_the_sun(
+    monkeypatch, learned
+):
+    from tests import test_predictive_scenarios as h
+
+    real_controller = h._controller
+
+    def controller(scenario):
+        c = real_controller(scenario)
+        # The fleet's power, not the grid import cap, sets the charge.
+        c.max_contracted_power = 100_000
+        if learned:
+            configured = [b.max_charge_power for b in c.coordinators]
+            keys = {
+                b.device_key: 0.75 * float(b.max_charge_power) for b in c.coordinators
+            }
+            c._charge_power_learner = _learned(**keys)
+            c.configured_charge_capacity = sum(configured)
+            c.planning_charge_capacity = 0.75 * sum(configured)
+        return c
+
+    monkeypatch.setattr(h, "_controller", controller)
+    scenario = h.load_scenario(h.SCENARIO_DIR / "834-midnight-reevaluation.json")
+    request = h._run_engine(scenario, monkeypatch).request
+    if not learned:
+        assert request.solar_charge_power_kw is None
+        return
+    assert request.solar_charge_power_kw is not None
+    assert request.effective_power_kw == pytest.approx(
+        0.75 * request.solar_charge_power_kw, rel=1e-6
+    )
