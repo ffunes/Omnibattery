@@ -5,6 +5,7 @@
 ### Added
 
 - **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994).
+- **EnerPrice as export price provider**: pick it for the export curve with its Export price for external integrations sensor (EnerPrice 2.7.10 or later) (#1073).
 
 ### Fixed
 
