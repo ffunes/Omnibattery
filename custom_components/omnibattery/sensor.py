@@ -56,7 +56,17 @@ from .energy import (
     effective_total_discharging_energy,
 )
 from .tracking.consumption_profile import INTERVAL_COUNT, INTERVAL_MINUTES
-from .sensors.aggregate_sensors import AGGREGATE_SENSOR_DEFINITIONS, SYSTEM_BATTERY_CELL_POWER_DEFINITION, MarstekVenusAggregateSensor, DailyGridAtMinSocSensor, SystemAlarmSensor, PdControlQualitySensor
+from .sensors.aggregate_sensors import (
+    AGGREGATE_SENSOR_DEFINITIONS,
+    SYSTEM_BATTERY_CELL_POWER_DEFINITION,
+    DailyGridAtMinSocSensor,
+    DirectionalEnergySensor,
+    DirectionalPowerSensor,
+    MarstekVenusAggregateSensor,
+    PdControlQualitySensor,
+    SystemAlarmSensor,
+)
+from .tracking.savings_tracker import DIRECTIONAL_FLOW_KEYS
 from .sensors.savings_sensors import (
     SAVINGS_SENSOR_KINDS,
     SOLAR_SAVINGS_SENSOR_KINDS,
@@ -325,6 +335,19 @@ async def async_setup_entry(
             SavingsSensor(controller, savings, kind, hass.config.currency) for kind in kinds
         )
         entities.append(SavingsHistorySensor(savings, hass.config.currency))
+
+    # Directional battery flows for Home Assistant's Energy dashboard (system level).
+    if controller and has_batteries(entry.data):
+        directional = getattr(controller, "_directional_energy", None)
+        if directional is not None:
+            entities.extend(
+                DirectionalEnergySensor(directional, flow)
+                for flow in DIRECTIONAL_FLOW_KEYS
+            )
+        entities.extend(
+            DirectionalPowerSensor(hass, controller, flow)
+            for flow in DIRECTIONAL_FLOW_KEYS
+        )
 
     # Quarter-hour household profile.  It is diagnostic-only and remains
     # available even while it is learning; control consumers explicitly inspect

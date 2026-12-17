@@ -43,6 +43,7 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     | `system_soc`, `system_charge_power`, `system_discharge_power`, `system_battery_cell_power`, `system_total_energy`, `system_stored_energy` | Mediciones básicas del sistema |
     | `home_consumption`, `system_daily_home_energy`, `system_daily_grid_import_energy`, `system_daily_grid_export_energy`, `system_daily_grid_at_min_soc_energy` | Medidor de red y controlador disponibles |
     | `system_daily_charging_energy`, `system_daily_discharging_energy` | Energía agregada básica |
+    | `grid_to_battery_energy`, `solar_to_battery_energy`, `battery_to_home_energy`, `battery_to_grid_energy`, `grid_to_battery_power`, `solar_to_battery_power`, `battery_to_home_power`, `battery_to_grid_power` | Flujos direccionales de batería del sistema para el panel de Energía de Home Assistant |
     | `system_solar_power`, `system_daily_solar_energy` | Telemetría solar de batería admitida o fuente solar configurada, según corresponda |
     | `offgrid_solar_ceiling` | Hay una batería que forma la red elegida para el modo de medidor off-grid |
     | `expected_home_consumption_profile`, `consumption_profile_capture` | Aprendizaje de consumo disponible |
@@ -96,6 +97,22 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
     | `observed_charge_priority` | Hay una batería no controlada y al menos una controlada |
     | `high_price_sale` | Modo predictivo de Precio dinámico |
     | `reevaluate_dynamic_pricing` | Modo predictivo de Precio dinámico o Franja horaria |
+
+## Panel de Energía de Home Assistant
+
+En Home Assistant 2026.12 y posteriores, elige **Por separado para red, solar y hogar** en la configuración de batería del panel de Energía y asigna cada dirección a su entidad del sistema:
+
+| Dirección | Energía acumulada (`kWh`) | Potencia en vivo (`W`, opcional) |
+|---|---|---|
+| Red → Batería | `sensor.omnibattery_grid_to_battery_energy` | `sensor.omnibattery_grid_to_battery_power` |
+| Solar → Batería | `sensor.omnibattery_solar_to_battery_energy` | `sensor.omnibattery_solar_to_battery_power` |
+| Batería → Casa | `sensor.omnibattery_battery_to_home_energy` | `sensor.omnibattery_battery_to_home_power` |
+| Batería → Red | `sensor.omnibattery_battery_to_grid_energy` | `sensor.omnibattery_battery_to_grid_power` |
+
+Límites:
+
+- **Solo a nivel de sistema**: estos sensores agregan todas las baterías configuradas (incluidas las observadas/de solo lectura); no hay entidades direccionales por batería.
+- **Placas acopladas en DC**: los flujos se miden en el puerto AC de las baterías, así que la carga solar que entra directamente por las entradas MPPT en DC no cruza el puerto AC y **Energía Solar a Batería** marcará por debajo en esa parte.
 
 ## Dispositivos de batería
 

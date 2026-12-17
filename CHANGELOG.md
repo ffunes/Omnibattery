@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.0b2]
+
+### Added
+
+- **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994).
+
 ## [2.1.0b1] - 2026-12-15
 
 ### Added

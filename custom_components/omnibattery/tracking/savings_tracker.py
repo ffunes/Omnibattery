@@ -32,6 +32,7 @@ contracted power.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from time import monotonic
@@ -58,6 +59,14 @@ _LOGGER = logging.getLogger(__name__)
 # the integration again, which gives the entry a new id.
 STORE_KEY = f"{DOMAIN}.savings"
 STORE_VERSION = 1
+DIRECTIONAL_STORE_KEY = f"{DOMAIN}.directional_energy"
+DIRECTIONAL_STORE_VERSION = 1
+DIRECTIONAL_FLOW_KEYS = (
+    "grid_to_battery",
+    "solar_to_battery",
+    "battery_to_home",
+    "battery_to_grid",
+)
 # The control loop samples every few seconds; the file is written this often.
 _SAVE_EVERY_S = 300.0
 # Two samples further apart than this are a gap (restart, dead meter), not an
@@ -158,6 +167,101 @@ def split_energy(prev_w: float, curr_w: float, hours: float) -> tuple[float, flo
     return max(first, 0.0) + max(second, 0.0), max(-first, 0.0) + max(-second, 0.0)
 
 
+class DirectionalEnergy(NamedTuple):
+    """Four directional battery flows over an interval (kWh) or instant (W)."""
+
+    grid_to_battery: float
+    solar_to_battery: float
+    battery_to_home: float
+    battery_to_grid: float
+
+
+def _directional_flows(
+    imp: float, exp: float, imp_wo: float, exp_wo: float
+) -> DirectionalEnergy:
+    """Derive the four non-negative directional flows from real vs no-battery totals."""
+    less_import = imp_wo - imp
+    more_export = exp - exp_wo
+    return DirectionalEnergy(
+        grid_to_battery=max(-less_import, 0.0),
+        solar_to_battery=max(-more_export, 0.0),
+        battery_to_home=max(less_import, 0.0),
+        battery_to_grid=max(more_export, 0.0),
+    )
+
+
+def directional_battery_energy(
+    grid_prev_w: float,
+    grid_curr_w: float,
+    battery_prev_w: float,
+    battery_curr_w: float,
+    hours: float,
+) -> DirectionalEnergy:
+    """Split one interval into (grid->battery, solar->battery, battery->home, battery->grid) kWh."""
+    imp, exp = split_energy(grid_prev_w, grid_curr_w, hours)
+    imp_wo, exp_wo = split_energy(
+        grid_prev_w + battery_prev_w, grid_curr_w + battery_curr_w, hours
+    )
+    return _directional_flows(imp, exp, imp_wo, exp_wo)
+
+
+def directional_battery_power(grid_w: float, battery_w: float) -> DirectionalEnergy:
+    """Split instantaneous grid and battery AC power (W) into four non-negative flows."""
+    without_w = grid_w + battery_w
+    return _directional_flows(
+        max(grid_w, 0.0),
+        max(-grid_w, 0.0),
+        max(without_w, 0.0),
+        max(-without_w, 0.0),
+    )
+
+
+def read_grid_power_w(hass: HomeAssistant, controller: Any) -> float | None:
+    """Grid power in watts (+ import, - export) including unmetered loads, or None."""
+    # Off-grid mode: no grid; the alternate meter is not a grid reading.
+    if getattr(controller, "offgrid_mode_enabled", False):
+        return None
+    sensor_id = getattr(controller, "consumption_sensor", None)
+    if not sensor_id:
+        return None
+    grid_w = controller._apply_meter_transform(hass.states.get(sensor_id))
+    if grid_w is None:
+        return None
+    loads = getattr(controller, "_external_loads", None)
+    if loads is not None:
+        grid_w += loads.unmetered_power_w()
+    grid_w = float(grid_w)
+    return grid_w if math.isfinite(grid_w) else None
+
+
+def _sum_battery_ac_power_w(
+    controller: Any, *, only_fleet: bool
+) -> tuple[float, bool]:
+    """Sum battery AC power (+ discharging) across coordinators."""
+    total = 0.0
+    partial = False
+    for coordinator in getattr(controller, "coordinators", ()):
+        if only_fleet and not _counts_towards_fleet_energy(controller, coordinator):
+            continue
+        power = battery_ac_power_w(coordinator)
+        if power is None or not math.isfinite(power):
+            partial = True
+        else:
+            total += power
+    return total, partial
+
+
+def read_directional_power_w(
+    hass: HomeAssistant, controller: Any
+) -> DirectionalEnergy | None:
+    """Instantaneous directional battery flows in watts, or None when grid is absent."""
+    grid_w = read_grid_power_w(hass, controller)
+    if grid_w is None:
+        return None
+    battery_w, _ = _sum_battery_ac_power_w(controller, only_fleet=False)
+    return directional_battery_power(grid_w, battery_w)
+
+
 def interval_tally(
     grid_prev_w: float,
     grid_curr_w: float,
@@ -180,18 +284,20 @@ def interval_tally(
     imp_wo, exp_wo = split_energy(
         grid_prev_w + battery_prev_w, grid_curr_w + battery_curr_w, hours
     )
-    less_import = imp_wo - imp
-    more_export = exp - exp_wo
+    flows = _directional_flows(imp, exp, imp_wo, exp_wo)
     tally = Tally(
         paid=imp * prices.buy
         - min(exp, exp_wo) * prices.sell_solar
-        - max(more_export, 0.0) * prices.sell_battery,
+        - flows.battery_to_grid * prices.sell_battery,
         without=imp_wo * prices.buy - exp_wo * prices.sell_solar,
     )
     # A charge is paid for: the import it took and the sale of sun it gave up.
     # Never clamped: a charge at a negative price lowers it.
-    in_battery -= min(less_import, 0.0) * prices.buy + min(more_export, 0.0) * prices.sell_solar
-    home, sale = max(less_import, 0.0), max(more_export, 0.0)
+    in_battery += (
+        flows.grid_to_battery * prices.buy
+        + flows.solar_to_battery * prices.sell_solar
+    )
+    home, sale = flows.battery_to_home, flows.battery_to_grid
     out = home + sale
     if out > 0:
         # Unknown or empty store: the discharge takes all the money with it.
@@ -379,17 +485,7 @@ class SavingsTracker:
         A battery the plan leaves out (read-only, #823) is part of the house:
         its trades are in both worlds and cancel out of the saving.
         """
-        total = 0.0
-        partial = False
-        for coordinator in getattr(self._controller, "coordinators", ()):
-            if not _counts_towards_fleet_energy(self._controller, coordinator):
-                continue
-            power = battery_ac_power_w(coordinator)
-            if power is None:
-                partial = True
-            else:
-                total += power
-        return total, partial
+        return _sum_battery_ac_power_w(self._controller, only_fleet=True)
 
     def _stored_kwh(self) -> float | None:
         """Energy in the batteries the saving counts (SOC x capacity); None if unknown.
@@ -448,18 +544,11 @@ class SavingsTracker:
             self.covered_s = 0.0
             self.partial_s = 0.0
         ctrl = self._controller
-        grid_w = ctrl._apply_meter_transform(self._hass.states.get(ctrl.consumption_sensor))
+        grid_w = read_grid_power_w(self._hass, ctrl)
         prices = self._current_prices(now)
-        # Off-grid mode: no grid, no bill; the alternate meter is not a grid reading.
-        if grid_w is None or prices is None or getattr(ctrl, "offgrid_mode_enabled", False):
+        if grid_w is None or prices is None:
             self._last = None
             return
-        # Loads behind the billing meter that the grid sensor does not see:
-        # feeding them reads as an export on the sensor and is an import
-        # avoided on the bill.
-        loads = getattr(ctrl, "_external_loads", None)
-        if loads is not None:
-            grid_w += loads.unmetered_power_w()
         battery_w, partial = self._battery_power_w()
         solar_w = self._solar_w()
         if solar_w is None:
@@ -511,3 +600,69 @@ class SavingsTracker:
             return 0.0
         elapsed = ((now or local_now()) - self.today_started).total_seconds()
         return max(0.0, elapsed - self.covered_s) / 3600.0
+
+
+class DirectionalEnergyTracker:
+    """Cumulative directional battery energy (kWh) for Home Assistant's Energy dashboard.
+
+    Always integrates the per-interval physical flows across all batteries
+    (including observed/read-only units), without needing a price source or
+    applying Hourly Net Balance.
+    """
+
+    def __init__(self, hass: HomeAssistant, controller: Any) -> None:
+        self._hass = hass
+        self._controller = controller
+        self._store: Store = Store(
+            hass, DIRECTIONAL_STORE_VERSION, DIRECTIONAL_STORE_KEY
+        )
+        self.totals: dict[str, float] = {key: 0.0 for key in DIRECTIONAL_FLOW_KEYS}
+        # monotonic, grid W, battery W
+        self._last: tuple[float, float, float] | None = None
+        self._last_save_mono = monotonic()
+
+    async def async_load(self) -> None:
+        try:
+            data = await self._store.async_load()
+        except Exception:  # noqa: BLE001 - a bad file must not stop setup
+            _LOGGER.exception("Could not load directional battery energy totals")
+            return
+        if not isinstance(data, dict):
+            return
+        for key in DIRECTIONAL_FLOW_KEYS:
+            try:
+                value = float(data[key])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if math.isfinite(value) and value >= 0.0:
+                self.totals[key] = value
+
+    def _data(self) -> dict[str, float]:
+        return dict(self.totals)
+
+    async def async_save(self) -> None:
+        await self._store.async_save(self._data())
+
+    def sample(self) -> None:
+        """Accumulate the interval since the last sample. Called every control cycle."""
+        ctrl = self._controller
+        grid_w = read_grid_power_w(self._hass, ctrl)
+        if grid_w is None:
+            self._last = None
+            return
+        battery_w, _ = _sum_battery_ac_power_w(ctrl, only_fleet=False)
+        mono = monotonic()
+        last, self._last = self._last, (mono, grid_w, battery_w)
+        if last is None:
+            return
+        seconds = mono - last[0]
+        if not 0 < seconds <= _MAX_INTERVAL_S:
+            return
+        flows = directional_battery_energy(
+            last[1], grid_w, last[2], battery_w, seconds / 3600.0
+        )
+        for key, kwh in zip(DIRECTIONAL_FLOW_KEYS, flows):
+            self.totals[key] += kwh
+        if mono - self._last_save_mono >= _SAVE_EVERY_S:
+            self._last_save_mono = mono
+            self._store.async_delay_save(self._data, 0)
