@@ -7148,11 +7148,15 @@ class ChargeDischargeController:
         demand.  Missing battery telemetry remains fail-safe after the same
         confirmation window: a persistent severe import is still protected.
         """
-        if not has_fresh_publication or not sensor_within_stale_tolerance:
-            # Confirmation means consecutive fresh evidence. A stale/watchdog
-            # pass breaks the streak instead of carrying an old overload toward
-            # a hard stop.
+        if not sensor_within_stale_tolerance:
+            # A silent meter breaks the streak instead of carrying an old
+            # overload toward a hard stop.
             self._predictive_hard_limit_samples = 0
+            return False
+        if not has_fresh_publication:
+            # A timer pass between two publications is no evidence either way.
+            # Resetting here kept a meter slower than the 2 s timer from ever
+            # confirming (#1075).
             return False
 
         measured = self._measured_battery_power()
@@ -7165,7 +7169,12 @@ class ChargeDischargeController:
         # The house alone above the grid import cap is not an emergency: it only
         # needs the charge handed over, so it is judged against the ordinary
         # trigger and confirmed faster (#683).
-        peak = self.capacity_protection_enabled and physical_base_load > target_power + trigger
+        # A charge already at idle leaves the house alone on the meter: once
+        # stopping it was not enough, the same trigger applies whatever the
+        # reserve switch says, or up to the hard margin stays imported (#1075).
+        peak = (
+            self.capacity_protection_enabled or self.previous_power >= 0
+        ) and physical_base_load > target_power + trigger
 
         if not (emergency or peak):
             self._predictive_hard_limit_samples = 0
@@ -7700,7 +7709,10 @@ class ChargeDischargeController:
         # confirmation streak is active, re-assert the current positive charge
         # command; otherwise keep the existing no-op behavior for repeated values.
         if not has_new_control_sample and sensor_within_stale_tolerance:
-            if getattr(self, "_predictive_hard_limit_samples", 0) == 0:
+            if (
+                getattr(self, "_predictive_hard_limit_samples", 0) == 0
+                or not has_fresh_publication
+            ):
                 _LOGGER.debug(
                     "Predictive charging: meter publication has no new transformed "
                     "value; maintaining last command %.1fW",

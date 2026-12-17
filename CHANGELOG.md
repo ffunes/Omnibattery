@@ -10,6 +10,7 @@
 ### Fixed
 
 - **No discharge between two grid charges at the same price** (#1075): a charging slot that reaches its target before it ends now keeps the battery for the rest of that slot instead of covering the house until the next one starts.
+- **Contracted power during a grid charge**: when stopping the charge is not enough, the battery now discharges the excess from 50 W over the limit (it took 200 W with the peak shaving reserve off), and a grid meter slower than 2 s no longer keeps that protection from starting.
 
 ## [2.1.0b1] - 2026-12-15
 
