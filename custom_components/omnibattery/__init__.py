@@ -7595,6 +7595,8 @@ class ChargeDischargeController:
             # the available maximum.
             self.previous_error = error
             self.derivative_filtered = 0.0  # drop any derivative carried from the main loop
+            # Timer passes no longer clear it, so a slot must not inherit it.
+            self._predictive_hard_limit_samples = 0
             self._predictive_slot_start_monotonic = 0.0
             self._predictive_floor_released = False
             resume_charge = getattr(self, "_predictive_resume_charge_power", None)

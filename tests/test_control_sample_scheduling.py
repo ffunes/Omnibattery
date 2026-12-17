@@ -807,6 +807,23 @@ def test_predictive_hard_limit_streak_resets_when_the_meter_goes_silent():
     assert controller._predictive_hard_limit_samples == 0
 
 
+def test_predictive_hard_limit_streak_does_not_carry_into_a_new_slot():
+    first_report = datetime.now(timezone.utc)
+    state_holder = {"state": _state(3000, first_report)}
+    controller = _predictive_controller(state_holder, [])
+
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 1
+
+    # The slot ends on that sample and another one starts later.
+    controller._grid_charging_initialized = False
+    controller._predictive_resume_charge_power = None
+    controller._compute_predictive_target_soc = lambda: {controller.coordinators[0]: 80.0}
+    state_holder["state"] = _state(3000, first_report + timedelta(seconds=4))
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 1
+
+
 def test_predictive_discharges_when_stopping_the_charge_is_not_enough():
     first_report = datetime.now(timezone.utc)
     state_holder = {"state": _state(1150, first_report)}
