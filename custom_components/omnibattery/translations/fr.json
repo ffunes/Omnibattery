@@ -2484,6 +2484,30 @@
       "system_savings_history": {
         "name": "Économies du Mois"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Énergie Réseau vers Batterie"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Énergie Solaire vers Batterie"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Énergie Batterie vers Maison"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Énergie Batterie vers Réseau"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Puissance Réseau vers Batterie"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Puissance Solaire vers Batterie"
+      },
+      "system_battery_to_home_power": {
+        "name": "Puissance Batterie vers Maison"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Puissance Batterie vers Réseau"
+      },
       "non_responsive_batteries": {
         "name": "Batteries Non Réactives"
       },

@@ -276,7 +276,11 @@ from .infra.device_lookup import get_entry_device
 from .no_battery import has_batteries, remove_battery_entities
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
-from .tracking.savings_tracker import SavingsTracker, has_price_source
+from .tracking.savings_tracker import (
+    DirectionalEnergyTracker,
+    SavingsTracker,
+    has_price_source,
+)
 from .tracking.non_responsive_tracker import NonResponsiveTracker
 from .tracking.daily_timeline import (
     ACTION_DISCHARGE,
@@ -1517,6 +1521,7 @@ class ChargeDischargeController:
         # solar T_start). Set from async_setup_entry after the controller exists.
         self._consumption_tracker = None
         self._savings_tracker = None
+        self._directional_energy = None
         self._accumulation_frozen = False
         self._daily_operation_timeline = None
         self.daily_operation_timeline = None
@@ -1624,6 +1629,10 @@ class ChargeDischargeController:
         if hourly is not None:
             hourly._last_sample_monotonic = None
             hourly._last_grid_w = None
+
+        directional = getattr(self, "_directional_energy", None)
+        if directional is not None:
+            directional._last = None
 
     def set_offgrid_mode(self, enabled: bool) -> None:
         """Select the alternate meter without changing any battery setting."""
@@ -10779,6 +10788,9 @@ class ChargeDischargeController:
         finally:
             if self._consumption_tracker is not None:
                 await self._consumption_tracker.async_save_all()
+            directional = getattr(self, "_directional_energy", None)
+            if directional is not None:
+                await directional.async_save()
 
     async def _run_control_cycle(self, now=None):
         """Update the charge/discharge power of the batteries."""
@@ -10847,6 +10859,9 @@ class ChargeDischargeController:
             savings = getattr(self, "_savings_tracker", None)
             if savings is not None:
                 savings.sample()
+            directional = getattr(self, "_directional_energy", None)
+            if directional is not None:
+                directional.sample()
 
         # The timeline is a diagnostic boundary. It observes the completed
         # telemetry/profile work and never gates or alters the control cycle.
@@ -13311,6 +13326,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         controller._savings_tracker = SavingsTracker(hass, controller)
         await controller._savings_tracker.async_load()
 
+    # Directional battery flows for Home Assistant's Energy dashboard (no prices needed).
+    if has_batteries(entry.data):
+        controller._directional_energy = DirectionalEnergyTracker(hass, controller)
+        await controller._directional_energy.async_load()
+
     # Restore weekly charge completion state from previous session
     await controller._weekly_charge_mgr.load_state()
     await controller._charge_delay_mgr.load_state()
@@ -13837,6 +13857,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         savings = getattr(controller, "_savings_tracker", None)
         if savings is not None:
             await _persist("savings", savings.async_save)
+
+        directional = getattr(controller, "_directional_energy", None)
+        if directional is not None:
+            await _persist("directional energy", directional.async_save)
 
         if controller:
             timeline = getattr(controller, "_daily_operation_timeline", None)

@@ -43,6 +43,7 @@ These entities belong to **Omnibattery System** rather than one battery.
     | `system_soc`, `system_charge_power`, `system_discharge_power`, `system_battery_cell_power`, `system_total_energy`, `system_stored_energy` | Core system measurements |
     | `home_consumption`, `system_daily_home_energy`, `system_daily_grid_import_energy`, `system_daily_grid_export_energy`, `system_daily_grid_at_min_soc_energy` | Grid meter and controller available |
     | `system_daily_charging_energy`, `system_daily_discharging_energy` | Core aggregate energy |
+    | `grid_to_battery_energy`, `solar_to_battery_energy`, `battery_to_home_energy`, `battery_to_grid_energy`, `grid_to_battery_power`, `solar_to_battery_power`, `battery_to_home_power`, `battery_to_grid_power` | Directional system battery flows for Home Assistant's Energy dashboard |
     | `system_solar_power`, `system_daily_solar_energy` | Supported battery solar telemetry or configured solar source, as applicable |
     | `offgrid_solar_ceiling` | A grid-forming battery is selected for off-grid meter mode |
     | `expected_home_consumption_profile`, `consumption_profile_capture` | Consumption learning available |
@@ -96,6 +97,22 @@ These entities belong to **Omnibattery System** rather than one battery.
     | `observed_charge_priority` | An observed battery and at least one controlled battery |
     | `high_price_sale` | Dynamic Pricing predictive mode |
     | `reevaluate_dynamic_pricing` | Dynamic Pricing or Time Slot predictive mode |
+
+## Home Assistant Energy dashboard
+
+In Home Assistant 2026.12 and later, choose **Separately for grid, solar and home** in the Energy dashboard battery configuration and map each direction to its system entity:
+
+| Direction | Cumulative energy (`kWh`) | Live power (`W`, optional) |
+|---|---|---|
+| Grid → Battery | `sensor.omnibattery_grid_to_battery_energy` | `sensor.omnibattery_grid_to_battery_power` |
+| Solar → Battery | `sensor.omnibattery_solar_to_battery_energy` | `sensor.omnibattery_solar_to_battery_power` |
+| Battery → Home | `sensor.omnibattery_battery_to_home_energy` | `sensor.omnibattery_battery_to_home_power` |
+| Battery → Grid | `sensor.omnibattery_battery_to_grid_energy` | `sensor.omnibattery_battery_to_grid_power` |
+
+Limits:
+
+- **System level only**: these sensors aggregate every configured battery (including observed/read-only units); there are no per-battery directional entities.
+- **DC-coupled panels**: flows are measured at the batteries' AC port, so solar charging that enters a battery directly through its DC MPPT inputs does not cross the AC port and **Solar to Battery** reads low for that share.
 
 ## Battery devices
 

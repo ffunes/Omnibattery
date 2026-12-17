@@ -2484,6 +2484,30 @@
       "system_savings_history": {
         "name": "Besparing Deze Maand"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Energie Net naar Batterij"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Energie Zon naar Batterij"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Energie Batterij naar Huis"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Energie Batterij naar Net"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Vermogen Net naar Batterij"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Vermogen Zon naar Batterij"
+      },
+      "system_battery_to_home_power": {
+        "name": "Vermogen Batterij naar Huis"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Vermogen Batterij naar Net"
+      },
       "non_responsive_batteries": {
         "name": "Niet-reagerende Batterijen"
       },

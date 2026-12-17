@@ -2481,6 +2481,30 @@
       "system_savings_history": {
         "name": "Savings This Month"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Grid to Battery Energy"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Solar to Battery Energy"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Battery to Home Energy"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Battery to Grid Energy"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Grid to Battery Power"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Solar to Battery Power"
+      },
+      "system_battery_to_home_power": {
+        "name": "Battery to Home Power"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Battery to Grid Power"
+      },
       "non_responsive_batteries": {
         "name": "Non-Responsive Batteries"
       },

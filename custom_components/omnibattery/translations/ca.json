@@ -2484,6 +2484,30 @@
       "system_savings_history": {
         "name": "Estalvi d'Aquest Mes"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Energia de Xarxa a Bateria"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Energia Solar a Bateria"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Energia de Bateria a Casa"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Energia de Bateria a Xarxa"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Potència de Xarxa a Bateria"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Potència Solar a Bateria"
+      },
+      "system_battery_to_home_power": {
+        "name": "Potència de Bateria a Casa"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Potència de Bateria a Xarxa"
+      },
       "non_responsive_batteries": {
         "name": "Bateries Sense Resposta"
       },

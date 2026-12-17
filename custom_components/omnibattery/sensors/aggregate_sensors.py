@@ -28,10 +28,14 @@ from ..const import (
 )
 from ..drivers.base import DELIVERED_AC_POWER_KEY, InverterStatus, mppt_power_keys
 from ..infra.coordinator import MarstekVenusDataUpdateCoordinator
-from ..infra.entity_naming import system_entity_id
+from ..infra.entity_naming import SYSTEM_UNIQUE_ID_PREFIX, system_entity_id
 from ..tracking.consumption_tracker import (
     has_battery_charging,
     home_balance_is_suspicious,
+)
+from ..tracking.savings_tracker import (
+    DirectionalEnergyTracker,
+    read_directional_power_w,
 )
 
 
@@ -910,3 +914,92 @@ class SystemAlarmSensor(SensorEntity):
             "manufacturer": "Omnibattery",
             "model": "Multi-Battery System",
         }
+
+
+def _system_device_info() -> dict:
+    """Return device information for the system."""
+    return {
+        "identifiers": {(DOMAIN, "marstek_venus_system")},
+        "name": "Omnibattery System",
+        "manufacturer": "Omnibattery",
+        "model": "Multi-Battery System",
+    }
+
+
+_DIRECTIONAL_ENERGY_SPECS = {
+    "grid_to_battery": ("grid_to_battery_energy", "mdi:transmission-tower-import"),
+    "solar_to_battery": ("solar_to_battery_energy", "mdi:solar-power"),
+    "battery_to_home": ("battery_to_home_energy", "mdi:home-battery"),
+    "battery_to_grid": ("battery_to_grid_energy", "mdi:transmission-tower-export"),
+}
+
+_DIRECTIONAL_POWER_SPECS = {
+    "grid_to_battery": ("grid_to_battery_power", "mdi:transmission-tower-import"),
+    "solar_to_battery": ("solar_to_battery_power", "mdi:solar-power"),
+    "battery_to_home": ("battery_to_home_power", "mdi:home-battery"),
+    "battery_to_grid": ("battery_to_grid_power", "mdi:transmission-tower-export"),
+}
+
+
+class DirectionalEnergySensor(SensorEntity):
+    """Cumulative directional battery energy (kWh) for Home Assistant's Energy dashboard."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_suggested_display_precision = 2
+    _attr_should_poll = True
+
+    def __init__(self, tracker: DirectionalEnergyTracker, flow: str) -> None:
+        """Initialize a directional energy sensor."""
+        self._tracker = tracker
+        self._flow = flow
+        key, self._attr_icon = _DIRECTIONAL_ENERGY_SPECS[flow]
+        self._attr_translation_key = f"system_{key}"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
+        self.entity_id = system_entity_id("sensor", key)
+
+    @property
+    def native_value(self) -> float:
+        """Return cumulative energy for this flow in kWh."""
+        return round(self._tracker.totals[self._flow], 3)
+
+    @property
+    def device_info(self) -> dict:
+        """Return device information for the system."""
+        return _system_device_info()
+
+
+class DirectionalPowerSensor(SensorEntity):
+    """Live instantaneous directional battery power (W, never negative)."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "W"
+    _attr_suggested_display_precision = 0
+    _attr_should_poll = True
+
+    def __init__(self, hass: HomeAssistant, controller, flow: str) -> None:
+        """Initialize a directional power sensor."""
+        self._hass = hass
+        self._controller = controller
+        self._flow = flow
+        key, self._attr_icon = _DIRECTIONAL_POWER_SPECS[flow]
+        self._attr_translation_key = f"system_{key}"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
+        self.entity_id = system_entity_id("sensor", key)
+
+    @property
+    def native_value(self) -> int | None:
+        """Return instantaneous non-negative power for this flow in W."""
+        flows = read_directional_power_w(self._hass, self._controller)
+        if flows is None:
+            return None
+        return max(0, round(getattr(flows, self._flow)))
+
+    @property
+    def device_info(self) -> dict:
+        """Return device information for the system."""
+        return _system_device_info()
