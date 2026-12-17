@@ -107,6 +107,16 @@ def _holds(option) -> bool:
     return option == HOLD or (isinstance(option, tuple) and len(option) > 2)
 
 
+def _solar_power_kw(request, power: float) -> float:
+    """The fleet's power for storing solar surplus: the configured power
+    when the slots charge at a lower, learned one (#1021), never below the
+    slots' own."""
+    solar = request.solar_charge_power_kw
+    if solar is None or not math.isfinite(float(solar)):
+        return power
+    return max(power, float(solar))
+
+
 def _bands(request, cap) -> tuple:
     """The weekly charge's curve (D-6, D-7) as the model's bands: ((stored
     kWh, AC kW), ...) ascending; none without a weekly charge."""
@@ -197,8 +207,12 @@ def optimize_charge(
             bands=(),
         )
         power = max(0.0, float(request.effective_power_kw))
+        store = _solar_power_kw(request, power)
         done_quarters = [
-            [dataclasses.replace(q, charge_kwh=power * q.hours) for q in quarters]
+            [dataclasses.replace(
+                q, charge_kwh=store * q.hours,
+                slot_charge_kwh=power * q.hours if store > power else None,
+            ) for q in quarters]
             for _s, quarters, _e in groups
         ]
     layer_model = {False: done_model, True: model}
@@ -414,7 +428,7 @@ def optimize_charge(
                 # Making room runs only while the battery is at or above the
                 # slot's level: below it the battery is normal (it stores the
                 # sun surplus up to the level, it covers the house).
-                h_q = q.charge_kwh / max(request.effective_power_kw, _TOL)
+                h_q = q.slot_kwh / max(request.effective_power_kw, _TOL)
                 net = q.house_kwh - q.solar_kwh
                 fill = 0.0
                 if room:
@@ -1094,6 +1108,7 @@ def _slot_groups(request: ChronologicalEvaluationRequest):
     power = max(0.0, float(request.effective_power_kw))
     if request.full_by is not None and request.full_by_power_kw is not None:
         power = max(0.0, float(request.full_by_power_kw))
+    store = _solar_power_kw(request, power)
     groups: list = []
     for i in sorted(request.intervals, key=lambda x: x.start):
         if i.start < request.now:
@@ -1115,7 +1130,8 @@ def _slot_groups(request: ChronologicalEvaluationRequest):
             import_price=s.price,
             export_price=float(exports.get(s.start, 0.0) or 0.0),
             grid_charge_allowed=allowed,
-            charge_kwh=power * h,
+            charge_kwh=store * h,
+            slot_charge_kwh=power * h if store > power else None,
             discharge_kwh=BIG if discharge is None else max(0.0, float(discharge)) * h,
             ceiling_kwh=(
                 BIG if ceiling is None or not math.isfinite(float(ceiling))
