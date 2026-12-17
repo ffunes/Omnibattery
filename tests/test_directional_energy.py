@@ -334,3 +334,16 @@ def test_sensor_metadata_and_no_battery_filter(world):
         assert not kept_without_batteries(power.unique_id)
 
     assert DirectionalEnergySensor(tracker, "solar_to_battery").native_value == 1.235
+
+
+async def test_power_sensor_publishes_on_every_battery_refresh():
+    listeners = []
+    coordinators = [
+        SimpleNamespace(async_add_listener=lambda cb: listeners.append(cb) or (lambda: None))
+        for _ in range(2)
+    ]
+    controller = SimpleNamespace(coordinators=coordinators)
+    sensor = DirectionalPowerSensor(None, controller, "battery_to_home")
+    assert sensor.should_poll is False
+    await sensor.async_added_to_hass()
+    assert listeners == [sensor.async_write_ha_state] * 2

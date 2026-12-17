@@ -979,7 +979,7 @@ class DirectionalPowerSensor(SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = "W"
     _attr_suggested_display_precision = 0
-    _attr_should_poll = True
+    _attr_should_poll = False
 
     def __init__(self, hass: HomeAssistant, controller, flow: str) -> None:
         """Initialize a directional power sensor."""
@@ -990,6 +990,12 @@ class DirectionalPowerSensor(SensorEntity):
         self._attr_translation_key = f"system_{key}"
         self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
         self.entity_id = system_entity_id("sensor", key)
+
+    async def async_added_to_hass(self) -> None:
+        """Publish on every battery refresh, like the other system power sensors."""
+        await super().async_added_to_hass()
+        for coordinator in self._controller.coordinators:
+            self.async_on_remove(coordinator.async_add_listener(self.async_write_ha_state))
 
     @property
     def native_value(self) -> int | None:
