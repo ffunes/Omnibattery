@@ -238,6 +238,65 @@ def test_a_held_slot_blocks_the_discharge_through_the_reserve_blocker():
     assert blocks == {}
 
 
+def test_a_slot_charged_to_its_end_holds_once_it_is_done_early(clock):
+    """#1075: the house drew less than forecast, so a slot planned to charge
+    until it ends reached its target early and the battery covered the house
+    until the next slot charged at the same price. Through the real stop: done
+    early, the rest of the slot is held; the next slot is entered and charges."""
+    from types import SimpleNamespace
+
+    battery = _Battery(20.0)
+    a, b, c = _slots(_at(9, 30), [0.116, 0.116, 0.116])
+    ctrl = _controller(
+        battery,
+        _decision(2.5),
+        _schedule(
+            dict.fromkeys((a, b, c), SLOT_PURPOSE_DEFICIT),
+            slot_energy_targets_kwh={a: 1.0, b: 1.5, c: 1.0},
+            slot_charge_to_end=frozenset({a, b, c}),
+            chronological_planning_active=True,
+        ),
+    )
+    blocks = {}
+    ctrl._dp_plan_holds = frozenset()
+    ctrl._discharge_reserve_mgr = SimpleNamespace(dynamic_pricing_active=lambda: True)
+    ctrl.set_discharge_block = lambda source, reason, details=None, coordinator=None: (
+        blocks.__setitem__(source, coordinator.name)
+    )
+    ctrl.remove_discharge_block = lambda source, coordinator=None: blocks.pop(source, None)
+    manager = _manager(ctrl, _balance(battery, 4.5))
+
+    def cycle():
+        ChargeDischargeController._refresh_price_reserve_blocks(ctrl)
+        _run(manager)
+
+    cycle()
+    assert ctrl.grid_charging_active is True and blocks == {}  # charging: not held
+    battery.soc = 31.0  # the quota and its step, ten minutes in
+    clock.value = a.start + timedelta(minutes=10)
+    cycle()
+    assert ctrl._current_price_slot_active is False
+    cycle()
+    assert blocks == {"price_reserve": "b1"}
+    assert ctrl._plan_hold_status["held_until"] == a.end.isoformat()
+    # The previous allocator planned (no holds published): nothing is held.
+    ctrl._dp_plan_holds = None
+    cycle()
+    assert blocks == {}
+    ctrl._dp_plan_holds = frozenset()
+    clock.value = b.start
+    cycle()
+    assert ctrl._active_dynamic_price_slot == b and ctrl.grid_charging_active is True
+    assert blocks == {}
+    # A slot with nothing left to buy when it starts (the battery is full) is
+    # held whole: the plan never discharged there either.
+    battery.soc = 95.0
+    clock.value = c.start
+    cycle()
+    cycle()
+    assert ctrl._current_price_slot_active is False and blocks == {"price_reserve": "b1"}
+
+
 def _hold_controller(holds, now, *, guard=None, discharging=(), dynamic_pricing=True):
     from types import SimpleNamespace
 

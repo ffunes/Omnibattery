@@ -6,6 +6,10 @@
 
 - **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994).
 
+### Fixed
+
+- **No discharge between two grid charges at the same price** (#1075): a charging slot that reaches its target before it ends now keeps the battery for the rest of that slot instead of covering the house until the next one starts.
+
 ## [2.1.0b1] - 2026-12-15
 
 ### Added

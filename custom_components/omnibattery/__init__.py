@@ -4814,9 +4814,14 @@ class ChargeDischargeController:
         # peak shaving spend the battery on purpose.
         guard = getattr(manager, "_release_guard", None)
         released = guard() if callable(guard) else None
+        # A slot charged to its end that is done early (the house drew less
+        # than forecast, or the battery was full) holds what is left of it: the
+        # plan never discharged there (#1075).
+        schedule = getattr(self, "_dynamic_pricing_schedule", None)
+        done = getattr(self, "_dp_completed_slots", None) or ()
         # No holds (the previous allocator planned, D2) or another mode: none.
         planned = (
-            holds
+            holds | {s for s in getattr(schedule, "slot_charge_to_end", ()) if s.start in done}
             if holds is not None and manager is not None and manager.dynamic_pricing_active()
             else ()
         )
@@ -4843,7 +4848,7 @@ class ChargeDischargeController:
                 self.remove_discharge_block("price_reserve", coordinator=coordinator)
         # The status sensor's view: the held slot and where its run ends.
         until = slot.end if slot is not None else None
-        starts = {s.start: s for s in holds or ()}
+        starts = {s.start: s for s in planned}
         while until in starts:
             until = starts[until].end
         # Every run of held slots not yet over, as the daily chart draws them
