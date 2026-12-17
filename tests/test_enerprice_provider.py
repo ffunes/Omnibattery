@@ -1,4 +1,4 @@
-"""EnerPrice's all-in import feed is selectable without an ENTSO-e workaround."""
+"""EnerPrice's import and export feeds are selectable without an ENTSO-e workaround."""
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -46,7 +46,8 @@ def _hass(states):
 
 @pytest.mark.parametrize("options", [False, True])
 @pytest.mark.parametrize("provider", [PRICE_INTEGRATION_ENERPRICE, PRICE_INTEGRATION_ENTSOE])
-async def test_setup_and_options_save_provider_and_independent_export(options, provider):
+@pytest.mark.parametrize("export_provider", [PRICE_INTEGRATION_ENERPRICE, PRICE_INTEGRATION_ENTSOE])
+async def test_setup_and_options_save_provider_and_independent_export(options, provider, export_provider):
     """The new choice and an existing ENTSO-e setup both retain their selected sensors."""
     states = {
         SENSOR: _state(_attrs()),
@@ -56,7 +57,7 @@ async def test_setup_and_options_save_provider_and_independent_export(options, p
     flow._pricing_finish = AsyncMock(return_value={"type": "create_entry"})
     result = await flow.async_step_dynamic_pricing_config({
         "price_integration_type": provider,
-        "export_price_integration_type": PRICE_INTEGRATION_ENTSOE,
+        "export_price_integration_type": export_provider,
     })
     assert result["step_id"] == "dynamic_pricing_provider"
     await flow.async_step_dynamic_pricing_provider({
@@ -65,7 +66,7 @@ async def test_setup_and_options_save_provider_and_independent_export(options, p
     flow._pricing_finish.assert_awaited_once()
     assert flow.config_data["price_integration_type"] == provider
     assert flow.config_data["price_sensor"] == SENSOR
-    assert flow.config_data["export_price_integration_type"] == PRICE_INTEGRATION_ENTSOE
+    assert flow.config_data["export_price_integration_type"] == export_provider
     assert flow.config_data["export_price_sensor"] == "sensor.export"
 
 
@@ -79,9 +80,9 @@ async def test_wrong_sensor_keeps_the_form_open(options):
     flow._pricing_finish.assert_not_awaited()
 
 
-def test_enerprice_is_import_only_and_localized_in_every_language():
+def test_enerprice_serves_both_curves_and_is_localized_in_every_language():
     assert PRICE_INTEGRATION_ENERPRICE in _price_integration_options()
-    assert PRICE_INTEGRATION_ENERPRICE not in _price_integration_export_options()
+    assert PRICE_INTEGRATION_ENERPRICE in _price_integration_export_options()
     assert PRICE_INTEGRATION_ENTSOE in _price_integration_export_options()
     root = Path(__file__).parents[1] / "custom_components" / "omnibattery"
     for path in [root / "strings.json", *sorted((root / "translations").glob("*.json"))]:
@@ -150,3 +151,19 @@ def test_runtime_calendar_and_health_use_the_enerprice_format(attrs, state_value
         assert [s.price for s in slots[:3]] == [-0.12, 0.0, 0.345]
     else:
         assert slots == []
+
+
+def test_export_curve_reads_the_enerprice_export_sensor():
+    """Zero and negative feed-in prices survive as they are (#1073)."""
+    manager = PricingManager(
+        _hass({SENSOR: _state(_attrs()), "sensor.export": _state(_attrs())}),
+        SimpleNamespace(
+            price_integration_type=PRICE_INTEGRATION_ENERPRICE, price_sensor=SENSOR,
+            export_price_integration_type=PRICE_INTEGRATION_ENERPRICE,
+            export_price_sensor="sensor.export",
+        ),
+    )
+    now = dt_util.as_local(datetime.fromisoformat("2026-12-12T00:05:00+01:00")).replace(tzinfo=None)
+    manager._now = lambda: now
+    slots = manager.get_future_export_price_slots(now + timedelta(hours=3))
+    assert [s.price for s in slots[:3]] == [-0.12, 0.0, 0.345]

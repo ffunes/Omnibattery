@@ -207,14 +207,12 @@ def _price_integration_export_options() -> list[str]:
     sensor, so it cannot supply a second, independent curve. The 2.0TD tariff
     and the fixed tariff by time bands have no sensor either; their surplus
     price is a number in their own step.
-    EnerPrice's external all-in feed supplies import prices only.
     """
     return [
         option
         for option in _price_integration_options()
         if option not in (
-            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_ENERPRICE,
-            PRICE_INTEGRATION_FIXED_TARIFF,
+            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_FIXED_TARIFF,
         )
     ]
 
