@@ -58,30 +58,6 @@ evcc también puede controlar una batería de casa, por ejemplo con su plantilla
 - **Carga predictiva activa** lista lo que reservó el último plan en su atributo `planned_loads`, con el mismo `source`.
 - La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja los kWh reservados como **Carga prevista**.
 
-## Sin ha-evcc
-
-También vale cualquier entidad cuyo estado sea el fin del plan y que lleve el plan de evcc en sus atributos. Un sensor REST sobre el plan de evcc, con `1` el número del punto de carga en evcc:
-
-```yaml
-rest:
-  - resource: http://DIRECCION_DE_EVCC:7070/api/loadpoints/1/plan
-    scan_interval: 30
-    sensor:
-      - name: "evcc plan end"
-        unique_id: evcc_plan_end_1
-        device_class: timestamp
-        value_template: >
-          {% set slots = value_json.plan or [] %}
-          {{ slots[-1].end if slots else none }}
-        json_attributes:
-          - plan
-          - power
-          - duration
-          - planTime
-```
-
-Selecciónalo como **Fin de la carga prevista (opcional)**.
-
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |

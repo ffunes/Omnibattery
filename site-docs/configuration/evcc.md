@@ -58,30 +58,6 @@ evcc can also control a home battery, for example with its Marstek Venus E templ
 - **Predictive Charging Active** lists what the last plan reserved in its `planned_loads` attribute, with the same `source`.
 - The [daily operation timeline](../features/daily-operation-timeline.md) draws the reserved kWh as **Planned load**.
 
-## Without ha-evcc
-
-Any entity whose state is the end of the plan and that carries evcc's plan in its attributes works too. A REST sensor on evcc's plan, with `1` the loadpoint's number in evcc:
-
-```yaml
-rest:
-  - resource: http://EVCC_ADDRESS:7070/api/loadpoints/1/plan
-    scan_interval: 30
-    sensor:
-      - name: "evcc plan end"
-        unique_id: evcc_plan_end_1
-        device_class: timestamp
-        value_template: >
-          {% set slots = value_json.plan or [] %}
-          {{ slots[-1].end if slots else none }}
-        json_attributes:
-          - plan
-          - power
-          - duration
-          - planTime
-```
-
-Select it as **End of the planned load (optional)**.
-
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
