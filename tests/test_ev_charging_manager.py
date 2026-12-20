@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.omnibattery.chargers.base import (
     STATUS_CHARGING,
@@ -407,6 +408,56 @@ async def test_repair_after_repeated_failures():
         manager._maybe_send("k", sim, CAPS, 8, NOW + timedelta(minutes=i))
         await _settle(manager)
     assert raised == ["k"]
+
+
+def _zaptec_like(switch_state: str, power: str):
+    """An entity charger whose switch reads off unless charging and whose
+    backend rejects a stop with nothing to stop (Zaptec)."""
+    from custom_components.omnibattery.chargers.entity_driver import EntityChargerDriver
+
+    calls = []
+
+    async def call(domain, service, data, blocking=True):
+        calls.append((domain, service))
+        if service == "turn_off" and power == "0":
+            raise RuntimeError("Stop/pausing charging failed")
+
+    now = dt_util.utcnow()
+    states = {
+        "switch.s": SimpleNamespace(state=switch_state, attributes={}),
+        "sensor.p": SimpleNamespace(state=power, attributes={"unit_of_measurement": "W"},
+                                    last_reported=now, last_updated=now),
+        "number.i": SimpleNamespace(state="6", attributes={"min": 6, "step": 1}),
+    }
+    hass = SimpleNamespace(services=SimpleNamespace(async_call=call),
+                           states=SimpleNamespace(get=states.get))
+    cfg = {"current_entity": "number.i", "power_sensor": "sensor.p", "switch_entity": "switch.s"}
+    return EntityChargerDriver(hass, cfg), calls
+
+
+async def test_a_pause_renewal_on_a_switch_already_off_is_not_a_failure():
+    """A full car on Zaptec: the switch already reads off, so a pause (and its
+    renewal every 10 min) sends nothing instead of a stop the cloud rejects,
+    which counted toward the Repair."""
+    driver, calls = _zaptec_like("off", "0")
+    manager = _manager(driver)
+    raised = []
+    manager._raise_repair = raised.append
+    for i in range(ev.REPAIR_AFTER_FAILURES + 1):
+        manager.states["k"].retry_at = None
+        manager._maybe_send("k", driver, CAPS, 0, NOW + ev.RENEW_EVERY * i)
+        await _settle(manager)
+    state = manager.states["k"]
+    assert calls == [] and state.failures == 0 and raised == [] and state.sent_a == 0
+
+
+async def test_a_switch_off_while_the_car_draws_still_gets_the_stop():
+    """The drift re-assert stays a real turn_off when the car draws anyway."""
+    driver, calls = _zaptec_like("off", "1500")
+    manager = _manager(driver)
+    manager._maybe_send("k", driver, CAPS, 0, NOW)
+    await _settle(manager)
+    assert calls == [("switch", "turn_off")]
 
 
 async def test_monitor_only_never_sends(monkeypatch):

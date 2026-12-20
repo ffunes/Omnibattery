@@ -191,6 +191,13 @@ class EntityChargerDriver(ChargerDriver):
     async def pause(self) -> ChargerCommandResult:
         switch = self._cfg.get("switch_entity")
         if switch:
+            # Off and not drawing: nothing to stop. Zaptec reads off unless
+            # charging and rejects that stop, which counted toward the Repair.
+            current = self.hass.states.get(switch)
+            if current is not None and current.state == "off":
+                tel = self.telemetry()
+                if tel.power_known and tel.drawing_w <= CHARGING_POWER_W:
+                    return ChargerCommandResult(True)
             return await self._call("switch", "turn_off", {"entity_id": switch})
         if self.capabilities().zero_is_pause:
             return await self.set_limit(0)
