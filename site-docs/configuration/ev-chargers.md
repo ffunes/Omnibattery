@@ -9,7 +9,7 @@ Omnibattery can drive one wallbox together with the batteries: it sets the charg
 
 **Use it if** you want the car to charge from solar surplus, in the cheapest hours before a departure, or on a weekly schedule, without the battery emptying into the car.
 
-**You do not need it if** another system (evcc, the wallbox's own app) already controls the current. Then add the wallbox as an [excluded device](excluded-devices.md) instead. Never configure both for the same wallbox: Omnibattery raises a Repair and ignores the excluded entry.
+**You do not need it if** another system (evcc, the wallbox's own app) already controls the current. Then add the wallbox as an [excluded device](excluded-devices.md) instead; with evcc, see [evcc](evcc.md). Never configure both for the same wallbox: Omnibattery raises a Repair and ignores the excluded entry.
 
 ## Without batteries
 

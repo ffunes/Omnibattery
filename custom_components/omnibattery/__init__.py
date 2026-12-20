@@ -13004,6 +13004,30 @@ async def _setup_batteries_per_link(batteries, setup_battery):
     return [ready[i] for i in sorted(ready)]
 
 
+def _setup_evcc_plan_reader(hass: HomeAssistant, entry: ConfigEntry, external_loads) -> None:
+    """Poll evcc's own plans when a planned end is an entity of ha-evcc.
+
+    Checked on each poll, not once: ha-evcc may load after Omnibattery.
+    """
+    from .infra.evcc_plan import POLL_INTERVAL, EvccPlanReader, is_evcc_entity
+
+    ends = [
+        device.get("planned_end_sensor")
+        for device in entry.data.get("excluded_devices", [])
+        if device.get("planned_end_sensor")
+    ]
+    if not ends:
+        return
+    reader = EvccPlanReader(hass)
+    external_loads.evcc_plans = reader
+
+    async def _poll(_now=None) -> None:
+        await reader.async_refresh([end for end in ends if is_evcc_entity(hass, end)])
+
+    entry.async_on_unload(async_track_time_interval(hass, _poll, POLL_INTERVAL))
+    entry.async_create_background_task(hass, _poll(), "omnibattery_evcc_plan")
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Omnibattery from a config entry.
 
@@ -13289,6 +13313,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
 
     from .infra.external_loads import ExternalLoads
     controller._external_loads = ExternalLoads(hass, entry, controller)
+    _setup_evcc_plan_reader(hass, entry, controller._external_loads)
 
     # Managed EV chargers (docs/plans/ocpp-ev-charging). Absent key = feature
     # off, so an entry without chargers runs exactly as before (EV-8). An

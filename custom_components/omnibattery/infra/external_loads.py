@@ -24,7 +24,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
-from ..pricing.planned_load import STATUS_INVALID, PlannedLoad, resolve_planned_load
+from ..pricing.planned_load import (
+    SOURCE_ATTRIBUTES,
+    SOURCE_EVCC,
+    STATUS_INVALID,
+    PlannedLoad,
+    resolve_planned_load,
+)
 from .entity_naming import excluded_device_name
 
 if TYPE_CHECKING:
@@ -129,6 +135,8 @@ class ExternalLoads:
         # Last readable planned end per device, in UTC: (end, read at).
         self._planned_last_end: dict[tuple, tuple[datetime, datetime]] = {}
         self._planned_status: dict[int, str] = {}
+        # EvccPlanReader, when a planned end is an entity of the ha-evcc integration.
+        self.evcc_plans: Any = None
 
     def _clear_dynamic_power_control_state(self, key: str) -> None:
         """Forget the runtime latch/probe state for one excluded device."""
@@ -702,6 +710,7 @@ class ExternalLoads:
         if planned is not None:
             attrs["planned_window_end"] = planned.end and planned.end.isoformat()
             attrs["planned_window_status"] = planned.status
+            attrs["planned_window_source"] = planned.source
         if rule in (None, "paused", "unmeasured", "idle"):
             if rule == "unmeasured":
                 attrs["power_w"] = attrs["adjustment_w"] = None
@@ -1002,11 +1011,13 @@ class ExternalLoads:
         try:
             power_w = float(device.get("planned_power_w"))
         except (TypeError, ValueError):
-            return None
-        if not math.isfinite(power_w) or power_w <= 0:
-            return None
+            power_w = None
+        if power_w is not None and (not math.isfinite(power_w) or power_w <= 0):
+            power_w = None
         end = self._planned_end((index, end_id), now)
+        copied, copied_source = self._copied_plan(end_id, now)
         draw_w = self._read_sensor_w_opt(device.get("power_sensor")) or 0.0
+        limit_w = power_w or 0.0
         load = None if end is None else resolve_planned_load(
             excluded_device_name(self._hass, device),
             end=None if end == "unknown" else end,
@@ -1017,9 +1028,11 @@ class ExternalLoads:
             now=now,
             horizon_end=horizon_end,
             price_slots=price_slots,
-            drawing=draw_w > 0.1 * power_w,
-            full_power=draw_w > 0.9 * power_w,
+            drawing=draw_w > 0.1 * limit_w,
+            full_power=draw_w > 0.9 * limit_w,
             surplus=surplus,
+            copied=copied,
+            copied_source=copied_source,
         )
         status = None if load is None else load.status
         if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
@@ -1031,6 +1044,17 @@ class ExternalLoads:
             )
         self._planned_status[index] = status
         return load
+
+    def _copied_plan(self, end_id: str, now: datetime) -> tuple[Any, str]:
+        """The device's own plan and where it came from: the end entity's
+        attributes when they carry a ``plan``, else what evcc last gave for
+        it; (None, "") when there is neither and the hours are estimated."""
+        state = self._hass.states.get(end_id)
+        attributes = getattr(state, "attributes", None) or {}
+        if "plan" in attributes:
+            return attributes, SOURCE_ATTRIBUTES
+        plan = self.evcc_plans.plan(end_id, now) if self.evcc_plans is not None else None
+        return (plan, SOURCE_EVCC) if plan is not None else (None, "")
 
     def _planned_end(self, key: tuple, now: datetime):
         """The planned end in UTC, "unknown" (evcc's "no plan"), or None.

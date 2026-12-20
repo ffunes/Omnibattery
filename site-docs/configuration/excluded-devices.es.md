@@ -45,12 +45,13 @@ Algunos dispositivos eligen sus propias horas: evcc, por ejemplo, carga un coche
 | Campo | Qué indicar |
 |---|---|
 | **Fin de la carga prevista (opcional)** | El momento en que el dispositivo prevé haber terminado: un sensor de marca de tiempo, un ayudante de fecha y hora o una entidad `datetime`. Una hora sin zona horaria se lee como hora local de Home Assistant. |
-| **Potencia máxima de carga (W)** | La potencia más alta que consume el dispositivo mientras carga, por ejemplo `11000` para un wallbox trifásico de 16 A. Omnibattery no regula la potencia del dispositivo: el dato solo le dice al plan cuántas horas ocupa la carga. Obligatoria si hay fin. |
-| **Demanda restante prevista (kWh)** | La energía que al dispositivo le queda por consumir. Obligatoria si hay fin. |
+| **Potencia máxima de carga (W)** | La potencia más alta que consume el dispositivo mientras carga, por ejemplo `11000` para un wallbox trifásico de 16 A. Omnibattery no regula la potencia del dispositivo: el dato solo le dice al plan cuántas horas ocupa la carga. Obligatoria si hay fin, salvo que el fin traiga sus propias franjas ([evcc](evcc.md)). |
+| **Demanda restante prevista (kWh)** | La energía que al dispositivo le queda por consumir. Obligatoria si hay fin, salvo que el fin traiga sus propias franjas ([evcc](evcc.md)). |
 
 Cómo se coloca la reserva:
 
-- Las horas se **estiman**. Omnibattery divide la energía entre la potencia y toma esa cantidad de los cuartos de hora más baratos entre ahora y el fin, según los precios con los que planifica, a igual precio los más tardíos, y primero los cuartos de hora posteriores al último precio publicado. Si la energía no cabe antes del fin, se reserva todo desde ahora hasta el fin. Con Franjas horarias no hay precios, así que la estimación es un solo bloque pegado al fin. El dispositivo puede planificar de otra forma, por ejemplo con otra tarifa, así que la estimación puede diferir de lo que hace de verdad. Si el dispositivo ya está consumiendo en un cuarto de hora que la estimación dejó fuera, Omnibattery supone que sigue desde ahora hasta completar su energía y vuelve a planificar una vez.
+- **Las franjas del propio dispositivo, cuando el fin las trae.** Con un fin de [evcc](evcc.md), o una entidad de fin con una lista `plan` entre sus atributos, esas franjas se reservan tal cual y no se aplica nada de lo que sigue sobre la estimación.
+- Si no, las horas se **estiman**. Omnibattery divide la energía entre la potencia y toma esa cantidad de los cuartos de hora más baratos entre ahora y el fin, según los precios con los que planifica, a igual precio los más tardíos, y primero los cuartos de hora posteriores al último precio publicado. Si la energía no cabe antes del fin, se reserva todo desde ahora hasta el fin. Con Franjas horarias no hay precios, así que la estimación es un solo bloque pegado al fin. El dispositivo puede planificar de otra forma, por ejemplo con otra tarifa, así que la estimación puede diferir de lo que hace de verdad. Si el dispositivo ya está consumiendo en un cuarto de hora que la estimación dejó fuera, Omnibattery supone que sigue desde ahora hasta completar su energía y vuelve a planificar una vez.
 - Un dispositivo con horario fijo, como un temporizador de 14:00 a 16:00, no se coloca en sus propias horas: la estimación lo pone en las horas más baratas antes del fin.
 - **Sin dato de energía no hay reserva:** con fin pero sin energía legible, no se reserva nada.
 - La reserva es la potencia completa del dispositivo: **Dispositivo – % excluido** no la escala.
@@ -66,19 +67,9 @@ Cómo se coloca la reserva:
 | La energía es `0`, **Dispositivo – Activo** está desactivado o **Entidad de presencia para la demanda restante (opcional)** indica que el dispositivo no está | No se reserva nada |
 | El fin pasa del final del plan | Solo se reserva la parte dentro del plan |
 
-### Receta: evcc
+### evcc
 
-Con la integración de evcc para Home Assistant (ha-evcc), usa las entidades del punto de carga:
-
-| Campo | Entidad |
-|---|---|
-| **Fin de la carga prevista (opcional)** | `sensor.evcc_<punto_de_carga>_plan_projected_end` |
-| **Demanda restante prevista (kWh)** | `sensor.evcc_<punto_de_carga>_charge_remaining_energy` |
-| **Potencia máxima de carga (W)** | La potencia máxima del punto de carga, por ejemplo `11000` |
-| **Entidad de presencia para la demanda restante (opcional)** | `binary_sensor.evcc_<punto_de_carga>_connected` |
-
-- evcc publica cuándo termina su plan, no sus franjas. Por eso las horas se estiman, no se copian.
-- `charge_remaining_energy` cuenta hasta el límite de carga del vehículo, que puede ser más de lo que necesita el plan (un plan al 50% con el límite al 80%). Entonces se reserva más de lo necesario.
+Con evcc, Omnibattery copia las franjas del propio evcc en vez de estimarlas: consulta [evcc](evcc.md).
 
 ### Receta: cualquier carga que elige sus horas más baratas
 
@@ -111,7 +102,7 @@ Cada dispositivo guardado expone controles en vivo en el dispositivo del sistema
 
 Estas entidades le permiten pausar o cambiar el comportamiento guardado sin volver a abrir la configuración. Consulte [Cargar exclusión](../features/load-exclusion.md#que-veras) para conocer el efecto de cada control.
 
-Con una carga prevista, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end` y `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` o `no_energy`). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora y, con **Dispositivo – Excedente Solar** activado, los que el dispositivo prevé tomar del sol.
+Con una carga prevista, **Dispositivo – Estado** muestra también el fin leído y su estado como atributos: `planned_window_end`, `planned_window_status` (`valid`, `no_plan`, `past`, `invalid`, `no_energy` o `no_slots`: el fin no trae franjas legibles y no hay **Potencia máxima de carga** con la que estimar) y `planned_window_source` (`evcc` o `attributes` cuando se copian las franjas del propio dispositivo, `estimate` si no). `valid` significa que el fin se leyó, no que haya algo reservado: un dispositivo desactivado o ausente, o una energía de `0`, también muestra `valid`. La [cronología diaria de operación](../features/daily-operation-timeline.md) dibuja como **Carga prevista** los kWh que se dejan libres en cada cuarto de hora y, con **Dispositivo – Excedente Solar** activado, los que el dispositivo prevé tomar del sol.
 
 ## Si no funciona
 
@@ -124,9 +115,9 @@ Con una carga prevista, **Dispositivo – Estado** muestra también el fin leíd
 | **Cover Home** no tiene ningún efecto útil | Faltan datos de Solar Surplus o producción solar externa | Habilite Solar Surplus y configure el sensor de producción solar en **Sensores** |
 | La carga predictiva reserva energía para un vehículo eléctrico ausente | El sensor de demanda permanece por encima de cero tras la desconexión | Configure **Entidad de presencia para la demanda restante (opcional)** usando una entidad conectada/presente confiable |
 | Falta un control de tiempo de ejecución | La definición del dispositivo no habilita ese comportamiento o su entidad está deshabilitada | Vuelva a abrir la configuración del dispositivo y verifique las entidades deshabilitadas del dispositivo Omnibattery |
-| La carga prevista no se puede guardar | Falta la potencia o el sensor de energía | Indica **Potencia máxima de carga (W)** y selecciona **Demanda restante prevista (kWh)** |
+| La carga prevista no se puede guardar | Falta la potencia o el sensor de energía, y el fin no trae franjas | Indica **Potencia máxima de carga (W)** y selecciona **Demanda restante prevista (kWh)** |
 | No se reserva nada para la carga prevista | Sin plan, sin energía legible, el fin ya pasó o el dispositivo está fuera del contador principal | `planned_window_status` en **Dispositivo – Estado** (no aparece para un dispositivo fuera del contador principal ni para un cargador solo con estado) |
-| Los cuartos de hora reservados no coinciden con el plan del propio dispositivo | Solo se conoce el fin, así que las horas se estiman | Si el dispositivo planifica con los mismos precios que Omnibattery |
+| Los cuartos de hora reservados no coinciden con el plan del propio dispositivo | Solo se conoce el fin, así que las horas se estiman | `planned_window_source` en **Dispositivo – Estado**; con evcc, consulta [evcc](evcc.md#si-no-funciona) |
 | Se reserva más energía de la que necesita el dispositivo | El sensor de energía cuenta más que el plan, como la energía restante de evcc, que llega hasta el límite de carga del vehículo | Un sensor de demanda restante con lo que necesita el plan |
 
 ??? "Detalles avanzados"

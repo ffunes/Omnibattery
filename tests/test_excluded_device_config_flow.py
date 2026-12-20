@@ -591,6 +591,18 @@ PLANNED = {
     "planned_power_w": 11000.0,
 }
 DEMAND = {"remaining_demand_sensor": "sensor.evcc_charge_remaining_energy"}
+# The end entities below that bring the plan's slots (ha-evcc's, or one with a
+# ``plan`` attribute); the flows' stand-in hass has no entity registry.
+CARRIES_PLAN: set[str] = set()
+
+
+@pytest.fixture(autouse=True)
+def _slots_carriers(monkeypatch):
+    CARRIES_PLAN.clear()
+    monkeypatch.setattr(
+        "custom_components.omnibattery.infra.evcc_plan.carries_plan",
+        lambda hass, entity_id: entity_id in CARRIES_PLAN,
+    )
 
 
 @pytest.fixture(params=["initial", "options"])
@@ -650,6 +662,16 @@ async def test_planned_window_valid_save_stores_the_fields(device_flow, submitte
     device = device_flow.excluded_devices[0]
     for key in PLANNED:
         assert device[key] == submitted.get(key), key
+
+
+async def test_an_end_that_brings_its_slots_needs_no_power_or_energy(device_flow):
+    """ha-evcc's end: Omnibattery reads evcc's own slots and power."""
+    CARRIES_PLAN.add(PLANNED["planned_end_sensor"])
+    await device_flow.async_step_add_excluded_device(_planned("planned_end_sensor"))
+
+    device = device_flow.excluded_devices[0]
+    assert device["planned_end_sensor"] == PLANNED["planned_end_sensor"]
+    assert device["planned_power_w"] is None
 
 
 async def test_planned_fields_default_to_none(device_flow):

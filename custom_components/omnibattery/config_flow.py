@@ -267,13 +267,20 @@ def _planned_load_fields(existing: dict[str, Any]) -> dict:
 
 
 def _planned_load_input(
+    hass,
     user_input: dict[str, Any],
     remaining_demand_sensor: str | None,
     errors: dict[str, str],
 ) -> dict[str, Any]:
-    """Read the planned-load fields, adding any form error to ``errors``."""
+    """Read the planned-load fields, adding any form error to ``errors``.
+
+    An end that brings the plan's slots (ha-evcc, or a ``plan`` attribute)
+    needs neither the power nor the energy: both come with the slots.
+    """
+    from .infra.evcc_plan import carries_plan
+
     planned = {key: user_input.get(key) or None for key in _PLANNED_LOAD_KEYS}
-    if planned["planned_end_sensor"]:
+    if planned["planned_end_sensor"] and not carries_plan(hass, planned["planned_end_sensor"]):
         if not planned["planned_power_w"]:
             errors["planned_power_w"] = "planned_window_needs_power"
         if not remaining_demand_sensor:
@@ -2134,7 +2141,7 @@ class MarstekVenusConfigFlow(
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
-            planned_load = _planned_load_input(user_input, remaining_demand_sensor, errors)
+            planned_load = _planned_load_input(self.hass, user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device
@@ -3398,7 +3405,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
-            planned_load = _planned_load_input(user_input, remaining_demand_sensor, errors)
+            planned_load = _planned_load_input(self.hass, user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device

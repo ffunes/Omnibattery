@@ -45,12 +45,13 @@ Some devices pick their own hours: evcc, for example, charges a car in the cheap
 | Field | What to enter |
 |---|---|
 | **End of the planned load (optional)** | The moment the device plans to have finished: a timestamp sensor, a date-and-time helper or a `datetime` entity. A time without a time zone is read as Home Assistant's local time. |
-| **Maximum charging power (W)** | The highest power the device draws while it charges, for example `11000` for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure only tells the plan how many hours the charge takes. Required with an end. |
-| **Expected remaining demand (kWh)** | The energy the device still has to draw. Required with an end. |
+| **Maximum charging power (W)** | The highest power the device draws while it charges, for example `11000` for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure only tells the plan how many hours the charge takes. Required with an end, unless the end brings its own slots ([evcc](evcc.md)). |
+| **Expected remaining demand (kWh)** | The energy the device still has to draw. Required with an end, unless the end brings its own slots ([evcc](evcc.md)). |
 
 How the reservation is placed:
 
-- The hours are **estimated**. Omnibattery divides the energy by the power and takes that many of the cheapest quarter hours between now and the end, by the prices it plans with, the later ones on a tie, and quarter hours after the last published price first. If the energy does not fit before the end, everything from now to the end is reserved. With Time Slots there are no prices, so the estimate is one block against the end. The device may plan differently, for example with another tariff, so the estimate can differ from what it really does. If the device is already drawing in a quarter hour the estimate left out, Omnibattery assumes it carries on from now until it has its energy, and plans again once.
+- **The device's own slots, when the end brings them.** With an end from [evcc](evcc.md), or an end entity with a `plan` list among its attributes, those slots are reserved as they are and nothing below about the estimate applies.
+- Otherwise the hours are **estimated**. Omnibattery divides the energy by the power and takes that many of the cheapest quarter hours between now and the end, by the prices it plans with, the later ones on a tie, and quarter hours after the last published price first. If the energy does not fit before the end, everything from now to the end is reserved. With Time Slots there are no prices, so the estimate is one block against the end. The device may plan differently, for example with another tariff, so the estimate can differ from what it really does. If the device is already drawing in a quarter hour the estimate left out, Omnibattery assumes it carries on from now until it has its energy, and plans again once.
 - A device on a fixed timetable, such as a timer from 14:00 to 16:00, is not placed at its own hours: the estimate puts it in the cheapest hours before the end.
 - **No energy figure, no reservation:** with an end but no readable energy, nothing is reserved.
 - The reservation is the device's full power: **Device – Exclusion %** does not scale it.
@@ -66,19 +67,9 @@ How the reservation is placed:
 | The energy is `0`, **Device – Enabled** is off, or **Presence entity for the remaining demand (optional)** reports the device absent | Nothing is reserved |
 | The end is past the end of the plan | Only the part inside the plan is reserved |
 
-### Recipe: evcc
+### evcc
 
-With the evcc integration for Home Assistant (ha-evcc), use the loadpoint's entities:
-
-| Field | Entity |
-|---|---|
-| **End of the planned load (optional)** | `sensor.evcc_<loadpoint>_plan_projected_end` |
-| **Expected remaining demand (kWh)** | `sensor.evcc_<loadpoint>_charge_remaining_energy` |
-| **Maximum charging power (W)** | The loadpoint's maximum power, for example `11000` |
-| **Presence entity for the remaining demand (optional)** | `binary_sensor.evcc_<loadpoint>_connected` |
-
-- evcc publishes when its plan ends, not its slots. The hours are therefore estimated, not copied.
-- `charge_remaining_energy` counts up to the vehicle's charge limit, which can be more than the plan needs (a plan to 50% with a limit of 80%). Then more is reserved than needed.
+With evcc, Omnibattery copies evcc's own slots instead of estimating them: see [evcc](evcc.md).
 
 ### Recipe: any load that picks its cheapest hours
 
@@ -111,7 +102,7 @@ Each saved device exposes live controls on the Omnibattery system device:
 
 These entities let you pause or change the saved behavior without reopening setup. See [Load exclusion](../features/load-exclusion.md#what-you-will-see) for the effect of each control.
 
-With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end` and `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws as **Planned load** the kWh kept free in each quarter hour and, with **Device – Solar Surplus** on, those the device plans to take from the sun.
+With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end`, `planned_window_status` (`valid`, `no_plan`, `past`, `invalid`, `no_energy` or `no_slots`: the end brings no readable slots and there is no **Maximum charging power** to estimate with) and `planned_window_source` (`evcc` or `attributes` when the device's own slots are copied, `estimate` otherwise). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws as **Planned load** the kWh kept free in each quarter hour and, with **Device – Solar Surplus** on, those the device plans to take from the sun.
 
 ## If it does not work
 
@@ -124,9 +115,9 @@ With a planned load, **Device – Status** also shows the end read and its state
 | **Cover Home** has no useful effect | Solar Surplus or external solar-production data is missing | Enable Solar Surplus and configure the solar production sensor under **Sensors** |
 | Predictive charging reserves energy for an absent EV | The demand sensor stays above zero after disconnection | Configure **Presence entity for the remaining demand (optional)** using a reliable connected/present entity |
 | A runtime control is missing | The device definition does not enable that behavior, or its entity is disabled | Reopen the device configuration and check the Omnibattery device's disabled entities |
-| The planned load cannot be saved | The power or the energy sensor is missing | Enter **Maximum charging power (W)** and select **Expected remaining demand (kWh)** |
+| The planned load cannot be saved | The power or the energy sensor is missing, and the end brings no slots | Enter **Maximum charging power (W)** and select **Expected remaining demand (kWh)** |
 | Nothing is reserved for the planned load | No plan, no readable energy, the end has passed, or the device is outside the main meter | `planned_window_status` on **Device – Status** (missing for a device outside the main meter or a state-only charger) |
-| The reserved quarter hours differ from the device's own plan | Only the end is known, so the hours are estimated | Whether the device plans with the same prices as Omnibattery |
+| The reserved quarter hours differ from the device's own plan | Only the end is known, so the hours are estimated | `planned_window_source` on **Device – Status**; with evcc, see [evcc](evcc.md#if-it-does-not-work) |
 | More energy is reserved than the device needs | The energy sensor counts more than the plan, as evcc's remaining energy does up to the vehicle's charge limit | A remaining-demand sensor with what the plan needs |
 
 ??? "Advanced details"
