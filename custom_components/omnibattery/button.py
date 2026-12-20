@@ -6,6 +6,7 @@ import logging
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_component import async_update_entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .no_battery import entities_for
@@ -15,6 +16,7 @@ from .const import (
     PREDICTIVE_MODE_DYNAMIC_PRICING,
     PREDICTIVE_MODE_TIME_SLOT,
 )
+from .drivers.base import can_take_setpoint
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .pricing.engine import DynamicPricingEvaluationHorizon
@@ -36,6 +38,9 @@ async def async_setup_entry(
     for coordinator in coordinators:
         for definition in coordinator.button_definitions:
             entities.append(MarstekVenusButton(coordinator, definition))
+        # Only a battery the controller commands can be flagged non-responsive.
+        if controller and can_take_setpoint(coordinator):
+            entities.append(ResetNonResponsiveButton(controller, coordinator))
 
     # System-level button: re-run the predictive charge evaluation on demand.
     # Real-time price is deliberately excluded: it re-decides every cycle while
@@ -78,6 +83,41 @@ class MarstekVenusButton(ButtonEntity):
     async def async_press(self) -> None:
         """Press the button."""
         await self.coordinator.write_control(self._key, self._command, do_refresh=True)
+
+    @property
+    def device_info(self):
+        """Return device information."""
+        return self.coordinator.battery_device_info
+
+
+class ResetNonResponsiveButton(ButtonEntity):
+    """Per-battery button: retry now a battery flagged non-responsive."""
+
+    def __init__(self, controller, coordinator) -> None:
+        """Initialize the reset button."""
+        self.controller = controller
+        self.coordinator = coordinator
+
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "reset_non_responsive"
+        self._attr_unique_id = f"{coordinator.device_key}_reset_non_responsive"
+        self.entity_id = english_entity_id("button", coordinator.name, "reset_non_responsive")
+        self._attr_icon = "mdi:battery-sync-outline"
+        self._attr_should_poll = False
+
+    async def async_press(self) -> None:
+        """Put the battery back in the pool without waiting for the cooldown."""
+        # Under the control lock, so a cycle never sees the exclusion lift halfway.
+        async with self.controller._control_lock:
+            # delivering=False: a retry proves nothing, so the 30 min Repair for
+            # a battery that really is dead keeps counting (#452).
+            self.controller._non_responsive.clear(
+                self.coordinator, delivering=False, cause="Manual retry"
+            )
+        # The diagnostic sensor is polled; refresh it so the panel chip clears now.
+        await async_update_entity(
+            self.hass, system_entity_id("sensor", "non_responsive_batteries")
+        )
 
     @property
     def device_info(self):

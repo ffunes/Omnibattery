@@ -99,7 +99,7 @@ const I18N = {
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
     diagTitle: "Integration status",
     diagIntegration: "Integration", diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
-    diagActiveBatteries: "Active batteries", diagNonResponsive: "No response",
+    diagActiveBatteries: "Active batteries", diagNonResponsive: "No response", batRetry: "Retry",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
     nResponsive: "{n} no response", none: "None", disabled: "Disabled",
@@ -197,7 +197,7 @@ const I18N = {
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
     diagTitle: "Estado de la integración",
     diagIntegration: "Integración", diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
-    diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta",
+    diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta", batRetry: "Reintentar",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
     nResponsive: "{n} sin respuesta", none: "Ninguna", disabled: "Desactivado",
@@ -298,7 +298,7 @@ const I18N = {
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
     diagTitle: "Estat de la integració",
     diagIntegration: "Integració", diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
-    diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta",
+    diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta", batRetry: "Reintenta",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
     nResponsive: "{n} sense resposta", none: "Cap", disabled: "Desactivat",
@@ -394,7 +394,7 @@ const I18N = {
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
     diagTitle: "Integrationsstatus",
     diagIntegration: "Integration", diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
-    diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort",
+    diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
     nResponsive: "{n} ohne Antwort", none: "Keine", disabled: "Deaktiviert",
@@ -490,7 +490,7 @@ const I18N = {
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
     diagTitle: "État de l'intégration",
     diagIntegration: "Intégration", diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
-    diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse",
+    diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse", batRetry: "Réessayer",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
     nResponsive: "{n} sans réponse", none: "Aucune", disabled: "Désactivé",
@@ -586,7 +586,7 @@ const I18N = {
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
     diagTitle: "Integratiestatus",
     diagIntegration: "Integratie", diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
-    diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie",
+    diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
     nResponsive: "{n} geen reactie", none: "Geen", disabled: "Uitgeschakeld",
@@ -7440,8 +7440,14 @@ class MarstekVenusPanel extends HTMLElement {
     head.innerHTML =
       `<div class="bat-title"><span class="ic"><ha-icon icon="mdi:battery-high"></ha-icon></span>` +
       `<span class="bat-name"></span></div>` +
-      `<div class="bat-chips"><span class="chip bat-control" style="display:none"></span>` +
+      `<div class="bat-chips"><span class="chip bat-noresp" style="display:none"></span>` +
+      `<button class="chip bat-retry" style="display:none"><ha-icon icon="mdi:refresh"></ha-icon>${this._t("batRetry")}</button>` +
+      `<span class="chip bat-control" style="display:none"></span>` +
       `<span class="chip bat-state">—</span></div>`;
+    head.querySelector(".bat-retry").addEventListener("click", (ev) => {
+      const id = ev.currentTarget.dataset.eid;
+      if (id) this._hass.callService("button", "press", { entity_id: id });
+    });
     card.appendChild(head);
     // what scrolls when the canvas card is made shorter than its content
     const body = document.createElement("div");
@@ -7564,6 +7570,8 @@ class MarstekVenusPanel extends HTMLElement {
       name: head.querySelector(".bat-name"),
       state: head.querySelector(".bat-state"),
       control: head.querySelector(".bat-control"),
+      noresp: head.querySelector(".bat-noresp"),
+      retry: head.querySelector(".bat-retry"),
       ringFg: ring.fg,
       ringCirc: ring.circ,
       ringVal: ring.val,
@@ -7613,13 +7621,32 @@ class MarstekVenusPanel extends HTMLElement {
       this._main.appendChild(this._kofi());
       list = this._batteryModel();
     }
+    const nr = this._stateFor(this._index().byKey, K.nonResponsive);
     for (const b of list) {
       const r = this._batCards[b.dev];
-      if (r) this._patchBatteryCard(r, b);
+      if (r) this._patchBatteryCard(r, b, nr);
     }
   }
 
-  _patchBatteryCard(r, b) {
+  /** No-response chip + retry button. The system diagnostic sensor lists every
+   *  battery under its registry name (not the user's rename) with its state. */
+  _patchNoResponse(r, b, nr) {
+    const dev = this._hass.devices && this._hass.devices[b.dev];
+    const ex = (nr && nr.attributes && dev && nr.attributes[dev.name]) || null;
+    const flagged = !!(ex && ex.excluded);
+    if (flagged) {
+      const rem = ex.remaining_minutes;
+      const text = this._t("diagNonResponsive") + (rem != null ? ` · ${Math.ceil(rem)} min` : "");
+      this._setChip(r.noresp, text, "warn");
+    }
+    r.noresp.style.display = flagged ? "" : "none";
+    // A retry only helps a battery sitting out its cooldown, not an unreachable one.
+    const id = b.entIdsDomain["button:reset_non_responsive"];
+    r.retry.dataset.eid = id || "";
+    r.retry.style.display = flagged && !ex.unreachable && id ? "" : "none";
+  }
+
+  _patchBatteryCard(r, b, nr) {
     r.name.textContent = b.name || this._t("battery");
 
     // inverter-state chip (localized; tone by state)
@@ -7672,6 +7699,8 @@ class MarstekVenusPanel extends HTMLElement {
     } else if (r.control) {
       r.control.style.display = "none";
     }
+
+    this._patchNoResponse(r, b, nr);
 
     // SOC ring
     if (b.soc != null) {
@@ -9731,6 +9760,8 @@ class MarstekVenusPanel extends HTMLElement {
       .bat-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .bat-head .chip { flex-shrink: 0; }
       .bat-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-shrink: 0; max-width: 100%; }
+      .bat-retry { font-family: var(--font-ui); cursor: pointer; --mdc-icon-size: 14px; }
+      .bat-retry:hover { background: var(--bg-hover); color: var(--ink); }
       .bat-top { display: flex; align-items: center; gap: 18px; }
       .bat-ring { flex: 0 0 auto; }
       .bat-ring .ring-val { font-size: 30px; font-weight: 600; line-height: 1; }

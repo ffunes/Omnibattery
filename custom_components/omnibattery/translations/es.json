@@ -3816,6 +3816,9 @@
       "reset_device": {
         "name": "Reiniciar Dispositivo"
       },
+      "reset_non_responsive": {
+        "name": "Restablecer Estado Sin Respuesta"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Reevaluar Carga Predictiva"
       }

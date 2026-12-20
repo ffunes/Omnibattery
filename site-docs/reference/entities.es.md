@@ -168,6 +168,7 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
     | Selector | `force_mode`, `grid_off_mode`, `user_work_mode` | El controlador expone el control |
     | Selector | `autonomous_operating_mode` (`nom`, `manual`) | Batería leída mediante entidades de Home Assistant con entidad de modo de operación. El estado es lo que has pedido; `effective_mode`, `status`, `suspended`, `suspension_causes`, `last_change`, `last_error` y `failed_attempts` son atributos |
     | Botón | `reset_device` | El controlador expone la orden |
+    | Botón | `reset_non_responsive` | Cada batería controlada. Reintenta ya una batería que aparece en `non_responsive_batteries`, sin esperar a que acabe su pausa |
 
 ## Atributos de estado y diagnóstico
 

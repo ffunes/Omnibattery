@@ -3816,6 +3816,9 @@
       "reset_device": {
         "name": "Réinitialiser l'Appareil"
       },
+      "reset_non_responsive": {
+        "name": "Réinitialiser l'État Non Réactif"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Réévaluer la Charge Prédictive"
       }

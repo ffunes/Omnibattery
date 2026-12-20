@@ -3805,6 +3805,9 @@
       "reset_device": {
         "name": "Reset Device"
       },
+      "reset_non_responsive": {
+        "name": "Reset Non-Responsive State"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Re-evaluate Predictive Charging"
       }
