@@ -114,7 +114,7 @@ def test_every_charger_string_exists_in_all_languages():
             assert doc["options"]["step"][step]["title"], (path.name, step)
         assert doc["options"]["step"]["chargers"]["menu_options"]["charger_vehicles"], path.name
         assert set(doc["options"]["step"]["charger_vehicle"]["data"]) == {
-            "remove_vehicle", "name", "soc_sensor", "capacity_kwh", "connected_sensor"}, path.name
+            "remove_vehicle", "name", "soc_sensor", "capacity_kwh", "vehicle_phases", "connected_sensor"}, path.name
         assert doc["options"]["error"]["vehicle_incomplete"], path.name
         for slot in ("charger_target_soc", "charger_target_soc_2", "charger_target_soc_3"):
             assert "{vehicle}" in doc["entity"]["number"][slot]["name"], (path.name, slot)
