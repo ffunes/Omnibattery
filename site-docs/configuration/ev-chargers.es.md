@@ -9,7 +9,7 @@ Omnibattery puede gobernar un wallbox junto con las baterías: fija la corriente
 
 **Úsalo si** quieres que el coche cargue con el excedente solar, en las horas más baratas antes de una salida o con un horario semanal, sin que la batería se vacíe en el coche.
 
-**No lo necesitas si** otro sistema (evcc, la app del wallbox) ya controla la corriente. En ese caso añade el wallbox como [dispositivo excluido](excluded-devices.md). Nunca configures los dos para el mismo wallbox: Omnibattery crea un aviso en Reparaciones e ignora el excluido.
+**No lo necesitas si** otro sistema (evcc, la app del wallbox) ya controla la corriente. En ese caso añade el wallbox como [dispositivo excluido](excluded-devices.md); con evcc, consulta [evcc](evcc.md). Nunca configures los dos para el mismo wallbox: Omnibattery crea un aviso en Reparaciones e ignora el excluido.
 
 ## Sin baterías {#without-batteries}
 

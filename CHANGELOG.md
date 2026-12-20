@@ -6,6 +6,7 @@
 
 - **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994).
 - **EnerPrice as export price provider**: pick it for the export curve with its Export price for external integrations sensor (EnerPrice 2.7.10 or later) (#1073).
+- **evcc's own charging plan** (#976): with an end entity from ha-evcc, the planned load copies evcc's slots and power from evcc instead of estimating them, and needs neither the power nor the remaining demand. Falls back to the estimate when evcc does not answer. New docs page *evcc*.
 
 ### Fixed
 

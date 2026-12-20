@@ -195,6 +195,7 @@ nav:
       - Large loads and EV chargers:
           - Excluded devices: configuration/excluded-devices.md
           - Managed EV charger: configuration/ev-chargers.md
+          - evcc: configuration/evcc.md
           - Load exclusion: features/load-exclusion.md
       - Predictive charging:
           - Which mode should I choose?: configuration/predictive-charging/index.md

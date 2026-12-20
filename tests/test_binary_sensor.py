@@ -264,7 +264,7 @@ def test_the_plan_s_planned_loads_are_listed_with_their_total():
             PlannedPiece(datetime(2026, 12, 12, 1, 0), datetime(2026, 12, 12, 2, 0), 3600.0),
             PlannedPiece(datetime(2026, 12, 12, 4, 0), datetime(2026, 12, 12, 4, 30), 3600.0),
         )),
-        PlannedLoad("Heater", STATUS_VALID, pieces=(
+        PlannedLoad("Heater", STATUS_VALID, source="evcc", pieces=(
             PlannedPiece(datetime(2026, 12, 12, 3, 0), datetime(2026, 12, 12, 3, 15), 2000.0),
         )),
         PlannedLoad("Dryer", STATUS_NO_PLAN),  # nothing reserved: not listed
@@ -274,9 +274,9 @@ def test_the_plan_s_planned_loads_are_listed_with_their_total():
 
     assert attrs["planned_loads"] == [
         {"device": "Wallbox", "start": "2026-12-12T01:00:00", "end": "2026-12-12T04:30:00",
-         "kwh": 5.4},
+         "kwh": 5.4, "source": "estimate"},
         {"device": "Heater", "start": "2026-12-12T03:00:00", "end": "2026-12-12T03:15:00",
-         "kwh": 0.5},
+         "kwh": 0.5, "source": "evcc"},
     ]
     assert attrs["planned_loads_kwh"] == 5.9
 
