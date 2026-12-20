@@ -33,7 +33,7 @@ The `evcc` at the start of each entity is the title of the ha-evcc integration e
 - **evcc's slots, as they are.** Each slot of evcc's plan is reserved at evcc's maximum power for the loadpoint, capped at **Maximum charging power** if you entered one. A split plan keeps the hours between its slots free.
 - **Time evcc still needs past its last price.** evcc charges it right before its target time, and Omnibattery reserves it there.
 - **evcc re-plans:** Omnibattery reads the plan again every 30 seconds and rebuilds the battery plan when the reservation moves by 2 kWh or more. See [Dynamic Pricing](predictive-charging/dynamic-pricing.md#automatic-re-evaluation).
-- **evcc does not answer:** the last plan read keeps counting for up to 60 minutes. After that, with **Maximum charging power** and **Expected remaining demand** set, the hours are estimated as for any [planned load](excluded-devices.md#planned-load); without them, nothing is reserved.
+- **evcc does not answer:** the last plan read keeps counting for up to 60 minutes. After that, with **Maximum charging power** and **Expected remaining demand** set, the hours are estimated as for any [planned load](excluded-devices.md#planned-load); without them, nothing is reserved and the status reads `no_slots`.
 - **No plan, or the car unplugged:** the end reads `unknown` and nothing is reserved.
 
 What each evcc mode means for the battery plan:
@@ -86,6 +86,6 @@ Select it as **End of the planned load (optional)**.
 
 | Symptom | Likely cause | What to check |
 |---|---|---|
-| `planned_window_source` reads `estimate` | Home Assistant cannot reach evcc at ha-evcc's address, or no loadpoint title matches the entity | The log line `evcc: no single loadpoint of … matches …`. Two loadpoints with the same title cannot be told apart: rename one in evcc |
+| `planned_window_source` reads `estimate`, or `planned_window_status` reads `no_slots` | Home Assistant cannot reach evcc at ha-evcc's address, or no loadpoint title matches the entity | The log line `evcc: no single loadpoint of … matches …`. Two loadpoints with the same title cannot be told apart: rename one in evcc |
 | Nothing is reserved | No plan, the car unplugged, or the device is outside the main meter | `planned_window_status` on **Device – Status** |
 | More is reserved than the car draws | evcc's power is the loadpoint's maximum, and a car may charge slower or taper near full | Enter the car's real power as **Maximum charging power** |

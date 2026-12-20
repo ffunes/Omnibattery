@@ -14,6 +14,7 @@ from custom_components.omnibattery.pricing.planned_load import (
     SOURCE_ATTRIBUTES,
     SOURCE_ESTIMATE,
     SOURCE_EVCC,
+    STATUS_NO_SLOTS,
     STATUS_VALID,
     planned_kwh,
     resolve_planned_load,
@@ -88,15 +89,17 @@ def test_no_plan_from_evcc_falls_back_to_the_estimate():
     assert load.source == SOURCE_ESTIMATE and _kwh(load) == pytest.approx(5.0)
 
 
-def test_without_a_copy_or_a_power_there_is_nothing_to_go_on():
-    assert _resolve(copied=DEMO_NO_PLAN, energy_kwh=5.0) is None
-    assert _resolve(copied=None, energy_kwh=5.0) is None
+def test_without_a_copy_or_a_power_nothing_is_reserved_and_the_status_says_why():
+    for copied in (DEMO_NO_PLAN, None):
+        load = _resolve(copied=copied, energy_kwh=5.0)
+        assert load.status == STATUS_NO_SLOTS and load.pieces == ()
 
 
-def test_slots_of_another_plan_fall_back_to_the_estimate():
-    """The end entity moved on (a new plan, or another loadpoint's slots)."""
-    load = _resolve(end=DEMO_END + timedelta(hours=3), energy_kwh=5.0, power_w=11000.0)
-    assert load.source == SOURCE_ESTIMATE
+def test_a_copy_trailing_a_moved_end_still_counts():
+    """evcc re-planned: the end entity moved at once, the copy a poll later.
+    Its slots stand for those seconds rather than the device dropping out."""
+    load = _resolve(end=DEMO_END + timedelta(hours=3))
+    assert load.source == SOURCE_EVCC and _kwh(load) > 0
 
 
 def test_seconds_between_the_end_entity_and_the_copy_still_match():
@@ -258,8 +261,9 @@ def test_a_plan_list_among_the_end_entitys_attributes_is_copied():
     assert load.source == SOURCE_ATTRIBUTES and load.pieces
 
 
-def test_without_a_copy_or_a_power_a_device_plans_nothing():
-    assert _planned(_loads()) == []
+def test_without_a_copy_or_a_power_a_device_shows_no_slots():
+    (load,) = _planned(_loads())
+    assert load.status == STATUS_NO_SLOTS and load.pieces == ()
 
 
 def test_evcc_silent_and_a_power_and_energy_set_estimate():
@@ -353,10 +357,17 @@ async def test_a_host_with_its_scheme_is_used_as_it_is():
     assert reader.urls[0] == "https://evcc.local:7070/api/state"
 
 
-def test_an_entity_of_another_integration_carries_no_plan(monkeypatch):
-    registry = SimpleNamespace(async_get=lambda entity_id: SimpleNamespace(platform="template"))
-    monkeypatch.setattr(evcc_plan.er, "async_get", lambda hass: registry)
-    hass = SimpleNamespace(states=_States({"sensor.x": _st("2026-12-20T12:00:00Z")}))
-    assert not evcc_plan.carries_plan(hass, "sensor.x")
-    hass.states["sensor.x"] = _st("2026-12-20T12:00:00Z", plan=[])
-    assert evcc_plan.carries_plan(hass, "sensor.x")
+@pytest.mark.parametrize("platform,unique_id,attributes,carries", [
+    ("evcc_intg", "evcc_intg.evcc_carport_plan_projected_end", {}, True),
+    # Another ha-evcc timestamp (the plan's target time) is not the plan's end.
+    ("evcc_intg", "evcc_intg.evcc_carport_effective_plan_time", {}, False),
+    ("template", "x", {}, False),
+    ("rest", "x", {"plan": []}, True),
+    # evcc's answer while there is no plan: the key is there, the list is not.
+    ("rest", "x", {"plan": None}, True),
+])
+def test_which_end_entities_bring_their_slots(monkeypatch, platform, unique_id, attributes, carries):
+    entry = SimpleNamespace(platform=platform, unique_id=unique_id)
+    monkeypatch.setattr(evcc_plan.er, "async_get", lambda hass: SimpleNamespace(async_get=lambda e: entry))
+    hass = SimpleNamespace(states=_States({"sensor.x": _st("2026-12-20T12:00:00Z", **attributes)}))
+    assert evcc_plan.carries_plan(hass, "sensor.x") is carries

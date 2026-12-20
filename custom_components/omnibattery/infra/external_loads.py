@@ -1016,8 +1016,6 @@ class ExternalLoads:
             power_w = None
         end = self._planned_end((index, end_id), now)
         copied, copied_source = self._copied_plan(end_id, now)
-        if power_w is None and copied is None:
-            return None
         draw_w = self._read_sensor_w_opt(device.get("power_sensor")) or 0.0
         limit_w = power_w or 0.0
         load = None if end is None else resolve_planned_load(
@@ -1048,12 +1046,12 @@ class ExternalLoads:
         return load
 
     def _copied_plan(self, end_id: str, now: datetime) -> tuple[Any, str]:
-        """The device's own plan and where it came from: a ``plan`` list among
-        the end entity's attributes, else what evcc last gave for it; (None,
-        "") when there is neither and the hours are estimated."""
+        """The device's own plan and where it came from: the end entity's
+        attributes when they carry a ``plan``, else what evcc last gave for
+        it; (None, "") when there is neither and the hours are estimated."""
         state = self._hass.states.get(end_id)
         attributes = getattr(state, "attributes", None) or {}
-        if isinstance(attributes.get("plan"), (list, tuple)):
+        if "plan" in attributes:
             return attributes, SOURCE_ATTRIBUTES
         plan = self.evcc_plans.plan(end_id, now) if self.evcc_plans is not None else None
         return (plan, SOURCE_EVCC) if plan is not None else (None, "")

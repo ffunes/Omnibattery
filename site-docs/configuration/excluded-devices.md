@@ -102,7 +102,7 @@ Each saved device exposes live controls on the Omnibattery system device:
 
 These entities let you pause or change the saved behavior without reopening setup. See [Load exclusion](../features/load-exclusion.md#what-you-will-see) for the effect of each control.
 
-With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end`, `planned_window_status` (`valid`, `no_plan`, `past`, `invalid` or `no_energy`) and `planned_window_source` (`evcc` or `attributes` when the device's own slots are copied, `estimate` otherwise). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws as **Planned load** the kWh kept free in each quarter hour and, with **Device – Solar Surplus** on, those the device plans to take from the sun.
+With a planned load, **Device – Status** also shows the end read and its state as attributes: `planned_window_end`, `planned_window_status` (`valid`, `no_plan`, `past`, `invalid`, `no_energy` or `no_slots`: the end brings no readable slots and there is no **Maximum charging power** to estimate with) and `planned_window_source` (`evcc` or `attributes` when the device's own slots are copied, `estimate` otherwise). `valid` means the end was read, not that something is reserved: a device that is off or absent, or an energy of `0`, also shows `valid`. The [daily operation timeline](../features/daily-operation-timeline.md) draws as **Planned load** the kWh kept free in each quarter hour and, with **Device – Solar Surplus** on, those the device plans to take from the sun.
 
 ## If it does not work
 

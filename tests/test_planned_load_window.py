@@ -346,11 +346,15 @@ def test_a_device_without_planned_fields_plans_nothing():
 @pytest.mark.parametrize("override", [
     {"included_in_consumption": False},
     {"ev_charger_no_telemetry": True},
-    {"planned_power_w": None},
     {"planned_end_sensor": None},
 ])
 def test_devices_outside_the_meter_or_without_telemetry_plan_nothing(override):
     assert _planned(_loads(_device(**override), _states())) == []
+
+
+def test_an_end_without_slots_or_a_power_reserves_nothing_and_says_so():
+    (load,) = _planned(_loads(_device(planned_power_w=None), _states()))
+    assert load.status == "no_slots" and load.pieces == ()
 
 
 def test_a_planned_end_reserves_the_remaining_demand():

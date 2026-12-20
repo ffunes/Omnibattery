@@ -20,10 +20,6 @@ from datetime import UTC, datetime, timedelta
 _QUARTER = timedelta(minutes=15)
 # An end further away is a mistyped date, and estimating walks every quarter to it.
 _MAX_AHEAD = timedelta(days=7)
-# A copied plan whose last slot ends further from the end entity is another
-# plan (a stale read, another loadpoint). Not tighter: the end entity and the
-# copy are read up to a poll apart, and evcc moves a trimmed slot meanwhile.
-_COPY_END_TOLERANCE = timedelta(minutes=5)
 # Less time than this still owed past the slots is evcc's rounding.
 _MIN_TAIL = timedelta(minutes=1)
 
@@ -32,6 +28,8 @@ STATUS_NO_PLAN = "no_plan"
 STATUS_PAST = "past"
 STATUS_INVALID = "invalid"
 STATUS_NO_ENERGY = "no_energy"
+# The end brings no readable slots and there is no power to estimate with.
+STATUS_NO_SLOTS = "no_slots"
 
 # Where the pieces came from: estimated here, or the device's own plan copied
 # from its end entity's attributes or read from evcc.
@@ -178,7 +176,7 @@ def resolve_planned_load(
     power, so on its plan and not on the sun. ``surplus``: the plan's forecast
     solar surplus as (start, end, kWh) in time order, which a ``solar_surplus``
     device takes before its grid quarters. Returns None for an ``end`` no
-    timezone can hold, or with neither a usable copy nor a power to estimate.
+    timezone can hold.
     """
     tz = now.tzinfo
 
@@ -213,13 +211,13 @@ def resolve_planned_load(
         return load(STATUS_PAST)
     if until - now > _MAX_AHEAD:
         return load(STATUS_INVALID)
-    pieces = None if copied is None else _copied_pieces(copied, until, power_w, utc)
+    pieces = None if copied is None else _copied_pieces(copied, power_w, utc)
     if pieces is not None:
         live = _clip(pieces, now, None) if present else []
         energy = sum(p.power_w * (p.end - p.start).total_seconds() for p in live) / 3.6e6
         return load(STATUS_VALID, energy, live, copied_source)
     if power_w is None:
-        return None
+        return load(STATUS_NO_SLOTS)
     if energy_kwh is None:
         return load(STATUS_NO_ENERGY)
     if not present:
@@ -346,17 +344,18 @@ def _estimate(
     return _merge([PlannedPiece(a, b, power_w) for a, b, _price in chosen if a < b])
 
 
-def _copied_pieces(raw: Mapping, end: datetime, power_cap: float | None, utc) -> list[PlannedPiece] | None:
+def _copied_pieces(raw: Mapping, power_cap: float | None, utc) -> list[PlannedPiece] | None:
     """evcc's own plan as pieces (UTC, merged); None when it is not usable.
 
     ``raw``: evcc's ``/api/loadpoints/N/plan`` answer, or the same keys as
     attributes of the end entity. ``plan`` lists the slots (``start``,
     ``end``; ``value`` is a price), ``power`` is the loadpoint's maximum (W),
-    ``duration`` the seconds still needed and ``planTime`` the target. The
-    last slot must end at ``end`` (the end entity): otherwise it is another
-    plan. Time still needed past the slots is the part evcc leaves after its
-    last rate; it draws it right before ``planTime``. ``power_cap``: the
-    device's own maximum, when set.
+    ``duration`` the seconds still needed and ``planTime`` the target. Time
+    still needed past the slots is the part evcc leaves after its last rate;
+    it draws it right before ``planTime``. ``power_cap``: the device's own
+    maximum, when set. Not matched against ``end``: the copy can trail the
+    end entity by a poll when evcc re-plans, and the slots it had are a
+    better reservation than dropping the device for those seconds.
     """
     try:
         power = _positive(raw.get("power"))
@@ -374,8 +373,6 @@ def _copied_pieces(raw: Mapping, end: datetime, power_cap: float | None, utc) ->
             return None
         pieces.sort(key=lambda p: p.start)
         last = max(p.end for p in pieces)
-        if abs(last - end) > _COPY_END_TOLERANCE:
-            return None
     except (AttributeError, KeyError, OverflowError, TypeError, ValueError):
         return None
     try:

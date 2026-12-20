@@ -42,12 +42,16 @@ def is_evcc_entity(hass: "HomeAssistant", entity_id: str | None) -> bool:
 
 
 def carries_plan(hass: "HomeAssistant", entity_id: str | None) -> bool:
-    """Whether the plan's slots come with ``entity_id``: read from evcc behind
-    a ha-evcc entity, or a ``plan`` list among its attributes."""
-    if is_evcc_entity(hass, entity_id):
-        return True
-    state = hass.states.get(entity_id) if entity_id else None
-    return state is not None and isinstance(state.attributes.get("plan"), (list, tuple))
+    """Whether the plan's slots come with ``entity_id``: ha-evcc's projected
+    plan end (read from evcc), or an entity with a ``plan`` attribute (evcc
+    gives ``null`` while there is no plan, so the key counts, not a list)."""
+    if not entity_id:
+        return False
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is not None and entry.platform == EVCC_PLATFORM:
+        return entry.unique_id.endswith("_plan_projected_end")
+    state = hass.states.get(entity_id)
+    return state is not None and "plan" in state.attributes
 
 
 def loadpoint_number(unique_id: str, entry_title: str, loadpoints: list) -> int | None:
@@ -123,7 +127,7 @@ class EvccPlanReader:
             if entity_id not in self._warned:
                 self._warned.add(entity_id)
                 _LOGGER.warning(
-                    "evcc: no single loadpoint of %s matches %s; its planned load is estimated",
+                    "evcc: no single loadpoint of %s matches %s; its slots cannot be copied",
                     base, entity_id,
                 )
             return None

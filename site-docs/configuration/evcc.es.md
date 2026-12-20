@@ -33,7 +33,7 @@ El `evcc` del principio de cada entidad es el título de la entrada de la integr
 - **Las franjas de evcc, tal cual.** Cada franja del plan de evcc se reserva a la potencia máxima de evcc para el punto de carga, limitada a la **Potencia máxima de carga** si la indicaste. Un plan partido deja libres las horas entre sus franjas.
 - **El tiempo que evcc aún necesita después de su último precio.** evcc lo carga justo antes de su hora objetivo, y Omnibattery lo reserva ahí.
 - **evcc replanifica:** Omnibattery vuelve a leer el plan cada 30 segundos y rehace el plan de la batería cuando la reserva se mueve 2 kWh o más. Consulta [Precios dinámicos](predictive-charging/dynamic-pricing.md#reevaluacion-automatica).
-- **evcc no responde:** el último plan leído sigue contando hasta 60 minutos. Después, con **Potencia máxima de carga** y **Demanda restante prevista**, las horas se estiman como en cualquier [carga prevista](excluded-devices.md#carga-prevista); sin ellas, no se reserva nada.
+- **evcc no responde:** el último plan leído sigue contando hasta 60 minutos. Después, con **Potencia máxima de carga** y **Demanda restante prevista**, las horas se estiman como en cualquier [carga prevista](excluded-devices.md#carga-prevista); sin ellas, no se reserva nada y el estado lee `no_slots`.
 - **Sin plan, o con el coche desenchufado:** el fin lee `unknown` y no se reserva nada.
 
 Qué supone cada modo de evcc para el plan de la batería:
@@ -86,6 +86,6 @@ Selecciónalo como **Fin de la carga prevista (opcional)**.
 
 | Síntoma | Causa probable | Qué comprobar |
 |---|---|---|
-| `planned_window_source` lee `estimate` | Home Assistant no llega a evcc en la dirección de ha-evcc, o ningún título de punto de carga encaja con la entidad | La línea del registro `evcc: no single loadpoint of … matches …`. Dos puntos de carga con el mismo título no se pueden distinguir: cambia el nombre de uno en evcc |
+| `planned_window_source` lee `estimate`, o `planned_window_status` lee `no_slots` | Home Assistant no llega a evcc en la dirección de ha-evcc, o ningún título de punto de carga encaja con la entidad | La línea del registro `evcc: no single loadpoint of … matches …`. Dos puntos de carga con el mismo título no se pueden distinguir: cambia el nombre de uno en evcc |
 | No se reserva nada | Sin plan, el coche desenchufado, o el dispositivo está fuera del contador principal | `planned_window_status` en **Dispositivo – Estado** |
 | Se reserva más de lo que consume el coche | La potencia de evcc es la máxima del punto de carga, y un coche puede cargar más despacio o bajar al llegar a lleno | Indica la potencia real del coche como **Potencia máxima de carga** |
