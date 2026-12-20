@@ -161,6 +161,22 @@ def test_guarantee_departure_adds_planned_grid_to_solar():
     assert target == 10 and reason == "guarantee_departure"
 
 
+def test_a_planned_quarter_keeps_its_amps_above_the_nominal_voltage():
+    """#1077: the planner books amps at the nominal voltage; read back at a
+    measured 235 V the minimum fell to 5.87 A and the car was paused."""
+    six = ChargerTelemetry(status=STATUS_CHARGING, power_w=1410.0, current_a=6.0)  # 235 V
+    minimum = CAPS.amps_to_w(CAPS.min_current_a)
+    cheap = _inp(mode=ev.MODE_CHEAP, telemetry=six, planned_w=minimum)
+    assert decide(cheap, ChargerState(sent_a=6)) == (6, "planned")
+    sixteen = replace(six, power_w=3760.0, current_a=16.0)
+    full = replace(cheap, telemetry=sixteen, planned_w=CAPS.amps_to_w(CAPS.max_current_a))
+    assert decide(full, ChargerState(sent_a=16)) == (16, "planned")
+    # Solar with no surplus, past its stop hold: the departure's quarter holds the minimum.
+    solar = _inp(telemetry=six, grid_w=1410.0, planned_w=minimum)
+    state = ChargerState(sent_a=6, deficit_since=NOW - ev.SOLAR_STOP_HOLD - timedelta(seconds=1))
+    assert decide(solar, state) == (6, "guarantee_departure")
+
+
 def test_negative_price_takes_everything():
     target, reason = decide(_inp(mode=ev.MODE_SOLAR, grid_w=1000, max_surplus=True), ChargerState(sent_a=16))
     assert target == 16 and reason == "negative_price"

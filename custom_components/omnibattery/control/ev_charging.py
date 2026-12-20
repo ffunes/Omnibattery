@@ -247,10 +247,13 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
 
     surplus_w = available_surplus_w(inp)
     surplus_a = None if surplus_w is None else caps.w_to_amps(surplus_w)
+    # The plan books amps at the nominal voltage: read back at the measured
+    # one, its minimum fell under min_current_a above the nominal (#1077).
+    planned_a = caps.w_to_amps(inp.planned_w)
     if inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
         want, why = ceiling, "fast" if inp.mode == MODE_FAST else "negative_price"
     elif inp.mode == MODE_CHEAP:
-        want = grid_amps(inp.planned_w)
+        want = planned_a
         why = "planned" if want > 0 else "waiting_cheap_slot"
     elif inp.mode in (MODE_SOLAR, MODE_SOLAR_MIN) and surplus_a is None:
         want, why = 0.0, "telemetry_incomplete"
@@ -278,8 +281,8 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
                 state.surplus_since = state.surplus_since or now
                 if now - state.surplus_since < SOLAR_START_HOLD:
                     want, why = 0.0, "surplus_confirming"
-        if inp.planned_w > 0 and grid_amps(inp.planned_w) > want:
-            want, why = grid_amps(inp.planned_w), "guarantee_departure"
+        if inp.planned_w > 0 and planned_a > want:
+            want, why = planned_a, "guarantee_departure"
     else:
         want, why = 0.0, "off"
 
