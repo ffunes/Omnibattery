@@ -3375,6 +3375,7 @@
           "solar_deficit_hold": "Minimum gehalten (kurzer Einbruch)",
           "waiting_surplus": "Warte auf Überschuss",
           "surplus_confirming": "Überschuss wird bestätigt",
+          "resume_hold": "Wartezeit vor dem Fortsetzen",
           "guarantee_departure": "Abfahrt wird garantiert",
           "settling": "Letzte Erhöhung stabilisiert sich"
         }

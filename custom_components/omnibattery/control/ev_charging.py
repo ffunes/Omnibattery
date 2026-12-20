@@ -54,7 +54,7 @@ REASONS = (
     "grid_stale", "phase_limit", "fast", "negative_price", "planned",
     "waiting_cheap_slot", "solar", "solar_min", "telemetry_incomplete",
     "solar_deficit_hold", "waiting_surplus", "surplus_confirming", "guarantee_departure",
-    "settling",
+    "settling", "resume_hold",
 )
 
 # Starting constants (plan §3); tune with hardware evidence, not user options.
@@ -62,6 +62,9 @@ MIN_COMMAND_INTERVAL = timedelta(seconds=5)
 MAX_STEP_UP_A = 2.0
 SOLAR_START_HOLD = timedelta(seconds=60)
 SOLAR_STOP_HOLD = timedelta(seconds=120)
+# A car we paused mid-charge waits this long before the next resume, in
+# every mode: some cars fault on fast start-stop (#1077). Pauses never wait.
+RESUME_HOLD = timedelta(seconds=60)
 # Export bias so latency and meter error do not import for the car.
 SOLAR_MARGIN_W = 100.0
 # Battery telemetry lags its AC output by ~3-6 s (measured on v3 and Zendure):
@@ -149,6 +152,7 @@ class ChargerState:
     deficit_since: datetime | None = None
     sent_a: float | None = None        # last accepted order (0 = paused)
     sent_at: datetime | None = None
+    paused_at: datetime | None = None  # when our pause stopped a running order
     settle_until: datetime | None = None
     in_flight: bool = False
     failures: int = 0
@@ -308,6 +312,8 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     want = _floor_step(min(want, caps.max_current_a), caps.current_step_a)
     if want < caps.min_current_a:
         return 0.0, why
+    if state.sent_a == 0 and state.paused_at is not None and now - state.paused_at < RESUME_HOLD:
+        return 0.0, "resume_hold"
     # Ramp: up at most MAX_STEP_UP_A per order, and not again until the last
     # raise has settled (the battery telemetry lags; raising on it hunts).
     # Down at once.
@@ -1137,6 +1143,8 @@ class EVChargingManager:
             state.in_flight = False
         if result is not None and result.accepted:
             raised = state.sent_a is None or target > state.sent_a
+            if target <= 0 and state.sent_a:  # not a renewal: those keep the hold
+                state.paused_at = now
             state.sent_a, state.sent_at = target, now
             state.failures, state.retry_at = 0, None
             if raised:

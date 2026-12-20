@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.omnibattery.chargers.base import (
     STATUS_CHARGING,
@@ -409,6 +410,83 @@ async def test_repair_after_repeated_failures():
     assert raised == ["k"]
 
 
+def _zaptec_like(switch_state: str, power: str):
+    """An entity charger whose switch reads off unless charging and whose
+    backend rejects a stop with nothing to stop (Zaptec)."""
+    from custom_components.omnibattery.chargers.entity_driver import EntityChargerDriver
+
+    calls = []
+
+    async def call(domain, service, data, blocking=True):
+        calls.append((domain, service))
+        if service == "turn_off" and power == "0":
+            raise RuntimeError("Stop/pausing charging failed")
+
+    now = dt_util.utcnow()
+    states = {
+        "switch.s": SimpleNamespace(state=switch_state, attributes={}),
+        "sensor.p": SimpleNamespace(state=power, attributes={"unit_of_measurement": "W"},
+                                    last_reported=now, last_updated=now),
+        "number.i": SimpleNamespace(state="6", attributes={"min": 6, "step": 1}),
+    }
+    hass = SimpleNamespace(services=SimpleNamespace(async_call=call),
+                           states=SimpleNamespace(get=states.get))
+    cfg = {"current_entity": "number.i", "power_sensor": "sensor.p", "switch_entity": "switch.s"}
+    return EntityChargerDriver(hass, cfg), calls
+
+
+async def test_a_pause_renewal_on_a_switch_already_off_is_not_a_failure():
+    """A full car on Zaptec: the switch already reads off, so a pause (and its
+    renewal every 10 min) sends nothing instead of a stop the cloud rejects,
+    which counted toward the Repair."""
+    driver, calls = _zaptec_like("off", "0")
+    manager = _manager(driver)
+    raised = []
+    manager._raise_repair = raised.append
+    for i in range(ev.REPAIR_AFTER_FAILURES + 1):
+        manager.states["k"].retry_at = None
+        manager._maybe_send("k", driver, CAPS, 0, NOW + ev.RENEW_EVERY * i)
+        await _settle(manager)
+    state = manager.states["k"]
+    assert calls == [] and state.failures == 0 and raised == [] and state.sent_a == 0
+
+
+async def test_a_switch_off_while_the_car_draws_still_gets_the_stop():
+    """The drift re-assert stays a real turn_off when the car draws anyway."""
+    driver, calls = _zaptec_like("off", "1500")
+    manager = _manager(driver)
+    manager._maybe_send("k", driver, CAPS, 0, NOW)
+    await _settle(manager)
+    assert calls == [("switch", "turn_off")]
+
+
+async def test_a_running_car_is_held_paused_before_it_resumes():
+    """#1077: after a pause of a running order the car waits RESUME_HOLD
+    before the next resume, in every mode; a pause is never delayed."""
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    paused = NOW + timedelta(minutes=1)
+    manager._maybe_send("k", sim, CAPS, 0, paused)        # a reduction: at once
+    await _settle(manager)
+    state = manager.states["k"]
+    assert sim.orders[-1] == ("pause", None) and state.paused_at == paused
+    fast = _inp(mode=ev.MODE_FAST, telemetry=_tel(), now=paused + timedelta(seconds=30))
+    assert decide(fast, state) == (0.0, "resume_hold")
+    assert decide(replace(fast, now=paused + ev.RESUME_HOLD), state)[0] >= 6
+    # A renewal of the pause does not restart the hold.
+    manager._maybe_send("k", sim, CAPS, 0, paused + ev.RENEW_EVERY)
+    await _settle(manager)
+    assert state.paused_at == paused
+
+
+def test_a_car_never_driven_is_not_held():
+    """No hold after a restart or a pause of a car that was not charging."""
+    state = ChargerState(sent_a=0, sent_at=NOW)
+    assert decide(_inp(mode=ev.MODE_FAST, telemetry=_tel()), state)[0] >= 6
+
+
 async def test_monitor_only_never_sends(monkeypatch):
     sim = SimCharger()
     manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
@@ -530,11 +608,14 @@ async def test_fast_stops_at_the_energy_target_and_zero_means_no_target(monkeypa
     await _settle(manager)
     assert sim.power_w == 0 and manager.states["k"].reason == "target_reached"
     manager.entry.data["chargers"][0]["target_kwh"] = 0   # no target: until the car is full
-    manager.prepare_cycle(NOW + timedelta(seconds=80))
+    manager.prepare_cycle(NOW + timedelta(seconds=80))     # but just paused: it waits (#1077)
+    await _settle(manager)
+    assert sim.power_w == 0 and manager.states["k"].reason == "resume_hold"
+    manager.prepare_cycle(NOW + timedelta(seconds=61) + ev.RESUME_HOLD)
     await _settle(manager)
     assert sim.power_w > 0 and manager.states["k"].reason == "fast"
     manager.entry.data["chargers"][0]["mode"] = ev.MODE_CHEAP  # nothing to plan, and it says so
-    manager.prepare_cycle(NOW + timedelta(seconds=100))
+    manager.prepare_cycle(NOW + timedelta(seconds=140))
     await _settle(manager)
     assert sim.power_w == 0 and manager.states["k"].reason == "no_target"
 
