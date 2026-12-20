@@ -460,6 +460,33 @@ async def test_a_switch_off_while_the_car_draws_still_gets_the_stop():
     assert calls == [("switch", "turn_off")]
 
 
+async def test_a_running_car_is_held_paused_before_it_resumes():
+    """#1077: after a pause of a running order the car waits RESUME_HOLD
+    before the next resume, in every mode; a pause is never delayed."""
+    sim = SimCharger()
+    manager = _manager(sim)
+    manager._maybe_send("k", sim, CAPS, 8, NOW)
+    await _settle(manager)
+    paused = NOW + timedelta(minutes=1)
+    manager._maybe_send("k", sim, CAPS, 0, paused)        # a reduction: at once
+    await _settle(manager)
+    state = manager.states["k"]
+    assert sim.orders[-1] == ("pause", None) and state.paused_at == paused
+    fast = _inp(mode=ev.MODE_FAST, telemetry=_tel(), now=paused + timedelta(seconds=30))
+    assert decide(fast, state) == (0.0, "resume_hold")
+    assert decide(replace(fast, now=paused + ev.RESUME_HOLD), state)[0] >= 6
+    # A renewal of the pause does not restart the hold.
+    manager._maybe_send("k", sim, CAPS, 0, paused + ev.RENEW_EVERY)
+    await _settle(manager)
+    assert state.paused_at == paused
+
+
+def test_a_car_never_driven_is_not_held():
+    """No hold after a restart or a pause of a car that was not charging."""
+    state = ChargerState(sent_a=0, sent_at=NOW)
+    assert decide(_inp(mode=ev.MODE_FAST, telemetry=_tel()), state)[0] >= 6
+
+
 async def test_monitor_only_never_sends(monkeypatch):
     sim = SimCharger()
     manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
@@ -581,11 +608,14 @@ async def test_fast_stops_at_the_energy_target_and_zero_means_no_target(monkeypa
     await _settle(manager)
     assert sim.power_w == 0 and manager.states["k"].reason == "target_reached"
     manager.entry.data["chargers"][0]["target_kwh"] = 0   # no target: until the car is full
-    manager.prepare_cycle(NOW + timedelta(seconds=80))
+    manager.prepare_cycle(NOW + timedelta(seconds=80))     # but just paused: it waits (#1077)
+    await _settle(manager)
+    assert sim.power_w == 0 and manager.states["k"].reason == "resume_hold"
+    manager.prepare_cycle(NOW + timedelta(seconds=61) + ev.RESUME_HOLD)
     await _settle(manager)
     assert sim.power_w > 0 and manager.states["k"].reason == "fast"
     manager.entry.data["chargers"][0]["mode"] = ev.MODE_CHEAP  # nothing to plan, and it says so
-    manager.prepare_cycle(NOW + timedelta(seconds=100))
+    manager.prepare_cycle(NOW + timedelta(seconds=140))
     await _settle(manager)
     assert sim.power_w == 0 and manager.states["k"].reason == "no_target"
 
