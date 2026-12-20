@@ -1987,6 +1987,7 @@
           "name": "Naam",
           "soc_sensor": "SOC-sensor",
           "capacity_kwh": "Accucapaciteit",
+          "vehicle_phases": "Fasen van de auto",
           "connected_sensor": "Sensor 'verbonden'"
         },
         "data_description": {

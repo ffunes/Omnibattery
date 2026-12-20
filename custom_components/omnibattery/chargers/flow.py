@@ -413,8 +413,10 @@ class ChargerOptionsFlowMixin:
         return await self.async_step_charger_vehicle()
 
     async def async_step_charger_vehicle(self, user_input: dict[str, Any] | None = None):
-        stored = vehicles_of(self._chargers()[0])
+        charger = self._chargers()[0]
+        stored = vehicles_of(charger)
         current = stored[self._vehicle_cursor] if self._vehicle_cursor < len(stored) else {}
+        charger_phases = int(charger.get("phases", 1))
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input.get("remove_vehicle"):
@@ -426,6 +428,11 @@ class ChargerOptionsFlowMixin:
                     **current,
                     **{name: user_input[name] for name in VEHICLE_FIELDS},
                     "capacity_kwh": float(user_input["capacity_kwh"]),
+                    "vehicle_phases": int(
+                        user_input.get(
+                            "vehicle_phases", current.get("vehicle_phases", charger_phases)
+                        )
+                    ),
                 })
                 self._vehicle_cursor += 1
                 return await self.async_step_charger_more_vehicles()
@@ -437,6 +444,10 @@ class ChargerOptionsFlowMixin:
             _opt("name", c): str,
             _opt("soc_sensor", c): _entity("sensor"),
             _opt("capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
+            vol.Required(
+                "vehicle_phases",
+                default=str(c.get("vehicle_phases", charger_phases)),
+            ): _select(["1", "3"], "vehicle_phases"),
             _opt("connected_sensor", c): _entity(["binary_sensor", "sensor"]),
         })
         return self.async_show_form(

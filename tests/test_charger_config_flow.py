@@ -268,7 +268,8 @@ async def test_cars_are_added_one_after_another(monkeypatch):
     form = await flow.async_step_charger_vehicles()
     assert form["step_id"] == "charger_vehicle"
     assert [str(k) for k in form["data_schema"].schema] == [
-        "name", "soc_sensor", "capacity_kwh", "connected_sensor"]  # nothing to remove yet
+        "name", "soc_sensor", "capacity_kwh", "vehicle_phases", "connected_sensor"
+    ]  # nothing to remove yet
     form = await flow.async_step_charger_vehicle({**TESLA, "connected_sensor": None})
     assert form["errors"] == {"base": "vehicle_incomplete"}
     form = await flow.async_step_charger_vehicle(TESLA)
@@ -279,7 +280,21 @@ async def test_cars_are_added_one_after_another(monkeypatch):
     await flow.async_step_charger_vehicle(LEAF)
     result = await flow.async_step_charger_more_vehicles({"add_more": False})
     assert result == {"type": "create_entry"}
-    assert saved[0]["chargers"][0]["vehicles"] == [TESLA, LEAF]
+    assert saved[0]["chargers"][0]["vehicles"] == [
+        {**TESLA, "vehicle_phases": 1}, {**LEAF, "vehicle_phases": 1}
+    ]
+
+
+async def test_vehicle_phase_setting_defaults_to_charger_and_can_be_overridden(monkeypatch):
+    flow, saved, _ = _cars_flow(monkeypatch, {"phases": "3"})
+    form = await flow.async_step_charger_vehicles()
+    phase_field = next(
+        key for key in form["data_schema"].schema if str(key) == "vehicle_phases"
+    )
+    assert phase_field.default() == "3"
+    await flow.async_step_charger_vehicle({**TESLA, "vehicle_phases": "1"})
+    await flow.async_step_charger_more_vehicles({"add_more": False})
+    assert saved[0]["chargers"][0]["vehicles"][0]["vehicle_phases"] == 1
 
 
 async def test_the_third_car_saves_without_asking_for_more(monkeypatch):
@@ -304,7 +319,9 @@ async def test_a_car_is_removed_and_the_next_keeps_its_target(monkeypatch):
     await flow.async_step_charger_more_vehicles({"add_more": True})
     await flow.async_step_charger_vehicle({**LEAF, "capacity_kwh": 39})
     await flow.async_step_charger_more_vehicles({"add_more": False})
-    assert saved[0]["chargers"][0]["vehicles"] == [{**LEAF, "capacity_kwh": 39.0, "target_soc": 90}]
+    assert saved[0]["chargers"][0]["vehicles"] == [
+        {**LEAF, "capacity_kwh": 39.0, "target_soc": 90, "vehicle_phases": 1}
+    ]
     # the second slider has no car any more; the first is now the Leaf's
     assert registry.removed == ["number.omnibattery_charger_k_target_soc_2"]
 
@@ -321,7 +338,9 @@ async def test_the_car_stored_on_the_charger_shows_up_as_car_one(monkeypatch):
         "connected_sensor": "binary_sensor.tesla_plug"})
     await flow.async_step_charger_more_vehicles({"add_more": False})
     charger = saved[0]["chargers"][0]
-    assert charger["vehicles"] == [{**TESLA, "soc_sensor": "sensor.car_soc", "target_soc": 65}]
+    assert charger["vehicles"] == [
+        {**TESLA, "soc_sensor": "sensor.car_soc", "target_soc": 65, "vehicle_phases": 1}
+    ]
     # the charger's own copy is gone: one place holds the car
     assert not {"soc_sensor", "vehicle_capacity_kwh", "target_soc"} & set(charger)
 

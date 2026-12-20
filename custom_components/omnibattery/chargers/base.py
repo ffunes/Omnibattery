@@ -36,11 +36,11 @@ class ChargerCapabilities:
     latency_s: float = 10.0
     has_session_energy: bool = False
 
-    def amps_to_w(self, amps: float) -> float:
-        return amps * self.nominal_voltage_v * self.phases
+    def amps_to_w(self, amps: float, phases: int | None = None) -> float:
+        return amps * self.nominal_voltage_v * (self.phases if phases is None else phases)
 
-    def w_to_amps(self, watts: float) -> float:
-        return watts / (self.nominal_voltage_v * self.phases)
+    def w_to_amps(self, watts: float, phases: int | None = None) -> float:
+        return watts / (self.nominal_voltage_v * (self.phases if phases is None else phases))
 
 
 @dataclass(frozen=True)
