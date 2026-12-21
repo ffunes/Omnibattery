@@ -620,6 +620,38 @@ async def test_a_car_already_charging_when_control_starts_gets_no_resume(monkeyp
     assert ("turn_on", None) not in box.calls, f"rejected by the charger: {box.rejected}"
 
 
+async def test_a_pause_of_ours_gets_its_resume_while_the_readings_still_trail(monkeypatch):
+    """The other side of the skipped resume: the switch and the power can trail
+    a stop as much as each other. A resume skipped on those readings would
+    leave the car paused, and nothing sends it again."""
+    box = _Wallbox(zaptec=True)
+    box.charging = True
+    box.reads(power=1381, switch="on")
+    manager = _in_control(monkeypatch, box)
+    cfg = manager.entry.data["chargers"][0]
+    cfg["mode"] = ev.MODE_OFF
+    await _cycle(manager, box, 0)                        # hand-over
+    await _cycle(manager, box, 1)                        # our pause, the first order
+    assert box.calls == [("turn_off", None)] and not box.charging
+    cfg["mode"] = ev.MODE_FAST
+    for second in range(2, 10):
+        await _cycle(manager, box, second, switch="on")  # not re-read yet
+    assert ("turn_on", None) in box.calls and box.charging
+
+
+async def test_a_pause_forgotten_on_a_stuck_reading_still_gets_its_resume(monkeypatch):
+    """Same risk after the drift check forgot our pause: the stop held, the
+    power sensor never said so, and the next block must still resume the car."""
+    box, manager = await _charging(monkeypatch, zaptec=True)
+    cfg = manager.entry.data["chargers"][0]
+    cfg["mode"] = ev.MODE_OFF
+    for second in range(121):
+        if second == 45:
+            cfg["mode"] = ev.MODE_FAST                   # the next block starts
+        await _cycle(manager, box, second)               # the power is never re-read
+    assert box.charging, box.calls
+
+
 async def _ignored_pause(monkeypatch, switch_reads=None, *, silent=False, **wallbox):
     """A pause the car ignores: it still draws a minute later. No late reading
     explains that, whether the power is read every second or, ``silent``, a

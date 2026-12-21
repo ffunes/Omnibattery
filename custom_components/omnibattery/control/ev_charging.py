@@ -152,6 +152,7 @@ class ChargerState:
     deficit_since: datetime | None = None
     sent_a: float | None = None        # last accepted order (0 = paused)
     sent_at: datetime | None = None
+    paused: bool = False               # the last accepted order was a pause
     paused_at: datetime | None = None  # when our pause stopped a running order
     settle_until: datetime | None = None
     in_flight: bool = False
@@ -1059,7 +1060,7 @@ class EVChargingManager:
         """
         state = self.states[key]
         state.sent_a = state.sent_at = state.retry_at = None
-        state.failures = 0
+        state.failures, state.paused = 0, False
         if first and not controlled:
             coro = driver.release_on_start()
         else:
@@ -1080,10 +1081,27 @@ class EVChargingManager:
         state = self.states[key]
         if state.in_flight or state.sent_a is None or state.sent_at is None:
             return
-        if now - state.sent_at < timedelta(seconds=caps.latency_s):
+        settle = timedelta(seconds=caps.latency_s)
+        since = now - state.sent_at
+        if since < settle:
             return
-        # Paused but drawing: our pause is not what rules the charger.
-        paused_but_drawing = state.sent_a == 0 and tel.drawing_w > CHARGING_POWER_W
+        # Paused but drawing: our pause is not what rules the charger. A reading
+        # from inside the settle window proves nothing (a Zaptec re-reads its
+        # power 7 and 15 s after an order, #1077). A sensor that publishes on
+        # change has nothing newer to give: three windows of it count too.
+        paused_but_drawing = (
+            state.sent_a == 0
+            and tel.drawing_w > CHARGING_POWER_W
+            and (
+                tel.sampled_at is None
+                or tel.sampled_at - state.sent_at >= settle
+                or since >= 3 * settle
+            )
+        )
+        # shortcut: the limit's own reading time is unknown, so a number that
+        # trails our order past latency_s is still logged as moved and the limit
+        # sent once more (harmless); add its sample time to ChargerTelemetry if
+        # that warning becomes noise.
         moved = (
             state.sent_a > 0
             and tel.limit_a is not None
@@ -1092,10 +1110,15 @@ class EVChargingManager:
         if not (paused_but_drawing or moved):
             return
         state.counts["drift"] = state.counts.get("drift", 0) + 1
-        _LOGGER.warning(
-            "Charger %s limit moved to %.0f A outside Omnibattery (sent %.0f A); re-asserting",
-            key, tel.limit_a if moved else tel.drawing_w, state.sent_a,
-        )
+        if moved:
+            _LOGGER.warning(
+                "Charger %s limit moved to %.0f A outside Omnibattery (sent %.0f A); re-asserting",
+                key, tel.limit_a, state.sent_a,
+            )
+        else:
+            _LOGGER.warning(
+                "Charger %s still draws %.0f W after its pause; re-asserting", key, tel.drawing_w
+            )
         state.sent_a = None
 
     def _maybe_send(self, key, driver, caps, target: float, now: datetime) -> None:
@@ -1129,7 +1152,13 @@ class EVChargingManager:
             if target <= 0:
                 result = await asyncio.wait_for(driver.pause(), COMMAND_TIMEOUT_S)
             else:
-                if not state.sent_a:
+                # A car that is charging needs no resume, and a Zaptec rejects
+                # one (#1077). After a pause of ours it always goes out, even
+                # one the drift check forgot: the readings may trail, and a
+                # missed resume is a car left paused.
+                tel = self._telemetry.get(key)
+                charging = tel is not None and tel.drawing_w > CHARGING_POWER_W
+                if state.paused or (state.sent_a is None and not charging):
                     await asyncio.wait_for(driver.resume(), COMMAND_TIMEOUT_S)
                 result = await asyncio.wait_for(driver.set_limit(target), COMMAND_TIMEOUT_S)
         except asyncio.TimeoutError:
@@ -1146,6 +1175,7 @@ class EVChargingManager:
             if target <= 0 and state.sent_a:  # not a renewal: those keep the hold
                 state.paused_at = now
             state.sent_a, state.sent_at = target, now
+            state.paused = target <= 0
             state.failures, state.retry_at = 0, None
             if raised:
                 state.settle_until = now + timedelta(
