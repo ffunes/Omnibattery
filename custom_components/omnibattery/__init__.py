@@ -229,6 +229,8 @@ from .const import (
     FEEDFORWARD_COOLDOWN_S,
     FEEDFORWARD_PULSE_GUARD_S,
     PD_ZERO_CROSS_MIN_HOLD_S,
+    ENGAGE_CAP_GRACE_S,
+    ENGAGE_STARTED_W,
     SLOW_SENSOR_WARNING_INTERVAL_S,
     MAX_SENSOR_STALE_S,
     MAIN_SENSOR_DEAD_S,
@@ -858,6 +860,10 @@ class ChargeDischargeController:
         # requests the opposite charge/discharge direction; the flip is clamped to
         # 0 until the request persists past the actuator settle window.
         self._zero_cross_since = None
+        # Direction of the standing order and when it entered it, for
+        # _cap_until_started.
+        self._order_sign = 0
+        self._order_sign_since = None
         # True when this cycle's 0 W request came from the direction hysteresis
         # suppressing a flip (not from a real idle decision): the armed
         # zero-cross timer must survive it (#849).
@@ -10143,6 +10149,47 @@ class ChargeDischargeController:
 
         return held_power
 
+    def _cap_until_started(self, new_power, error):
+        """While the battery has not started, the PD order may not grow past the demand.
+
+        A Zendure 2400 AC+ sent from idle to charge reads 0 W for 10-18 s before
+        it starts. The incremental law integrates the export all that time and
+        winds the order up to the rating; the battery then starts at it against a
+        few hundred watts of surplus, the import kicks the order back to idle,
+        and the next start is slow again: a cycle every ~20 s. Capped at the
+        deadbeat value (measured - error, the feedforward's order) it can still
+        grow to the real demand, only not past it. Not before ENGAGE_CAP_GRACE_S:
+        a battery that starts normally has not shown power yet on lagging
+        telemetry, and capping it then only slowed it.
+
+        shortcut: the fleet's summed power decides, so one battery still
+        starting next to another already delivering is not capped; track
+        batteries one by one if a mixed fleet shows the cycle.
+        """
+        sign = (self.previous_power > 0) - (self.previous_power < 0)
+        if sign != getattr(self, "_order_sign", 0):
+            self._order_sign = sign
+            self._order_sign_since = dt_util.utcnow()
+        if sign == 0 or (new_power > 0) - (new_power < 0) != sign:
+            return new_power
+        age_s = (dt_util.utcnow() - self._order_sign_since).total_seconds()
+        if not ENGAGE_CAP_GRACE_S <= age_s < DISCHARGE_ENGAGE_GRACE_S:
+            return new_power
+        measured = self._measured_battery_power()
+        if measured is None or sign * measured >= min(
+            ENGAGE_STARTED_W, 0.5 * abs(self.previous_power)
+        ):
+            return new_power
+        deadbeat = measured - error
+        capped = min(new_power, max(deadbeat, 0.0)) if sign > 0 else max(new_power, min(deadbeat, 0.0))
+        if capped != new_power:
+            _LOGGER.debug(
+                "PD: battery not started (%.0fW measured %.1fs after the order), "
+                "capping %.0fW at the demand %.0fW",
+                measured, age_s, new_power, capped,
+            )
+        return capped
+
     def _apply_zero_cross_hold(self, new_power, error, stale_recalc=False):
         """ZERO-CROSS HOLD (direction-flip dwell).
 
@@ -11557,6 +11604,7 @@ class ChargeDischargeController:
                 new_power = min(new_power, max(self.previous_power, 0.0))
             elif error < 0:
                 new_power = max(new_power, min(self.previous_power, 0.0))
+            new_power = ChargeDischargeController._cap_until_started(self, new_power, error)
         if charging > 0:
             # Neither the derivative nor a battery still ramping may carry the
             # command past what the meter asks to discharge: beyond it lies the
