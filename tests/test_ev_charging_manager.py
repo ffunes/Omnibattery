@@ -538,15 +538,21 @@ async def _cycle(manager, box, second, **readings):
     await _settle(manager)
 
 
-async def _charging(monkeypatch, *, limit_a=6, **wallbox):
-    """A wallbox charging at ``limit_a`` under a manager in control. One clock
-    for the cycles, the readings and the driver, so a fix may time either."""
-    box = _Wallbox(**wallbox)
+def _in_control(monkeypatch, box, limit_a=6):
+    """A manager in control of ``box``, in Fast. One clock for the cycles, the
+    readings and the driver, so a fix may time either."""
     monkeypatch.setattr(dt_util, "utcnow", lambda: box.at)
     manager = _manager(box.driver, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR, limit_a=limit_a)
     for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
         monkeypatch.setattr(manager, name, lambda v=value: v)
     monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    return manager
+
+
+async def _charging(monkeypatch, *, limit_a=6, **wallbox):
+    """A wallbox charging at ``limit_a`` under a manager in control."""
+    box = _Wallbox(**wallbox)
+    manager = _in_control(monkeypatch, box, limit_a)
     await _cycle(manager, box, -40)                      # hand-over
     await _cycle(manager, box, -30)                      # start
     for second in range(-20, 0):                         # steady: no more orders
@@ -601,12 +607,27 @@ async def test_a_limit_reading_that_trails_the_order_gets_no_resume_while_chargi
     assert ("turn_on", None) not in box.calls, f"rejected by the charger: {box.rejected}"
 
 
-async def _ignored_pause(monkeypatch, switch_reads=None, **wallbox):
-    """A pause the car ignores: it still draws a minute later, on readings
-    fresh every second. No late reading explains that."""
+async def test_a_car_already_charging_when_control_starts_gets_no_resume(monkeypatch):
+    """The same resume by another door: control switched on, or HA restarted,
+    with the car charging. Our limit still goes out."""
+    box = _Wallbox(zaptec=True)
+    box.charging = True
+    box.reads(power=1381, switch="on")
+    manager = _in_control(monkeypatch, box)
+    for second in range(40):
+        await _cycle(manager, box, second)
+    assert ("set_value", 6) in box.calls
+    assert ("turn_on", None) not in box.calls, f"rejected by the charger: {box.rejected}"
+
+
+async def _ignored_pause(monkeypatch, switch_reads=None, *, silent=False, **wallbox):
+    """A pause the car ignores: it still draws a minute later. No late reading
+    explains that, whether the power is read every second or, ``silent``, a
+    steady draw publishes nothing after the reading from before the stop."""
     box, manager = await _charging(monkeypatch, **wallbox)
     manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF
-    stuck = {"power": 1381, **({"switch": switch_reads} if switch_reads else {})}
+    stuck = {} if silent else {"power": 1381}
+    stuck.update({"switch": switch_reads} if switch_reads else {})
     await _cycle(manager, box, 0)
     for second in range(1, 61):
         await _cycle(manager, box, second, **stuck)
@@ -616,6 +637,7 @@ async def _ignored_pause(monkeypatch, switch_reads=None, **wallbox):
 @pytest.mark.parametrize("wallbox,switch_reads,pause", [
     ({}, "off", ("turn_off", None)),                     # reads off, draws anyway
     ({}, "on", ("turn_off", None)),                      # the stop did not take
+    ({"silent": True}, None, ("turn_off", None)),        # a sensor that publishes on change
     ({"switch": False, "number_min": 0}, None, ("set_value", 0)),  # no switch: 0 A is the pause
 ])
 async def test_a_pause_the_car_ignores_is_sent_again(monkeypatch, wallbox, switch_reads, pause):
