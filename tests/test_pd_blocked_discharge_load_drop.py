@@ -1,0 +1,162 @@
+"""Regression (#633): a load switching off kicks a grid charge past a blocked discharge.
+
+Zendure 800 Pro with Allow Discharge off: brief charge orders (~100 W) right
+after a big load switches off, with the house still importing.
+
+Every importing cycle ends in "No available batteries", which restarts the
+incremental base at 0 and re-anchors ``previous_error`` (the October fix, see
+``test_pd_blocked_discharge_derivative.py``). That stopped D winding up cycle
+after cycle, but one step still gets through: import falls 2250 -> 250 W in a
+single sample, the adaptive grid filter passes it unsmoothed, and on a base of
+0 the D term (kd * alpha * -2000 W) outweighs P (kp * 250 W * 0.5). With the
+shipping defaults that is 0 - (44 - 150) = +106 W of charge against a 250 W
+import. Nothing stops it: the direction hysteresis and the zero-cross hold only
+act on a flip against ``last_output_sign``, and the deadband does not apply
+with 250 W of error. The next sample's feedforward asks to discharge, which is
+blocked, so the pulse lasts one cycle; with the feedforward inside its cooldown
+(the load ran for less than 10 s) the PD is left alone and charges for 8 s,
+peaking near 190 W.
+
+The October test does not see the kick because its ``min_charge_power=400``
+zeroes it; the default is 0. A last order that was a discharge is safe too: the
+zero-cross hold then clamps the kick as a flip.
+
+It is not tied to that early return either: a discharge blocked for the whole
+system (time slot, price) leaves through the "restricted" path and kicks alike.
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from custom_components.omnibattery import ChargeDischargeController
+from custom_components.omnibattery.const import (
+    DEFAULT_GRID_FILTER_TAU,
+    DEFAULT_PD_DEADBAND,
+    DEFAULT_PD_DIRECTION_HYSTERESIS,
+    DEFAULT_PD_KD,
+    DEFAULT_PD_KP,
+    DEFAULT_PD_MAX_POWER_CHANGE,
+)
+
+from tests.test_control_sample_scheduling import _async_false, _main_controller, _state
+
+T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+def _run(house_w, *, last_output_sign=1, min_charge_power=0, system_block=False):
+    """Run one 1 s cycle per house reading; return [(grid_w, charge_order_w)].
+
+    Discharge is blocked and charge is allowed: on the only battery (Allow
+    Discharge off), or with ``system_block`` for the whole system (a time slot).
+    The meter shows the house plus whatever charge the controller last ordered.
+    """
+    state_holder = {"state": _state(house_w[0], T0)}
+    controller = _main_controller(state_holder, [])
+    battery = controller.coordinators[0]
+    battery.capabilities = SimpleNamespace(actuator_latency_s=3.0)  # Zendure
+    orders = [0.0]
+
+    async def _record(_coordinator, charge, _discharge):
+        orders.append(charge)
+
+    controller.__dict__.update(
+        previous_power=0.0,
+        # The first reading is old news, not a load step for the feedforward.
+        previous_error=float(house_w[0]),
+        last_output_sign=last_output_sign,
+        # Shipping defaults = the Balanced profile.
+        kp=DEFAULT_PD_KP,
+        kd=DEFAULT_PD_KD,
+        ki=0,
+        dt=2.0,
+        derivative_tau=3.0,
+        max_power_change_per_cycle=DEFAULT_PD_MAX_POWER_CHANGE,
+        direction_hysteresis=DEFAULT_PD_DIRECTION_HYSTERESIS,
+        deadband=DEFAULT_PD_DEADBAND,
+        min_charge_power=min_charge_power,
+        min_discharge_power=0,
+        oscillation_threshold=3,
+        _grid_filter_ema=None,
+        _grid_filter_tau=DEFAULT_GRID_FILTER_TAU,
+        _zero_cross_since=None,
+        _flip_hyst_suppressed=False,
+        _step_candidate=None,
+        _last_feedforward_monotonic=None,
+        _last_feedforward_sign=0,
+        _measured_battery_power=lambda: None,
+        _should_log_rate_limiter=lambda _change: False,
+        _clear_rate_limiter_state=lambda: None,
+        _get_available_batteries=lambda is_charging, include_operation_blocks=True: (
+            [battery] if is_charging or system_block else []
+        ),
+        _is_operation_allowed=lambda is_charging: is_charging or not system_block,
+        _operation_blockers_for_log=lambda _is_charging: "time_slot_discharge",
+        _set_battery_power=_record,
+        _is_grid_at_min_soc_discharge_window=lambda: False,
+    )
+    # Reached once the charge brings the meter inside the deadband.
+    controller._power_distribution._rebalance_expired_load_sharing_hold = _async_false
+    # The real control law and every gate the kick has to get past.
+    for name in (
+        "_filter_grid_sample",
+        "_check_feedforward_step",
+        "_compute_no_pd_new_power",
+        "_compute_pd_new_power",
+        "_apply_zero_cross_hold",
+        "_apply_min_power",
+    ):
+        setattr(controller, name, getattr(ChargeDischargeController, name).__get__(
+            controller, ChargeDischargeController
+        ))
+
+    log = []
+    for i, house in enumerate(house_w, start=1):
+        ts = T0 + timedelta(seconds=i)
+        # +-1 W so every reading is a new control sample.
+        grid = house + orders[-1] + i % 2
+        state_holder["state"] = _state(grid, ts)
+        asyncio.run(controller._run_control_cycle(now=ts))
+        log.append((grid, orders[-1]))
+    return log
+
+
+LOAD_OFF = [2250] * 4 + [250] * 10
+
+
+@pytest.mark.parametrize(
+    ("house_w", "kwargs"),
+    [
+        pytest.param(LOAD_OFF, {}, id="allow_discharge_off"),
+        # The load ran for 4 s: its own switch-on fired the feedforward, so the
+        # switch-off lands inside the cooldown and the PD is left on its own.
+        pytest.param([250] * 4 + LOAD_OFF, {}, id="load_ran_for_4s"),
+        pytest.param(LOAD_OFF, {"last_output_sign": 0}, id="no_order_since_restart"),
+        # This path freezes ``previous_error``; the feedforward firing on the
+        # switch-on is what leaves it at the loaded reading.
+        pytest.param([250] * 4 + LOAD_OFF, {"system_block": True}, id="time_slot_blocks_discharge"),
+    ],
+)
+def test_load_switching_off_does_not_kick_a_grid_charge_633(house_w, kwargs):
+    log = _run(house_w, **kwargs)
+
+    charged = [(grid, order) for grid, order in log if order > 0 and grid > DEFAULT_PD_DEADBAND]
+    assert not charged, f"charge ordered while importing, (grid W, charge W): {charged}"
+
+
+@pytest.mark.parametrize(
+    ("export_w", "min_charge_power"),
+    [(-300, 0), (-600, 400)],
+)
+def test_real_export_after_the_load_drop_still_starts_the_charge_633(export_w, min_charge_power):
+    """The same load drop ending in a sustained export above PD Min Charge Power
+    is a real surplus: whatever stops the kick above must still let this charge
+    start within a few seconds."""
+    log = _run([2250] * 4 + [export_w] * 10, min_charge_power=min_charge_power)
+
+    assert log[-1][1] >= max(min_charge_power, 1), (
+        f"sustained {export_w} W export never started a charge: {log[4:]}"
+    )
