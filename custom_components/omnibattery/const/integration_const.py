@@ -395,6 +395,15 @@ FEEDFORWARD_PULSE_GUARD_S = 30.0      # s: opposite-sign step this soon after a 
 # _apply_zero_cross_hold. Legitimate sustained surplus flips after the window.
 PD_ZERO_CROSS_MIN_HOLD_S = 5.0
 
+# A battery slow to start (Zendure 2400 AC+ from idle: 10-18 s at 0 W) lets the
+# incremental PD wind its order up past the demand, and then starts at it. From
+# ENGAGE_CAP_GRACE_S after the order entered a direction, a battery still reading
+# below ENGAGE_STARTED_W (or half the order) is capped at the deadbeat demand.
+# Earlier, a battery that starts normally has not shown power yet on lagging
+# telemetry, and capping it there only slowed it. See _cap_until_started.
+ENGAGE_CAP_GRACE_S = 3.0
+ENGAGE_STARTED_W = 50.0
+
 # A grid-power sensor at or above this interval is slow enough to warrant setup
 # guidance and a Repairs warning. Slow sensors remain supported: their latest
 # reading is authoritative until MAX_SENSOR_STALE_S has elapsed.
