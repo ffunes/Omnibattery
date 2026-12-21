@@ -487,6 +487,204 @@ def test_a_car_never_driven_is_not_held():
     assert decide(_inp(mode=ev.MODE_FAST, telemetry=_tel()), state)[0] >= 6
 
 
+class _Wallbox:
+    """A wallbox behind HA entities, its real state kept apart from its
+    readings: the test publishes those, so one can trail the charger.
+    ``zaptec``: the cloud rejects a stop with nothing charging and a resume
+    while charging. ``reflects``: the number reads an accepted limit at once."""
+
+    _ENTITY = {"power": "sensor.p", "limit": "number.i", "switch": "switch.s"}
+
+    def __init__(self, *, switch=True, number_min=6, zaptec=False):
+        from custom_components.omnibattery.chargers.entity_driver import EntityChargerDriver
+
+        self.zaptec, self.charging, self.reflects, self.at = zaptec, False, True, NOW
+        self.calls, self.rejected, self.states = [], [], {}
+        self._attrs = {"power": {"unit_of_measurement": "W"},
+                       "limit": {"min": number_min, "step": 1}, "switch": {}}
+        cfg = {"current_entity": "number.i", "power_sensor": "sensor.p"}
+        if switch:
+            cfg["switch_entity"] = "switch.s"
+        hass = SimpleNamespace(services=SimpleNamespace(async_call=self._call),
+                               states=SimpleNamespace(get=self.states.get))
+        self.driver = EntityChargerDriver(hass, cfg)
+        self.reads(power=0, limit=number_min, switch="off")
+
+    def reads(self, **readings):
+        """The integration publishes readings, stamped on the cycle clock."""
+        for name, value in readings.items():
+            self.states[self._ENTITY[name]] = SimpleNamespace(
+                state=str(value), attributes=self._attrs[name],
+                last_reported=self.at, last_updated=self.at, last_changed=self.at)
+
+    async def _call(self, domain, service, data, blocking=True):
+        order = (service, data.get("value"))
+        self.calls.append(order)
+        if self.zaptec and service == ("turn_on" if self.charging else "turn_off"):
+            self.rejected.append(order)
+            raise RuntimeError(f"{service} rejected")
+        if domain == "switch":
+            self.charging = service == "turn_on"
+            self.reads(switch=service.removeprefix("turn_"))
+        elif self.reflects:
+            self.reads(limit=data["value"])
+
+
+async def _cycle(manager, box, second, **readings):
+    """One control cycle ``second`` s after NOW, on the readings in by then."""
+    box.at = NOW + timedelta(seconds=second)
+    box.reads(**readings)
+    manager.prepare_cycle(box.at)
+    await _settle(manager)
+
+
+def _in_control(monkeypatch, box, limit_a=6):
+    """A manager in control of ``box``, in Fast. One clock for the cycles, the
+    readings and the driver, so a fix may time either."""
+    monkeypatch.setattr(dt_util, "utcnow", lambda: box.at)
+    manager = _manager(box.driver, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR, limit_a=limit_a)
+    for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+        monkeypatch.setattr(manager, name, lambda v=value: v)
+    monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
+    return manager
+
+
+async def _charging(monkeypatch, *, limit_a=6, **wallbox):
+    """A wallbox charging at ``limit_a`` under a manager in control."""
+    box = _Wallbox(**wallbox)
+    manager = _in_control(monkeypatch, box, limit_a)
+    await _cycle(manager, box, -40)                      # hand-over
+    await _cycle(manager, box, -30)                      # start
+    for second in range(-20, 0):                         # steady: no more orders
+        await _cycle(manager, box, second, power=CAPS.amps_to_w(limit_a) + 1)
+    switch = [("turn_on", None)] if "switch_entity" in box.driver._cfg else []
+    assert box.calls == switch + [("set_value", limit_a)]
+    box.calls.clear()
+    return box, manager
+
+
+async def test_a_power_reading_that_trails_an_accepted_stop_gets_no_second_stop(monkeypatch):
+    """#1077, Zaptec at the end of a planned block: the stop is accepted and
+    the switch reads off, but the power is re-read 7 and 15 s after an order.
+    The check at latency_s (10 s) saw the 1381 W of the 7 s reading, took the
+    pause for one that did not hold and sent a second stop, which Zaptec
+    rejects with nothing left to stop ("Stop/pausing charging failed")."""
+    box, manager = await _charging(monkeypatch, zaptec=True)
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF
+    late = {7: 1381, 15: 0}
+    for second in range(91):
+        await _cycle(manager, box, second, **({"power": late[second]} if second in late else {}))
+    assert box.calls == [("turn_off", None)], f"rejected by the charger: {box.rejected}"
+
+
+async def test_a_late_power_reading_does_not_shorten_the_resume_hold(monkeypatch):
+    """Same pause: the late reading made the manager forget its 0 A, and the
+    60 s a paused car waits (#1077) hang on it. The next block resumed the car
+    20 s after the stop."""
+    box, manager = await _charging(monkeypatch, zaptec=True)
+    cfg = manager.entry.data["chargers"][0]
+    cfg["mode"] = ev.MODE_OFF
+    late, resumed = {7: 1381, 15: 0}, None
+    for second in range(91):
+        if second == 12:
+            cfg["mode"] = ev.MODE_FAST                   # the next block starts
+        await _cycle(manager, box, second, **({"power": late[second]} if second in late else {}))
+        if resumed is None and ("turn_on", None) in box.calls:
+            resumed = second
+    assert resumed is not None and resumed >= ev.RESUME_HOLD.total_seconds(), resumed
+
+
+async def test_a_limit_reading_that_trails_the_order_gets_no_resume_while_charging(monkeypatch):
+    """#1077, Zaptec: "limit moved to 14 A (sent 6 A)". The number still read
+    the old limit at latency_s; the manager forgot its order and sent it again
+    behind a resume, which Zaptec rejects on a car that is charging
+    ("Resuming charging failed")."""
+    box, manager = await _charging(monkeypatch, limit_a=8, zaptec=True)
+    box.reflects = False                                 # the number reads 8 until re-read
+    manager.entry.data["chargers"][0]["limit_a"] = 6
+    for second in range(91):
+        await _cycle(manager, box, second, **({"limit": 6} if second == 15 else {}))
+    assert ("turn_on", None) not in box.calls, f"rejected by the charger: {box.rejected}"
+
+
+async def test_a_car_already_charging_when_control_starts_gets_no_resume(monkeypatch):
+    """The same resume by another door: control switched on, or HA restarted,
+    with the car charging. Our limit still goes out."""
+    box = _Wallbox(zaptec=True)
+    box.charging = True
+    box.reads(power=1381, switch="on")
+    manager = _in_control(monkeypatch, box)
+    for second in range(40):
+        await _cycle(manager, box, second)
+    assert ("set_value", 6) in box.calls
+    assert ("turn_on", None) not in box.calls, f"rejected by the charger: {box.rejected}"
+
+
+async def test_a_pause_of_ours_gets_its_resume_while_the_readings_still_trail(monkeypatch):
+    """The other side of the skipped resume: the switch and the power can trail
+    a stop as much as each other. A resume skipped on those readings would
+    leave the car paused, and nothing sends it again."""
+    box = _Wallbox(zaptec=True)
+    box.charging = True
+    box.reads(power=1381, switch="on")
+    manager = _in_control(monkeypatch, box)
+    cfg = manager.entry.data["chargers"][0]
+    cfg["mode"] = ev.MODE_OFF
+    await _cycle(manager, box, 0)                        # hand-over
+    await _cycle(manager, box, 1)                        # our pause, the first order
+    assert box.calls == [("turn_off", None)] and not box.charging
+    cfg["mode"] = ev.MODE_FAST
+    for second in range(2, 10):
+        await _cycle(manager, box, second, switch="on")  # not re-read yet
+    assert ("turn_on", None) in box.calls and box.charging
+
+
+async def test_a_pause_forgotten_on_a_stuck_reading_still_gets_its_resume(monkeypatch):
+    """Same risk after the drift check forgot our pause: the stop held, the
+    power sensor never said so, and the next block must still resume the car."""
+    box, manager = await _charging(monkeypatch, zaptec=True)
+    cfg = manager.entry.data["chargers"][0]
+    cfg["mode"] = ev.MODE_OFF
+    for second in range(121):
+        if second == 45:
+            cfg["mode"] = ev.MODE_FAST                   # the next block starts
+        await _cycle(manager, box, second)               # the power is never re-read
+    assert box.charging, box.calls
+
+
+async def _ignored_pause(monkeypatch, switch_reads=None, *, silent=False, **wallbox):
+    """A pause the car ignores: it still draws a minute later. No late reading
+    explains that, whether the power is read every second or, ``silent``, a
+    steady draw publishes nothing after the reading from before the stop."""
+    box, manager = await _charging(monkeypatch, **wallbox)
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF
+    stuck = {} if silent else {"power": 1381}
+    stuck.update({"switch": switch_reads} if switch_reads else {})
+    await _cycle(manager, box, 0)
+    for second in range(1, 61):
+        await _cycle(manager, box, second, **stuck)
+    return box
+
+
+@pytest.mark.parametrize("wallbox,switch_reads,pause", [
+    ({}, "off", ("turn_off", None)),                     # reads off, draws anyway
+    ({}, "on", ("turn_off", None)),                      # the stop did not take
+    ({"silent": True}, None, ("turn_off", None)),        # a sensor that publishes on change
+    ({"switch": False, "number_min": 0}, None, ("set_value", 0)),  # no switch: 0 A is the pause
+])
+async def test_a_pause_the_car_ignores_is_sent_again(monkeypatch, wallbox, switch_reads, pause):
+    """The safety net a fix for the late readings must keep (#1077), on every
+    path an entity charger pauses by."""
+    box = await _ignored_pause(monkeypatch, switch_reads, **wallbox)
+    assert box.calls.count(pause) >= 2, box.calls
+
+
+async def test_a_pause_the_car_ignores_is_logged_in_watts(monkeypatch, caplog):
+    """#1077: the warning printed the car's watts as "1381 A"."""
+    await _ignored_pause(monkeypatch, "off")
+    assert "1381 A" not in caplog.text
+
+
 async def test_monitor_only_never_sends(monkeypatch):
     sim = SimCharger()
     manager = _manager(sim, control_enabled=False, mode=ev.MODE_FAST, priority=ev.PRIORITY_CAR)
