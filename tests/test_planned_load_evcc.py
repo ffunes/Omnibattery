@@ -273,7 +273,9 @@ def test_evcc_silent_and_a_power_and_energy_set_estimate():
     assert load.source == SOURCE_ESTIMATE and _kwh(load) == pytest.approx(5.0)
 
 
-def test_the_device_status_names_the_source():
+def test_the_device_status_names_the_source(monkeypatch):
+    # device_state takes no ``now``: it reads the clock, and the demo's end is a fixed date.
+    monkeypatch.setattr("homeassistant.util.dt.now", lambda *_a, **_k: NOW)
     loads = _loads()
     loads.evcc_plans = _Cache(DEMO_PLAN)
     loads.device_status[0] = {}
