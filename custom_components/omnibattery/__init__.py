@@ -11554,6 +11554,13 @@ class ChargeDischargeController:
             new_power = max(
                 new_power, min(0.0, self.previous_power - error + uncommanded_left)
             )
+        if error > 0:
+            # The meter is above the target, so more charge is never the answer:
+            # with the discharge blocked the base sits at 0 and the derivative
+            # of a load switching off ordered a grid charge mid-import (#633).
+            # shortcut: also holds a deadbeat order for the 1-2 cycles a battery
+            # ramping down reads above it, cap on the measured charge if it hunts.
+            new_power = min(new_power, max(self.previous_power, 0.0))
         # MIXED-FLEET GUARDS: floor the command at the demand another regulator
         # may already be hiding, refuse a discharge into a surplus, and cap a
         # discharge at what the house actually left uncovered. All three measure
@@ -11939,9 +11946,14 @@ class ChargeDischargeController:
                 _LOGGER.debug("ChargeDischargeController: PD state updated - previous_error=%.1fW, error_sign=%d, output_sign=%d",
                              self.previous_error, self.last_error_sign, self.last_output_sign)
         else:
-            # Controller is paused by restrictions - DO NOT update error tracking
+            # Controller is paused by restrictions - DO NOT update oscillation tracking
             # This prevents false oscillation detection from natural load fluctuations
             self._set_pd_blocked(True)
+            # The order is 0 here, so the derivative restarts with it: a frozen
+            # previous_error kept feeding D the same old step, and the first
+            # real export released it as a charge several times its size (#633).
+            self.previous_error = error
+            self.derivative_filtered = 0.0
             if DEBUG_CONTROL_LOOP_DETAIL:
                 _LOGGER.debug("ChargeDischargeController: PD state FROZEN (restricted) - error tracking paused to prevent false oscillation warnings")
         

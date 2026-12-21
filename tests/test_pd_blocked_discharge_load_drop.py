@@ -47,12 +47,17 @@ from tests.test_control_sample_scheduling import _async_false, _main_controller,
 T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def _run(house_w, *, last_output_sign=1, min_charge_power=0, system_block=False):
+def _run(
+    house_w, *, last_output_sign=1, min_charge_power=0, system_block=False,
+    battery_w=None, **state,
+):
     """Run one 1 s cycle per house reading; return [(grid_w, charge_order_w)].
 
     Discharge is blocked and charge is allowed: on the only battery (Allow
     Discharge off), or with ``system_block`` for the whole system (a time slot).
-    The meter shows the house plus whatever charge the controller last ordered.
+    The meter shows the house plus whatever charge the controller last ordered,
+    or plus ``battery_w`` (the charge really flowing, one per cycle, which the
+    battery then also reports). ``state`` overrides controller attributes.
     """
     state_holder = {"state": _state(house_w[0], T0)}
     controller = _main_controller(state_holder, [])
@@ -98,6 +103,7 @@ def _run(house_w, *, last_output_sign=1, min_charge_power=0, system_block=False)
         _set_battery_power=_record,
         _is_grid_at_min_soc_discharge_window=lambda: False,
     )
+    controller.__dict__.update(state)
     # Reached once the charge brings the meter inside the deadband.
     controller._power_distribution._rebalance_expired_load_sharing_hold = _async_false
     # The real control law and every gate the kick has to get past.
@@ -117,7 +123,10 @@ def _run(house_w, *, last_output_sign=1, min_charge_power=0, system_block=False)
     for i, house in enumerate(house_w, start=1):
         ts = T0 + timedelta(seconds=i)
         # +-1 W so every reading is a new control sample.
-        grid = house + orders[-1] + i % 2
+        flowing = orders[-1] if battery_w is None else battery_w[i - 1]
+        if battery_w is not None:
+            controller._measured_battery_power = lambda flowing=flowing: flowing
+        grid = house + flowing + i % 2
         state_holder["state"] = _state(grid, ts)
         asyncio.run(controller._run_control_cycle(now=ts))
         log.append((grid, orders[-1]))
@@ -135,15 +144,22 @@ LOAD_OFF = [2250] * 4 + [250] * 10
         # switch-off lands inside the cooldown and the PD is left on its own.
         pytest.param([250] * 4 + LOAD_OFF, {}, id="load_ran_for_4s"),
         pytest.param(LOAD_OFF, {"last_output_sign": 0}, id="no_order_since_restart"),
-        # This path freezes ``previous_error``; the feedforward firing on the
-        # switch-on is what leaves it at the loaded reading.
+        # This path froze ``previous_error``; the feedforward firing on the
+        # switch-on is what left it at the loaded reading.
         pytest.param([250] * 4 + LOAD_OFF, {"system_block": True}, id="time_slot_blocks_discharge"),
-        # There a minimum charge power makes it worse: a kick it zeroes stays
-        # restricted, the error stays frozen and D winds up to 400-680 W.
+        # There a minimum charge power made it worse: a kick it zeroed stayed
+        # restricted, the error stayed frozen and D wound up to 400-680 W.
         pytest.param(
             [250] * 4 + LOAD_OFF,
             {"system_block": True, "min_charge_power": 400},
             id="time_slot_min_charge_winds_up",
+        ),
+        # A kick held back must not wait inside D: the first 100 W of export
+        # released it as a 400 W charge, held for seconds against a 300 W import.
+        pytest.param(
+            [250] * 4 + [2250] * 4 + [250] * 6 + [-100] * 4,
+            {"system_block": True},
+            id="time_slot_small_export_after_the_drop",
         ),
     ],
 )
@@ -154,16 +170,39 @@ def test_load_switching_off_does_not_kick_a_grid_charge_633(house_w, kwargs):
     assert not charged, f"charge ordered while importing, (grid W, charge W): {charged}"
 
 
+@pytest.mark.parametrize("system_block", [False, True], ids=["allow_discharge_off", "time_slot"])
 @pytest.mark.parametrize(
     ("export_w", "min_charge_power"),
     [(-300, 0), (-600, 400)],
 )
-def test_real_export_after_the_load_drop_still_starts_the_charge_633(export_w, min_charge_power):
+def test_real_export_after_the_load_drop_still_starts_the_charge_633(
+    export_w, min_charge_power, system_block
+):
     """The same load drop ending in a sustained export above PD Min Charge Power
     is a real surplus: whatever stops the kick above must still let this charge
     start within a few seconds."""
-    log = _run([2250] * 4 + [export_w] * 10, min_charge_power=min_charge_power)
+    log = _run(
+        [2250] * 4 + [export_w] * 10,
+        min_charge_power=min_charge_power, system_block=system_block,
+    )
 
     assert log[-1][1] >= max(min_charge_power, 1), (
         f"sustained {export_w} W export never started a charge: {log[4:]}"
     )
+
+
+def test_direct_tracking_holds_its_charge_while_the_battery_ramps_down_633():
+    """Without PD the order is the measured charge minus the import. A battery
+    still ramping down to a 300 W order reads above it, and with a real 400 W
+    surplus the meter imports meanwhile. The stop above may hold that order for
+    the ramp; it must not cut it (capping at order minus import would drop it
+    to 100 W, then 50 W) and the charge must end on the surplus."""
+    log = _run(
+        [-400] * 5,
+        battery_w=[600, 450, 300, 400, 400],
+        no_pd_mode_enabled=True, _grid_filter_tau=0.0, previous_power=300.0,
+    )
+
+    orders = [order for _grid, order in log]
+    assert min(orders) >= 300, f"charge cut during the ramp: {log}"
+    assert orders[-1] == pytest.approx(400, abs=2), f"charge not on the surplus: {log}"
