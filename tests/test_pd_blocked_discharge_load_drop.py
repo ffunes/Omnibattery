@@ -138,6 +138,13 @@ LOAD_OFF = [2250] * 4 + [250] * 10
         # This path freezes ``previous_error``; the feedforward firing on the
         # switch-on is what leaves it at the loaded reading.
         pytest.param([250] * 4 + LOAD_OFF, {"system_block": True}, id="time_slot_blocks_discharge"),
+        # There a minimum charge power makes it worse: a kick it zeroes stays
+        # restricted, the error stays frozen and D winds up to 400-680 W.
+        pytest.param(
+            [250] * 4 + LOAD_OFF,
+            {"system_block": True, "min_charge_power": 400},
+            id="time_slot_min_charge_winds_up",
+        ),
     ],
 )
 def test_load_switching_off_does_not_kick_a_grid_charge_633(house_w, kwargs):
