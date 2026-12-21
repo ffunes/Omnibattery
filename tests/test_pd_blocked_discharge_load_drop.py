@@ -99,6 +99,13 @@ def _run(
         _last_feedforward_monotonic=None,
         _last_feedforward_sign=0,
         _measured_battery_power=lambda: None,
+        # Anti-windup defaults, read once a battery reports its power.
+        saturation_backcalc_threshold=150.0,
+        saturation_backcalc_cycles=3,
+        saturation_backcalc_fallback_s=15.0,
+        _saturation_cycles=0,
+        _saturation_shortfall_since=None,
+        _backcalc_is_saturated=lambda _is_charging: False,
         _should_log_rate_limiter=lambda _change: False,
         _clear_rate_limiter_state=lambda: None,
         _get_available_batteries=lambda is_charging, include_operation_blocks=True: (
@@ -199,12 +206,12 @@ def test_real_export_after_the_load_drop_still_starts_the_charge_633(
     )
 
 
-def test_direct_tracking_holds_its_charge_while_the_battery_ramps_down_633():
+def test_direct_tracking_keeps_its_charge_while_the_battery_ramps_down_633():
     """Without PD the order is the measured charge minus the import. A battery
     still ramping down to a 300 W order reads above it, and with a real 400 W
-    surplus the meter imports meanwhile. The stop above may hold that order for
-    the ramp; it must not cut it (capping at order minus import would drop it
-    to 100 W, then 50 W) and the charge must end on the surplus."""
+    surplus the meter imports meanwhile. The stop above is for the derivative:
+    it must neither hold this order at 300 W nor cut it (capping at order minus
+    import would drop it to 100 W, then 50 W)."""
     log = _run(
         [-400] * 5,
         battery_w=[600, 450, 300, 400, 400],
@@ -212,8 +219,7 @@ def test_direct_tracking_holds_its_charge_while_the_battery_ramps_down_633():
     )
 
     orders = [order for _grid, order in log]
-    assert min(orders) >= 300, f"charge cut during the ramp: {log}"
-    assert orders[-1] == pytest.approx(400, abs=2), f"charge not on the surplus: {log}"
+    assert orders == pytest.approx([400] * 5, abs=2), f"charge not on the surplus: {log}"
 
 
 
@@ -248,7 +254,7 @@ def test_real_import_after_the_surplus_drop_still_starts_the_discharge_633(syste
     assert log[-1][1] <= -1, f"sustained 300 W import never started a discharge: {log[4:]}"
 
 
-def test_direct_tracking_holds_its_discharge_while_the_battery_ramps_down_633():
+def test_direct_tracking_keeps_its_discharge_while_the_battery_ramps_down_633():
     """The mirror of the charge case above: a 300 W discharge order, the battery
     still delivering more, a real 400 W load."""
     log = _run(
@@ -259,5 +265,21 @@ def test_direct_tracking_holds_its_discharge_while_the_battery_ramps_down_633():
     )
 
     orders = [order for _grid, order in log]
-    assert max(orders) <= -300, f"discharge cut during the ramp: {log}"
-    assert orders[-1] == pytest.approx(-400, abs=2), f"discharge not on the load: {log}"
+    assert orders == pytest.approx([-400] * 5, abs=2), f"discharge not on the load: {log}"
+
+
+@pytest.mark.parametrize("sign", [1, -1], ids=["new_load", "new_surplus"])
+def test_feedforward_is_not_held_while_the_battery_ramps_down_633(sign):
+    """An 800 W load arrives with the battery still ramping down from a larger
+    discharge (order already 0), so the meter still exports the battery's own
+    excess when the step confirms. The feedforward fires once per 10 s: held
+    back there, the slow PD covered the load alone (3300 W*s imported against
+    680 W*s). Same for a new surplus under a charge ramping down."""
+    log = _run(
+        [sign * w for w in (300, 300, 800, 800)],
+        battery_w=[-sign * w for w in (1200, 1100, 1000, 900)],
+        system_block=True, _is_operation_allowed=lambda _is_charging: True,
+        last_output_sign=-sign, previous_error=-sign * 1000.0,
+    )
+
+    assert -sign * log[-1][1] > 700, f"confirmed 500 W step not ordered: {log}"
