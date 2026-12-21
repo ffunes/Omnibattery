@@ -192,7 +192,7 @@ def _floor_step(amps: float, step: float) -> float:
 
 
 def effective_phases(charger_phases: int, vehicle_phases: int | None) -> int:
-    """Fases available to this vehicle: neither side can provide more than it supports."""
+    """Phases available to this vehicle: neither side can provide more than it supports."""
     charger = max(1, int(charger_phases))
     vehicle = charger if vehicle_phases is None else max(1, int(vehicle_phases))
     return min(charger, vehicle)
