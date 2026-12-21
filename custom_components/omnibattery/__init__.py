@@ -11547,6 +11547,16 @@ class ChargeDischargeController:
             new_power = self._compute_pd_new_power(
                 error, sensor_elapsed_s, stale_safety_recalc
             )
+            # The meter says which way the order may move, and the derivative
+            # does not push it the other way: with one direction blocked the
+            # base sits at 0, and a load switching off ordered a grid charge
+            # mid-import, a surplus dropping a discharge into the export (#633).
+            # Not for the deadbeat orders above: they follow the measured power,
+            # and held back here a feedforward spent its one shot.
+            if error > 0:
+                new_power = min(new_power, max(self.previous_power, 0.0))
+            elif error < 0:
+                new_power = max(new_power, min(self.previous_power, 0.0))
         if charging > 0:
             # Neither the derivative nor a battery still ramping may carry the
             # command past what the meter asks to discharge: beyond it lies the
@@ -11939,9 +11949,14 @@ class ChargeDischargeController:
                 _LOGGER.debug("ChargeDischargeController: PD state updated - previous_error=%.1fW, error_sign=%d, output_sign=%d",
                              self.previous_error, self.last_error_sign, self.last_output_sign)
         else:
-            # Controller is paused by restrictions - DO NOT update error tracking
+            # Controller is paused by restrictions - DO NOT update oscillation tracking
             # This prevents false oscillation detection from natural load fluctuations
             self._set_pd_blocked(True)
+            # The order is 0 here, so the derivative restarts with it: a frozen
+            # previous_error kept feeding D the same old step, and the first
+            # real export released it as a charge several times its size (#633).
+            self.previous_error = error
+            self.derivative_filtered = 0.0
             if DEBUG_CONTROL_LOOP_DETAIL:
                 _LOGGER.debug("ChargeDischargeController: PD state FROZEN (restricted) - error tracking paused to prevent false oscillation warnings")
         
