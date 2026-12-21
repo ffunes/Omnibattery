@@ -98,7 +98,7 @@ def uncovered_load_w(controller, grid_w):
     coordinators = list(getattr(controller, "coordinators", []))
     if not coordinators:
         return None
-    total = float(grid_w)
+    batteries = 0.0
     # In island the meter IS the grid former's port: it is not a term of its own.
     former = getattr(controller, "_offgrid_former", lambda: None)()
     for coordinator in coordinators:
@@ -107,8 +107,52 @@ def uncovered_load_w(controller, grid_w):
         contribution = _battery_ac_power_w(coordinator)
         if contribution is None:
             return None
-        total += contribution
-    return total
+        batteries += contribution
+    return float(grid_w) + _fleet_power_at_reading(controller, batteries)
+
+
+def _fleet_power_at_reading(controller, live_w):
+    """The fleet's power as it was when the meter last gave a new value (#1083).
+
+    Between two readings of a slow meter the batteries are read fresh and the
+    meter is not. Adding the two takes a battery's answer to a reading for a
+    new change in the house, and the guards act on that reading again: 421 W of
+    export came off a discharge three times. With every battery under this
+    controller's command nothing else can be holding the meter where it reads,
+    so the house is where the reading left it and the sum is kept from then.
+
+    Live as soon as one battery is not ours to command, and in island: a
+    regulator on the same meter keeps the reading true while it and our
+    batteries trade load under it, and only the live sum follows that trade.
+
+    "New" is by value, as for the PD law (``_track_control_sample``). Home
+    Assistant reports an unchanged value again each time an integration polls
+    (HomeWizard every 5 s, a DSMR 4 meter behind it every 10 s), and that is
+    not a second reading. Read from the sensor, not from the cycle's own
+    bookkeeping: the diagnostics ask on cycles that never reach it.
+
+    shortcut: live with any battery not under command, so a manual battery or
+    one run by its operator, which do not regulate on this meter, leave a slow
+    meter's reading counted again; tell those apart if such a fleet reports it.
+    shortcut: the sum is what telemetry said on the first cycle that saw the
+    reading, so a battery read late then stays wrong until the next reading. On
+    a meter slower than the surplus guard's hold that one sample is enough to
+    latch it; hold each battery at the reading's own time if a slow meter shows it.
+    """
+    sensor = getattr(controller, "consumption_sensor", None)
+    state = controller.hass.states.get(sensor) if sensor else None
+    coordinators = controller.coordinators
+    if (
+        state is None
+        or getattr(controller, "offgrid_mode_enabled", False)
+        or len(automatic_batteries(controller)) != len(coordinators)
+        or any(getattr(c, "rs485_user_disabled", False) for c in coordinators)
+    ):
+        return live_w
+    held = getattr(controller, "_fleet_power_held", None)
+    if held is None or held[0] != state.state:
+        held = controller._fleet_power_held = (state.state, live_w)
+    return held[1]
 
 
 def residual_demand_w(controller, grid_w):
