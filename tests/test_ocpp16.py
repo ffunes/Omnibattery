@@ -512,3 +512,58 @@ async def test_a_new_session_gets_our_pause_again(server):
     await _until(lambda: cp.profiles[-1][1].get("transaction_id") == second)
     assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 0
     await _close(session, ws, task)
+
+
+async def test_a_pause_the_car_ignores_is_written_again_and_never_lapses(server, monkeypatch):
+    """The safety net a fix for late entity readings must keep (#1077): over
+    OCPP a car still drawing a minute after its 0 A profile gets it again, and
+    the profile of a quiet car is renewed before it expires."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.omnibattery.control import ev_charging as ev
+
+    clock = [datetime.now(timezone.utc)]  # cycles, meter samples and profile validity
+    monkeypatch.setattr(dt_util, "utcnow", lambda: clock[0])
+    driver = server.driver(CFG)
+    session, ws, cp, task = await _connect(server)
+    await _until(lambda: "WB1" in server.stations)
+    await cp.call(call.StatusNotification(connector_id=1, error_code=ChargePointErrorCode.no_error,
+                                          status=ChargePointStatus.charging))
+    await cp.call(call.StartTransaction(connector_id=1, id_tag="t", meter_start=0,
+                                        timestamp="2026-11-17T10:00:00Z"))
+    loop = asyncio.get_running_loop()
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None),
+                           async_create_task=lambda coro, *_: loop.create_task(coro))
+    entry = SimpleNamespace(data={"chargers": [{"charger_key": "k", "control_enabled": True,
+                                                "mode": "off", "priority": "car_first", **CFG}]})
+    manager = ev.EVChargingManager(hass, entry, SimpleNamespace(), {"k": driver})
+    manager._grid_w = lambda: 500.0
+    manager._battery_w = manager._battery_ac_w = lambda: 0.0
+    manager._system_soc = lambda: 50.0
+    manager._clear_repair = manager._raise_repair = lambda *_: None
+
+    def pauses():
+        return [p for _, p in cp.profiles
+                if p["charging_profile_purpose"] == "TxProfile" and _limit(p) == 0]
+
+    async def cycle(after: timedelta, watts: int):
+        clock[0] += after
+        await cp.call(call.MeterValues(connector_id=1, meter_value=[{
+            "timestamp": "2026-11-17T10:00:05Z",
+            "sampled_value": [{"value": str(watts), "measurand": "Power.Active.Import", "unit": "W"}]}]))
+        manager.prepare_cycle(clock[0])
+        await _until(lambda: not manager._tasks)
+
+    await cycle(timedelta(0), 1380)                     # take control
+    await cycle(timedelta(0), 1380)                     # pause
+    assert len(pauses()) == 1
+    for _ in range(6):                                  # a minute of fresh samples, still drawing
+        await cycle(timedelta(seconds=10), 1380)
+    assert len(pauses()) >= 2
+    for _ in range(6):                                  # half an hour quiet
+        await cycle(timedelta(minutes=5), 0)
+        assert datetime.fromisoformat(pauses()[-1]["valid_to"]) > clock[0]
+    await _close(session, ws, task)
