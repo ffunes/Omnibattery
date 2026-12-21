@@ -11554,13 +11554,16 @@ class ChargeDischargeController:
             new_power = max(
                 new_power, min(0.0, self.previous_power - error + uncommanded_left)
             )
+        # The meter says which way the order may move, and nothing pushes it
+        # the other way: with one direction blocked the base sits at 0, and the
+        # derivative of a load switching off ordered a grid charge mid-import,
+        # that of a surplus dropping a discharge into the export (#633).
+        # shortcut: also holds a deadbeat order for the 1-2 cycles a battery
+        # ramping down reads beyond it, cap on the measured power if it hunts.
         if error > 0:
-            # The meter is above the target, so more charge is never the answer:
-            # with the discharge blocked the base sits at 0 and the derivative
-            # of a load switching off ordered a grid charge mid-import (#633).
-            # shortcut: also holds a deadbeat order for the 1-2 cycles a battery
-            # ramping down reads above it, cap on the measured charge if it hunts.
             new_power = min(new_power, max(self.previous_power, 0.0))
+        elif error < 0:
+            new_power = max(new_power, min(self.previous_power, 0.0))
         # MIXED-FLEET GUARDS: floor the command at the demand another regulator
         # may already be hiding, refuse a discharge into a surplus, and cap a
         # discharge at what the house actually left uncovered. All three measure

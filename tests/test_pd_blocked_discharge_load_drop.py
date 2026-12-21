@@ -23,6 +23,10 @@ zero-cross hold then clamps the kick as a flip.
 
 It is not tied to that early return either: a discharge blocked for the whole
 system (time slot, price) leaves through the "restricted" path and kicks alike.
+
+The mirror kicks the same way: with the charge blocked and the last order a
+discharge, a surplus dropping 2250 -> 250 W orders a 106 W discharge into the
+export (up to 188 W for 8 s inside the feedforward cooldown).
 """
 from __future__ import annotations
 
@@ -49,14 +53,16 @@ T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 def _run(
     house_w, *, last_output_sign=1, min_charge_power=0, system_block=False,
-    battery_w=None, **state,
+    charge_blocked=False, battery_w=None, **state,
 ):
-    """Run one 1 s cycle per house reading; return [(grid_w, charge_order_w)].
+    """Run one 1 s cycle per house reading; return [(grid_w, order_w)], the
+    order positive for a charge and negative for a discharge.
 
-    Discharge is blocked and charge is allowed: on the only battery (Allow
-    Discharge off), or with ``system_block`` for the whole system (a time slot).
-    The meter shows the house plus whatever charge the controller last ordered,
-    or plus ``battery_w`` (the charge really flowing, one per cycle, which the
+    Discharge is blocked and charge is allowed (the other way round with
+    ``charge_blocked``): on the only battery (Allow Discharge off), or with
+    ``system_block`` for the whole system (a time slot).
+    The meter shows the house plus whatever the controller last ordered, or
+    plus ``battery_w`` (the power really flowing, one per cycle, which the
     battery then also reports). ``state`` overrides controller attributes.
     """
     state_holder = {"state": _state(house_w[0], T0)}
@@ -66,7 +72,7 @@ def _run(
     orders = [0.0]
 
     async def _record(_coordinator, charge, _discharge):
-        orders.append(charge)
+        orders.append(charge - _discharge)
 
     controller.__dict__.update(
         previous_power=0.0,
@@ -96,9 +102,11 @@ def _run(
         _should_log_rate_limiter=lambda _change: False,
         _clear_rate_limiter_state=lambda: None,
         _get_available_batteries=lambda is_charging, include_operation_blocks=True: (
-            [battery] if is_charging or system_block else []
+            [battery] if is_charging != charge_blocked or system_block else []
         ),
-        _is_operation_allowed=lambda is_charging: is_charging or not system_block,
+        _is_operation_allowed=lambda is_charging: (
+            is_charging != charge_blocked or not system_block
+        ),
         _operation_blockers_for_log=lambda _is_charging: "time_slot_discharge",
         _set_battery_power=_record,
         _is_grid_at_min_soc_discharge_window=lambda: False,
@@ -206,3 +214,50 @@ def test_direct_tracking_holds_its_charge_while_the_battery_ramps_down_633():
     orders = [order for _grid, order in log]
     assert min(orders) >= 300, f"charge cut during the ramp: {log}"
     assert orders[-1] == pytest.approx(400, abs=2), f"charge not on the surplus: {log}"
+
+
+
+SURPLUS_DROP = [-2250] * 4 + [-250] * 10
+
+
+@pytest.mark.parametrize(
+    ("house_w", "kwargs"),
+    [
+        pytest.param(SURPLUS_DROP, {}, id="charge_blocked_on_the_battery"),
+        pytest.param([-250] * 4 + SURPLUS_DROP, {}, id="surplus_lasted_4s"),
+        pytest.param(SURPLUS_DROP, {"last_output_sign": 0}, id="no_order_since_restart"),
+        pytest.param(
+            [-250] * 4 + SURPLUS_DROP, {"system_block": True}, id="time_slot_blocks_charge"
+        ),
+    ],
+)
+def test_surplus_dropping_does_not_kick_a_discharge_into_the_export_633(house_w, kwargs):
+    log = _run(house_w, charge_blocked=True, **{"last_output_sign": -1, **kwargs})
+
+    discharged = [(grid, order) for grid, order in log if order < 0 and grid < -DEFAULT_PD_DEADBAND]
+    assert not discharged, f"discharge ordered while exporting, (grid W, order W): {discharged}"
+
+
+@pytest.mark.parametrize("system_block", [False, True], ids=["charge_blocked_on_the_battery", "time_slot"])
+def test_real_import_after_the_surplus_drop_still_starts_the_discharge_633(system_block):
+    log = _run(
+        [-2250] * 4 + [300] * 10,
+        charge_blocked=True, last_output_sign=-1, system_block=system_block,
+    )
+
+    assert log[-1][1] <= -1, f"sustained 300 W import never started a discharge: {log[4:]}"
+
+
+def test_direct_tracking_holds_its_discharge_while_the_battery_ramps_down_633():
+    """The mirror of the charge case above: a 300 W discharge order, the battery
+    still delivering more, a real 400 W load."""
+    log = _run(
+        [400] * 5,
+        charge_blocked=True, last_output_sign=-1,
+        battery_w=[-600, -450, -300, -400, -400],
+        no_pd_mode_enabled=True, _grid_filter_tau=0.0, previous_power=-300.0,
+    )
+
+    orders = [order for _grid, order in log]
+    assert max(orders) <= -300, f"discharge cut during the ramp: {log}"
+    assert orders[-1] == pytest.approx(-400, abs=2), f"discharge not on the load: {log}"
