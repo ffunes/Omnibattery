@@ -8,6 +8,10 @@
 # pytest, and pytest-asyncio, so the Home Assistant core is mocked in-process
 # and no real battery or Modbus connection is needed.
 pytest-homeassistant-custom-component
+# The plugin's fixtures patch habluetooth.util.recover_adapter, gone in
+# habluetooth 10: every `hass` test errored at setup. Drop the cap once the
+# plugin pins a Home Assistant that asks for habluetooth 10 itself.
+habluetooth<10
 
 # Runtime requirement from manifest.json. The integration's package __init__
 # imports pymodbus at module load, so it must be present to import any submodule.
