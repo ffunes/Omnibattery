@@ -447,7 +447,7 @@ class ChargerOptionsFlowMixin:
             vol.Required(
                 "vehicle_phases",
                 default=str(c.get("vehicle_phases", charger_phases)),
-            ): _select(["1", "3"], "vehicle_phases"),
+            ): _select(["1", "3"], "charger_phases"),
             _opt("connected_sensor", c): _entity(["binary_sensor", "sensor"]),
         })
         return self.async_show_form(
