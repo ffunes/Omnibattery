@@ -70,7 +70,7 @@ Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y 
 
 **Cargadores VE → Coches** guarda hasta 3 coches que usan el cargador. Las pantallas van una detrás de otra: primero cada coche guardado, para cambiarlo o marcar **Eliminar este coche**, y después **Añadir otro coche** para uno nuevo. Desmárcalo para guardar.
 
-Cada coche tiene un **nombre**, su **sensor de SOC**, la **capacidad de su batería** y un **sensor de 'conectado'**: el sensor del propio coche que indica que está enchufado, de la integración del coche. Cada coche tiene su propio deslizador de **SOC objetivo** en la tarjeta del coche (80 % hasta que lo muevas).
+Cada coche tiene un **nombre**, su **sensor de SOC**, la **capacidad de su batería** y un **sensor de 'conectado'**: el sensor del propio coche que indica que está enchufado, de la integración del coche. Con un cargador trifásico, también puedes configurar las **Fases** del coche (1 o 3); esta opción no se muestra con un cargador monofásico. Cada coche tiene su propio deslizador de **SOC objetivo** en la tarjeta del coche (80 % hasta que lo muevas). Los cálculos de potencia usan el menor número de fases entre el cargador y el coche.
 
 Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene un coche enchufado **y** el sensor de ese coche dice que está conectado:
 

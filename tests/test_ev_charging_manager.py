@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -154,6 +154,57 @@ def test_battery_first_car_gets_surplus_while_battery_charge_is_blocked():
 def test_cheap_mode_follows_the_plan():
     assert decide(_inp(mode=ev.MODE_CHEAP), ChargerState()) == (0.0, "waiting_cheap_slot")
     assert decide(_inp(mode=ev.MODE_CHEAP, planned_w=2300), ChargerState(sent_a=10)) == (10, "planned")
+
+
+@pytest.mark.parametrize(("charger_phases", "vehicle_phases", "planned_w"), [
+    (1, 1, 1380),
+    (1, 3, 1380),
+    (3, 1, 1380),
+    (3, 3, 4140),
+])
+def test_ev_plan_current_uses_the_phases_available_to_both_charger_and_vehicle(
+    charger_phases, vehicle_phases, planned_w
+):
+    caps = ChargerCapabilities(
+        min_current_a=6, max_current_a=16, phases=charger_phases, nominal_voltage_v=230
+    )
+    inp = _inp(
+        caps=caps, vehicle_phases=vehicle_phases, mode=ev.MODE_CHEAP, planned_w=planned_w
+    )
+    assert decide(inp, ChargerState(sent_a=6)) == (6, "planned")
+
+
+def test_unconfigured_vehicle_phases_keep_the_existing_charger_default():
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+    inp = _inp(caps=caps, mode=ev.MODE_CHEAP, planned_w=4140)
+    assert decide(inp, ChargerState(sent_a=6)) == (6, "planned")
+
+
+def test_single_phase_ev_measured_current_is_not_divided_by_three():
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+    car = ChargerTelemetry(status=STATUS_CHARGING, power_w=1380, current_a=6)
+    inp = _inp(
+        caps=caps, vehicle_phases=1, mode=ev.MODE_FAST, telemetry=car,
+        site_cap_w=5000, grid_w=None, safe_current_a=16,
+    )
+    assert decide(inp, ChargerState(sent_a=6)) == (6, "grid_stale")
+
+
+def test_single_phase_ev_import_headroom_uses_one_phase():
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+    car = ChargerTelemetry(status=STATUS_CHARGING, power_w=2300, current_a=10)
+    inp = _inp(
+        caps=caps, vehicle_phases=1, mode=ev.MODE_FAST, telemetry=car,
+        site_cap_w=5000, grid_w=4300,
+    )
+    assert decide(inp, ChargerState(sent_a=16)) == (13, "import_limit")
+
+
+def test_single_phase_ev_solar_surplus_uses_one_phase():
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+    state = ChargerState(sent_a=0, surplus_since=NOW - ev.SOLAR_START_HOLD)
+    inp = _inp(caps=caps, vehicle_phases=1, mode=ev.MODE_SOLAR, grid_w=-1600)
+    assert decide(inp, state) == (6, "solar")
 
 
 def test_guarantee_departure_adds_planned_grid_to_solar():
@@ -1180,6 +1231,45 @@ def _plan_manager(monkeypatch, sim):
     monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
     monkeypatch.setattr(manager, "_phase_headroom_a", lambda *_: None)
     return manager, sent
+
+
+async def test_replan_uses_vehicle_phases_for_power_and_import_reservation(monkeypatch):
+    caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
+    sim = SimCharger(caps)
+    car = {
+        "name": "Single-phase EV",
+        "soc_sensor": "sensor.soc",
+        "capacity_kwh": 40,
+        "vehicle_phases": 1,
+    }
+    departure = NOW + timedelta(hours=1)
+    manager = _manager(
+        sim, mode=ev.MODE_CHEAP, vehicles=[car], next_departure=departure.isoformat()
+    )
+    manager._telemetry["k"] = sim.telemetry()
+    manager.hass.states = SimpleNamespace(
+        get=lambda entity: SimpleNamespace(state="50") if entity == "sensor.soc" else None
+    )
+    manager.controller._pricing_mgr = SimpleNamespace(
+        get_future_price_slots=lambda **_kwargs: [
+            SimpleNamespace(start=NOW, end=departure, price=0.10)
+        ]
+    )
+    monkeypatch.setattr(manager, "_notify_plan", lambda *_args: None)
+
+    manager.replan("k", NOW)
+
+    plan = manager.plans["k"]
+    assert plan.quarters[0].power_w == pytest.approx(3680)
+    @dataclass
+    class ImportInterval:
+        start: datetime
+        end: datetime
+        reserved_import_kwh: float = 0.0
+
+    interval = ImportInterval(start=NOW, end=departure)
+    reserved = manager.reserve_import([interval])[0]
+    assert reserved.reserved_import_kwh == pytest.approx(3.68)
 
 
 async def test_no_car_on_the_charger_means_no_plan_and_no_notification(monkeypatch):

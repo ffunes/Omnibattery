@@ -70,7 +70,7 @@ A **Car** tab in the Omnibattery panel, between Batteries and Control, and a dev
 
 **EV chargers → Cars** holds up to 3 cars that use the charger. The screens come one after another: each stored car first, to change it or to tick **Remove this car**, then **Add another car** for a new one. Untick it to save.
 
-Each car has a **name**, its **SOC sensor**, its **battery capacity** and a **'connected' sensor**: the car's own sensor that says it is plugged in, from the car's integration. Each car gets its own **Target SOC** slider on the Car card (80 % until you move it).
+Each car has a **name**, its **SOC sensor**, its **battery capacity**, and a **'connected' sensor**: the car's own sensor that says it is plugged in, from the car's integration. With a three-phase charger, you can also set the car's **Phases** (1 or 3); this option is not shown with a single-phase charger. Each car gets its own **Target SOC** slider on the Car card (80 % until you move it). The EV power calculations use the lower of the charger's and the car's phase counts.
 
 Omnibattery uses a car's SOC and target only while the charger has a car plugged in **and** that car's sensor says it is connected:
 

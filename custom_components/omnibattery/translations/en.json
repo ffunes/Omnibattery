@@ -1979,6 +1979,7 @@
           "name": "Name",
           "soc_sensor": "SOC sensor",
           "capacity_kwh": "Battery capacity",
+          "vehicle_phases": "Phases",
           "connected_sensor": "'Connected' sensor"
         },
         "data_description": {

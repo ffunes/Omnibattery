@@ -362,6 +362,9 @@ class ChargerOptionsFlowMixin:
                 self._pending_charger = {
                     **defaults, **current, **data, **cleared, "charger_key": key,
                 }
+                if int(data["phases"]) == 1:
+                    for vehicle in self._pending_charger.get("vehicles", []):
+                        vehicle.pop("vehicle_phases", None)
                 if OCPP_ONLY:
                     self.config_data["chargers"] = [self._pending_charger]
                     return await self._save_and_finish()
@@ -413,8 +416,10 @@ class ChargerOptionsFlowMixin:
         return await self.async_step_charger_vehicle()
 
     async def async_step_charger_vehicle(self, user_input: dict[str, Any] | None = None):
-        stored = vehicles_of(self._chargers()[0])
+        charger = self._chargers()[0]
+        stored = vehicles_of(charger)
         current = stored[self._vehicle_cursor] if self._vehicle_cursor < len(stored) else {}
+        charger_phases = int(charger.get("phases", 1))
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input.get("remove_vehicle"):
@@ -422,23 +427,38 @@ class ChargerOptionsFlowMixin:
                 return await self.async_step_charger_more_vehicles()
             if all(user_input.get(name) for name in VEHICLE_FIELDS):
                 # over the stored car: its SOC target is the card's slider, not a field
-                self._vehicles.append({
+                vehicle = {
                     **current,
                     **{name: user_input[name] for name in VEHICLE_FIELDS},
                     "capacity_kwh": float(user_input["capacity_kwh"]),
-                })
+                }
+                if charger_phases == 3:
+                    vehicle["vehicle_phases"] = int(
+                        user_input.get(
+                            "vehicle_phases", current.get("vehicle_phases", 3)
+                        )
+                    )
+                else:
+                    vehicle.pop("vehicle_phases", None)
+                self._vehicles.append(vehicle)
                 self._vehicle_cursor += 1
                 return await self.async_step_charger_more_vehicles()
             errors["base"] = "vehicle_incomplete"
         c = current if user_input is None else user_input
-        schema = vol.Schema({
+        schema = {
             # Only a stored car can be removed; a new one is just not added.
             **({vol.Optional("remove_vehicle", default=False): bool} if current else {}),
             _opt("name", c): str,
             _opt("soc_sensor", c): _entity("sensor"),
             _opt("capacity_kwh", c): _number(1, 250, 0.5, "kWh"),
             _opt("connected_sensor", c): _entity(["binary_sensor", "sensor"]),
-        })
+        }
+        if charger_phases == 3:
+            schema[vol.Required(
+                "vehicle_phases",
+                default=str(c.get("vehicle_phases", 3)),
+            )] = _select(["1", "3"], "charger_phases")
+        schema = vol.Schema(schema)
         return self.async_show_form(
             step_id="charger_vehicle", data_schema=schema, errors=errors or None,
             description_placeholders={"number": str(len(self._vehicles) + 1)},

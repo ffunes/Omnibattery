@@ -143,6 +143,7 @@ class CycleInputs:
     battery_ac_w: float | None = None    # batteries at the AC bus, discharge +
     target_reached: bool = False         # the energy / SOC target is met: every mode stops
     battery_shaving: bool = False        # their discharge is peak shaving, not self-consumption
+    vehicle_phases: int | None = None     # vehicle capability; None preserves charger default
 
 
 @dataclass
@@ -191,9 +192,17 @@ def _floor_step(amps: float, step: float) -> float:
     return math.floor(amps / step + 1e-9) * step if step > 0 else amps
 
 
+def effective_phases(charger_phases: int, vehicle_phases: int | None) -> int:
+    """Phases available to this vehicle: neither side can provide more than it supports."""
+    charger = max(1, int(charger_phases))
+    vehicle = charger if vehicle_phases is None else max(1, int(vehicle_phases))
+    return min(charger, vehicle)
+
+
 def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     """Target current for this cycle (0 = pause) and why. Layers only reduce."""
     caps, tel, now = inp.caps, inp.telemetry, inp.now
+    phases = effective_phases(caps.phases, inp.vehicle_phases)
     if not tel.online:
         return 0.0, "offline"
     if tel.status == STATUS_FAULT:
@@ -207,19 +216,19 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         state.surplus_since = state.deficit_since = None
         return 0.0, "target_reached"
 
-    measured_a = caps.w_to_amps(tel.drawing_w)
+    measured_a = caps.w_to_amps(tel.drawing_w, phases)
     # Grid watts to amps at the car's measured voltage: live, 27 A drew
     # 5,994 W (222 V), not the 6,210 W of the nominal 230 V.
-    # One phase only: 3-phase current_a is the busiest phase, and an
-    # imbalance would read as low volts and ask too many amps.
+    # For one phase, derive the voltage from the car's current. On three
+    # phases current_a is the busiest phase, so keep the nominal voltage.
     volts = caps.nominal_voltage_v
-    if caps.phases == 1 and tel.current_a and tel.drawing_w > CHARGING_POWER_W:
+    if phases == 1 and tel.current_a and tel.drawing_w > CHARGING_POWER_W:
         measured_v = tel.drawing_w / tel.current_a
         if 200.0 <= measured_v <= 250.0:  # a glitch or a mismatched sample
             volts = measured_v
 
     def grid_amps(watts: float) -> float:
-        return watts / (volts * caps.phases)
+        return watts / (volts * phases)
 
     ceiling = caps.max_current_a
     reason = ""
@@ -251,10 +260,10 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         ceiling, reason = inp.phase_headroom_a, "phase_limit"
 
     surplus_w = available_surplus_w(inp)
-    surplus_a = None if surplus_w is None else caps.w_to_amps(surplus_w)
+    surplus_a = None if surplus_w is None else caps.w_to_amps(surplus_w, phases)
     # The plan books amps at the nominal voltage: read back at the measured
     # one, its minimum fell under min_current_a above the nominal (#1077).
-    planned_a = caps.w_to_amps(inp.planned_w)
+    planned_a = caps.w_to_amps(inp.planned_w, phases)
     if inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
         want, why = ceiling, "fast" if inp.mode == MODE_FAST else "negative_price"
     elif inp.mode == MODE_CHEAP:
@@ -299,7 +308,7 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         and want < state.sent_a
         and surplus_w is not None
         and (
-            surplus_w + SOLAR_MARGIN_W >= caps.amps_to_w(state.sent_a)
+            surplus_w + SOLAR_MARGIN_W >= caps.amps_to_w(state.sent_a, phases)
             or (state.settle_until is not None and now < state.settle_until)
         )
     ):
@@ -524,6 +533,18 @@ class EVChargingManager:
         found = [i for i, car in enumerate(cars) if connected(car)]
         return found[0] if len(found) == 1 else None
 
+    @staticmethod
+    def _vehicle_phases(cfg: dict, index: int | None, caps: ChargerCapabilities) -> int:
+        """Configured phases for the identified car; old records inherit the charger."""
+        cars = vehicles_of(cfg)
+        if index is None or index >= len(cars):
+            return caps.phases
+        try:
+            phases = int(cars[index].get("vehicle_phases", caps.phases))
+        except (TypeError, ValueError):
+            return caps.phases
+        return phases if phases in (1, 3) else caps.phases
+
     def select_vehicle(self, key: str, index: int) -> None:
         """The user says which car is on the charger. Holds until it is
         unplugged; with nothing plugged in there is no session to hold it."""
@@ -603,6 +624,8 @@ class EVChargingManager:
             slots = []
         slots = [PriceSlot(_utc(s.start), _utc(s.end), s.price) for s in slots]
         caps = driver.capabilities()
+        vehicle = self.vehicle_index(cfg, key)
+        phases = effective_phases(caps.phases, self._vehicle_phases(cfg, vehicle, caps))
         # ponytail: no solar credit before departure (conservative); the hourly
         # re-plan shrinks the booking as the sun charges the car. Upgrade path:
         # the daily-operation timeline's projected surplus.
@@ -611,9 +634,9 @@ class EVChargingManager:
             # No target: nothing to book (the amount is never guessed).
             energy_kwh=self.energy_needed_kwh(cfg, key) or 0.0,
             max_power_w=caps.amps_to_w(
-                min(caps.max_current_a, cfg.get("limit_a") or caps.max_current_a)
+                min(caps.max_current_a, cfg.get("limit_a") or caps.max_current_a), phases
             ),
-            min_power_w=caps.amps_to_w(caps.min_current_a),
+            min_power_w=caps.amps_to_w(caps.min_current_a, phases),
             now=now,
             departure=departure,
             # The battery's charge price ceiling, when one is set by hand:
@@ -826,12 +849,17 @@ class EVChargingManager:
                 stored += cap * soc / 100.0
         return stored / capacity * 100.0 if capacity > 0 else None
 
-    def _phase_headroom_a(self, cfg: dict, tel: ChargerTelemetry, caps) -> float | None:
+    def _phase_headroom_a(
+        self, cfg: dict, tel: ChargerTelemetry, caps, active_phases: int | None = None
+    ) -> float | None:
         limiter = getattr(self.controller, "_phase_power_limiter", None)
         if limiter is None or not limiter.enabled:
             return None
         phases = ("l1", "l2", "l3") if caps.phases == 3 else (cfg.get("phase"),)
-        car_a = tel.current_a if tel.current_a is not None else caps.w_to_amps(tel.drawing_w)
+        car_a = (
+            tel.current_a if tel.current_a is not None
+            else caps.w_to_amps(tel.drawing_w, active_phases)
+        )
         headroom = None
         for phase in phases:
             if phase not in limiter.phase_values:
@@ -917,6 +945,8 @@ class EVChargingManager:
             stale = state.planned_at is None or now - state.planned_at >= REPLAN_EVERY
             # the car was identified, or it is another one: the amount changed
             vehicle = self.vehicle_index(cfg, key)
+            vehicle_phases = self._vehicle_phases(cfg, vehicle, caps)
+            phases = effective_phases(caps.phases, vehicle_phases)
             new_car = self._vehicle.get(key, vehicle) != vehicle
             self._vehicle[key] = vehicle
             if vehicle is not None and cfg.get("last_vehicle") != vehicle:
@@ -943,11 +973,12 @@ class EVChargingManager:
                 battery_w=battery_w,
                 battery_absorb_w=self._battery_absorb_w() if priority == PRIORITY_BATTERY else 0.0,
                 site_cap_w=cap,
-                phase_headroom_a=self._phase_headroom_a(cfg, tel, caps),
+                phase_headroom_a=self._phase_headroom_a(cfg, tel, caps, phases),
                 planned_w=self._planned_w(key, now) if (
                     mode == MODE_CHEAP or cfg.get("guarantee_departure")
                 ) else 0.0,
                 max_surplus=self._negative_import_price(),
+                vehicle_phases=vehicle_phases,
             )
             inputs = replace(
                 inputs, safe_current_a=cfg.get("safe_current_a"),
