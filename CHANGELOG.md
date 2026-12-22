@@ -5,6 +5,7 @@
 ### Added
 
 - **Measured efficiency per power level in the diagnostics download**: for the Venus E v3 and Zendure, how much is lost at each charge and discharge power, collected from normal use. Nothing in the control uses it yet.
+- **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
 
 ## [2.1.0b3] - 2026-12-22
 

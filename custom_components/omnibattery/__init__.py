@@ -280,6 +280,7 @@ from .no_battery import has_batteries, remove_battery_entities
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
 from .tracking.power_profile import PowerProfile
+from .tracking.power_timing import PowerTiming
 from .tracking.savings_tracker import (
     DirectionalEnergyTracker,
     SavingsTracker,
@@ -1531,6 +1532,7 @@ class ChargeDischargeController:
         self._savings_tracker = None
         self._directional_energy = None
         self._power_profile = None
+        self._power_timing = None
         self._accumulation_frozen = False
         self._daily_operation_timeline = None
         self.daily_operation_timeline = None
@@ -8353,6 +8355,7 @@ class ChargeDischargeController:
         # the battery is already in the commanded state.
         coordinator.commanded_charge_power = net_power if net_power > 0 else 0
         coordinator.commanded_discharge_power = -net_power if net_power < 0 else 0
+        ChargeDischargeController._time_power_order(self, coordinator, net_power, owner)
 
         # Bus-load reduction: skip the atomic write+readback when the battery is
         # already in the commanded state. coordinator.driver.net_power_from_data()
@@ -8987,6 +8990,45 @@ class ChargeDischargeController:
                     self._active_discharge_batteries.remove(coordinator)
                 stopped = True
         return stopped
+
+    def _time_power_order(self, coordinator, net_power, owner) -> None:
+        """Tell the response-time measurement about an order; it may never affect it."""
+        timing = getattr(self, "_power_timing", None)
+        if timing is None:
+            return
+        try:
+            if owner != "automatic" or self._is_power_untimed(coordinator):
+                timing.forget(coordinator)
+            else:
+                timing.order(
+                    coordinator, net_power, self._coordinator_delivered_power(coordinator)
+                )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("[%s] Could not time an order", coordinator.name, exc_info=True)
+
+    def _sample_power_timing(self, coordinator) -> None:
+        """Give the response-time measurement the latest reading of a battery."""
+        try:
+            if self._is_power_untimed(coordinator):
+                self._power_timing.forget(coordinator)
+            else:
+                self._power_timing.sample(
+                    coordinator, self._coordinator_delivered_power(coordinator)
+                )
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("[%s] Could not time a battery", coordinator.name, exc_info=True)
+
+    def _is_power_untimed(self, coordinator) -> bool:
+        """Whether the battery is not following automatic orders right now."""
+        # Read without is_excluded(), which ends an expired exclusion.
+        excluded = self._non_responsive.batteries.get(coordinator, {}).get("excluded_at")
+        return bool(
+            self.manual_mode_enabled
+            or excluded is not None
+            or coordinator.rs485_user_disabled
+            or self._is_battery_manual_owned(coordinator)
+            or coordinator.driver.on_backup_power(coordinator.data or {})
+        )
 
     @staticmethod
     def _coordinator_delivered_power(coordinator):
@@ -13464,6 +13506,16 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
                 partial(controller._power_profile.sample, coordinator)
             ))
 
+    # Response times, for the diagnostics download only.
+    timed = [c for c in coordinators if can_take_setpoint(c)]
+    if timed:
+        controller._power_timing = PowerTiming(hass, entry.entry_id)
+        await controller._power_timing.async_load()
+        for coordinator in timed:
+            entry.async_on_unload(coordinator.async_add_listener(
+                partial(controller._sample_power_timing, coordinator)
+            ))
+
     # Restore weekly charge completion state from previous session
     await controller._weekly_charge_mgr.load_state()
     await controller._charge_delay_mgr.load_state()
@@ -13998,6 +14050,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         power_profile = getattr(controller, "_power_profile", None)
         if power_profile is not None:
             await _persist("battery power profile", power_profile.async_save)
+
+        power_timing = getattr(controller, "_power_timing", None)
+        if power_timing is not None:
+            await _persist("battery response times", power_timing.async_save)
 
         if controller:
             timeline = getattr(controller, "_daily_operation_timeline", None)

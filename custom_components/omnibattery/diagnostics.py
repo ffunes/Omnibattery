@@ -441,6 +441,21 @@ def _power_profile_info(controller, coordinator) -> dict[str, Any]:
     })
 
 
+def _power_timing_info(controller, coordinator) -> dict[str, Any]:
+    """Measured response times, next to the ones the driver declares."""
+    timing = getattr(controller, "_power_timing", None)
+    if timing is None or not can_take_setpoint(coordinator):
+        return {}
+    caps = coordinator.capabilities
+    return _json_safe({
+        "declared": {
+            key: getattr(caps, key)
+            for key in ("actuator_latency_s", "readback_latency_s", "engage_grace_s")
+        },
+        **timing.diagnostics(coordinator.device_key),
+    })
+
+
 def _tracker_info(controller, coordinator) -> dict[str, Any]:
     """Non-responsive exclusion state for one battery (side-effect free)."""
     tracker = getattr(controller, "_non_responsive", None)
@@ -905,6 +920,7 @@ async def async_get_config_entry_diagnostics(
             "driver": _driver_info(coord),
             "tracker": _tracker_info(controller, coord),
             "power_profile": _power_profile_info(controller, coord),
+            "power_timing": _power_timing_info(controller, coord),
             "runtime": {
                 "battery_manual_mode_enabled": bool(
                     getattr(coord, "battery_manual_mode_enabled", False)
