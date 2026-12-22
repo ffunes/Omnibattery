@@ -5549,7 +5549,7 @@ class MarstekVenusPanel extends HTMLElement {
     ring.innerHTML = `
       <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--bg-2)" stroke-width="${stroke}"/>
-        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--battery)"
+        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)"
           stroke-width="${stroke}" stroke-linecap="round"
           stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"/>
       </svg>
@@ -5872,8 +5872,8 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="chart-yaxis">${this._yAxisHTML({ yMin: 0, yMax: 100, unit: "%", decimals: 0 })}</div>` +
       `<div class="chart-surface"><svg viewBox="0 0 280 68" width="100%" height="100%" preserveAspectRatio="none">
           <defs><linearGradient id="mv-spark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="var(--battery)" stop-opacity="0.28"/>
-            <stop offset="1" stop-color="var(--battery)" stop-opacity="0"/>
+            <stop offset="0" stop-color="var(--accent)" stop-opacity="0.28"/>
+            <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
           </linearGradient></defs>
           <line class="chart-grid" x1="0" y1="0" x2="280" y2="0"/>
           <line class="chart-grid" x1="0" y1="17" x2="280" y2="17"/>
@@ -5881,7 +5881,7 @@ class MarstekVenusPanel extends HTMLElement {
           <line class="chart-grid" x1="0" y1="51" x2="280" y2="51"/>
           <line class="chart-grid" x1="0" y1="68" x2="280" y2="68"/>
           <path class="spark-area" fill="url(#mv-spark)"></path>
-          <path class="spark-line" fill="none" stroke="var(--battery)" stroke-width="2"
+          <path class="spark-line" fill="none" stroke="var(--accent)" stroke-width="2"
             stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
         </svg></div>`;
     const axis = document.createElement("div");
@@ -5943,7 +5943,7 @@ class MarstekVenusPanel extends HTMLElement {
         kind: "line",
         n: data.length,
         xs: null,
-        series: [{ label: "SOC", color: "var(--battery)", data: data.slice() }],
+        series: [{ label: "SOC", color: "var(--accent)", data: data.slice() }],
         yMin: 0,
         yMax: 100,
         unit: "%",
@@ -6729,10 +6729,10 @@ class MarstekVenusPanel extends HTMLElement {
 
     // ----- SOC hero (ring colored by charge level) -----
     const socColor =
-      m.soc == null ? "var(--battery)"
+      m.soc == null ? "var(--accent)"
         : m.soc < 20 ? "oklch(0.7 0.18 25)"   // low — red
           : m.soc < 50 ? "oklch(0.82 0.14 75)"  // mid — amber
-            : "var(--battery)";                    // healthy — green
+            : "var(--accent)";                    // healthy — accent
     if (m.soc != null) {
       r.ringFg.setAttribute(
         "stroke-dashoffset",
@@ -7252,12 +7252,12 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // ===== Baterías view =======================================================
-  /** SOC-tiered ring color: <20 red, <50 amber, else green. */
+  /** SOC-tiered ring color: <20 red, <50 amber, else accent. */
   _socColor(soc) {
-    if (soc == null) return "var(--battery)";
+    if (soc == null) return "var(--accent)";
     if (soc < 20) return "oklch(0.7 0.18 25)";
     if (soc < 50) return "oklch(0.82 0.14 75)";
-    return "var(--battery)";
+    return "var(--accent)";
   }
   /** Trimmed string state, or null when empty/unknown/unavailable. */
   _sval(so) {
@@ -7453,7 +7453,7 @@ class MarstekVenusPanel extends HTMLElement {
     ring.innerHTML = `
       <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--bg-2)" stroke-width="${stroke}"/>
-        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--battery)"
+        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)"
           stroke-width="${stroke}" stroke-linecap="round"
           stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"/>
       </svg>
@@ -9347,7 +9347,7 @@ class MarstekVenusPanel extends HTMLElement {
         --flow-orange: oklch(0.75 0.17 58);
         --flow-blue: oklch(0.70 0.15 245);
         --flow-green: oklch(0.78 0.16 150);
-        /* Fixed green: energy colors keep their meaning whatever the accent is. */
+        /* Fixed green: charge keeps its color next to discharge, solar and grid. */
         --battery: oklch(0.78 0.15 155);
         --daily-op-solar-window: var(--solar);
         --daily-op-solar-charge: var(--flow-green);
@@ -9695,7 +9695,7 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* chips */
       .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-mid); }
-      .chip-good { color: var(--battery); border-color: oklch(0.78 0.15 155 / 0.35); background: oklch(0.78 0.15 155 / 0.14); }
+      .chip-good { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
       .chip-warn { color: oklch(0.82 0.14 75); border-color: oklch(0.82 0.14 75 / 0.35); background: oklch(0.82 0.14 75 / 0.12); }
       .chip-bad { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); background: oklch(0.7 0.18 25 / 0.12); }
 
@@ -9708,7 +9708,7 @@ class MarstekVenusPanel extends HTMLElement {
       .sav-top { display: flex; flex-wrap: wrap; gap: 8px 28px; }
       .sav-fig { display: flex; flex-direction: column; gap: 2px; }
       .sav-fig .num { font-size: 14px; }
-      .sav-gain { color: var(--battery); }
+      .sav-gain { color: var(--accent); }
       .sav-cost { display: flex; flex-direction: column; gap: 6px; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
       .sav-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; }
       .sav-block { display: flex; flex-direction: column; gap: 4px; }
