@@ -165,3 +165,132 @@ def test_a_meter_past_balance_means_the_battery_started(house_w, monkeypatch):
                kp=0.9, kd=0.2, max_power_change_per_cycle=2000)
 
     assert all(order != 0 for order, _flowing in log), log
+
+
+# --- two batteries: one delivers, the other is still starting -----------------------
+#
+# Reference install, 2026-12-22: the Zendure read 0 W for 12-17 s after its order while
+# the Venus v3 took the whole ~2100 W surplus. Judged on the fleet's summed power the
+# fleet had started, the order wound up, and the Zendure started at ~2100 W on top of
+# the v3: ~2000 W of import, both batteries to 0, and again.
+
+
+class _Battery(SimpleNamespace):
+    __hash__ = object.__hash__
+
+
+def _battery(name, **capabilities):
+    return _Battery(
+        name=name, is_available=True, _is_shutting_down=False, max_soc=100, min_soc=10,
+        data={"battery_soc": 50, "battery_power": 0.0},
+        driver=SimpleNamespace(
+            ac_contribution_w=lambda data: data["battery_power"],
+            is_self_managed=lambda _data: False,
+        ),
+        capabilities=SimpleNamespace(**{
+            "actuator_latency_s": 3.0, "readback_latency_s": None, "engage_grace_s": None,
+            "delivered_power_reliable": True, "supports_power_setpoint": True, **capabilities,
+        }),
+        commanded_charge_power=0, commanded_discharge_power=0,
+    )
+
+
+class _Fleet:
+    """The real control cycle over two batteries sharing the order evenly.
+
+    ``fast`` delivers its order the next second. ``slow`` delivers nothing until it has
+    held an order in one direction for ``start_after`` seconds, and its reading trails
+    by ``telemetry_lag`` seconds. The meter sees both at once.
+    """
+
+    def __init__(self, monkeypatch, start_after=15, telemetry_lag=0, **tuning):
+        self.now = T0
+        monkeypatch.setattr(dt_util, "utcnow", lambda: self.now)
+        self.start_after, self.lag = start_after, telemetry_lag
+        self.fast, self.slow = _battery("fast"), _battery("slow")
+        self.batteries = [self.fast, self.slow]
+        self.order = {b: 0.0 for b in self.batteries}
+        self.flowing = {b: 0.0 for b in self.batteries}
+        self.held, self.slow_history = 0, [0.0] * (telemetry_lag + 1)
+        self.meter = {"state": _state(0, T0)}
+        c = self.controller = _main_controller(self.meter, [])
+        c.__dict__.update(
+            coordinators=self.batteries,
+            previous_power=0.0, previous_error=0.0, last_output_sign=0,
+            kp=DEFAULT_PD_KP, kd=DEFAULT_PD_KD, ki=0, dt=2.0, derivative_tau=3.0,
+            max_power_change_per_cycle=DEFAULT_PD_MAX_POWER_CHANGE,
+            direction_hysteresis=DEFAULT_PD_DIRECTION_HYSTERESIS, deadband=DEFAULT_PD_DEADBAND,
+            min_charge_power=0, min_discharge_power=0, oscillation_threshold=3,
+            _grid_filter_ema=None, _grid_filter_tau=DEFAULT_GRID_FILTER_TAU,
+            _zero_cross_since=None, _flip_hyst_suppressed=False,
+            saturation_backcalc_threshold=150.0, saturation_backcalc_cycles=3,
+            saturation_backcalc_fallback_s=15.0, _saturation_cycles=0,
+            _saturation_shortfall_since=None, _backcalc_is_saturated=lambda _is_charging: False,
+            _should_log_rate_limiter=lambda _change: False,
+            _clear_rate_limiter_state=lambda: None,
+            _is_grid_at_min_soc_discharge_window=lambda: False,
+            _fast_sensor_intervals=10_000,
+            _get_available_batteries=lambda *_a, **_k: list(self.batteries),
+            _effective_system_capacity=lambda _batteries, is_charging: 5000.0,
+            _set_battery_power=self._record,
+            _is_manual_slot_owned=lambda _battery: False,
+            _is_battery_manual_owned=ChargeDischargeController._is_battery_manual_owned,
+            _coordinator_delivered_power=ChargeDischargeController._coordinator_delivered_power,
+            _last_commanded_net_sign={}, _charge_engage_started={}, _discharge_engage_started={},
+        )
+        c.__dict__.update(tuning)
+        c._power_distribution._rebalance_expired_load_sharing_hold = _async_false
+        for name in (
+            "_measured_battery_power", "_delivered_power_reliable", "_filter_grid_sample",
+            "_compute_no_pd_new_power", "_compute_pd_new_power", "_apply_zero_cross_hold",
+            "_apply_min_power",
+        ):
+            setattr(c, name, getattr(ChargeDischargeController, name).__get__(
+                c, ChargeDischargeController
+            ))
+
+    async def _record(self, battery, charge, discharge):
+        """The bookkeeping of the real _set_battery_power."""
+        c, net = self.controller, charge - discharge
+        sign = (net > 0) - (net < 0)
+        if sign and c._last_commanded_net_sign.get(battery) != sign:
+            stamps = c._charge_engage_started if sign > 0 else c._discharge_engage_started
+            stamps[battery] = self.now
+        c._last_commanded_net_sign[battery] = sign
+        battery.commanded_charge_power = max(net, 0)
+        battery.commanded_discharge_power = max(-net, 0)
+        self.order[battery] = net
+
+    def run(self, house_w, seconds):
+        """Returns [(total order, W flowing in the slow battery)], one per second."""
+        log = []
+        for i in range(seconds):
+            self.now += timedelta(seconds=1)
+            self.held = self.held + 1 if self.order[self.slow] else 0
+            self.flowing[self.fast] = self.order[self.fast]
+            self.flowing[self.slow] = (
+                self.order[self.slow] if self.held > self.start_after else 0.0
+            )
+            self.slow_history.append(self.flowing[self.slow])
+            self.fast.data["battery_power"] = self.flowing[self.fast]
+            self.slow.data["battery_power"] = self.slow_history[-1 - self.lag]
+            grid = house_w + sum(self.flowing.values()) + i % 2
+            self.meter["state"] = _state(grid, self.now)
+            asyncio.run(self.controller._run_control_cycle(now=self.now))
+            log.append((sum(self.order.values()), self.flowing[self.slow]))
+        return log
+
+
+@pytest.mark.parametrize("house_w", [-2100, 2100], ids=["charge", "discharge"])
+def test_order_does_not_wind_up_while_one_of_two_batteries_starts(house_w, monkeypatch):
+    fleet = _Fleet(monkeypatch)
+    # The discharge ceiling (mixed-fleet guards) would hide the PD's own order.
+    monkeypatch.setattr(
+        "custom_components.omnibattery.apply_guards", lambda _c, new_power, _grid: new_power
+    )
+    log = fleet.run(house_w, 15)
+
+    late = [abs(order) for order, flowing in log[4:] if flowing == 0]
+    assert late and max(late) <= abs(house_w) + DEFAULT_PD_DEADBAND, (
+        f"order wound up past the {abs(house_w)} W demand while one battery read 0 W: {late}"
+    )
