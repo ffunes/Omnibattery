@@ -34,10 +34,11 @@ from tests.test_control_sample_scheduling import _async_false, _main_controller,
 T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def _run(house_w, start_after, cycles, monkeypatch):
+def _run(house_w, start_after, cycles, monkeypatch, telemetry_lag=0, reliable=True, **tuning):
     """One 1 s cycle per reading against a battery that delivers nothing until it
     has held an order in one direction for ``start_after`` cycles, then delivers
-    the order. Returns [(order_w, flowing_w)], positive for a charge."""
+    the order. Its telemetry trails by ``telemetry_lag`` cycles, the meter does not.
+    Returns [(order_w, flowing_w)], positive for a charge."""
     clock = [T0]
     monkeypatch.setattr(dt_util, "utcnow", lambda: clock[0])
     state_holder = {"state": _state(house_w, T0)}
@@ -45,6 +46,7 @@ def _run(house_w, start_after, cycles, monkeypatch):
     battery = controller.coordinators[0]
     battery.capabilities = SimpleNamespace(actuator_latency_s=3.0)  # Zendure
     orders = [0.0]
+    delivered = [0.0] * (telemetry_lag + 1)
     plant = {"flowing": 0.0, "held": 0}
 
     async def _record(_coordinator, charge, discharge):
@@ -72,7 +74,8 @@ def _run(house_w, start_after, cycles, monkeypatch):
         _step_candidate=None,
         _last_feedforward_monotonic=None,
         _last_feedforward_sign=0,
-        _measured_battery_power=lambda: plant["flowing"],
+        _measured_battery_power=lambda: delivered[-1 - telemetry_lag],
+        _delivered_power_reliable=lambda: reliable,
         saturation_backcalc_threshold=150.0,
         saturation_backcalc_cycles=3,
         saturation_backcalc_fallback_s=15.0,
@@ -86,6 +89,7 @@ def _run(house_w, start_after, cycles, monkeypatch):
         # Past the slow-sensor recovery streak, whose repair call needs a real hass.
         _fast_sensor_intervals=10_000,
     )
+    controller.__dict__.update(tuning)
     controller._power_distribution._rebalance_expired_load_sharing_hold = _async_false
     for name in (
         "_filter_grid_sample",
@@ -107,6 +111,7 @@ def _run(house_w, start_after, cycles, monkeypatch):
         plant["held"] = plant["held"] + 1 if same_direction else (1 if order else 0)
         plant["last"] = order
         plant["flowing"] = order if plant["held"] > start_after else 0.0
+        delivered.append(plant["flowing"])
         # +-1 W so every reading is a new control sample.
         grid = house_w + plant["flowing"] + i % 2
         state_holder["state"] = _state(grid, clock[0])
@@ -135,3 +140,28 @@ def test_a_slow_start_still_reaches_the_real_demand(start_after, monkeypatch):
     log = _run(-1500, start_after=start_after, cycles=25, monkeypatch=monkeypatch)
 
     assert max(order for order, _flowing in log) >= 1500 - DEFAULT_PD_DEADBAND
+
+
+@pytest.mark.parametrize("house_w", [-1500, 1500], ids=["charge", "discharge"])
+def test_unreliable_telemetry_does_not_cut_the_order_of_a_started_battery(house_w, monkeypatch):
+    """Anker reads 0 W for seconds after it started (#522). The meter is already
+    close to balance by then, so the deadbeat is close to 0 and is not the demand."""
+    log = _run(house_w, start_after=1, cycles=20, monkeypatch=monkeypatch,
+               telemetry_lag=4, reliable=False)
+
+    orders = [abs(order) for order, _flowing in log]
+    assert all(b >= a - DEFAULT_PD_DEADBAND for a, b in zip(orders, orders[1:])), orders
+
+
+@pytest.mark.parametrize("house_w", [-400, 400], ids=["charge", "discharge"])
+def test_a_meter_past_balance_means_the_battery_started(house_w, monkeypatch):
+    """The order overshot in the grace seconds and the battery started at it: the
+    meter asks for less while the telemetry still reads 0 W. Capped there the order
+    went to 0, the battery stopped, and the next start did the same."""
+    monkeypatch.setattr(
+        ChargeDischargeController, "_check_feedforward_step", lambda _self, _error: False
+    )
+    log = _run(house_w, start_after=3, cycles=30, monkeypatch=monkeypatch, telemetry_lag=2,
+               kp=0.9, kd=0.2, max_power_change_per_cycle=2000)
+
+    assert all(order != 0 for order, _flowing in log), log
