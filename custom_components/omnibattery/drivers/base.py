@@ -60,7 +60,7 @@ BATTERY_DC_POWER_KEY = "battery_dc_power"
 
 # Power the unit meters at its own AC port, independent of ``battery_power``:
 # +out to the house/grid, -in (Anker 10208, #706). Only the efficiency sensor
-# reads it.
+# and the efficiency per power level read it.
 AC_PORT_POWER_KEY = "ac_port_power"
 
 # --- canonical keys ----------------------------------------------------------

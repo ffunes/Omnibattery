@@ -498,6 +498,8 @@ class AnkerModbusDriver(BatteryDriver):
         return replace(
             self._capabilities,
             has_solar_telemetry=self.has_independent_pv,
+            # Only these meter the pack (10008) apart from the port (10208).
+            dc_power_measured=self.has_independent_pv,
         )
 
     @property

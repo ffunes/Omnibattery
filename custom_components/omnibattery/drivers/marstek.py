@@ -38,6 +38,8 @@ from ..const import (
     SUPPORTED_VERSIONS,
     MESSAGE_WAIT_MS,
     MESSAGE_WAIT_MS_RS485_GATEWAY,
+    PACK_DC_POWER_DEFINITIONS,
+    PACK_DC_POWER_KEYS,
     PACK_MAX_CELL_KEYS,
     PACK_MIN_CELL_KEYS,
     PACK_ONLINE_MASK_DEFINITION,
@@ -156,7 +158,8 @@ _EMPTY_SLOT_AGGREGATE_SOC = 5
 # being asked for instead of costing a frame per cycle forever on a battery with
 # one TCP slot.
 _PACK_CELL_KEYS = frozenset(PACK_MAX_CELL_KEYS + PACK_MIN_CELL_KEYS)
-_SLOT_KEYS = frozenset(PACK_SOC_KEYS) | _PACK_CELL_KEYS
+_PACK_POWER_KEYS = frozenset(PACK_DC_POWER_KEYS)
+_SLOT_KEYS = frozenset(PACK_SOC_KEYS) | _PACK_CELL_KEYS | _PACK_POWER_KEYS
 
 # Marstek force_mode register values.
 _FORCE_NONE = 0
@@ -244,7 +247,10 @@ def _load_definitions(version: str) -> dict[str, list[dict]]:
         binary_sensor = BINARY_SENSOR_DEFINITIONS
         button = BUTTON_DEFINITIONS
     # Polled but entity-less: read only by the driver itself.
-    internal = [PACK_ONLINE_MASK_DEFINITION] if version in ("vA", "vD") else []
+    internal = (
+        [PACK_ONLINE_MASK_DEFINITION, *PACK_DC_POWER_DEFINITIONS]
+        if version in ("vA", "vD") else []
+    )
 
     # Venus D number definitions contain mutable slider metadata.  Each Venus D
     # driver needs its own copy because its maxima can change after EMS firmware
@@ -294,7 +300,15 @@ def _probe_family(key: str) -> str:
         return "pack-soc"
     if key in _PACK_CELL_KEYS:
         return "pack-cell"
+    if key in _PACK_POWER_KEYS:
+        return "pack-power"
     return ""
+
+
+def _pack_power_w(raw: int) -> float:
+    """Watts of one pack, + charge, from its voltage and current words."""
+    volts, amps = raw >> 16, raw & 0xFFFF
+    return round(volts * (amps - 0x10000 if amps & 0x8000 else amps) / 1000.0, 1)
 
 
 def _derive_register_blocks(definitions: list[dict]) -> list[dict]:
@@ -654,8 +668,9 @@ class MarstekModbusDriver(BatteryDriver):
             # v3/vA/vD pace at 150 ms/frame through a single TCP slot, so a setpoint
             # write + the inverter engaging settles slower than v2's 50 ms/frame.
             actuator_latency_s=0.8 if self._is_v3_family else 0.3,
-            # vA/vD mirror the AC side in battery_power (#625).
-            dc_power_measured=version in ("v2", "v3"),
+            # vA/vD mirror the AC side in battery_power (#625): their cells are
+            # the sum of the packs, dc_power_pack_n.
+            dc_power_measured=True,
             cell_voltage_profile=(
                 LFP_CELL_VOLTAGE_PROFILE
                 if "max_cell_voltage" in self._telemetry_index
@@ -1008,7 +1023,13 @@ class MarstekModbusDriver(BatteryDriver):
         # cell registers are a diagnostic (#439), and making the first wait on the
         # second would strand the control layer on a battery that never answers a
         # cell read at all.
-        family = frozenset(PACK_SOC_KEYS) if key in PACK_SOC_KEYS else _PACK_CELL_KEYS
+        family, label = next(
+            (f, name) for f, name in (
+                (frozenset(PACK_SOC_KEYS), "SOC"),
+                (_PACK_CELL_KEYS, "cell voltage"),
+                (_PACK_POWER_KEYS, "power"),
+            ) if key in f
+        )
         if not family.isdisjoint(self._pack_probes_left):
             return
         absent = family - self._packs
@@ -1021,7 +1042,7 @@ class MarstekModbusDriver(BatteryDriver):
         _LOGGER.info(
             "[%s] Pack %s probe finished: %d present (%s)",
             getattr(self._client, "host", "?"),
-            "SOC" if family is not _PACK_CELL_KEYS else "cell voltage",
+            label,
             len(found), ", ".join(found) or "none",
         )
 
@@ -1247,6 +1268,10 @@ class MarstekModbusDriver(BatteryDriver):
         for key in wanted:
             if key in self._pack_probes_left:
                 self._learn_pack(key, snapshot.get(key), snapshot)
+        # After the probe, which needs the voltage: an idle pack is at 0 W.
+        for key in _PACK_POWER_KEYS & snapshot.keys():
+            if snapshot[key] is not None:
+                snapshot[key] = _pack_power_w(snapshot[key])
         return snapshot
 
     # --- control (write) ----------------------------------------------------

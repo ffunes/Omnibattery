@@ -15,8 +15,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.storage import Store
 
-from ..const import DOMAIN
-from ..drivers.base import BATTERY_DC_POWER_KEY, DELIVERED_AC_POWER_KEY
+from ..const import DOMAIN, PACK_DC_POWER_KEYS
+from ..drivers.base import (
+    AC_PORT_POWER_KEY,
+    BATTERY_DC_POWER_KEY,
+    DELIVERED_AC_POWER_KEY,
+)
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -36,6 +40,11 @@ _MAX_STEP = 0.2  # a larger change between two samples is a ramp, not a level
 # The two sides are not read at the same instant, so a step leaves them apart
 # for a few seconds: wait this long after the last one.
 _SETTLE_S = 10.0
+_SETTLE_PACKS_S = 35.0  # the packs of a Venus A/D are read every 30 s
+# Solar or an off-grid load, which do not go through the conversion.
+_FOREIGN_KEYS = (
+    "solar_power", "ac_offgrid_power", *(f"mppt{n}_power" for n in range(1, 5))
+)
 _MIN_BAND_S = 600.0
 # Each pack's meter has its own gain error (~7 % on a Zendure), which only
 # averages out while the packs share the power. Times the even share.
@@ -47,17 +56,25 @@ _MAX_PACK_SHARE = 1.4
 _CREDIBLE_PCT = (50.0, 99.0)
 
 
+def _reads_packs(data: dict) -> bool:
+    """Whether the cells are measured pack by pack (Venus A/D)."""
+    return any(key in data for key in PACK_DC_POWER_KEYS)
+
+
 def _planes_w(data: dict) -> tuple[float, float] | None:
     """Return (AC, cells) power, + charge / - discharge, or None if not comparable."""
-    ac = data.get("ac_power")
+    ac = data.get(AC_PORT_POWER_KEY if AC_PORT_POWER_KEY in data else "ac_power")
     ac = data.get(DELIVERED_AC_POWER_KEY) if ac is None else -ac
-    dc = data.get(
-        BATTERY_DC_POWER_KEY if BATTERY_DC_POWER_KEY in data else "battery_power"
-    )
+    if _reads_packs(data):
+        packs = [w for key in PACK_DC_POWER_KEYS if (w := data.get(key)) is not None]
+        dc = sum(packs) if packs else None
+    else:
+        dc = data.get(
+            BATTERY_DC_POWER_KEY if BATTERY_DC_POWER_KEY in data else "battery_power"
+        )
     if ac is None or dc is None:
         return None
-    foreign = ("solar_power", "ac_offgrid_power")
-    if any(abs(data.get(key) or 0.0) > _FOREIGN_W for key in foreign):
+    if any(abs(data.get(key) or 0.0) > _FOREIGN_W for key in _FOREIGN_KEYS):
         return None
     return float(ac), float(dc)
 
@@ -127,7 +144,8 @@ class PowerProfile:
         if _is_step(last_ac, ac) or _is_step(last_dc, dc):
             stepped_at = now
         self._last[key] = (now, ac, dc, stepped_at)
-        if now - stepped_at < _SETTLE_S:
+        settle = _SETTLE_PACKS_S if _reads_packs(coordinator.data) else _SETTLE_S
+        if now - stepped_at < settle:
             return
         if abs(ac) > _IDLE_W and _packs_uneven(coordinator.data):
             return

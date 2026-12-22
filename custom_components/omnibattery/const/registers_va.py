@@ -571,6 +571,25 @@ REGISTER_BLOCKS_VA_PACK_CELLS = [
     for n in range(1, 8)
 ]
 
+# --- Per-pack power ----------------------------------------------------------
+# Voltage (+0, uint16, 0.01 V) and current (+1, int16, 0.1 A, - = discharge) of
+# each pack, read as one uint32 so both come from the same instant; the driver
+# turns it into watts. battery_power only mirrors the AC side here (#625). Seen
+# on a Venus D (ViperRNMC/marstek_venus_modbus), not on a Venus A. No entity: it
+# only feeds the efficiency profile in the diagnostics.
+PACK_DC_POWER_KEYS = tuple(f"dc_power_pack_{n}" for n in range(1, 8))
+PACK_DC_POWER_DEFINITIONS = [
+    {
+        "name": f"DC Power Pack {n}",
+        "register": 34000 + 100 * (n - 1),
+        "key": key,
+        "data_type": "uint32",
+        "count": 2,
+        "scan_interval": "low",
+    }
+    for n, key in enumerate(PACK_DC_POWER_KEYS, start=1)
+]
+
 # --- BMS online-pack mask (issue #526) ---------------------------------------
 # 32110 carries one bit per pack slot, bit n = slot n+1, and follows the hardware
 # at runtime: pulling pack 7 off a seven-pack Venus D took it from 127 to 63

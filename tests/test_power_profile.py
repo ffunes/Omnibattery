@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.omnibattery import diagnostics
+from custom_components.omnibattery.const import PACK_DC_POWER_KEYS
+from custom_components.omnibattery.drivers.anker import AnkerModbusDriver
 from custom_components.omnibattery.drivers.marstek import MarstekModbusDriver
 from custom_components.omnibattery.drivers.zendure import _pack_power_w
 from custom_components.omnibattery.tracking import power_profile
@@ -164,12 +166,76 @@ def test_zendure_profile_uses_the_packs(monkeypatch, clock):
     assert profile.diagnostics("b1")["discharge"][0]["efficiency_pct"] == 93.8
 
 
-@pytest.mark.parametrize("version, measured", [
-    ("v2", True), ("v3", True), ("vA", False), ("vD", False),
-])
-def test_marstek_that_mirrors_the_ac_side_is_not_profiled(version, measured):
+@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+def test_every_marstek_is_profiled(version):
     driver = MarstekModbusDriver("192.0.2.1", 502, version, client=AsyncMock())
+    assert driver.capabilities.dc_power_measured is True
+
+
+@pytest.mark.parametrize("product_code, measured", [
+    ("DN7M", True),    # with solar panels: the pack and the port are metered apart
+    ("DMWH", False),   # Max AC: battery_power is the port
+])
+def test_only_anker_with_panels_is_profiled(product_code, measured):
+    driver = AnkerModbusDriver("192.0.2.1", 502)
+    driver._set_product_code(product_code)
     assert driver.capabilities.dc_power_measured is measured
+
+
+def test_anker_uses_its_port_and_not_the_copy(monkeypatch, clock):
+    # ac_power is battery_power with the sign changed there.
+    data = {"ac_power": 600, "battery_power": -600, "ac_port_power": 560}
+    profile = _profile(monkeypatch)
+    _run(profile, clock, _battery(**data), 60)
+    assert profile.diagnostics("b1")["discharge"][0]["efficiency_pct"] == 93.3
+
+
+async def test_venus_ad_pack_power_from_voltage_and_current():
+    reads = {
+        34000: (5200 << 16) | (0x10000 - 118),  # 52.00 V, -11.8 A: discharging
+        34100: 5210 << 16,                      # idle, but it is there
+        34200: 0,                               # no pack
+    }
+
+    async def _read(register, data_type="uint16", count=None, sensor_key=None):
+        return reads.get(register)
+
+    client = AsyncMock()
+    client.async_read_register = AsyncMock(side_effect=_read)
+    driver = MarstekModbusDriver("192.0.2.1", 502, "vD", client=client)
+    for _ in range(3):  # the slots that do not answer are written off
+        snapshot = await driver.read_telemetry(list(PACK_DC_POWER_KEYS))
+
+    assert snapshot["dc_power_pack_1"] == -613.6
+    assert snapshot["dc_power_pack_2"] == 0
+    assert snapshot["dc_power_pack_3"] is None
+    polled = {key for group in driver.read_groups for key in group.keys}
+    assert polled & set(PACK_DC_POWER_KEYS) == {"dc_power_pack_1", "dc_power_pack_2"}
+    assert "battery_soc_pack_3" in polled  # its own probe decides that one
+
+
+def test_venus_ad_cells_are_the_sum_of_the_packs(monkeypatch, clock):
+    data = {
+        "ac_power": 560, "battery_power": -560,  # the copy
+        "dc_power_pack_1": -613.6, "dc_power_pack_2": 0.0, "dc_power_pack_3": None,
+    }
+    profile = _profile(monkeypatch)
+    battery = _battery(**data)
+    _run(profile, clock, battery, 34)
+    assert profile.diagnostics("b1")["discharge"] == []  # packs are read every 30 s
+    _run(profile, clock, battery, 60)
+    [row] = profile.diagnostics("b1")["discharge"]
+    assert (row["cells_w"], row["efficiency_pct"]) == (614, 91.3)
+
+    # The packs did not answer: the copy is not used instead.
+    empty = _profile(monkeypatch)
+    _run(empty, clock, _battery(ac_power=560, battery_power=-560, dc_power_pack_1=None), 90)
+    assert empty.diagnostics("b1")["discharge"] == []
+
+    # Its solar panels come in through the MPPT inputs.
+    sunny = _profile(monkeypatch)
+    _run(sunny, clock, _battery(**data, mppt2_power=300), 90)
+    assert sunny.diagnostics("b1")["discharge"] == []
 
 
 @pytest.mark.parametrize("cells_w, credible", [
