@@ -7,6 +7,10 @@
 - **Measured efficiency per power level in the diagnostics download**: for the Venus E v3 and Zendure, how much is lost at each charge and discharge power, collected from normal use. Nothing in the control uses it yet.
 - **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
 
+### Fixed
+
+- **Import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share.
+
 ## [2.1.0b3] - 2026-12-22
 
 ### Fixed
