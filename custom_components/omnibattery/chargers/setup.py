@@ -1,6 +1,8 @@
 """Build one ChargerDriver per configured charger."""
 from __future__ import annotations
 
+from homeassistant.helpers.importlib import async_import_module
+
 from .base import ChargerDriver
 from .entity_driver import EntityChargerDriver
 
@@ -13,9 +15,9 @@ async def async_build_charger_drivers(hass, entry) -> dict[str, ChargerDriver]:
     for cfg in entry.data.get("chargers", []):
         key = cfg["charger_key"]
         if cfg.get("backend", BACKEND_ENTITY) == BACKEND_OCPP16:
-            from .ocpp_server import async_get_ocpp_driver
-
-            drivers[key] = await async_get_ocpp_driver(hass, entry, cfg)
+            # The ocpp library reads its JSON schemas from disk on import.
+            server = await async_import_module(hass, f"{__package__}.ocpp_server")
+            drivers[key] = await server.async_get_ocpp_driver(hass, entry, cfg)
         else:
             drivers[key] = EntityChargerDriver(hass, cfg)
     return drivers

@@ -367,6 +367,40 @@ async def test_setup_raises_a_repair_on_a_busy_port_and_keeps_the_driver(monkeyp
     assert driver.telemetry().status == STATUS_UNAVAILABLE  # batteries unaffected, charger offline
 
 
+async def test_ocpp_library_is_not_imported_in_the_event_loop():
+    """In a fresh interpreter: here the library is already imported."""
+    import subprocess
+    import sys
+
+    code = """
+import asyncio, sys, threading
+from types import SimpleNamespace
+from custom_components.omnibattery.chargers.setup import async_build_charger_drivers
+
+threads = []
+class Spy:
+    def find_spec(self, name, path=None, target=None):
+        if name == "ocpp.v16":
+            threads.append(threading.current_thread())
+sys.meta_path.insert(0, Spy())
+
+async def main():
+    loop = asyncio.get_running_loop()
+    hass = SimpleNamespace(data={}, loop=loop, async_add_import_executor_job=
+        lambda fn, *args: loop.run_in_executor(None, fn, *args))
+    entry = SimpleNamespace(entry_id="e", data={"chargers": [
+        {"charger_key": "k", "backend": "ocpp16"}]})
+    try:
+        await async_build_charger_drivers(hass, entry)
+    except Exception:
+        pass  # only the import matters, not this incomplete charger
+asyncio.run(main())
+assert threads and threading.main_thread() not in threads, threads
+"""
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+
+
 async def test_manager_drives_an_ocpp_charger_end_to_end(server):
     from datetime import datetime, timezone
     from types import SimpleNamespace
