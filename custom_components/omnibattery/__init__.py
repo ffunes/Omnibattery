@@ -866,6 +866,14 @@ class ChargeDischargeController:
         # _cap_until_started.
         self._order_sign = 0
         self._order_sign_since = None
+        # With several batteries: the demand of the last seconds, and the start of
+        # each battery already seen delivering. See _cap_while_one_starts.
+        self._recent_demand_w = []
+        self._engage_delivered = {}
+        # Batteries the others cover for while they start, and until when the
+        # hand-over of one that has just started is still settling.
+        self._covered_starts = []
+        self._start_seen_until = None
         # True when this cycle's 0 W request came from the direction hysteresis
         # suppressing a flip (not from a real idle decision): the armed
         # zero-cross timer must survive it (#849).
@@ -10173,16 +10181,34 @@ class ChargeDischargeController:
         shortcut: a started battery read 2 s late with its order still short of
         the demand is cut for a moment; one sample cannot tell it from a wound-up
         order, so use the meter's history if a slow-polled battery shows it.
-        shortcut: the fleet's summed power decides, so one battery still
-        starting next to another already delivering is not capped; track
-        batteries one by one if a mixed fleet shows the cycle.
+        The fleet's summed power decides here. With several batteries charging
+        one may deliver while another starts: see _cap_while_one_starts. On a
+        discharge the ceiling in the mixed-fleet guards already does that job.
         """
         sign = (self.previous_power > 0) - (self.previous_power < 0)
+        if len(self.coordinators) > 1 and new_power > 0:
+            # Kept before the second one joins: its first seconds need it.
+            now = dt_util.utcnow()
+            measured = getattr(self, "_measured_battery_power", lambda: None)()
+            self._recent_demand_w = [
+                (at, demand) for at, demand in getattr(self, "_recent_demand_w", ())
+                if (now - at).total_seconds() <= ENGAGE_CAP_GRACE_S
+            ] + ([] if measured is None else [(now, measured - error)])
         if sign != getattr(self, "_order_sign", 0):
             self._order_sign = sign
             self._order_sign_since = dt_util.utcnow()
         if sign == 0 or (new_power > 0) - (new_power < 0) != sign:
             return new_power
+        charging = [
+            c for c in self.coordinators
+            if (getattr(c, "commanded_charge_power", 0) or 0) > 0
+            and not ChargeDischargeController._is_battery_manual_owned(c)
+            and c not in getattr(self, "_manual_slot_owned", ())
+        ] if sign > 0 and len(self.coordinators) > 1 else []
+        if len(charging) > 1:
+            return ChargeDischargeController._cap_while_one_starts(
+                self, new_power, error, charging
+            )
         if (
             not self._delivered_power_reliable()
             or 0 < self.previous_power * error < self.previous_power ** 2
@@ -10205,6 +10231,108 @@ class ChargeDischargeController:
                 measured, age_s, new_power, capped,
             )
         return capped
+
+    def _cap_while_one_starts(self, new_power, error, charging):
+        """_cap_until_started for several charging batteries, judged one by one.
+
+        A Zendure starting next to a Venus that covers the whole surplus leaves
+        the meter near balance with its order still pending, so neither the
+        summed power nor the meter tells it has not started. While any battery
+        is starting, the total order may not pass the largest demand of the last
+        ENGAGE_CAP_GRACE_S; one sample would cut a right order whenever the
+        meter moves before the readings do.
+        """
+        if not self._delivered_power_reliable() or not self._recent_demand_w:
+            return new_power
+        now = dt_util.utcnow()
+        until = getattr(self, "_start_seen_until", None)
+        if until is not None and now < until:
+            return self.previous_power  # the hand-over is still settling
+        starting = [
+            c for c in charging if ChargeDischargeController._is_battery_starting(self, c)
+        ]
+        covered = [c for c in getattr(self, "_covered_starts", ()) if c in charging]
+        if covered and (
+            error >= 0.5 * sum(c.commanded_charge_power for c in covered)
+            or any(c not in starting for c in covered)
+        ):
+            # It has started: its reading says so, or the meter jumped by the share
+            # that was pending and the reading is on the way. The others give that
+            # share back (see _cover_starting_share), so the total is already right.
+            self._start_seen_until = now + timedelta(seconds=max(
+                ENGAGE_CAP_GRACE_S,
+                *(c.capabilities.readback_latency_s or 0.0 for c in covered),
+            ))
+            return self.previous_power
+        if not starting:
+            return new_power
+        capped = min(new_power, max(0.0, *(demand for _at, demand in self._recent_demand_w)))
+        if capped != new_power:
+            _LOGGER.debug(
+                "PD: %s not started, capping %.0fW at the demand %.0fW",
+                ", ".join(c.name for c in starting), new_power, capped,
+            )
+        return capped
+
+    def _cover_starting_share(self, allocation, headroom_w) -> dict:
+        """Let the charging batteries cover the share of one still starting.
+
+        The split hands a starting battery its share at once, and the others drop
+        by it: ~1 kW went to the grid for the 12-17 s a Zendure takes. They keep
+        carrying it, inside their limits and ``headroom_w``, until it starts. The
+        PD's total stays the demand, so nothing winds up meanwhile.
+        """
+        until = getattr(self, "_start_seen_until", None)
+        if (
+            not self._delivered_power_reliable()
+            or until is not None and dt_util.utcnow() < until
+        ):
+            return allocation
+        active = [c for c, power in allocation.items() if power > 0]
+        starting = [
+            c for c in active if ChargeDischargeController._is_battery_starting(self, c)
+        ]
+        spare = {
+            c: max(0.0, self._battery_power_limit(c, True) - allocation[c])
+            for c in active if c not in starting
+        }
+        total_spare = sum(spare.values())
+        cover = min(sum(allocation[c] for c in starting), total_spare, headroom_w)
+        if cover <= 0:
+            return allocation
+        self._covered_starts = starting
+        return allocation | {
+            c: allocation[c] + int(cover * room / total_spare / 5) * 5
+            for c, room in spare.items()
+        }
+
+    def _is_battery_starting(self, coordinator) -> bool:
+        """Whether a battery ordered to charge has yet to deliver since it began.
+
+        A slow actuator counts from its first order. Any other battery gets the
+        grace first: it normally delivers within it.
+        """
+        delivered = self._coordinator_delivered_power(coordinator)
+        if delivered is None:
+            return False
+        capabilities = coordinator.capabilities
+        slow = capabilities.actuator_latency_s > HOT_PATH_READBACK_MAX_LATENCY_S
+        since = self._charge_engage_started.get(coordinator)
+        order = coordinator.commanded_charge_power
+        if order <= 0 or since is None:
+            return slow and delivered < ENGAGE_STARTED_W
+        silent = delivered < min(ENGAGE_STARTED_W, 0.5 * order)
+        age_s = (dt_util.utcnow() - since).total_seconds()
+        if age_s < max(ENGAGE_CAP_GRACE_S, capabilities.readback_latency_s or 0.0):
+            return slow and silent
+        if not silent:
+            # A short dip to 0 W later on is not another start.
+            self._engage_delivered[coordinator] = since
+            return False
+        engage_grace_s = capabilities.engage_grace_s
+        if engage_grace_s is None:
+            engage_grace_s = DISCHARGE_ENGAGE_GRACE_S
+        return age_s < engage_grace_s and self._engage_delivered.get(coordinator) != since
 
     def _apply_zero_cross_hold(self, new_power, error, stale_recalc=False):
         """ZERO-CROSS HOLD (direction-flip dwell).
@@ -11890,8 +12018,21 @@ class ChargeDischargeController:
             assigned_power + 2.5 * len(selected_batteries) + 1
             < abs(requested_distributed_power)
         )
+        self._covered_starts = []
         if self._phase_power_limiter.enabled:
             new_power = assigned_power if is_charging else -assigned_power
+        elif is_charging and len(selected_batteries) > 1 and not self.no_pd_mode_enabled:
+            headroom = max_total_charge - assigned_power
+            if float(getattr(self, "max_contracted_power", 0) or 0) > 0:
+                # Both deliver for a moment when it starts: not past the breaker.
+                headroom = min(
+                    headroom,
+                    import_cap - sensor_filtered - assigned_power
+                    + (self._measured_battery_power() or 0.0),
+                )
+            power_allocation = ChargeDischargeController._cover_starting_share(
+                self, power_allocation, headroom
+            )
 
         self._log_power_command_plan(
             phase=(

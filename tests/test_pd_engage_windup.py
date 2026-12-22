@@ -292,3 +292,87 @@ def test_a_battery_starting_beside_another_brings_no_more_than_its_share(monkeyp
     # The first one goes on taking the surplus meanwhile, and hands over without a stop.
     assert min(grid for _orders, _flowing, grid in log[10:start]) > -250, log
     assert all(min(orders) > 0 for orders, _flowing, _grid in log[start:]), log
+
+
+def test_discharging_beside_a_starting_battery_does_not_wind_up_either(monkeypatch):
+    """There the discharge ceiling of the mixed-fleet guards holds the order."""
+    log = _Fleet(monkeypatch).run(2100, 30)
+    assert max(-sum(orders) for orders, _flowing, _grid in log) <= 2100 + 2 * DEFAULT_PD_DEADBAND
+
+
+def test_a_late_reading_does_not_cut_the_order_of_a_battery_that_started(monkeypatch):
+    fleet = _Fleet(monkeypatch, telemetry_lag=2)
+    log = fleet.run(-2100, 40)
+    start = next(i for i, (_orders, flowing, _grid) in enumerate(log) if flowing)
+    assert min(sum(orders) for orders, _flowing, _grid in log[start:]) >= 0.9 * 2100, log
+
+
+def test_a_battery_that_never_starts_is_covered_only_for_its_grace(monkeypatch):
+    fleet = _Fleet(monkeypatch, start_after=10_000)
+    (fast, slow), _flowing, _grid = fleet.run(-2100, 35)[28]
+    assert fast > 1.5 * slow
+    # From the next reading outside the deadband: the split and the order of today,
+    # so the write that finds the battery silent and excludes it goes on as before.
+    log = fleet.run(-2200, 5)
+    assert all(fast == slow for (fast, slow), _flowing, _grid in log[1:]), log
+
+
+def test_the_cover_never_takes_the_import_past_the_contracted_power(monkeypatch):
+    fleet = _Fleet(
+        monkeypatch, max_contracted_power=500, _grid_import_cap_w=lambda: 500.0
+    )
+    monkeypatch.setattr(ChargeDischargeController, "_grid_charge_cap_w", lambda _self: 500.0)
+    log = fleet.run(-2100, 30)
+    assert max(grid for _orders, _flowing, grid in log) <= 500 + 2 * DEFAULT_PD_DEADBAND, log
+
+
+def _covering(monkeypatch, **tuning):
+    """The first battery takes 2100 W, the second has read 0 W for 10 s."""
+    fleet = _Fleet(monkeypatch, previous_power=2100.0, **tuning)
+    asyncio.run(fleet._record(fleet.fast, 2100, 0))
+    asyncio.run(fleet._record(fleet.slow, 1050, 0))
+    fleet.fast.data["battery_power"] = 2100.0
+    fleet.now += timedelta(seconds=10)
+    return fleet
+
+
+def _cap(fleet, new_power, error):
+    return ChargeDischargeController._cap_until_started(fleet.controller, new_power, error)
+
+
+def test_a_meter_around_balance_does_not_lift_the_cap(monkeypatch):
+    fleet = _covering(monkeypatch)
+    for error in (20.0, -20.0, 20.0, -20.0, 20.0):
+        fleet.now += timedelta(seconds=1)
+        assert _cap(fleet, 2600.0, error) <= 2120.0
+
+
+@pytest.mark.parametrize("case", ["manual", "excluded", "unreliable"])
+def test_a_battery_that_is_not_starting_does_not_cap(case, monkeypatch):
+    fleet = _covering(monkeypatch)
+    if case == "manual":
+        fleet.slow.battery_manual_mode_enabled = True
+    elif case == "excluded":  # the pool leaves it out, so its order is 0
+        asyncio.run(fleet._record(fleet.slow, 0, 0))
+    else:
+        fleet.slow.capabilities.delivered_power_reliable = False
+    assert _cap(fleet, 2600.0, -20.0) == 2600.0
+
+
+def test_a_short_dip_of_a_battery_that_delivered_is_not_a_start(monkeypatch):
+    """The Venus v3 reads 0 W for 1-4 s every ~123 s."""
+    fleet = _covering(monkeypatch)
+    fleet.slow.data["battery_power"] = 1050.0
+    assert _cap(fleet, 3200.0, -20.0) == 3200.0
+    fleet.now += timedelta(seconds=2)
+    fleet.fast.data["battery_power"] = 0.0
+    assert _cap(fleet, 3200.0, -1000.0) == 3200.0
+
+
+def test_no_cover_beside_a_battery_whose_reading_trails(monkeypatch):
+    fleet = _covering(monkeypatch)
+    allocation = {fleet.fast: 1050, fleet.slow: 1050}
+    cover = ChargeDischargeController._cover_starting_share
+    assert cover(fleet.controller, allocation, 5000.0) == {fleet.fast: 2100, fleet.slow: 1050}
+    fleet.slow.capabilities.delivered_power_reliable = False
+    assert cover(fleet.controller, allocation, 5000.0) == allocation
