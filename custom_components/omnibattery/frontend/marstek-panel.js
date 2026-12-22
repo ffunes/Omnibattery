@@ -54,12 +54,16 @@ const DAILY_OPERATION_SUNSET_ZERO_INTERVALS = 4;
 // fallback; the integration ships de/en/es/fr/nl, mirrored here. `{var}`
 // placeholders are filled by _t(key, vars). Terminology matches the entity
 // names in translations/*.json so the panel reads consistently with HA.
+// Accent hues, in the order the app bar button cycles: green, turquoise, blue, purple, pink, orange.
+const ACCENT_HUES = ["155", "200", "245", "300", "345", "58"];
+
 const I18N = {
   en: {
     subtitle: "Control Panel", statusSurplusHold: "Surplus price hold status", statusDischargeReserve: "Discharge reserve status", statusPredischarge: "Smart pre-discharge status", statusPredictive: "Predictive charging status", statusWeekly: "Weekly full charge status", typeExcluded: "excluded", typeAdditional: "additional", statusTempLimit: "Temperature charge limit status",
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
+    accentToggle: "Change accent color",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     evSlots: "Scheduled slots", evSlotsEmpty: "No scheduled slots. Outside slots the charger is off.", evSlotAdd: "Add slot", evSlotSave: "Save", evSlotCancel: "Cancel", evSlotEdit: "Edit slot", evSlotDelete: "Delete slot", evSlotActive: "Active", evSlotDays: "Days", evSlotStart: "Start", evSlotEnd: "End", evSlotMode: "Mode", evSlotLimit: "Current limit (optional)", evSlotLimitNone: "No limit", evSlotEnabled: "Enabled",
     evSlotModeOff: "Off", evSlotModeFast: "Fast", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + minimum", evSlotModeCheap: "Cheapest hours",
@@ -158,6 +162,7 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
+    accentToggle: "Cambiar color de acento",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     evSlots: "Franjas programadas", evSlotsEmpty: "Sin franjas programadas. Fuera de las franjas el cargador está apagado.", evSlotAdd: "Añadir franja", evSlotSave: "Guardar", evSlotCancel: "Cancelar", evSlotEdit: "Editar franja", evSlotDelete: "Eliminar franja", evSlotActive: "Activa", evSlotDays: "Días", evSlotStart: "Inicio", evSlotEnd: "Fin", evSlotMode: "Modo", evSlotLimit: "Límite de corriente (opcional)", evSlotLimitNone: "Sin límite", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagado", evSlotModeFast: "Rápido", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínimo", evSlotModeCheap: "Horas baratas",
@@ -259,6 +264,7 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
+    accentToggle: "Canviar color d'accent",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     evSlots: "Franges programades", evSlotsEmpty: "Sense franges programades. Fora de les franges el carregador està apagat.", evSlotAdd: "Afegeix franja", evSlotSave: "Desa", evSlotCancel: "Cancel·la", evSlotEdit: "Edita franja", evSlotDelete: "Suprimeix franja", evSlotActive: "Activa", evSlotDays: "Dies", evSlotStart: "Inici", evSlotEnd: "Fi", evSlotMode: "Mode", evSlotLimit: "Límit de corrent (opcional)", evSlotLimitNone: "Sense límit", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagat", evSlotModeFast: "Ràpid", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínim", evSlotModeCheap: "Hores barates",
@@ -355,6 +361,7 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
+    accentToggle: "Akzentfarbe wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     evSlots: "Zeitfenster", evSlotsEmpty: "Keine Zeitfenster konfiguriert. Außerhalb ist das Ladegerät aus.", evSlotAdd: "Zeitfenster hinzufügen", evSlotSave: "Speichern", evSlotCancel: "Abbrechen", evSlotEdit: "Zeitfenster bearbeiten", evSlotDelete: "Zeitfenster löschen", evSlotActive: "Aktiv", evSlotDays: "Tage", evSlotStart: "Beginn", evSlotEnd: "Ende", evSlotMode: "Modus", evSlotLimit: "Stromgrenze (optional)", evSlotLimitNone: "Kein Limit", evSlotEnabled: "Aktiviert",
     evSlotModeOff: "Aus", evSlotModeFast: "Schnell", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + Minimum", evSlotModeCheap: "Günstigste Stunden",
@@ -451,6 +458,7 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
+    accentToggle: "Changer la couleur d'accent",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     evSlots: "Plages programmées", evSlotsEmpty: "Aucune plage programmée. Hors plage, la borne est arrêtée.", evSlotAdd: "Ajouter une plage", evSlotSave: "Enregistrer", evSlotCancel: "Annuler", evSlotEdit: "Modifier la plage", evSlotDelete: "Supprimer la plage", evSlotActive: "Active", evSlotDays: "Jours", evSlotStart: "Début", evSlotEnd: "Fin", evSlotMode: "Mode", evSlotLimit: "Limite de courant (optionnel)", evSlotLimitNone: "Aucune limite", evSlotEnabled: "Activée",
     evSlotModeOff: "Arrêt", evSlotModeFast: "Rapide", evSlotModeSolar: "Solaire", evSlotModeSolarMin: "Solaire + minimum", evSlotModeCheap: "Heures les moins chères",
@@ -547,6 +555,7 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
+    accentToggle: "Accentkleur wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     evSlots: "Geplande tijdvakken", evSlotsEmpty: "Geen geplande tijdvakken. Daarbuiten staat de lader uit.", evSlotAdd: "Tijdvak toevoegen", evSlotSave: "Opslaan", evSlotCancel: "Annuleren", evSlotEdit: "Tijdvak bewerken", evSlotDelete: "Tijdvak verwijderen", evSlotActive: "Actief", evSlotDays: "Dagen", evSlotStart: "Begin", evSlotEnd: "Einde", evSlotMode: "Modus", evSlotLimit: "Stroomlimiet (optioneel)", evSlotLimitNone: "Geen limiet", evSlotEnabled: "Ingeschakeld",
     evSlotModeOff: "Uit", evSlotModeFast: "Snel", evSlotModeSolar: "Zon", evSlotModeSolarMin: "Zon + minimum", evSlotModeCheap: "Goedkoopste uren",
@@ -2202,6 +2211,9 @@ class MarstekVenusPanel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    let hue = null;
+    try { hue = localStorage.getItem("omnibattery:accent-hue"); } catch { /* storage blocked */ }
+    this._accentHue = ACCENT_HUES.includes(hue) ? hue : ACCENT_HUES[0];
     this._hass = null;
     this._panelConfig = {};
     this._built = false;
@@ -2364,6 +2376,7 @@ class MarstekVenusPanel extends HTMLElement {
   _applyTheme() {
     const dark = !this._hass || !this._hass.themes || this._hass.themes.darkMode !== false;
     this.setAttribute("data-theme", dark ? "dark" : "light");
+    this.style.setProperty("--accent-h", this._accentHue);
   }
   _injectFonts() {
     if (document.getElementById("mvem-fonts")) return;
@@ -3530,8 +3543,25 @@ class MarstekVenusPanel extends HTMLElement {
 
     bar.appendChild(brand);
     bar.appendChild(tabs);
+    bar.appendChild(this._accentButton());
     bar.appendChild(this._kofi("kofi-top"));
     return bar;
+  }
+
+  // Each click moves to the next accent color; saved per browser.
+  _accentButton() {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "accent-btn";
+    b.title = this._t("accentToggle");
+    b.setAttribute("aria-label", this._t("accentToggle"));
+    b.innerHTML = `<ha-icon icon="mdi:palette"></ha-icon>`;
+    b.addEventListener("click", () => {
+      this._accentHue = ACCENT_HUES[(ACCENT_HUES.indexOf(this._accentHue) + 1) % ACCENT_HUES.length];
+      try { localStorage.setItem("omnibattery:accent-hue", this._accentHue); } catch { /* storage blocked */ }
+      this._applyTheme();
+    });
+    return b;
   }
 
   // Ko-fi cup: top right on a computer, at the end of every view on a phone.
@@ -5842,8 +5872,8 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="chart-yaxis">${this._yAxisHTML({ yMin: 0, yMax: 100, unit: "%", decimals: 0 })}</div>` +
       `<div class="chart-surface"><svg viewBox="0 0 280 68" width="100%" height="100%" preserveAspectRatio="none">
           <defs><linearGradient id="mv-spark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="var(--accent)" stop-opacity="0.28"/>
-            <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+            <stop offset="0" stop-color="var(--battery)" stop-opacity="0.28"/>
+            <stop offset="1" stop-color="var(--battery)" stop-opacity="0"/>
           </linearGradient></defs>
           <line class="chart-grid" x1="0" y1="0" x2="280" y2="0"/>
           <line class="chart-grid" x1="0" y1="17" x2="280" y2="17"/>
@@ -5851,7 +5881,7 @@ class MarstekVenusPanel extends HTMLElement {
           <line class="chart-grid" x1="0" y1="51" x2="280" y2="51"/>
           <line class="chart-grid" x1="0" y1="68" x2="280" y2="68"/>
           <path class="spark-area" fill="url(#mv-spark)"></path>
-          <path class="spark-line" fill="none" stroke="var(--accent)" stroke-width="2"
+          <path class="spark-line" fill="none" stroke="var(--battery)" stroke-width="2"
             stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
         </svg></div>`;
     const axis = document.createElement("div");
@@ -5913,7 +5943,7 @@ class MarstekVenusPanel extends HTMLElement {
         kind: "line",
         n: data.length,
         xs: null,
-        series: [{ label: "SOC", color: "var(--accent)", data: data.slice() }],
+        series: [{ label: "SOC", color: "var(--battery)", data: data.slice() }],
         yMin: 0,
         yMax: 100,
         unit: "%",
@@ -6702,7 +6732,7 @@ class MarstekVenusPanel extends HTMLElement {
       m.soc == null ? "var(--battery)"
         : m.soc < 20 ? "oklch(0.7 0.18 25)"   // low — red
           : m.soc < 50 ? "oklch(0.82 0.14 75)"  // mid — amber
-            : "var(--battery)";                    // healthy — accent
+            : "var(--battery)";                    // healthy — green
     if (m.soc != null) {
       r.ringFg.setAttribute(
         "stroke-dashoffset",
@@ -7222,7 +7252,7 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // ===== Baterías view =======================================================
-  /** SOC-tiered ring color: <20 red, <50 amber, else accent. */
+  /** SOC-tiered ring color: <20 red, <50 amber, else green. */
   _socColor(soc) {
     if (soc == null) return "var(--battery)";
     if (soc < 20) return "oklch(0.7 0.18 25)";
@@ -9317,7 +9347,8 @@ class MarstekVenusPanel extends HTMLElement {
         --flow-orange: oklch(0.75 0.17 58);
         --flow-blue: oklch(0.70 0.15 245);
         --flow-green: oklch(0.78 0.16 150);
-        --battery: var(--accent);
+        /* Fixed green: energy colors keep their meaning whatever the accent is. */
+        --battery: oklch(0.78 0.15 155);
         --daily-op-solar-window: var(--solar);
         --daily-op-solar-charge: var(--flow-green);
         --daily-op-solar-line: var(--solar);
@@ -9382,7 +9413,7 @@ class MarstekVenusPanel extends HTMLElement {
       .tabs::-webkit-scrollbar { display: none; }
       .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
       .kofi:hover { color: var(--ink-mid); }
-      .kofi-top { margin-left: auto; }
+      .accent-btn { display: flex; flex-shrink: 0; margin-left: auto; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent); --mdc-icon-size: 18px; }
       .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
         display: flex; align-items: center; gap: 9px; padding: 0 17px; height: 100%;
@@ -9664,7 +9695,7 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* chips */
       .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-mid); }
-      .chip-good { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+      .chip-good { color: var(--battery); border-color: oklch(0.78 0.15 155 / 0.35); background: oklch(0.78 0.15 155 / 0.14); }
       .chip-warn { color: oklch(0.82 0.14 75); border-color: oklch(0.82 0.14 75 / 0.35); background: oklch(0.82 0.14 75 / 0.12); }
       .chip-bad { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); background: oklch(0.7 0.18 25 / 0.12); }
 
@@ -9677,7 +9708,7 @@ class MarstekVenusPanel extends HTMLElement {
       .sav-top { display: flex; flex-wrap: wrap; gap: 8px 28px; }
       .sav-fig { display: flex; flex-direction: column; gap: 2px; }
       .sav-fig .num { font-size: 14px; }
-      .sav-gain { color: var(--accent); }
+      .sav-gain { color: var(--battery); }
       .sav-cost { display: flex; flex-direction: column; gap: 6px; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
       .sav-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; }
       .sav-block { display: flex; flex-direction: column; gap: 4px; }
