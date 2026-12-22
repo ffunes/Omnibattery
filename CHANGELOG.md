@@ -5,6 +5,10 @@
 ### Fixed
 
 - **Single-phase car on a three-phase charger** (#1080, PR#1081): each car has its own *Phases* setting, and power and planned charging use the lower of car and charger. Thanks to @Arnoudd.
+- **Battery no longer swings between 0 W and full discharge with a slow grid meter** (#1083): each meter reading now moves the discharge limit once, not every 2 s until the next one. Applies when Omnibattery controls every battery.
+- **No brief charge or discharge against the meter** (#633): with discharge blocked, a load switching off no longer starts a charge while the house imports; with charge blocked, a surplus dropping no longer starts a discharge while it exports.
+- **No import or export spike from a battery slow to start**: while a battery such as the Zendure 2400 AC+ takes its 10-18 s to start, the order no longer grows past what the house needs.
+- **No rejected stop or resume on a Zaptec** (#1077): a power reading from before a pause no longer triggers a second stop, and a car already charging gets no resume.
 
 ## [2.1.0b2] - 2026-12-20
 
