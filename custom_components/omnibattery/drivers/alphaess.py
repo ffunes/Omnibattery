@@ -448,6 +448,7 @@ class AlphaEssModbusDriver(BatteryDriver):
             setpoint_confirm_reliable=True,
             delivered_power_reliable=True,
             independent_power_planes=True,
+            dc_power_measured=True,
             # Dead time ~1.5-3 s before the AC power starts to move.
             actuator_latency_s=3.0,
             # ~90-100 W/s ramp: a typical correction is settled after ~6 s.

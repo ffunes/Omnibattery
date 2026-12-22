@@ -5,7 +5,7 @@
 ### Added
 
 - **Dashboard accent color**: the palette button at the top switches between green, turquoise, blue, purple, pink and orange. The choice is saved in each browser; charge, discharge, solar and grid colors do not change.
-- **Measured efficiency per power level in the diagnostics download**: for the Venus E v3 and Zendure, how much is lost at each charge and discharge power, collected from normal use. Nothing in the control uses it yet.
+- **Measured efficiency per power level in the diagnostics download**: for the Venus E v2 and v3 (also through ESPHome), Zendure, AlphaESS, Indevolt, APsystems EZHI and Hoymiles, how much is lost at each charge and discharge power, collected from normal use. Values that cannot be true are marked. Nothing in the control uses it yet.
 - **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
 - **Battery readings in the diagnostics download**: SOC, cell voltages, power and the rest of the last known values, next to the time each one was read. Serial numbers, MAC, IP and WiFi name are hidden.
 

@@ -655,6 +655,7 @@ class IndevoltDriver(BatteryDriver):
             actuator_latency_s=pace.write_s + RAMP_S,
             readback_latency_s=pace.write_s + pace.read_s + RAMP_S,
             telemetry_liveness_checked=True,
+            dc_power_measured=True,
             discharge_cutoff_range=(float(MIN_TARGET_SOC), 50.0),
         )
         self._read_groups = [

@@ -42,6 +42,9 @@ _MIN_BAND_S = 600.0
 # shortcut: assumes packs of similar size, weigh by capacity if a mixed stack
 # never gets a curve.
 _MAX_PACK_SHARE = 1.4
+# Outside this the two readings are not the two sides of the conversion: one
+# copies the other (~100 %) or they do not cover the same battery.
+_CREDIBLE_PCT = (50.0, 99.0)
 
 
 def _planes_w(data: dict) -> tuple[float, float] | None:
@@ -161,13 +164,15 @@ class PowerProfile:
                 data.get(way, {}).items(), key=lambda item: int(item[0])
             ):
                 out, taken = (dc, ac) if way == "charge" else (ac, dc)
+                efficiency = round(100.0 * out / taken, 1)
                 rows.append({
                     "from_w": int(band),
                     "minutes": round(seconds / 60.0, 1),
                     "ac_w": round(ac * 3_600_000.0 / seconds),
                     "cells_w": round(dc * 3_600_000.0 / seconds),
                     "loss_w": round((taken - out) * 3_600_000.0 / seconds),
-                    "efficiency_pct": round(100.0 * out / taken, 1),
+                    "efficiency_pct": efficiency,
+                    "credible": _CREDIBLE_PCT[0] <= efficiency < _CREDIBLE_PCT[1],
                     "few_data": seconds < _MIN_BAND_S,
                 })
             result[way] = rows

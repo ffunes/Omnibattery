@@ -165,11 +165,23 @@ def test_zendure_profile_uses_the_packs(monkeypatch, clock):
 
 
 @pytest.mark.parametrize("version, measured", [
-    ("v2", False), ("v3", True), ("vA", False), ("vD", False),
+    ("v2", True), ("v3", True), ("vA", False), ("vD", False),
 ])
-def test_only_the_checked_marstek_is_profiled(version, measured):
+def test_marstek_that_mirrors_the_ac_side_is_not_profiled(version, measured):
     driver = MarstekModbusDriver("192.0.2.1", 502, version, client=AsyncMock())
     assert driver.capabilities.dc_power_measured is measured
+
+
+@pytest.mark.parametrize("cells_w, credible", [
+    (-615, True),
+    (-560, False),  # copies the AC side
+    (-280, False),  # more out than in: one of two units
+    (-1200, False),
+])
+def test_readings_that_cannot_be_true_are_marked(monkeypatch, clock, cells_w, credible):
+    profile = _profile(monkeypatch)
+    _run(profile, clock, _battery(ac_power=560, battery_power=cells_w), 60)
+    assert profile.diagnostics("b1")["discharge"][0]["credible"] is credible
 
 
 def test_diagnostics_block(monkeypatch, clock):

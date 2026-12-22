@@ -580,6 +580,7 @@ class HoymilesMqttDriver(BatteryDriver):
             has_daily_energy_counters=True, has_nominal_capacity=False,
             setpoint_confirm_reliable=False, actuator_latency_s=1.8,
             readback_latency_s=4.0,
+            dc_power_measured=True,  # V x I, battery_dc_power
         )
 
     def _merge_battery(self, data: dict) -> None:

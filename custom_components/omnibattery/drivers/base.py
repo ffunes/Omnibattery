@@ -451,9 +451,10 @@ class DriverCapabilities:
     # AC_PORT_POWER_KEY with independent PV, ``ac_power`` without (#1010).
     ac_port_metered: bool = False
 
-    # True once checked on hardware that the AC port and the cells are read
-    # separately: ``battery_dc_power`` when published, else ``battery_power``.
-    # Turns on the efficiency per power level in the diagnostics.
+    # True if the driver publishes the AC port and the cells separately:
+    # ``battery_dc_power`` when published, else ``battery_power``. Turns on the
+    # efficiency per power level in the diagnostics, which marks the readings
+    # that cannot be true. Checked on hardware: Venus E v3 and Zendure.
     dc_power_measured: bool = False
 
     # Approximate physical response time (seconds) after issuing a setpoint. The
