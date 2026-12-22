@@ -30,7 +30,7 @@
     "ocpp>=2.1.0",
     "pymodbus>=3.8.0"
   ],
-  "version": "2.1.0b2",
+  "version": "2.1.0b3",
   "zeroconf": [
     "_modbus._tcp.local."
   ]
