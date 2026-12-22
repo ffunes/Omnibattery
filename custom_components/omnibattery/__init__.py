@@ -10162,6 +10162,14 @@ class ChargeDischargeController:
         a battery that starts normally has not shown power yet on lagging
         telemetry, and capping it then only slowed it.
 
+        A battery that has started but still reads 0 W leaves the meter near
+        balance, and the deadbeat near 0 with it: capping there cut a right order.
+        So not on telemetry known to trail (Anker, #522), nor while the meter asks
+        to take back part of the order, which only a started battery explains.
+
+        shortcut: a started battery read 2 s late with its order still short of
+        the demand is cut for a moment; one sample cannot tell it from a wound-up
+        order, so use the meter's history if a slow-polled battery shows it.
         shortcut: the fleet's summed power decides, so one battery still
         starting next to another already delivering is not capped; track
         batteries one by one if a mixed fleet shows the cycle.
@@ -10171,6 +10179,11 @@ class ChargeDischargeController:
             self._order_sign = sign
             self._order_sign_since = dt_util.utcnow()
         if sign == 0 or (new_power > 0) - (new_power < 0) != sign:
+            return new_power
+        if (
+            not self._delivered_power_reliable()
+            or 0 < self.previous_power * error < self.previous_power ** 2
+        ):
             return new_power
         age_s = (dt_util.utcnow() - self._order_sign_since).total_seconds()
         if not ENGAGE_CAP_GRACE_S <= age_s < DISCHARGE_ENGAGE_GRACE_S:
