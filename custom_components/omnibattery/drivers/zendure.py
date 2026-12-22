@@ -288,17 +288,23 @@ def _pack_power_w(
     """Return the power at the cells, + charge / - discharge, or None if incomplete.
 
     ``battery_power`` reads the same as the AC port (#556). The packs meter the
-    cells, but without a sign, so it comes from ``battery_power``.
+    cells, but without a sign: it comes from each pack's own current, because
+    near full one pack can discharge into another, else from ``battery_power``.
     """
     if not packs or (pack_count is not None and pack_count != len(packs)):
         return None
-    powers = [pack.get("power") for pack in packs]
-    if any(power is None for power in powers):
-        return None
-    total = sum(abs(power) for power in powers)
-    if total and not battery_power:
-        return None
-    return -total if battery_power < 0 else total
+    total = 0
+    for pack in packs:
+        power = pack.get("power")
+        if power is None:
+            return None
+        # int16, sent as signed or as its unsigned two's complement.
+        current = pack.get("batcur") or 0
+        sign = (current - 65536 if current > 32767 else current) or battery_power
+        if power and not sign:
+            return None
+        total += abs(power) if sign > 0 else -abs(power)
+    return total
 
 
 # Numeric per-pack sensor fields. Each becomes a sensor entity per pack; sn /

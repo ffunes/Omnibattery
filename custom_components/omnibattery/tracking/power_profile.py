@@ -37,6 +37,11 @@ _MAX_STEP = 0.2  # a larger change between two samples is a ramp, not a level
 # for a few seconds: wait this long after the last one.
 _SETTLE_S = 10.0
 _MIN_BAND_S = 600.0
+# Each pack's meter has its own gain error (~7 % on a Zendure), which only
+# averages out while the packs share the power. Times the even share.
+# shortcut: assumes packs of similar size, weigh by capacity if a mixed stack
+# never gets a curve.
+_MAX_PACK_SHARE = 1.4
 
 
 def _planes_w(data: dict) -> tuple[float, float] | None:
@@ -52,6 +57,14 @@ def _planes_w(data: dict) -> tuple[float, float] | None:
     if any(abs(data.get(key) or 0.0) > _FOREIGN_W for key in foreign):
         return None
     return float(ac), float(dc)
+
+
+def _packs_uneven(data: dict) -> bool:
+    """Whether one pack carries much more of the power than the others."""
+    powers = []
+    while (power := data.get(f"pack{len(powers) + 1}_power")) is not None:
+        powers.append(abs(power))
+    return len(powers) > 1 and max(powers) * len(powers) > _MAX_PACK_SHARE * sum(powers)
 
 
 def _is_step(before: float, after: float) -> bool:
@@ -112,6 +125,8 @@ class PowerProfile:
             stepped_at = now
         self._last[key] = (now, ac, dc, stepped_at)
         if now - stepped_at < _SETTLE_S:
+            return
+        if abs(ac) > _IDLE_W and _packs_uneven(coordinator.data):
             return
         self._add(key, ac, dc, now - before)
 

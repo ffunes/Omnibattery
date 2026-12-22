@@ -136,6 +136,26 @@ def test_zendure_cell_power_takes_its_sign_from_battery_power():
     assert _pack_power_w([], None, -559) is None
 
 
+def test_zendure_pack_discharging_into_the_other_is_subtracted():
+    """Seen on a 2400 AC+ near full: 399 W from the grid, packs 101 and 461 W."""
+    for raw in (-19, 65536 - 19):
+        packs = [{"power": 101, "batcur": raw}, {"power": 461, "batcur": 88}]
+        assert _pack_power_w(packs, 2, 399) == 360
+        assert _pack_power_w(packs, 2, 0) == 360  # the currents give the direction
+    packs = [{"power": 330, "batcur": -63}, {"power": 266, "batcur": 0}]
+    assert _pack_power_w(packs, 2, -559) == -596
+
+
+def test_uneven_packs_are_left_out(monkeypatch, clock):
+    """One pack's meter error does not average out when it carries most of it."""
+    level = {"ac_delivered_power": 1493, "battery_power": 1493, "battery_dc_power": 1501}
+    profile = _profile(monkeypatch)
+    _run(profile, clock, _battery(**level, pack1_power=336, pack2_power=1165), 60)
+    assert profile.diagnostics("b1")["charge"] == []
+    _run(profile, clock, _battery(**level, pack1_power=680, pack2_power=821), 60)
+    assert profile.diagnostics("b1")["charge"] != []
+
+
 def test_zendure_profile_uses_the_packs(monkeypatch, clock):
     profile = _profile(monkeypatch)
     _run(profile, clock, _battery(
