@@ -8,6 +8,7 @@ import math
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import partial
 # ponytail: the `datetime` platform submodule overwrites the package-level name
 # `datetime` once HA loads it; runtime code uses this alias, annotations stay.
 from datetime import datetime as _datetime
@@ -278,6 +279,7 @@ from .infra.device_lookup import get_entry_device
 from .no_battery import has_batteries, remove_battery_entities
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
+from .tracking.power_profile import PowerProfile
 from .tracking.savings_tracker import (
     DirectionalEnergyTracker,
     SavingsTracker,
@@ -1528,6 +1530,7 @@ class ChargeDischargeController:
         self._consumption_tracker = None
         self._savings_tracker = None
         self._directional_energy = None
+        self._power_profile = None
         self._accumulation_frozen = False
         self._daily_operation_timeline = None
         self.daily_operation_timeline = None
@@ -13451,6 +13454,16 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         controller._directional_energy = DirectionalEnergyTracker(hass, controller)
         await controller._directional_energy.async_load()
 
+    # Efficiency per power level, for the diagnostics download only.
+    profiled = [c for c in coordinators if c.capabilities.dc_power_measured]
+    if profiled:
+        controller._power_profile = PowerProfile(hass, entry.entry_id)
+        await controller._power_profile.async_load()
+        for coordinator in profiled:
+            entry.async_on_unload(coordinator.async_add_listener(
+                partial(controller._power_profile.sample, coordinator)
+            ))
+
     # Restore weekly charge completion state from previous session
     await controller._weekly_charge_mgr.load_state()
     await controller._charge_delay_mgr.load_state()
@@ -13981,6 +13994,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         directional = getattr(controller, "_directional_energy", None)
         if directional is not None:
             await _persist("directional energy", directional.async_save)
+
+        power_profile = getattr(controller, "_power_profile", None)
+        if power_profile is not None:
+            await _persist("battery power profile", power_profile.async_save)
 
         if controller:
             timeline = getattr(controller, "_daily_operation_timeline", None)
