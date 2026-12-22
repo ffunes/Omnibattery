@@ -427,6 +427,20 @@ def _driver_info(coordinator) -> dict[str, Any]:
     }
 
 
+def _power_profile_info(controller, coordinator) -> dict[str, Any]:
+    """Measured efficiency per power level, with what is needed to compare units."""
+    profile = getattr(controller, "_power_profile", None)
+    if profile is None or not coordinator.capabilities.dc_power_measured:
+        return {}
+    data = coordinator.data or {}
+    return _json_safe({
+        "firmware": coordinator.driver.software_version(data) or data.get("ems_version"),
+        "max_charge_power_w": coordinator.max_charge_power,
+        "max_discharge_power_w": coordinator.max_discharge_power,
+        **profile.diagnostics(coordinator.device_key),
+    })
+
+
 def _tracker_info(controller, coordinator) -> dict[str, Any]:
     """Non-responsive exclusion state for one battery (side-effect free)."""
     tracker = getattr(controller, "_non_responsive", None)
@@ -890,6 +904,7 @@ async def async_get_config_entry_diagnostics(
             "health": coord.health_snapshot(),
             "driver": _driver_info(coord),
             "tracker": _tracker_info(controller, coord),
+            "power_profile": _power_profile_info(controller, coord),
             "runtime": {
                 "battery_manual_mode_enabled": bool(
                     getattr(coord, "battery_manual_mode_enabled", False)

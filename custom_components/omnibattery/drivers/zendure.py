@@ -54,6 +54,7 @@ from .base import (
     DriverContext,
     DriverReconciliation,
     DriverTraits,
+    BATTERY_DC_POWER_KEY,
     DELIVERED_AC_POWER_KEY,
     LFP_CELL_VOLTAGE_PROFILE,
     ReadGroup,
@@ -279,6 +280,26 @@ def _reported_capacity_kwh(packs: list[dict], pack_count: int | None) -> float |
     if len(set(serials)) != len(serials):
         return None
     return round(sum(capacities), 2)
+
+
+def _pack_power_w(
+    packs: list[dict], pack_count: int | None, battery_power: float
+) -> float | None:
+    """Return the power at the cells, + charge / - discharge, or None if incomplete.
+
+    ``battery_power`` reads the same as the AC port (#556). The packs meter the
+    cells, but without a sign, so it comes from ``battery_power``.
+    """
+    if not packs or (pack_count is not None and pack_count != len(packs)):
+        return None
+    powers = [pack.get("power") for pack in packs]
+    if any(power is None for power in powers):
+        return None
+    total = sum(abs(power) for power in powers)
+    if total and not battery_power:
+        return None
+    return -total if battery_power < 0 else total
+
 
 # Numeric per-pack sensor fields. Each becomes a sensor entity per pack; sn /
 # model / state ride along as attributes on the SoC sensor (see PackFieldSensor).
@@ -598,6 +619,7 @@ class ZendureLocalDriver(BatteryDriver):
             has_daily_energy_counters=False,
             setpoint_confirm_reliable=False,  # HTTP report echoes the previous limit for ~2 s
             independent_power_planes=False,  # AC and cell power read identical (#556)
+            dc_power_measured=True,      # sum of the packs, battery_dc_power
             actuator_latency_s=3.0,      # HTTP write + ~2-3 s engage/echo latency
             cell_voltage_profile=LFP_CELL_VOLTAGE_PROFILE,  # publishes max_cell_voltage
         )
@@ -760,7 +782,7 @@ class ZendureLocalDriver(BatteryDriver):
             snapshot = {
                 k: v for k, v in snapshot.items()
                 if k in keys
-                or k in ("max_charge_power", "battery_total_energy", DELIVERED_AC_POWER_KEY, "soc_status")
+                or k in ("max_charge_power", "battery_total_energy", DELIVERED_AC_POWER_KEY, BATTERY_DC_POWER_KEY, "soc_status")
                 or _PACK_KEY_RE.match(k)
             }
 
@@ -913,6 +935,9 @@ class ZendureLocalDriver(BatteryDriver):
         pack_in = props.get("packInputPower", 0)
         out_pack = props.get("outputPackPower", 0)
         snapshot["battery_power"] = out_pack - pack_in
+        snapshot[BATTERY_DC_POWER_KEY] = _pack_power_w(
+            packs, props.get("packNum"), out_pack - pack_in
+        )
 
         # battery_power is cell-side: on a unit with PV on its own DC bus it reads
         # "charging" from the sun with nothing crossing the AC port, so consumers

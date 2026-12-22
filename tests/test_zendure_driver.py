@@ -698,7 +698,7 @@ async def test_read_telemetry_key_filter():
     assert {"battery_soc", "battery_power"} <= set(snap)
     extras = set(snap) - {
         "battery_soc", "battery_power", "max_charge_power", "ac_delivered_power",
-        "battery_total_energy",
+        "battery_total_energy", "battery_dc_power",
     }
     assert all(re.match(r"pack\d+_", k) for k in extras)
 
