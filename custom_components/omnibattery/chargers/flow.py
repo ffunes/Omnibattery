@@ -362,9 +362,6 @@ class ChargerOptionsFlowMixin:
                 self._pending_charger = {
                     **defaults, **current, **data, **cleared, "charger_key": key,
                 }
-                if int(data["phases"]) == 1:
-                    for vehicle in self._pending_charger.get("vehicles", []):
-                        vehicle.pop("vehicle_phases", None)
                 if OCPP_ONLY:
                     self.config_data["chargers"] = [self._pending_charger]
                     return await self._save_and_finish()

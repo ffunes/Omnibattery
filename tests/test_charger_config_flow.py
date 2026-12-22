@@ -293,7 +293,7 @@ async def test_one_phase_charger_hides_and_drops_vehicle_phase_setting(monkeypat
     assert "vehicle_phases" not in saved[0]["chargers"][0]["vehicles"][0]
 
 
-async def test_changing_charger_to_one_phase_clears_stored_vehicle_phases():
+async def test_changing_charger_to_one_phase_keeps_stored_vehicle_phases():
     stored = {
         **ENTITY_CHARGER,
         "phases": 3,
@@ -304,7 +304,7 @@ async def test_changing_charger_to_one_phase_clears_stored_vehicle_phases():
     data = {**ENTITY_CHARGER, "phases": "1"}
     await flow.async_step_charger_edit(data)
     await flow.async_step_charger_departures({})
-    assert "vehicle_phases" not in saved[0]["chargers"][0]["vehicles"][0]
+    assert saved[0]["chargers"][0]["vehicles"][0]["vehicle_phases"] == 1
 
 
 async def test_vehicle_phase_setting_defaults_to_charger_and_can_be_overridden(monkeypatch):
