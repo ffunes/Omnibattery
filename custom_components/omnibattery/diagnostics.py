@@ -416,6 +416,14 @@ def _curtailment_info(controller) -> dict[str, object]:
     }
 
 
+def _telemetry_info(coordinator) -> dict[str, Any]:
+    """Last known readings, without the identifiers among them."""
+    data = _json_safe(coordinator.data or {})
+    # Per-pack serials have numbered keys (pack1_sn, pack1_serial_number).
+    serials = {key for key in data if key.endswith(("_sn", "_serial_number"))}
+    return async_redact_data(data, TO_REDACT | serials)
+
+
 def _driver_info(coordinator) -> dict[str, Any]:
     """Static driver traits (no host/serial, which are identifiers)."""
     driver = coordinator.driver
@@ -917,6 +925,8 @@ async def async_get_config_entry_diagnostics(
     batteries = [
         {
             "health": coord.health_snapshot(),
+            # Last known values; health.last_update_times says how old they are.
+            "telemetry": _telemetry_info(coord),
             "driver": _driver_info(coord),
             "tracker": _tracker_info(controller, coord),
             "power_profile": _power_profile_info(controller, coord),

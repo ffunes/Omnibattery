@@ -31,7 +31,9 @@ def test_unknown_or_missing_brand_falls_back_to_default(caplog):
 def test_diagnostics_redaction_set_is_pinned():
     expected = {
         "host", "username", "password", "serial", "serial_port",
-        "ip_address", "mac",
+        "ip_address", "mac", "device_id",
+        # Identifiers among the readings (diagnostics "telemetry" section).
+        "mac_address", "sn_code", "esp_ip", "esp_ssid",
     }
     # Diagnostics also redact the managed EV charger's secret and id.
     assert set(TO_REDACT) == expected | {"auth_secret", "charge_point_id"}

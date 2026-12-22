@@ -400,7 +400,7 @@ class MarstekModbusDriver(BatteryDriver):
     LABEL = "Marstek Venus"
     MANUFACTURER = "Marstek"
     DEFAULT_MODEL = "Venus"
-    REDACT_KEYS = frozenset({"serial_port"})
+    REDACT_KEYS = frozenset({"serial_port", "sn_code"})
 
     @classmethod
     def traits_for(cls, battery_config) -> DriverTraits:

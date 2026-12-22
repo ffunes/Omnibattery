@@ -198,6 +198,7 @@ class HoymilesMqttDriver(BatteryDriver):
     """Push telemetry and external-power control for one Hoymiles system."""
 
     BRAND = "hoymiles"
+    REDACT_KEYS = frozenset({"device_id"})  # same value as host
     SETUP = HOYMILES_SETUP
     TRAITS = DriverTraits(
         supports_voltage_taper=False, capacity_field="optional", min_soc_range=(0, 30, 10)

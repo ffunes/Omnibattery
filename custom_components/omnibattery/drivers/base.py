@@ -761,7 +761,9 @@ class BatteryDriver(ABC):
     DEFAULT_MODEL: str = ""     # device registry model when ``model_label`` is None
     # Config keys of this brand to redact from diagnostics. The generic keys
     # live here; ``registry.redact_keys()`` unions every registered class.
-    REDACT_KEYS: frozenset[str] = frozenset({"host", "serial", "ip_address", "mac"})
+    REDACT_KEYS: frozenset[str] = frozenset(
+        {"host", "serial", "ip_address", "mac", "mac_address"}
+    )
 
     TRAITS: DriverTraits = DriverTraits()
     # Config flow steps of this brand. ``None`` = no steps are generated for the

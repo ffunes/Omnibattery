@@ -402,6 +402,7 @@ class EsphomeEntityDriver(BatteryDriver):
 
     BRAND = "esphome"
     SETUP = ESPHOME_SETUP
+    REDACT_KEYS = frozenset({"esp_ip", "esp_ssid"})
     LABEL = "Marstek via LilyGo RS485 (ESPHome)"
     MANUFACTURER = "Marstek"
     DEFAULT_MODEL = "Venus"
