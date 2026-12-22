@@ -184,7 +184,7 @@ def _battery(name, **capabilities):
         name=name, is_available=True, _is_shutting_down=False, max_soc=100, min_soc=10,
         data={"battery_soc": 50, "battery_power": 0.0},
         driver=SimpleNamespace(
-            ac_contribution_w=lambda data: data["battery_power"],
+            ac_contribution_w=lambda data, *_order: data["battery_power"],
             is_self_managed=lambda _data: False,
         ),
         capabilities=SimpleNamespace(**{
@@ -237,6 +237,8 @@ class _Fleet:
             _is_battery_manual_owned=ChargeDischargeController._is_battery_manual_owned,
             _coordinator_delivered_power=ChargeDischargeController._coordinator_delivered_power,
             _last_commanded_net_sign={}, _charge_engage_started={}, _discharge_engage_started={},
+            _engage_delivered={}, _recent_demand_w=[],
+            _battery_power_limit=lambda _battery, _is_charging: 2500.0,
         )
         c.__dict__.update(tuning)
         c._power_distribution._rebalance_expired_load_sharing_hold = _async_false
@@ -262,7 +264,7 @@ class _Fleet:
         self.order[battery] = net
 
     def run(self, house_w, seconds):
-        """Returns [(total order, W flowing in the slow battery)], one per second."""
+        """Returns [(order of each battery, W flowing in the slow one, grid W)], one per second."""
         log = []
         for i in range(seconds):
             self.now += timedelta(seconds=1)
@@ -277,20 +279,16 @@ class _Fleet:
             grid = house_w + sum(self.flowing.values()) + i % 2
             self.meter["state"] = _state(grid, self.now)
             asyncio.run(self.controller._run_control_cycle(now=self.now))
-            log.append((sum(self.order.values()), self.flowing[self.slow]))
+            log.append((tuple(self.order.values()), self.flowing[self.slow], grid))
         return log
 
 
-@pytest.mark.parametrize("house_w", [-2100, 2100], ids=["charge", "discharge"])
-def test_order_does_not_wind_up_while_one_of_two_batteries_starts(house_w, monkeypatch):
-    fleet = _Fleet(monkeypatch)
-    # The discharge ceiling (mixed-fleet guards) would hide the PD's own order.
-    monkeypatch.setattr(
-        "custom_components.omnibattery.apply_guards", lambda _c, new_power, _grid: new_power
-    )
-    log = fleet.run(house_w, 15)
+def test_a_battery_starting_beside_another_brings_no_more_than_its_share(monkeypatch):
+    log = _Fleet(monkeypatch, start_after=15).run(-2100, 30)
 
-    late = [abs(order) for order, flowing in log[4:] if flowing == 0]
-    assert late and max(late) <= abs(house_w) + DEFAULT_PD_DEADBAND, (
-        f"order wound up past the {abs(house_w)} W demand while one battery read 0 W: {late}"
-    )
+    start = next(i for i, (_orders, flowing, _grid) in enumerate(log) if flowing)
+    imported = max(grid for _orders, _flowing, grid in log[start:])
+    assert imported <= 2100 / 2 + 2 * DEFAULT_PD_DEADBAND, f"{imported:.0f} W imported: {log}"
+    # The first one goes on taking the surplus meanwhile, and hands over without a stop.
+    assert min(grid for _orders, _flowing, grid in log[10:start]) > -250, log
+    assert all(min(orders) > 0 for orders, _flowing, _grid in log[start:]), log
