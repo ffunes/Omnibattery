@@ -9404,7 +9404,7 @@ class MarstekVenusPanel extends HTMLElement {
       .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
       .brand .logo {
         width: 36px; height: 36px; border-radius: 11px; cursor: pointer;
-        box-shadow: 0 5px 16px oklch(0.78 0.15 var(--accent-h) / 0.4);
+        box-shadow: 0 0 16px oklch(0.78 0.15 var(--accent-h) / 0.4);
       }
       .brand .bt-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; }
       .brand .bt-sub { font-size: 11px; color: var(--ink-dim); }
