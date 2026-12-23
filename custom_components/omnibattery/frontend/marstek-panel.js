@@ -96,13 +96,14 @@ const I18N = {
     excludedDevices: "Excluded devices",
     importing: "Importing", exporting: "Exporting",
     charging: "Charging", discharging: "Discharging", idle: "Idle",
-    selfConsumptionSuffix: "% self-consumption", units: "units",
+    selfSufficiencySuffix: "% self-sufficient", units: "units",
     charge: "Charge", discharge: "Discharge", availOf: "of {value} available",
     charged: "Charged", discharged: "Discharged",
     gridImport: "Grid imported", gridExport: "Grid exported",
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
     diagTitle: "Integration status",
     diagIntegration: "Integration", diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
+    limitedByTemp: "Limited by temperature",
     diagActiveBatteries: "Active batteries", diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
@@ -195,13 +196,14 @@ const I18N = {
     excludedDevices: "Disp. excluidos",
     importing: "Importando", exporting: "Exportando",
     charging: "Cargando", discharging: "Descargando", idle: "Reposo",
-    selfConsumptionSuffix: "% autoconsumo", units: "uds",
+    selfSufficiencySuffix: "% autosuficiencia", units: "uds",
     charge: "Carga", discharge: "Descarga", availOf: "de {value} disponibles",
     charged: "Cargada", discharged: "Descargada",
     gridImport: "Red importada", gridExport: "Red exportada",
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
     diagTitle: "Estado de la integración",
     diagIntegration: "Integración", diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
+    limitedByTemp: "Limitado por temperatura",
     diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
@@ -297,13 +299,14 @@ const I18N = {
     excludedDevices: "Disp. exclosos",
     importing: "Important", exporting: "Exportant",
     charging: "Carregant", discharging: "Descarregant", idle: "Repòs",
-    selfConsumptionSuffix: "% autoconsum", units: "uts",
+    selfSufficiencySuffix: "% autosuficiència", units: "uts",
     charge: "Càrrega", discharge: "Descàrrega", availOf: "de {value} disponibles",
     charged: "Carregada", discharged: "Descarregada",
     gridImport: "Xarxa importada", gridExport: "Xarxa exportada",
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
     diagTitle: "Estat de la integració",
     diagIntegration: "Integració", diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
+    limitedByTemp: "Limitat per temperatura",
     diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
@@ -394,13 +397,14 @@ const I18N = {
     excludedDevices: "Ausgeschl. Geräte",
     importing: "Bezug", exporting: "Einspeisung",
     charging: "Laden", discharging: "Entladen", idle: "Bereit",
-    selfConsumptionSuffix: "% Eigenverbrauch", units: "Einh.",
+    selfSufficiencySuffix: "% Autarkie", units: "Einh.",
     charge: "Laden", discharge: "Entladen", availOf: "von {value} verfügbar",
     charged: "Geladen", discharged: "Entladen",
     gridImport: "Netzbezug", gridExport: "Netzeinspeisung",
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
     diagTitle: "Integrationsstatus",
     diagIntegration: "Integration", diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
+    limitedByTemp: "Temperaturbedingt gedrosselt",
     diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
@@ -491,13 +495,14 @@ const I18N = {
     excludedDevices: "Appareils exclus",
     importing: "Importation", exporting: "Exportation",
     charging: "Charge", discharging: "Décharge", idle: "Repos",
-    selfConsumptionSuffix: "% autoconsommation", units: "unités",
+    selfSufficiencySuffix: "% autosuffisance", units: "unités",
     charge: "Charge", discharge: "Décharge", availOf: "sur {value} disponibles",
     charged: "Chargée", discharged: "Déchargée",
     gridImport: "Réseau importé", gridExport: "Réseau exporté",
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
     diagTitle: "État de l'intégration",
     diagIntegration: "Intégration", diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
+    limitedByTemp: "Limitation thermique",
     diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
@@ -588,13 +593,14 @@ const I18N = {
     excludedDevices: "Uitgesloten app.",
     importing: "Invoer", exporting: "Teruglevering",
     charging: "Laden", discharging: "Ontladen", idle: "Rust",
-    selfConsumptionSuffix: "% zelfconsumptie", units: "stuks",
+    selfSufficiencySuffix: "% zelfvoorzienend", units: "stuks",
     charge: "Laden", discharge: "Ontladen", availOf: "van {value} beschikbaar",
     charged: "Geladen", discharged: "Ontladen",
     gridImport: "Net ingevoerd", gridExport: "Net teruggeleverd",
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
     diagTitle: "Integratiestatus",
     diagIntegration: "Integratie", diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
+    limitedByTemp: "Begrensd door temperatuur",
     diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
@@ -5457,10 +5463,10 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(this._r.nHome.node, this._homeEntityId(this._hass));
     this._linkMoreInfo(this._r.nBatt.node, battEid);
 
-    // self-consumption chip, bottom-centre of the scene
+    // self-sufficiency chip, bottom-centre of the scene
     const self = document.createElement("div");
     self.className = "scene-self";
-    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfConsumptionSuffix")}`;
+    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfSufficiencySuffix")}`;
     sq.appendChild(self);
 
     wrap.appendChild(sq);
@@ -6571,7 +6577,9 @@ class MarstekVenusPanel extends HTMLElement {
         let tone = "good";
         if (raw.includes("blocked") || raw.includes("pause") || raw.includes("backup")) tone = "warn";
         else if (raw === "initializing") tone = "neutral";
-        return { text: disp, tone };
+        const temp = (so.attributes && so.attributes.temperature_charge_limit) || {};
+        const limited = Object.values(temp).some((battery) => battery.limiting);
+        return { text: limited ? `${disp} - ${this._t("limitedByTemp")}` : disp, tone };
       }
       case K.phaseProtection: {
         const limited = so.attributes && so.attributes.limited_batteries;
@@ -6725,7 +6733,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._patchEdge("home", "mv-e-home", "var(--home)", home > 0.05, true, home);
     this._patchEdge("batt", "mv-e-batt", "var(--battery)", Math.abs(battery) > 0.05, battery > 0, battery);
 
-    // hub self-consumption
+    // hub self-sufficiency: share of the house consumption not bought from the grid
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
@@ -9630,7 +9638,7 @@ class MarstekVenusPanel extends HTMLElement {
       .scene-stage.wide .lbl-bottom { transform: translate(-50%, 0); }
       /* phone width: the 16:9 stage is ~200px tall, so the bottom row has no
          room for the battery badge (SOC is in the hero card) and the
-         self-consumption chip wraps to two lines so it stays in the
+         self-sufficiency chip wraps to two lines so it stays in the
          bottom-left corner, clear of the battery label at x=30%. */
       @container (max-width: 560px) {
         .scene-stage.wide .lbl-bottom .lbl-badge { display: none; }

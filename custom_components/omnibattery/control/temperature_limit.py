@@ -95,6 +95,30 @@ class TemperatureChargeLimitManager:
             return limit
         return self._apply(coordinator, limit, False)
 
+    def _is_limiting(self, coordinator) -> bool:
+        """Whether the battery works right now at a ceiling its temperature lowered.
+
+        A derated battery only has a lower ceiling: it may be idle, or need less.
+        """
+        c = self._controller
+        # Orders given by hand do not go through this limit.
+        if c.manual_mode_enabled or coordinator in c._manual_slot_owned:
+            return False
+        if coordinator in c._active_charge_batteries:
+            full = coordinator.max_charge_power
+            ceiling = self.apply_temperature_limit(coordinator, full)
+            order = coordinator.commanded_charge_power
+        elif coordinator in c._active_discharge_batteries:
+            full = coordinator.max_discharge_power
+            ceiling = self.apply_discharge_limit(coordinator, full)
+            order = coordinator.commanded_discharge_power
+        else:
+            return False
+        # Near full or empty a battery takes less than its order on its own. The
+        # slack covers rounding and a ceiling that has moved since the order.
+        delivered = abs(c._coordinator_delivered_power(coordinator) or 0)
+        return 0 < ceiling < full and order >= 0.95 * ceiling and delivered >= 0.9 * ceiling
+
     def get_status(self) -> dict:
         """Return per-battery thermal-derate diagnostics for the status sensor."""
         c = self._controller
@@ -107,6 +131,7 @@ class TemperatureChargeLimitManager:
             except (TypeError, ValueError):
                 temp_f = None
             factor = self._derate_factor(temp_f) if temp_f is not None else 1.0
+            derating = c.temp_charge_limit_enabled and temp_f is not None and factor < 1.0
             status[coordinator.name] = {
                 "enabled": c.temp_charge_limit_enabled,
                 "apply_discharge": c.temp_limit_apply_discharge,
@@ -115,6 +140,7 @@ class TemperatureChargeLimitManager:
                 "band_c": c._temp_charge_limit_band_c,
                 "floor_pct": c._temp_charge_limit_floor_pct,
                 "derate_factor": round(factor, 3),
-                "derating": c.temp_charge_limit_enabled and temp_f is not None and factor < 1.0,
+                "derating": derating,
+                "limiting": derating and self._is_limiting(coordinator),
             }
         return status
