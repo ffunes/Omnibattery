@@ -1486,3 +1486,21 @@ def test_the_paid_hold_start_check_takes_an_aware_now(monkeypatch):
     )
     assert projection.plan is not None
     assert manager._planner_fallback_logged is False
+
+
+def test_room_prices_use_each_days_own_reference(monkeypatch):
+    """PR #1091: Smart Pre-Discharge sells tomorrow above tomorrow's average, not today's."""
+    from custom_components.omnibattery.pricing.engine import PricingManager
+    from tests import test_predictive_sweep as sw
+
+    tomorrow = (sw.DAY + timedelta(days=1)).date()
+    monkeypatch.setattr(PricingManager, "_dp_price_discharge_threshold", lambda self: 0.15)
+    monkeypatch.setattr(
+        PricingManager, "_dp_price_discharge_references",
+        lambda self, now, fallback: lambda day: 0.25 if day == tomorrow else fallback,
+    )
+    outcome, _c = _room_engine(
+        monkeypatch, case=("1x10k-800", 15, "flat0.4", "neg-noon", True, "sunny", "09:00"))
+    prices = {s.start: s.price for s in outcome.request.price_slots}
+    room = [t for t in outcome.request.room_export_prices if t.date() == tomorrow]
+    assert room and all(prices[t] > 0.25 for t in room)

@@ -1950,6 +1950,51 @@ class PricingManager:
             seconds += duration
         return weighted / seconds
 
+    def _dp_blocked_price_slots(
+        self, now: datetime, horizon_end: datetime, price_block: float
+    ) -> list[PriceSlot]:
+        """Price-block slots using each day's published average, independent of plan horizon."""
+        local_end = (
+            horizon_end.replace(tzinfo=None)
+            if horizon_end.tzinfo is None
+            else horizon_end.astimezone(now.tzinfo).replace(tzinfo=None)
+        )
+        future_price_slots = self.get_future_price_slots(horizon_end=local_end)
+        price_reference = self._dp_price_discharge_references(now, price_block)
+        return [
+            slot for slot in future_price_slots
+            if slot.price <= price_reference(slot.start.date())
+        ]
+
+    def _dp_price_discharge_references(
+        self, now: datetime, fallback: float
+    ) -> Callable[[Any], float]:
+        """Return cached per-day automatic discharge references.
+
+        Explicit thresholds stay fixed across the horizon. Automatic references
+        use all published prices for each day, falling back to today's threshold
+        when a day's average is not available.
+        """
+        controller = self._controller
+        fixed_threshold = (
+            getattr(controller, "discharge_price_threshold", None)
+            if getattr(controller, "discharge_price_threshold", None) is not None
+            else getattr(controller, "max_price_threshold", None)
+        )
+        references = {now.date(): fallback}
+
+        def reference(day) -> float:
+            if day not in references:
+                average = (
+                    self._whole_day_average_price(datetime.combine(day, dt_time.min))
+                    if fixed_threshold is None
+                    else None
+                )
+                references[day] = fallback if average is None else average
+            return references[day]
+
+        return reference
+
     def _parse_price_data(self, *, horizon_end=None, quiet=False) -> list:
         """Read price sensor and return list[PriceSlot] for remaining slots up to horizon_end.
 
@@ -4600,16 +4645,11 @@ class PricingManager:
             price_block = self._dp_price_discharge_threshold()
             blocked_price_slots = None
             if price_block is not None:
-                local_end = (
-                    horizon_end.replace(tzinfo=None)
-                    if horizon_end.tzinfo is None
-                    else horizon_end.astimezone(now.tzinfo).replace(tzinfo=None)
+                # Daily references use all published prices, even when the
+                # plan's candidate slots stop at sunrise or solar noon.
+                blocked_price_slots = self._dp_blocked_price_slots(
+                    now, horizon_end, price_block
                 )
-                blocked_price_slots = [
-                    slot
-                    for slot in self.get_future_price_slots(horizon_end=local_end)
-                    if slot.price <= price_block
-                ]
             idle_kwargs = dict(
                 held_until=held_until,
                 limit_kw=limit_kw,
@@ -5028,9 +5068,16 @@ class PricingManager:
                 blocked = {s.start for s in self._curtailment_operation_blocked_slots(list(slots))}
                 floor_price = self._dp_price_discharge_threshold()
                 by_start = {s.start: s.price for s in (price_curve or slots)}
+                if floor_price is not None:
+                    price_reference = self._dp_price_discharge_references(
+                        now, floor_price
+                    )
                 room_prices = {
                     t: p for t, p in room_prices.items()
-                    if t not in blocked and (floor_price is None or by_start.get(t, math.inf) > floor_price)
+                    if t not in blocked and (
+                        floor_price is None
+                        or by_start.get(t, math.inf) > price_reference(t.date())
+                    )
                 }
             # Weekly Full Charge pending (step 4): the optimizer plans the day
             # to touch 100 % by the window's end, with the fleet's charge curve

@@ -1252,3 +1252,37 @@ def test_re_evaluate_button_plans_tomorrow_once_its_prices_arrive(monkeypatch):
     assert running._controller._dp_planning_end == reloaded._controller._dp_planning_end
     assert len(running.sent) == 2  # a new plan is announced
     assert running.sent[-1] == reloaded.sent[-1]
+
+
+@pytest.mark.parametrize(
+    "no_solar, end",
+    [(True, "2026-12-05T00:00"), (False, "2026-12-04T12:14")],
+    ids=["whole-day", "noon"],
+)
+def test_price_discharge_judges_tomorrow_by_its_own_average(monkeypatch, no_solar, end):
+    """PR #1091: after an expensive day, a cheaper tomorrow still discharges in
+    its own dear hours, so the plan charges for them."""
+    today, hour = datetime(2026, 12, 3), timedelta(hours=1)
+    prices = [0.33] * 24 + [0.14] * 7 + [0.31] * 2 + [0.20] * 8 + [0.31] * 4 + [0.20] * 3
+    scenario = load_scenario(SCENARIO_DIR / "1038-no-solar-horizon-stops-at-noon.json")
+    scenario = dataclasses.replace(
+        scenario,
+        no_solar=no_solar,
+        now=today + 16 * hour,
+        slots=tuple(
+            PriceSlot(today + i * hour, today + (i + 1) * hour, price)
+            for i, price in enumerate(prices)
+        ),
+        settings=dict(scenario.settings, max_price_threshold=None),
+    )
+    make = _controller
+
+    def controller(s):
+        c = make(s)
+        c.dp_price_discharge_control = True
+        return c
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", controller)
+    outcome = _run_engine(scenario, monkeypatch)
+    assert outcome.request.horizon_end == datetime.fromisoformat(end)
+    assert sum(kwh for _slot, kwh in outcome.booked) > 0.5
