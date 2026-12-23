@@ -170,7 +170,7 @@ async def test_removing_the_last_battery_with_manual_mode_on(real_hass, caplog):
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result, steps = await drive(hass, hass.config_entries.options, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 0},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 0},
     })
     assert result["type"] is FlowResultType.CREATE_ENTRY, (steps, result)
     await hass.async_block_till_done(wait_background_tasks=True)

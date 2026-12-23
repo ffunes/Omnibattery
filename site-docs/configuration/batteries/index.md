@@ -32,6 +32,8 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 4. Follow its setup guide, then repeat the brand and connection steps for each remaining unit.
 5. Complete the common power and state-of-charge limits.
 
+To add one battery to an existing installation, choose **Configure → Batteries → Add a battery**. Only the new battery is asked for, and the ones already configured stay as they are.
+
 ![Number of batteries slider](../../assets/screenshots/configuration/battery-slider.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ![Battery configuration form](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }

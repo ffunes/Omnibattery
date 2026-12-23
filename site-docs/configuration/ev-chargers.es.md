@@ -13,7 +13,7 @@ Omnibattery puede gobernar un wallbox junto con las baterías: fija la corriente
 
 ## Sin baterías {#without-batteries}
 
-Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, sube el número en **Configurar → Baterías**.
+Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, elige **Configurar → Baterías → Añadir una batería**.
 
 | Qué funciona | Cómo |
 |---|---|

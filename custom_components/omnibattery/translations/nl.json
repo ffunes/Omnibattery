@@ -1208,9 +1208,10 @@
       },
       "batteries": {
         "title": "Batterijen",
-        "description": "Batterijen toevoegen of wijzigen, of een specifieke verwijderen.",
+        "description": "Een batterij toevoegen zonder de bestaande te doorlopen, hun aantal of instellingen wijzigen, of een specifieke verwijderen.",
         "menu_options": {
-          "battery_count": "Batterijen toevoegen / wijzigen",
+          "add_battery": "Batterij toevoegen",
+          "battery_count": "Aantal batterijen of hun instellingen wijzigen",
           "remove_battery": "Batterij verwijderen"
         }
       },

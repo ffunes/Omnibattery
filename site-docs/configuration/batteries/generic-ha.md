@@ -21,7 +21,7 @@ Use this for a vendor inverter with its own Home Assistant integration — a BYD
 
 ## How to add it
 
-1. Open **Settings → Devices & services → Omnibattery → Configure → Batteries** and raise the battery count by one.
+1. Open **Settings → Devices & services → Omnibattery → Configure → Batteries → Add a battery**.
 2. Choose **Other battery via Home Assistant entities** as the brand.
 3. Fill in the form:
 

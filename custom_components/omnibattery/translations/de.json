@@ -1208,9 +1208,10 @@
       },
       "batteries": {
         "title": "Batterien",
-        "description": "Batterien hinzufügen oder ändern, oder eine bestimmte entfernen.",
+        "description": "Eine Batterie hinzufügen, ohne die vorhandenen durchzugehen, deren Anzahl oder Einstellungen ändern oder eine bestimmte entfernen.",
         "menu_options": {
-          "battery_count": "Batterien hinzufügen / ändern",
+          "add_battery": "Batterie hinzufügen",
+          "battery_count": "Anzahl oder Einstellungen der Batterien ändern",
           "remove_battery": "Batterie entfernen"
         }
       },

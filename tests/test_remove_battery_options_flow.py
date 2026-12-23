@@ -3,8 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from custom_components.omnibattery.config_flow import OptionsFlowHandler
-from custom_components.omnibattery.const import DOMAIN
+from custom_components.omnibattery.const import DOMAIN, MAX_BATTERIES
 
 
 def _entry(batteries):
@@ -25,10 +27,15 @@ def _options_flow(entry) -> OptionsFlowHandler:
     return flow
 
 
-async def test_single_battery_skips_submenu_to_count_form():
-    flow = _options_flow(_entry([{"name": "Venus 1"}]))
-    flow.async_show_form = lambda **kw: kw
-    assert (await flow.async_step_batteries())["step_id"] == "battery_count"
+@pytest.mark.parametrize("count,expected", [
+    (0, ["add_battery", "battery_count"]),
+    (1, ["add_battery", "battery_count"]),
+    (MAX_BATTERIES - 1, ["add_battery", "battery_count", "remove_battery"]),
+    (MAX_BATTERIES, ["battery_count", "remove_battery"]),
+])
+async def test_batteries_menu_offers_what_the_count_allows(count, expected):
+    flow = _options_flow(_entry([{"name": f"Venus {i}"} for i in range(count)]))
+    assert (await flow.async_step_batteries())["menu_options"] == expected
 
 
 async def test_removes_first_battery_and_its_device():
@@ -38,7 +45,6 @@ async def test_removes_first_battery_and_its_device():
         {"name": "Venus 2", "host": "10.0.0.3", "port": 502, "slave_id": 2},
     ]
     flow = _options_flow(_entry(batteries))
-    assert (await flow.async_step_batteries())["menu_options"] == ["battery_count", "remove_battery"]
 
     dev_reg = MagicMock()
     dev_reg.async_get_device_by_identifier.return_value = SimpleNamespace(id="dev-venus-1")

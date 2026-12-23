@@ -3021,10 +3021,20 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
         )
 
     async def async_step_batteries(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Batteries submenu: add/modify, or remove a specific one (needs 2+)."""
-        if len(self.config_entry.data.get("batteries", [])) < 2:
-            return await self.async_step_battery_count()
-        return self.async_show_menu(step_id="batteries", menu_options=["battery_count", "remove_battery"])
+        """Batteries submenu: add one, go through all of them, or remove a specific one (needs 2+)."""
+        count = len(self.config_entry.data.get("batteries", []))
+        menu_options = ["battery_count"]
+        if count < MAX_BATTERIES:
+            menu_options.insert(0, "add_battery")
+        if count > 1:
+            menu_options.append("remove_battery")
+        return self.async_show_menu(step_id="batteries", menu_options=menu_options)
+
+    async def async_step_add_battery(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Ask only for a new battery, placed after the configured ones."""
+        self.battery_index = len(self.config_entry.data.get("batteries", []))
+        self.config_data["num_batteries"] = self.battery_index + 1
+        return await self.async_step_battery_brand()
 
     async def async_step_battery_count(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Configure number of batteries."""
@@ -3152,7 +3162,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
 
                 num_batteries = self.config_data.get("num_batteries", 1)
                 if self.battery_index >= num_batteries:
-                    self.config_data["batteries"] = self.battery_configs
+                    # The ones "Add a battery" skipped, as stored now: a slider may have moved meanwhile.
+                    skipped = current_batteries[:self.battery_index - len(self.battery_configs)]
+                    self.config_data["batteries"] = [*skipped, *self.battery_configs]
                     return await self._save_and_finish()
                 return await self.async_step_battery_brand()
 

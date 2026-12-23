@@ -148,11 +148,11 @@ async def test_options_one_to_zero_removes_the_battery_and_its_device(flow_hass)
     )
 
     result, steps = await _options(
-        hass, entry, {"init": "batteries", "battery_count": {"num_batteries": 0}}
+        hass, entry, {"init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 0}}
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY, (steps, result)
-    assert steps == ["init", "battery_count"]
+    assert steps == ["init", "batteries", "battery_count"]
     assert entry.data["batteries"] == [] and entry.data["num_batteries"] == 0
     assert entry.data["manual_mode_enabled"] is False
     assert entry.data["primary_battery"] == ""
@@ -166,7 +166,7 @@ async def test_options_zero_to_one_adds_a_battery(flow_hass):
     case = CASES["marstek"]
     entry = _entry(hass, [])
 
-    count, _ = await _options(hass, entry, {"init": "batteries"}, stop_at="battery_count")
+    count, _ = await _options(hass, entry, {"init": "batteries", "batteries": "battery_count"}, stop_at="battery_count")
     assert count["data_schema"]({})["num_batteries"] == 0  # the selector shows what there is
 
     result, steps = await drive(hass, hass.config_entries.options, count, {
