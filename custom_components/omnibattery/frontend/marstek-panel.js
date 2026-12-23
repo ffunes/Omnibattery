@@ -96,7 +96,7 @@ const I18N = {
     excludedDevices: "Excluded devices",
     importing: "Importing", exporting: "Exporting",
     charging: "Charging", discharging: "Discharging", idle: "Idle",
-    selfConsumptionSuffix: "% self-consumption", units: "units",
+    selfSufficiencySuffix: "% self-sufficient", units: "units",
     charge: "Charge", discharge: "Discharge", availOf: "of {value} available",
     charged: "Charged", discharged: "Discharged",
     gridImport: "Grid imported", gridExport: "Grid exported",
@@ -195,7 +195,7 @@ const I18N = {
     excludedDevices: "Disp. excluidos",
     importing: "Importando", exporting: "Exportando",
     charging: "Cargando", discharging: "Descargando", idle: "Reposo",
-    selfConsumptionSuffix: "% autoconsumo", units: "uds",
+    selfSufficiencySuffix: "% autosuficiencia", units: "uds",
     charge: "Carga", discharge: "Descarga", availOf: "de {value} disponibles",
     charged: "Cargada", discharged: "Descargada",
     gridImport: "Red importada", gridExport: "Red exportada",
@@ -297,7 +297,7 @@ const I18N = {
     excludedDevices: "Disp. exclosos",
     importing: "Important", exporting: "Exportant",
     charging: "Carregant", discharging: "Descarregant", idle: "Repòs",
-    selfConsumptionSuffix: "% autoconsum", units: "uts",
+    selfSufficiencySuffix: "% autosuficiència", units: "uts",
     charge: "Càrrega", discharge: "Descàrrega", availOf: "de {value} disponibles",
     charged: "Carregada", discharged: "Descarregada",
     gridImport: "Xarxa importada", gridExport: "Xarxa exportada",
@@ -394,7 +394,7 @@ const I18N = {
     excludedDevices: "Ausgeschl. Geräte",
     importing: "Bezug", exporting: "Einspeisung",
     charging: "Laden", discharging: "Entladen", idle: "Bereit",
-    selfConsumptionSuffix: "% Eigenverbrauch", units: "Einh.",
+    selfSufficiencySuffix: "% Autarkie", units: "Einh.",
     charge: "Laden", discharge: "Entladen", availOf: "von {value} verfügbar",
     charged: "Geladen", discharged: "Entladen",
     gridImport: "Netzbezug", gridExport: "Netzeinspeisung",
@@ -491,7 +491,7 @@ const I18N = {
     excludedDevices: "Appareils exclus",
     importing: "Importation", exporting: "Exportation",
     charging: "Charge", discharging: "Décharge", idle: "Repos",
-    selfConsumptionSuffix: "% autoconsommation", units: "unités",
+    selfSufficiencySuffix: "% autosuffisance", units: "unités",
     charge: "Charge", discharge: "Décharge", availOf: "sur {value} disponibles",
     charged: "Chargée", discharged: "Déchargée",
     gridImport: "Réseau importé", gridExport: "Réseau exporté",
@@ -588,7 +588,7 @@ const I18N = {
     excludedDevices: "Uitgesloten app.",
     importing: "Invoer", exporting: "Teruglevering",
     charging: "Laden", discharging: "Ontladen", idle: "Rust",
-    selfConsumptionSuffix: "% zelfconsumptie", units: "stuks",
+    selfSufficiencySuffix: "% zelfvoorzienend", units: "stuks",
     charge: "Laden", discharge: "Ontladen", availOf: "van {value} beschikbaar",
     charged: "Geladen", discharged: "Ontladen",
     gridImport: "Net ingevoerd", gridExport: "Net teruggeleverd",
@@ -5457,10 +5457,10 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(this._r.nHome.node, this._homeEntityId(this._hass));
     this._linkMoreInfo(this._r.nBatt.node, battEid);
 
-    // self-consumption chip, bottom-centre of the scene
+    // self-sufficiency chip, bottom-centre of the scene
     const self = document.createElement("div");
     self.className = "scene-self";
-    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfConsumptionSuffix")}`;
+    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfSufficiencySuffix")}`;
     sq.appendChild(self);
 
     wrap.appendChild(sq);
@@ -6725,7 +6725,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._patchEdge("home", "mv-e-home", "var(--home)", home > 0.05, true, home);
     this._patchEdge("batt", "mv-e-batt", "var(--battery)", Math.abs(battery) > 0.05, battery > 0, battery);
 
-    // hub self-consumption
+    // hub self-sufficiency: share of the house consumption not bought from the grid
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
@@ -9630,7 +9630,7 @@ class MarstekVenusPanel extends HTMLElement {
       .scene-stage.wide .lbl-bottom { transform: translate(-50%, 0); }
       /* phone width: the 16:9 stage is ~200px tall, so the bottom row has no
          room for the battery badge (SOC is in the hero card) and the
-         self-consumption chip wraps to two lines so it stays in the
+         self-sufficiency chip wraps to two lines so it stays in the
          bottom-left corner, clear of the battery label at x=30%. */
       @container (max-width: 560px) {
         .scene-stage.wide .lbl-bottom .lbl-badge { display: none; }
