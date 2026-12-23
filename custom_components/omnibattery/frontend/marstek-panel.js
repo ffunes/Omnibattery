@@ -6466,7 +6466,7 @@ class MarstekVenusPanel extends HTMLElement {
       cell.className = "diag-cell";
       cell.innerHTML =
         `<span class="muted diag-cell-label">${this._t(row.lk)}</span>` +
-        `<span class="chip diag-${row.key}">—</span>`;
+        `<span class="chip diag-${row.key}"><span class="chip-scroll">—</span></span>`;
       grid.appendChild(cell);
       this._r.diag[row.key] = cell.querySelector(".chip");
       // click a diagnostic -> more-info (history graph)
@@ -6588,7 +6588,8 @@ class MarstekVenusPanel extends HTMLElement {
   _setChip(el, text, tone) {
     if (!el) return;
     el.className = "chip chip-" + (tone || "neutral");
-    el.textContent = text;
+    // Diagnostic chips keep their text in an inner span, which scrolls when too long.
+    (el.firstElementChild || el).textContent = text;
   }
 
   _patch(m) {
@@ -6840,7 +6841,7 @@ class MarstekVenusPanel extends HTMLElement {
       if (!el) continue;
       const { text, tone } = this._diagDisplay(row.key, ds[row.key], m);
       this._setChip(el, text, tone);
-      el.title = `${this._t(row.lk)}: ${text}`; // full value on hover (chips ellipsize)
+      el.title = `${this._t(row.lk)}: ${text}`; // full value on hover (long chips scroll)
     }
 
     // ponytail: hass is set on every state change in HA (~1/s); redraw the
@@ -9671,9 +9672,14 @@ class MarstekVenusPanel extends HTMLElement {
       .soc-diag-title { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); --mdc-icon-size: 17px; }
       .soc-diag-title ha-icon { color: var(--ink-dim); }
       .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
-      .diag-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+      .diag-cell { container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
       .diag-cell-label { color: var(--ink-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; white-space: nowrap; }
+      /* Scrolls only by what does not fit: 58cqw is the chip's max width, 22px its
+         padding and border, 100% the text's own width. Text that fits stays still. */
+      .chip-scroll { flex-shrink: 0; animation: mv-chip-scroll 5s ease-in-out infinite alternate; }
+      @keyframes mv-chip-scroll { 0%, 20% { transform: none; } 80%, 100% { transform: translateX(min(0px, 58cqw - 22px - 100%)); } }
+      @media (prefers-reduced-motion: reduce) { .chip-scroll { animation: none; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
       @media (max-width: 860px) {
         .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
         .soc-diag { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }

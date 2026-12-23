@@ -8,6 +8,7 @@
 - **Measured efficiency per power level in the diagnostics download**: for the Marstek Venus (also through ESPHome), Zendure, AlphaESS, Indevolt, APsystems EZHI, Hoymiles and Anker with solar panels, how much is lost at each charge and discharge power, collected from normal use. Values that cannot be true are marked. Nothing in the control uses it yet.
 - **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
 - **Battery readings in the diagnostics download**: SOC, cell voltages, power and the rest of the last known values, next to the time each one was read. Serial numbers, MAC, IP and WiFi name are hidden.
+- **Long status text scrolls in the dashboard**: a system status badge whose text does not fit moves it from side to side instead of cutting it off.
 
 ### Fixed
 
