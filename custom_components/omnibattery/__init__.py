@@ -232,6 +232,7 @@ from .const import (
     PD_ZERO_CROSS_MIN_HOLD_S,
     ENGAGE_CAP_GRACE_S,
     ENGAGE_STARTED_W,
+    START_READING_MAX_S,
     SLOW_SENSOR_WARNING_INTERVAL_S,
     MAX_SENSOR_STALE_S,
     MAIN_SENSOR_DEAD_S,
@@ -10236,7 +10237,11 @@ class ChargeDischargeController:
             measured = getattr(self, "_measured_battery_power", lambda: None)()
             self._recent_demand_w = [
                 (at, demand) for at, demand in getattr(self, "_recent_demand_w", ())
-                if (now - at).total_seconds() <= ENGAGE_CAP_GRACE_S
+                if (now - at).total_seconds() <= (
+                    START_READING_MAX_S
+                    if ChargeDischargeController._charge_readings_trail(self)
+                    else ENGAGE_CAP_GRACE_S
+                )
             ] + ([] if measured is None else [(now, measured - error)])
         if sign != getattr(self, "_order_sign", 0):
             self._order_sign = sign
@@ -10318,6 +10323,41 @@ class ChargeDischargeController:
             )
         return capped
 
+    def _charge_readings_trail(self) -> bool:
+        """Whether a charging battery that has started reads far from its order.
+
+        A Venus v3 is read every 2-4 s: for that long after an order the meter has
+        moved and its reading has not, so measured - error is not the demand.
+        """
+        for coordinator in self.coordinators:
+            order = getattr(coordinator, "commanded_charge_power", 0) or 0
+            if (
+                ChargeDischargeController._is_battery_manual_owned(coordinator)
+                or coordinator in getattr(self, "_manual_slot_owned", ())
+                or order <= 0
+                or ChargeDischargeController._is_battery_starting(self, coordinator)
+            ):
+                continue
+            delivered = self._coordinator_delivered_power(coordinator)
+            if delivered is not None and abs(delivered - order) > max(100.0, 0.2 * order):
+                return True
+        return False
+
+    def _start_readings_trail(self) -> bool:
+        """Whether a deadbeat order would use a reading a start has left behind.
+
+        From the moment one of several charging batteries is seen to start until
+        the others read what they were told to give back.
+        """
+        until = getattr(self, "_start_seen_until", None)
+        if until is None:
+            return False
+        now = dt_util.utcnow()
+        return now < until or (
+            (now - until).total_seconds() < START_READING_MAX_S
+            and ChargeDischargeController._charge_readings_trail(self)
+        )
+
     def _cover_starting_share(self, allocation, headroom_w) -> dict:
         """Let the charging batteries cover the share of one still starting.
 
@@ -10361,7 +10401,7 @@ class ChargeDischargeController:
             return False
         capabilities = coordinator.capabilities
         slow = capabilities.actuator_latency_s > HOT_PATH_READBACK_MAX_LATENCY_S
-        since = self._charge_engage_started.get(coordinator)
+        since = getattr(self, "_charge_engage_started", {}).get(coordinator)
         order = coordinator.commanded_charge_power
         if order <= 0 or since is None:
             return slow and delivered < ENGAGE_STARTED_W
@@ -11753,6 +11793,7 @@ class ChargeDischargeController:
             # would turn it into a wrong-sized kick, so the PD covers the step.
             and self._delivered_power_reliable()
             and self._check_feedforward_step(error)
+            and not ChargeDischargeController._start_readings_trail(self)
         ):
             # Confirmed load step: one deadbeat cycle (measured - error), then the
             # PD resumes fine adjustment. Skips the rate limiter on purpose (a
