@@ -273,7 +273,7 @@ async def test_selector_in_both_flows_is_identical_to_today(flow_env):
     manager = hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     result, _ = await drive(hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
     }, stop_at="battery_brand")
     options, default = selector_of(result)
     assert options == _brand_selector_options()
@@ -350,7 +350,7 @@ async def test_options_flow_resolves_the_step_with_the_stored_battery(flow_env, 
     entry = flow_env.make_entry([dict(FAKE_CASE.existing)])
     run = await flow_env.edit_via_options_flow(FAKE_CASE, entry)
 
-    assert run.steps[2:5] == ["battery_brand", CONNECT, "battery_limits"]
+    assert run.steps[3:6] == ["battery_brand", CONNECT, "battery_limits"]
     stored = run.batteries[0]
     assert stored["name"] == "Fake 1 edited" and stored["host"] == "192.0.2.91"
     assert stored["kept_runtime_key"] == "kept"  # the options flow lays data over the stored one
@@ -368,7 +368,7 @@ async def test_options_flow_error_form_keeps_the_submitted_values(flow_env, fake
     manager = hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     result, _ = await drive(hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": FAKE},
     }, stop_at=CONNECT)
     assert shown_values(result)["name"] == "Fake 1"  # opened on the stored values
@@ -385,7 +385,7 @@ async def test_options_flow_conditional_step(flow_env, fake_brand):
     entry = flow_env.make_entry([dict(FAKE_CASE.existing)])
     run = await flow_env.edit_via_options_flow(FAKE_CASE, entry)
 
-    assert run.steps[2:6] == ["battery_brand", CONNECT, EXTRA, "battery_limits"]
+    assert run.steps[3:7] == ["battery_brand", CONNECT, EXTRA, "battery_limits"]
     stored = run.batteries[0]
     assert stored["fake_extra"] == "yes" and stored["fake_attempts"] == 1
 

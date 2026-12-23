@@ -608,7 +608,7 @@ class FlowEnv:
         manager = hass.config_entries.options
         result = await manager.async_init(entry.entry_id)
         inputs: dict[str, Any] = {
-            "init": "batteries",
+            "init": "batteries", "batteries": "battery_count",
             "battery_count": {"num_batteries": 1},
             "battery_brand": {"brand": brand or case.brand},
             case.connection_step: connection_input or case.options_input,

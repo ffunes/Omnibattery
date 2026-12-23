@@ -147,7 +147,7 @@ async def open_options_flow(env, case, *, stop_at):
     manager = env.hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     result, _ = await drive(env.hass, manager, result, {
-        "init": "batteries",
+        "init": "batteries", "batteries": "battery_count",
         "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": case.brand},
     }, stop_at=stop_at)
@@ -216,7 +216,7 @@ async def test_huawei_cascade_options_flow(flow_env, probes):
     )
 
     assert run.steps == [
-        "init", "battery_count", "battery_brand", "battery_connection_huawei",
+        "init", "batteries", "battery_count", "battery_brand", "battery_connection_huawei",
         "battery_connection_huawei_slave", "battery_limits",
     ]
     assert probes.calls == [
@@ -329,7 +329,7 @@ async def test_indevolt_mode_notice_options_flow(flow_env, probes):
     run = await flow_env.edit_via_options_flow(_notice_case())
 
     assert run.steps == [
-        "init", "battery_count", "battery_brand", "battery_connection_indevolt",
+        "init", "batteries", "battery_count", "battery_brand", "battery_connection_indevolt",
         "indevolt_mode_notice", "indevolt_request_speed", "battery_limits",
     ]
     assert_snapshot(f"{SNAP}_indevolt_notice_options", run.batteries[0])
@@ -739,7 +739,7 @@ async def test_options_flow_reopens_the_coordinator_when_the_marstek_probe_fails
     manager = flow_env.hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     result, _ = await drive(flow_env.hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": "marstek"},
     }, stop_at="battery_connection")
     result = await manager.async_configure(result["flow_id"], case.options_input)

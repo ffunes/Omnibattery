@@ -1208,9 +1208,10 @@
       },
       "batteries": {
         "title": "Bateries",
-        "description": "Afegeix o modifica bateries, o elimina'n una de concreta.",
+        "description": "Afegeix una bateria sense passar per les que ja tens, canvia'n el nombre o la configuració, o elimina'n una de concreta.",
         "menu_options": {
-          "battery_count": "Afegir / modificar bateries",
+          "add_battery": "Afegir una bateria",
+          "battery_count": "Canviar el nombre de bateries o la seva configuració",
           "remove_battery": "Eliminar una bateria"
         }
       },

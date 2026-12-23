@@ -21,7 +21,7 @@ Omnibattery puede tener en cuenta una batería que no puede controlar, siempre q
 
 ## Cómo añadirla
 
-1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Baterías** y aumenta en uno el número de baterías.
+1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Baterías → Añadir una batería**.
 2. Elige **Other battery via Home Assistant entities** como marca.
 3. Rellena el formulario:
 

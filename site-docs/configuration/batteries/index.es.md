@@ -32,6 +32,8 @@ La opción LilyGo es una vía de conexión independiente para una batería Marst
 4. Sigue su guía de configuración y repite los pasos de marca y conexión para cada unidad restante.
 5. Completa los límites comunes de potencia y estado de carga.
 
+Para añadir una batería a una instalación existente, elige **Configurar → Baterías → Añadir una batería**. Solo se pregunta por la nueva, y las ya configuradas se quedan como están.
+
 ![Deslizador de número de baterías](../../assets/screenshots/configuration/battery-slider.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ![Formulario de configuración de batería](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }

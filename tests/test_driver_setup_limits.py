@@ -380,7 +380,7 @@ async def test_options_flow_limits_use_the_hooks(flow_env, limits_brand):
     manager = hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     form, _ = await drive(hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": FAKE}, CONNECT: LIMITS_CASE.options_input,
     }, stop_at="battery_limits")
 
@@ -414,7 +414,7 @@ async def _limits_form(flow_env, case, entry):
     manager = flow_env.hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     form, _ = await drive(flow_env.hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": case.brand}, case.connection_step: case.options_input,
         **case.extra_add_steps,
     }, stop_at="battery_limits")
