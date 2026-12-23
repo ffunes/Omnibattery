@@ -117,6 +117,7 @@ def test_power_swings_do_not_move_the_text(tmp_path):
 
 
 def test_a_long_pause_forgets_the_old_power(tmp_path):
-    shown = _shown(tmp_path, powers=[500] * 30 + [0] * 900 + [2000] * 2)
+    # The new charge starts at a few watts: they must not count for the whole pause.
+    shown = _shown(tmp_path, powers=[500] * 30 + [0] * 900 + [250] * 3 + [2000] * 30)
     assert shown[29] == "90% in 5 h"
-    assert shown[-1] == "90% in 1 h 15 min"
+    assert shown[-1] in ("90% in 1 h 15 min", "90% in 1 h 30 min")

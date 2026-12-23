@@ -7704,7 +7704,9 @@ class MarstekVenusPanel extends HTMLElement {
   _timeToFull(r, b) {
     if (b.soc == null || !(b.powerW > 30)) return "";
     // Solar charging swings every second: a ~2 min average and coarse steps keep the text calm.
-    const now = Date.now(), dt = now - (r.etaAt || now), keep = Math.exp(-dt / 120000);
+    // After a pause it starts over, or the first watts of a new charge would weigh as much as the pause.
+    const now = Date.now(), gap = now - r.etaAt, dt = gap < 60000 ? gap : 0;
+    const keep = gap < 60000 ? Math.exp(-dt / 120000) : 0;
     r.etaAt = now;
     r.etaMs = (r.etaMs || 0) * keep + dt;
     r.etaWms = (r.etaWms || 0) * keep + b.powerW * dt;
