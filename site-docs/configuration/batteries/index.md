@@ -51,16 +51,16 @@ The integration creates runtime controls for state-of-charge and power limits, s
 
 ## Read-only battery
 
-Tick **Read-only (monitor only)** when the battery's own app or another integration runs it and you only want to see it in Omnibattery. Every brand in the table above has the tick; **Other battery via Home Assistant entities** is always only read.
+Turn on **Read-only** when the battery's own app or another integration runs it and you only want to see it in Omnibattery. There are two places: the **Read-only** switch at the end of **Controls** on the battery's card, which asks before it changes anything, and the **Read-only (monitor only)** tick in the setup form. Every brand in the table above has both; **Other battery via Home Assistant entities** is always only read.
 
 A read-only battery:
 
 - keeps its sensors and its card on the dashboard, which shows a *Read-only* chip, and is counted in the home consumption;
 - gets no command: no power order, no control or mode change, no limits written when Home Assistant starts or stops;
-- has no number, select, switch or button entities, and its device model ends in *(read-only)*;
+- keeps only the **Read-only** switch of its number, select, switch and button entities, and its device model ends in *(read-only)*;
 - is left out of power sharing, the plans and the savings, like any [battery Omnibattery cannot control](generic-ha.md).
 
-Saving the form reloads the integration. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example).
+Either way the integration reloads, which takes a few seconds. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example).
 
 !!! note "One connection at a time"
     Some batteries accept a single local connection: a Marstek Venus v3 or an AlphaESS, for example. While Omnibattery reads one of these, another integration cannot read it over the same connection. The manufacturer's app keeps working.

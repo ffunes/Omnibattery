@@ -229,7 +229,13 @@ async def test_it_has_every_sensor_and_no_control(monkeypatch):
         added: list = []
         await platform.async_setup_entry(hass, entry, lambda ents, *a, **k: added.extend(ents))
         assert keys(added, commanded), platform.__name__
-        assert keys(added, watched) == set(), platform.__name__
+        # The one control it keeps is the way back.
+        kept = {"battery_read_only"} if platform is switch else set()
+        assert keys(added, watched) == kept, platform.__name__
+        assert kept <= keys(added, commanded)
+        for entity in added:
+            if str(entity.unique_id).endswith("_battery_read_only"):
+                assert entity.is_on is (entity.coordinator is watched)
 
     for platform in (sensor, binary_sensor):
         added = []
@@ -262,6 +268,7 @@ def test_the_controls_left_from_before_are_removed(monkeypatch):
             entity("number", "max_charge_power", watched.device_key),
             entity("select", "force_mode", watched.device_key),
             entity("switch", "allow_charge", watched.device_key),
+            entity("switch", "battery_read_only", watched.device_key),   # kept: the way back
             entity("button", "reset_non_responsive", watched.device_key),
             entity("binary_sensor", "charge_hysteresis_active", watched.device_key),
             entity("binary_sensor", "wifi_status", watched.device_key),
@@ -399,3 +406,59 @@ async def test_the_tick_is_stored_only_when_set(options, stored, submitted, save
 
     assert flow.battery_configs[0].get("read_only") is saved
     assert ("read_only" in flow.battery_configs[0]) is bool(saved)
+
+
+# --- the switch on the battery card ---------------------------------------------------
+
+
+def _switch_rig(monkeypatch, *, read_only):
+    from custom_components.omnibattery.switch import BatteryReadOnlySwitch
+
+    coordinator = _coordinator(monkeypatch, read_only=read_only)
+    entry = SimpleNamespace(
+        entry_id="entry",
+        data={"batteries": [_stored("recording", coordinator.host, read_only)]},
+    )
+    coordinator._config_entry = entry
+    tasks: list = []
+    hass = SimpleNamespace(
+        data={DOMAIN: {}},
+        config_entries=SimpleNamespace(
+            async_update_entry=lambda e, data: setattr(e, "data", data),
+            async_reload=AsyncMock(),
+        ),
+        async_create_task=lambda coro, name=None: tasks.append(coro),
+    )
+    coordinator.hass = hass
+    return BatteryReadOnlySwitch(hass, entry, coordinator), entry, hass, tasks
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_the_switch_stores_the_choice_and_reloads(monkeypatch, read_only):
+    from custom_components.omnibattery.infra.lifecycle import is_reload_pending
+
+    switch, entry, hass, tasks = _switch_rig(monkeypatch, read_only=read_only)
+    assert switch.is_on is read_only
+
+    await (switch.async_turn_off() if read_only else switch.async_turn_on())
+
+    assert entry.data["batteries"][0].get("read_only", False) is (not read_only)
+    # The old runtime must not hot-apply the change: only the reload applies it.
+    assert is_reload_pending(hass, "entry")
+    (reload,) = tasks
+    await reload
+    hass.config_entries.async_reload.assert_awaited_once_with("entry")
+    assert not is_reload_pending(hass, "entry")
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_the_switch_does_nothing_when_already_there(monkeypatch, read_only):
+    switch, entry, hass, tasks = _switch_rig(monkeypatch, read_only=read_only)
+    before = entry.data
+    await (switch.async_turn_on() if read_only else switch.async_turn_off())
+    assert entry.data is before and tasks == []
+
+
+@pytest.mark.parametrize("brand", list(registry.DRIVERS))
+def test_the_switch_is_for_the_same_brands_as_the_tick(brand):
+    assert registry.offers_read_only(brand) is (brand != "generic_ha")

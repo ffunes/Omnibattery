@@ -2276,6 +2276,9 @@
       "battery_manual_mode": {
         "name": "Contrôle manuel de la batterie"
       },
+      "battery_read_only": {
+        "name": "Lecture seule"
+      },
       "full_charge_voltage_taper": {
         "name": "Réduction Charge 100% par Tension"
       },

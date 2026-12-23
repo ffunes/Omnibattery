@@ -2291,6 +2291,9 @@
       "battery_manual_mode": {
         "name": "Control Manual de Batería"
       },
+      "battery_read_only": {
+        "name": "Solo lectura"
+      },
       "full_charge_voltage_taper": {
         "name": "Reduccion Carga 100% por Voltaje"
       },

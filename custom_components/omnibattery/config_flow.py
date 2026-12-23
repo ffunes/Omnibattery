@@ -1205,7 +1205,7 @@ def _apply_mac_tracking(user_input: dict, merged: dict) -> None:
 
 def _read_only_schema(brand: str, default: bool) -> dict:
     """The read-only tick, for a brand that takes orders (the rest are only read anyway)."""
-    if not registry.driver_class(brand).TRAITS.takes_power_setpoint:
+    if not registry.offers_read_only(brand):
         return {}
     return {vol.Optional(CONF_BATTERY_READ_ONLY, default=default): BooleanSelector()}
 

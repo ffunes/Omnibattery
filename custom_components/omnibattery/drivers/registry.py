@@ -74,6 +74,14 @@ def traits_for_brand(brand: str | None, battery_config: Mapping) -> DriverTraits
     return traits
 
 
+def offers_read_only(brand: str | None) -> bool:
+    """Whether a battery of this brand can be marked read-only: one that takes orders.
+
+    The rest are only ever read, so there is nothing to choose.
+    """
+    return driver_class(brand).TRAITS.takes_power_setpoint
+
+
 def redact_keys() -> frozenset[str]:
     """Config keys to redact from diagnostics: the base's plus every driver's."""
     keys = set(BatteryDriver.REDACT_KEYS)

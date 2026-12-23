@@ -51,16 +51,16 @@ La integración crea controles en tiempo de ejecución para los límites de esta
 
 ## Batería de solo lectura
 
-Marca **Read-only (monitor only)** cuando a la batería la controla su propia aplicación u otra integración y solo quieres verla en Omnibattery. Todas las marcas de la tabla de arriba tienen la casilla; **Other battery via Home Assistant entities** siempre es de solo lectura.
+Activa **Solo lectura** cuando a la batería la controla su propia aplicación u otra integración y solo quieres verla en Omnibattery. Hay dos sitios: el interruptor **Solo lectura** al final de **Controles** en la tarjeta de la batería, que pregunta antes de cambiar nada, y la casilla **Read-only (monitor only)** del formulario de configuración. Todas las marcas de la tabla de arriba tienen los dos; **Other battery via Home Assistant entities** siempre es de solo lectura.
 
 Una batería de solo lectura:
 
 - conserva sus sensores y su tarjeta en el panel, que muestra la etiqueta *Solo lectura*, y cuenta en el consumo de la casa;
 - no recibe ninguna orden: ni de potencia, ni cambios de control o de modo, ni límites al arrancar o parar Home Assistant;
-- no tiene entidades de número, selector, interruptor ni botón, y el modelo de su dispositivo termina en *(read-only)*;
+- de sus entidades de número, selector, interruptor y botón conserva solo el interruptor **Solo lectura**, y el modelo de su dispositivo termina en *(read-only)*;
 - queda fuera del reparto de potencia, de los planes y del ahorro, como cualquier [batería que Omnibattery no puede controlar](generic-ha.md).
 
-Al guardar el formulario se recarga la integración. Si Omnibattery estaba controlando la batería, le envía una última parada (0 W) antes de aplicar el cambio; después vuelve a poner la batería en su propio modo desde su aplicación (la estrategia en una Sessy, por ejemplo).
+En los dos casos la integración se recarga, lo que tarda unos segundos. Si Omnibattery estaba controlando la batería, le envía una última parada (0 W) antes de aplicar el cambio; después vuelve a poner la batería en su propio modo desde su aplicación (la estrategia en una Sessy, por ejemplo).
 
 !!! note "Una sola conexión a la vez"
     Algunas baterías aceptan una única conexión local: una Marstek Venus v3 o una AlphaESS, por ejemplo. Mientras Omnibattery lee una de ellas, otra integración no puede leerla por esa misma conexión. La aplicación del fabricante sigue funcionando.

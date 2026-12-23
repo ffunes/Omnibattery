@@ -2271,6 +2271,9 @@
       "battery_manual_mode": {
         "name": "Manual Battery Control"
       },
+      "battery_read_only": {
+        "name": "Read-only"
+      },
       "full_charge_voltage_taper": {
         "name": "100% Charge Voltage Taper"
       },

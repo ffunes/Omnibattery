@@ -2276,6 +2276,9 @@
       "battery_manual_mode": {
         "name": "Handmatige batterijregeling"
       },
+      "battery_read_only": {
+        "name": "Alleen-lezen"
+      },
       "full_charge_voltage_taper": {
         "name": "100%-Laadbegrenzing op Spanning"
       },

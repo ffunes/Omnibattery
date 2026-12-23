@@ -1,21 +1,51 @@
-"""Registry cleanup for a battery the user switched to read-only."""
+"""The read-only choice of a battery: storing it and cleaning up after it."""
 from __future__ import annotations
 
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from ..const import DOMAIN
+from ..const import CONF_BATTERY_READ_ONLY, DOMAIN
 from ..drivers.base import is_read_only
+from .lifecycle import clear_reload_pending, mark_reload_pending
 
 _CONTROL_DOMAINS = ("number", "select", "switch", "button")
+
+
+def read_only_switch_unique_id(coordinator) -> str:
+    """The one control a read-only battery keeps: the way back."""
+    return f"{coordinator.device_key}_battery_read_only"
+
+
+def set_read_only(hass, entry, coordinator, read_only: bool) -> None:
+    """Store the choice on the battery and reload the entry so it applies.
+
+    The mark decides which entities exist and what setup and unload write, so
+    it takes effect through a reload, as from the options flow.
+    """
+    mark_reload_pending(hass, entry.entry_id)
+    try:
+        coordinator.persist_battery_config(CONF_BATTERY_READ_ONLY, read_only)
+    except BaseException:
+        clear_reload_pending(hass, entry.entry_id)
+        raise
+
+    async def _reload() -> None:
+        try:
+            await hass.config_entries.async_reload(entry.entry_id)
+        finally:
+            clear_reload_pending(hass, entry.entry_id)
+
+    # Its own task: the reload removes the entity whose service call asked for it.
+    hass.async_create_task(_reload(), f"{DOMAIN} read-only reload")
 
 
 def remove_read_only_controls(hass, entry, coordinators) -> list[str]:
     """Drop what is left from when a read-only battery was commanded.
 
-    Its controls, and the hysteresis readout of a charge command it no longer
-    receives. Runs at setup, before the platforms: none of them creates these
-    for such a battery, so whatever the registry still holds would stay
-    "unavailable". Returns the removed entity ids.
+    Its controls (all but the read-only switch itself), and the hysteresis
+    readout of a charge command it no longer receives. Runs at setup, before
+    the platforms: none of them creates these for such a battery, so whatever
+    the registry still holds would stay "unavailable". Returns the removed
+    entity ids.
     """
     devices = dr.async_get(hass)
     registry = er.async_get(hass)
@@ -35,6 +65,7 @@ def remove_read_only_controls(hass, entry, coordinators) -> list[str]:
                 registry, device.id, include_disabled_entities=True
             )
             if entity.config_entry_id == entry.entry_id
+            and entity.unique_id != read_only_switch_unique_id(coordinator)
             and (entity.domain in _CONTROL_DOMAINS or entity.unique_id == hysteresis)
         ]
     for entity_id in removed:

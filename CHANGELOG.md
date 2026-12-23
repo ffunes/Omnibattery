@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Read-only battery** (#1085): a new *Read-only* tick per battery, for every brand. Omnibattery shows the battery and counts it in the home consumption, but never sends it a command: its own app or integration keeps running it.
+- **Read-only battery** (#1085): a new *Read-only* switch on each battery's card, also a tick in the setup form, for every brand. Omnibattery shows the battery and counts it in the home consumption, but never sends it a command: its own app or integration keeps running it.
 - **Dashboard accent color**: the palette button at the top switches between green, turquoise, blue, purple, pink and orange. The choice is saved in each browser; charge, discharge, solar and grid colors do not change.
 - **Measured efficiency per power level in the diagnostics download**: for the Marstek Venus (also through ESPHome), Zendure, AlphaESS, Indevolt, APsystems EZHI, Hoymiles and Anker with solar panels, how much is lost at each charge and discharge power, collected from normal use. Values that cannot be true are marked. Nothing in the control uses it yet.
 - **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
