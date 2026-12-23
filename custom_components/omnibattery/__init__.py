@@ -1173,6 +1173,9 @@ class ChargeDischargeController:
         self._daily_solar_energy_date = None
         self._daily_home_energy_kwh = 0.0
         self._daily_home_energy_date = None
+        # EV chargers' energy today (kWh), from their own power sensors; reset
+        # with the home total. Surfaced as system_daily_ev_charger_energy.
+        self._daily_ev_energy_kwh = 0.0
         # Exact daily grid import/export (kWh), sign-split from the net consumption
         # meter (+import / -export). Surfaced as system_daily_grid_import_energy /
         # system_daily_grid_export_energy. Shared reset date (one source sensor).
@@ -9601,6 +9604,18 @@ class ChargeDischargeController:
             for device in (data.get("excluded_devices") or [])
         )
 
+    def ev_power_sensors(self) -> list[str]:
+        """Return the power sensors the flow diagram's EV node adds up now."""
+        from homeassistant.helpers import entity_registry as er
+
+        return [
+            device["power_sensor"]
+            for device in _excluded_devices_panel_config(
+                self.config_entry.data, er.async_get(self.hass)
+            )
+            if device["is_ev_charger"] and device["enabled"] and device["power_sensor"]
+        ]
+
     @callback
     def _fire_excluded_settle_run(self, _now) -> None:
         """Launch the cycle a sensor event asked for, now that the wait is over."""
@@ -11149,6 +11164,7 @@ class ChargeDischargeController:
             self._consumption_tracker.handle_daily_energy_reset()
             await self._consumption_tracker.accumulate_daily_solar_energy()
             await self._consumption_tracker.accumulate_daily_home_energy()
+            await self._consumption_tracker.accumulate_daily_ev_energy()
             await self._consumption_tracker.accumulate_daily_grid_energy()
             self._consumption_tracker.maybe_save_accumulators()
             savings = getattr(self, "_savings_tracker", None)

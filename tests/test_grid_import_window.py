@@ -405,6 +405,7 @@ def test_a_spent_budget_stops_the_automatic_grid_charge():
         handle_daily_energy_reset=lambda: None,
         accumulate_daily_solar_energy=_no_accumulate,
         accumulate_daily_home_energy=_no_accumulate,
+        accumulate_daily_ev_energy=_no_accumulate,
         accumulate_daily_grid_energy=_no_accumulate,
         maybe_save_accumulators=lambda: None,
     )

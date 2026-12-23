@@ -255,6 +255,8 @@ class ConsumptionTracker:
         self._daily_solar_last_power_kw: Optional[float] = None
         self._daily_home_last_power_kw: Optional[float] = None
         self._daily_grid_last_power_kw: Optional[float] = None
+        # Previous (time, kW) sample of each EV charger's power sensor
+        self._daily_ev_last: dict[str, tuple[float, float]] = {}
         self._last_valid_home_power_kw: Optional[float] = None
         self._last_valid_home_power_monotonic: Optional[float] = None
         self._last_valid_raw_home_power_kw: Optional[float] = None
@@ -953,6 +955,7 @@ class ConsumptionTracker:
                 "date": local_now().date().isoformat(),
                 "solar_kwh": round(ctrl._daily_solar_energy_kwh, 4),
                 "home_kwh": round(ctrl._daily_home_energy_kwh, 4),
+                "ev_kwh": round(ctrl._daily_ev_energy_kwh, 4),
                 "grid_import_kwh": round(ctrl._daily_grid_import_energy_kwh, 4),
                 "grid_export_kwh": round(ctrl._daily_grid_export_energy_kwh, 4),
                 "solar_forecast_initial_kwh": ctrl._daily_solar_forecast_initial_kwh,
@@ -996,6 +999,7 @@ class ConsumptionTracker:
             ctrl._daily_solar_energy_kwh = float(data.get("solar_kwh", 0.0))
             ctrl._daily_solar_energy_date = today
             ctrl._daily_home_energy_kwh = float(data.get("home_kwh", 0.0))
+            ctrl._daily_ev_energy_kwh = float(data.get("ev_kwh", 0.0))
             ctrl._daily_home_energy_date = today
             ctrl._daily_grid_import_energy_kwh = float(data.get("grid_import_kwh", 0.0))
             ctrl._daily_grid_export_energy_kwh = float(data.get("grid_export_kwh", 0.0))
@@ -1051,6 +1055,8 @@ class ConsumptionTracker:
             ctrl._daily_home_energy_kwh = 0.0
             self._daily_home_last_time = None
             self._daily_home_last_power_kw = None
+            ctrl._daily_ev_energy_kwh = 0.0
+            self._daily_ev_last = {}
             ctrl._daily_home_energy_date = today
         if ctrl._daily_grid_energy_date != today:
             if ctrl._daily_grid_energy_date is not None:
@@ -1413,6 +1419,25 @@ class ConsumptionTracker:
                 ctrl._daily_home_energy_kwh += avg_kw * dt_hours
         self._daily_home_last_time = now
         self._daily_home_last_power_kw = power_kw
+
+    async def accumulate_daily_ev_energy(self) -> None:
+        """Integrate the EV chargers' power → exact daily kWh.
+
+        Display only: the home total already contains a charger behind the grid
+        meter. Each charger keeps its own previous sample, so one without a
+        reading adds nothing and does not stop the others.
+        """
+        ctrl = self._controller
+        previous, self._daily_ev_last = self._daily_ev_last, {}
+        now = monotonic()
+        for sensor in ctrl.ev_power_sensors():
+            power_kw = self._read_power_kw(sensor)
+            if power_kw is None:
+                continue
+            if sensor in previous:
+                last_time, last_kw = previous[sensor]
+                ctrl._daily_ev_energy_kwh += (last_kw + power_kw) / 2.0 * (now - last_time) / 3600.0
+            self._daily_ev_last[sensor] = (now, power_kw)
 
     async def accumulate_daily_grid_energy(self, now: datetime | None = None) -> None:
         """Integrate the net grid meter → exact daily import/export kWh.

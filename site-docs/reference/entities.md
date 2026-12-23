@@ -42,6 +42,7 @@ These entities belong to **Omnibattery System** rather than one battery.
     |---|---|
     | `system_soc`, `system_charge_power`, `system_discharge_power`, `system_battery_cell_power`, `system_total_energy`, `system_stored_energy` | Core system measurements |
     | `home_consumption`, `system_daily_home_energy`, `system_daily_grid_import_energy`, `system_daily_grid_export_energy`, `system_daily_grid_at_min_soc_energy` | Grid meter and controller available |
+    | `system_daily_ev_charger_energy` | A managed EV charger, or an excluded device with a power sensor marked as an EV charger |
     | `system_daily_charging_energy`, `system_daily_discharging_energy` | Core aggregate energy |
     | `grid_to_battery_energy`, `solar_to_battery_energy`, `battery_to_home_energy`, `battery_to_grid_energy`, `grid_to_battery_power`, `solar_to_battery_power`, `battery_to_home_power`, `battery_to_grid_power` | Directional system battery flows for Home Assistant's Energy dashboard |
     | `system_solar_power`, `system_daily_solar_energy` | Supported battery solar telemetry or configured solar source, as applicable |

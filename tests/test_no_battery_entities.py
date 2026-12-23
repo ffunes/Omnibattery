@@ -10,8 +10,10 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.omnibattery.no_battery import entities_for, kept_without_batteries
@@ -104,7 +106,8 @@ async def test_every_platform_with_an_empty_battery_list(real_hass, caplog):
         "binary_sensor": set(), "datetime": set(), "select": set(),
         "number": {"exclusion_pct_0", "exclusion_pct_1", "max_contracted_power"},
         "sensor": {
-            "home_consumption", "daily_home_energy", "daily_grid_import_energy",
+            "home_consumption", "daily_home_energy", "daily_ev_charger_energy",
+            "daily_grid_import_energy",
             "daily_grid_export_energy", "daily_solar_energy", "daily_cost",
             "daily_cost_without_solar", "daily_solar_savings", "total_solar_savings",
             "three_phase_protection_status", "daily_operation_timeline",
@@ -170,6 +173,26 @@ async def test_home_consumption_follows_the_meter(real_hass):
     hass.states.async_set(GRID, "-300", {"unit_of_measurement": "W"})
     await hass.async_block_till_done()
     assert float(home()) == 400
+
+
+@pytest.mark.parametrize("device, exists", [
+    ({"power_sensor": "sensor.car_power", "is_ev_charger": True}, True),
+    ({"power_sensor": "sensor.car_power"}, False),
+    ({"power_sensor": "sensor.car_state", "is_ev_charger": True,
+      "ev_charger_no_telemetry": True}, False),
+])
+async def test_the_car_energy_needs_a_charger_with_a_power_reading(real_hass, device, exists):
+    """#688: created for a marked excluded device too, and fed by the control cycle."""
+    hass = real_hass
+    hass.states.async_set("sensor.car_power", "7000", {"unit_of_measurement": "W"})
+    entry = await _setup(hass, {**RICH, "chargers": [], "excluded_devices": [device]})
+
+    assert (f"{PREFIX}daily_ev_charger_energy" in _by_platform(hass, entry)["sensor"]) is exists
+    controller = hass.data[DOMAIN][entry.entry_id]["controller"]
+    hass.states.async_set(GRID, "1500", {"unit_of_measurement": "W"})
+    await controller.async_update_charge_discharge(dt_util.utcnow())
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert ("sensor.car_power" in controller._consumption_tracker._daily_ev_last) is exists
 
 
 def test_with_batteries_every_entity_is_added():
