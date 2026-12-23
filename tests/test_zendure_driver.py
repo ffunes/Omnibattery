@@ -524,7 +524,7 @@ def test_control_dependency_keys_cover_net_power_inputs():
     # net_power_from_data reads these; they must stay polled though their
     # entities are disabled, so the skip-if-unchanged guard can fire.
     assert _driver().control_dependency_keys == frozenset(
-        {"ac_mode", "input_limit", "output_limit", "solar_power"}
+        {"ac_mode", "input_limit", "output_limit", "solar_power", "battery_power"}
     )
 
 

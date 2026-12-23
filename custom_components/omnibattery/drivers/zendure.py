@@ -1229,8 +1229,10 @@ class ZendureLocalDriver(BatteryDriver):
         # control dependencies they would never be polled, net_power_from_data
         # would always return None, the skip would never fire, and the device
         # would be rewritten every PD cycle for nothing.
-        # solar_power feeds floor_passthrough_w even with its entity disabled.
-        return frozenset({"ac_mode", "input_limit", "output_limit", "solar_power"})
+        # solar_power and battery_power feed floor_passthrough_w even if disabled.
+        return frozenset({
+            "ac_mode", "input_limit", "output_limit", "solar_power", "battery_power",
+        })
 
     # --- concrete methods (not on BatteryDriver ABC) ------------------------
     # These mirror the Marstek-side concrete API so the coordinator can call
