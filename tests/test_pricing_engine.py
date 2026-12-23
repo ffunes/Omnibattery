@@ -4583,51 +4583,41 @@ def test_planner_recovery_deletes_the_issue_once(monkeypatch):
 
 
 # ----------------------------------------------------------------------
-# complete-day price reference for future discharge projection
+# per-day automatic discharge price references
 # ----------------------------------------------------------------------
 
-def test_complete_day_average_price_accepts_naive_boundary_with_aware_slots():
+def test_automatic_discharge_reference_uses_each_days_published_average():
     manager = _mgr(_controller())
-    day_start = datetime(2026, 12, 24)
-    aware_start = day_start.replace(tzinfo=ZoneInfo("Europe/Amsterdam"))
-    slots = [
-        PriceSlot(
-            aware_start + timedelta(hours=hour),
-            aware_start + timedelta(hours=hour + 1),
-            0.10 if hour < 12 else 0.20,
-        )
-        for hour in range(24)
-    ]
+    now = datetime(2026, 12, 23, 16, 0)
+    tomorrow = now.date() + timedelta(days=1)
+    calls = []
 
-    assert manager._complete_day_average_price(day_start, slots) == pytest.approx(0.15)
+    def average(day_start):
+        calls.append(day_start)
+        return 0.12
+
+    manager._whole_day_average_price = average
+    reference = manager._dp_price_discharge_references(now, 0.24)
+
+    assert reference(now.date()) == pytest.approx(0.24)
+    assert reference(tomorrow) == pytest.approx(0.12)
+    assert reference(tomorrow) == pytest.approx(0.12)
+    assert calls == [datetime(2026, 12, 24)]
 
 
-def test_complete_day_average_price_rejects_partially_published_prices():
+def test_automatic_discharge_reference_falls_back_when_day_average_missing():
     manager = _mgr(_controller())
-    day_start = datetime(2026, 12, 24, tzinfo=ZoneInfo("Europe/Amsterdam"))
-    slots = [
-        PriceSlot(
-            day_start + timedelta(hours=hour),
-            day_start + timedelta(hours=hour + 1),
-            0.10,
-        )
-        for hour in range(12)
-    ]
+    now = datetime(2026, 12, 23, 16, 0)
+    manager._whole_day_average_price = lambda _day_start: None
+    reference = manager._dp_price_discharge_references(now, 0.24)
 
-    assert manager._complete_day_average_price(day_start, slots) is None
+    assert reference(now.date() + timedelta(days=1)) == pytest.approx(0.24)
 
 
-def test_complete_day_average_price_rejects_a_gap_in_the_price_feed():
-    manager = _mgr(_controller())
-    day_start = datetime(2026, 12, 24, tzinfo=ZoneInfo("Europe/Amsterdam"))
-    slots = [
-        PriceSlot(
-            day_start + timedelta(hours=hour),
-            day_start + timedelta(hours=hour + 1),
-            0.10,
-        )
-        for hour in range(24)
-        if hour != 13
-    ]
+def test_fixed_discharge_threshold_is_used_for_every_day():
+    manager = _mgr(_controller(discharge_price_threshold=0.30))
+    now = datetime(2026, 12, 23, 16, 0)
+    manager._whole_day_average_price = lambda _day_start: 0.12
+    reference = manager._dp_price_discharge_references(now, 0.30)
 
-    assert manager._complete_day_average_price(day_start, slots) is None
+    assert reference(now.date() + timedelta(days=1)) == pytest.approx(0.30)
