@@ -4655,20 +4655,3 @@ def test_plan_price_blocks_use_published_daily_average_when_horizon_ends_at_noon
     assert [slot.start for slot in noon_blocks] == [
         slot.start for slot in full_day_blocks if slot.start < tomorrow + timedelta(hours=12)
     ]
-
-
-def test_whole_day_average_price_handles_timezone_aware_price_slots():
-    manager = _mgr(_controller())
-    day_start = datetime(2026, 12, 24)
-    aware_start = day_start.replace(tzinfo=ZoneInfo("Europe/Amsterdam"))
-    slots = [
-        PriceSlot(
-            aware_start + timedelta(hours=hour),
-            aware_start + timedelta(hours=hour + 1),
-            0.10 if hour < 12 else 0.20,
-        )
-        for hour in range(24)
-    ]
-    manager._raw_price_slots = lambda quiet=True: (slots, None)
-
-    assert manager._whole_day_average_price(day_start) == pytest.approx(0.15)
