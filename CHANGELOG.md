@@ -14,6 +14,7 @@
 - **Import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share.
 - **Order no longer cut for a battery that has already started**: the start limit added in 2.1.0b3 could also lower the power of a running battery whose readings arrive late.
 - **No "blocking call" warning at startup with an OCPP charger**: the OCPP library now loads without holding up Home Assistant.
+- **SolarFlow 2400 Pro relay no longer clicks every few seconds at min SOC** (#1087): the panel power passed to the house stays steady instead of stepping down to 0 W and starting again.
 
 ## [2.1.0b3] - 2026-12-22
 

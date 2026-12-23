@@ -163,3 +163,44 @@ def test_passthrough_with_idle_cells_is_not_a_non_delivery():
     )
     asyncio.run(ctrl._check_non_delivery(pro, 100, 0, attempt=0))
     assert calls == ["clear"]
+
+
+def _step(ctrl, pro, sun_w, *, throttled=True):
+    """One cycle: command the unit, then report back as a 2400 Pro does (#1087).
+
+    With a new setpoint the panels only give the setpoint; the pack covers what
+    the sun cannot.
+    """
+    output = _discharge(ctrl, 650).get(pro, 0)
+    solar = min(sun_w, output) if output and throttled else sun_w
+    pro.data.update(
+        ac_mode=2, output_limit=output, solar_power=solar, battery_power=solar - output
+    )
+    return output
+
+
+def test_panels_throttled_to_the_setpoint_do_not_lower_the_cap():
+    """#1087: 70 W of sun gave 50 -> 30 -> 10 -> 0 W and a relay click each round."""
+    pro = _pro(solar=70)
+    ctrl = _controller([pro])
+    assert [_step(ctrl, pro, 70) for _ in range(6)] == [50] * 6
+
+
+def test_released_panels_raise_the_cap():
+    """The unit lets the panels go after about a minute: 196 W, 166 W into the pack."""
+    pro = _pro(solar=50)
+    ctrl = _controller([pro])
+    assert _step(ctrl, pro, 196) == 30
+    assert _step(ctrl, pro, 196, throttled=False) == 30
+    assert _step(ctrl, pro, 196) == 175
+
+
+def test_fading_sun_lowers_the_cap_before_the_pack_covers_it():
+    """The pack adding to the output is real missing sun, however small the gap."""
+    pro = _pro(solar=170)
+    ctrl = _controller([pro])
+    assert [_step(ctrl, pro, 170) for _ in range(2)] == [150, 150]
+    assert _step(ctrl, pro, 140) == 150  # the sun drops during this cycle
+    assert [_step(ctrl, pro, 140) for _ in range(3)] == [120] * 3
+    _step(ctrl, pro, 0)  # sunset
+    assert [_step(ctrl, pro, 0) for _ in range(3)] == [0] * 3

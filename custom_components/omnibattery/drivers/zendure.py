@@ -138,6 +138,8 @@ _AGGREGATE_PV_MODELS: frozenset[str] = frozenset({
 _FLOOR_PASSTHROUGH_MODELS: frozenset[str] = frozenset({ZENDURE_MODEL_2400AC_PRO})
 # Estimate of the panel power the unit itself keeps while passing through.
 _FLOOR_PASSTHROUGH_MARGIN_W = 20
+# Panel power this close to the output setpoint may be throttled to it (#1087).
+_FLOOR_THROTTLED_RATIO = 0.9
 # AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
 # unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
 # 800's DC PV: into the pack first, the rest out of the AC port.
@@ -1204,7 +1206,20 @@ class ZendureLocalDriver(BatteryDriver):
         solar = data.get("solar_power")
         if not isinstance(solar, (int, float)) or isinstance(solar, bool):
             return None
-        return max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+        passthrough = max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+        # After a setpoint change the unit throttles its panels to the setpoint for
+        # about a minute (#1087). Such a reading is no measure of the sun, so keep
+        # the current output while the pack adds nothing to it.
+        output = -(self.net_power_from_data(data) or 0)
+        battery = data.get("battery_power")
+        if (
+            output > 0
+            and solar >= _FLOOR_THROTTLED_RATIO * output
+            and battery is not None
+            and battery >= 0
+        ):
+            return max(passthrough, output)
+        return passthrough
 
     @property
     def control_dependency_keys(self) -> frozenset:
