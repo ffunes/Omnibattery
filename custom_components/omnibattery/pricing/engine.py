@@ -1950,6 +1950,49 @@ class PricingManager:
             seconds += duration
         return weighted / seconds
 
+    def _complete_day_average_price(
+        self, day_start: datetime, day_slots: Sequence[PriceSlot]
+    ) -> float | None:
+        """Return a day's weighted average only when its full price timeline is known.
+
+        Future days are often published in stages. A partial set must not be
+        treated as the day's average because that would move the discharge
+        threshold as more prices arrive.
+        """
+        slots = sorted(day_slots, key=lambda slot: slot.start)
+        if not slots:
+            return None
+
+        # Price slots may be timezone-aware while the planner's local day
+        # boundary is naive. Compare and clip using the slot timeline's zone.
+        slot_tz = slots[0].start.tzinfo
+        day_start = day_start.replace(
+            hour=0, minute=0, second=0, microsecond=0, tzinfo=slot_tz
+        )
+        day_end = day_start + timedelta(days=1)
+        slots = [
+            slot for slot in slots
+            if slot.end > day_start and slot.start < day_end
+        ]
+
+        cursor = day_start
+        weighted = seconds = 0.0
+        for slot in slots:
+            start = max(slot.start, day_start)
+            end = min(slot.end, day_end)
+            if start > cursor:
+                return None
+            if end <= cursor:
+                continue
+            start = max(start, cursor)
+            duration = (end - start).total_seconds()
+            weighted += slot.price * duration
+            seconds += duration
+            cursor = end
+        if cursor < day_end or seconds <= 0:
+            return None
+        return weighted / seconds
+
     def _parse_price_data(self, *, horizon_end=None, quiet=False) -> list:
         """Read price sensor and return list[PriceSlot] for remaining slots up to horizon_end.
 
@@ -4604,11 +4647,51 @@ class PricingManager:
                     if horizon_end.tzinfo is None
                     else horizon_end.astimezone(now.tzinfo).replace(tzinfo=None)
                 )
-                blocked_price_slots = [
-                    slot
-                    for slot in self.get_future_price_slots(horizon_end=local_end)
-                    if slot.price <= price_block
-                ]
+                future_price_slots = self.get_future_price_slots(horizon_end=local_end)
+                controller = self._controller
+                fixed_price_block = next(
+                    (
+                        threshold
+                        for threshold in (
+                            getattr(controller, "discharge_price_threshold", None),
+                            getattr(controller, "max_price_threshold", None),
+                        )
+                        if threshold is not None
+                    ),
+                    None,
+                )
+                if fixed_price_block is not None:
+                    # An explicitly configured threshold applies consistently
+                    # across the complete planning horizon.
+                    blocked_price_slots = [
+                        slot for slot in future_price_slots
+                        if slot.price <= fixed_price_block
+                    ]
+                else:
+                    # The automatic threshold is day-specific. Do not derive a
+                    # future day's threshold from today's average, and do not
+                    # use a partial tomorrow forecast as if it were complete.
+                    daily_slots = {}
+                    for slot in future_price_slots:
+                        day = slot.start.date()
+                        daily_slots.setdefault(day, []).append(slot)
+                    blocked_price_slots = []
+                    for day, day_slots in daily_slots.items():
+                        day_start = now.replace(
+                            year=day.year, month=day.month, day=day.day,
+                            hour=0, minute=0, second=0, microsecond=0,
+                        )
+                        if day == now.date():
+                            day_threshold = price_block
+                        else:
+                            day_threshold = self._complete_day_average_price(
+                                day_start, day_slots
+                            )
+                        if day_threshold is not None:
+                            blocked_price_slots.extend(
+                                slot for slot in day_slots
+                                if slot.price <= day_threshold
+                            )
             idle_kwargs = dict(
                 held_until=held_until,
                 limit_kw=limit_kw,
