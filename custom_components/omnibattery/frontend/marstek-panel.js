@@ -103,6 +103,7 @@ const I18N = {
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
     diagTitle: "Integration status",
     diagIntegration: "Integration", diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
+    limitedByTemp: "Limited by temperature",
     diagActiveBatteries: "Active batteries", diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
@@ -202,6 +203,7 @@ const I18N = {
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
     diagTitle: "Estado de la integración",
     diagIntegration: "Integración", diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
+    limitedByTemp: "Limitado por temperatura",
     diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
@@ -304,6 +306,7 @@ const I18N = {
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
     diagTitle: "Estat de la integració",
     diagIntegration: "Integració", diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
+    limitedByTemp: "Limitat per temperatura",
     diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
@@ -401,6 +404,7 @@ const I18N = {
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
     diagTitle: "Integrationsstatus",
     diagIntegration: "Integration", diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
+    limitedByTemp: "Temperaturbedingt gedrosselt",
     diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
@@ -498,6 +502,7 @@ const I18N = {
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
     diagTitle: "État de l'intégration",
     diagIntegration: "Intégration", diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
+    limitedByTemp: "Limitation thermique",
     diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
@@ -595,6 +600,7 @@ const I18N = {
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
     diagTitle: "Integratiestatus",
     diagIntegration: "Integratie", diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
+    limitedByTemp: "Begrensd door temperatuur",
     diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
@@ -6571,7 +6577,9 @@ class MarstekVenusPanel extends HTMLElement {
         let tone = "good";
         if (raw.includes("blocked") || raw.includes("pause") || raw.includes("backup")) tone = "warn";
         else if (raw === "initializing") tone = "neutral";
-        return { text: disp, tone };
+        const temp = (so.attributes && so.attributes.temperature_charge_limit) || {};
+        const limited = Object.values(temp).some((battery) => battery.limiting);
+        return { text: limited ? `${disp} - ${this._t("limitedByTemp")}` : disp, tone };
       }
       case K.phaseProtection: {
         const limited = so.attributes && so.attributes.limited_batteries;

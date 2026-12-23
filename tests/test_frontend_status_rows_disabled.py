@@ -1,4 +1,5 @@
-"""Behavioural check: a status row shows "Disabled" while its feature is switched off."""
+"""Behavioural check of the status rows: "Disabled" while the feature is switched off,
+and the integration status says when temperature limits the power (#444)."""
 
 import json
 import shutil
@@ -21,7 +22,7 @@ vm.createContext(ctx);
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
 vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel;", ctx);
 
-const [lang, rowKey, rowDomain, rowState, switchKey, switchState] = JSON.parse(process.argv[3]);
+const [lang, rowKey, rowDomain, rowState, switchKey, switchState, attributes] = JSON.parse(process.argv[3]);
 const states = {};
 const entities = {};
 const add = (domain, key, state) => {
@@ -30,6 +31,7 @@ const add = (domain, key, state) => {
   entities[id] = { entity_id: id, platform: "omnibattery", translation_key: key, device_id: "sys" };
 };
 add(rowDomain, rowKey, rowState);
+Object.assign(states[`${rowDomain}.${rowKey}`].attributes, attributes);
 if (switchKey != null && switchState != null) add("switch", switchKey, switchState);
 const inst = Object.create(ctx.__cls.prototype);
 Object.assign(inst, {
@@ -56,10 +58,12 @@ SWITCHED_ROWS = [
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 
-def _render(tmp_path, lang, row_key, row_domain, row_state, switch_key=None, switch_state=None):
+def _render(
+    tmp_path, lang, row_key, row_domain, row_state, switch_key=None, switch_state=None, attributes=None
+):
     script = tmp_path / "harness.js"
     script.write_text(HARNESS, encoding="utf-8")
-    args = [lang, row_key, row_domain, row_state, switch_key, switch_state]
+    args = [lang, row_key, row_domain, row_state, switch_key, switch_state, attributes]
     out = subprocess.run(
         ["node", str(script), str(PANEL), json.dumps(args)],
         capture_output=True, text=True, check=True,
@@ -112,3 +116,40 @@ def test_discharge_window_with_slots_shows_its_state(tmp_path):
     assert outside == {"text": "ha:inactive", "tone": "neutral"}
     inside = _render(tmp_path, "en", "discharge_window", "sensor", "active")
     assert inside == {"text": "ha:active", "tone": "good"}
+
+
+def _integration(tmp_path, state, limiting, lang="en"):
+    batteries = {f"bat{i}": {"derating": True, "limiting": on} for i, on in enumerate(limiting)}
+    return _render(
+        tmp_path, lang, "integration_status", "sensor", state,
+        attributes={"temperature_charge_limit": batteries} if batteries else {},
+    )
+
+
+@pytest.mark.parametrize(
+    ("lang", "suffix"),
+    [
+        ("en", "Limited by temperature"),
+        ("es", "Limitado por temperatura"),
+        ("ca", "Limitat per temperatura"),
+        ("de", "Temperaturbedingt gedrosselt"),
+        ("fr", "Limitation thermique"),
+        ("nl", "Begrensd door temperatuur"),
+    ],
+)
+def test_integration_status_says_temperature_limits_the_power(tmp_path, lang, suffix):
+    # One limited battery among several is enough.
+    shown = _integration(tmp_path, "charging", [False, True], lang)
+    assert shown == {"text": f"ha:charging - {suffix}", "tone": "good"}
+
+
+def test_temperature_suffix_keeps_the_tone_of_the_state(tmp_path):
+    shown = _integration(tmp_path, "price_discharge_blocked", [True])
+    assert shown == {"text": "ha:price_discharge_blocked - Limited by temperature", "tone": "warn"}
+
+
+@pytest.mark.parametrize("limiting", [[], [False, False]])
+def test_integration_status_without_a_limited_battery(tmp_path, limiting):
+    # No attribute while the feature is off; hot batteries that need less show nothing.
+    shown = _integration(tmp_path, "charging", limiting)
+    assert shown == {"text": "ha:charging", "tone": "good"}

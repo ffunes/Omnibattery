@@ -40,6 +40,8 @@ With the defaults, reduction starts above 40 °C and reaches the 40% floor at 50
 
 **Temperature Charge Limit Status** is on while any battery is hot enough for its power to be reduced; the card shows it as the group's status row. Its attributes list, per battery, the power it may take as a percentage of normal (`derate_pct`) and its temperature, plus the hottest battery, the configured limit, band and floor, and whether discharge is limited too. **Integration Status** still includes the same `temperature_charge_limit` details.
 
+While the limit is actually holding back a battery that is charging, or discharging if you limit that too, the **Integration** status in the dashboard's **Overview** says so, for example *Charging - Limited by temperature*. A hot battery that is idle, or that needs less power than its reduced ceiling, does not add it. In the `temperature_charge_limit` details that battery has `limiting: true`; `derating: true` only means that its ceiling is lower.
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
