@@ -62,7 +62,7 @@ Una batería de solo lectura:
 - de sus entidades de número, selector, interruptor y botón conserva solo el interruptor **Solo lectura**, y el modelo de su dispositivo termina en *(read-only)*;
 - queda fuera del reparto de potencia, de los planes y del ahorro, como cualquier [batería que Omnibattery no puede controlar](generic-ha.md).
 
-En los dos casos la integración se recarga, lo que tarda unos segundos. Si Omnibattery estaba controlando la batería, le envía una última parada (0 W) antes de aplicar el cambio; después vuelve a poner la batería en su propio modo desde su aplicación (la estrategia en una Sessy, por ejemplo).
+En los dos casos la integración se recarga, lo que tarda unos segundos. Si Omnibattery estaba controlando la batería, le envía una última parada (0 W) antes de aplicar el cambio; después vuelve a poner la batería en su propio modo desde su aplicación (la estrategia en una Sessy, por ejemplo). Una Anker queda en *Self Consumption*, porque su app no puede salir de *Third-Party Control*; elige otro modo en la app si lo prefieres.
 
 !!! note "Una sola conexión a la vez"
     Algunas baterías aceptan una única conexión local: una Marstek Venus v3 o una AlphaESS, por ejemplo. Mientras Omnibattery lee una de ellas, otra integración no puede leerla por esa misma conexión. La aplicación del fabricante sigue funcionando.
