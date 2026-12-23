@@ -31,7 +31,7 @@
 
 ### Added
 
-- **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994).
+- **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994). Optional: the existing charge and discharge sensors keep working. The new ones start at 0, and the Energy dashboard only shows the sensors configured now, so after replacing the old ones earlier days show no battery data; put the old ones back to see it again. Do not use both at once, or energy is counted twice. No solar connected to the battery is needed: the split comes from the grid meter and battery power. Solar connected directly to the battery reads low in solar-to-battery.
 - **EnerPrice as export price provider**: pick it for the export curve with its Export price for external integrations sensor (EnerPrice 2.7.10 or later) (#1073).
 - **evcc's own charging plan** (#976): with ha-evcc's plan end, the planned load copies evcc's slots instead of estimating them; see the new *evcc* docs page.
 - **No-response battery shown on its card, with a retry button**: the battery card shows a *No response* chip with the minutes left while the battery is left out, and a *Retry* button next to it that puts it back at once. Also a `reset_non_responsive` button entity per controlled battery.
