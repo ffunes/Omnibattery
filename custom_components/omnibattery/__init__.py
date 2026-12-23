@@ -444,7 +444,7 @@ def _excluded_devices_panel_config(data: dict, ent_reg) -> list[dict]:
 
 
 def _check_ev_charger_type_notice(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Ask once to mark EV chargers among excluded devices (flow diagram only).
+    """Ask once to mark EV chargers among excluded devices (dashboard only).
 
     Devices saved before the field existed lack the key; re-saving the excluded
     devices in the options flow writes it (True or False) and clears the issue.
