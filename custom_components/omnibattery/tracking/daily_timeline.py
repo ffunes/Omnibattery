@@ -93,6 +93,8 @@ CONTEXT_REALTIME_PRICE = 16
 CONTEXT_HOURLY_BALANCE = 32
 # The integration blocks discharge to keep stored energy for later.
 CONTEXT_BATTERY_HOLD = 64
+# The battery exports on purpose: High-Price Sale or Smart Pre-Discharge.
+CONTEXT_BATTERY_SALE = 128
 CONTEXT_MASK_ALL = (
     CONTEXT_SETPOINT
     | CONTEXT_CHARGE_DELAY
@@ -101,6 +103,7 @@ CONTEXT_MASK_ALL = (
     | CONTEXT_REALTIME_PRICE
     | CONTEXT_HOURLY_BALANCE
     | CONTEXT_BATTERY_HOLD
+    | CONTEXT_BATTERY_SALE
 )
 
 GRID_CHARGE_NOT_APPLICABLE = "not_applicable"
@@ -178,6 +181,7 @@ _CONTEXT_NAME_TO_MASK = {
     "hourly_net_balance": CONTEXT_HOURLY_BALANCE,
     "net_balance": CONTEXT_HOURLY_BALANCE,
     "battery_hold": CONTEXT_BATTERY_HOLD,
+    "battery_sale": CONTEXT_BATTERY_SALE,
 }
 CONTEXT_NAMES = {
     CONTEXT_SETPOINT: "setpoint",
@@ -187,6 +191,7 @@ CONTEXT_NAMES = {
     CONTEXT_REALTIME_PRICE: "realtime_price",
     CONTEXT_HOURLY_BALANCE: "hourly_balance",
     CONTEXT_BATTERY_HOLD: "battery_hold",
+    CONTEXT_BATTERY_SALE: "battery_sale",
 }
 
 
@@ -3559,6 +3564,7 @@ __all__ = [
     "CONTEXT_DYNAMIC_PRICE",
     "CONTEXT_HOURLY_BALANCE",
     "CONTEXT_BATTERY_HOLD",
+    "CONTEXT_BATTERY_SALE",
     "CONTEXT_MASK_ALL",
     "CONTEXT_NAMES",
     "CONTEXT_NONE",

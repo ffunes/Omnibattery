@@ -5,6 +5,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from ..const import CONF_BATTERY_READ_ONLY, DOMAIN
 from ..drivers.base import has_observed_and_commanded, is_read_only
+from .device_lookup import get_entry_device
 from .entity_naming import SYSTEM_UNIQUE_ID_PREFIX
 from .lifecycle import clear_reload_pending, mark_reload_pending
 
@@ -55,9 +56,7 @@ def remove_read_only_controls(hass, entry, coordinators) -> list[str]:
     for coordinator in coordinators:
         if not is_read_only(coordinator):
             continue
-        device = devices.async_get_device(
-            identifiers={(DOMAIN, coordinator.device_key)}
-        )
+        device = get_entry_device(devices, (DOMAIN, coordinator.device_key), entry.entry_id)
         if device is None:
             continue
         hysteresis = f"{coordinator.device_key}_charge_hysteresis_active"

@@ -321,6 +321,18 @@ async def async_setup_entry(
     # grid + battery AC + solar, matching the power-flow Home Consumption sensor.
     if controller and getattr(controller, "consumption_sensor", None):
         entities.append(DailyHomeEnergySensor(controller))
+    # The car's energy: only with a charger whose power is read. A managed one
+    # always has a power entity, maybe not registered yet at this point.
+    if controller and (
+        entry.data.get("chargers")
+        or any(
+            device.get("is_ev_charger")
+            and device.get("power_sensor")
+            and not device.get("ev_charger_no_telemetry")
+            for device in entry.data.get("excluded_devices", [])
+        )
+    ):
+        entities.append(DailyEvChargerEnergySensor(controller))
     # Grid import/export are sign-split from the net consumption meter, which is
     # always configured, so these are always added.
     if controller and getattr(controller, "consumption_sensor", None):
@@ -2724,6 +2736,10 @@ class ConsumptionProfileSensor(SensorEntity):
             "hourly_profile_kwh": hourly,
             "interval_profile_kwh": intervals,
             "expected_remaining_kwh": round(forecast.energy_kwh, 6),
+            "extra_consumption": [
+                {"start": start.isoformat(), "end": end.isoformat(), "energy_kwh": energy_kwh}
+                for start, end, energy_kwh in tracker.pending_extra_consumption().values()
+            ],
             "source": forecast.source,
             "mature": forecast.mature,
             "coverage_ratio": round(forecast.coverage_ratio, 6),
@@ -2983,6 +2999,44 @@ class DailyHomeEnergySensor(SensorEntity):
     def native_value(self) -> float:
         """Return today's accumulated home consumption in kWh."""
         return round(self._controller._daily_home_energy_kwh, 2)
+
+    @property
+    def device_info(self):
+        """Return device information for the system."""
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
+class DailyEvChargerEnergySensor(SensorEntity):
+    """Exact daily energy (kWh) of the EV chargers the flow diagram draws.
+
+    Integrated from the chargers' own power sensors (see ConsumptionTracker).
+    Display only; the daily home total keeps including the car.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "system_daily_ev_charger_energy"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}daily_ev_charger_energy"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:ev-station"
+    _attr_should_poll = True
+
+    def __init__(self, controller) -> None:
+        """Initialize the daily EV charger energy sensor."""
+        self._controller = controller
+        self.entity_id = system_entity_id("sensor", "daily_ev_charger_energy")
+
+    @property
+    def native_value(self) -> float:
+        """Return the EV chargers' accumulated energy today in kWh."""
+        return round(self._controller._daily_ev_energy_kwh, 2)
 
     @property
     def device_info(self):

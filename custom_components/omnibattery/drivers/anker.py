@@ -22,6 +22,7 @@ Sign conventions:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import replace
 from typing import Optional
@@ -46,6 +47,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Official YAML auto_mode_on_connect / third_party_control
 _OPERATING_MODE_THIRD_PARTY = 3
+_OPERATING_MODE_SELF_CONSUMPTION = 0
 _ADDR_OPERATING_MODE = 10064
 _ADDR_POWER_SETPOINT = 10071
 _ADDR_CHARGE_SOC_LIMIT = 60000
@@ -952,11 +954,30 @@ class AnkerModbusDriver(BatteryDriver):
         return await self._client.async_write_register(_ADDR_CHARGE_SOC_LIMIT, value)
 
     async def standby(self) -> bool:
-        """Idle the battery (zero setpoint) for teardown."""
+        """Idle the battery for teardown and hand it back to the Anker app.
+
+        The app cannot change the mode while Third-Party Control is on, so the
+        battery would stay locked at 0 W (#1085). The 0 W goes first: the
+        firmware keeps the last setpoint and resumes it when the mode is taken
+        again. Paced here, as on Marstek: the client does not during shutdown.
+        """
         self._client.unit_id = self._slave_id
         ok = await self._client.async_write_registers_int32(_ADDR_POWER_SETPOINT, 0)
         if ok:
             self._last_net_power_w = 0
+        await asyncio.sleep(0.05)
+        mode = await self._client.async_read_holding_register(
+            _ADDR_OPERATING_MODE, "uint16"
+        )
+        if mode is not None and mode != _OPERATING_MODE_THIRD_PARTY:
+            return bool(ok)  # already in a mode of the app
+        await asyncio.sleep(0.05)
+        if mode is None or not await self._client.async_write_register(
+            _ADDR_OPERATING_MODE, _OPERATING_MODE_SELF_CONSUMPTION
+        ):
+            # Logged even while shutting down: nothing else hands it back.
+            _LOGGER.error("Anker: could not leave Third-Party Control, the app may stay locked")
+            return False
         return bool(ok)
 
     @classmethod

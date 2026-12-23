@@ -1190,7 +1190,9 @@ async def test_the_plan_is_rebuilt_when_the_car_is_identified(monkeypatch):
     manager.hass.states = SimpleNamespace(get=lambda e: SimpleNamespace(
         state={"binary_sensor.tesla_plug": "on", "sensor.tesla_soc": "40"}.get(e, "off")))
     manager.prepare_cycle(NOW + timedelta(seconds=20))
-    assert len(planned) == 2 and manager.status("k")["vehicle"] == "Tesla"
+    status = manager.status("k")
+    assert len(planned) == 2 and status["vehicle"] == "Tesla"
+    assert (status["energy_needed_kwh"], status["target_soc"]) == (24.0, 80)  # 40 % to 80 % of 60 kWh
     manager.prepare_cycle(NOW + timedelta(seconds=30))
     assert len(planned) == 2
     # the user says it is the Leaf: that holds over the detection, and re-plans

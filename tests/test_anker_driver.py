@@ -808,6 +808,37 @@ async def test_standby_writes_zero_setpoint():
 
 
 @pytest.mark.asyncio
+async def test_standby_hands_the_battery_back_after_the_zero():
+    """The Anker app cannot leave Third-Party Control itself (#1085)."""
+    client = _fake_client()
+    assert await _driver(client=client).standby() is True
+    writes = [c for c in client.mock_calls if c[0].startswith("async_write")]
+    assert writes == [
+        call.async_write_registers_int32(10071, 0),
+        call.async_write_register(10064, 0),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [0, 6])
+async def test_standby_leaves_a_mode_that_is_not_ours(mode):
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=mode)
+    assert await _driver(client=client).standby() is True
+    client.async_write_register.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode, written", [(3, False), (None, True)])
+async def test_standby_says_when_the_hand_back_failed(caplog, mode, written):
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=mode)
+    client.async_write_register = AsyncMock(return_value=written)
+    assert await _driver(client=client).standby() is False
+    assert "Third-Party Control" in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_probe_reads_soc_and_power_caps(monkeypatch):
     created = {}
 

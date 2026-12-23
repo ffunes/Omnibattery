@@ -32,6 +32,8 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 4. Follow its setup guide, then repeat the brand and connection steps for each remaining unit.
 5. Complete the common power and state-of-charge limits.
 
+To add one battery to an existing installation, choose **Configure → Batteries → Add a battery**. Only the new battery is asked for, and the ones already configured stay as they are.
+
 ![Number of batteries slider](../../assets/screenshots/configuration/battery-slider.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ![Battery configuration form](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }
@@ -60,7 +62,7 @@ A read-only battery:
 - keeps only the **Read-only** switch of its number, select, switch and button entities, and its device model ends in *(read-only)*;
 - is left out of power sharing, the plans and the savings, like any [battery Omnibattery cannot control](generic-ha.md).
 
-Either way the integration reloads, which takes a few seconds. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example).
+Either way the integration reloads, which takes a few seconds. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example). An Anker is left in *Self Consumption*, because its app cannot leave *Third-Party Control*; pick another mode in the app if you want one.
 
 !!! note "One connection at a time"
     Some batteries accept a single local connection: a Marstek Venus v3 or an AlphaESS, for example. While Omnibattery reads one of these, another integration cannot read it over the same connection. The manufacturer's app keeps working.

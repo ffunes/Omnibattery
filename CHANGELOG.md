@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.1.0b5] - Unreleased
+
+### Added
+
+- **`omnibattery.set_extra_consumption` action**: tell Omnibattery that one day will use more than usual, for example when guests are coming: the date, the additional kWh and, if you know them, the hours. The charging plan is recalculated with it; the learned consumption keeps using the real one.
+- **Grid sale has its own color in *Daily Operation*** (#702): the quarters in which battery energy is sold on purpose (*High-Price Sale*, *Smart Pre-Discharge*) are orange, both planned and measured.
+- **Add a battery** (#677): *Configure → Batteries → Add a battery* asks only for the new one and leaves the configured ones as they are.
+- **EV charger energy in *Energy today*** (#688): a new row under Home, with its own daily sensor, shows how many kWh the EV charger used today.
+- **Time left while charging** (#596): each battery's card says how long until it reaches its *Maximum SOC*, or 100% during a weekly full charge, at the current charging power. The car's card says it too, until its target.
+- **The status says when temperature limits the power** (#444): the integration status in the dashboard adds *Limited by temperature* while the temperature limit is really holding back a battery.
+
+### Fixed
+
+- **Home percentage renamed to self-sufficiency** (#582): the figure in the energy-flow diagram is the share of the consumption not bought from the grid, so it no longer says self-consumption.
+- **Anker handed back to its app** (#1085): turning on *Read-only*, or disabling or removing Omnibattery, now takes the battery out of *Third-Party Control* and leaves it in *Self Consumption*. Before, the Anker app stayed locked.
+- **Home Assistant warning with a read-only battery** (#1085): turning on *Read-only* no longer logs that Omnibattery uses a function Home Assistant removes in 2027.8.
+
 ## [2.1.0b4] - 2026-12-23
 
 ### Added

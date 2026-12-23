@@ -43,6 +43,7 @@ Two things about "scarce" that cost real time on the reference installation:
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from homeassistant.util import dt as dt_util
 
@@ -196,10 +197,13 @@ def charge_outlook_kwh(controller, now=None):
     try:
         window_per_day = float(tracker.get_consumption_window_hours_per_day())
         if window_per_day > 0:
-            ahead = float(
-                tracker.consumption_window_hours_in_range(now_h, tracker.estimate_t_end())
-            )
+            t_end = tracker.estimate_t_end()
+            ahead = float(tracker.consumption_window_hours_in_range(now_h, t_end))
             remaining_consumption *= max(0.0, ahead) / window_per_day
+            midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+            remaining_consumption += tracker.forecast_consumption_between(
+                now, midnight + timedelta(hours=t_end)
+            ).extra_kwh
     except Exception:  # noqa: BLE001 - an unlearned tracker keeps the whole-day figure
         pass
 

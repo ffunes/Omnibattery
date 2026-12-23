@@ -161,6 +161,8 @@ class ConsumptionForecast:
     intervals_by_date: dict[date, list[float]] = field(default_factory=dict)
     # The recent-level scale applied to the learned profile (1.0 when none).
     level_factor: float = 1.0
+    # Part of ``energy_kwh`` the user announced for these hours, not learned.
+    extra_kwh: float = 0.0
 
     def __post_init__(self) -> None:
         """Keep data safe for Home Assistant state attributes and arithmetic."""

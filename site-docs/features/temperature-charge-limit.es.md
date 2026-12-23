@@ -40,6 +40,8 @@ Con los valores predeterminados, la reducción empieza por encima de 40 °C y al
 
 **Estado del límite de carga por temperatura** está activado mientras alguna batería está lo bastante caliente como para reducir su potencia; la tarjeta lo muestra como fila de estado del grupo. Sus atributos indican, por batería, la potencia que puede tomar como porcentaje de la normal (`derate_pct`) y su temperatura, además de la batería más caliente, el límite, la banda y el suelo configurados, y si también se limita la descarga. **Estado de la integración** sigue incluyendo los mismos detalles `temperature_charge_limit`.
 
+Mientras el límite está frenando de verdad a una batería que carga, o que descarga si también limitas la descarga, el estado **Integración** del **Resumen** del panel lo dice, por ejemplo *Cargando - Limitado por temperatura*. Una batería caliente que está en reposo, o que necesita menos potencia que su techo reducido, no lo añade. En los detalles `temperature_charge_limit`, esa batería tiene `limiting: true`; `derating: true` solo indica que su techo es más bajo.
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |

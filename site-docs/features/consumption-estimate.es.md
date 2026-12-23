@@ -6,7 +6,7 @@ Aprovecha al máximo la energía solar dejando que Omnibattery aprenda cuánta e
 
 **Úsalo si** empleas la carga predictiva o el Retraso de carga solar y quieres que estas funciones tengan en cuenta la rutina habitual de tu hogar.
 
-**No necesitas gestionarlo** cuando tu consumo reciente es representativo. Intervén solo ante vacaciones, fallos del medidor o días inusuales que no deban influir en previsiones futuras.
+**No necesitas gestionarlo** cuando tu consumo reciente es representativo. Intervén solo ante vacaciones, fallos del medidor, días con invitados o días inusuales que no deban influir en previsiones futuras.
 
 ## Antes de empezar
 
@@ -22,6 +22,7 @@ Esta función es automática; no hay ningún interruptor para activar el aprendi
 2. Deja que la integración recopile consumo diario representativo. **Perfil de consumo esperado de la casa** muestra cuándo está listo el perfil aprendido.
 3. Activa **Modo vacaciones** en el dispositivo Sistema Omnibattery mientras se interrumpa tu rutina habitual. Desactívalo cuando el hogar vuelva a la normalidad.
 4. Para eliminar un día inusual pasado, abre **Herramientas para desarrolladores → Acciones**, ejecuta **Omnibattery: Excluir días de consumo** y elige la primera y la última fecha local que ignorar.
+5. Si sabes que un día se va a consumir más de lo normal (invitados, una cena grande), ejecuta **Omnibattery: Indicar consumo adicional** con la fecha y los kWh de más, antes de que acaben las horas baratas.
 
 ![Atributos del aprendizaje de consumo](../assets/screenshots/features/consumption-estimate-attributes.png){ width="700" style="display: block; margin: 0 auto;"}
 
@@ -109,6 +110,21 @@ Consulta la [cronología diaria de funcionamiento](daily-operation-timeline.md) 
     ```
 
     Eliminar manualmente un día de `.storage` no lo excluye: el relleno lo trata como ausente y lo restaura.
+
+    **Indicar consumo adicional** suma energía a la previsión de un día sin tocar lo aprendido. Indica solo la energía que se añade al consumo habitual:
+
+    ```yaml
+    action: omnibattery.set_extra_consumption
+    data:
+      date: "2026-12-24"
+      energy_kwh: 5
+      start_time: "19:00:00"  # opcional; por defecto el comienzo del día, o ahora si es hoy
+      end_time: "23:30:00"  # opcional; por defecto el final del día
+    ```
+
+    La energía sigue la forma habitual de esas horas, así que indica el horario si lo conoces: sin él, una parte cae en la noche. Una hora de fin anterior a la de inicio se toma como del día siguiente. Cada fecha guarda un solo valor: volver a ejecutar la acción lo sustituye y `0` lo borra. Se conserva tras un reinicio y caduca sola; los pendientes están en el atributo `extra_consumption` de **Perfil de consumo esperado de la casa**.
+
+    El plan se recalcula al momento, pero solo compra más de la red cuando compensa: con el mismo precio todo el día, almacenar energía solo añade pérdidas. El día se aprende con su consumo real, así que parte del extra aparece en la previsión del mismo día de la semana durante las semanas siguientes; ejecuta después **Excluir días de consumo** para evitarlo.
 
     Un perfil inmaduro recurre a la estimación diaria heredada o a una estimación de tasa actual, según la función solicitante. El relleno de Recorder se ejecuta en segundo plano con una consulta por cada origen configurado. Los datos de perfil sin procesar están aislados en `omnibattery.<entry_id>.consumption_profile`. Cambiar un origen o ajuste de carga rompe la continuidad de las muestras y vuelve a llenar los días ausentes. Un cambio de zona horaria de Home Assistant vuelve a agrupar los días almacenados; las dos fechas de los extremos conservan sus horas parciales y se recuperan de nuevo. Solo una zona horaria almacenada que ya no existe fuerza un perfil nuevo.
 

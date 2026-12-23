@@ -13,7 +13,7 @@ Omnibattery can drive one wallbox together with the batteries: it sets the charg
 
 ## Without batteries
 
-Omnibattery also runs with no battery, to manage the charger with only the grid sensor. In the setup wizard set **Number of batteries** to **0**: the wizard then only asks whether to configure a price source, and ends. Add the charger afterwards in **Configure → EV chargers**. To add a battery later, raise the number in **Configure → Batteries**.
+Omnibattery also runs with no battery, to manage the charger with only the grid sensor. In the setup wizard set **Number of batteries** to **0**: the wizard then only asks whether to configure a price source, and ends. Add the charger afterwards in **Configure → EV chargers**. To add a battery later, choose **Configure → Batteries → Add a battery**.
 
 | What works | How |
 |---|---|
@@ -51,7 +51,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 
 ## What you will see
 
-A **Car** tab in the Omnibattery panel, between Batteries and Control, and a device per charger. Every option on the card explains itself and states its default: hover its name, or tap it on a phone. The device has:
+A **Car** tab in the Omnibattery panel, between Batteries and Control, and a device per charger. Every option on the card explains itself and states its default: hover its name, or tap it on a phone. While the car charges, the card says how long until its target at the current power. The device has:
 
 | Entity | Purpose |
 |---|---|

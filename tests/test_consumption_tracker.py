@@ -426,6 +426,7 @@ def _make_daily_energy_controller(**overrides):
         "_daily_solar_energy_kwh": 2.5,
         "_daily_solar_energy_date": local_now().date(),
         "_daily_home_energy_kwh": 7.25,
+        "_daily_ev_energy_kwh": 3.5,
         "_daily_home_energy_date": local_now().date(),
         "_daily_grid_import_energy_kwh": 4.0,
         "_daily_grid_export_energy_kwh": 0.75,

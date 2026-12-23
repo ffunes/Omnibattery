@@ -277,10 +277,9 @@ def test_the_controls_left_from_before_are_removed(monkeypatch):
         "dev-commanded": [entity("number", "max_charge_power", commanded.device_key)],
     }
     devices = MagicMock()
-    devices.async_get_device = lambda identifiers: SimpleNamespace(
-        id={"192.0.2.1_502": "dev-watched", "192.0.2.2_502": "dev-commanded"}[
-            next(iter(identifiers))[1]
-        ]
+    devices.async_get_device.side_effect = AssertionError("deprecated in Home Assistant 2026.10")
+    devices.async_get_device_by_identifier = lambda identifier, entry_id: SimpleNamespace(
+        id={"192.0.2.1_502": "dev-watched", "192.0.2.2_502": "dev-commanded"}[identifier[1]]
     )
     registry_ = MagicMock()
     monkeypatch.setattr(read_only_module.dr, "async_get", lambda _hass: devices)

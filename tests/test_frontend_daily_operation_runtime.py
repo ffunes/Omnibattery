@@ -54,7 +54,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -89,6 +89,7 @@ process.stdout.write(JSON.stringify({
     setpointHidden: ref.cells[index].querySelector('.daily-op-setpoint-mark').hidden,
   })),
   gridStandbyLegendHidden: ref.gridStandbyLegend.hidden,
+  saleLegendHidden: ref.saleLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
@@ -506,6 +507,48 @@ def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby)
     assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
     assert result["gridStandbyLegendHidden"] is not standby
     assert result["items"][1]["gridStandby"] is False
+
+
+@pytest.mark.parametrize("index", [7, 8, 9])
+def test_a_quarter_that_sells_battery_energy_has_its_own_colour_and_name(index):
+    # #702: measured (7), in progress (8) and planned (9) look the same.
+    kind = "planned" if index > 8 else "actual"
+    result = _run(
+        {
+            f"{kind}_action_mask": _series(**{str(index): 4}),
+            f"{kind}_context_mask": _series(**{str(index): 128}),
+            f"{kind}_discharge_from_battery_kwh": _series(**{str(index): 1.5}),
+            # The sun covers the house: the sale still wins over its window.
+            "solar_actual_kwh": _series(**{str(index): 0.3}),
+            "solar_forecast_kwh": _series(**{str(index): 0.3}),
+            "consumption_actual_kwh": _series(**{str(index): 0.1}),
+            "consumption_forecast_kwh": _series(**{str(index): 0.1}),
+        },
+        indexes=[index],
+    )
+    (cell,), (item,), (tooltip,) = result["cells"], result["items"], result["tooltips"]
+    assert item["actions"] == ["sale"]
+    assert cell["className"] == "daily-op-cell daily-op-base-sale"
+    assert "Grid sale" in cell["aria"] and "Grid sale" in tooltip
+    assert "Battery discharge" not in tooltip
+    assert "Energy from battery" in tooltip and "1.500 kWh" in tooltip
+    assert result["saleLegendHidden"] is False
+
+
+def test_the_sale_needs_the_battery_to_give_energy_once_measured():
+    # An order to export that the battery did not follow, and a plain discharge.
+    result = _run(
+        {
+            "actual_action_mask": _series(**{"6": 4, "7": 1}),
+            "actual_context_mask": _series(**{"7": 128}),
+            "planned_action_mask": _series(**{"9": 4}),
+            # The plan sold at 7; what the quarter did is what counts.
+            "planned_context_mask": _series(**{"7": 128, "9": 4}),
+        },
+        indexes=[6, 7, 9],
+    )
+    assert [item["actions"] for item in result["items"]] == [["discharge"], ["solar"], ["discharge"]]
+    assert result["saleLegendHidden"] is True
 
 
 _WALLBOX = {"name": "Wallbox", "kwh": 0.9}

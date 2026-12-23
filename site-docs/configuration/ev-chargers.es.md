@@ -13,7 +13,7 @@ Omnibattery puede gobernar un wallbox junto con las baterías: fija la corriente
 
 ## Sin baterías {#without-batteries}
 
-Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, sube el número en **Configurar → Baterías**.
+Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, elige **Configurar → Baterías → Añadir una batería**.
 
 | Qué funciona | Cómo |
 |---|---|
@@ -51,7 +51,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 
 ## Qué verás
 
-Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y un dispositivo por cargador. Cada opción de la tarjeta se explica sola e indica su valor por defecto: pasa el ratón por su nombre, o tócalo en el móvil. El dispositivo tiene:
+Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y un dispositivo por cargador. Cada opción de la tarjeta se explica sola e indica su valor por defecto: pasa el ratón por su nombre, o tócalo en el móvil. Mientras el coche carga, la tarjeta dice cuánto falta para su objetivo a la potencia actual. El dispositivo tiene:
 
 | Entidad | Para qué |
 |---|---|

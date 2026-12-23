@@ -24,6 +24,10 @@ def _sensor(temperatures, enabled=True):
         _temp_charge_limit_c=40,
         _temp_charge_limit_band_c=10,
         _temp_charge_limit_floor_pct=40,
+        manual_mode_enabled=False,
+        _manual_slot_owned=(),
+        _active_charge_batteries=[],
+        _active_discharge_batteries=[],
         coordinators=[
             SimpleNamespace(name=name, data={"internal_temperature": temp})
             for name, temp in temperatures.items()

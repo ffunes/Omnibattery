@@ -32,6 +32,7 @@ The first local day is divided into quarter-hour cells. Solid curves are measure
 | Green | Solar charged the battery, or the future plan allocates solar to it | Confirmed past flow or planned future flow |
 | Purple | Grid-charge decision | A planned or observed grid charge |
 | Blue | Battery discharge | Energy supplied from the battery |
+| Orange | Grid sale | Battery energy exported on purpose, planned or observed: High-Price Sale or Smart Pre-Discharge. It wins over the other colors, also when part of the energy covers the house |
 | Grey | Grid charging was considered but not needed | An explicit no-charge decision, not missing data |
 | Soft yellow | Solar surplus could charge the battery | An opportunity; it remains yellow until charging is observed |
 | Clock marker | Solar Charge Delay is active | The tooltip includes the estimated release time |

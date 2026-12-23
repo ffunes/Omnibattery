@@ -20,7 +20,7 @@
     },
     "excluded_device_ev_type": {
       "title": "Markeer je EV-lader bij de uitgesloten apparaten",
-      "description": "Het nieuwe energiestroomdiagram (inschakelen met de knop in de kop van de stroomkaart) tekent EV-laders op een eigen kabel, naast de auto. Omnibattery kan niet weten welk uitgesloten apparaat de lader is; totdat je het markeert, wordt het vermogen ervan op de kabel van de overige uitgesloten apparaten (de buitenunit) getoond en blijft de EV-kabel leeg. Open Opties → Uitgesloten apparaten en sla je apparaten opnieuw op, met \"EV-lader\" aangevinkt bij de lader (laat het uit bij de andere). Dit heeft alleen invloed op hoe het diagram wordt getekend, niet op de batterijbesturing. De melding verdwijnt zodra de apparaten zijn opgeslagen."
+      "description": "Het nieuwe energiestroomdiagram (inschakelen met de knop in de kop van de stroomkaart) tekent EV-laders op een eigen kabel, naast de auto. Omnibattery kan niet weten welk uitgesloten apparaat de lader is; totdat je het markeert, wordt het vermogen ervan op de kabel van de overige uitgesloten apparaten (de buitenunit) getoond en blijft de EV-kabel leeg. Open Opties → Uitgesloten apparaten en sla je apparaten opnieuw op, met \"EV-lader\" aangevinkt bij de lader (laat het uit bij de andere). Dit heeft alleen invloed op wat het dashboard toont, niet op de batterijbesturing. De melding verdwijnt zodra de apparaten zijn opgeslagen."
     },
     "battery_not_delivering": {
       "title": "Batterij {battery} levert geen vermogen",
@@ -420,7 +420,7 @@
           "dynamic_power_control": "Apparaat heeft dynamische vermogensregeling",
           "cover_home_when_active": "Huis dekken terwijl het apparaat actief is",
           "ev_charger_no_telemetry": "EV-lader zonder vermogenstelemetrie",
-          "is_ev_charger": "EV-lader (alleen stroomdiagram)",
+          "is_ev_charger": "EV-lader (alleen dashboard)",
           "remaining_demand_sensor": "Verwachte resterende vraag (kWh)",
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)",
           "planned_end_sensor": "Einde van de geplande belasting (optioneel)",
@@ -434,7 +434,7 @@
           "dynamic_power_control": "Schakel dit in voor apparaten die hun vraag automatisch via de netmeter regelen. Met een activiteitssensor wijkt Omnibattery voordat vermogen verschijnt; anders reageert het op de vermogenssensor. Daarna wordt alleen het werkelijk resterende overschot gebruikt.",
           "cover_home_when_active": "Vereist Zonne-overschot en een sensor voor zonneproductie. De batterij mag het eigen huisverbruik dekken terwijl dit apparaat actief is; alleen het netaandeel van het apparaat blijft uitgesloten.",
           "ev_charger_no_telemetry": "✓ AANGEVINKT = Gebruikt de sensor Apparaat actief / EV-laden in plaats van numerieke telemetrie. Bestaande configuraties met deze sensor in het vermogensveld blijven werken. Bij gedetecteerd laden pauzeert de batterij 5 minuten; daarna laadt ze alleen met zonne-overschot en ontlaadt nooit voor de EV.",
-          "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het geanimeerde energiestroomdiagram, om het apparaat op de kabel van de EV-lader te tekenen in plaats van op de kabel van uitgesloten apparaten. Verandert niet hoe de batterij het apparaat beheert.",
+          "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het dashboard: het geanimeerde energiestroomdiagram tekent het apparaat op de kabel van de EV-lader in plaats van op de kabel van uitgesloten apparaten, en de kaart Energie vandaag toont hoeveel het heeft verbruikt. Verandert niet hoe de batterij het apparaat beheert.",
           "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen. Als het einde van de geplande belasting is ingesteld, is dit ook de energie van deze lading.",
           "remaining_demand_presence_sensor": "Tel de verwachte resterende vraag alleen mee zolang deze entiteit het apparaat als aanwezig meldt: on, true, home, connected, plugged of present. Leeg laten betekent altijd meetellen. Wijs hem naar de connected-entiteit van je laadpaal als de bron een vraag blijft melden terwijl er niets ingeplugd is: evcc meldt de energie tot het SOC-doel van de auto, of er nu een auto hangt of niet, en zon reserveren voor een afwezige auto haalt die weg bij de batterij zonder dat er iets mee gebeurt. Een onbeschikbare of onbekende entiteit telt als afwezig, zodat een kapotte sensor stopt met reserveren in plaats van te reserveren voor een apparaat dat er misschien niet is.",
           "planned_end_sensor": "Datum- en tijdentiteit met het moment waarop dit apparaat klaar wil zijn met verbruiken van het net, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_end. Voorspellend laden gaat ervan uit dat het apparaat zijn verwachte resterende vraag verbruikt in de goedkoopste uren tussen nu en dat moment, houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Met een evcc-entiteit (integratie ha-evcc) neemt het de tijdvakken en het vermogen van evcc zelf over en heeft het niets anders nodig. Anders heeft het de verwachte resterende vraag en het maximale laadvermogen nodig. Laat leeg om het huidige gedrag te behouden.",
@@ -1208,9 +1208,10 @@
       },
       "batteries": {
         "title": "Batterijen",
-        "description": "Batterijen toevoegen of wijzigen, of een specifieke verwijderen.",
+        "description": "Een batterij toevoegen zonder de bestaande te doorlopen, hun aantal of instellingen wijzigen, of een specifieke verwijderen.",
         "menu_options": {
-          "battery_count": "Batterijen toevoegen / wijzigen",
+          "add_battery": "Batterij toevoegen",
+          "battery_count": "Aantal batterijen of hun instellingen wijzigen",
           "remove_battery": "Batterij verwijderen"
         }
       },
@@ -1470,7 +1471,7 @@
           "dynamic_power_control": "Apparaat heeft dynamische vermogensregeling",
           "cover_home_when_active": "Huis dekken terwijl het apparaat actief is",
           "ev_charger_no_telemetry": "EV-lader zonder vermogenstelemetrie",
-          "is_ev_charger": "EV-lader (alleen stroomdiagram)",
+          "is_ev_charger": "EV-lader (alleen dashboard)",
           "remaining_demand_sensor": "Verwachte resterende vraag (kWh)",
           "remaining_demand_presence_sensor": "Aanwezigheids-entiteit voor de resterende vraag (optioneel)",
           "planned_end_sensor": "Einde van de geplande belasting (optioneel)",
@@ -1485,7 +1486,7 @@
           "dynamic_power_control": "Schakel dit in voor apparaten die hun vraag automatisch via de netmeter regelen. Met een activiteitssensor wijkt Omnibattery voordat vermogen verschijnt; anders reageert het op de vermogenssensor. Daarna wordt alleen het werkelijk resterende overschot gebruikt.",
           "cover_home_when_active": "Vereist Zonne-overschot en een sensor voor zonneproductie. De batterij mag het eigen huisverbruik dekken terwijl dit apparaat actief is; alleen het netaandeel van het apparaat blijft uitgesloten.",
           "ev_charger_no_telemetry": "✓ AANGEVINKT = Gebruikt de sensor Apparaat actief / EV-laden in plaats van numerieke telemetrie. Bestaande configuraties met deze sensor in het vermogensveld blijven werken. Bij gedetecteerd laden pauzeert de batterij 5 minuten; daarna laadt ze alleen met zonne-overschot en ontlaadt nooit voor de EV.",
-          "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het geanimeerde energiestroomdiagram, om het apparaat op de kabel van de EV-lader te tekenen in plaats van op de kabel van uitgesloten apparaten. Verandert niet hoe de batterij het apparaat beheert.",
+          "is_ev_charger": "Aanvinken als dit apparaat een laadpaal voor elektrische voertuigen is. Wordt alleen gebruikt door het dashboard: het geanimeerde energiestroomdiagram tekent het apparaat op de kabel van de EV-lader in plaats van op de kabel van uitgesloten apparaten, en de kaart Energie vandaag toont hoeveel het heeft verbruikt. Verandert niet hoe de batterij het apparaat beheert.",
           "remaining_demand_sensor": "Optioneel. Sensor met de energie (kWh) die dit apparaat vandaag nog denkt te verbruiken, bijvoorbeeld sensor.evcc_[laadpunt]_charge_remaining_energy. Predictief laden reserveert dan dat deel van de resterende zonprognose voor het apparaat in plaats van aan te nemen dat de batterij het krijgt. Werkt alleen als 'Verbruik zit in de sensor voor thuisverbruik' is aangevinkt. Apparaten met 'EV-lader zonder vermogenstelemetrie' worden overgeslagen: hun energie zit al in de verbruiksprognose, dus reserveren zou dubbel tellen. Als het einde van de geplande belasting is ingesteld, is dit ook de energie van deze lading.",
           "remaining_demand_presence_sensor": "Tel de verwachte resterende vraag alleen mee zolang deze entiteit het apparaat als aanwezig meldt: on, true, home, connected, plugged of present. Leeg laten betekent altijd meetellen. Wijs hem naar de connected-entiteit van je laadpaal als de bron een vraag blijft melden terwijl er niets ingeplugd is: evcc meldt de energie tot het SOC-doel van de auto, of er nu een auto hangt of niet, en zon reserveren voor een afwezige auto haalt die weg bij de batterij zonder dat er iets mee gebeurt. Een onbeschikbare of onbekende entiteit telt als afwezig, zodat een kapotte sensor stopt met reserveren in plaats van te reserveren voor een apparaat dat er misschien niet is.",
           "planned_end_sensor": "Datum- en tijdentiteit met het moment waarop dit apparaat klaar wil zijn met verbruiken van het net, bijvoorbeeld sensor.evcc_[laadpunt]_plan_projected_end. Voorspellend laden gaat ervan uit dat het apparaat zijn verwachte resterende vraag verbruikt in de goedkoopste uren tussen nu en dat moment, houdt dat deel van de maximale netafname in die uren vrij en laadt de batterij ervoor of erna, afhankelijk van de prijs. Met een evcc-entiteit (integratie ha-evcc) neemt het de tijdvakken en het vermogen van evcc zelf over en heeft het niets anders nodig. Anders heeft het de verwachte resterende vraag en het maximale laadvermogen nodig. Laat leeg om het huidige gedrag te behouden.",
@@ -2437,6 +2438,9 @@
       },
       "system_daily_home_energy": {
         "name": "Dagelijks Huishoudverbruik"
+      },
+      "system_daily_ev_charger_energy": {
+        "name": "Dagelijks Verbruik van de EV-lader"
       },
       "expected_home_consumption_profile": {
         "name": "Verwacht huishoudelijk verbruiksprofiel"
@@ -3845,6 +3849,9 @@
     "exclude_days_too_old": {
       "message": "Verbruiksleren bewaart alleen de laatste {days} dagen, dus een oudere dag kan niet meer worden uitgesloten."
     },
+    "extra_consumption_past": {
+      "message": "Dat tijdstip is al voorbij."
+    },
     "manual_control_required": {
       "message": "{battery} staat onder automatische besturing, dus Force Mode en de laad-/ontlaadsetpoints worden elke regelcyclus overschreven. Zet eerst Manual Mode aan (systeembreed of voor deze accu) voordat je hem rechtstreeks aanstuurt."
     },
@@ -3873,6 +3880,28 @@
         "end_date": {
           "name": "Einddatum",
           "description": "Laatste lokale dag die wordt uitgesloten. Zonder opgave wordt alleen de startdag uitgesloten."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Extra verbruik opgeven",
+      "description": "Telt energie op bij het verwachte huisverbruik van één dag, bijvoorbeeld als er gasten komen. Het laadplan wordt ermee herberekend, dus geef het op voordat de goedkope uren voorbij zijn. Het verbruiksleren blijft het werkelijke verbruik gebruiken.",
+      "fields": {
+        "date": {
+          "name": "Datum",
+          "description": "Lokale dag met het extra verbruik. Elke dag heeft één waarde: opnieuw opgeven vervangt die."
+        },
+        "energy_kwh": {
+          "name": "Extra energie",
+          "description": "Alleen de energie boven op het gewone verbruik. 0 verwijdert het extra verbruik van die dag."
+        },
+        "start_time": {
+          "name": "Starttijd",
+          "description": "Wanneer het extra verbruik begint. Standaard het begin van de dag, of nu als de dag vandaag is."
+        },
+        "end_time": {
+          "name": "Eindtijd",
+          "description": "Wanneer het extra verbruik eindigt. Standaard het einde van de dag. Een tijd vóór de starttijd geldt voor de volgende dag."
         }
       }
     },

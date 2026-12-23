@@ -67,6 +67,7 @@ def test_a_frozen_cycle_accumulates_nothing_after_the_flush(frozen):
         handle_daily_energy_reset=lambda: None,
         accumulate_daily_solar_energy=_accumulate,
         accumulate_daily_home_energy=_accumulate,
+        accumulate_daily_ev_energy=_accumulate,
         accumulate_daily_grid_energy=_accumulate,
         maybe_save_accumulators=lambda: None,
     )

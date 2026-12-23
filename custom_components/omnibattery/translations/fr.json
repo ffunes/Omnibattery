@@ -20,7 +20,7 @@
     },
     "excluded_device_ev_type": {
       "title": "Indiquez votre chargeur de VE parmi les appareils exclus",
-      "description": "Le nouveau diagramme des flux d'énergie (activez-le avec le bouton dans l'en-tête de la carte de flux) dessine les chargeurs de VE sur leur propre câble, à côté de la voiture. Omnibattery ne peut pas savoir quel appareil exclu est le chargeur : tant que vous ne l'indiquez pas, sa puissance s'affiche sur le câble des autres appareils exclus (l'unité extérieure) et le câble du VE reste vide. Ouvrez Options → Appareils exclus et enregistrez à nouveau vos appareils en cochant « Chargeur de VE » sur le chargeur (laissez-le décoché sur les autres). Cela n'affecte que l'affichage du diagramme, pas le contrôle de la batterie. L'avis disparaît une fois les appareils enregistrés."
+      "description": "Le nouveau diagramme des flux d'énergie (activez-le avec le bouton dans l'en-tête de la carte de flux) dessine les chargeurs de VE sur leur propre câble, à côté de la voiture. Omnibattery ne peut pas savoir quel appareil exclu est le chargeur : tant que vous ne l'indiquez pas, sa puissance s'affiche sur le câble des autres appareils exclus (l'unité extérieure) et le câble du VE reste vide. Ouvrez Options → Appareils exclus et enregistrez à nouveau vos appareils en cochant « Chargeur de VE » sur le chargeur (laissez-le décoché sur les autres). Cela n'affecte que l'affichage du tableau de bord, pas le contrôle de la batterie. L'avis disparaît une fois les appareils enregistrés."
     },
     "battery_not_delivering": {
       "title": "La batterie {battery} ne délivre pas de puissance",
@@ -420,7 +420,7 @@
           "dynamic_power_control": "L'appareil a un contrôle dynamique de puissance",
           "cover_home_when_active": "Couvrir la maison pendant que l'appareil est actif",
           "ev_charger_no_telemetry": "Chargeur VE sans télémétrie de puissance",
-          "is_ev_charger": "Chargeur de VE (diagramme de flux uniquement)",
+          "is_ev_charger": "Chargeur de VE (tableau de bord uniquement)",
           "remaining_demand_sensor": "Demande restante prévue (kWh)",
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)",
           "planned_end_sensor": "Fin de la charge prévue (facultatif)",
@@ -434,7 +434,7 @@
           "dynamic_power_control": "À activer pour les appareils qui ajustent automatiquement leur demande à partir du compteur réseau. Avec un capteur d'activité, Omnibattery cède avant l'apparition de puissance ; sinon il réagit au capteur de puissance. Il utilise ensuite uniquement le surplus réellement restant.",
           "cover_home_when_active": "Nécessite Surplus Solaire et un capteur de production solaire. La batterie peut couvrir la consommation propre de la maison pendant que cet appareil est actif ; seule la part réseau de l'appareil reste exclue.",
           "ev_charger_no_telemetry": "✓ COCHÉ = Utilise le capteur appareil actif / charge VE au lieu d'une télémétrie numérique. Les configurations existantes ayant placé ce capteur dans le champ de puissance continuent de fonctionner. À la détection de charge, la batterie s'arrête 5 minutes ; ensuite elle charge seulement avec le surplus solaire et ne se décharge jamais pour le VE.",
-          "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le diagramme animé des flux d'énergie, pour dessiner l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus. Ne change pas la façon dont la batterie gère l'appareil.",
+          "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le tableau de bord : le diagramme animé des flux d'énergie dessine l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus, et la carte Énergie aujourd'hui indique sa consommation. Ne change pas la façon dont la batterie gère l'appareil.",
           "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois. Si la fin de la charge prévue est indiquée, c'est aussi l'énergie de cette charge.",
           "remaining_demand_presence_sensor": "Ne compter la demande restante attendue que tant que cette entité signale l'appareil comme présent : on, true, home, connected, plugged ou present. Laisser vide pour toujours la compter. Pointez-la vers l'entité connected de votre borne si la source continue d'annoncer une demande alors que rien n'est branché : evcc annonce l'énergie jusqu'à l'objectif de SOC du véhicule, qu'une voiture soit là ou non, et réserver du solaire pour une voiture absente le retire à la batterie pour rien. Une entité indisponible ou inconnue compte comme absente, afin qu'un capteur en panne cesse de réserver plutôt que de réserver pour un appareil peut-être absent.",
           "planned_end_sensor": "Entité de date et d'heure indiquant le moment où cet appareil prévoit d'avoir fini de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_end. La charge prédictive suppose que l'appareil consomme sa demande restante prévue pendant les heures les moins chères entre maintenant et ce moment, garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Avec une entité evcc (intégration ha-evcc), elle reprend les créneaux et la puissance d'evcc lui-même et n'a besoin de rien d'autre. Sinon, elle nécessite la demande restante prévue et la puissance de charge maximale. Laissez vide pour conserver le comportement actuel.",
@@ -1208,9 +1208,10 @@
       },
       "batteries": {
         "title": "Batteries",
-        "description": "Ajoutez ou modifiez des batteries, ou supprimez-en une en particulier.",
+        "description": "Ajoutez une batterie sans repasser par celles déjà configurées, modifiez leur nombre ou leurs réglages, ou supprimez-en une en particulier.",
         "menu_options": {
-          "battery_count": "Ajouter / modifier des batteries",
+          "add_battery": "Ajouter une batterie",
+          "battery_count": "Modifier le nombre de batteries ou leurs réglages",
           "remove_battery": "Supprimer une batterie"
         }
       },
@@ -1470,7 +1471,7 @@
           "dynamic_power_control": "L'appareil a un contrôle dynamique de puissance",
           "cover_home_when_active": "Couvrir la maison pendant que l'appareil est actif",
           "ev_charger_no_telemetry": "Chargeur VE sans télémétrie de puissance",
-          "is_ev_charger": "Chargeur de VE (diagramme de flux uniquement)",
+          "is_ev_charger": "Chargeur de VE (tableau de bord uniquement)",
           "remaining_demand_sensor": "Demande restante prévue (kWh)",
           "remaining_demand_presence_sensor": "Entité de présence pour la demande restante (facultatif)",
           "planned_end_sensor": "Fin de la charge prévue (facultatif)",
@@ -1485,7 +1486,7 @@
           "dynamic_power_control": "À activer pour les appareils qui ajustent automatiquement leur demande à partir du compteur réseau. Avec un capteur d'activité, Omnibattery cède avant l'apparition de puissance ; sinon il réagit au capteur de puissance. Il utilise ensuite uniquement le surplus réellement restant.",
           "cover_home_when_active": "Nécessite Surplus Solaire et un capteur de production solaire. La batterie peut couvrir la consommation propre de la maison pendant que cet appareil est actif ; seule la part réseau de l'appareil reste exclue.",
           "ev_charger_no_telemetry": "✓ COCHÉ = Utilise le capteur appareil actif / charge VE au lieu d'une télémétrie numérique. Les configurations existantes ayant placé ce capteur dans le champ de puissance continuent de fonctionner. À la détection de charge, la batterie s'arrête 5 minutes ; ensuite elle charge seulement avec le surplus solaire et ne se décharge jamais pour le VE.",
-          "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le diagramme animé des flux d'énergie, pour dessiner l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus. Ne change pas la façon dont la batterie gère l'appareil.",
+          "is_ev_charger": "Cochez si cet appareil est un chargeur de véhicule électrique. Utilisé uniquement par le tableau de bord : le diagramme animé des flux d'énergie dessine l'appareil sur le câble du chargeur de VE au lieu du câble des appareils exclus, et la carte Énergie aujourd'hui indique sa consommation. Ne change pas la façon dont la batterie gère l'appareil.",
           "remaining_demand_sensor": "Facultatif. Capteur indiquant l'énergie (kWh) que cet appareil compte encore consommer aujourd'hui, par exemple sensor.evcc_[point_de_charge]_charge_remaining_energy. La charge prédictive réserve alors cette part de la prévision solaire restante pour l'appareil au lieu de supposer que la batterie la reçoit. Utilisé uniquement si « La consommation est incluse dans le capteur de consommation domestique » est coché. Les appareils marqués « Chargeur VE sans télémétrie de puissance » sont ignorés : leur énergie figure déjà dans la prévision de consommation, la réserver la compterait deux fois. Si la fin de la charge prévue est indiquée, c'est aussi l'énergie de cette charge.",
           "remaining_demand_presence_sensor": "Ne compter la demande restante attendue que tant que cette entité signale l'appareil comme présent : on, true, home, connected, plugged ou present. Laisser vide pour toujours la compter. Pointez-la vers l'entité connected de votre borne si la source continue d'annoncer une demande alors que rien n'est branché : evcc annonce l'énergie jusqu'à l'objectif de SOC du véhicule, qu'une voiture soit là ou non, et réserver du solaire pour une voiture absente le retire à la batterie pour rien. Une entité indisponible ou inconnue compte comme absente, afin qu'un capteur en panne cesse de réserver plutôt que de réserver pour un appareil peut-être absent.",
           "planned_end_sensor": "Entité de date et d'heure indiquant le moment où cet appareil prévoit d'avoir fini de consommer sur le réseau, par exemple sensor.evcc_[point_de_charge]_plan_projected_end. La charge prédictive suppose que l'appareil consomme sa demande restante prévue pendant les heures les moins chères entre maintenant et ce moment, garde libre cette part de l'import réseau maximal pendant ces heures et charge la batterie avant ou après, selon le prix. Avec une entité evcc (intégration ha-evcc), elle reprend les créneaux et la puissance d'evcc lui-même et n'a besoin de rien d'autre. Sinon, elle nécessite la demande restante prévue et la puissance de charge maximale. Laissez vide pour conserver le comportement actuel.",
@@ -2437,6 +2438,9 @@
       },
       "system_daily_home_energy": {
         "name": "Consommation Domestique Quotidienne"
+      },
+      "system_daily_ev_charger_energy": {
+        "name": "Consommation Quotidienne du Chargeur de VE"
       },
       "expected_home_consumption_profile": {
         "name": "Profil de consommation domestique prévu"
@@ -3845,6 +3849,9 @@
     "exclude_days_too_old": {
       "message": "L'apprentissage de la consommation ne conserve que les {days} derniers jours ; un jour plus ancien ne peut plus être exclu."
     },
+    "extra_consumption_past": {
+      "message": "Cette plage horaire est déjà passée."
+    },
     "manual_control_required": {
       "message": "{battery} est sous contrôle automatique : le mode Force et les consignes de charge/décharge sont réécrits à chaque cycle de régulation. Activez le mode manuel (pour tout le système ou cette batterie) avant de lui envoyer des commandes directement."
     },
@@ -3873,6 +3880,28 @@
         "end_date": {
           "name": "Date de fin",
           "description": "Dernier jour local exclu. Par défaut, seul le jour de début est exclu."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Indiquer une consommation supplémentaire",
+      "description": "Ajoute de l'énergie à la consommation prévue de la maison pour un jour donné, par exemple si vous recevez des invités. Le plan de charge est recalculé avec elle : indiquez-la avant la fin des heures bon marché. L'apprentissage de la consommation continue d'utiliser la consommation réelle.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "Jour local concerné. Chaque jour garde une seule valeur : l'indiquer à nouveau la remplace."
+        },
+        "energy_kwh": {
+          "name": "Énergie supplémentaire",
+          "description": "Uniquement l'énergie en plus de la consommation habituelle. 0 supprime le supplément de ce jour."
+        },
+        "start_time": {
+          "name": "Heure de début",
+          "description": "Début de la consommation supplémentaire. Par défaut, le début de la journée, ou maintenant si le jour est aujourd'hui."
+        },
+        "end_time": {
+          "name": "Heure de fin",
+          "description": "Fin de la consommation supplémentaire. Par défaut, la fin de la journée. Une heure antérieure au début est prise comme celle du lendemain."
         }
       }
     },

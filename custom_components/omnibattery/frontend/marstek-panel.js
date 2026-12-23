@@ -41,6 +41,7 @@ const DAILY_OPERATION_TOTAL_INTERVALS = DAILY_OPERATION_BASE_INTERVALS + DAILY_O
 const DAILY_OPERATION_TOTAL_HOURS = DAILY_OPERATION_TOTAL_INTERVALS / 4;
 const DAILY_OPERATION_CONTEXT_HOURLY_BALANCE = 32;
 const DAILY_OPERATION_CONTEXT_BATTERY_HOLD = 64;
+const DAILY_OPERATION_CONTEXT_BATTERY_SALE = 128;
 // Covered zero PV intervals (the open cell plus three completed quarters, so
 // ~45-60 minutes) before the remaining solar forecast is treated as
 // post-sunset and removed.
@@ -62,6 +63,7 @@ const I18N = {
     subtitle: "Control Panel", statusSurplusHold: "Surplus price hold status", statusDischargeReserve: "Discharge reserve status", statusPredischarge: "Smart pre-discharge status", statusPredictive: "Predictive charging status", statusWeekly: "Weekly full charge status", typeExcluded: "excluded", typeAdditional: "additional", statusTempLimit: "Temperature charge limit status",
     live: "Live",
     evCharger: "EV charger",
+    evChargerInHome: "EV charger (included in Home)",
     flowToggle: "Switch diagram",
     accentToggle: "Change accent color",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
@@ -96,13 +98,15 @@ const I18N = {
     excludedDevices: "Excluded devices",
     importing: "Importing", exporting: "Exporting",
     charging: "Charging", discharging: "Discharging", idle: "Idle",
-    selfConsumptionSuffix: "% self-consumption", units: "units",
+    selfSufficiencySuffix: "% self-sufficient", units: "units",
     charge: "Charge", discharge: "Discharge", availOf: "of {value} available",
+    timeToFull: "Full in {value}", timeToSoc: "{soc}% in {value}", timeToTarget: "Target in {value}", hourShort: "h",
     charged: "Charged", discharged: "Discharged",
     gridImport: "Grid imported", gridExport: "Grid exported",
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
     diagTitle: "Integration status",
     diagIntegration: "Integration", diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
+    limitedByTemp: "Limited by temperature",
     diagActiveBatteries: "Active batteries", diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
@@ -161,6 +165,7 @@ const I18N = {
     subtitle: "Panel de Control", statusSurplusHold: "Estado de retención de excedente por precio", statusDischargeReserve: "Estado de reserva de descarga", statusPredischarge: "Estado de predescarga inteligente", statusPredictive: "Estado de la carga predictiva", statusWeekly: "Estado de la carga semanal completa", typeExcluded: "excluido", typeAdditional: "adicional", statusTempLimit: "Estado del límite de carga por temperatura",
     live: "En vivo",
     evCharger: "Cargador VE",
+    evChargerInHome: "Cargador VE (incluido en Casa)",
     flowToggle: "Cambiar diagrama",
     accentToggle: "Cambiar color de acento",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
@@ -195,13 +200,15 @@ const I18N = {
     excludedDevices: "Disp. excluidos",
     importing: "Importando", exporting: "Exportando",
     charging: "Cargando", discharging: "Descargando", idle: "Reposo",
-    selfConsumptionSuffix: "% autoconsumo", units: "uds",
+    selfSufficiencySuffix: "% autosuficiencia", units: "uds",
     charge: "Carga", discharge: "Descarga", availOf: "de {value} disponibles",
+    timeToFull: "Llena en {value}", timeToSoc: "Al {soc}% en {value}", timeToTarget: "Objetivo en {value}", hourShort: "h",
     charged: "Cargada", discharged: "Descargada",
     gridImport: "Red importada", gridExport: "Red exportada",
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
     diagTitle: "Estado de la integración",
     diagIntegration: "Integración", diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
+    limitedByTemp: "Limitado por temperatura",
     diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
@@ -263,6 +270,7 @@ const I18N = {
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
     live: "En directe",
     evCharger: "Carregador VE",
+    evChargerInHome: "Carregador VE (inclòs a Casa)",
     flowToggle: "Canviar diagrama",
     accentToggle: "Canviar color d'accent",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
@@ -297,13 +305,15 @@ const I18N = {
     excludedDevices: "Disp. exclosos",
     importing: "Important", exporting: "Exportant",
     charging: "Carregant", discharging: "Descarregant", idle: "Repòs",
-    selfConsumptionSuffix: "% autoconsum", units: "uts",
+    selfSufficiencySuffix: "% autosuficiència", units: "uts",
     charge: "Càrrega", discharge: "Descàrrega", availOf: "de {value} disponibles",
+    timeToFull: "Plena en {value}", timeToSoc: "Al {soc}% en {value}", timeToTarget: "Objectiu en {value}", hourShort: "h",
     charged: "Carregada", discharged: "Descarregada",
     gridImport: "Xarxa importada", gridExport: "Xarxa exportada",
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
     diagTitle: "Estat de la integració",
     diagIntegration: "Integració", diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
+    limitedByTemp: "Limitat per temperatura",
     diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
@@ -360,6 +370,7 @@ const I18N = {
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
     live: "Live",
     evCharger: "E-Auto-Lader",
+    evChargerInHome: "E-Auto-Lader (in Haus enthalten)",
     flowToggle: "Diagramm wechseln",
     accentToggle: "Akzentfarbe wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
@@ -394,13 +405,15 @@ const I18N = {
     excludedDevices: "Ausgeschl. Geräte",
     importing: "Bezug", exporting: "Einspeisung",
     charging: "Laden", discharging: "Entladen", idle: "Bereit",
-    selfConsumptionSuffix: "% Eigenverbrauch", units: "Einh.",
+    selfSufficiencySuffix: "% Autarkie", units: "Einh.",
     charge: "Laden", discharge: "Entladen", availOf: "von {value} verfügbar",
+    timeToFull: "Voll in {value}", timeToSoc: "{soc}% in {value}", timeToTarget: "Ziel in {value}", hourShort: "h",
     charged: "Geladen", discharged: "Entladen",
     gridImport: "Netzbezug", gridExport: "Netzeinspeisung",
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
     diagTitle: "Integrationsstatus",
     diagIntegration: "Integration", diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
+    limitedByTemp: "Temperaturbedingt gedrosselt",
     diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
@@ -457,6 +470,7 @@ const I18N = {
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
     live: "En direct",
     evCharger: "Chargeur VE",
+    evChargerInHome: "Chargeur VE (inclus dans Maison)",
     flowToggle: "Changer de diagramme",
     accentToggle: "Changer la couleur d'accent",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
@@ -491,13 +505,15 @@ const I18N = {
     excludedDevices: "Appareils exclus",
     importing: "Importation", exporting: "Exportation",
     charging: "Charge", discharging: "Décharge", idle: "Repos",
-    selfConsumptionSuffix: "% autoconsommation", units: "unités",
+    selfSufficiencySuffix: "% autosuffisance", units: "unités",
     charge: "Charge", discharge: "Décharge", availOf: "sur {value} disponibles",
+    timeToFull: "Pleine dans {value}", timeToSoc: "{soc}% dans {value}", timeToTarget: "Objectif dans {value}", hourShort: "h",
     charged: "Chargée", discharged: "Déchargée",
     gridImport: "Réseau importé", gridExport: "Réseau exporté",
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
     diagTitle: "État de l'intégration",
     diagIntegration: "Intégration", diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
+    limitedByTemp: "Limitation thermique",
     diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
@@ -554,6 +570,7 @@ const I18N = {
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
     live: "Live",
     evCharger: "EV-lader",
+    evChargerInHome: "EV-lader (inbegrepen in Huis)",
     flowToggle: "Diagram wisselen",
     accentToggle: "Accentkleur wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
@@ -588,13 +605,15 @@ const I18N = {
     excludedDevices: "Uitgesloten app.",
     importing: "Invoer", exporting: "Teruglevering",
     charging: "Laden", discharging: "Ontladen", idle: "Rust",
-    selfConsumptionSuffix: "% zelfconsumptie", units: "stuks",
+    selfSufficiencySuffix: "% zelfvoorzienend", units: "stuks",
     charge: "Laden", discharge: "Ontladen", availOf: "van {value} beschikbaar",
+    timeToFull: "Vol over {value}", timeToSoc: "{soc}% over {value}", timeToTarget: "Doel over {value}", hourShort: "u",
     charged: "Geladen", discharged: "Ontladen",
     gridImport: "Net ingevoerd", gridExport: "Net teruggeleverd",
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
     diagTitle: "Integratiestatus",
     diagIntegration: "Integratie", diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
+    limitedByTemp: "Begrensd door temperatuur",
     diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
@@ -972,6 +991,7 @@ const K = {
   sysDailyDischarge: "system_daily_discharging_energy",
   sysDailySolar: "system_daily_solar_energy", // exact daily PV production (kWh)
   sysDailyHome: "system_daily_home_energy", // exact daily home consumption (kWh)
+  sysDailyEv: "system_daily_ev_charger_energy", // EV chargers' energy today (kWh)
   sysDailyGridImport: "system_daily_grid_import_energy", // exact daily grid import (kWh)
   sysDailyGridExport: "system_daily_grid_export_energy", // exact daily grid export (kWh)
   sysDailyCost: "system_daily_cost", // paid today (currency)
@@ -2786,6 +2806,10 @@ class MarstekVenusPanel extends HTMLElement {
     // exact daily solar/home/grid energy (kWh) from the backend accumulator sensors
     const dailySolar = this._num(this._stateFor(byKey, K.sysDailySolar));
     const dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
+    const dailyEv = this._num(this._stateFor(byKey, K.sysDailyEv));
+    // A charger wired before the grid meter is not in Home: the row must not say so.
+    const evInHome = (this._panelConfig.excluded_devices || [])
+      .every((d) => d.is_ev_charger !== true || d.included_in_consumption !== false);
     const dailyGridImport = this._num(this._stateFor(byKey, K.sysDailyGridImport));
     const dailyGridExport = this._num(this._stateFor(byKey, K.sysDailyGridExport));
     const profileObj = this._stateFor(byKey, K.consumptionProfile);
@@ -2826,6 +2850,8 @@ class MarstekVenusPanel extends HTMLElement {
       dailyDischarge,
       dailySolar,
       dailyHome,
+      dailyEv,
+      evInHome,
       dailyGridImport,
       dailyGridExport,
       forecastInitial,
@@ -3282,7 +3308,8 @@ class MarstekVenusPanel extends HTMLElement {
     pw.className = "bat-power";
     pw.innerHTML =
       `<div class="bat-pwr"><span class="num ev-pwr-val">—</span><span class="dim ev-pwr-unit"></span></div>` +
-      `<div class="muted ev-pwr-lbl">—</div>`;
+      `<div class="muted ev-pwr-lbl">—</div>` +
+      `<div class="dim bat-eta"></div>`;
     top.appendChild(ring.ring);
     top.appendChild(pw);
     this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
@@ -3355,6 +3382,7 @@ class MarstekVenusPanel extends HTMLElement {
       pwrVal: pw.querySelector(".ev-pwr-val"),
       pwrUnit: pw.querySelector(".ev-pwr-unit"),
       pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      eta: pw.querySelector(".bat-eta"),
       M,
       store,
       rows,
@@ -3416,6 +3444,12 @@ class MarstekVenusPanel extends HTMLElement {
     r.pwrUnit.textContent = f.u ? " " + f.u : "";
     r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
     r.pwrLbl.textContent = fmt(control);
+    const need = (control && control.attributes) || {};
+    const left = this._timeLeft(r, need.energy_needed_kwh, w);
+    // without the car's SOC or capacity the target is an amount of energy, not a level
+    r.eta.textContent = !left ? ""
+      : ok && need.last_vehicle_capacity_kwh > 0 ? this._t("timeToSoc", { soc: Math.round(need.target_soc), value: left })
+        : this._t("timeToTarget", { value: left });
 
     for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
     for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
@@ -3700,6 +3734,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-grid"></i>${this._t("dailyOperationGridCharge")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-hourly-balance"><i class="daily-op-swatch daily-op-swatch-hourly-balance"></i>${this._t("dailyOperationHourlyBalance")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-discharge"></i>${this._t("dailyOperationDischarge")}</span>` +
+      `<span class="daily-op-legend-item daily-op-legend-sale" hidden><i class="daily-op-swatch daily-op-swatch-sale"></i>${this._t("grpGridSale")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-hold"><i class="daily-op-swatch daily-op-swatch-hold"></i>${this._t("dailyOperationHold")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-grid-standby" hidden><i class="daily-op-swatch daily-op-swatch-grid-standby"></i>${this._t("dailyOperationGridStandby")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-not-needed"></i>${this._t("dailyOperationNotNeeded")}</span>` +
@@ -3918,6 +3953,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dailyOperation = {
       card, badge, notice, legend,
       hourlyBalanceLegend: legend.querySelector(".daily-op-legend-hourly-balance"),
+      saleLegend: legend.querySelector(".daily-op-legend-sale"),
       holdLegend: legend.querySelector(".daily-op-legend-hold"),
       socMarginLegend: legend.querySelector(".daily-op-legend-soc-margin"),
       solarMarginLegend: legend.querySelector(".daily-op-legend-solar-margin"),
@@ -4363,8 +4399,9 @@ class MarstekVenusPanel extends HTMLElement {
     return bit === 1 ? "solar" : bit === 2 ? "grid" : "discharge";
   }
 
-  _dailyOperationActionLabel(bit) {
-    return this._t(bit === 1 ? "dailyOperationSolarCharge" : bit === 2 ? "dailyOperationGridCharge" : "dailyOperationDischarge");
+  _dailyOperationActionLabel(key) {
+    return this._t(key === "solar" ? "dailyOperationSolarCharge" : key === "grid" ? "dailyOperationGridCharge"
+      : key === "sale" ? "grpGridSale" : "dailyOperationDischarge");
   }
 
   _dailyOperationStatus(snapshot, index) {
@@ -4546,7 +4583,15 @@ class MarstekVenusPanel extends HTMLElement {
       });
       mask = dominant;
     }
-    const actions = this._dailyOperationActionBits(mask).map((bit) => this._dailyOperationActionKey(bit));
+    // The plan (or the order in force) exports battery energy on purpose: an
+    // action of its own, also while part of the discharge covers the house.
+    const sale = ((context || 0) & DAILY_OPERATION_CONTEXT_BATTERY_SALE) !== 0
+      && (status === "forecast" || ((mask || 0) & 4) !== 0);
+    const actions = this._dailyOperationActionBits(sale ? mask & ~4 : mask).map((bit) => this._dailyOperationActionKey(bit));
+    if (sale) {
+      actions.unshift("sale");
+      actionSeconds.sale = actionSeconds.discharge;
+    }
     const solar = status === "forecast"
       ? this._dailyOperationValueAt(snapshot.forecastSolar, index)
       : this._dailyOperationValueAt(snapshot.actualSolar, index);
@@ -4557,7 +4602,7 @@ class MarstekVenusPanel extends HTMLElement {
       && ((plannedMask || 0) & 1) !== 0
       && ((actualMask || 0) & 1) === 0;
     const solarSurplus = solar != null && consumption != null && solar > consumption + 0.000001;
-    const solarOpportunity = !snapshot.isSkipped[index]
+    const solarOpportunity = !snapshot.isSkipped[index] && !sale
       && ((mask || 0) & 1) === 0
       && (projectedSolarChargePending || solarSurplus);
     const delayState = String(snapshot.delayInfo?.state || snapshot.delayInfo?.status || "").toLowerCase();
@@ -4594,7 +4639,7 @@ class MarstekVenusPanel extends HTMLElement {
     return {
       index, status, statusLabel: this._dailyOperationStatusLabel(status),
       timeRange: this._dailyOperationTimeRange(index),
-      mask: mask || 0, actions, solarWindow, context: context || 0,
+      mask: mask || 0, actions, sale, solarWindow, context: context || 0,
       // The context bit is per-cell evidence recorded while the feature was
       // enabled. Gating it on the live switch erased the history of every
       // past cell as soon as hourly balance was turned off.
@@ -4712,7 +4757,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.coverage != null) parts.push(`${this._t("dailyOperationCoverage")}: ${Math.round(item.coverage)} s`);
     if (item.actions.length) {
       const actionKind = this._dailyOperationActionKind(item);
-      parts.push(`${actionKind}: ${item.actions.map((key) => this._dailyOperationActionLabel(key === "solar" ? 1 : key === "grid" ? 2 : 4)).join(", ")}`);
+      parts.push(`${actionKind}: ${item.actions.map((key) => this._dailyOperationActionLabel(key)).join(", ")}`);
     }
     else if (item.solarWindow) parts.push(this._t("dailyOperationSolarWindow"));
     else if (item.hold) parts.push(this._t("dailyOperationHold"));
@@ -4731,14 +4776,14 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.chargeToBattery != null && item.actions.some((action) => action === "solar" || action === "grid")) {
       parts.push(`${this._t("dailyOperationEnergyToBattery")}: ${this._dailyOperationFormatKwh(item.chargeToBattery)}`);
     }
-    if (item.dischargeFromBattery != null && item.actions.includes("discharge")) {
+    if (item.dischargeFromBattery != null && (item.mask & 4)) {
       parts.push(`${this._t("dailyOperationEnergyFromBattery")}: ${this._dailyOperationFormatKwh(item.dischargeFromBattery)}`);
     }
     if (item.batteryToHome != null && item.dischargeFromBattery == null) {
       parts.push(`${this._t("dailyOperationDischarge")}: ${this._dailyOperationFormatKwh(item.batteryToHome)}`);
     }
     for (const action of item.actions) {
-      if (item.actionSeconds[action] != null) parts.push(`${this._t("dailyOperationObserved")} · ${this._dailyOperationActionLabel(action === "solar" ? 1 : action === "grid" ? 2 : 4)}: ${Math.round(item.actionSeconds[action])} s`);
+      if (item.actionSeconds[action] != null) parts.push(`${this._t("dailyOperationObserved")} · ${this._dailyOperationActionLabel(action)}: ${Math.round(item.actionSeconds[action])} s`);
     }
     if (item.decision) parts.push(`${this._t("dailyOperationMode")}: ${this._dailyOperationDecisionLabel(item.decision)}`);
     if (item.setpoint) parts.push(this._t("dailyOperationSetpoint"));
@@ -4777,7 +4822,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.socMargin != null) rows.push(row(this._t("dailyOperationSocMargin"), `${this._nf(item.socMargin, 1)} %`));
     if (item.price != null) rows.push(row(this._t("dailyOperationPrice"), this._dailyOperationFormatPrice(item.price)));
     const actionLabels = item.actions.length
-      ? item.actions.map((key) => this._dailyOperationActionLabel(key === "solar" ? 1 : key === "grid" ? 2 : 4)).join(", ")
+      ? item.actions.map((key) => this._dailyOperationActionLabel(key)).join(", ")
       : item.solarWindow ? this._t("dailyOperationSolarWindow")
         : item.hold ? this._t("dailyOperationHold")
         : item.decision === "not_needed" ? this._t("dailyOperationNotNeeded") : this._t("dailyOperationNoAction");
@@ -4790,7 +4835,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.chargeToBattery != null && item.actions.some((action) => action === "solar" || action === "grid")) {
       rows.push(row(this._t("dailyOperationEnergyToBattery"), this._dailyOperationFormatKwh(item.chargeToBattery)));
     }
-    if (item.dischargeFromBattery != null && item.actions.includes("discharge")) {
+    if (item.dischargeFromBattery != null && (item.mask & 4)) {
       rows.push(row(this._t("dailyOperationEnergyFromBattery"), this._dailyOperationFormatKwh(item.dischargeFromBattery)));
     }
     if (item.setpoint) rows.push(row(this._t("dailyOperationMode"), this._t("dailyOperationSetpoint")));
@@ -5243,6 +5288,7 @@ class MarstekVenusPanel extends HTMLElement {
     const setpointMark = cell.querySelector(".daily-op-setpoint-mark");
     delayMark.hidden = !item.delay;
     setpointMark.hidden = !item.setpoint;
+    return item;
   }
 
   _patchDailyOperationTimeline() {
@@ -5301,7 +5347,11 @@ class MarstekVenusPanel extends HTMLElement {
     ref.notice.hidden = !notices.length;
     ref.viewport.setAttribute("aria-label", `${this._t("dailyOperationTitle")}. ${badgeText}`);
     this._applyDailyOperationSpan(snapshot);
-    for (let index = 0; index < this._dailyOperationTotalIntervals(); index++) this._dailyOperationUpdateCell(snapshot, index);
+    let saleSeen = false;
+    for (let index = 0; index < this._dailyOperationTotalIntervals(); index++) {
+      if (this._dailyOperationUpdateCell(snapshot, index).sale) saleSeen = true;
+    }
+    ref.saleLegend.hidden = !saleSeen;
     this._dailyOperationUpdatePaths(snapshot);
     this._centerDailyOperationNow(snapshot);
     this._updateDailyOperationNav();
@@ -5457,10 +5507,10 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(this._r.nHome.node, this._homeEntityId(this._hass));
     this._linkMoreInfo(this._r.nBatt.node, battEid);
 
-    // self-consumption chip, bottom-centre of the scene
+    // self-sufficiency chip, bottom-centre of the scene
     const self = document.createElement("div");
     self.className = "scene-self";
-    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfConsumptionSuffix")}`;
+    self.innerHTML = `<span class="hub-self">—</span>${this._t("selfSufficiencySuffix")}`;
     sq.appendChild(self);
 
     wrap.appendChild(sq);
@@ -5810,6 +5860,7 @@ class MarstekVenusPanel extends HTMLElement {
       bar("dis", this._t("discharged"), "var(--grid)") +
       bar("sol", this._t("solar"), "var(--solar)") +
       bar("home", this._t("home"), "var(--home)") +
+      bar("ev", this._t("evCharger"), "var(--home)") +
       bar("imp", this._t("gridImport"), "var(--flow-purple)") +
       bar("exp", this._t("gridExport"), "var(--flow-orange)") +
       bar("forecast", this._t("forecastToday"), "var(--solar)") +
@@ -5822,12 +5873,13 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(rows[1], this._sysEntityId(K.sysDailyDischarge));
     this._linkMoreInfo(rows[2], this._sysEntityId(K.sysDailySolar));
     this._linkMoreInfo(rows[3], this._sysEntityId(K.sysDailyHome));
-    this._linkMoreInfo(rows[4], this._sysEntityId(K.sysDailyGridImport));
-    this._linkMoreInfo(rows[5], this._sysEntityId(K.sysDailyGridExport));
-    this._r.dForecastRow = rows[6];
-    this._r.dRemainingRow = rows[7];
+    this._linkMoreInfo(rows[4], this._sysEntityId(K.sysDailyEv));
+    this._linkMoreInfo(rows[5], this._sysEntityId(K.sysDailyGridImport));
+    this._linkMoreInfo(rows[6], this._sysEntityId(K.sysDailyGridExport));
+    this._r.dForecastRow = rows[7];
+    this._r.dRemainingRow = rows[8];
     this._linkForecastRows();
-    this._linkMoreInfo(rows[8], this._sysEntityId(K.consumptionProfile));
+    this._linkMoreInfo(rows[9], this._sysEntityId(K.consumptionProfile));
     this._r.dChRow = rows[0];
     this._r.dDisRow = rows[1];
     this._r.dChV = body.querySelector(".daily-ch-v");
@@ -5840,19 +5892,23 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dHomeRow = rows[3];
     this._r.dHomeV = body.querySelector(".daily-home-v");
     this._r.dHomeBar = body.querySelector(".daily-home-bar");
-    this._r.dImpRow = rows[4];
+    this._r.dEvRow = rows[4];
+    this._r.dEvLabel = body.querySelector(".daily-row-ev .muted");
+    this._r.dEvV = body.querySelector(".daily-ev-v");
+    this._r.dEvBar = body.querySelector(".daily-ev-bar");
+    this._r.dImpRow = rows[5];
     this._r.dImpV = body.querySelector(".daily-imp-v");
     this._r.dImpBar = body.querySelector(".daily-imp-bar");
-    this._r.dExpRow = rows[5];
+    this._r.dExpRow = rows[6];
     this._r.dExpV = body.querySelector(".daily-exp-v");
     this._r.dExpBar = body.querySelector(".daily-exp-bar");
-    this._r.dForecastRow = rows[6];
+    this._r.dForecastRow = rows[7];
     this._r.dForecastV = body.querySelector(".daily-forecast-v");
     this._r.dForecastBar = body.querySelector(".daily-forecast-bar");
-    this._r.dRemainingRow = rows[7];
+    this._r.dRemainingRow = rows[8];
     this._r.dRemainingV = body.querySelector(".daily-remaining-v");
     this._r.dRemainingBar = body.querySelector(".daily-remaining-bar");
-    this._r.dExpectedRow = rows[8];
+    this._r.dExpectedRow = rows[9];
     this._r.dExpectedV = body.querySelector(".daily-expected-v");
     this._r.dExpectedBar = body.querySelector(".daily-expected-bar");
     return card;
@@ -6571,7 +6627,9 @@ class MarstekVenusPanel extends HTMLElement {
         let tone = "good";
         if (raw.includes("blocked") || raw.includes("pause") || raw.includes("backup")) tone = "warn";
         else if (raw === "initializing") tone = "neutral";
-        return { text: disp, tone };
+        const temp = (so.attributes && so.attributes.temperature_charge_limit) || {};
+        const limited = Object.values(temp).some((battery) => battery.limiting);
+        return { text: limited ? `${disp} - ${this._t("limitedByTemp")}` : disp, tone };
       }
       case K.phaseProtection: {
         const limited = so.attributes && so.attributes.limited_batteries;
@@ -6725,7 +6783,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._patchEdge("home", "mv-e-home", "var(--home)", home > 0.05, true, home);
     this._patchEdge("batt", "mv-e-batt", "var(--battery)", Math.abs(battery) > 0.05, battery > 0, battery);
 
-    // hub self-consumption
+    // hub self-sufficiency: share of the house consumption not bought from the grid
     const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
@@ -6781,6 +6839,7 @@ class MarstekVenusPanel extends HTMLElement {
     // ----- daily energy -----
     const sol = m.dailySolar;
     const hm = m.dailyHome;
+    const ev = m.dailyEv;
     const imp = m.dailyGridImport;
     const exp = m.dailyGridExport;
     const forecast = m.forecastInitial;
@@ -6788,7 +6847,7 @@ class MarstekVenusPanel extends HTMLElement {
     const expected = m.expectedConsumption;
     const u = `<span class="dim" style="font-size:11px"> kWh</span>`;
     const max = Math.max(
-      m.dailyCharge || 0, m.dailyDischarge || 0, sol || 0, hm || 0,
+      m.dailyCharge || 0, m.dailyDischarge || 0, sol || 0, hm || 0, ev || 0,
       imp || 0, exp || 0, forecast || 0, remaining || 0, expected || 0, 0.1
     );
     r.dChV.innerHTML = `${this._nf(m.dailyCharge, 2)}${u}`;
@@ -6805,6 +6864,12 @@ class MarstekVenusPanel extends HTMLElement {
     if (hm != null) {
       r.dHomeV.innerHTML = `${this._nf(hm, 2)}${u}`;
       r.dHomeBar.style.width = (hm / max) * 100 + "%";
+    }
+    if (r.dEvRow) r.dEvRow.style.display = ev == null ? "none" : "";
+    if (ev != null) {
+      r.dEvLabel.textContent = this._t(m.evInHome ? "evChargerInHome" : "evCharger");
+      r.dEvV.innerHTML = `${this._nf(ev, 2)}${u}`;
+      r.dEvBar.style.width = (ev / max) * 100 + "%";
     }
     // grid import / export — hidden until the integrated history is available
     if (r.dImpRow) r.dImpRow.style.display = imp == null ? "none" : "";
@@ -7282,6 +7347,8 @@ class MarstekVenusPanel extends HTMLElement {
     const hass = this._hass;
     const list = [];
     const offgridOn = (this._stateFor(byKey, K.offgridMode) || {}).state === "on";
+    const weekly = this._stateFor(byKey, K.weeklyFullCharge);
+    const weeklyRun = (weekly && weekly.state === "charging" && weekly.attributes.batteries) || {};
     for (const [dev, ids] of byDevice) {
       const byTk = {};
       // translation_key -> entity_id (last wins; used for sensors/metrics).
@@ -7327,6 +7394,11 @@ class MarstekVenusPanel extends HTMLElement {
         (devReg && (devReg.name_by_user || devReg.name)) ||
         this._sval(byTk[K.deviceName]) ||
         null;
+      // The sensor lists the batteries by registry name, the ones it skips too.
+      const inRun = devReg && weeklyRun[devReg.name];
+      const maxSoc = this._num(
+        hass.states[idByTkDomain["number:charging_cutoff_capacity"]] || byTk.charging_cutoff_capacity
+      );
       list.push({
         dev,
         name,
@@ -7350,6 +7422,8 @@ class MarstekVenusPanel extends HTMLElement {
         })(),
         stored: this._num(byTk[K.storedEnergy]),
         capacity: this._num(byTk[K.batteryTotalEnergy]),
+        // SOC where charging stops; a read-only battery has no Maximum SOC of ours.
+        chargeTarget: (inRun && !inRun.skipped_last_full) || maxSoc == null ? 100 : maxSoc,
         inverter,
         controlStatus: byTk[K.controlStatus] || null,
         temp: this._num(byTk[K.internalTemp]),
@@ -7513,6 +7587,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="socbar bat-pwr-track" style="height:6px;margin-top:8px"><span class="bat-pwr-bar"></span></div>` +
       `<div class="dim bat-pwr-avail">—</div>` +
       `<div class="dim bat-cap">— / — kWh</div>` +
+      `<div class="dim bat-eta"></div>` +
       // off-grid power, pinned to the right edge at the AC-power line; shown only
       // when the backup function switch is on (see _patchBatteryCard).
       `<div class="bat-offgrid" style="display:none">` +
@@ -7620,6 +7695,7 @@ class MarstekVenusPanel extends HTMLElement {
       pwrTrack: pw.querySelector(".bat-pwr-track"),
       pwrAvail: pw.querySelector(".bat-pwr-avail"),
       cap: pw.querySelector(".bat-cap"),
+      eta: pw.querySelector(".bat-eta"),
       acTitle: pw.querySelector(".bat-ac-title"),
       acVal: pw.querySelector(".bat-ac-val"),
       acUnit: pw.querySelector(".bat-ac-unit"),
@@ -7679,6 +7755,36 @@ class MarstekVenusPanel extends HTMLElement {
     const id = b.entIdsDomain["button:reset_non_responsive"];
     r.retry.dataset.eid = id || "";
     r.retry.style.display = flagged && !ex.unreachable && id ? "" : "none";
+    return flagged;
+  }
+
+  /** "90% in 1 h 15 min": time to the SOC where this battery stops charging.
+   *  "" when it is not charging or a reading is missing. */
+  _timeToFull(r, b) {
+    if (b.soc == null) return "";
+    const value = this._timeLeft(r, ((b.chargeTarget - b.soc) / 100) * b.capacity, b.powerW);
+    if (!value) return "";
+    return b.chargeTarget < 100
+      ? this._t("timeToSoc", { soc: Math.round(b.chargeTarget), value })
+      : this._t("timeToFull", { value });
+  }
+
+  /** "1 h 15 min": time to take `kwh` at the present power. "" when not charging. */
+  _timeLeft(r, kwh, watts) {
+    if (!(watts > 30)) return "";
+    // Solar charging swings every second: a ~2 min average and coarse steps keep the text calm.
+    // After a pause it starts over, or the first watts of a new charge would weigh as much as the pause.
+    const now = Date.now(), gap = now - r.etaAt, dt = gap < 60000 ? gap : 0;
+    const keep = gap < 60000 ? Math.exp(-dt / 120000) : 0;
+    r.etaAt = now;
+    r.etaMs = (r.etaMs || 0) * keep + dt;
+    r.etaWms = (r.etaWms || 0) * keep + watts * dt;
+    const min = (kwh * 60000 * r.etaMs) / r.etaWms;
+    if (!(min > 0 && min <= 24 * 60)) return "";
+    const step = min < 60 ? 5 : min < 240 ? 15 : 30;
+    const t = Math.max(5, Math.round(min / step) * step);
+    const h = Math.floor(t / 60), m = t % 60;
+    return [h && `${h} ${this._t("hourShort")}`, m && `${m} min`].filter(Boolean).join(" ");
   }
 
   _patchBatteryCard(r, b, nr) {
@@ -7739,7 +7845,7 @@ class MarstekVenusPanel extends HTMLElement {
       r.control.style.display = "none";
     }
 
-    this._patchNoResponse(r, b, nr);
+    const noResponse = this._patchNoResponse(r, b, nr);
 
     // SOC ring
     if (b.soc != null) {
@@ -7802,6 +7908,7 @@ class MarstekVenusPanel extends HTMLElement {
     const ftc = this._fmtPower(tcap);
     r.pwrAvail.textContent = this._t("availOf", { value: `${ftc.v} ${ftc.u}` });
     r.cap.textContent = `${this._nf(b.stored, 2)} / ${this._nf(b.capacity, 2)} kWh`;
+    r.eta.textContent = noResponse ? "" : this._timeToFull(r, b);
 
     // off-grid power — only while the backup function switch is on
     if (b.backupOn && b.offgridW != null) {
@@ -9368,6 +9475,7 @@ class MarstekVenusPanel extends HTMLElement {
         --daily-op-grid: var(--flow-purple);
         --daily-op-hourly-balance: var(--flow-orange);
         --daily-op-discharge: var(--flow-blue);
+        --daily-op-sale: var(--flow-orange);
         --daily-op-not-needed: var(--ink-dim);
         --daily-op-hold: var(--flow-blue);
         --daily-op-soc: oklch(0.74 0.18 330);
@@ -9524,6 +9632,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-swatch-grid { background: color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent); }
       .daily-op-swatch-hourly-balance { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklab, var(--daily-op-hourly-balance) var(--daily-op-shade-opacity), transparent) 3px 5px); border-color: var(--daily-op-hourly-balance); }
       .daily-op-swatch-discharge { background: color-mix(in oklab, var(--daily-op-discharge) var(--daily-op-shade-opacity), transparent); }
+      .daily-op-swatch-sale { background: color-mix(in oklab, var(--daily-op-sale) 90%, transparent); }
       .daily-op-swatch-hold { background-image: linear-gradient(135deg, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 25%, transparent 25%, transparent 50%, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 50%, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 75%, transparent 75%); background-size: 6px 6px; border-color: var(--daily-op-hold); }
       .daily-op-swatch-grid-standby { background-image: linear-gradient(135deg, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 25%, transparent 25%, transparent 50%, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 50%, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 75%, transparent 75%); background-size: 6px 6px; border-color: var(--daily-op-grid); }
       .daily-op-swatch-not-needed { background: color-mix(in oklab, var(--daily-op-not-needed) var(--daily-op-shade-opacity), transparent); }
@@ -9591,6 +9700,9 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-base-solar { background-color: color-mix(in oklab, var(--daily-op-solar-charge) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-grid { background-color: color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-discharge { background-color: color-mix(in oklab, var(--daily-op-discharge) var(--daily-op-shade-opacity), transparent); }
+      /* Stronger than its neighbours: at their shade the orange reads as the solar window's yellow. */
+      .daily-op-base-sale { background-color: color-mix(in oklab, var(--daily-op-sale) 90%, transparent); }
+      .daily-op-forecast.daily-op-base-sale { background-color: color-mix(in oklab, var(--daily-op-sale) 50%, transparent); }
       .daily-op-base-not-needed { background-color: color-mix(in oklab, var(--daily-op-not-needed) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-neutral { background-color: color-mix(in oklab, var(--bg-2) var(--daily-op-shade-opacity), transparent); }
       .daily-op-cell.daily-op-hourly-balance::after { content: ""; position: absolute; left: 1px; right: 1px; bottom: 0; height: 3px; background: color-mix(in oklab, var(--daily-op-hourly-balance) var(--daily-op-shade-opacity), transparent); opacity: .9; }
@@ -9630,7 +9742,7 @@ class MarstekVenusPanel extends HTMLElement {
       .scene-stage.wide .lbl-bottom { transform: translate(-50%, 0); }
       /* phone width: the 16:9 stage is ~200px tall, so the bottom row has no
          room for the battery badge (SOC is in the hero card) and the
-         self-consumption chip wraps to two lines so it stays in the
+         self-sufficiency chip wraps to two lines so it stays in the
          bottom-left corner, clear of the battery label at x=30%. */
       @container (max-width: 560px) {
         .scene-stage.wide .lbl-bottom .lbl-badge { display: none; }
@@ -9822,6 +9934,8 @@ class MarstekVenusPanel extends HTMLElement {
       .bat-pwr-track { width: 100%; }
       .bat-pwr-avail { font-size: 11px; margin-top: 4px; }
       .bat-cap { font-size: 12px; margin-top: 6px; }
+      /* always takes its line, so the card keeps its height when the text comes and goes */
+      .bat-eta { font-size: 12px; margin-top: 2px; line-height: 16px; min-height: 16px; }
       .bat-mppt-flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
       .bat-flow { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
       .bat-flow-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
