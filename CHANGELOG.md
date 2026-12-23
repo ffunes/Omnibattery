@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.1.0b4] - Unreleased
+## [2.1.0b4] - 2026-12-23
 
 ### Added
 
@@ -14,7 +14,7 @@
 ### Fixed
 
 - ***Charge priority with observed batteries* no longer left as unavailable**: the selector is removed once no battery is only observed, and comes back with its value when one is again.
-- **Import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share.
+- **Smaller import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share. A short import of 2-3 s at the hand-over remains.
 - **Order no longer cut for a battery that has already started**: the start limit added in 2.1.0b3 could also lower the power of a running battery whose readings arrive late.
 - **No "blocking call" warning at startup with an OCPP charger**: the OCPP library now loads without holding up Home Assistant.
 - **SolarFlow 2400 Pro relay no longer clicks every few seconds at min SOC** (#1087): the panel power passed to the house stays steady instead of stepping down to 0 W and starting again.
