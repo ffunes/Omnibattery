@@ -41,6 +41,7 @@ const DAILY_OPERATION_TOTAL_INTERVALS = DAILY_OPERATION_BASE_INTERVALS + DAILY_O
 const DAILY_OPERATION_TOTAL_HOURS = DAILY_OPERATION_TOTAL_INTERVALS / 4;
 const DAILY_OPERATION_CONTEXT_HOURLY_BALANCE = 32;
 const DAILY_OPERATION_CONTEXT_BATTERY_HOLD = 64;
+const DAILY_OPERATION_CONTEXT_BATTERY_SALE = 128;
 // Covered zero PV intervals (the open cell plus three completed quarters, so
 // ~45-60 minutes) before the remaining solar forecast is treated as
 // post-sunset and removed.
@@ -3700,6 +3701,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-grid"></i>${this._t("dailyOperationGridCharge")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-hourly-balance"><i class="daily-op-swatch daily-op-swatch-hourly-balance"></i>${this._t("dailyOperationHourlyBalance")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-discharge"></i>${this._t("dailyOperationDischarge")}</span>` +
+      `<span class="daily-op-legend-item daily-op-legend-sale" hidden><i class="daily-op-swatch daily-op-swatch-sale"></i>${this._t("grpGridSale")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-hold"><i class="daily-op-swatch daily-op-swatch-hold"></i>${this._t("dailyOperationHold")}</span>` +
       `<span class="daily-op-legend-item daily-op-legend-grid-standby" hidden><i class="daily-op-swatch daily-op-swatch-grid-standby"></i>${this._t("dailyOperationGridStandby")}</span>` +
       `<span class="daily-op-legend-item"><i class="daily-op-swatch daily-op-swatch-not-needed"></i>${this._t("dailyOperationNotNeeded")}</span>` +
@@ -3918,6 +3920,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dailyOperation = {
       card, badge, notice, legend,
       hourlyBalanceLegend: legend.querySelector(".daily-op-legend-hourly-balance"),
+      saleLegend: legend.querySelector(".daily-op-legend-sale"),
       holdLegend: legend.querySelector(".daily-op-legend-hold"),
       socMarginLegend: legend.querySelector(".daily-op-legend-soc-margin"),
       solarMarginLegend: legend.querySelector(".daily-op-legend-solar-margin"),
@@ -4363,8 +4366,9 @@ class MarstekVenusPanel extends HTMLElement {
     return bit === 1 ? "solar" : bit === 2 ? "grid" : "discharge";
   }
 
-  _dailyOperationActionLabel(bit) {
-    return this._t(bit === 1 ? "dailyOperationSolarCharge" : bit === 2 ? "dailyOperationGridCharge" : "dailyOperationDischarge");
+  _dailyOperationActionLabel(key) {
+    return this._t(key === "solar" ? "dailyOperationSolarCharge" : key === "grid" ? "dailyOperationGridCharge"
+      : key === "sale" ? "grpGridSale" : "dailyOperationDischarge");
   }
 
   _dailyOperationStatus(snapshot, index) {
@@ -4546,7 +4550,15 @@ class MarstekVenusPanel extends HTMLElement {
       });
       mask = dominant;
     }
-    const actions = this._dailyOperationActionBits(mask).map((bit) => this._dailyOperationActionKey(bit));
+    // The plan (or the order in force) exports battery energy on purpose: an
+    // action of its own, also while part of the discharge covers the house.
+    const sale = ((context || 0) & DAILY_OPERATION_CONTEXT_BATTERY_SALE) !== 0
+      && (status === "forecast" || ((mask || 0) & 4) !== 0);
+    const actions = this._dailyOperationActionBits(sale ? mask & ~4 : mask).map((bit) => this._dailyOperationActionKey(bit));
+    if (sale) {
+      actions.unshift("sale");
+      actionSeconds.sale = actionSeconds.discharge;
+    }
     const solar = status === "forecast"
       ? this._dailyOperationValueAt(snapshot.forecastSolar, index)
       : this._dailyOperationValueAt(snapshot.actualSolar, index);
@@ -4557,7 +4569,7 @@ class MarstekVenusPanel extends HTMLElement {
       && ((plannedMask || 0) & 1) !== 0
       && ((actualMask || 0) & 1) === 0;
     const solarSurplus = solar != null && consumption != null && solar > consumption + 0.000001;
-    const solarOpportunity = !snapshot.isSkipped[index]
+    const solarOpportunity = !snapshot.isSkipped[index] && !sale
       && ((mask || 0) & 1) === 0
       && (projectedSolarChargePending || solarSurplus);
     const delayState = String(snapshot.delayInfo?.state || snapshot.delayInfo?.status || "").toLowerCase();
@@ -4594,7 +4606,7 @@ class MarstekVenusPanel extends HTMLElement {
     return {
       index, status, statusLabel: this._dailyOperationStatusLabel(status),
       timeRange: this._dailyOperationTimeRange(index),
-      mask: mask || 0, actions, solarWindow, context: context || 0,
+      mask: mask || 0, actions, sale, solarWindow, context: context || 0,
       // The context bit is per-cell evidence recorded while the feature was
       // enabled. Gating it on the live switch erased the history of every
       // past cell as soon as hourly balance was turned off.
@@ -4712,7 +4724,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.coverage != null) parts.push(`${this._t("dailyOperationCoverage")}: ${Math.round(item.coverage)} s`);
     if (item.actions.length) {
       const actionKind = this._dailyOperationActionKind(item);
-      parts.push(`${actionKind}: ${item.actions.map((key) => this._dailyOperationActionLabel(key === "solar" ? 1 : key === "grid" ? 2 : 4)).join(", ")}`);
+      parts.push(`${actionKind}: ${item.actions.map((key) => this._dailyOperationActionLabel(key)).join(", ")}`);
     }
     else if (item.solarWindow) parts.push(this._t("dailyOperationSolarWindow"));
     else if (item.hold) parts.push(this._t("dailyOperationHold"));
@@ -4731,14 +4743,14 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.chargeToBattery != null && item.actions.some((action) => action === "solar" || action === "grid")) {
       parts.push(`${this._t("dailyOperationEnergyToBattery")}: ${this._dailyOperationFormatKwh(item.chargeToBattery)}`);
     }
-    if (item.dischargeFromBattery != null && item.actions.includes("discharge")) {
+    if (item.dischargeFromBattery != null && (item.mask & 4)) {
       parts.push(`${this._t("dailyOperationEnergyFromBattery")}: ${this._dailyOperationFormatKwh(item.dischargeFromBattery)}`);
     }
     if (item.batteryToHome != null && item.dischargeFromBattery == null) {
       parts.push(`${this._t("dailyOperationDischarge")}: ${this._dailyOperationFormatKwh(item.batteryToHome)}`);
     }
     for (const action of item.actions) {
-      if (item.actionSeconds[action] != null) parts.push(`${this._t("dailyOperationObserved")} · ${this._dailyOperationActionLabel(action === "solar" ? 1 : action === "grid" ? 2 : 4)}: ${Math.round(item.actionSeconds[action])} s`);
+      if (item.actionSeconds[action] != null) parts.push(`${this._t("dailyOperationObserved")} · ${this._dailyOperationActionLabel(action)}: ${Math.round(item.actionSeconds[action])} s`);
     }
     if (item.decision) parts.push(`${this._t("dailyOperationMode")}: ${this._dailyOperationDecisionLabel(item.decision)}`);
     if (item.setpoint) parts.push(this._t("dailyOperationSetpoint"));
@@ -4777,7 +4789,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.socMargin != null) rows.push(row(this._t("dailyOperationSocMargin"), `${this._nf(item.socMargin, 1)} %`));
     if (item.price != null) rows.push(row(this._t("dailyOperationPrice"), this._dailyOperationFormatPrice(item.price)));
     const actionLabels = item.actions.length
-      ? item.actions.map((key) => this._dailyOperationActionLabel(key === "solar" ? 1 : key === "grid" ? 2 : 4)).join(", ")
+      ? item.actions.map((key) => this._dailyOperationActionLabel(key)).join(", ")
       : item.solarWindow ? this._t("dailyOperationSolarWindow")
         : item.hold ? this._t("dailyOperationHold")
         : item.decision === "not_needed" ? this._t("dailyOperationNotNeeded") : this._t("dailyOperationNoAction");
@@ -4790,7 +4802,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.chargeToBattery != null && item.actions.some((action) => action === "solar" || action === "grid")) {
       rows.push(row(this._t("dailyOperationEnergyToBattery"), this._dailyOperationFormatKwh(item.chargeToBattery)));
     }
-    if (item.dischargeFromBattery != null && item.actions.includes("discharge")) {
+    if (item.dischargeFromBattery != null && (item.mask & 4)) {
       rows.push(row(this._t("dailyOperationEnergyFromBattery"), this._dailyOperationFormatKwh(item.dischargeFromBattery)));
     }
     if (item.setpoint) rows.push(row(this._t("dailyOperationMode"), this._t("dailyOperationSetpoint")));
@@ -5243,6 +5255,7 @@ class MarstekVenusPanel extends HTMLElement {
     const setpointMark = cell.querySelector(".daily-op-setpoint-mark");
     delayMark.hidden = !item.delay;
     setpointMark.hidden = !item.setpoint;
+    return item;
   }
 
   _patchDailyOperationTimeline() {
@@ -5301,7 +5314,11 @@ class MarstekVenusPanel extends HTMLElement {
     ref.notice.hidden = !notices.length;
     ref.viewport.setAttribute("aria-label", `${this._t("dailyOperationTitle")}. ${badgeText}`);
     this._applyDailyOperationSpan(snapshot);
-    for (let index = 0; index < this._dailyOperationTotalIntervals(); index++) this._dailyOperationUpdateCell(snapshot, index);
+    let saleSeen = false;
+    for (let index = 0; index < this._dailyOperationTotalIntervals(); index++) {
+      if (this._dailyOperationUpdateCell(snapshot, index).sale) saleSeen = true;
+    }
+    ref.saleLegend.hidden = !saleSeen;
     this._dailyOperationUpdatePaths(snapshot);
     this._centerDailyOperationNow(snapshot);
     this._updateDailyOperationNav();
@@ -9368,6 +9385,7 @@ class MarstekVenusPanel extends HTMLElement {
         --daily-op-grid: var(--flow-purple);
         --daily-op-hourly-balance: var(--flow-orange);
         --daily-op-discharge: var(--flow-blue);
+        --daily-op-sale: var(--flow-orange);
         --daily-op-not-needed: var(--ink-dim);
         --daily-op-hold: var(--flow-blue);
         --daily-op-soc: oklch(0.74 0.18 330);
@@ -9524,6 +9542,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-swatch-grid { background: color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent); }
       .daily-op-swatch-hourly-balance { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklab, var(--daily-op-hourly-balance) var(--daily-op-shade-opacity), transparent) 3px 5px); border-color: var(--daily-op-hourly-balance); }
       .daily-op-swatch-discharge { background: color-mix(in oklab, var(--daily-op-discharge) var(--daily-op-shade-opacity), transparent); }
+      .daily-op-swatch-sale { background: color-mix(in oklab, var(--daily-op-sale) 90%, transparent); }
       .daily-op-swatch-hold { background-image: linear-gradient(135deg, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 25%, transparent 25%, transparent 50%, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 50%, color-mix(in oklab, var(--daily-op-hold) var(--daily-op-shade-opacity), transparent) 75%, transparent 75%); background-size: 6px 6px; border-color: var(--daily-op-hold); }
       .daily-op-swatch-grid-standby { background-image: linear-gradient(135deg, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 25%, transparent 25%, transparent 50%, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 50%, color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent) 75%, transparent 75%); background-size: 6px 6px; border-color: var(--daily-op-grid); }
       .daily-op-swatch-not-needed { background: color-mix(in oklab, var(--daily-op-not-needed) var(--daily-op-shade-opacity), transparent); }
@@ -9591,6 +9610,9 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-base-solar { background-color: color-mix(in oklab, var(--daily-op-solar-charge) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-grid { background-color: color-mix(in oklab, var(--daily-op-grid) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-discharge { background-color: color-mix(in oklab, var(--daily-op-discharge) var(--daily-op-shade-opacity), transparent); }
+      /* Stronger than its neighbours: at their shade the orange reads as the solar window's yellow. */
+      .daily-op-base-sale { background-color: color-mix(in oklab, var(--daily-op-sale) 90%, transparent); }
+      .daily-op-forecast.daily-op-base-sale { background-color: color-mix(in oklab, var(--daily-op-sale) 50%, transparent); }
       .daily-op-base-not-needed { background-color: color-mix(in oklab, var(--daily-op-not-needed) var(--daily-op-shade-opacity), transparent); }
       .daily-op-base-neutral { background-color: color-mix(in oklab, var(--bg-2) var(--daily-op-shade-opacity), transparent); }
       .daily-op-cell.daily-op-hourly-balance::after { content: ""; position: absolute; left: 1px; right: 1px; bottom: 0; height: 3px; background: color-mix(in oklab, var(--daily-op-hourly-balance) var(--daily-op-shade-opacity), transparent); opacity: .9; }

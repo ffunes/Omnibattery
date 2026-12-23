@@ -32,6 +32,7 @@ El primer día local se divide en celdas de quince minutos. Las curvas continuas
 | Verde | El sol cargó la batería, o el plan futuro se lo asigna | Flujo pasado confirmado o flujo futuro planificado |
 | Morado | Decisión de carga desde red | Una carga desde red planificada u observada |
 | Azul | Descarga de batería | Energía suministrada desde la batería |
+| Naranja | Venta a la red | Energía de la batería exportada a propósito, planificada u observada: Venta a precio alto o Predescarga inteligente. Prevalece sobre los demás colores, también cuando parte de la energía cubre la casa |
 | Gris | Se consideró la carga desde red, pero no era necesaria | Una decisión explícita de no cargar, no datos ausentes |
 | Amarillo suave | El excedente solar podría cargar la batería | Una oportunidad; permanece amarillo hasta que se observe la carga |
 | Marcador de reloj | Está activo Solar Charge Delay | La información emergente incluye la hora estimada de liberación |

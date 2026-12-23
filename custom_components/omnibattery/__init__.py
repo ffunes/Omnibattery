@@ -298,6 +298,7 @@ from .tracking.daily_timeline import (
     CONTEXT_DYNAMIC_PRICE,
     CONTEXT_HOURLY_BALANCE,
     CONTEXT_BATTERY_HOLD,
+    CONTEXT_BATTERY_SALE,
     CONTEXT_NONE,
     CONTEXT_REALTIME_PRICE,
     CONTEXT_SETPOINT,
@@ -345,6 +346,10 @@ _DAILY_OPERATION_GRID_CHARGE_ENERGY_KWH = 0.05  # 50 Wh
 # "battery held" cells); the others stop the battery for another reason.
 _DAILY_OPERATION_HOLD_SOURCES = frozenset(
     {"time_slot_floor_hold", "weekly_refill_hold", "weekly_full_hold", "price_reserve"}
+)
+# Setpoint overrides that export battery energy on purpose (its "sale" cells).
+_DAILY_OPERATION_SALE_SOURCES = frozenset(
+    {"high_price_discharge", "curtailment_predischarge"}
 )
 from .solar_forecast import (
     SolarForecastInput,
@@ -2158,6 +2163,19 @@ class ChargeDischargeController:
         ):
             context_mask |= CONTEXT_BATTERY_HOLD
 
+        # Discharging under an order to export. The sample that crosses into a
+        # quarter still carries the last quarter's order, so it marks nothing.
+        overrides = getattr(self, "_setpoint_overrides", None) or {}
+        source = max(overrides, key=lambda key: overrides[key][0], default=None)
+        if (
+            action_mask & ACTION_DISCHARGE
+            and source in _DAILY_OPERATION_SALE_SOURCES
+            and overrides[source][1] < 0.0
+            and not getattr(self, "manual_mode_enabled", False)
+            and now.minute % 15 * 60 + now.second >= sample_duration_s
+        ):
+            context_mask |= CONTEXT_BATTERY_SALE
+
         weekly_charge_bypasses_delay = (
             ChargeDischargeController._daily_operation_weekly_delay_bypass(self)
         )
@@ -2634,9 +2652,74 @@ class ChargeDischargeController:
                 ),
             )
         )
-        return ChargeDischargeController._daily_operation_plan_overlay(
-            self, dto, now, battery_inputs
+        return ChargeDischargeController._daily_operation_mark_sales(
+            self,
+            ChargeDischargeController._daily_operation_plan_overlay(
+                self, dto, now, battery_inputs
+            ),
         )
+
+    def _daily_operation_mark_sales(
+        self, dto: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """Mark the quarters in which the plan exports battery energy on purpose.
+
+        High-Price Sale and Smart Pre-Discharge, each from the optimizer's
+        orders or, where it gives none, from the module's own plan (the
+        surplus-only sale; pre-discharge without export prices).
+        """
+        if not dto or getattr(
+            self, "predictive_charging_mode", None
+        ) != PREDICTIVE_MODE_DYNAMIC_PRICING:
+            return dto
+        from .pricing.curtailment import EXPORT_MODE_SELF_CONSUMPTION
+
+        try:
+            sales: Any = ()
+            room: Any = {}
+            windows: list[tuple[datetime, datetime]] = []
+            if self._high_price_discharge_mgr.feature_enabled():
+                sales = getattr(self, "_dp_plan_sales", None)
+                if sales is None:
+                    sales = ()
+                    own = self._high_price_discharge_mgr.plan
+                    windows += [(a.start, a.end) for a in getattr(own, "allocations", ())]
+            if self._pricing_mgr._smart_predischarge_enabled():
+                orders = self._pricing_mgr._plan_room()
+                if orders is not None:
+                    room = orders.orders
+                elif self._pricing_mgr._curtailment_export_settings()[0] != EXPORT_MODE_SELF_CONSUMPTION:
+                    own = self._curtailment_plan
+                    windows += [
+                        (s.start, s.end)
+                        for s in getattr(own, "selected_discharge_slots", ())
+                        if s.export_allowed
+                    ]
+            previous = 0.0
+            for start, end, _solar, _house, delta, _sun in self._dp_eval_rows or ():
+                # Only while the battery gives energy: a sale can run on the
+                # sun alone, and making room stops at the slot's level.
+                if delta < previous - 1e-6 and (
+                    any(s.start <= start < s.end for s in sales)
+                    or any(
+                        s.start <= start < s.end and previous > level + 1e-6
+                        for s, (_kw, level) in room.items()
+                    )
+                ):
+                    windows.append((start, end))
+                previous = delta
+            # Every clock here is local wall time, some of them naive.
+            spans = [(a.replace(tzinfo=None), b.replace(tzinfo=None)) for a, b in windows]
+            for item in (*dto["intervals"], *dto["extended_intervals"]):
+                end = item["end"].replace(tzinfo=None)
+                # A held battery sells nothing: the sale's own guard stops it.
+                if not item["context_mask"] & CONTEXT_BATTERY_HOLD and any(
+                    a < end <= b for a, b in spans
+                ):
+                    item["context_mask"] |= CONTEXT_BATTERY_SALE
+        except Exception as exc:  # noqa: BLE001 - dashboard projection is optional
+            _LOGGER.debug("Daily operation sale marks failed: %s", exc)
+        return dto
 
     def _daily_operation_plan_overlay(
         self,

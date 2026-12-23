@@ -24,6 +24,7 @@ from custom_components.omnibattery.tracking.daily_timeline import (
     ACTION_DISCHARGE,
     ACTION_GRID_CHARGE,
     ACTION_SOLAR_CHARGE,
+    CONTEXT_BATTERY_SALE,
     CONTEXT_CHARGE_DELAY,
     CONTEXT_DYNAMIC_PRICE,
     CONTEXT_HOURLY_BALANCE,
@@ -345,6 +346,45 @@ def test_runtime_diary_marks_a_battery_the_integration_holds(blockers, ac_power,
     )
 
     assert bool(decision["context_mask"] & CONTEXT_BATTERY_HOLD) is held
+
+
+@pytest.mark.parametrize(
+    ("overrides", "ac_power", "changes", "sold"),
+    [
+        ({"high_price_discharge": (4, -2000.0)}, 2300, {}, True),
+        ({"curtailment_predischarge": (5, -800.0)}, 900, {}, True),
+        # Self-consumption only: the order covers the house and exports nothing.
+        ({"curtailment_predischarge": (5, 0.0)}, 300, {}, False),
+        # Peak shaving owns the grid target.
+        ({"high_price_discharge": (4, -2000.0), "capacity_protection": (10, 3000.0)}, 500, {}, False),
+        # Sold by the sun alone: the battery charges.
+        ({"high_price_discharge": (4, -500.0)}, -600, {}, False),
+        # The order stays latched while the user drives the batteries.
+        ({"high_price_discharge": (4, -2000.0)}, 2300, {"manual_mode_enabled": True}, False),
+        ({}, 600, {}, False),
+    ],
+)
+def test_runtime_diary_marks_a_sale_the_integration_ordered(overrides, ac_power, changes, sold):
+    coordinator = SimpleNamespace(
+        driver=_FakeMarstekDriver(),
+        capabilities=SimpleNamespace(has_mppt_pv=False, has_solar_telemetry=False),
+        data={"ac_power": ac_power},
+    )
+    controller = _runtime_controller([coordinator])
+    controller._setpoint_overrides = overrides
+    vars(controller).update(changes)
+
+    def marked(second):
+        decision = ChargeDischargeController._daily_operation_runtime_decision(
+            controller,
+            datetime(2026, 12, 23, 20, 0, second, tzinfo=MADRID),
+            sample_duration_s=2.5,
+        )
+        return bool(decision["context_mask"] & CONTEXT_BATTERY_SALE)
+
+    assert marked(4) is sold
+    # The sample that crosses into 20:00 carries the order of the 19:45 quarter.
+    assert marked(1) is False
 
 
 @pytest.mark.parametrize(
@@ -976,7 +1016,7 @@ async def test_fake_persistence_restores_current_day_and_actions():
     manager.record_runtime_decision(
         {"source": "chronological", "slot": "slot-1", "soc_pct": 56.5},
         action_mask=ACTION_SOLAR_CHARGE | ACTION_GRID_CHARGE,
-        context_mask=CONTEXT_DYNAMIC_PRICE | CONTEXT_HOURLY_BALANCE,
+        context_mask=CONTEXT_DYNAMIC_PRICE | CONTEXT_HOURLY_BALANCE | CONTEXT_BATTERY_SALE,
         charge_power_w=1200,
         duration_s=120,
         simultaneous=True,
@@ -992,6 +1032,7 @@ async def test_fake_persistence_restores_current_day_and_actions():
     assert snapshot["operations"]["actual_action_mask"][40] == 3
     assert snapshot["operations"]["actual_context_mask"][40] & CONTEXT_DYNAMIC_PRICE
     assert snapshot["operations"]["actual_context_mask"][40] & CONTEXT_HOURLY_BALANCE
+    assert snapshot["operations"]["actual_context_mask"][40] & CONTEXT_BATTERY_SALE
     assert (
         snapshot["operations"]["observed_seconds_by_action_by_interval"][40]["solar_charge"]
         == 120
