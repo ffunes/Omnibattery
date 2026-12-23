@@ -376,3 +376,85 @@ def test_no_cover_beside_a_battery_whose_reading_trails(monkeypatch):
     assert cover(fleet.controller, allocation, 5000.0) == {fleet.fast: 2100, fleet.slow: 1050}
     fleet.slow.capabilities.delivered_power_reliable = False
     assert cover(fleet.controller, allocation, 5000.0) == allocation
+
+
+# --- the first battery is read every 2-4 s (Venus v3, live 2026-12-22) ---------------
+
+
+def _handing_over(monkeypatch):
+    """The slow one has just started: its reading and the first one's trail the meter."""
+    fleet = _covering(monkeypatch)
+    fleet.controller._covered_starts = [fleet.slow]
+    assert _cap(fleet, 2000.0, 1050.0) == 2100.0  # seen: the total is held
+    asyncio.run(fleet._record(fleet.fast, 1050, 0))
+    return fleet
+
+
+def test_no_feedforward_on_a_reading_the_start_left_behind(monkeypatch):
+    """12:32:31, both batteries to 0: 1499 W read - 1337 W imported = 162 W."""
+    fleet = _handing_over(monkeypatch)
+    trail = ChargeDischargeController._start_readings_trail
+    assert trail(fleet.controller)
+    # 12:32:55: the hold is over and the first one still reads its old power.
+    fleet.now += timedelta(seconds=4)
+    assert trail(fleet.controller)
+    fleet.fast.data["battery_power"] = 1050.0
+    fleet.slow.data["battery_power"] = 1050.0
+    assert not trail(fleet.controller)
+
+
+def test_a_battery_that_never_matches_its_order_blocks_it_for_a_while_only(monkeypatch):
+    fleet = _handing_over(monkeypatch)  # the first one keeps reading 2100 W
+    fleet.now += timedelta(seconds=14)
+    assert not ChargeDischargeController._start_readings_trail(fleet.controller)
+
+
+def test_the_demand_seen_before_a_late_reading_is_not_forgotten(monkeypatch):
+    """12:32:38: with the meter near balance and the first one still read at 0 W, the
+    2400 W demand left the 3 s window and the order was cut to 1298 W."""
+    fleet = _covering(monkeypatch)
+    fleet.fast.data["battery_power"] = 0.0
+    fleet.controller._engage_delivered = {
+        fleet.fast: fleet.controller._charge_engage_started[fleet.fast]
+    }
+    _cap(fleet, 2400.0, -2400.0)
+    for _ in range(5):
+        fleet.now += timedelta(seconds=1)
+        capped = _cap(fleet, 2400.0, -130.0)
+    assert capped == 2400.0
+
+
+@pytest.mark.parametrize("house_w, start_after, first_read", [
+    (-3000, 12, 2), (-2100, 12, 3), (-2100, 9, 1),
+])
+def test_no_second_peak_with_the_first_battery_read_late(
+    house_w, start_after, first_read, monkeypatch
+):
+    """12:32:55: 2.5 kW ordered again to the first battery, ~1300 W imported."""
+    fleet = _Fleet(
+        monkeypatch, start_after=start_after, _step_candidate=None, _last_feedforward_monotonic=None,
+        _last_feedforward_sign=0, min_charge_power=400,
+    )
+    controller = fleet.controller
+    controller._check_feedforward_step = ChargeDischargeController._check_feedforward_step.__get__(
+        controller, ChargeDischargeController
+    )
+    monkeypatch.setattr(
+        "custom_components.omnibattery.time.monotonic", lambda: fleet.now.timestamp()
+    )
+
+    class _ReadLate(dict):
+        """Read every 4 s."""
+
+        seen = first_read
+
+        def __setitem__(self, key, value):
+            self.seen += 1
+            if self.seen % 4 == 0:
+                super().__setitem__(key, value)
+
+    fleet.fast.data = _ReadLate(fleet.fast.data)
+    log = fleet.run(house_w, 40)
+    start = next(i for i, (_orders, flowing, _grid) in enumerate(log) if flowing)
+    # The share it brings, once; no second peak from an order on the old reading.
+    assert max(grid for _orders, _flowing, grid in log[start + 3:]) < 300, log
