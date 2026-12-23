@@ -4,10 +4,12 @@ from __future__ import annotations
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from ..const import CONF_BATTERY_READ_ONLY, DOMAIN
-from ..drivers.base import is_read_only
+from ..drivers.base import has_observed_and_commanded, is_read_only
+from .entity_naming import SYSTEM_UNIQUE_ID_PREFIX
 from .lifecycle import clear_reload_pending, mark_reload_pending
 
 _CONTROL_DOMAINS = ("number", "select", "switch", "button")
+PRIORITY_SELECT_UNIQUE_ID = f"{SYSTEM_UNIQUE_ID_PREFIX}observed_charge_priority"
 
 
 def read_only_switch_unique_id(coordinator) -> str:
@@ -71,3 +73,20 @@ def remove_read_only_controls(hass, entry, coordinators) -> list[str]:
     for entity_id in removed:
         registry.async_remove(entity_id)
     return removed
+
+
+def remove_unused_priority_select(hass, coordinators) -> list[str]:
+    """Drop the charge-priority select once the fleet has only one side again.
+
+    The select platform stops creating it (a read-only battery back under
+    command, an observed one removed) and the registry would keep it,
+    "unavailable". Its value lives in the config entry and returns with it.
+    """
+    if has_observed_and_commanded(coordinators):
+        return []
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("select", DOMAIN, PRIORITY_SELECT_UNIQUE_ID)
+    if entity_id is None:
+        return []
+    registry.async_remove(entity_id)
+    return [entity_id]

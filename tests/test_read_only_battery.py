@@ -462,3 +462,67 @@ async def test_the_switch_does_nothing_when_already_there(monkeypatch, read_only
 @pytest.mark.parametrize("brand", list(registry.DRIVERS))
 def test_the_switch_is_for_the_same_brands_as_the_tick(brand):
     assert registry.offers_read_only(brand) is (brand != "generic_ha")
+
+
+# --- the charge-priority select of a fleet with one side again -------------------------
+
+
+@pytest.mark.parametrize(("sides", "registered", "removed"), [
+    ((True, False), True, []),                    # observed + commanded: it stays
+    ((False, False), True, ["select.priority"]),  # back under command: nothing to choose
+    ((True, True), True, ["select.priority"]),
+    ((), True, ["select.priority"]),              # no battery left
+    ((False, False), False, []),                  # never existed
+])
+def test_the_priority_select_goes_when_one_side_is_left(monkeypatch, sides, registered, removed):
+    from custom_components.omnibattery.select import ObservedChargePrioritySelect
+
+    select = ObservedChargePrioritySelect(MagicMock(), SimpleNamespace(entry_id="e1", data={}))
+    assert read_only_module.PRIORITY_SELECT_UNIQUE_ID == select.unique_id
+    registry_ = MagicMock()
+    registry_.async_get_entity_id = lambda domain, platform, unique_id: (
+        "select.priority"
+        if registered and (domain, platform, unique_id)
+        == ("select", DOMAIN, read_only_module.PRIORITY_SELECT_UNIQUE_ID)
+        else None
+    )
+    monkeypatch.setattr(read_only_module.er, "async_get", lambda _hass: registry_)
+    coordinators = [SimpleNamespace(read_only=read_only) for read_only in sides]
+
+    assert read_only_module.remove_unused_priority_select(MagicMock(), coordinators) == removed
+    assert [c.args[0] for c in registry_.async_remove.call_args_list] == removed
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_the_priority_select_exists_only_with_both_sides(monkeypatch, read_only):
+    """Marking one of two batteries read-only is what brings the select."""
+    from custom_components.omnibattery import select
+
+    first = _coordinator(
+        monkeypatch, read_only=read_only, brand="marstek", host="192.0.2.1", battery_version="v2"
+    )
+    second = _coordinator(
+        monkeypatch, read_only=False, brand="marstek", host="192.0.2.2", battery_version="v2"
+    )
+    entry = SimpleNamespace(
+        entry_id="entry", options={},
+        data={"batteries": [_stored("marstek", c.host, c.read_only) for c in (first, second)]},
+    )
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"entry": {"coordinators": [first, second]}}}
+    added: list = []
+    await select.async_setup_entry(hass, entry, lambda ents, *a, **k: added.extend(ents))
+
+    assert ("ObservedChargePrioritySelect" in [type(e).__name__ for e in added]) is read_only
+
+
+def test_setup_cleans_the_registry_before_the_platforms():
+    import inspect
+
+    source = inspect.getsource(integration._async_setup_entry)
+    forward = source.index("async_forward_entry_setups(entry, PLATFORMS)")
+    for call in (
+        "remove_read_only_controls(hass, entry, coordinators)",
+        "remove_unused_priority_select(hass, coordinators)",
+    ):
+        assert source.index(call) < forward

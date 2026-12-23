@@ -603,6 +603,11 @@ def is_observed(coordinator) -> bool:
     return not can_take_setpoint(coordinator)
 
 
+def has_observed_and_commanded(coordinators) -> bool:
+    """Whether the fleet has both sides: a battery only observed and one commanded."""
+    return len({is_observed(coordinator) for coordinator in coordinators}) == 2
+
+
 def mppt_power_keys(coordinator) -> tuple[str, ...]:
     """The MPPT channel keys this battery's driver publishes (``()`` if none)."""
     capabilities = getattr(coordinator, "capabilities", None)

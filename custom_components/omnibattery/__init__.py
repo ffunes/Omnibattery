@@ -278,7 +278,7 @@ from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.mac_tracking import publishable_macs
 from .infra.device_lookup import get_entry_device
 from .no_battery import has_batteries, remove_battery_entities
-from .infra.read_only import remove_read_only_controls
+from .infra.read_only import remove_read_only_controls, remove_unused_priority_select
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
 from .tracking.power_profile import PowerProfile
@@ -13965,6 +13965,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         _LOGGER.info("Removed %s: no batteries are configured", _entity_id)
     for _entity_id in remove_read_only_controls(hass, entry, coordinators):
         _LOGGER.info("Removed %s: its battery is read-only", _entity_id)
+    for _entity_id in remove_unused_priority_select(hass, coordinators):
+        _LOGGER.info("Removed %s: no battery is observed next to a commanded one", _entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
