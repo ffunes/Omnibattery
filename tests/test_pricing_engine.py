@@ -4580,3 +4580,54 @@ def test_planner_recovery_deletes_the_issue_once(monkeypatch):
 
     build()
     assert deleted == ["planner_fallback_abc123"]
+
+
+# ----------------------------------------------------------------------
+# complete-day price reference for future discharge projection
+# ----------------------------------------------------------------------
+
+def test_complete_day_average_price_accepts_naive_boundary_with_aware_slots():
+    manager = _mgr(_controller())
+    day_start = datetime(2026, 12, 24)
+    aware_start = day_start.replace(tzinfo=ZoneInfo("Europe/Amsterdam"))
+    slots = [
+        PriceSlot(
+            aware_start + timedelta(hours=hour),
+            aware_start + timedelta(hours=hour + 1),
+            0.10 if hour < 12 else 0.20,
+        )
+        for hour in range(24)
+    ]
+
+    assert manager._complete_day_average_price(day_start, slots) == pytest.approx(0.15)
+
+
+def test_complete_day_average_price_rejects_partially_published_prices():
+    manager = _mgr(_controller())
+    day_start = datetime(2026, 12, 24, tzinfo=ZoneInfo("Europe/Amsterdam"))
+    slots = [
+        PriceSlot(
+            day_start + timedelta(hours=hour),
+            day_start + timedelta(hours=hour + 1),
+            0.10,
+        )
+        for hour in range(12)
+    ]
+
+    assert manager._complete_day_average_price(day_start, slots) is None
+
+
+def test_complete_day_average_price_rejects_a_gap_in_the_price_feed():
+    manager = _mgr(_controller())
+    day_start = datetime(2026, 12, 24, tzinfo=ZoneInfo("Europe/Amsterdam"))
+    slots = [
+        PriceSlot(
+            day_start + timedelta(hours=hour),
+            day_start + timedelta(hours=hour + 1),
+            0.10,
+        )
+        for hour in range(24)
+        if hour != 13
+    ]
+
+    assert manager._complete_day_average_price(day_start, slots) is None
