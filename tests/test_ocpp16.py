@@ -452,8 +452,10 @@ async def test_session_started_before_a_restart_is_adopted_from_meter_values(ser
             {"value": "400", "measurand": "Voltage", "phase": "L1-L2", "unit": "V"},
             {"value": "9000", "measurand": "Energy.Active.Import.Register", "unit": "Wh"},
         ]}]))
-    await _until(lambda: cp.profiles and cp.profiles[-1][1].get("transaction_id") == 4242)
-    assert cp.profiles[-1][1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 9
+    # The reconnect also sends our default profile, before or after this one.
+    adopted = lambda: [p for _, p in cp.profiles if p.get("transaction_id") == 4242]
+    await _until(adopted)
+    assert adopted()[-1]["charging_schedule"]["charging_schedule_period"][0]["limit"] == 9
     tel = driver.telemetry()
     assert tel.power_w == 2300 and tel.session_energy_kwh == 0  # counted from adoption
     assert tel.status == STATUS_CHARGING  # inferred from the running session
