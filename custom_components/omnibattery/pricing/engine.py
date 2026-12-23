@@ -1926,6 +1926,18 @@ class PricingManager:
         except Exception:  # noqa: BLE001 - display data must not break control
             _LOGGER.debug("Price slots for display unavailable", exc_info=True)
             return []
+        if raw_slots:
+            slot_tz = raw_slots[0].start.tzinfo
+
+            def in_slot_timezone(value: datetime) -> datetime:
+                if slot_tz is None:
+                    return value.replace(tzinfo=None)
+                if value.tzinfo is None:
+                    return value.replace(tzinfo=slot_tz)
+                return value.astimezone(slot_tz)
+
+            start = in_slot_timezone(start)
+            end = in_slot_timezone(end)
         return sorted(
             (slot for slot in raw_slots if slot.end > start and slot.start < end),
             key=lambda slot: slot.start,
@@ -1939,7 +1951,20 @@ class PricingManager:
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         day_end = day_start + timedelta(days=1)
         day_slots = self.price_slots_between(day_start, day_end)
-        if not day_slots or day_slots[0].start > day_start:
+        if not day_slots:
+            return None
+        slot_tz = day_slots[0].start.tzinfo
+        if slot_tz is None:
+            day_start = day_start.replace(tzinfo=None)
+            day_end = day_end.replace(tzinfo=None)
+        else:
+            day_start = (
+                day_start.replace(tzinfo=slot_tz)
+                if day_start.tzinfo is None
+                else day_start.astimezone(slot_tz)
+            )
+            day_end = day_end.replace(tzinfo=slot_tz)
+        if day_slots[0].start > day_start:
             return None
         weighted = seconds = 0.0
         for slot in day_slots:
@@ -1948,7 +1973,7 @@ class PricingManager:
             ).total_seconds()
             weighted += slot.price * duration
             seconds += duration
-        return weighted / seconds
+        return weighted / seconds if seconds > 0 else None
 
     def _dp_blocked_price_slots(
         self, now: datetime, horizon_end: datetime, price_block: float
