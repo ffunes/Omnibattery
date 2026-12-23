@@ -627,6 +627,8 @@ class HoymilesMqttDriver(BatteryDriver):
         return float(-net_power_w)
 
     async def _publish(self, mode: str, wire_power: float | None) -> None:
+        if self.read_only:
+            return  # also the hand-back to the general mode at close
         await mqtt.async_publish(self.hass, self._ems_command_topic, mode, qos=1, retain=False)
         if wire_power is not None:
             payload = f"{wire_power:.1f}" if wire_power % 1 else str(int(wire_power))

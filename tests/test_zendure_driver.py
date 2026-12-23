@@ -1334,3 +1334,29 @@ async def test_lamp_refresh_every_20_min(monkeypatch, props, fires):
     clock[0] += 60
     await drv.read_telemetry()
     assert len(lamp_posts()) == (1 if fires else 0)
+
+
+# ---------------------------------------------------------------------------
+# read-only battery: the driver's own writes stay off too
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(monkeypatch, read_only):
+    """Half an hour held idle with the LEDs on: both of the poll's writes are due."""
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.zendure.time.monotonic", lambda: clock[0]
+    )
+    session = _session(get_data=_idle_report(lampSwitch=1))
+    drv = _driver(session=session)
+    drv._model = "2400ac_plus"
+    drv.read_only = read_only
+
+    assert await drv.connect()
+    for _ in range(30):
+        await drv.read_telemetry()
+        clock[0] += 60
+    await drv.close()
+
+    assert bool(session.post.call_args_list) is (not read_only)

@@ -48,6 +48,7 @@ from .drivers.base import (
     KEY_TOTAL_DISCHARGING_ENERGY,
     can_take_setpoint,
     has_connected_mppt_pv,
+    is_read_only,
 )
 from .energy import (
     BACKUP_CHARGING_ENERGY_KEY,
@@ -472,6 +473,8 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
         model = getattr(self.coordinator.driver, "model_label", None)
         attributes = {"model": model} if model else {}
         attributes["aggregate_solar"] = self.coordinator.driver.allows_aggregate_solar
+        if is_read_only(self.coordinator):
+            attributes["read_only"] = True  # the panel's chip on the battery card
         if getattr(self.coordinator.capabilities, "has_mppt_pv", False):
             attributes["dc_pv_connected"] = has_connected_mppt_pv(self.coordinator)
         return attributes

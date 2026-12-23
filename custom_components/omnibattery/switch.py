@@ -54,7 +54,8 @@ from .const import (
     CONF_THREE_PHASE_ENABLED,
     NOTIFICATION_ID_PREFIX,
 )
-from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint
+from .drivers import registry
+from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint, is_read_only
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import (
     english_entity_id,
@@ -62,6 +63,7 @@ from .infra.entity_naming import (
     system_entity_id,
     SYSTEM_UNIQUE_ID_PREFIX,
 )
+from .infra.read_only import read_only_switch_unique_id, set_read_only
 from .notifications import (
     EV_PLAN,
     EXECUTION,
@@ -98,6 +100,11 @@ async def async_setup_entry(
 
     # Add regular battery switches
     for coordinator in coordinators:
+        if registry.offers_read_only(coordinator.brand):
+            entities.append(BatteryReadOnlySwitch(hass, entry, coordinator))
+        # A read-only battery gets no other control, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.switch_definitions:
             entities.append(MarstekVenusSwitch(coordinator, definition))
         # Allow charge / allow discharge / manual ownership all decide what the
@@ -490,6 +497,42 @@ class BatteryManualModeSwitch(SwitchEntity):
         """Return the battery to automatic control after a verified idle handoff."""
         await self.controller._set_battery_manual_mode(self.coordinator, False)
         self.async_write_ha_state()
+
+    @property
+    def device_info(self):
+        """Return device information."""
+        return self.coordinator.battery_device_info
+
+
+class BatteryReadOnlySwitch(SwitchEntity):
+    """Switch that hands one battery to its own app: read, never written."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.coordinator = coordinator
+
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "battery_read_only"
+        self._attr_unique_id = read_only_switch_unique_id(coordinator)
+        self.entity_id = english_entity_id("switch", coordinator.name, "battery_read_only")
+        self._attr_icon = "mdi:eye-outline"
+        self._attr_should_poll = False
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether Omnibattery only reads this battery."""
+        return is_read_only(self.coordinator)
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Stop commanding the battery; the entry reloads to apply it."""
+        if not self.is_on:
+            set_read_only(self.hass, self.entry, self.coordinator, True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Command the battery again; the entry reloads to apply it."""
+        if self.is_on:
+            set_read_only(self.hass, self.entry, self.coordinator, False)
 
     @property
     def device_info(self):

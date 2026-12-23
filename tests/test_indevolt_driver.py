@@ -588,3 +588,24 @@ async def test_absent_pack_points_do_not_hold_up_control_reads():
     assert min(gaps) >= 30  # verify reads are spread out
     assert driver.scheduler.max_batch == 50
     await driver.close()
+
+
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_a_read_only_battery_is_never_taken(read_only):
+    """Realtime mode with a command running: taking control would start with a STOP."""
+    clock = VirtualClock()
+    device = FakeIndevoltDevice(clock, action=2, rt_power=1500, rt_target=20, power_w=-1500)
+    driver = IndevoltDriver(
+        "192.0.2.1", transport=device, clock=clock, sleep=clock.sleep,
+        notifier=RecordingNotifier(),
+    )
+    driver.read_only = read_only
+    task = asyncio.ensure_future(driver.connect())
+    await clock.run_until(task.done, 30)
+    assert task.result() is True
+    await _hold(clock, driver, 180)
+    status = (await driver.read_telemetry())["control_status"]
+    await driver.close()
+
+    assert status == ("not_configured" if read_only else "active")
+    assert bool(device.set_data_requests) is (not read_only)

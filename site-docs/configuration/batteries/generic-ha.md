@@ -8,7 +8,7 @@ Use this for a vendor inverter with its own Home Assistant integration — a BYD
 
 **Use it if** a second battery shares your grid meter and Omnibattery cannot command it. Without this, that battery's charging is billed to your household consumption and its discharging is subtracted from it, so the learned consumption profile and everything predicted from it drift away from reality.
 
-**You do not need it if** the battery is already supported as a controllable brand. Check [Is my battery compatible?](../../compatibility.md) first — a controllable battery is always the better connection.
+**You do not need it if** the battery is already supported as a controllable brand. Check [Is my battery compatible?](../../compatibility.md) first — a controllable battery is always the better connection. To only watch a supported battery that its own app runs, add it under its brand and tick [Read-only](index.md#read-only-battery).
 
 **It will not make the battery controllable.** Omnibattery never sends it a charge, discharge or idle command, it is never part of load sharing or the proportional–derivative (PD) controller, and its stored energy does not enter predictive grid charging.
 

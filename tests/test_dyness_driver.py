@@ -730,3 +730,29 @@ async def test_power_ceilings_from_rated_power():
     assert (caps.max_charge_power_w, caps.max_discharge_power_w) == (800, 750)
     caps = DynessModbusDriver.from_config(stored, _context(max_w=500)).capabilities
     assert (caps.max_charge_power_w, caps.max_discharge_power_w) == (500, 500)
+
+
+# --------------------------------------------------------------------------- read-only battery
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, poll every read group and close without a command: nothing is written."""
+    client = _FakeClient()
+    client.connected = False
+    driver = _driver(client)
+    driver.read_only = True
+    driver._keepalive_interval_s = driver._keepalive_retry_s = 0.01
+
+    assert await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+        await driver.read_telemetry()
+        await asyncio.sleep(0.02)
+    await driver.close()
+    assert await driver.connect()          # a reconnect must not resume anything
+    await asyncio.sleep(0.02)
+    await driver.close()
+
+    assert client.writes == []

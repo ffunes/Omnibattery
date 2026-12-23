@@ -838,3 +838,18 @@ async def test_poll_follows_an_app_limit_raised_after_setup(mqtt_mock):
     assert coordinator.max_discharge_power == 2500
     assert coordinator.device_max_charge_power == 2500
     await driver.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(mqtt_mock, read_only):
+    """Closing hands the EMS mode back to general: not on a battery never taken."""
+    driver = HoymilesMqttDriver(
+        _hass(), "MSA-1", max_charge_power_w=1800, max_discharge_power_w=1800
+    )
+    driver.read_only = read_only
+    assert await driver.connect()
+    mqtt_mock.callbacks[driver._quick_topic](SimpleNamespace(payload='{"sys_soc": 50, "sys_bat_p": 300}'))
+    await driver.read_telemetry()
+    await driver.close()
+    assert bool(mqtt_mock.published) is (not read_only)

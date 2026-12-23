@@ -63,6 +63,7 @@ from .drivers.base import (
     KEY_SET_DISCHARGE_POWER,
     can_take_setpoint,
     canonical_key,
+    is_read_only,
     is_observed,
 )
 from .control.pack_soc import effective_min_soc
@@ -115,6 +116,9 @@ async def async_setup_entry(
 
     # Add Modbus register numbers (per battery)
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.number_definitions:
             entities.append(MarstekVenusNumber(coordinator, definition))
 

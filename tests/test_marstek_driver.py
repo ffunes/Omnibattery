@@ -1663,3 +1663,24 @@ def test_other_marstek_models_do_not_supplement_charge(version):
         {"ac_offgrid_power": -1000, "inverter_state": 2},
         frozenset({"ac_offgrid_power"}),
     ) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("version", ["v2", "v3"])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(version):
+    """Connect, polling, reconcile, RS485 readback and close never write."""
+    client = _fake_client()
+    client.async_read_block = AsyncMock(side_effect=lambda start, count, **_: [0] * count)
+    driver = MarstekModbusDriver("1.2.3.4", 502, version, client=client)
+    driver.read_only = True
+
+    await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            data = await driver.read_telemetry(list(group.keys))
+            for reason in ("init", "connect", "read_group", "poll"):
+                driver.reconcile(data, reason=reason)
+    await driver.get_rs485_control()  # reads 0: RS485 control mode is not enabled
+    await driver.close()
+
+    client.async_write_register.assert_not_called()

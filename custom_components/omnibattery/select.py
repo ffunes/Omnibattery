@@ -45,7 +45,9 @@ from .drivers.registry import DEFAULT_BRAND
 from .drivers.base import (
     KEY_FORCE_MODE,
     NativeOperatingMode,
+    has_observed_and_commanded,
     is_observed,
+    is_read_only,
     supports_nom_mode,
 )
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
@@ -69,6 +71,9 @@ async def async_setup_entry(
 
     # Add Modbus register selects (per battery)
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.select_definitions:
             entities.append(MarstekVenusSelect(coordinator, definition))
 
@@ -109,7 +114,7 @@ async def async_setup_entry(
         entities.append(DischargeLastBatterySelect(hass, entry))
         entities.append(ChargePrioritySelect(hass, entry))
     # Who charges first only has two sides with a battery on each of them.
-    if len({is_observed(coordinator) for coordinator in coordinators}) == 2:
+    if has_observed_and_commanded(coordinators):
         entities.append(ObservedChargePrioritySelect(hass, entry))
 
     # High-price sale (#270): one ladder over both triggers. Dynamic pricing

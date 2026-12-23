@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Read-only battery** (#1085): a new *Read-only* switch on each battery's card, also a tick in the setup form, for every brand. Omnibattery shows the battery and counts it in the home consumption, but never sends it a command: its own app or integration keeps running it.
 - **Dashboard accent color**: the palette button at the top switches between green, turquoise, blue, purple, pink and orange. The choice is saved in each browser; charge, discharge, solar and grid colors do not change.
 - **Measured efficiency per power level in the diagnostics download**: for the Marstek Venus (also through ESPHome), Zendure, AlphaESS, Indevolt, APsystems EZHI, Hoymiles and Anker with solar panels, how much is lost at each charge and discharge power, collected from normal use. Values that cannot be true are marked. Nothing in the control uses it yet.
 - **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
@@ -12,6 +13,7 @@
 
 ### Fixed
 
+- ***Charge priority with observed batteries* no longer left as unavailable**: the selector is removed once no battery is only observed, and comes back with its value when one is again.
 - **Import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share.
 - **Order no longer cut for a battery that has already started**: the start limit added in 2.1.0b3 could also lower the power of a running battery whose readings arrive late.
 - **No "blocking call" warning at startup with an OCPP charger**: the OCPP library now loads without holding up Home Assistant.

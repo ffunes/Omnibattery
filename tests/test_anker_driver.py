@@ -937,3 +937,25 @@ async def test_ac_coupled_sku_publishes_no_ac_port_signal():
 
     assert snap["battery_power"] == 800  # invert:True -> +charge convention
     assert "ac_delivered_power" not in snap
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, polling, reconcile and close never write, not even Third-Party mode."""
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=0)  # not Third-Party
+    client.async_read_input_block = AsyncMock(side_effect=lambda start, count: [0] * count)
+    client.async_read_holding_block = AsyncMock(side_effect=lambda start, count: [0] * count)
+    driver = _driver(client=client)
+    driver.read_only = True
+
+    await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            data = await driver.read_telemetry(list(group.keys))
+            for reason in ("init", "connect", "read_group", "poll"):
+                driver.reconcile(data, reason=reason)
+    await driver.close()
+
+    client.async_write_register.assert_not_called()
+    client.async_write_registers_int32.assert_not_called()

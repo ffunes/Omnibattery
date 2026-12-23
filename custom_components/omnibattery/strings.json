@@ -383,7 +383,8 @@
           "battery_phase": "Physical battery phase",
           "dc_pv_connected": "Solar panels are connected directly to this battery",
           "track_mac": "Re-find this battery by its MAC address if its IP address changes",
-          "mac": "MAC Address"
+          "mac": "MAC Address",
+          "read_only": "Read-only (monitor only)"
         },
         "data_description": {
           "max_charge_power": "Maximum power allowed to charge the battery",
@@ -396,7 +397,8 @@
           "battery_phase": "Physical AC phase (L1/L2/L3) where this battery is wired, or Unassigned when it is outside the protected phase layout. An unassigned battery is outside the three-phase envelope and continues normal automatic operation.",
           "dc_pv_connected": "Venus A/D only. Enable this when solar panels are wired to the battery's MPPT inputs. Disable it when those inputs are unused so battery power remains based on AC power without adding MPPT production.",
           "track_mac": "The MAC address is the battery's permanent hardware address: unlike the IP address above, it never changes. Home Assistant uses it to find the battery again and update the IP address by itself. Behind a Wi-Fi-to-LAN bridge or a powerline adapter the address you see is the adapter's own, shared with everything behind it, so tracking only works while a single battery sits behind that adapter.",
-          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available."
+          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available.",
+          "read_only": "Omnibattery reads this battery and never sends it a command: its own app or integration keeps running it. It is shown and counted in the home consumption, but left out of the power sharing, the plans and the savings. The limits below are not sent to the battery."
         }
       },
       "time_slots": {
@@ -1336,7 +1338,8 @@
           "battery_phase": "Physical battery phase",
           "dc_pv_connected": "Solar panels are connected directly to this battery",
           "track_mac": "Re-find this battery by its MAC address if its IP address changes",
-          "mac": "MAC Address"
+          "mac": "MAC Address",
+          "read_only": "Read-only (monitor only)"
         },
         "data_description": {
           "max_charge_power": "Maximum power allowed to charge the battery",
@@ -1349,7 +1352,8 @@
           "battery_phase": "Physical AC phase (L1/L2/L3) where this battery is wired, or Unassigned when it is outside the protected phase layout. An unassigned battery is outside the three-phase envelope and continues normal automatic operation.",
           "dc_pv_connected": "Venus A/D only. Enable this when solar panels are wired to the battery's MPPT inputs. Disable it when those inputs are unused so battery power remains based on AC power without adding MPPT production.",
           "track_mac": "The MAC address is the battery's permanent hardware address: unlike the IP address above, it never changes. Home Assistant uses it to find the battery again and update the IP address by itself. Behind a Wi-Fi-to-LAN bridge or a powerline adapter the address you see is the adapter's own, shared with everything behind it, so tracking only works while a single battery sits behind that adapter.",
-          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available."
+          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available.",
+          "read_only": "Omnibattery reads this battery and never sends it a command: its own app or integration keeps running it. It is shown and counted in the home consumption, but left out of the power sharing, the plans and the savings. The limits below are not sent to the battery."
         }
       },
       "time_slots": {
@@ -2266,6 +2270,9 @@
       },
       "battery_manual_mode": {
         "name": "Manual Battery Control"
+      },
+      "battery_read_only": {
+        "name": "Read-only"
       },
       "full_charge_voltage_taper": {
         "name": "100% Charge Voltage Taper"

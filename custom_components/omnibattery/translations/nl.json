@@ -292,7 +292,8 @@
           "battery_phase": "Fysieke batterijfase",
           "dc_pv_connected": "Zonnepanelen zijn rechtstreeks op deze batterij aangesloten",
           "track_mac": "Deze batterij terugvinden via het MAC-adres als het IP-adres verandert",
-          "mac": "MAC-adres"
+          "mac": "MAC-adres",
+          "read_only": "Alleen-lezen (alleen monitoren)"
         },
         "data_description": {
           "max_charge_power": "Maximaal toegestaan vermogen om de batterij op te laden",
@@ -305,7 +306,8 @@
           "battery_phase": "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
           "dc_pv_connected": "Alleen Venus A/D. Schakel dit in wanneer zonnepanelen op de MPPT-ingangen van de batterij zijn aangesloten. Schakel het uit wanneer die ingangen ongebruikt zijn, zodat het batterijvermogen op AC-vermogen gebaseerd blijft zonder MPPT-productie toe te voegen.",
           "track_mac": "Het MAC-adres is het permanente hardware-adres van de batterij: anders dan het IP-adres hierboven verandert het nooit. Home Assistant gebruikt het om de batterij terug te vinden en het IP-adres zelf bij te werken. Achter een wifi-naar-LAN-bridge of een powerline-adapter is het zichtbare adres dat van de adapter zelf, gedeeld met alles erachter, dus het bijhouden werkt alleen zolang er één batterij achter die adapter zit.",
-          "mac": "Permanent hardware-adres van de interface die de batterij in je netwerk gebruikt. Neem het over uit de apparatenlijst van je router: een batterij kan een ander MAC-adres melden dan de bekabelde interface daadwerkelijk gebruikt. Wordt automatisch ingevuld als de DHCP-cache van Home Assistant beschikbaar is."
+          "mac": "Permanent hardware-adres van de interface die de batterij in je netwerk gebruikt. Neem het over uit de apparatenlijst van je router: een batterij kan een ander MAC-adres melden dan de bekabelde interface daadwerkelijk gebruikt. Wordt automatisch ingevuld als de DHCP-cache van Home Assistant beschikbaar is.",
+          "read_only": "Omnibattery leest deze batterij uit en stuurt er nooit een opdracht naar: de eigen app of integratie blijft de batterij aansturen. De batterij wordt getoond en meegeteld in het huisverbruik, maar blijft buiten de vermogensverdeling, de plannen en de besparingen. De limieten hieronder worden niet naar de batterij gestuurd."
         }
       },
       "time_slots": {
@@ -1339,7 +1341,8 @@
           "battery_phase": "Fysieke batterijfase",
           "dc_pv_connected": "Zonnepanelen zijn rechtstreeks op deze batterij aangesloten",
           "track_mac": "Deze batterij terugvinden via het MAC-adres als het IP-adres verandert",
-          "mac": "MAC-adres"
+          "mac": "MAC-adres",
+          "read_only": "Alleen-lezen (alleen monitoren)"
         },
         "data_description": {
           "max_charge_power": "Maximaal toegestaan vermogen om de batterij op te laden",
@@ -1352,7 +1355,8 @@
           "battery_phase": "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
           "dc_pv_connected": "Alleen Venus A/D. Schakel dit in wanneer zonnepanelen op de MPPT-ingangen van de batterij zijn aangesloten. Schakel het uit wanneer die ingangen ongebruikt zijn, zodat het batterijvermogen op AC-vermogen gebaseerd blijft zonder MPPT-productie toe te voegen.",
           "track_mac": "Het MAC-adres is het permanente hardware-adres van de batterij: anders dan het IP-adres hierboven verandert het nooit. Home Assistant gebruikt het om de batterij terug te vinden en het IP-adres zelf bij te werken. Achter een wifi-naar-LAN-bridge of een powerline-adapter is het zichtbare adres dat van de adapter zelf, gedeeld met alles erachter, dus het bijhouden werkt alleen zolang er één batterij achter die adapter zit.",
-          "mac": "Permanent hardware-adres van de interface die de batterij in je netwerk gebruikt. Neem het over uit de apparatenlijst van je router: een batterij kan een ander MAC-adres melden dan de bekabelde interface daadwerkelijk gebruikt. Wordt automatisch ingevuld als de DHCP-cache van Home Assistant beschikbaar is."
+          "mac": "Permanent hardware-adres van de interface die de batterij in je netwerk gebruikt. Neem het over uit de apparatenlijst van je router: een batterij kan een ander MAC-adres melden dan de bekabelde interface daadwerkelijk gebruikt. Wordt automatisch ingevuld als de DHCP-cache van Home Assistant beschikbaar is.",
+          "read_only": "Omnibattery leest deze batterij uit en stuurt er nooit een opdracht naar: de eigen app of integratie blijft de batterij aansturen. De batterij wordt getoond en meegeteld in het huisverbruik, maar blijft buiten de vermogensverdeling, de plannen en de besparingen. De limieten hieronder worden niet naar de batterij gestuurd."
         }
       },
       "time_slots": {
@@ -2271,6 +2275,9 @@
       },
       "battery_manual_mode": {
         "name": "Handmatige batterijregeling"
+      },
+      "battery_read_only": {
+        "name": "Alleen-lezen"
       },
       "full_charge_voltage_taper": {
         "name": "100%-Laadbegrenzing op Spanning"

@@ -79,6 +79,7 @@ from .const import (
     CONF_PHASE_2_FUSE_SIZE,
     CONF_PHASE_3_FUSE_SIZE,
     CONF_BATTERY_PHASE,
+    CONF_BATTERY_READ_ONLY,
     PHASE_L1,
     PHASE_L2,
     PHASE_L3,
@@ -1202,6 +1203,21 @@ def _apply_mac_tracking(user_input: dict, merged: dict) -> None:
     merged[CONF_MAC] = (normalise_mac(user_input.get(CONF_MAC)) or "") if enabled else ""
 
 
+def _read_only_schema(brand: str, default: bool) -> dict:
+    """The read-only tick, for a brand that takes orders (the rest are only read anyway)."""
+    if not registry.offers_read_only(brand):
+        return {}
+    return {vol.Optional(CONF_BATTERY_READ_ONLY, default=default): BooleanSelector()}
+
+
+def _apply_read_only(user_input: dict, merged: dict) -> None:
+    """Store the tick; without it the key is left out (absent = commanded)."""
+    if user_input.get(CONF_BATTERY_READ_ONLY):
+        merged[CONF_BATTERY_READ_ONLY] = True
+    else:
+        merged.pop(CONF_BATTERY_READ_ONLY, None)
+
+
 def _restore_submitted_values(data_schema: vol.Schema, user_input: dict[str, Any]) -> vol.Schema:
     """Return a form schema that prefills the values submitted with an error."""
     if not isinstance(data_schema.schema, dict):
@@ -1912,6 +1928,7 @@ class MarstekVenusConfigFlow(
                     )),
                 )
                 _apply_mac_tracking(user_input, merged)
+                _apply_read_only(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
 
@@ -1946,6 +1963,8 @@ class MarstekVenusConfigFlow(
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
         })
         _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
+        # First: it decides whether the limits below are ever sent.
+        _schema = {**_read_only_schema(brand, False), **_schema}
         if self.config_data.get(CONF_THREE_PHASE_ENABLED):
             # Keep the established L1 suggestion for a brand-new setup while
             # allowing the explicit Unassigned option when needed.
@@ -3127,6 +3146,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
                     )),
                 )
                 _apply_mac_tracking(user_input, merged)
+                _apply_read_only(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
 
@@ -3194,6 +3214,15 @@ class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsF
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
         })
         _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
+        stored = (
+            current_batteries[self.battery_index]
+            if self.battery_index < len(current_batteries) else {}
+        )
+        # First: it decides whether the limits below are ever sent.
+        _schema = {
+            **_read_only_schema(brand, stored.get(CONF_BATTERY_READ_ONLY) is True),
+            **_schema,
+        }
         if self.config_entry.data.get(
             CONF_THREE_PHASE_ENABLED,
             self.config_data.get(CONF_THREE_PHASE_ENABLED, DEFAULT_THREE_PHASE_ENABLED),

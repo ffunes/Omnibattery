@@ -292,7 +292,8 @@
           "battery_phase": "Phase physique de la batterie",
           "dc_pv_connected": "Des panneaux solaires sont raccordés directement à cette batterie",
           "track_mac": "Retrouver cette batterie par son adresse MAC si son IP change",
-          "mac": "Adresse MAC"
+          "mac": "Adresse MAC",
+          "read_only": "Lecture seule (surveillance uniquement)"
         },
         "data_description": {
           "max_charge_power": "Puissance maximale autorisée pour charger la batterie",
@@ -305,7 +306,8 @@
           "battery_phase": "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
           "dc_pv_connected": "Venus A/D uniquement. Activez cette option lorsque des panneaux sont raccordés aux entrées MPPT de la batterie. Désactivez-la si ces entrées sont inutilisées afin que la puissance de la batterie reste fondée sur la puissance AC sans ajouter la production MPPT.",
           "track_mac": "L'adresse MAC est l'adresse matérielle permanente de la batterie : contrairement à l'adresse IP ci-dessus, elle ne change jamais. Home Assistant s'en sert pour retrouver la batterie et mettre l'adresse IP à jour tout seul. Derrière un pont Wi-Fi vers Ethernet ou un adaptateur CPL, l'adresse visible est celle de l'adaptateur et couvre tout ce qui est derrière : le suivi ne fonctionne alors que si une seule batterie s'y trouve.",
-          "mac": "Adresse matérielle permanente de l'interface que la batterie utilise sur le réseau. Prenez-la dans la liste des appareils de votre box : une batterie peut annoncer une adresse différente de celle de son interface filaire. Remplie automatiquement quand le cache DHCP de Home Assistant est disponible."
+          "mac": "Adresse matérielle permanente de l'interface que la batterie utilise sur le réseau. Prenez-la dans la liste des appareils de votre box : une batterie peut annoncer une adresse différente de celle de son interface filaire. Remplie automatiquement quand le cache DHCP de Home Assistant est disponible.",
+          "read_only": "Omnibattery lit cette batterie et ne lui envoie jamais d'ordre : sa propre application ou intégration continue de la piloter. Elle est affichée et comptée dans la consommation de la maison, mais reste en dehors de la répartition de puissance, des plans et des économies. Les limites ci-dessous ne sont pas envoyées à la batterie."
         }
       },
       "time_slots": {
@@ -1339,7 +1341,8 @@
           "battery_phase": "Phase physique de la batterie",
           "dc_pv_connected": "Des panneaux solaires sont raccordés directement à cette batterie",
           "track_mac": "Retrouver cette batterie par son adresse MAC si son IP change",
-          "mac": "Adresse MAC"
+          "mac": "Adresse MAC",
+          "read_only": "Lecture seule (surveillance uniquement)"
         },
         "data_description": {
           "max_charge_power": "Puissance maximale autorisée pour charger la batterie",
@@ -1352,7 +1355,8 @@
           "battery_phase": "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
           "dc_pv_connected": "Venus A/D uniquement. Activez cette option lorsque des panneaux sont raccordés aux entrées MPPT de la batterie. Désactivez-la si ces entrées sont inutilisées afin que la puissance de la batterie reste fondée sur la puissance AC sans ajouter la production MPPT.",
           "track_mac": "L'adresse MAC est l'adresse matérielle permanente de la batterie : contrairement à l'adresse IP ci-dessus, elle ne change jamais. Home Assistant s'en sert pour retrouver la batterie et mettre l'adresse IP à jour tout seul. Derrière un pont Wi-Fi vers Ethernet ou un adaptateur CPL, l'adresse visible est celle de l'adaptateur et couvre tout ce qui est derrière : le suivi ne fonctionne alors que si une seule batterie s'y trouve.",
-          "mac": "Adresse matérielle permanente de l'interface que la batterie utilise sur le réseau. Prenez-la dans la liste des appareils de votre box : une batterie peut annoncer une adresse différente de celle de son interface filaire. Remplie automatiquement quand le cache DHCP de Home Assistant est disponible."
+          "mac": "Adresse matérielle permanente de l'interface que la batterie utilise sur le réseau. Prenez-la dans la liste des appareils de votre box : une batterie peut annoncer une adresse différente de celle de son interface filaire. Remplie automatiquement quand le cache DHCP de Home Assistant est disponible.",
+          "read_only": "Omnibattery lit cette batterie et ne lui envoie jamais d'ordre : sa propre application ou intégration continue de la piloter. Elle est affichée et comptée dans la consommation de la maison, mais reste en dehors de la répartition de puissance, des plans et des économies. Les limites ci-dessous ne sont pas envoyées à la batterie."
         }
       },
       "time_slots": {
@@ -2271,6 +2275,9 @@
       },
       "battery_manual_mode": {
         "name": "Contrôle manuel de la batterie"
+      },
+      "battery_read_only": {
+        "name": "Lecture seule"
       },
       "full_charge_voltage_taper": {
         "name": "Réduction Charge 100% par Tension"
