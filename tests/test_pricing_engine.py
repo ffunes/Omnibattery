@@ -4621,3 +4621,37 @@ def test_fixed_discharge_threshold_is_used_for_every_day():
     reference = manager._dp_price_discharge_references(now, 0.30)
 
     assert reference(now.date() + timedelta(days=1)) == pytest.approx(0.30)
+
+
+def test_plan_price_blocks_use_published_daily_average_when_horizon_ends_at_noon():
+    manager = _mgr(_controller())
+    now = datetime(2026, 12, 23, 16, 0)
+    tomorrow = datetime(2026, 12, 24)
+    slots = [
+        PriceSlot(tomorrow + timedelta(hours=hour),
+                  tomorrow + timedelta(hours=hour + 1), price)
+        for hour, price in ((0, 0.10), (6, 0.20), (12, 0.25), (18, 0.05))
+    ]
+    manager._whole_day_average_price = lambda day_start: (
+        0.15 if day_start.date() == tomorrow.date() else 0.30
+    )
+    manager.get_future_price_slots = lambda horizon_end=None: [
+        slot for slot in slots if slot.start < horizon_end
+    ]
+
+    noon_blocks = manager._dp_blocked_price_slots(
+        now, tomorrow + timedelta(hours=12), 0.30
+    )
+    full_day_blocks = manager._dp_blocked_price_slots(
+        now, tomorrow + timedelta(days=1), 0.30
+    )
+
+    assert [slot.start for slot in noon_blocks] == [slots[0].start]
+    assert [slot.start for slot in full_day_blocks] == [
+        slots[0].start, slots[3].start
+    ]
+    # The same morning prices get the same discharge decision even when the
+    # plan horizon is shortened to noon.
+    assert [slot.start for slot in noon_blocks] == [
+        slot.start for slot in full_day_blocks if slot.start < tomorrow + timedelta(hours=12)
+    ]
