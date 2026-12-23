@@ -73,7 +73,7 @@ The sidebar panel is installed with the integration; it does not require another
 
     The integration can coordinate up to ten batteries. It uses state-of-charge priorities, energy hysteresis and efficiency-aware sharing while applying per-battery and system power limits. See [Multi-battery management](features/multi-battery.md).
 
-    The dashboard's **Overview** tab includes an animated state-of-charge ring, a Grid↔Home↔Battery↔Solar flow diagram, diagnostics, history charts and a measured/projected daily timeline. **Batteries** shows each unit's power, state of charge, health, cells, daily energy, optional maximum power point tracking (MPPT) inputs, firmware and controls.
+    The dashboard's **Overview** tab includes an animated state-of-charge ring, a Grid↔Home↔Battery↔Solar flow diagram, diagnostics, history charts and a measured/projected daily timeline. **Batteries** shows each unit's power, state of charge, estimated time left while it charges, health, cells, daily energy, optional maximum power point tracking (MPPT) inputs, firmware and controls.
 
     Optional energy features include:
 

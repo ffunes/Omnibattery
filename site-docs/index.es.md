@@ -73,7 +73,7 @@ El panel lateral se instala con la integración; no requiere otra tarjeta de Hom
 
     La integración puede coordinar hasta diez baterías. Usa prioridades de estado de carga, histéresis de energía y reparto que considera la eficiencia, a la vez que aplica límites de potencia por batería y del sistema. Consulta [Gestión de varias baterías](features/multi-battery.md).
 
-    La pestaña **Resumen** del panel incluye un anillo animado de estado de carga, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos, gráficos de historial y una cronología diaria medida/proyectada. **Baterías** muestra la potencia, estado de carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.
+    La pestaña **Resumen** del panel incluye un anillo animado de estado de carga, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos, gráficos de historial y una cronología diaria medida/proyectada. **Baterías** muestra la potencia, estado de carga, tiempo restante estimado mientras carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.
 
     Las funciones energéticas opcionales incluyen:
 
