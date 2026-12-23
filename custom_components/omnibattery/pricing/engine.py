@@ -1950,6 +1950,22 @@ class PricingManager:
             seconds += duration
         return weighted / seconds
 
+    def _dp_blocked_price_slots(
+        self, now: datetime, horizon_end: datetime, price_block: float
+    ) -> list[PriceSlot]:
+        """Price-block slots using each day's published average, independent of plan horizon."""
+        local_end = (
+            horizon_end.replace(tzinfo=None)
+            if horizon_end.tzinfo is None
+            else horizon_end.astimezone(now.tzinfo).replace(tzinfo=None)
+        )
+        future_price_slots = self.get_future_price_slots(horizon_end=local_end)
+        price_reference = self._dp_price_discharge_references(now, price_block)
+        return [
+            slot for slot in future_price_slots
+            if slot.price <= price_reference(slot.start.date())
+        ]
+
     def _dp_price_discharge_references(
         self, now: datetime, fallback: float
     ) -> Callable[[Any], float]:
@@ -4628,22 +4644,11 @@ class PricingManager:
             price_block = self._dp_price_discharge_threshold()
             blocked_price_slots = None
             if price_block is not None:
-                local_end = (
-                    horizon_end.replace(tzinfo=None)
-                    if horizon_end.tzinfo is None
-                    else horizon_end.astimezone(now.tzinfo).replace(tzinfo=None)
+                # Daily references use all published prices, even when the
+                # plan's candidate slots stop at sunrise or solar noon.
+                blocked_price_slots = self._dp_blocked_price_slots(
+                    now, horizon_end, price_block
                 )
-                future_price_slots = self.get_future_price_slots(horizon_end=local_end)
-                controller = self._controller
-                price_reference = self._dp_price_discharge_references(
-                    now, price_block
-                )
-                # Use published prices for the whole calendar day, not the
-                # price slots clipped to this plan's horizon.
-                blocked_price_slots = [
-                    slot for slot in future_price_slots
-                    if slot.price <= price_reference(slot.start.date())
-                ]
             idle_kwargs = dict(
                 held_until=held_until,
                 limit_kw=limit_kw,
