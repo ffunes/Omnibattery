@@ -8,7 +8,7 @@ Omnibattery puede tener en cuenta una batería que no puede controlar, siempre q
 
 **Úsalo si** una segunda batería comparte tu contador de red y Omnibattery no puede controlarla. Sin esto, la carga de esa batería se imputa a tu consumo doméstico y su descarga se resta de él, de modo que el perfil de consumo aprendido y todo lo que se predice a partir de él se alejan de la realidad.
 
-**No lo necesitas si** la batería ya está soportada como marca controlable. Consulta antes [¿Es compatible mi batería?](../../compatibility.md): una batería controlable siempre es la mejor conexión.
+**No lo necesitas si** la batería ya está soportada como marca controlable. Consulta antes [¿Es compatible mi batería?](../../compatibility.md): una batería controlable siempre es la mejor conexión. Para solo ver una batería soportada que controla su propia aplicación, añádela con su marca y marca [Solo lectura](index.md#bateria-de-solo-lectura).
 
 **No hará que la batería sea controlable.** Omnibattery nunca le envía una orden de carga, descarga o reposo, nunca forma parte del reparto de carga ni del controlador proporcional-derivativo (PD), y su energía almacenada no entra en la carga predictiva desde la red.
 

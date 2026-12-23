@@ -266,6 +266,7 @@ from .drivers.base import (
     can_take_setpoint,
     has_connected_mppt_pv,
     is_observed,
+    is_read_only,
     mppt_power_keys,
     supports_nom_mode,
 )
@@ -277,6 +278,7 @@ from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.mac_tracking import publishable_macs
 from .infra.device_lookup import get_entry_device
 from .no_battery import has_batteries, remove_battery_entities
+from .infra.read_only import remove_read_only_controls
 from .notifications import HEALTH, async_dismiss, async_notify, load_categories, text
 from .tracking.hourly_balance import HourlyBalanceManager
 from .tracking.power_profile import PowerProfile
@@ -13495,7 +13497,10 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
             # Enable RS485 Control Mode first (required to apply configuration changes)
             # Only done during integration setup/reload, not repeated during runtime
             # Skip if the user explicitly disabled RS485 via the switch.
-            if coordinator.rs485_user_disabled:
+            if is_read_only(coordinator):
+                # Its own app runs it: no control to take, no limits to write.
+                _LOGGER.info("%s is read-only: nothing is written to it at setup", battery_config[CONF_NAME])
+            elif coordinator.rs485_user_disabled:
                 _LOGGER.info("Skipping RS485 enable for %s (user disabled)", battery_config[CONF_NAME])
             else:
                 _LOGGER.info("Enabling RS485 Control Mode for %s (only on initial setup)", battery_config[CONF_NAME])
@@ -13515,7 +13520,9 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
             # device-set values on every restart and re-arm the full-charge
             # taper/hysteresis machinery. The device is the source of truth and
             # the coordinator syncs soc_set/min_soc back from the poll.
-            if _device_owns_initial_config(coordinator.brand):
+            if is_read_only(coordinator):
+                pass  # read-only (logged above): its limits are its own app's
+            elif _device_owns_initial_config(coordinator.brand):
                 _LOGGER.info("Skipping initial SOC config write for %s (registerless driver; device flash holds the user values)",
                            battery_config[CONF_NAME])
             else:
@@ -13956,6 +13963,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # The last battery is gone: so is every entity that described or commanded one.
     for _entity_id in remove_battery_entities(hass, entry):
         _LOGGER.info("Removed %s: no batteries are configured", _entity_id)
+    for _entity_id in remove_read_only_controls(hass, entry, coordinators):
+        _LOGGER.info("Removed %s: its battery is read-only", _entity_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -14100,6 +14109,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.info("Shutting down integration - stopping all battery operations")
         for coordinator in coordinators:
             try:
+                # A read-only battery was never taken: nothing to hand back.
+                if is_read_only(coordinator):
+                    continue
+
                 # Skip shutdown writes if device was unreachable to avoid blocking
                 # on TCP connection timeout (~10s per register write attempt)
                 # (a battery with a native mode is switched through its own entity,

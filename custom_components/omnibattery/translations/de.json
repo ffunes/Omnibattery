@@ -292,7 +292,8 @@
           "battery_phase": "Physische Batteriephase",
           "dc_pv_connected": "Solarmodule sind direkt an diese Batterie angeschlossen",
           "track_mac": "Diese Batterie über ihre MAC-Adresse wiederfinden, wenn sich ihre IP-Adresse ändert",
-          "mac": "MAC-Adresse"
+          "mac": "MAC-Adresse",
+          "read_only": "Nur lesen (nur überwachen)"
         },
         "data_description": {
           "max_charge_power": "Maximal zulässige Leistung zum Laden der Batterie",
@@ -305,7 +306,8 @@
           "battery_phase": "Physische AC-Phase (L1/L2/L3), an die diese Batterie angeschlossen ist, oder Nicht zugewiesen außerhalb des geschützten Phasenschemas. Eine Batterie ohne Phase liegt außerhalb der Dreiphasen-Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
           "dc_pv_connected": "Nur Venus A/D. Aktivieren, wenn Solarmodule an den MPPT-Eingängen der Batterie angeschlossen sind. Deaktivieren, wenn diese Eingänge unbenutzt sind, damit die Batterieleistung auf der AC-Leistung basiert, ohne MPPT-Erzeugung hinzuzurechnen.",
           "track_mac": "Die MAC-Adresse ist die dauerhafte Hardware-Adresse der Batterie: Anders als die IP-Adresse oben ändert sie sich nie. Home Assistant nutzt sie, um die Batterie wiederzufinden und die IP-Adresse selbst zu aktualisieren. Hinter einer WLAN-zu-LAN-Bridge oder einem Powerline-Adapter ist die sichtbare Adresse die des Adapters selbst und wird von allem dahinter geteilt, die Nachverfolgung funktioniert also nur, solange genau eine Batterie hinter diesem Adapter hängt.",
-          "mac": "Dauerhafte Hardware-Adresse der Schnittstelle, die die Batterie im Netzwerk verwendet. Aus der Geräteliste des Routers entnehmen: Eine Batterie kann eine andere MAC melden als die, die ihre kabelgebundene Schnittstelle tatsächlich nutzt. Wird automatisch ausgefüllt, wenn der DHCP-Cache von Home Assistant verfügbar ist."
+          "mac": "Dauerhafte Hardware-Adresse der Schnittstelle, die die Batterie im Netzwerk verwendet. Aus der Geräteliste des Routers entnehmen: Eine Batterie kann eine andere MAC melden als die, die ihre kabelgebundene Schnittstelle tatsächlich nutzt. Wird automatisch ausgefüllt, wenn der DHCP-Cache von Home Assistant verfügbar ist.",
+          "read_only": "Omnibattery liest diese Batterie aus und sendet ihr nie einen Befehl: Ihre eigene App oder Integration steuert sie weiter. Sie wird angezeigt und im Hausverbrauch mitgezählt, bleibt aber bei der Leistungsverteilung, den Plänen und den Einsparungen außen vor. Die Grenzwerte unten werden nicht an die Batterie gesendet."
         }
       },
       "time_slots": {
@@ -1339,7 +1341,8 @@
           "battery_phase": "Physische Batteriephase",
           "dc_pv_connected": "Solarmodule sind direkt an diese Batterie angeschlossen",
           "track_mac": "Diese Batterie über ihre MAC-Adresse wiederfinden, wenn sich ihre IP-Adresse ändert",
-          "mac": "MAC-Adresse"
+          "mac": "MAC-Adresse",
+          "read_only": "Nur lesen (nur überwachen)"
         },
         "data_description": {
           "max_charge_power": "Maximal zulässige Leistung zum Laden der Batterie",
@@ -1352,7 +1355,8 @@
           "battery_phase": "Physische AC-Phase (L1/L2/L3), an die diese Batterie angeschlossen ist, oder Nicht zugewiesen außerhalb des geschützten Phasenschemas. Eine Batterie ohne Phase liegt außerhalb der Dreiphasen-Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
           "dc_pv_connected": "Nur Venus A/D. Aktivieren, wenn Solarmodule an den MPPT-Eingängen der Batterie angeschlossen sind. Deaktivieren, wenn diese Eingänge unbenutzt sind, damit die Batterieleistung auf der AC-Leistung basiert, ohne MPPT-Erzeugung hinzuzurechnen.",
           "track_mac": "Die MAC-Adresse ist die dauerhafte Hardware-Adresse der Batterie: Anders als die IP-Adresse oben ändert sie sich nie. Home Assistant nutzt sie, um die Batterie wiederzufinden und die IP-Adresse selbst zu aktualisieren. Hinter einer WLAN-zu-LAN-Bridge oder einem Powerline-Adapter ist die sichtbare Adresse die des Adapters selbst und wird von allem dahinter geteilt, die Nachverfolgung funktioniert also nur, solange genau eine Batterie hinter diesem Adapter hängt.",
-          "mac": "Dauerhafte Hardware-Adresse der Schnittstelle, die die Batterie im Netzwerk verwendet. Aus der Geräteliste des Routers entnehmen: Eine Batterie kann eine andere MAC melden als die, die ihre kabelgebundene Schnittstelle tatsächlich nutzt. Wird automatisch ausgefüllt, wenn der DHCP-Cache von Home Assistant verfügbar ist."
+          "mac": "Dauerhafte Hardware-Adresse der Schnittstelle, die die Batterie im Netzwerk verwendet. Aus der Geräteliste des Routers entnehmen: Eine Batterie kann eine andere MAC melden als die, die ihre kabelgebundene Schnittstelle tatsächlich nutzt. Wird automatisch ausgefüllt, wenn der DHCP-Cache von Home Assistant verfügbar ist.",
+          "read_only": "Omnibattery liest diese Batterie aus und sendet ihr nie einen Befehl: Ihre eigene App oder Integration steuert sie weiter. Sie wird angezeigt und im Hausverbrauch mitgezählt, bleibt aber bei der Leistungsverteilung, den Plänen und den Einsparungen außen vor. Die Grenzwerte unten werden nicht an die Batterie gesendet."
         }
       },
       "time_slots": {

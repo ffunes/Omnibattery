@@ -390,3 +390,31 @@ def test_sensor_definitions_include_statistics_metadata():
         assert definitions[key].get("device_class")
         assert definitions[key].get("state_class") == "measurement"
         assert "precision" in definitions[key]
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, poll every read group and close without a command: nothing is written."""
+    import asyncio
+
+    client = _FakeClient()          # reports a standing force command (mode 1, 1050 W)
+    client.connected = False
+    known_read = client.read_input_registers
+    async def read_input_registers(address, count, slave=1):
+        if address == 34351:        # temperature: not in the shared fake
+            return _Response([215])
+        return await known_read(address, count, slave)
+    client.read_input_registers = read_input_registers
+    driver = _driver(client)
+    driver.read_only = True
+    driver._keepalive_interval_s = driver._keepalive_retry_s = 0.01
+
+    assert await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+        await driver.read_telemetry()
+        await asyncio.sleep(0.02)
+    await driver.close()
+
+    assert client.writes == []

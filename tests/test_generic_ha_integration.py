@@ -58,6 +58,17 @@ class _Driver:
         return data.get("ac_power")
 
 
+# Every test below runs twice: with the battery observed because its driver
+# takes no orders (generic_ha), and because the user marked a battery that could
+# take them as read-only. Shared code must not tell the two apart.
+_OBSERVED_BY = "driver"
+
+
+@pytest.fixture(autouse=True, params=["driver", "read_only"])
+def _observed_by(request, monkeypatch):
+    monkeypatch.setattr(__import__(__name__, fromlist=["_"]), "_OBSERVED_BY", request.param)
+
+
 class _Coord:
     """Coordinator stand-in. A plain class, not SimpleNamespace: the allocator
     uses coordinators as dict keys and SimpleNamespace is unhashable."""
@@ -81,6 +92,7 @@ def _battery(
     min_soc=10,
     max_soc=100,
 ):
+    read_only = not commandable and _OBSERVED_BY == "read_only"
     data = {"battery_soc": soc, "battery_total_energy": capacity}
     if battery_power is not None:
         data["battery_power"] = battery_power
@@ -100,8 +112,9 @@ def _battery(
         battery_version="v3",
         capabilities=SimpleNamespace(
             has_mppt_pv=False,
-            supports_power_setpoint=commandable,
+            supports_power_setpoint=commandable or read_only,
         ),
+        read_only=read_only,
         dc_pv_connected=True,
         driver=_Driver(dc_coupled=dc_coupled),
     )

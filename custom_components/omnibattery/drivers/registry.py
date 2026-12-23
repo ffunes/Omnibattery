@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from dataclasses import replace
 
+from ..const import CONF_BATTERY_READ_ONLY
 from .alphaess import AlphaEssModbusDriver
 from .anker import AnkerModbusDriver
 from .apsystems_ezhi import ApsystemsEzhiDriver
@@ -62,10 +64,14 @@ def setup_for(brand: str | None):
 def traits_for_brand(brand: str | None, battery_config: Mapping) -> DriverTraits:
     """Traits of the driver class that serves ``brand`` for this stored config.
 
-    An unregistered brand is served by the ``DEFAULT_BRAND`` class.
+    An unregistered brand is served by the ``DEFAULT_BRAND`` class. A battery
+    the user marked read-only takes no setpoint, whatever its brand can do.
     """
     cls = DRIVERS.get(brand) if brand is not None else None
-    return (cls or DRIVERS[DEFAULT_BRAND]).traits_for(battery_config)
+    traits = (cls or DRIVERS[DEFAULT_BRAND]).traits_for(battery_config)
+    if battery_config.get(CONF_BATTERY_READ_ONLY) is True:
+        traits = replace(traits, takes_power_setpoint=False)
+    return traits
 
 
 def redact_keys() -> frozenset[str]:

@@ -41,12 +41,29 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 | Setting | What it changes |
 |---|---|
 | **Name** | Identifies the battery in Home Assistant and the Omnibattery dashboard. |
+| **Read-only (monitor only)** | Omnibattery reads the battery and never sends it a command. See [read-only battery](#read-only-battery). |
 | **Max charge power** / **Max discharge power** | Caps what Omnibattery may request. A device-reported hardware limit can reduce the effective value. |
 | **Max SOC** / **Min SOC** | Sets the upper charging limit and lower discharging limit. SOC means state of charge. |
 | **Charge hysteresis** | Prevents rapid cycling after the battery reaches its upper limit. The minimum is 2%; see [charge hysteresis](#charge-hysteresis). |
 | **Nominal capacity** | Enables stored-energy and efficiency calculations when the battery does not report its capacity. |
 
 The integration creates runtime controls for state-of-charge and power limits, so you can adjust them without running the setup flow again. **Battery Manual Control** reserves one battery for your own charge, discharge, or idle commands; see [manual control in a multi-battery installation](../../features/multi-battery.md#manual-control-per-battery).
+
+## Read-only battery
+
+Tick **Read-only (monitor only)** when the battery's own app or another integration runs it and you only want to see it in Omnibattery. Every brand in the table above has the tick; **Other battery via Home Assistant entities** is always only read.
+
+A read-only battery:
+
+- keeps its sensors and its card on the dashboard, which shows a *Read-only* chip, and is counted in the home consumption;
+- gets no command: no power order, no control or mode change, no limits written when Home Assistant starts or stops;
+- has no number, select, switch or button entities, and its device model ends in *(read-only)*;
+- is left out of power sharing, the plans and the savings, like any [battery Omnibattery cannot control](generic-ha.md).
+
+Saving the form reloads the integration. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example).
+
+!!! note "One connection at a time"
+    Some batteries accept a single local connection: a Marstek Venus v3 or an AlphaESS, for example. While Omnibattery reads one of these, another integration cannot read it over the same connection. The manufacturer's app keeps working.
 
 ## Charge hysteresis
 

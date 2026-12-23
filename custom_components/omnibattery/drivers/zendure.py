@@ -1313,6 +1313,9 @@ class ZendureLocalDriver(BatteryDriver):
 
     async def _post_write(self, properties: dict) -> bool:
         """POST /properties/write with the given property dict."""
+        if self.read_only:
+            # Also the poll's own writes: status LED refresh, full standby.
+            return False
         if not self._sn:
             _LOGGER.warning(
                 "Zendure POST /properties/write: device SN unknown — call connect() first"

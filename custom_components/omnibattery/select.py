@@ -46,6 +46,7 @@ from .drivers.base import (
     KEY_FORCE_MODE,
     NativeOperatingMode,
     is_observed,
+    is_read_only,
     supports_nom_mode,
 )
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
@@ -69,6 +70,9 @@ async def async_setup_entry(
 
     # Add Modbus register selects (per battery)
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.select_definitions:
             entities.append(MarstekVenusSelect(coordinator, definition))
 

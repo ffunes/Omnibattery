@@ -478,3 +478,30 @@ async def test_reconfigure_routes_sessy_to_its_http_form(monkeypatch):
             CONF_PASSWORD: "new-secret",
         }
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """A Sessy left on its own strategy (NOM) is only ever read: no POST at all."""
+    session = _session()
+    session.get.side_effect = None
+    session.get.return_value = _Context(_Response(200, {
+        "strategy": "POWER_STRATEGY_NOM",
+        "sessy": {"state_of_charge": 0.6, "power": 0, "power_setpoint": 0},
+    }))
+    driver = SessyLocalDriver(
+        "sessy.local", username="SESSY1234", password="secret", session=session
+    )
+    driver.read_only = True
+
+    assert await driver.connect()
+    for _ in range(3):
+        await driver.read_telemetry()
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+    await driver.get_rs485_control()
+    await driver.close()
+
+    assert session.get.called
+    for write in (session.post, session.put, session.patch, session.delete, session.request):
+        write.assert_not_called()

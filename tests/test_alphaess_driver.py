@@ -611,3 +611,26 @@ async def test_dispatch_keys_are_entities():
     snap = await _driver(_fake_client({0x0880: [1, 0, 32675, 0, 0, 2, 25, 0, 180, 255, 0]})) \
         .read_telemetry(["dispatch_active", "dispatch_power"])
     assert snap == {"dispatch_active": 1, "dispatch_power": 675}
+
+
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, polling past the dispatch refresh window and close never write."""
+    clock = _Clock()
+    client = _fake_client({
+        0x0100: BATTERY_HALF,
+        0x0400: INVERTER_DISCHARGE,
+        0x0880: [1, 0, 32675, 0, 0, 2, 25, 0, 180, 255, 0],  # another controller's dispatch
+        0x0740: SYSTEM,
+    })
+    driver = _driver(client, clock)
+    driver.read_only = True
+
+    await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            data = await driver.read_telemetry(list(group.keys))
+            driver.net_power_from_data(data)
+        clock.now += _DISPATCH_HOLD_S + 1
+    await driver.close()
+
+    assert client.written == []

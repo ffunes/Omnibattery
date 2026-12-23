@@ -54,7 +54,7 @@ from .const import (
     CONF_THREE_PHASE_ENABLED,
     NOTIFICATION_ID_PREFIX,
 )
-from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint
+from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint, is_read_only
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import (
     english_entity_id,
@@ -98,6 +98,9 @@ async def async_setup_entry(
 
     # Add regular battery switches
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.switch_definitions:
             entities.append(MarstekVenusSwitch(coordinator, definition))
         # Allow charge / allow discharge / manual ownership all decide what the

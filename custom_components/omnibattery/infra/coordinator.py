@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     CONF_BATTERY_MANUAL_MODE_ENABLED,
+    CONF_BATTERY_READ_ONLY,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
     CONF_SLAVE_ID,
@@ -39,6 +40,7 @@ from ..drivers.base import (
     OperatingModeResult,
     can_take_setpoint,
     canonical_key,
+    is_read_only,
     stored_battery_value,
 )
 from ..drivers.registry import DEFAULT_BRAND, driver_class, traits_for_brand
@@ -475,6 +477,9 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         self.ems_version = None
         self.consumption_sensor = consumption_sensor
         self.brand = battery_config.get("brand", DEFAULT_BRAND)
+        # The user's choice to only read this battery: nothing is written to it
+        # (see ``_refuses_write``) and shared code treats it as observed.
+        self.read_only = battery_config.get(CONF_BATTERY_READ_ONLY) is True
         driver_cls = driver_class(self.brand)
         self.traits = traits_for_brand(self.brand, battery_config)
         full_charge_voltage_taper_enabled = battery_config.get(
@@ -632,6 +637,7 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 stored=lambda key: stored_battery_value(self, key),
             ),
         )
+        self.driver.read_only = self.read_only
         for attribute, value in self.driver.coordinator_attributes().items():
             setattr(self, attribute, value)
 
@@ -975,7 +981,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
             "identifiers": {(DOMAIN, f"{self.device_key}")},
             "name": self.name,
             "manufacturer": self.driver.MANUFACTURER,
-            "model": self.driver.model_label or self.driver.DEFAULT_MODEL,
+            "model": (self.driver.model_label or self.driver.DEFAULT_MODEL)
+            + (" (read-only)" if is_read_only(self) else ""),
         }
         # The registry shows this on the device page, and the panel prefers it
         # over the sensor. Drivers that cannot read one report None.
@@ -1090,6 +1097,7 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 if (
                     self.capabilities.has_rs485_control
                     and not self.rs485_user_disabled
+                    and not is_read_only(self)
                 ):
                     if await self.driver.set_rs485_control(True):
                         self._last_rs485_reenable_success = True
@@ -1741,6 +1749,17 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         if await self.write_control(key, value, do_refresh=False):
             _LOGGER.warning("[%s] Restored %s to %d W", self.name, key, value)
 
+    def _refuses_write(self, what: str) -> bool:
+        """True for a read-only battery: the caller writes nothing and reports it.
+
+        The one rule every write entry point below shares. ``apply_power`` has
+        its own refusal (``can_take_setpoint``), which read-only also answers.
+        """
+        if not is_read_only(self):
+            return False
+        _LOGGER.debug("[%s] Read-only battery: %s not written", self.name, what)
+        return True
+
     async def write_control(self, key: str, value: int, do_refresh: bool = True):
         """Command a single logical control to a wire value via the driver.
 
@@ -1750,6 +1769,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         interleave), health bookkeeping and the optional immediate refresh — that
         the former register-level ``write_register`` carried.
         """
+        if self._refuses_write(f"control {key}"):
+            return False
         # Keep direct writes to the manual setpoint entities below the live
         # configured ceiling as well as below the driver's static capability.
         # The number entity exposes the same limit in its slider metadata, but
@@ -1888,6 +1909,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         (the reconnect re-assert) must call self.driver.set_rs485_control directly
         to avoid a deadlock.
         """
+        if self._refuses_write("RS485 control"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.set_rs485_control(enable)
@@ -1931,6 +1954,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         scaling; this wrapper only adds the per-coordinator infra (lock + health
         bookkeeping), matching write_control / set_rs485_control. No refresh.
         """
+        if self._refuses_write("battery config"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.apply_config(
@@ -1961,6 +1986,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         / apply_config. No refresh. Callers gate the v3 (no-register) case on
         capabilities.hardware_soc_cutoff, so a False here means the write failed.
         """
+        if self._refuses_write("charge cutoff"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.set_charge_cutoff(soc_pct)
@@ -1982,6 +2009,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
 
         The autonomous mode manager confirms it on later cycles.
         """
+        if self._refuses_write("operating mode"):
+            return OperatingModeResult(
+                ok=False, confirmed=False, requested_mode=mode,
+                failure_reason="read_only",
+            )
         async with self.lock:
             try:
                 return await self.driver.apply_operating_mode(mode, read_back=False)
@@ -2001,6 +2033,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         stray poll cannot interleave. No health bookkeeping (the connection is
         about to close) and no refresh.
         """
+        if self._refuses_write("standby"):
+            return False
         async with self.lock:
             try:
                 return await self.driver.standby()

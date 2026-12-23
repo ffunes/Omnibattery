@@ -16,7 +16,7 @@ from .const import (
     PREDICTIVE_MODE_DYNAMIC_PRICING,
     PREDICTIVE_MODE_TIME_SLOT,
 )
-from .drivers.base import can_take_setpoint
+from .drivers.base import can_take_setpoint, is_read_only
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .pricing.engine import DynamicPricingEvaluationHorizon
@@ -36,6 +36,9 @@ async def async_setup_entry(
 
     # Add regular battery buttons
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.button_definitions:
             entities.append(MarstekVenusButton(coordinator, definition))
         # Only a battery the controller commands can be flagged non-responsive.
