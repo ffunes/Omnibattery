@@ -62,6 +62,7 @@ const I18N = {
     subtitle: "Control Panel", statusSurplusHold: "Surplus price hold status", statusDischargeReserve: "Discharge reserve status", statusPredischarge: "Smart pre-discharge status", statusPredictive: "Predictive charging status", statusWeekly: "Weekly full charge status", typeExcluded: "excluded", typeAdditional: "additional", statusTempLimit: "Temperature charge limit status",
     live: "Live",
     evCharger: "EV charger",
+    evChargerInHome: "EV charger (included in Home)",
     flowToggle: "Switch diagram",
     accentToggle: "Change accent color",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
@@ -161,6 +162,7 @@ const I18N = {
     subtitle: "Panel de Control", statusSurplusHold: "Estado de retención de excedente por precio", statusDischargeReserve: "Estado de reserva de descarga", statusPredischarge: "Estado de predescarga inteligente", statusPredictive: "Estado de la carga predictiva", statusWeekly: "Estado de la carga semanal completa", typeExcluded: "excluido", typeAdditional: "adicional", statusTempLimit: "Estado del límite de carga por temperatura",
     live: "En vivo",
     evCharger: "Cargador VE",
+    evChargerInHome: "Cargador VE (incluido en Casa)",
     flowToggle: "Cambiar diagrama",
     accentToggle: "Cambiar color de acento",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
@@ -263,6 +265,7 @@ const I18N = {
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
     live: "En directe",
     evCharger: "Carregador VE",
+    evChargerInHome: "Carregador VE (inclòs a Casa)",
     flowToggle: "Canviar diagrama",
     accentToggle: "Canviar color d'accent",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
@@ -360,6 +363,7 @@ const I18N = {
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
     live: "Live",
     evCharger: "E-Auto-Lader",
+    evChargerInHome: "E-Auto-Lader (in Haus enthalten)",
     flowToggle: "Diagramm wechseln",
     accentToggle: "Akzentfarbe wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
@@ -457,6 +461,7 @@ const I18N = {
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
     live: "En direct",
     evCharger: "Chargeur VE",
+    evChargerInHome: "Chargeur VE (inclus dans Maison)",
     flowToggle: "Changer de diagramme",
     accentToggle: "Changer la couleur d'accent",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
@@ -554,6 +559,7 @@ const I18N = {
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
     live: "Live",
     evCharger: "EV-lader",
+    evChargerInHome: "EV-lader (inbegrepen in Huis)",
     flowToggle: "Diagram wisselen",
     accentToggle: "Accentkleur wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
@@ -972,6 +978,7 @@ const K = {
   sysDailyDischarge: "system_daily_discharging_energy",
   sysDailySolar: "system_daily_solar_energy", // exact daily PV production (kWh)
   sysDailyHome: "system_daily_home_energy", // exact daily home consumption (kWh)
+  sysDailyEv: "system_daily_ev_charger_energy", // EV chargers' energy today (kWh)
   sysDailyGridImport: "system_daily_grid_import_energy", // exact daily grid import (kWh)
   sysDailyGridExport: "system_daily_grid_export_energy", // exact daily grid export (kWh)
   sysDailyCost: "system_daily_cost", // paid today (currency)
@@ -2786,6 +2793,10 @@ class MarstekVenusPanel extends HTMLElement {
     // exact daily solar/home/grid energy (kWh) from the backend accumulator sensors
     const dailySolar = this._num(this._stateFor(byKey, K.sysDailySolar));
     const dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
+    const dailyEv = this._num(this._stateFor(byKey, K.sysDailyEv));
+    // A charger wired before the grid meter is not in Home: the row must not say so.
+    const evInHome = (this._panelConfig.excluded_devices || [])
+      .every((d) => d.is_ev_charger !== true || d.included_in_consumption !== false);
     const dailyGridImport = this._num(this._stateFor(byKey, K.sysDailyGridImport));
     const dailyGridExport = this._num(this._stateFor(byKey, K.sysDailyGridExport));
     const profileObj = this._stateFor(byKey, K.consumptionProfile);
@@ -2826,6 +2837,8 @@ class MarstekVenusPanel extends HTMLElement {
       dailyDischarge,
       dailySolar,
       dailyHome,
+      dailyEv,
+      evInHome,
       dailyGridImport,
       dailyGridExport,
       forecastInitial,
@@ -5810,6 +5823,7 @@ class MarstekVenusPanel extends HTMLElement {
       bar("dis", this._t("discharged"), "var(--grid)") +
       bar("sol", this._t("solar"), "var(--solar)") +
       bar("home", this._t("home"), "var(--home)") +
+      bar("ev", this._t("evCharger"), "var(--home)") +
       bar("imp", this._t("gridImport"), "var(--flow-purple)") +
       bar("exp", this._t("gridExport"), "var(--flow-orange)") +
       bar("forecast", this._t("forecastToday"), "var(--solar)") +
@@ -5822,12 +5836,13 @@ class MarstekVenusPanel extends HTMLElement {
     this._linkMoreInfo(rows[1], this._sysEntityId(K.sysDailyDischarge));
     this._linkMoreInfo(rows[2], this._sysEntityId(K.sysDailySolar));
     this._linkMoreInfo(rows[3], this._sysEntityId(K.sysDailyHome));
-    this._linkMoreInfo(rows[4], this._sysEntityId(K.sysDailyGridImport));
-    this._linkMoreInfo(rows[5], this._sysEntityId(K.sysDailyGridExport));
-    this._r.dForecastRow = rows[6];
-    this._r.dRemainingRow = rows[7];
+    this._linkMoreInfo(rows[4], this._sysEntityId(K.sysDailyEv));
+    this._linkMoreInfo(rows[5], this._sysEntityId(K.sysDailyGridImport));
+    this._linkMoreInfo(rows[6], this._sysEntityId(K.sysDailyGridExport));
+    this._r.dForecastRow = rows[7];
+    this._r.dRemainingRow = rows[8];
     this._linkForecastRows();
-    this._linkMoreInfo(rows[8], this._sysEntityId(K.consumptionProfile));
+    this._linkMoreInfo(rows[9], this._sysEntityId(K.consumptionProfile));
     this._r.dChRow = rows[0];
     this._r.dDisRow = rows[1];
     this._r.dChV = body.querySelector(".daily-ch-v");
@@ -5840,19 +5855,23 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dHomeRow = rows[3];
     this._r.dHomeV = body.querySelector(".daily-home-v");
     this._r.dHomeBar = body.querySelector(".daily-home-bar");
-    this._r.dImpRow = rows[4];
+    this._r.dEvRow = rows[4];
+    this._r.dEvLabel = body.querySelector(".daily-row-ev .muted");
+    this._r.dEvV = body.querySelector(".daily-ev-v");
+    this._r.dEvBar = body.querySelector(".daily-ev-bar");
+    this._r.dImpRow = rows[5];
     this._r.dImpV = body.querySelector(".daily-imp-v");
     this._r.dImpBar = body.querySelector(".daily-imp-bar");
-    this._r.dExpRow = rows[5];
+    this._r.dExpRow = rows[6];
     this._r.dExpV = body.querySelector(".daily-exp-v");
     this._r.dExpBar = body.querySelector(".daily-exp-bar");
-    this._r.dForecastRow = rows[6];
+    this._r.dForecastRow = rows[7];
     this._r.dForecastV = body.querySelector(".daily-forecast-v");
     this._r.dForecastBar = body.querySelector(".daily-forecast-bar");
-    this._r.dRemainingRow = rows[7];
+    this._r.dRemainingRow = rows[8];
     this._r.dRemainingV = body.querySelector(".daily-remaining-v");
     this._r.dRemainingBar = body.querySelector(".daily-remaining-bar");
-    this._r.dExpectedRow = rows[8];
+    this._r.dExpectedRow = rows[9];
     this._r.dExpectedV = body.querySelector(".daily-expected-v");
     this._r.dExpectedBar = body.querySelector(".daily-expected-bar");
     return card;
@@ -6781,6 +6800,7 @@ class MarstekVenusPanel extends HTMLElement {
     // ----- daily energy -----
     const sol = m.dailySolar;
     const hm = m.dailyHome;
+    const ev = m.dailyEv;
     const imp = m.dailyGridImport;
     const exp = m.dailyGridExport;
     const forecast = m.forecastInitial;
@@ -6788,7 +6808,7 @@ class MarstekVenusPanel extends HTMLElement {
     const expected = m.expectedConsumption;
     const u = `<span class="dim" style="font-size:11px"> kWh</span>`;
     const max = Math.max(
-      m.dailyCharge || 0, m.dailyDischarge || 0, sol || 0, hm || 0,
+      m.dailyCharge || 0, m.dailyDischarge || 0, sol || 0, hm || 0, ev || 0,
       imp || 0, exp || 0, forecast || 0, remaining || 0, expected || 0, 0.1
     );
     r.dChV.innerHTML = `${this._nf(m.dailyCharge, 2)}${u}`;
@@ -6805,6 +6825,12 @@ class MarstekVenusPanel extends HTMLElement {
     if (hm != null) {
       r.dHomeV.innerHTML = `${this._nf(hm, 2)}${u}`;
       r.dHomeBar.style.width = (hm / max) * 100 + "%";
+    }
+    if (r.dEvRow) r.dEvRow.style.display = ev == null ? "none" : "";
+    if (ev != null) {
+      r.dEvLabel.textContent = this._t(m.evInHome ? "evChargerInHome" : "evCharger");
+      r.dEvV.innerHTML = `${this._nf(ev, 2)}${u}`;
+      r.dEvBar.style.width = (ev / max) * 100 + "%";
     }
     // grid import / export — hidden until the integrated history is available
     if (r.dImpRow) r.dImpRow.style.display = imp == null ? "none" : "";

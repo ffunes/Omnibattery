@@ -40,6 +40,7 @@ _CHARGER_UNIQUE_ID_PREFIX = "omnibattery_charger_"
 _KEPT_SYSTEM = frozenset({
     "home_consumption",
     "daily_home_energy",
+    "daily_ev_charger_energy",
     "daily_grid_import_energy",
     "daily_grid_export_energy",
     "daily_solar_energy",
