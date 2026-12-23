@@ -3842,6 +3842,9 @@
     "exclude_days_too_old": {
       "message": "Consumption learning only keeps the last {days} days, so an older day can no longer be excluded."
     },
+    "extra_consumption_past": {
+      "message": "That time has already passed."
+    },
     "manual_control_required": {
       "message": "{battery} is under automatic control, so Force Mode and the charge/discharge setpoints are rewritten every control cycle. Enable Manual Mode (system-wide or for this battery) before commanding it directly."
     },
@@ -3870,6 +3873,28 @@
         "end_date": {
           "name": "End date",
           "description": "Last local day to exclude. Defaults to the start date, excluding a single day."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Set extra consumption",
+      "description": "Adds energy to the expected home consumption of one day, for example when guests are coming. The charging plan is recalculated with it, so set it before the cheap hours end. Consumption learning keeps using the real consumption.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "Local day with the extra consumption. Each day holds one value: setting it again replaces it."
+        },
+        "energy_kwh": {
+          "name": "Extra energy",
+          "description": "Only the energy on top of the usual consumption. 0 removes that day's extra."
+        },
+        "start_time": {
+          "name": "Start time",
+          "description": "When the extra consumption starts. Defaults to the start of the day, or to now if the day is today."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "When the extra consumption ends. Defaults to the end of the day. A time earlier than the start is taken as the next day."
         }
       }
     },

@@ -10,5 +10,32 @@ exclude_consumption_days:
       example: "2026-09-08"
       selector:
         date:
+set_extra_consumption:
+  fields:
+    date:
+      required: true
+      example: "2026-12-24"
+      selector:
+        date:
+    energy_kwh:
+      required: true
+      example: 5
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 0.1
+          mode: box
+          unit_of_measurement: kWh
+    start_time:
+      required: false
+      example: "19:00:00"
+      selector:
+        time:
+    end_time:
+      required: false
+      example: "23:30:00"
+      selector:
+        time:
 use_measured_round_trip_efficiency:
 use_measured_solar_safety_margin:

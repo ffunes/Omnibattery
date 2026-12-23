@@ -3845,6 +3845,9 @@
     "exclude_days_too_old": {
       "message": "El aprendizaje de consumo solo conserva los últimos {days} días, así que ya no es posible excluir un día más antiguo."
     },
+    "extra_consumption_past": {
+      "message": "Ese horario ya ha pasado."
+    },
     "manual_control_required": {
       "message": "{battery} está bajo control automático, así que Force Mode y las consignas de carga/descarga se sobrescriben en cada ciclo de control. Activa el modo manual (para todo el sistema o para esta batería) antes de enviarle órdenes directamente."
     },
@@ -3873,6 +3876,28 @@
         "end_date": {
           "name": "Fecha de fin",
           "description": "Último día local que se excluye. Si se omite, se excluye solo el día de inicio."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Indicar consumo adicional",
+      "description": "Suma energía al consumo previsto de la casa en un día concreto, por ejemplo si vienen invitados. El plan de carga se recalcula con ella, así que indícala antes de que acaben las horas baratas. El aprendizaje de consumo sigue usando el consumo real.",
+      "fields": {
+        "date": {
+          "name": "Fecha",
+          "description": "Día local con el consumo adicional. Cada día guarda un solo valor: volver a indicarlo lo sustituye."
+        },
+        "energy_kwh": {
+          "name": "Energía adicional",
+          "description": "Solo la energía que se suma al consumo habitual. 0 borra el consumo adicional de ese día."
+        },
+        "start_time": {
+          "name": "Hora de inicio",
+          "description": "Cuándo empieza el consumo adicional. Si se omite, al comienzo del día, o ahora si el día es hoy."
+        },
+        "end_time": {
+          "name": "Hora de fin",
+          "description": "Cuándo termina el consumo adicional. Si se omite, al final del día. Una hora anterior a la de inicio se toma como del día siguiente."
         }
       }
     },

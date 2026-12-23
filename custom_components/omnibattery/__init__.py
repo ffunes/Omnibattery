@@ -6307,6 +6307,7 @@ class ChargeDischargeController:
                 )
             else:
                 avg_consumption_kwh = await self._consumption_tracker.get_dynamic_base_consumption()
+                avg_consumption_kwh += getattr(profile_forecast, "extra_kwh", 0.0)
         else:
             try:
                 avg_consumption_kwh = max(0.0, float(consumption_override_kwh))
@@ -13180,15 +13181,31 @@ async def _async_migrate_legacy_active_balance(
 
 
 SERVICE_EXCLUDE_CONSUMPTION_DAYS = "exclude_consumption_days"
+SERVICE_SET_EXTRA_CONSUMPTION = "set_extra_consumption"
 SERVICE_USE_MEASURED_ROUND_TRIP_EFFICIENCY = "use_measured_round_trip_efficiency"
 SERVICE_USE_MEASURED_SOLAR_SAFETY_MARGIN = "use_measured_solar_safety_margin"
 ATTR_START_DATE = "start_date"
 ATTR_END_DATE = "end_date"
+ATTR_DATE = "date"
+ATTR_ENERGY_KWH = "energy_kwh"
+ATTR_START_TIME = "start_time"
+ATTR_END_TIME = "end_time"
 
 EXCLUDE_CONSUMPTION_DAYS_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_START_DATE): cv.date,
         vol.Optional(ATTR_END_DATE): cv.date,
+    }
+)
+
+SET_EXTRA_CONSUMPTION_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DATE): cv.date,
+        vol.Required(ATTR_ENERGY_KWH): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=100)
+        ),
+        vol.Optional(ATTR_START_TIME): cv.time,
+        vol.Optional(ATTR_END_TIME): cv.time,
     }
 )
 
@@ -13231,6 +13248,43 @@ def _async_register_services(hass: HomeAssistant) -> None:
         SERVICE_EXCLUDE_CONSUMPTION_DAYS,
         _async_exclude_consumption_days,
         schema=EXCLUDE_CONSUMPTION_DAYS_SCHEMA,
+    )
+
+    async def _async_set_extra_consumption(call: ServiceCall) -> None:
+        """Expect extra household energy on one day; learning keeps the real load."""
+        now = dt_util.now()
+        day = call.data[ATTR_DATE]
+        midnight = _datetime.min.time()
+        start = _datetime.combine(
+            day, call.data.get(ATTR_START_TIME, midnight), tzinfo=now.tzinfo
+        )
+        end = _datetime.combine(
+            day, call.data.get(ATTR_END_TIME, midnight), tzinfo=now.tzinfo
+        )
+        if end <= start:
+            end += timedelta(days=1)  # until midnight, or a dinner that runs past it
+        if end <= now:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="extra_consumption_past",
+            )
+        if ATTR_START_TIME not in call.data:
+            start = max(start, now)  # today: all of it is still to come
+        for data in list(hass.data.get(DOMAIN, {}).values()):
+            controller = data.get("controller") if isinstance(data, dict) else None
+            tracker = getattr(controller, "_consumption_tracker", None)
+            if tracker is None:
+                continue
+            await tracker.async_set_extra_consumption(
+                start, end, call.data[ATTR_ENERGY_KWH]
+            )
+            controller.invalidate_predictive_plan("extra consumption changed")
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SET_EXTRA_CONSUMPTION,
+        _async_set_extra_consumption,
+        schema=SET_EXTRA_CONSUMPTION_SCHEMA,
     )
 
     async def _async_use_measured_round_trip_efficiency(call: ServiceCall) -> None:
@@ -14268,6 +14322,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok and not remaining:
         _async_unregister_frontend_panel(hass)
         hass.services.async_remove(DOMAIN, SERVICE_EXCLUDE_CONSUMPTION_DAYS)
+        hass.services.async_remove(DOMAIN, SERVICE_SET_EXTRA_CONSUMPTION)
         hass.services.async_remove(DOMAIN, SERVICE_USE_MEASURED_ROUND_TRIP_EFFICIENCY)
         hass.services.async_remove(DOMAIN, SERVICE_USE_MEASURED_SOLAR_SAFETY_MARGIN)
 

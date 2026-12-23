@@ -4365,9 +4365,10 @@ class PricingManager:
             quarter = now.replace(
                 minute=now.minute // 15 * 15, second=0, microsecond=0
             )
-            # The claim and the margin are cheap reads that change on their own:
+            # The claim, the margin and the announced extra change on their own:
             # keyed in so a new value never waits for the next quarter-hour.
-            key = (quarter, horizon_end, claim, safety)
+            extra = getattr(tracker, "_extra_consumption", None)
+            key = (quarter, horizon_end, claim, safety, extra)
             cached = getattr(self, "_energy_projection_cache", None)
             if cached is not None and cached[0] == key:
                 return cached[1]
@@ -7680,8 +7681,12 @@ class PricingManager:
                 overnight_consumption_kwh = (
                     historical_rate * overnight_window_hours
                 )
+                # The average the correction compares with knows nothing of the
+                # announced extra: set it aside or it would be corrected away.
+                extra_kwh = getattr(profile_forecast, "extra_kwh", 0.0)
                 today_baseline_kwh = max(
-                    0.0, remaining_consumption_kwh - overnight_consumption_kwh
+                    0.0,
+                    remaining_consumption_kwh - extra_kwh - overnight_consumption_kwh,
                 )
                 (
                     today_remaining_kwh,
@@ -7693,7 +7698,7 @@ class PricingManager:
                     now_h,
                 )
                 remaining_consumption_kwh = (
-                    today_remaining_kwh + overnight_consumption_kwh
+                    today_remaining_kwh + overnight_consumption_kwh + extra_kwh
                 )
             else:
                 # Every other source takes its total straight from the forecast

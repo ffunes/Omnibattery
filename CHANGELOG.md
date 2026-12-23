@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.0b5] - Unreleased
+
+### Added
+
+- **`omnibattery.set_extra_consumption` action**: tell Omnibattery that one day will use more than usual, for example when guests are coming: the date, the additional kWh and, if you know them, the hours. The charging plan is recalculated with it; the learned consumption keeps using the real one.
+
 ## [2.1.0b4] - 2026-12-23
 
 ### Added

@@ -6,7 +6,7 @@ Make the most of solar by letting Omnibattery learn how much energy your home us
 
 **Use it if** you use predictive charging or Solar Charge Delay and want those features to account for your household's normal routine.
 
-**You do not need to manage it** when your recent consumption is representative. Intervene only for holidays, meter outages, or unusual days that should not influence future forecasts.
+**You do not need to manage it** when your recent consumption is representative. Intervene only for holidays, meter outages, days with guests, or unusual days that should not influence future forecasts.
 
 ## Before you start
 
@@ -22,6 +22,7 @@ This feature is automatic; there is no learning switch to enable.
 2. Let the integration collect representative daily use. **Expected Home Consumption Profile** shows when the learned profile is ready.
 3. Turn on **Vacation Mode** on the Omnibattery System device while your normal routine is interrupted. Turn it off when the household returns to normal.
 4. To remove a past unusual day, open **Developer tools → Actions**, run **Omnibattery: Exclude consumption days**, and choose the first and last local date to ignore.
+5. When you know a day will use more than usual (guests, a big dinner), run **Omnibattery: Set extra consumption** with the date and the additional kWh, before the cheap hours end.
 
 Vacation Mode pauses only learning. Physical energy counters, the real-consumption chart, and battery control continue normally. Excluded periods are remembered, so Recorder backfill cannot add them again.
 
@@ -111,6 +112,21 @@ See the [daily operation timeline](daily-operation-timeline.md) to compare learn
     ```
 
     Deleting a day manually from `.storage` does not exclude it: backfill treats it as missing and restores it.
+
+    **Set extra consumption** adds energy to the forecast of one day without touching what is learned. Give only the energy on top of the usual load:
+
+    ```yaml
+    action: omnibattery.set_extra_consumption
+    data:
+      date: "2026-12-24"
+      energy_kwh: 5
+      start_time: "19:00:00"  # optional; defaults to the start of the day, or to now if it is today
+      end_time: "23:30:00"  # optional; defaults to the end of the day
+    ```
+
+    The energy follows the usual shape of those hours, so give the hours when you know them: without them, part of it lands in the night. An end earlier than the start is taken as the next day. Each date holds one value: calling the action again replaces it, and `0` removes it. It survives restarts and expires on its own; the pending ones are in the `extra_consumption` attribute of **Expected Home Consumption Profile**.
+
+    The plan is recalculated at once, but it only buys more from the grid when that pays: with the same price all day, storing energy only adds losses. The day itself is learned with its real consumption, so part of the extra shows up in the forecast of the same weekday for the next weeks; run **Exclude consumption days** afterwards to avoid it.
 
     An immature profile falls back to the legacy daily estimate or a current-rate estimate, depending on the requesting feature. Recorder backfill runs in the background with one query per configured source. Raw profile data is isolated in `omnibattery.<entry_id>.consumption_profile`. Changing a source or load adjustment breaks sample continuity and fills missing days again. A Home Assistant timezone change re-bins stored days; the two edge dates keep their partial hours and are fetched again. Only a stored timezone that no longer exists forces a fresh profile.
 

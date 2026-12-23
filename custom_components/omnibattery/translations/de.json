@@ -3845,6 +3845,9 @@
     "exclude_days_too_old": {
       "message": "Das Verbrauchslernen behält nur die letzten {days} Tage, ein älterer Tag kann daher nicht mehr ausgeschlossen werden."
     },
+    "extra_consumption_past": {
+      "message": "Dieser Zeitraum ist bereits vorbei."
+    },
     "manual_control_required": {
       "message": "{battery} wird automatisch gesteuert, daher werden der Force-Modus und die Lade-/Entlade-Sollwerte bei jedem Steuerungszyklus überschrieben. Aktiviere den manuellen Modus (systemweit oder für diese Batterie), bevor du direkt Befehle sendest."
     },
@@ -3873,6 +3876,28 @@
         "end_date": {
           "name": "Enddatum",
           "description": "Letzter lokaler Tag, der ausgeschlossen wird. Ohne Angabe wird nur der Starttag ausgeschlossen."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Zusätzlichen Verbrauch angeben",
+      "description": "Erhöht den erwarteten Hausverbrauch eines Tages, zum Beispiel wenn Gäste kommen. Der Ladeplan wird damit neu berechnet, also vor dem Ende der günstigen Stunden angeben. Das Verbrauchslernen verwendet weiterhin den tatsächlichen Verbrauch.",
+      "fields": {
+        "date": {
+          "name": "Datum",
+          "description": "Lokaler Tag mit dem zusätzlichen Verbrauch. Pro Tag gilt ein Wert: eine neue Angabe ersetzt ihn."
+        },
+        "energy_kwh": {
+          "name": "Zusätzliche Energie",
+          "description": "Nur die Energie über dem üblichen Verbrauch. 0 entfernt den zusätzlichen Verbrauch dieses Tages."
+        },
+        "start_time": {
+          "name": "Startzeit",
+          "description": "Beginn des zusätzlichen Verbrauchs. Ohne Angabe der Tagesbeginn, oder jetzt, wenn der Tag heute ist."
+        },
+        "end_time": {
+          "name": "Endzeit",
+          "description": "Ende des zusätzlichen Verbrauchs. Ohne Angabe das Tagesende. Eine Zeit vor der Startzeit gilt für den Folgetag."
         }
       }
     },
