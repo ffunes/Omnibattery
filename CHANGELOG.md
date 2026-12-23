@@ -8,7 +8,7 @@
 - **Grid sale has its own color in *Daily Operation*** (#702): the quarters in which battery energy is sold on purpose (*High-Price Sale*, *Smart Pre-Discharge*) are orange, both planned and measured.
 - **Add a battery** (#677): *Configure → Batteries → Add a battery* asks only for the new one and leaves the configured ones as they are.
 - **EV charger energy in *Energy today*** (#688): a new row under Home, with its own daily sensor, shows how many kWh the EV charger used today.
-- **Time left while charging** (#596): each battery's card says how long until it reaches its *Maximum SOC*, or 100% during a weekly full charge, at the current charging power.
+- **Time left while charging** (#596): each battery's card says how long until it reaches its *Maximum SOC*, or 100% during a weekly full charge, at the current charging power. The car's card says it too, until its target.
 - **The status says when temperature limits the power** (#444): the integration status in the dashboard adds *Limited by temperature* while the temperature limit is really holding back a battery.
 
 ### Fixed

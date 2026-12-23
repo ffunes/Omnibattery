@@ -1252,6 +1252,7 @@ class EVChargingManager:
         tel = self._telemetry.get(key)
         last = cfg.get("last_vehicle")
         last_car = car or (cars[last] if isinstance(last, int) and last < len(cars) else {})
+        need = self.energy_needed_kwh(cfg, key)
         return {
             "charger_key": key,
             "mode": state.mode,
@@ -1274,6 +1275,9 @@ class EVChargingManager:
             "last_vehicle": last_car.get("name"),
             "last_vehicle_soc_entity": last_car.get("soc_sensor"),
             "last_vehicle_capacity_kwh": last_car.get("capacity_kwh"),
+            # the panel's time left: None = no target, the car charges until it is full
+            "energy_needed_kwh": None if need is None else round(need, 2),
+            "target_soc": car.get("target_soc", 80) if car else None,
             "failures": state.failures,
             "counts": dict(state.counts),
             "policy": None if policy is None else {

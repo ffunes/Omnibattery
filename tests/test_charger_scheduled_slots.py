@@ -506,7 +506,7 @@ const el = () => ({ style: {}, classList: { toggle() {}, add() {}, remove() {} }
 const fakeCard = {
   name: {}, car: el(), ctl: el(), state: el(),
   ring: { ring: el(), fg: el(), val: el(), circ: 100 },
-  pwrVal: el(), pwrUnit: el(), pwrLbl: el(),
+  pwrVal: el(), pwrUnit: el(), pwrLbl: el(), eta: el(),
   M: {}, store: {}, rows: {},
   slotsSect: el(),
   slotsAddBtn: { disabled: false },

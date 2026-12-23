@@ -69,6 +69,27 @@ hass.states["sensor.tesla_soc"].state = "63.6";
 hass.states["binary_sensor.wb_plug"].state = "off";
 inst._patchSocCar(car);
 out.heroUnplugged = { title: car.title.textContent, soc: car.val.innerHTML, sub: car.sub.textContent };
+// Coche card: time left to the car's target, two readings 2 s apart
+vm.runInContext("this.__t = 1e12; Date.now = () => (this.__t += 2000);", ctx);
+hass.entities["sensor.wb_power"] = ent("sensor.wb_power", "charger_power", "d1");
+const any = (own = {}) => new Proxy(() => {}, { get: (_, k) => (k in own ? own[k] : (own[k] = any())),
+  set: (_, k, v) => { own[k] = v; return true; }, apply: () => any() });
+inst._setChip = inst._linkMoreInfo = () => {};
+out.eta = (watts, attrs) => {
+  hass.states["sensor.wb_power"] = st(String(watts), "Wallbox Power");
+  Object.assign(hass.states["sensor.wb_control"].attributes, { vehicle_soc_entity: "sensor.tesla_soc" }, attrs);
+  const r = any({ ring: any({ circ: 100 }), M: {}, store: {}, rows: {}, etaAt: undefined, etaMs: 0, etaWms: 0 });
+  for (let i = 0; i < 2; i++) inst._patchChargerCard(r, inst._chargerModel()[0]);
+  return r.eta.textContent;
+};
+const level = { energy_needed_kwh: 9.84, target_soc: 80 };
+out.eta = [
+  out.eta(7380, level),
+  out.eta(0, level),
+  out.eta(7380, { energy_needed_kwh: 0 }),
+  out.eta(7380, { energy_needed_kwh: null }),  // no target
+  out.eta(7380, { energy_needed_kwh: 9.84, vehicle_soc_entity: null, target_soc: null }),
+];
 console.log(JSON.stringify(out));
 """
 
@@ -95,6 +116,7 @@ def test_coche_tab_model_and_plan(tmp_path):
     assert out["heroIdle"] == {"soc": "—<span>%</span>", "sub": "", "bar": "0%"}
     assert out["heroUnplugged"] == {"title": "Car · Unplugged", "sub": "",
                                     "soc": '<ha-icon class="ring-nocar" icon="mdi:car-electric"></ha-icon>'}
+    assert out["eta"] == ["80% in 1 h 15 min", "", "", "", "Target in 1 h 15 min"]
 
 def test_car_card_control_switch_comes_first_then_mode_and_car():
     source = PANEL.read_text(encoding="utf-8")
@@ -113,7 +135,8 @@ def test_coche_tab_sits_between_batteries_and_control():
 def test_panel_labels_exist_in_all_six_languages():
     source = PANEL.read_text(encoding="utf-8")
     for key in ("tabCoche", "evPlan", "evPlanEmpty", "evUncovered", "evCost", "evProvisional",
-                "evControlled", "evMonitorOnly", "evOffline", "evUnplugged", "dailyOperationEv"):
+                "evControlled", "evMonitorOnly", "evOffline", "evUnplugged", "dailyOperationEv",
+                "timeToTarget"):
         assert len(re.findall(rf"\b{key}: \"", source)) == 6, key
 
 

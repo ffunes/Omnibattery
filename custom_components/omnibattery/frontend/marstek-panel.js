@@ -100,7 +100,7 @@ const I18N = {
     charging: "Charging", discharging: "Discharging", idle: "Idle",
     selfSufficiencySuffix: "% self-sufficient", units: "units",
     charge: "Charge", discharge: "Discharge", availOf: "of {value} available",
-    timeToFull: "Full in {value}", timeToSoc: "{soc}% in {value}", hourShort: "h",
+    timeToFull: "Full in {value}", timeToSoc: "{soc}% in {value}", timeToTarget: "Target in {value}", hourShort: "h",
     charged: "Charged", discharged: "Discharged",
     gridImport: "Grid imported", gridExport: "Grid exported",
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
@@ -202,7 +202,7 @@ const I18N = {
     charging: "Cargando", discharging: "Descargando", idle: "Reposo",
     selfSufficiencySuffix: "% autosuficiencia", units: "uds",
     charge: "Carga", discharge: "Descarga", availOf: "de {value} disponibles",
-    timeToFull: "Llena en {value}", timeToSoc: "Al {soc}% en {value}", hourShort: "h",
+    timeToFull: "Llena en {value}", timeToSoc: "Al {soc}% en {value}", timeToTarget: "Objetivo en {value}", hourShort: "h",
     charged: "Cargada", discharged: "Descargada",
     gridImport: "Red importada", gridExport: "Red exportada",
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
@@ -307,7 +307,7 @@ const I18N = {
     charging: "Carregant", discharging: "Descarregant", idle: "Repòs",
     selfSufficiencySuffix: "% autosuficiència", units: "uts",
     charge: "Càrrega", discharge: "Descàrrega", availOf: "de {value} disponibles",
-    timeToFull: "Plena en {value}", timeToSoc: "Al {soc}% en {value}", hourShort: "h",
+    timeToFull: "Plena en {value}", timeToSoc: "Al {soc}% en {value}", timeToTarget: "Objectiu en {value}", hourShort: "h",
     charged: "Carregada", discharged: "Descarregada",
     gridImport: "Xarxa importada", gridExport: "Xarxa exportada",
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
@@ -407,7 +407,7 @@ const I18N = {
     charging: "Laden", discharging: "Entladen", idle: "Bereit",
     selfSufficiencySuffix: "% Autarkie", units: "Einh.",
     charge: "Laden", discharge: "Entladen", availOf: "von {value} verfügbar",
-    timeToFull: "Voll in {value}", timeToSoc: "{soc}% in {value}", hourShort: "h",
+    timeToFull: "Voll in {value}", timeToSoc: "{soc}% in {value}", timeToTarget: "Ziel in {value}", hourShort: "h",
     charged: "Geladen", discharged: "Entladen",
     gridImport: "Netzbezug", gridExport: "Netzeinspeisung",
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
@@ -507,7 +507,7 @@ const I18N = {
     charging: "Charge", discharging: "Décharge", idle: "Repos",
     selfSufficiencySuffix: "% autosuffisance", units: "unités",
     charge: "Charge", discharge: "Décharge", availOf: "sur {value} disponibles",
-    timeToFull: "Pleine dans {value}", timeToSoc: "{soc}% dans {value}", hourShort: "h",
+    timeToFull: "Pleine dans {value}", timeToSoc: "{soc}% dans {value}", timeToTarget: "Objectif dans {value}", hourShort: "h",
     charged: "Chargée", discharged: "Déchargée",
     gridImport: "Réseau importé", gridExport: "Réseau exporté",
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
@@ -607,7 +607,7 @@ const I18N = {
     charging: "Laden", discharging: "Ontladen", idle: "Rust",
     selfSufficiencySuffix: "% zelfvoorzienend", units: "stuks",
     charge: "Laden", discharge: "Ontladen", availOf: "van {value} beschikbaar",
-    timeToFull: "Vol over {value}", timeToSoc: "{soc}% over {value}", hourShort: "u",
+    timeToFull: "Vol over {value}", timeToSoc: "{soc}% over {value}", timeToTarget: "Doel over {value}", hourShort: "u",
     charged: "Geladen", discharged: "Ontladen",
     gridImport: "Net ingevoerd", gridExport: "Net teruggeleverd",
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
@@ -3308,7 +3308,8 @@ class MarstekVenusPanel extends HTMLElement {
     pw.className = "bat-power";
     pw.innerHTML =
       `<div class="bat-pwr"><span class="num ev-pwr-val">—</span><span class="dim ev-pwr-unit"></span></div>` +
-      `<div class="muted ev-pwr-lbl">—</div>`;
+      `<div class="muted ev-pwr-lbl">—</div>` +
+      `<div class="dim bat-eta"></div>`;
     top.appendChild(ring.ring);
     top.appendChild(pw);
     this._linkMoreInfo(pw.querySelector(".bat-pwr"), c.ids.charger_power);
@@ -3381,6 +3382,7 @@ class MarstekVenusPanel extends HTMLElement {
       pwrVal: pw.querySelector(".ev-pwr-val"),
       pwrUnit: pw.querySelector(".ev-pwr-unit"),
       pwrLbl: pw.querySelector(".ev-pwr-lbl"),
+      eta: pw.querySelector(".bat-eta"),
       M,
       store,
       rows,
@@ -3442,6 +3444,12 @@ class MarstekVenusPanel extends HTMLElement {
     r.pwrUnit.textContent = f.u ? " " + f.u : "";
     r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
     r.pwrLbl.textContent = fmt(control);
+    const need = (control && control.attributes) || {};
+    const left = this._timeLeft(r, need.energy_needed_kwh, w);
+    // without the car's SOC or capacity the target is an amount of energy, not a level
+    r.eta.textContent = !left ? ""
+      : ok && need.last_vehicle_capacity_kwh > 0 ? this._t("timeToSoc", { soc: Math.round(need.target_soc), value: left })
+        : this._t("timeToTarget", { value: left });
 
     for (const id in r.M) r.M[id].textContent = fmt(hass.states[id]);
     for (const id in r.store) this._patchSysControl(r.store[id], hass.states[id]);
@@ -7753,23 +7761,30 @@ class MarstekVenusPanel extends HTMLElement {
   /** "90% in 1 h 15 min": time to the SOC where this battery stops charging.
    *  "" when it is not charging or a reading is missing. */
   _timeToFull(r, b) {
-    if (b.soc == null || !(b.powerW > 30)) return "";
+    if (b.soc == null) return "";
+    const value = this._timeLeft(r, ((b.chargeTarget - b.soc) / 100) * b.capacity, b.powerW);
+    if (!value) return "";
+    return b.chargeTarget < 100
+      ? this._t("timeToSoc", { soc: Math.round(b.chargeTarget), value })
+      : this._t("timeToFull", { value });
+  }
+
+  /** "1 h 15 min": time to take `kwh` at the present power. "" when not charging. */
+  _timeLeft(r, kwh, watts) {
+    if (!(watts > 30)) return "";
     // Solar charging swings every second: a ~2 min average and coarse steps keep the text calm.
     // After a pause it starts over, or the first watts of a new charge would weigh as much as the pause.
     const now = Date.now(), gap = now - r.etaAt, dt = gap < 60000 ? gap : 0;
     const keep = gap < 60000 ? Math.exp(-dt / 120000) : 0;
     r.etaAt = now;
     r.etaMs = (r.etaMs || 0) * keep + dt;
-    r.etaWms = (r.etaWms || 0) * keep + b.powerW * dt;
-    const min = (((b.chargeTarget - b.soc) / 100) * b.capacity * 60000 * r.etaMs) / r.etaWms;
+    r.etaWms = (r.etaWms || 0) * keep + watts * dt;
+    const min = (kwh * 60000 * r.etaMs) / r.etaWms;
     if (!(min > 0 && min <= 24 * 60)) return "";
     const step = min < 60 ? 5 : min < 240 ? 15 : 30;
     const t = Math.max(5, Math.round(min / step) * step);
     const h = Math.floor(t / 60), m = t % 60;
-    const value = [h && `${h} ${this._t("hourShort")}`, m && `${m} min`].filter(Boolean).join(" ");
-    return b.chargeTarget < 100
-      ? this._t("timeToSoc", { soc: Math.round(b.chargeTarget), value })
-      : this._t("timeToFull", { value });
+    return [h && `${h} ${this._t("hourShort")}`, m && `${m} min`].filter(Boolean).join(" ");
   }
 
   _patchBatteryCard(r, b, nr) {

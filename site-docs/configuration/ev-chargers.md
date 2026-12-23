@@ -51,7 +51,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 
 ## What you will see
 
-A **Car** tab in the Omnibattery panel, between Batteries and Control, and a device per charger. Every option on the card explains itself and states its default: hover its name, or tap it on a phone. The device has:
+A **Car** tab in the Omnibattery panel, between Batteries and Control, and a device per charger. Every option on the card explains itself and states its default: hover its name, or tap it on a phone. While the car charges, the card says how long until its target at the current power. The device has:
 
 | Entity | Purpose |
 |---|---|

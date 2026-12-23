@@ -210,7 +210,7 @@ class ChargerSensor(_ChargerEntity, SensorEntity):
     _unrecorded_attributes = frozenset({
         "charger_key", "mode", "priority", "slot", "time_slots", "min_current_a",
         "max_current_a", "target_a", "sent_a", "budget_w", "controlled",
-        "failures", "counts", "policy", "plan",
+        "failures", "counts", "policy", "plan", "energy_needed_kwh",
     })
     def __init__(self, hass, entry, cfg, kind, *, unit=None, device_class=None,
                  state_class=None, options=None, diagnostic=False) -> None:
