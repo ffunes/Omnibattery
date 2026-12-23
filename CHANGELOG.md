@@ -14,6 +14,7 @@
 ### Fixed
 
 - **Home percentage renamed to self-sufficiency** (#582): the figure in the energy-flow diagram is the share of the consumption not bought from the grid, so it no longer says self-consumption.
+- **Home Assistant warning with a read-only battery** (#1085): turning on *Read-only* no longer logs that Omnibattery uses a function Home Assistant removes in 2027.8.
 
 ## [2.1.0b4] - 2026-12-23
 
