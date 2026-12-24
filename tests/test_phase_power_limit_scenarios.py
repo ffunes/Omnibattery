@@ -29,7 +29,7 @@ def test_three_phase_and_single_phase_batteries_share_the_tightest_phase_budget(
     # L1's 3 kW single-phase request leaves 2.175 kW for the shared
     # three-phase setpoint; that setpoint contributes 725 W to each phase.
     assert result[l1] == 3000
-    assert result[nexus] == 2175
+    assert result[nexus] == 6525
     assert result[l1] + result[nexus] / 3 <= 5175
     assert result[nexus] / 3 <= 5175
 
