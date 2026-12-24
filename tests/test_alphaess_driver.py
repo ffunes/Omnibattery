@@ -520,6 +520,40 @@ async def test_cell_spread_pack_ids_and_bms_limits():
     }
 
 
+_VOLTAGE_KEYS = ["battery_voltage", "charge_cutoff_voltage", "discharge_cutoff_voltage"]
+
+
+async def _published(client, keys):
+    """Entity values: the driver snapshot with each definition's scale and precision."""
+    driver = _driver(client)
+    defs = {d["key"]: d for d in driver.sensor_definitions}
+    snap = await driver.read_telemetry(keys)
+    return {k: round(v * defs[k]["scale"], defs[k]["precision"]) for k, v in snap.items()}
+
+
+@pytest.mark.parametrize(
+    ("raw", "volts"),
+    [
+        ((1999, 2160, 1740), (199.9, 216.0, 174.0)),   # SMILE-G3: 0.1 V (#1094)
+        ((990, 1080, 870), (99.0, 108.0, 87.0)),       # 0.1 V, only one above 1000
+        ((267, 288, 240), (267, 288, 240)),            # reference unit: whole volts
+    ],
+)
+async def test_pack_voltages_follow_the_resolution_of_the_unit(raw, volts):
+    battery = list(BATTERY_HALF)
+    battery[0x00], battery[0x13], battery[0x14] = raw
+    values = await _published(_fake_client({0x0100: battery}), _VOLTAGE_KEYS)
+    assert values == dict(zip(_VOLTAGE_KEYS, volts))
+
+
+@pytest.mark.parametrize(("raw", "amps"), [(65526, -1.0), (65467, -6.9), (43, 4.3)])
+async def test_grid_current_is_signed(raw, amps):
+    inverter = list(INVERTER_CHARGE)
+    inverter[0x03] = raw
+    values = await _published(_fake_client({0x0400: inverter}), ["grid_current"])
+    assert values == {"grid_current": amps}
+
+
 def _inverter_ac(ac_w: int) -> list[int]:
     regs = list(INVERTER_DISCHARGE)
     value = ac_w & 0xFFFFFFFF
