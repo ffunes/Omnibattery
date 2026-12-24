@@ -13,6 +13,7 @@ method is exercised unbound with light stubs, as in test_set_battery_power_skip.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -27,6 +28,7 @@ from custom_components.omnibattery.const import (
     LOW_SOC_REFUSAL_CONFIRM_S,
 )
 from custom_components.omnibattery.drivers import SetpointResult
+from custom_components.omnibattery.switch import ManualModeSwitch
 from custom_components.omnibattery.tracking.non_responsive_tracker import (
     NonResponsiveTracker,
 )
@@ -246,3 +248,90 @@ async def test_low_soc_refusal_clock_runs_through_a_large_step(clock):
 
     assert ctrl._discharge_engage_started[coord] == engage_stamp
     assert coord._discharge_refused_soc == 15
+
+
+def _manual_switch(ctrl, coord):
+    """The real global Manual Mode switch over the light controller."""
+    coord.needs_software_manual_control = True
+    coord.manual_force_mode = "None"
+    coord.manual_set_charge_power = 0
+    coord.manual_set_discharge_power = 0
+    coord.persist_battery_config = MagicMock()
+    coord.async_request_refresh = AsyncMock()
+    ctrl.coordinators = [coord]
+    ctrl.manual_mode_enabled = False
+    ctrl._control_lock = asyncio.Lock()
+    ctrl._set_battery_power = ChargeDischargeController._set_battery_power.__get__(ctrl)
+    switch = ManualModeSwitch.__new__(ManualModeSwitch)
+    switch.hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_update_entry=MagicMock()),
+        services=SimpleNamespace(async_call=AsyncMock()),
+    )
+    switch.entry = SimpleNamespace(data={})
+    switch.controller = ctrl
+    switch.async_write_ha_state = MagicMock()
+    return switch
+
+
+@pytest.mark.parametrize("command", [2400, -2400], ids=["charge", "discharge"])
+@pytest.mark.parametrize("manual_cycles", [0, 3])
+async def test_same_direction_after_manual_mode_is_a_new_start(clock, command, manual_cycles):
+    """Moving, Manual Mode on and off, then the same direction again: the
+    battery was stopped in between, so it gets the start grace."""
+    coord, ctrl = _setup(clock, command=command, battery_power=command)
+    switch = _manual_switch(ctrl, coord)
+
+    await switch.async_turn_on()
+    for _ in range(manual_cycles):
+        clock.now += timedelta(seconds=1)
+        await ChargeDischargeController._apply_software_manual_setpoints(ctrl)
+    await switch.async_turn_off()
+
+    for _ in range(18):  # slowest start measured on a Zendure
+        await _cycle(ctrl, coord, clock, command, 0)
+    assert ctrl._non_responsive.is_excluded(coord) is False
+    assert _fail_count(ctrl, coord) == 0
+
+
+async def test_dead_battery_after_manual_mode_is_still_excluded(clock):
+    """The grace delays the judgement, it does not cancel it."""
+    coord, ctrl = _setup(clock, command=2400, battery_power=2400)
+    switch = _manual_switch(ctrl, coord)
+
+    await switch.async_turn_on()
+    await switch.async_turn_off()
+
+    for _ in range(DISCHARGE_ENGAGE_GRACE_S + 10):
+        await _cycle(ctrl, coord, clock, 2400, 0)
+    assert ctrl._non_responsive.is_excluded(coord) is True
+
+
+async def test_charge_none_charge_inside_manual_mode_is_a_new_start(clock):
+    """Force mode Charge, None, Charge: None stops the battery on its own path."""
+    coord, ctrl = _setup(clock, command=2400, battery_power=2400)
+    _manual_switch(ctrl, coord)
+    coord.manual_set_charge_power = 2400
+
+    await coord.apply_power(0)  # what selecting None sends
+    await ChargeDischargeController._apply_software_manual_setpoints(ctrl)
+    coord.manual_force_mode = "Charge"
+
+    coord.data["battery_power"] = 0
+    for _ in range(18):
+        clock.now += timedelta(seconds=1)
+        await ChargeDischargeController._apply_software_manual_setpoints(ctrl)
+    assert ctrl._non_responsive.is_excluded(coord) is False
+    assert _fail_count(ctrl, coord) == 0
+
+
+async def test_idle_right_after_manual_mode_keeps_the_ramp_down_grace(clock):
+    """Discharging, Manual Mode on and off at once, then idle: a battery still
+    ramping down is not one running on its own."""
+    coord, ctrl = _setup(clock, command=-2000, battery_power=-2000)
+    switch = _manual_switch(ctrl, coord)
+
+    await switch.async_turn_on()
+    await switch.async_turn_off()
+    await _cycle(ctrl, coord, clock, 0, -900)
+
+    assert ctrl._idle_commanded_started[coord] == clock.now

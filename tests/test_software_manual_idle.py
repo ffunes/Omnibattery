@@ -11,18 +11,23 @@ from custom_components.omnibattery.select import ManualForceModeSelect
 from custom_components.omnibattery.switch import ManualModeSwitch
 
 
+class _Battery(SimpleNamespace):
+    __hash__ = object.__hash__  # the controller keys its state by battery
+
+
 @pytest.mark.asyncio
 async def test_software_manual_idle_skips_zero_watt_reassert():
     """Idle force mode must not call _set_battery_power — that would force
     Anker Third-Party Control every control cycle while Manual Mode is on."""
     controller = ChargeDischargeController.__new__(ChargeDischargeController)
-    coord = SimpleNamespace(
+    coord = _Battery(
         needs_software_manual_control=True,
         manual_force_mode=None,
         manual_set_charge_power=0,
         manual_set_discharge_power=0,
     )
     controller.coordinators = [coord]
+    controller._last_commanded_net_sign = {}
     controller._set_battery_power = AsyncMock()
 
     await ChargeDischargeController._apply_software_manual_setpoints(controller)
@@ -72,7 +77,7 @@ async def test_software_manual_discharge_still_asserts_setpoint():
 async def test_selecting_idle_stops_power_once_then_leaves_device_alone():
     """Charge/Discharge -> None sends one 0 W command, but idle control cycles
     do not keep forcing Anker back into Third-Party Control."""
-    coord = SimpleNamespace(
+    coord = _Battery(
         name="Anker",
         needs_software_manual_control=True,
         manual_force_mode="Charge",
@@ -99,6 +104,7 @@ async def test_selecting_idle_stops_power_once_then_leaves_device_alone():
 
     controller = ChargeDischargeController.__new__(ChargeDischargeController)
     controller.coordinators = [coord]
+    controller._last_commanded_net_sign = {}
     controller._set_battery_power = AsyncMock()
 
     await ChargeDischargeController._apply_software_manual_setpoints(controller)
@@ -132,7 +138,7 @@ async def test_force_mode_direction_stays_selected_before_power_is_set():
 @pytest.mark.asyncio
 async def test_enabling_manual_mode_clears_persisted_force_mode():
     """A saved manual command must not restart on the first paused cycle."""
-    coord = SimpleNamespace(
+    coord = _Battery(
         name="Anker",
         manual_force_mode="Discharge",
         commanded_charge_power=0,
@@ -144,6 +150,7 @@ async def test_enabling_manual_mode_clears_persisted_force_mode():
     controller = SimpleNamespace(
         manual_mode_enabled=False,
         coordinators=[coord],
+        _last_commanded_net_sign={},
     )
     entry = SimpleNamespace(data={})
     hass = SimpleNamespace(

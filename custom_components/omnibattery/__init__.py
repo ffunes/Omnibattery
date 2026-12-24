@@ -1098,11 +1098,12 @@ class ChargeDischargeController:
         # Alias to the tracker's internal dict for backward-compat with sensor.py diagnostics
         self._non_responsive_batteries = self._non_responsive.batteries
         # Direction engage grace: sign of the last commanded net power per battery
-        # (+1 charge / -1 discharge / 0 idle) and the time a move started.
+        # (+1 charge / -1 discharge / 0 idle / None stopped by Manual Mode, so
+        # whatever comes next is a fresh start) and the time a move started.
         # Non-delivery is suppressed for the controller default (or the driver's
         # declared engage grace) after either direction flip so a slow inverter is
         # not excluded while it is engaging. See _set_battery_power.
-        self._last_commanded_net_sign: dict[MarstekVenusDataUpdateCoordinator, int] = {}
+        self._last_commanded_net_sign: dict[MarstekVenusDataUpdateCoordinator, int | None] = {}
         self._charge_engage_started: dict[MarstekVenusDataUpdateCoordinator, datetime] = {}
         self._discharge_engage_started: dict[MarstekVenusDataUpdateCoordinator, datetime] = {}
         # Top-of-charge taper grace: the time a battery was first seen charging
@@ -8099,7 +8100,9 @@ class ChargeDischargeController:
                 await self._set_battery_power(
                     coordinator, 0, coordinator.manual_set_discharge_power, **kwargs
                 )
-            # Idle: leave device alone (no 0 W reassert / no mode force).
+            else:
+                # Idle: leave device alone (no 0 W reassert / no mode force).
+                self._last_commanded_net_sign[coordinator] = None
 
     def _manual_charge_allowance(self, manual: list) -> float | None:
         """Grid charge the given manual batteries may draw under the import cap.

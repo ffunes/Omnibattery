@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [2.1.0b6] - Unreleased
 
 ### Fixed
 
+- **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
 - **AlphaESS SMILE-G3 voltages and grid current** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
 
 ## [2.1.0b5] - 2026-12-23
