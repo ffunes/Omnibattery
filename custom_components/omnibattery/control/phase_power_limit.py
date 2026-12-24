@@ -352,6 +352,10 @@ class PhasePowerLimiter:
         if not sensor_id and limit <= 0:
             snapshot["reason"] = "not_configured"
             snapshot["degraded"] = self._phase_has_three_phase_batteries(phase)
+            if snapshot["degraded"]:
+                snapshot["hold_discharge_w"] = self._hold_discharge_w.get(phase, 0)
+                self._degraded_since.setdefault(phase, dt_util.utcnow())
+                self._log_state_change(snapshot)
             self._snapshots[phase] = snapshot
             return snapshot
         if not sensor_id or limit <= 0:
@@ -733,61 +737,6 @@ class PhasePowerLimiter:
         else:
             self._limited_batteries.pop(coordinator, None)
         return (allowed, 0) if is_charging else (0, allowed)
-        snapshot = self.phase_snapshot(phase)
-        own_limit = _round_down(
-            self._individual_limit(coordinator, is_charging), self.rounding_w
-        )
-        if snapshot.get("reason") == "not_configured":
-            allowed = _round_down(
-                min(float(requested), own_limit),
-                self.rounding_w,
-            )
-            self._limited_batteries.pop(coordinator, None)
-            return (allowed, 0) if is_charging else (0, allowed)
-
-        if snapshot["degraded"]:
-            budget = self._degraded_budget(snapshot, is_charging)
-        else:
-            budget = (
-                snapshot["charge_budget_w"]
-                if is_charging
-                else snapshot["discharge_budget_w"]
-            )
-        other_power = sum(
-            self._commanded_direction_power(other, is_charging)
-            for other in getattr(self.controller, "coordinators", []) or []
-            if (
-                other is not coordinator
-                and self._battery_phase(other) == phase
-                and not getattr(other, "battery_manual_mode_enabled", False)
-            )
-        )
-        allowed = _round_down(
-            min(float(requested), max(0.0, float(budget) - other_power), own_limit),
-            self.rounding_w,
-        )
-        phase_available = max(0.0, float(budget) - other_power)
-        if phase_available < requested:
-            self._record_limited_battery(
-                coordinator,
-                phase,
-                requested,
-                allowed,
-                is_charging,
-                (snapshot.get("reason") or "phase_degraded")
-                if snapshot["degraded"]
-                else "phase_limit",
-            )
-            snapshot["requested_power_w"] = requested
-            snapshot["assigned_power_w"] = allowed if is_charging else -allowed
-            if not snapshot["degraded"]:
-                # A degraded phase has no reading to quote; _log_state_change
-                # already reported it.
-                self._log_limit(snapshot, requested, allowed)
-        else:
-            self._limited_batteries.pop(coordinator, None)
-        return (allowed, 0) if is_charging else (0, allowed)
-
     def _log_state_change(self, snapshot: dict[str, Any]) -> None:
         phase = snapshot.get("phase", "?")
         signature = (
