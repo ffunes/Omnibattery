@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **AlphaESS SMILE-G3 voltages and grid current** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+
 ## [2.1.0b5] - 2026-12-23
 
 ### Added
