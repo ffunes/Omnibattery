@@ -2122,7 +2122,8 @@
         "unassigned": "Unassigned",
         "l1": "L1",
         "l2": "L2",
-        "l3": "L3"
+        "l3": "L3",
+        "three_phase": "Three-phase (L1 + L2 + L3)"
       }
     },
     "predictive_charging_mode": {
@@ -3520,7 +3521,8 @@
           "unassigned": "Unassigned",
           "l1": "L1",
           "l2": "L2",
-          "l3": "L3"
+          "l3": "L3",
+          "three_phase": "Three-phase (L1 + L2 + L3)"
         }
       },
       "autonomous_operating_mode": {
