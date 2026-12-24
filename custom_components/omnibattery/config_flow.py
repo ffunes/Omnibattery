@@ -60,6 +60,7 @@ from .infra.entity_naming import is_omnibattery_solar_entity
 from .infra.device_lookup import get_entry_device
 from .solar_forecast import normalize_solar_forecast_config
 from .const import (
+    PHASE_THREE_PHASE,
     DOMAIN,
     CONF_ENABLE_PREDICTIVE_CHARGING,
     CONF_CHARGING_TIME_SLOT,
@@ -605,6 +606,7 @@ def _battery_phase_schema(default: str | None = None):
                 {"value": PHASE_L1, "label": "L1"},
                 {"value": PHASE_L2, "label": "L2"},
                 {"value": PHASE_L3, "label": "L3"},
+                {"value": PHASE_THREE_PHASE, "label": "Three-phase (L1 + L2 + L3)"},
             ],
             translation_key="battery_phase",
             mode=SelectSelectorMode.DROPDOWN,
@@ -677,7 +679,7 @@ def _phase_assignment_is_valid(value: Any) -> bool:
     """Return whether a stored battery phase is normalized and usable."""
     # Empty values are accepted for legacy entries and normalized to the
     # explicit selector value when the form is submitted.
-    return value in PHASE_VALUES or value == PHASE_UNASSIGNED or value in (None, "")
+    return value in PHASE_VALUES or value in (PHASE_UNASSIGNED, PHASE_THREE_PHASE, None, "")
 
 
 def _soc_selector_limits(
