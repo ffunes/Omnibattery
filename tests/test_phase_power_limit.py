@@ -857,3 +857,10 @@ def test_three_phase_battery_appears_in_diagnostics_for_all_phases():
     assert details["unassigned_batteries"] == []
     for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
         assert details["phases"][phase]["batteries"] == ["Zonneplan Nexus"]
+
+
+
+def test_diagnostics_reports_not_configured_when_no_phase_protection_is_set():
+    limiter = _warning_limiter()
+
+    assert limiter.diagnostics()["state"] == "not_configured"
