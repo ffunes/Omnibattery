@@ -774,7 +774,7 @@ def test_three_phase_battery_is_limited_by_tightest_phase_when_discharging():
     assert allocation[nexus] == 615
 
 
-def test_three_phase_direct_command_uses_all_three_phase_budgets():
+def test_three_phase_direct_charge_command_uses_all_three_phase_budgets():
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
     limiter = _limiter(
@@ -787,6 +787,20 @@ def test_three_phase_direct_command_uses_all_three_phase_budgets():
     )
 
     assert limiter.limit_single_command(nexus, 9000, 0) == (615, 0)
+
+
+def test_three_phase_direct_discharge_command_uses_all_three_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(-24, now=now),
+        },
+        [nexus],
+    )
+
     assert limiter.limit_single_command(nexus, 0, 9000) == (0, 615)
 
 
