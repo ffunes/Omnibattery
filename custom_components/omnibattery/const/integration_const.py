@@ -175,7 +175,8 @@ PHASE_VALUES = (PHASE_L1, PHASE_L2, PHASE_L3)
 # Explicit selector value for a battery that is outside the protected phase
 # layout. Runtime leaves it outside the phase-protection envelope.
 PHASE_UNASSIGNED = "unassigned"
-PHASE_ASSIGNMENT_VALUES = (PHASE_UNASSIGNED, *PHASE_VALUES)
+PHASE_THREE_PHASE = "three_phase"
+PHASE_ASSIGNMENT_VALUES = (PHASE_UNASSIGNED, *PHASE_VALUES, PHASE_THREE_PHASE)
 PHASE_CONFIG = {
     PHASE_L1: (CONF_PHASE_1_CURRENT_SENSOR, CONF_PHASE_1_FUSE_SIZE),
     PHASE_L2: (CONF_PHASE_2_CURRENT_SENSOR, CONF_PHASE_2_FUSE_SIZE),
@@ -187,7 +188,7 @@ DEFAULT_PHASE_FUSE_SIZE_A = 25
 
 def normalize_battery_phase(value: object) -> str:
     """Normalize legacy/missing battery phase data to the selector value."""
-    return value if value in PHASE_VALUES else PHASE_UNASSIGNED
+    return value if value in PHASE_ASSIGNMENT_VALUES else PHASE_UNASSIGNED
 
 
 # Battery set-points are expressed in active watts, while phase protection is
