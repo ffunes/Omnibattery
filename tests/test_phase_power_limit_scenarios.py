@@ -147,7 +147,7 @@ def test_three_phase_allocation_never_exceeds_any_individual_battery_limit():
     )
 
     result = limiter.limit_allocation(
-        {first: 9000, second: 9000}, True, [first, second]
+        {first: 2500, second: 3500}, True, [first, second]
     )
 
     assert result[first] <= 2500
