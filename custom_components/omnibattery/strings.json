@@ -2415,6 +2415,7 @@
         "name": "Three-Phase Protection Status",
         "state": {
           "disabled": "Disabled",
+          "not_configured": "Not configured",
           "active": "Active",
           "limiting": "Limiting Batteries",
           "degraded": "Degraded / Failsafe"
