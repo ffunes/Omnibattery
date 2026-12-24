@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, 'release/**', 'feature/three-phase-battery-protection']
+    branches: [main, 'release/**']
   pull_request:
 
 jobs:
