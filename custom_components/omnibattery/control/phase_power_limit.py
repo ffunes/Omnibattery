@@ -732,7 +732,9 @@ class PhasePowerLimiter:
             return (planned[1], 0) if is_charging else (0, planned[1])
 
         phase = self._battery_phase(coordinator)
-        own_limit = _round_down(self._individual_limit(coordinator, is_charging), self.rounding_w)
+        own_limit = _round_down(
+            self._individual_limit(coordinator, is_charging), self.rounding_w
+        )
         if phase == PHASE_THREE_PHASE:
             phase_rooms = []
             phase_snapshots = []
@@ -743,8 +745,10 @@ class PhasePowerLimiter:
                 elif snapshot.get("reason") == "not_configured":
                     budget = 0
                 else:
-                    budget = float(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
-                        other_power = sum(
+                    budget = float(
+                        snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
+                    )
+                other_power = sum(
                     self._commanded_direction_power(other, is_charging)
                     * (1 / 3 if self._battery_phase(other) == PHASE_THREE_PHASE else 1)
                     for other in getattr(self.controller, "coordinators", []) or []
@@ -784,7 +788,11 @@ class PhasePowerLimiter:
             allowed = _round_down(min(float(requested), own_limit), self.rounding_w)
             self._limited_batteries.pop(coordinator, None)
             return (allowed, 0) if is_charging else (0, allowed)
-        budget = self._degraded_budget(snapshot, is_charging) if snapshot["degraded"] else snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
+        budget = (
+            self._degraded_budget(snapshot, is_charging)
+            if snapshot["degraded"]
+            else snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
+        )
         other_power = sum(
             self._commanded_direction_power(other, is_charging)
             for other in getattr(self.controller, "coordinators", []) or []
