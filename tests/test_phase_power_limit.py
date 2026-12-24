@@ -23,6 +23,7 @@ from custom_components.omnibattery.const import (
     PHASE_L2,
     PHASE_L3,
     PHASE_UNASSIGNED,
+    PHASE_THREE_PHASE,
     SLOT_MODE_MANUAL,
 )
 from custom_components.omnibattery.control import (
@@ -734,3 +735,111 @@ def test_a_lasting_degradation_is_reported_in_repairs(monkeypatch):
     # from before a restart); the recovery then deletes the L1 issue itself.
     assert deleted[-1][0][2].endswith(f"_{PHASE_L1}")
 
+
+
+
+def test_three_phase_battery_is_limited_by_tightest_phase_when_charging():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(24, now=now),
+        },
+        [nexus],
+    )
+
+    allocation = limiter.limit_allocation({nexus: 9000}, True, [nexus])
+
+    # L3 has only 1 A / 205 W of phase headroom; the three-phase setpoint
+    # therefore cannot exceed three times that per-phase budget.
+    assert allocation[nexus] == 615
+
+
+def test_three_phase_battery_is_limited_by_tightest_phase_when_discharging():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(-24, now=now),
+        },
+        [nexus],
+    )
+
+    allocation = limiter.limit_allocation({nexus: 9000}, False, [nexus])
+
+    assert allocation[nexus] == 615
+
+
+def test_three_phase_direct_command_uses_all_three_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(24, now=now),
+        },
+        [nexus],
+    )
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (615, 0)
+    assert limiter.limit_single_command(nexus, 0, 9000) == (0, 615)
+
+
+def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    nexus.data["battery_power"] = 3000
+    phase_current = 1000 / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    assert limiter.phase_snapshot(PHASE_L1)["base_a"] == pytest.approx(0, abs=0.01)
+    assert limiter.phase_snapshot(PHASE_L2)["base_a"] == pytest.approx(0, abs=0.01)
+    assert limiter.phase_snapshot(PHASE_L3)["base_a"] == pytest.approx(0, abs=0.01)
+
+
+def test_three_phase_battery_requires_all_three_phase_sensors():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+    limiter.hass.states._states["sensor.l2"] = _state("unavailable", now=now)
+
+    assert limiter.phase_snapshot(PHASE_L2)["degraded"] is True
+    assert limiter.limit_allocation({nexus: 3000}, True) == {nexus: 0}
+
+
+def test_three_phase_battery_appears_in_diagnostics_for_all_phases():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+
+    details = limiter.diagnostics()
+
+    assert details["unassigned_batteries"] == []
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert details["phases"][phase]["batteries"] == ["Zonneplan Nexus"]
