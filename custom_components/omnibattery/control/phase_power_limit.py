@@ -697,7 +697,7 @@ class PhasePowerLimiter:
         own_limit = _round_down(self._individual_limit(coordinator, is_charging), self.rounding_w)
         if phase == PHASE_THREE_PHASE:
             phase_rooms = []
-            limiting_snapshot = None
+            phase_snapshots = []
             for physical_phase in PHASE_VALUES:
                 snapshot = self.phase_snapshot(physical_phase)
                 if snapshot["degraded"]:
@@ -708,11 +708,25 @@ class PhasePowerLimiter:
                     budget = float(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
                 other_power = sum(self._commanded_direction_power(other, is_charging) * (1 / 3 if self._battery_phase(other) == PHASE_THREE_PHASE else 1) for other in getattr(self.controller, "coordinators", []) or [] if other is not coordinator and physical_phase in self._battery_phases(other) and not getattr(other, "battery_manual_mode_enabled", False))
                 phase_rooms.append(max(0.0, budget - other_power))
-                if limiting_snapshot is None or phase_rooms[-1] < phase_rooms[0]:
-                    limiting_snapshot = snapshot
-            allowed = _round_down(min(float(requested), 3 * min(phase_rooms, default=0), own_limit), self.rounding_w)
+                phase_snapshots.append(snapshot)
+            limiting_snapshot = (
+                phase_snapshots[phase_rooms.index(min(phase_rooms))]
+                if phase_rooms else None
+            )
+            allowed = _round_down(
+                min(float(requested), 3 * min(phase_rooms, default=0), own_limit),
+                self.rounding_w,
+            )
             if allowed < requested:
-                self._record_limited_battery(coordinator, PHASE_THREE_PHASE, requested, allowed, is_charging, (limiting_snapshot.get("reason") or "phase_degraded") if limiting_snapshot and limiting_snapshot["degraded"] else "phase_limit")
+                reason = (
+                    (limiting_snapshot.get("reason") or "phase_degraded")
+                    if limiting_snapshot and limiting_snapshot["degraded"]
+                    else "phase_limit"
+                )
+                self._record_limited_battery(
+                    coordinator, PHASE_THREE_PHASE, requested, allowed,
+                    is_charging, reason,
+                )
             else:
                 self._limited_batteries.pop(coordinator, None)
             return (allowed, 0) if is_charging else (0, allowed)
@@ -825,6 +839,10 @@ class PhasePowerLimiter:
             if snapshot.get("degraded")
             and (snapshot.get("configured") or phase_batteries.get(phase))
         ]
+        configured_phases = [
+            phase for phase, snapshot in phases.items()
+            if snapshot.get("configured")
+        ]
         if not self.enabled:
             state = "disabled"
             limited_details = []
@@ -832,6 +850,8 @@ class PhasePowerLimiter:
             state = "degraded"
         elif limited_details:
             state = "limiting"
+        elif not configured_phases and not any(phase_batteries.values()):
+            state = "not_configured"
         else:
             state = "active"
 
