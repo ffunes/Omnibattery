@@ -11,6 +11,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .no_battery import entities_for
 from .const import (
+    PHASE_THREE_PHASE,
     DOMAIN,
     CONF_BATTERY_PHASE,
     CONF_BATTERY_VERSION,
