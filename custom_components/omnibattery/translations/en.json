@@ -156,7 +156,7 @@
       },
       "phase_assignments": {
         "title": "Battery {battery_num} phase assignment",
-        "description": "Select the physical AC phase where {battery_name} is connected, or choose Unassigned if it is not connected to a protected phase. Omnibattery cannot discover this wiring automatically.",
+        "description": "Select L1, L2 or L3 for a single-phase battery, Three-phase (L1 + L2 + L3) for a balanced three-phase battery, or Unassigned to bypass phase protection. Omnibattery cannot discover this wiring automatically.",
         "data": {
           "battery_phase": "Physical battery phase"
         }
@@ -305,7 +305,7 @@
           "charge_hysteresis_percent": "Always on (minimum 2%). After reaching the top, the battery won't charge again until SOC drops to (Max SOC − hysteresis). Ex: Max SOC 100% with 2% = no charge until 98%.",
           "full_charge_voltage_taper_enabled": "When the target is 100%, limit charge to 200 W from 3.48 V max cell voltage. Venus E models stop at 3.60 V to measure imbalance after 60 seconds; Venus A/D with coupled packs keep charging at 200 W until the BMS cuts off.",
           "battery_capacity_kwh": "Nominal usable capacity of the battery pack. Used to calculate stored energy and efficiency from SOC. Set 0 for automatic detection from supported battery models/packs. Enter a positive value to override detection or if the packs are unknown. Sessy requires its actual capacity.",
-          "battery_phase": "Physical AC phase (L1/L2/L3) where this battery is wired, or Unassigned when it is outside the protected phase layout. An unassigned battery is outside the three-phase envelope and continues normal automatic operation.",
+          "battery_phase": "Physical AC connection: select L1/L2/L3 for a single-phase battery or Three-phase (L1 + L2 + L3) for a balanced three-phase battery. Unassigned remains outside the phase-protection envelope.",
           "dc_pv_connected": "Venus A/D only. Enable this when solar panels are wired to the battery's MPPT inputs. Disable it when those inputs are unused so battery power remains based on AC power without adding MPPT production.",
           "track_mac": "The MAC address is the battery's permanent hardware address: unlike the IP address above, it never changes. Home Assistant uses it to find the battery again and update the IP address by itself. Behind a Wi-Fi-to-LAN bridge or a powerline adapter the address you see is the adapter's own, shared with everything behind it, so tracking only works while a single battery sits behind that adapter.",
           "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available.",
