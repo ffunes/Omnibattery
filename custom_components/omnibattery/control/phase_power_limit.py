@@ -793,11 +793,16 @@ class PhasePowerLimiter:
             if snapshot["degraded"]
             else snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
         )
+        # A three-phase battery contributes one third of its aggregate
+        # command to each physical phase. Include it when limiting a
+        # single-phase command, just as the three-phase branch above includes
+        # single-phase batteries in its per-phase budget.
         other_power = sum(
             self._commanded_direction_power(other, is_charging)
+            * (1 / 3 if self._battery_phase(other) == PHASE_THREE_PHASE else 1)
             for other in getattr(self.controller, "coordinators", []) or []
             if other is not coordinator
-            and self._battery_phase(other) == phase
+            and phase in self._battery_phases(other)
             and not getattr(other, "battery_manual_mode_enabled", False)
         )
         allowed = _round_down(min(float(requested), max(0.0, float(budget) - other_power), own_limit), self.rounding_w)
