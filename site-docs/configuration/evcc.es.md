@@ -50,7 +50,7 @@ Qué supone cada modo de evcc para el plan de la batería:
 evcc también puede controlar una batería de casa, por ejemplo con su plantilla Marstek Venus E, que escribe los registros de modo de la batería. Omnibattery tiene que ser el único que da órdenes a la batería:
 
 - En evcc, deja desactivados el bloqueo de descarga de la batería y la carga desde la red.
-- Mejor aún, que evcc solo lea la batería, o déjala fuera de evcc.
+- Mejor aún, deja la batería fuera de evcc, o que evcc solo la lea desde sus sensores de Home Assistant. Leerla por Modbus le quita una conexión a Omnibattery, y una Venus v3 solo tiene una.
 
 ## Qué verás
 
