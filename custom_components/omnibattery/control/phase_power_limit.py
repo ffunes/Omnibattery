@@ -904,10 +904,8 @@ class PhasePowerLimiter:
             if snapshot.get("degraded")
             and (snapshot.get("configured") or phase_batteries.get(phase))
         ]
-        configured_phases = [
-            phase for phase, snapshot in phases.items()
-            if snapshot.get("configured")
-        ]
+        # A managed EV charger is held to the phase limits without a battery there.
+        has_charger = getattr(self.controller, "_ev_charging_mgr", None) is not None
         if not self.enabled:
             state = "disabled"
             limited_details = []
@@ -915,12 +913,10 @@ class PhasePowerLimiter:
             state = "degraded"
         elif limited_details:
             state = "limiting"
-        # Phase meters and fuse limits alone do not mean protection is
-        # operational: at least one battery must be assigned to a phase so
-        # the limiter can actually constrain its automatic commands.
-        elif not any(phase_batteries.values()):
-            state = "not_configured"
-        elif not configured_phases:
+        elif not any(
+            snapshot["configured"] and (phase_batteries[phase] or has_charger)
+            for phase, snapshot in phases.items()
+        ):
             state = "not_configured"
         else:
             state = "active"
