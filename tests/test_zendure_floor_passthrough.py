@@ -204,3 +204,46 @@ def test_fading_sun_lowers_the_cap_before_the_pack_covers_it():
     assert [_step(ctrl, pro, 140) for _ in range(3)] == [120] * 3
     _step(ctrl, pro, 0)  # sunset
     assert [_step(ctrl, pro, 0) for _ in range(3)] == [0] * 3
+
+
+def _reports(pro, *, output, solar, battery):
+    pro.data.update(
+        ac_mode=2, output_limit=output, solar_power=solar, battery_power=battery
+    )
+
+
+@pytest.mark.parametrize(
+    ("output", "solar", "battery"),
+    [
+        (50, 35, 0), (50, 36, 0), (30, 26, 0), (40, 35, 0), (40, 31, 0),
+        (40, 34, 0), (55, 40, 0), (50, 39, 0), (40, 26, 0), (35, 27, -7),
+    ],
+)
+def test_a_dip_in_the_sun_keeps_a_power_the_unit_can_hold(output, solar, battery):
+    """#1087: the readings before 10 of the 12 stops measured with 2.1.0b4.
+
+    Each one was answered with 5-20 W; the unit then read 0 W of panels and the
+    battery was stopped and started again.
+    """
+    pro = _pro()
+    _reports(pro, output=output, solar=solar, battery=battery)
+    assert _discharge(_controller([pro]), 450) == {pro: 25}
+
+
+@pytest.mark.parametrize(("solar", "expected"), [(39, None), (42, None), (45, 25)])
+def test_no_start_with_less_than_the_unit_can_hold(solar, expected):
+    """#1087: the other 2 stops followed a start at 20 W, with 39 and 42 W of sun."""
+    pro = _pro(solar=solar)
+    assert _discharge(_controller([pro]), 450).get(pro) == expected
+
+
+@pytest.mark.parametrize(
+    ("solar", "battery"), [(0, 0), (0, -25), (10, -15)], ids=["dark", "night", "dusk"]
+)
+def test_the_pack_does_not_replace_lost_sun(solar, battery):
+    pro = _pro()
+    _reports(pro, output=25, solar=25, battery=0)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 25}  # positive control
+    _reports(pro, output=25, solar=solar, battery=battery)
+    assert _discharge(ctrl, 450) == {}
