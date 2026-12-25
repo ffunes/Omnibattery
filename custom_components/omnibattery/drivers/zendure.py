@@ -140,6 +140,9 @@ _FLOOR_PASSTHROUGH_MODELS: frozenset[str] = frozenset({ZENDURE_MODEL_2400AC_PRO}
 _FLOOR_PASSTHROUGH_MARGIN_W = 20
 # Panel power this close to the output setpoint may be throttled to it (#1087).
 _FLOOR_THROTTLED_RATIO = 0.9
+# Lowest setpoint the unit holds at the floor: at 20 W or less it cut its output
+# and read 0 W of panels within 7 s, 25 W ran for a minute (#1087).
+_FLOOR_PASSTHROUGH_MIN_W = 25
 # AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
 # unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
 # 800's DC PV: into the pack first, the rest out of the AC port.
@@ -1212,14 +1215,16 @@ class ZendureLocalDriver(BatteryDriver):
         # the current output while the pack adds nothing to it.
         output = -(self.net_power_from_data(data) or 0)
         battery = data.get("battery_power")
-        if (
-            output > 0
-            and solar >= _FLOOR_THROTTLED_RATIO * output
-            and battery is not None
-            and battery >= 0
+        pack_idle = battery is not None and battery >= 0
+        if output > 0 and pack_idle and solar >= _FLOOR_THROTTLED_RATIO * output:
+            passthrough = max(passthrough, output)
+        # While running, a dip in the sun lowers the output no further than the unit
+        # can hold: it follows the panels below the setpoint without using the pack.
+        if output > 0 and (
+            solar >= _FLOOR_PASSTHROUGH_MIN_W or (solar > 0 and pack_idle)
         ):
-            return max(passthrough, output)
-        return passthrough
+            passthrough = max(passthrough, _FLOOR_PASSTHROUGH_MIN_W)
+        return passthrough if passthrough >= _FLOOR_PASSTHROUGH_MIN_W else 0
 
     @property
     def control_dependency_keys(self) -> frozenset:
