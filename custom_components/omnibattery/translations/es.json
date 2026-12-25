@@ -2419,6 +2419,7 @@
         "name": "Estado de la Protección Trifásica",
         "state": {
           "disabled": "Desactivada",
+          "not_configured": "No configurada",
           "active": "Activa",
           "limiting": "Limitando baterías",
           "degraded": "Degradada / modo seguro"
