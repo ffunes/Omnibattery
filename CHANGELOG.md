@@ -9,9 +9,10 @@
 ### Fixed
 
 - **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
-- **AlphaESS SMILE-G3 voltages and grid current** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
 - **SolarFlow 2400 Pro relay at min SOC, second part** (#1087): a small dip in the sun no longer stops and restarts the panel power passed to the house. It now starts from about 45 W of sun.
 - **Three-phase protection no longer says *Active* when it protects nothing** (#1101): with the switch on but no phase set up, or no battery assigned to a phase that is, *Three-Phase Protection Status* now says *Not configured*. Thanks to @stefanduiker88.
+- **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+- **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
 
 ## [2.1.0b5] - 2026-12-23
 
