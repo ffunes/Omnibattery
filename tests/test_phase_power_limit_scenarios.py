@@ -38,8 +38,11 @@ def test_three_phase_and_single_phase_batteries_share_the_tightest_phase_budget(
     ("currents", "charging", "expected"),
     [
         ((26, 0, 0), True, 0),
-        ((26, 0, 0), False, 5175),
-        ((-26, 0, 0), True, 5175),
+        # Discharging counteracts the 26 A import, so the 9 kW battery
+        # request is safe and remains bounded by its own power limit.
+        ((26, 0, 0), False, 9000),
+        # Charging counteracts the 26 A export, so the 9 kW request is safe.
+        ((-26, 0, 0), True, 9000),
         ((-26, 0, 0), False, 0),
     ],
 )
@@ -78,11 +81,20 @@ def test_three_phase_direct_command_accounts_for_existing_single_phase_command()
     assert limiter.limit_single_command(nexus, 20000, 0) == (6525, 0)
 
 
-def test_single_phase_direct_command_accounts_for_one_third_of_three_phase_command():
+@pytest.mark.parametrize(
+    ("is_charging", "expected"),
+    [(True, (4175, 0)), (False, (0, 4175))],
+)
+def test_single_phase_direct_command_accounts_for_one_third_of_three_phase_command(
+    is_charging, expected
+):
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
-    nexus.commanded_charge_power = 3000
     l1 = FakeCoordinator("L1 battery", PHASE_L1, max_power=6000)
+    if is_charging:
+        nexus.commanded_charge_power = 3000
+    else:
+        nexus.commanded_discharge_power = 3000
     limiter = _limiter(
         {
             "sensor.l1": _state(0, now=now),
@@ -92,7 +104,12 @@ def test_single_phase_direct_command_accounts_for_one_third_of_three_phase_comma
         [nexus, l1],
     )
 
-    assert limiter.limit_single_command(l1, 6000, 0) == (4175, 0)
+    # The existing 3 kW three-phase command occupies 1 kW of L1's
+    # 5.175 kW phase budget, leaving 4.175 kW for the single-phase battery.
+    command = limiter.limit_single_command(
+        l1, 6000 if is_charging else 0, 0 if is_charging else 6000
+    )
+    assert command == expected
 
 
 def test_three_phase_battery_is_blocked_if_any_required_phase_is_unconfigured():
