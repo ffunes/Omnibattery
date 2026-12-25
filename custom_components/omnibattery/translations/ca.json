@@ -2419,6 +2419,7 @@
         "name": "Estat de la Protecció Trifàsica",
         "state": {
           "disabled": "Desactivada",
+          "not_configured": "Sense configurar",
           "active": "Activa",
           "limiting": "Limitant bateries",
           "degraded": "Degradada / mode segur"

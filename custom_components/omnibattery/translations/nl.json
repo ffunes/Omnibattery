@@ -2419,6 +2419,7 @@
         "name": "Status Driefasige Beveiliging",
         "state": {
           "disabled": "Uitgeschakeld",
+          "not_configured": "Niet geconfigureerd",
           "active": "Actief",
           "limiting": "Batterijen begrensd",
           "degraded": "Gedegradeerd / veilige modus"
