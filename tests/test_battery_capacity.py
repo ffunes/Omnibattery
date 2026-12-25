@@ -29,7 +29,7 @@ def test_system_power_definitions_cover_ten_max_power_batteries():
         definition["key"]: definition for definition in CONFIG_NUMBER_DEFINITIONS
     }
 
-    assert MAX_SYSTEM_POWER_W == 25_000
+    assert MAX_SYSTEM_POWER_W == 36_000
     assert definitions[CONF_SYSTEM_MAX_CHARGE_POWER]["max"] == MAX_SYSTEM_POWER_W
     assert definitions[CONF_SYSTEM_MAX_DISCHARGE_POWER]["max"] == MAX_SYSTEM_POWER_W
     assert (

@@ -26,7 +26,7 @@ SCAN_INTERVAL = {
 # Battery version support
 CONF_BATTERY_VERSION = "battery_version"
 CONF_DC_PV_CONNECTED = "dc_pv_connected"
-SUPPORTED_VERSIONS = ["v2", "v3", "vA", "vD"]
+SUPPORTED_VERSIONS = ["v2", "v3", "vEMax", "vA", "vD"]
 
 # Modbus slave/unit id. Default 1 (Marstek factory default for a direct
 # connection). A Modbus TCP proxy that fans out to several batteries on one
@@ -51,6 +51,7 @@ CONF_RS485_GATEWAY = "rs485_gateway"
 MAX_POWER_BY_VERSION = {
     "v2": 2500,
     "v3": 2500,
+    "vEMax": 3600,
     "vA": 1500,
     "vD": 2500,
 }

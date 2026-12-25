@@ -35,6 +35,20 @@ REGISTER_MAP = {
         "user_work_mode": 43000,
         "backup_function": 41200,
     },
+    "vEMax": {
+        "rs485_control": 42000,
+        "force_mode": 42010,
+        "set_charge_power": 42020,
+        "set_discharge_power": 42021,
+        "charging_cutoff_capacity": None,       # NOT AVAILABLE - software enforcement
+        "discharging_cutoff_capacity": None,    # NOT AVAILABLE - software enforcement
+        "max_charge_power": 44002,
+        "max_discharge_power": 44003,
+        "battery_soc": 37005,
+        "battery_power": 30001,
+        "user_work_mode": 43000,
+        "backup_function": 41200,
+    },
     "vA": {
         "rs485_control": 42000,
         "force_mode": 42010,
@@ -69,6 +83,7 @@ REGISTER_MAP = {
 MESSAGE_WAIT_MS = {
     "v2": 50,
     "v3": 150,  # Firmware v3 requires minimum 150ms between messages
+    "vEMax": 150,
     "vA": 150,
     "vD": 150,
 }
@@ -112,6 +127,7 @@ MESSAGE_WAIT_MS_RS485_GATEWAY = 30
 READ_TIMEOUT_S = {
     "v2": 10,
     "v3": 3,
+    "vEMax": 3,
     "vA": 3,
     "vD": 6,
 }

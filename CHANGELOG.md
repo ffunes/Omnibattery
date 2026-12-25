@@ -5,6 +5,7 @@
 ### Added
 
 - **Grid-charge slots are sized with the charge power each battery actually holds** (#1021): a battery that holds less than its configured power over a whole grid charge — derated by the Temperature Charge Limit during its own run, or by its BMS in the cold (#978) — left the plan short (one night: 1.8 of 2.4 kW for four hours, 2.9 kWh short). Omnibattery now records the power each battery delivers while it is asked for its full power, outside the last 5 % below the SOC it charges to (100 % during a Weekly Full Charge), including while the Temperature Charge Limit moves its power, and plans with the median of its last 7 grid charges, weighted by their length, once 3 from the last 30 days are recorded and when it is at least 10 % below the configured power, never below 20 % of it. Time paced to a period's target or in manual control does not count. Solar surplus is still planned to charge at the configured power, and so is the solar headroom kept for negative export prices. No setting; `learned_charge_power` on **Predictive Charging Active** shows the power per battery. Thanks to @cmseasy.
+- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3; more than 2500 W has not been tested on a real battery yet. Thanks to @daniellieuw.
 
 ### Changed
 

@@ -106,7 +106,10 @@ def slot_power_ceiling_by_version(battery_config) -> Optional[int]:
 
 # Firmware families that share the v3 quirks: single TCP slot, int16 power, no
 # hardware SOC cut-off registers, packet correction.
-_V3_FAMILY = ("v3", "vA", "vD")
+_V3_FAMILY = ("v3", "vEMax", "vA", "vD")
+
+# The Venus E Max is a v3 with 3600 W and 10 cells: same register map.
+_VENUS_E_V3_MAP = ("v3", "vEMax")
 
 # Venus E v3 BMS telemetry keys that cannot legitimately be 0 while the BMS
 # answers over CAN. On firmware 151, a BMS CAN timeout clears both the
@@ -114,7 +117,7 @@ _V3_FAMILY = ("v3", "vA", "vD")
 # Silence state toggles solely on the atomic 2 s cell-extrema block (37007/37008)
 # so 5 s / 30 s groups cannot oscillate it during staged recovery. Live BMS
 # values are held for at most _MAX_BMS_SILENCE_HOLD_S so lasting BMS outages
-# surface rather than freezing stale SOC forever. Scoped to ``v3`` because
+# surface rather than freezing stale SOC forever. Scoped to the v3 map because
 # multi-pack Venus A/D map 37007/37008 to pack 1 only and probe absent slots as 0.
 _BMS_LIVENESS_KEYS = frozenset({"max_cell_voltage", "min_cell_voltage"})
 _NONZERO_BMS_KEYS = (
@@ -166,10 +169,11 @@ _FORCE_NONE = 0
 _FORCE_CHARGE = 1
 _FORCE_DISCHARGE = 2
 
-# Venus E v2/v3 expose the max-power register in the Marstek app as a two-value
-# hardware selector. The integration may still keep a lower user software cap.
+# The Venus E models expose the max-power register in the Marstek app as a
+# two-value hardware selector: 800 W or the model's maximum. The integration may
+# still keep a lower user software cap.
+_POWER_CAP_SELECTOR_VERSIONS = ("v2", "v3", "vEMax")
 _VENUS_E_POWER_CAP_LOW_W = 800
-_VENUS_E_POWER_CAP_HIGH_W = 2500
 
 # RS485 control-mode toggle. The rs485_control register is a write-command
 # register, not a plain bool: 0x55AA enables external (Modbus) control, 0x55BB
@@ -207,17 +211,19 @@ def _load_definitions(version: str) -> dict[str, list[dict]]:
         BUTTON_DEFINITIONS,
     )
 
-    if version == "v3":
+    if version in _VENUS_E_V3_MAP:
         from ..const import (
             SENSOR_DEFINITIONS_V3,
+            SENSOR_DEFINITIONS_VEMAX,
             NUMBER_DEFINITIONS_V3,
+            NUMBER_DEFINITIONS_VEMAX,
             SELECT_DEFINITIONS_V3,
             SWITCH_DEFINITIONS_V3,
             BINARY_SENSOR_DEFINITIONS_V3,
             BUTTON_DEFINITIONS_V3,
         )
-        sensor = SENSOR_DEFINITIONS_V3
-        number = NUMBER_DEFINITIONS_V3
+        sensor = SENSOR_DEFINITIONS_V3 if version == "v3" else SENSOR_DEFINITIONS_VEMAX
+        number = NUMBER_DEFINITIONS_V3 if version == "v3" else NUMBER_DEFINITIONS_VEMAX
         select = SELECT_DEFINITIONS_V3
         switch = SWITCH_DEFINITIONS_V3
         binary_sensor = BINARY_SENSOR_DEFINITIONS_V3
@@ -427,13 +433,11 @@ class MarstekModbusDriver(BatteryDriver):
             optional_dc_pv_input=version in ("vA", "vD"),
             bms_owns_top_cutoff=coupled_packs,
             sequential_pack_fill=coupled_packs,
-            soc_decimals=1 if version in ("v3", "vA", "vD") else None,
+            soc_decimals=1 if version in _V3_FAMILY else None,
             # A stored serial port is a serial link, not an IP address.
             ip_addressed=cls.TRAITS.ip_addressed
             and not (battery_config.get("serial_port") or "").strip(),
-            # v2/v3 only: their app max-power setting is an 800/2500 W selector.
-            hardware_power_cap_choices=resolve_battery_version(battery_config)
-            in ("v2", "v3"),
+            hardware_power_cap_choices=version in _POWER_CAP_SELECTOR_VERSIONS,
         )
         # v3/vA/vD enforce the SOC limits in software, so the 30 % of the v2
         # register doesn't apply: the config flow offers what the SOC limit
@@ -793,6 +797,7 @@ class MarstekModbusDriver(BatteryDriver):
     _MODEL_LABELS: dict[str, str] = {
         "v2": "Venus E v2",
         "v3": "Venus E v3",
+        "vEMax": "Venus E Max",
         "vA": "Venus A",
         "vD": "Venus D",
     }
@@ -857,7 +862,7 @@ class MarstekModbusDriver(BatteryDriver):
     @property
     def supplemental_discharge_dependency_keys(self) -> frozenset[str]:
         """Telemetry needed to supplement Venus E v3's discharge counter."""
-        if self._version != "v3":
+        if self._version not in _VENUS_E_V3_MAP:
             return frozenset()
         return frozenset({"ac_offgrid_power", "inverter_state"})
 
@@ -1095,9 +1100,9 @@ class MarstekModbusDriver(BatteryDriver):
         5 s / 30 s groups cannot oscillate it. Live BMS values are held for
         at most ``_MAX_BMS_SILENCE_HOLD_S`` so a lasting BMS fault surfaces;
         nominal capacity (``battery_total_energy``) stays protected from 0.
-        Scoped to ``v3`` because Venus A/D map 37007/37008 to pack 1 only.
+        Scoped to the v3 map because Venus A/D map 37007/37008 to pack 1 only.
         """
-        if self._version != "v3":
+        if self._version not in _VENUS_E_V3_MAP:
             return frozenset()
 
         now = time.monotonic()
@@ -1121,13 +1126,14 @@ class MarstekModbusDriver(BatteryDriver):
                 self._bms_silent_since = now
                 self._bms_hold_expired_logged = False
                 _LOGGER.warning(
-                    "Marstek Venus E v3 BMS reports zeroed telemetry (likely BMS CAN "
+                    "Marstek %s BMS reports zeroed telemetry (likely BMS CAN "
                     "timeout); holding last known BMS values for up to %d s.",
+                    self.model_label,
                     int(_MAX_BMS_SILENCE_HOLD_S),
                 )
         elif saw_live and not saw_silent:
             if was_silent:
-                _LOGGER.info("Marstek Venus E v3 BMS telemetry recovered.")
+                _LOGGER.info("Marstek %s BMS telemetry recovered.", self.model_label)
                 self._bms_recovered_at = now
             self._bms_silent_since = None
             self._bms_hold_expired_logged = False
@@ -1139,8 +1145,9 @@ class MarstekModbusDriver(BatteryDriver):
         if hold_expired and not self._bms_hold_expired_logged:
             self._bms_hold_expired_logged = True
             _LOGGER.warning(
-                "Marstek Venus E v3 BMS has remained silent for over %d s; "
+                "Marstek %s BMS has remained silent for over %d s; "
                 "stopping placeholder hold for live BMS telemetry.",
+                self.model_label,
                 int(_MAX_BMS_SILENCE_HOLD_S),
             )
 
@@ -1392,7 +1399,8 @@ class MarstekModbusDriver(BatteryDriver):
     def _normalize_power_cap(self, key: str, value: int) -> int:
         """Map a requested Venus E max-power cap to the app's register values.
 
-        Venus E v2/v3 accept only 800 W or 2500 W in these hardware registers.
+        The Venus E models accept only 800 W or their maximum (2500 W, E Max
+        3600 W) in these hardware registers.
         The requested value remains the integration's software limit; this
         conversion only changes what is sent to the battery.
         """
@@ -1402,14 +1410,14 @@ class MarstekModbusDriver(BatteryDriver):
             "max_discharge_power",
         ):
             return min(value, self._capabilities.max_charge_power_w)
-        if self._version not in ("v2", "v3"):
+        if self._version not in _POWER_CAP_SELECTOR_VERSIONS:
             return value
         if key not in ("max_charge_power", "max_discharge_power"):
             return value
         return (
             _VENUS_E_POWER_CAP_LOW_W
             if value <= _VENUS_E_POWER_CAP_LOW_W
-            else _VENUS_E_POWER_CAP_HIGH_W
+            else MAX_POWER_BY_VERSION[self._version]
         )
 
     def ac_register_power_w(self, data: dict):
