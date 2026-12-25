@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -516,6 +518,43 @@ def test_protection_diagnostics_report_limited_and_unassigned_batteries():
     disabled = limiter.diagnostics()
     assert disabled["state"] == "disabled"
     assert disabled["limited_batteries"] == []
+
+
+@pytest.mark.parametrize(
+    ("configured_phases", "battery_phase", "charger", "expected"),
+    [
+        ((), PHASE_UNASSIGNED, False, "not_configured"),
+        ((), PHASE_L1, True, "not_configured"),
+        ((PHASE_L1,), PHASE_UNASSIGNED, False, "not_configured"),
+        ((PHASE_L1,), PHASE_L2, False, "not_configured"),
+        ((PHASE_L1,), PHASE_L1, False, "active"),
+        # A managed charger is cut at the phase limit without any battery there.
+        ((PHASE_L1,), PHASE_UNASSIGNED, True, "active"),
+    ],
+)
+def test_status_is_not_configured_when_no_phase_can_limit_anything(
+    configured_phases, battery_phase, charger, expected
+):
+    """#1101: the switch alone must not read as a working protection."""
+    limiter = _limiter(
+        {"sensor.l1": _state(5)},
+        [FakeCoordinator("Battery", battery_phase)],
+        configured_phases=configured_phases,
+    )
+    if charger:
+        limiter.controller._ev_charging_mgr = object()
+
+    assert limiter.diagnostics()["state"] == expected
+
+
+def test_protection_status_states_are_translated_in_every_language():
+    root = Path(phase_power_limit_module.__file__).parents[1]
+    for path in [root / "strings.json", *sorted((root / "translations").glob("*.json"))]:
+        strings = json.loads(path.read_text(encoding="utf-8"))
+        states = strings["entity"]["sensor"]["three_phase_protection_status"]["state"]
+        assert set(states) == {
+            "disabled", "not_configured", "active", "limiting", "degraded"
+        }, path.name
 
 
 def test_three_phase_protection_sensor_exposes_status_and_attributes():
