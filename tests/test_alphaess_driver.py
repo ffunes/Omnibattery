@@ -546,6 +546,24 @@ async def test_pack_voltages_follow_the_resolution_of_the_unit(raw, volts):
     assert values == dict(zip(_VOLTAGE_KEYS, volts))
 
 
+@pytest.mark.parametrize(
+    ("voltages", "raw", "amps"),
+    [
+        # SMILE-G3 (#1094), charging 5009 W at 203.6 V and discharging 5036 W at 196.7 V.
+        ((2036, 2160, 1740), (65290, 338, 523), (-24.6, 33.8, 52.3)),
+        ((1967, 2160, 1740), (256, 219, 523), (25.6, 21.9, 52.3)),
+        ((260, 288, 240), (286, 1247, 1566), (2.86, 12.47, 15.66)),   # reference unit, 745 W
+    ],
+)
+async def test_pack_currents_follow_the_resolution_of_the_unit(voltages, raw, amps):
+    battery = list(BATTERY_HALF)
+    battery[0x00], battery[0x13], battery[0x14] = voltages
+    battery[0x01], battery[0x11], battery[0x12] = raw
+    keys = ["battery_current", "bms_max_charge_current", "bms_max_discharge_current"]
+    values = await _published(_fake_client({0x0100: battery}), keys)
+    assert values == dict(zip(keys, amps))
+
+
 @pytest.mark.parametrize(("raw", "amps"), [(65526, -1.0), (65467, -6.9), (43, 4.3)])
 async def test_grid_current_is_signed(raw, amps):
     inverter = list(INVERTER_CHARGE)
