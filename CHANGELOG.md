@@ -13,6 +13,7 @@
 - **Three-phase protection no longer says *Active* when it protects nothing** (#1101): with the switch on but no phase set up, or no battery assigned to a phase that is, *Three-Phase Protection Status* now says *Not configured*. Thanks to @stefanduiker88.
 - **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
 - **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
+- **A battery could keep its last power order after a reload or removal**: when its last reading had just failed, Omnibattery skipped the final stop. It now tries it once, for up to 10 seconds, and says in the log if the battery did not confirm.
 
 ## [2.1.0b5] - 2026-12-23
 

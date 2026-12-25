@@ -14237,6 +14237,25 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     return True
 
 
+# Longest an unanswering battery may hold an unload: one connection attempt plus
+# the stop, with room for one retry inside the driver.
+_UNREACHABLE_STOP_TIMEOUT_S = 10.0
+
+
+async def _async_stop_unreachable(coordinator) -> bool:
+    """Try once to idle a battery whose last poll failed; False if it did not confirm."""
+    async def _stop() -> bool:
+        driver = coordinator.driver
+        if not driver.connected and not await driver.connect():
+            return False
+        return await coordinator.standby()
+
+    try:
+        return bool(await asyncio.wait_for(_stop(), _UNREACHABLE_STOP_TIMEOUT_S))
+    except TimeoutError:
+        return False
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
 
@@ -14312,13 +14331,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 if is_read_only(coordinator):
                     continue
 
-                # Skip shutdown writes if device was unreachable to avoid blocking
-                # on TCP connection timeout (~10s per register write attempt)
+                # One failed poll is enough to look unreachable, and the battery
+                # may still be running the last power order: it gets a short,
+                # bounded stop below. One that was never read took no order
                 # (a battery with a native mode is switched through its own entity,
                 # which answers even when its telemetry does not).
-                if not coordinator._is_connected and not supports_nom_mode(coordinator):
+                unreachable = (
+                    not coordinator._is_connected and not supports_nom_mode(coordinator)
+                )
+                if unreachable and not coordinator.data:
                     _LOGGER.info(
-                        "Skipping shutdown writes for %s - device was not connected",
+                        "Skipping shutdown writes for %s - device never answered",
                         coordinator.name,
                     )
                     continue
@@ -14334,7 +14357,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 # paces its own writes — the client's inter-message pacing is
                 # suppressed during shutdown.
                 _LOGGER.info("Setting %s to standby mode", coordinator.name)
-                idle = await coordinator.standby()
+                if unreachable and not await _async_stop_unreachable(coordinator):
+                    _LOGGER.warning(
+                        "%s did not confirm the final stop: it may keep running its "
+                        "last power order. Check it, and stop it from its own app "
+                        "if needed",
+                        coordinator.name,
+                    )
+                    continue
+                idle = unreachable or await coordinator.standby()
                 if not idle and supports_nom_mode(coordinator):
                     # Nobody is left to retry it: say so where it can be seen.
                     _LOGGER.error(

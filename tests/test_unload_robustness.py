@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
 
 import custom_components.omnibattery as integration
 from custom_components.omnibattery.const import DOMAIN
@@ -87,3 +90,72 @@ def test_unload_saves_state_when_a_driver_fails_to_close(monkeypatch):
     assert healthy.closed == ["healthy"]
     assert saved == ["tracker", "timeline"]
     assert "entry1" not in hass.data[DOMAIN]
+
+
+def _unreachable(*, data=None, link_open=True, stop=True, connect=True):
+    """A battery whose last poll failed, right before the unload."""
+    battery = _coordinator("lost")
+    battery.data = {"battery_power": -985} if data is None else data
+    battery.capabilities = SimpleNamespace(has_rs485_control=True)
+    battery.standby = stop if callable(stop) else AsyncMock(return_value=stop)
+    battery.set_rs485_control = AsyncMock(return_value=True)
+    battery.driver = SimpleNamespace(
+        connected=link_open, connect=AsyncMock(return_value=connect),
+        on_backup_power=lambda data: data.get("backup", False),
+    )
+    return battery
+
+
+def _unload(monkeypatch, battery):
+    monkeypatch.setattr(integration.asyncio, "sleep", _noop)
+    entry = SimpleNamespace(entry_id="entry1")
+    hass = SimpleNamespace(
+        data={DOMAIN: {"entry1": {"coordinators": [battery], "controller": None}}},
+        config_entries=SimpleNamespace(
+            async_unload_platforms=AsyncMock(return_value=True),
+            async_entries=lambda _domain: [entry, SimpleNamespace(entry_id="entry2")],
+        ),
+    )
+    assert asyncio.run(integration.async_unload_entry(hass, entry)) is True
+    assert battery.closed == ["lost"]
+
+
+def test_a_failed_last_poll_does_not_skip_the_final_stop(monkeypatch):
+    battery = _unreachable()
+    _unload(monkeypatch, battery)
+    battery.standby.assert_awaited_once()
+    battery.driver.connect.assert_not_awaited()
+    battery.set_rs485_control.assert_awaited_once_with(False)
+
+
+def test_a_closed_link_is_opened_once_for_the_final_stop(monkeypatch):
+    battery = _unreachable(link_open=False)
+    _unload(monkeypatch, battery)
+    battery.driver.connect.assert_awaited_once()
+    battery.standby.assert_awaited_once()
+
+
+@pytest.mark.parametrize("answers", [
+    {"stop": False}, {"link_open": False, "connect": False},
+])
+def test_a_stop_nobody_confirmed_is_said_in_the_log(monkeypatch, caplog, answers):
+    battery = _unreachable(**answers)
+    _unload(monkeypatch, battery)
+    assert "lost" in caplog.text and "last power order" in caplog.text
+    battery.set_rs485_control.assert_not_awaited()
+
+
+def test_a_dead_battery_does_not_hold_the_unload(monkeypatch, caplog):
+    async def never():
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(integration, "_UNREACHABLE_STOP_TIMEOUT_S", 0.01)
+    _unload(monkeypatch, _unreachable(stop=never))
+    assert "last power order" in caplog.text
+
+
+@pytest.mark.parametrize("data", [{}, {"backup": True}])
+def test_never_read_or_feeding_the_backup_port_gets_no_stop(monkeypatch, data):
+    battery = _unreachable(data=data)
+    _unload(monkeypatch, battery)
+    battery.standby.assert_not_awaited()
