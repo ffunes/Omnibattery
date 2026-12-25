@@ -2419,6 +2419,7 @@
         "name": "État de la Protection Triphasée",
         "state": {
           "disabled": "Désactivée",
+          "not_configured": "Non configurée",
           "active": "Active",
           "limiting": "Batteries limitées",
           "degraded": "Dégradée / sécurité"
