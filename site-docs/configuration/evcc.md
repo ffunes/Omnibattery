@@ -50,7 +50,7 @@ What each evcc mode means for the battery plan:
 evcc can also control a home battery, for example with its Marstek Venus E template, which writes the battery's mode registers. Omnibattery must be the only one that commands the battery:
 
 - In evcc, keep the battery's discharge lock and grid charging off.
-- Better still, let evcc only read the battery, or leave it out of evcc.
+- Better still, leave the battery out of evcc, or let evcc only read it from its Home Assistant sensors. Reading it over Modbus takes a connection from Omnibattery, and a Venus v3 has only one.
 
 ## What you will see
 

@@ -30,6 +30,7 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 | Estado | Significado |
 |---|---|
 | **Desactivado** | El interruptor de protección de tiempo de ejecución está apagado |
+| **Sin configurar** | El interruptor está encendido pero no se protege nada: ninguna fase tiene a la vez sensor de corriente y tamaño de fusible, o ninguna batería está asignada a una que los tenga y no hay [cargador de coche gestionado](ev-chargers.md) |
 | **Activo** | Los sensores de fase configurados están en buen estado y no se está reduciendo ningún comando de batería |
 | **Limitación de baterías** | Se está limitando al menos un comando automático de batería |
 | **Degradado / A prueba de fallos** | Una fase configurada no puede proporcionar una lectura actual válida |

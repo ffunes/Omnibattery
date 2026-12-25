@@ -2,7 +2,14 @@
 from __future__ import annotations
 
 import pytest
-from pymodbus.pdu import ExceptionResponse
+
+try:
+    from pymodbus.pdu import ExceptionResponse
+except ImportError:  # renamed in pymodbus 3.17, which also takes the device id first
+    from pymodbus.pdu import PDUexception
+
+    def ExceptionResponse(function_code, exception_code):
+        return PDUexception(1, function_code, exception_code)
 
 from custom_components.omnibattery.drivers.solis_nexus import (
     HOLDING_REGISTERS,

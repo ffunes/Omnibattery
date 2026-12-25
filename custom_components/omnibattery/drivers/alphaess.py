@@ -8,14 +8,16 @@ unit (two packs, 8.0 kWh, firmware V1.04.030 / V1.00.018) by reading and,
 for the dispatch block, by step-response tests:
 
   0x0100-0x012D  battery block (BMS)
-      0x0100 voltage, V (whole volts on this HV system)
-      0x0101 current, int16, 0.01 A, +discharge
+      0x0100 voltage: whole volts on this unit, 0.1 V on a SMILE-G3 (#1094);
+             see ``_volts_per_bit``
+      0x0101 current, int16, 0.01 A (0.1 A on a SMILE-G3), +discharge
       0x0102 SOC, 0.1 %
       0x0105/0x0107 pack id / min cell voltage (mV)
       0x0108/0x010A pack id / max cell voltage (mV)
       0x010B/0x010D pack id / min cell temperature (int16, 0.1 °C)
       0x010E/0x0110 pack id / max cell temperature (int16, 0.1 °C)
-      0x0111/0x0112 max charge / discharge current, 0.01 A
+      0x0111/0x0112 max charge / discharge current, same resolution as 0x0101
+      0x0113/0x0114 charge / discharge cutoff voltage, same resolution as 0x0100
       0x0115 BMU firmware, 0x0118 module count
       0x0119 capacity, 0.1 kWh, 0x011B SOH, 0.1 %
       0x011C-1D warning bits, 0x011E-1F fault bits (uint32)
@@ -24,6 +26,7 @@ for the dispatch block, by step-response tests:
       0x012C/0x012D BMS max charge / discharge power, W (live, SOC dependent)
   0x0400-0x041C  inverter block
       0x0400 grid voltage L1, 0.1 V
+      0x0403 grid current L1, int16, 0.1 A
       0x040C-0D AC power total, int32, W, +discharge (matches setpoint ±2 W)
       0x041C grid frequency, 0.01 Hz
   0x0640-0x064E  firmware strings (ASCII)
@@ -125,6 +128,10 @@ _EFFICIENCY_MIN_SPAN_S = 45.0
 _CHARGE_TARGET_SOC = 100.0
 _DISCHARGE_TARGET_SOC = 10.0
 
+# No pack in this family gets near 1000 V, so a higher raw pack or cutoff voltage
+# means that the unit reports tenths of a volt.
+_MAX_WHOLE_VOLTS = 1000
+
 # Shared inverter-state contract (see the Anker driver): 1 Standby, 2 Charge, 3 Discharge.
 _STATE_STANDBY, _STATE_CHARGE, _STATE_DISCHARGE = 1, 2, 3
 
@@ -168,8 +175,9 @@ SENSOR_DEFINITIONS: list[dict] = [
     {"key": "ac_power", "name": "AC Power", "unit": "W",
      "device_class": "power", "state_class": "measurement", "scale": 1, "precision": 0,
      "scan_interval": "high", "enabled_by_default": True},
+    # Pack and cutoff voltages leave the driver in volts: see _volts_per_bit.
     {"key": "battery_voltage", "name": "Battery Voltage", "unit": "V",
-     "device_class": "voltage", "state_class": "measurement", "scale": 1, "precision": 0,
+     "device_class": "voltage", "state_class": "measurement", "scale": 1, "precision": 1,
      "scan_interval": "medium", "enabled_by_default": True},
     {"key": "battery_current", "name": "Battery Current", "unit": "A",
      "device_class": "current", "state_class": "measurement", "scale": 0.01,
@@ -267,10 +275,10 @@ SENSOR_DEFINITIONS: list[dict] = [
      "precision": 2, "category": "diagnostic", "scan_interval": "low",
      "enabled_by_default": True},
     {"key": "charge_cutoff_voltage", "name": "Charge Cutoff Voltage", "unit": "V",
-     "device_class": "voltage", "state_class": None, "scale": 1, "precision": 0,
+     "device_class": "voltage", "state_class": None, "scale": 1, "precision": 1,
      "category": "diagnostic", "scan_interval": "low", "enabled_by_default": True},
     {"key": "discharge_cutoff_voltage", "name": "Discharge Cutoff Voltage", "unit": "V",
-     "device_class": "voltage", "state_class": None, "scale": 1, "precision": 0,
+     "device_class": "voltage", "state_class": None, "scale": 1, "precision": 1,
      "category": "diagnostic", "scan_interval": "low", "enabled_by_default": True},
     # --- inverter
     {"key": "grid_current", "name": "Grid Current", "unit": "A",
@@ -321,6 +329,15 @@ def _u32(regs: list[int], index: int) -> int:
 def _s32(regs: list[int], index: int) -> int:
     value = _u32(regs, index)
     return value - 0x100000000 if value & 0x80000000 else value
+
+
+def _volts_per_bit(regs: list[int]) -> float:
+    """Resolution of the pack and cutoff voltages in the battery block.
+
+    It depends on the model and no known register states it. The three values
+    share it, so the highest one decides for all of them.
+    """
+    return 0.1 if max(regs[0x00], regs[0x13], regs[0x14]) > _MAX_WHOLE_VOLTS else 1
 
 
 def _ascii(regs: list[int]) -> str:
@@ -552,6 +569,8 @@ class AlphaEssModbusDriver(BatteryDriver):
             if regs and len(regs) >= _BATTERY_LEN:
                 battery = self._decode_battery(regs)
                 snapshot.update({k: v for k, v in battery.items() if k in wanted})
+            else:
+                self._last_dc_power_w = None           # an old 0 W would read as standby
 
         if wanted & set(_INVERTER_KEYS):
             regs = await self._client.async_read_holding_block(_INVERTER_ADDR, _INVERTER_LEN)
@@ -607,9 +626,12 @@ class AlphaEssModbusDriver(BatteryDriver):
         self._last_soc = soc_raw * 0.1
         max_charge = self._track_power_cap("max_charge_power", int(r[0x2C]))
         max_discharge = self._track_power_cap("max_discharge_power", int(r[0x2D]))
+        volts = _volts_per_bit(r)
+        # A unit in tenths of a volt also reports its currents in 0.1 A, not 0.01 A (#1094).
+        centiamps = 1 if volts == 1 else 10
         return {
-            "battery_voltage": r[0x00],
-            "battery_current": _s16(r[0x01]),
+            "battery_voltage": r[0x00] * volts,
+            "battery_current": _s16(r[0x01]) * centiamps,
             "battery_soc": soc_raw,
             "min_cell_voltage": r[0x07],
             "max_cell_voltage": r[0x0A],
@@ -620,10 +642,10 @@ class AlphaEssModbusDriver(BatteryDriver):
             "internal_temperature": _s16(r[0x10]),
             "min_cell_temperature_pack_id": r[0x0B],
             "max_cell_temperature_pack_id": r[0x0E],
-            "bms_max_charge_current": r[0x11],
-            "bms_max_discharge_current": r[0x12],
-            "charge_cutoff_voltage": r[0x13],
-            "discharge_cutoff_voltage": r[0x14],
+            "bms_max_charge_current": r[0x11] * centiamps,
+            "bms_max_discharge_current": r[0x12] * centiamps,
+            "charge_cutoff_voltage": r[0x13] * volts,
+            "discharge_cutoff_voltage": r[0x14] * volts,
             "bms_version": r[0x15],
             "battery_module_count": r[0x18],
             "battery_total_energy": r[0x19],
@@ -637,10 +659,13 @@ class AlphaEssModbusDriver(BatteryDriver):
             "max_discharge_power": max_discharge,
         }
 
-    @staticmethod
-    def _decode_inverter(r: list[int]) -> dict:
+    def _decode_inverter(self, r: list[int]) -> dict:
         ac = _s32(r, 0x0C)                             # +discharge on the wire
-        if abs(ac) <= _STANDBY_BAND_W:
+        # With the battery at 0 W, AC output is not a discharge: an idle SMILE-G3-T10
+        # reports 53-80 W (#1102), and DC solar goes out the same way.
+        dc = self._last_dc_power_w
+        battery_idle = dc is not None and abs(dc) <= _STANDBY_BAND_W
+        if abs(ac) <= _STANDBY_BAND_W or (ac > 0 and battery_idle):
             state = _STATE_STANDBY
         elif ac < 0:
             state = _STATE_CHARGE
@@ -648,7 +673,7 @@ class AlphaEssModbusDriver(BatteryDriver):
             state = _STATE_DISCHARGE
         return {
             "grid_voltage": r[0x00],
-            "grid_current": r[0x03],
+            "grid_current": _s16(r[0x03]),
             "ac_power": ac,                            # shared: +discharge / -charge
             DELIVERED_AC_POWER_KEY: -ac,               # same sign as battery_power
             "grid_frequency": r[0x1C],

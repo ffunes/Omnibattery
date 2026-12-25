@@ -6,6 +6,20 @@
 
 - **Grid-charge slots are sized with the charge power each battery actually holds** (#1021): a battery that holds less than its configured power over a whole grid charge — derated by the Temperature Charge Limit during its own run, or by its BMS in the cold (#978) — left the plan short (one night: 1.8 of 2.4 kW for four hours, 2.9 kWh short). Omnibattery now records the power each battery delivers while it is asked for its full power, outside the last 5 % below the SOC it charges to (100 % during a Weekly Full Charge), including while the Temperature Charge Limit moves its power, and plans with the median of its last 7 grid charges, weighted by their length, once 3 from the last 30 days are recorded and when it is at least 10 % below the configured power, never below 20 % of it. Time paced to a period's target or in manual control does not count. Solar surplus is still planned to charge at the configured power, and so is the solar headroom kept for negative export prices. No setting; `learned_charge_power` on **Predictive Charging Active** shows the power per battery. Thanks to @cmseasy.
 
+### Changed
+
+- ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
+
+### Fixed
+
+- **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
+- **SolarFlow 2400 Pro relay at min SOC, second part** (#1087): a small dip in the sun no longer stops and restarts the panel power passed to the house. It now starts from about 45 W of sun.
+- **Three-phase protection no longer says *Active* when it protects nothing** (#1101): with the switch on but no phase set up, or no battery assigned to a phase that is, *Three-Phase Protection Status* now says *Not configured*. Thanks to @stefanduiker88.
+- **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+- **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
+- **A battery could keep its last power order after a reload or removal**: when its last reading had just failed, Omnibattery skipped the final stop. It now tries it once, for up to 10 seconds, and says in the log if the battery did not confirm.
+- **Excluded devices named after their entity ID** (D#636): after a Home Assistant restart, a device whose sensor loaded later than Omnibattery showed its entity ID instead of its name. Thanks to @Floriszz.
+
 ## [2.1.0b5] - 2026-12-23
 
 ### Added

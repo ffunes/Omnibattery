@@ -2419,6 +2419,7 @@
         "name": "Status des Phasenschutzes",
         "state": {
           "disabled": "Deaktiviert",
+          "not_configured": "Nicht konfiguriert",
           "active": "Aktiv",
           "limiting": "Batterien werden begrenzt",
           "degraded": "Eingeschränkt / Ausfallschutz"

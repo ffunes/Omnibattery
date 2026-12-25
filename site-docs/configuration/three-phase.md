@@ -30,6 +30,7 @@ Three-phase current protection limits automatic battery commands on the phase wh
 | State | Meaning |
 |---|---|
 | **Disabled** | The runtime protection switch is off |
+| **Not configured** | The switch is on but nothing is protected: no phase has both a current sensor and a fuse size, or no battery is assigned to one that does and there is no [managed EV charger](ev-chargers.md) |
 | **Active** | Configured phase sensors are healthy and no battery command is being reduced |
 | **Limiting Batteries** | At least one automatic battery command is being capped |
 | **Degraded / Failsafe** | A configured phase cannot provide a valid current reading |
