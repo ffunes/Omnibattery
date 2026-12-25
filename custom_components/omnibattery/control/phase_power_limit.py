@@ -915,7 +915,12 @@ class PhasePowerLimiter:
             state = "degraded"
         elif limited_details:
             state = "limiting"
-        elif not configured_phases and not any(phase_batteries.values()):
+        # Phase meters and fuse limits alone do not mean protection is
+        # operational: at least one battery must be assigned to a phase so
+        # the limiter can actually constrain its automatic commands.
+        elif not any(phase_batteries.values()):
+            state = "not_configured"
+        elif not configured_phases:
             state = "not_configured"
         else:
             state = "active"
