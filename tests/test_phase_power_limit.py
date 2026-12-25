@@ -864,3 +864,23 @@ def test_diagnostics_reports_not_configured_when_no_phase_protection_is_set():
     limiter = _warning_limiter()
 
     assert limiter.diagnostics()["state"] == "not_configured"
+
+def test_diagnostics_reports_not_configured_when_all_batteries_are_unassigned():
+    now = datetime.now(timezone.utc)
+    unassigned = FakeCoordinator("Zonneplan Nexus", PHASE_UNASSIGNED)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [unassigned],
+    )
+
+    details = limiter.diagnostics()
+
+    # Configured phase meters do not activate protection unless a battery
+    # is assigned and its automatic commands can be constrained.
+    assert details["state"] == "not_configured"
+    assert details["unassigned_batteries"] == ["Zonneplan Nexus"]
+    assert details["degraded_phases"] == []
