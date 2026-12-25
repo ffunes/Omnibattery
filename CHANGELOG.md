@@ -6,6 +6,7 @@
 
 - **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
 - **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+- **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
 
 ## [2.1.0b5] - 2026-12-23
 

@@ -187,6 +187,38 @@ async def test_small_ac_power_is_standby():
     assert snap["inverter_state"] == 1
 
 
+def _battery_at(dc_power_w: int) -> list[int]:
+    battery = list(BATTERY_HALF)
+    battery[0x26] = dc_power_w & 0xFFFF             # +discharge on the wire
+    return battery
+
+
+@pytest.mark.parametrize(
+    ("dc_w", "ac_w", "state"),
+    [
+        (0, 53, 1), (0, 80, 1),                     # idle SMILE-G3-T10 (#1102)
+        (0, 2000, 1),                               # DC solar through the inverter
+        (90, 64, 3), (1050, 998, 3),                # the battery does deliver
+        (0, -64, 2),                                # drawing AC is still a charge
+    ],
+)
+async def test_ac_output_with_an_idle_battery_is_standby(dc_w, ac_w, state):
+    raw = ac_w & 0xFFFFFFFF
+    driver = _driver(_fake_client({
+        0x0100: _battery_at(dc_w), 0x0400: _inverter(raw >> 16, raw & 0xFFFF),
+    }))
+    snap = await driver.read_telemetry(["battery_power", "inverter_state"])
+    assert snap["inverter_state"] == state
+
+
+async def test_failed_battery_read_does_not_leave_it_idle():
+    driver = _driver(_fake_client({0x0100: _battery_at(0), 0x0400: _inverter(0, 64)}))
+    await driver.read_telemetry(["battery_power", "inverter_state"])
+    driver._client = _fake_client({0x0400: INVERTER_DISCHARGE})    # battery block fails
+    snap = await driver.read_telemetry(["battery_power", "inverter_state"])
+    assert snap["inverter_state"] == 3
+
+
 async def test_firmware_and_serial():
     client = _fake_client({0x0640: FIRMWARE, 0x0740: SYSTEM})
     driver = _driver(client)

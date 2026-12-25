@@ -569,6 +569,8 @@ class AlphaEssModbusDriver(BatteryDriver):
             if regs and len(regs) >= _BATTERY_LEN:
                 battery = self._decode_battery(regs)
                 snapshot.update({k: v for k, v in battery.items() if k in wanted})
+            else:
+                self._last_dc_power_w = None           # an old 0 W would read as standby
 
         if wanted & set(_INVERTER_KEYS):
             regs = await self._client.async_read_holding_block(_INVERTER_ADDR, _INVERTER_LEN)
@@ -657,10 +659,13 @@ class AlphaEssModbusDriver(BatteryDriver):
             "max_discharge_power": max_discharge,
         }
 
-    @staticmethod
-    def _decode_inverter(r: list[int]) -> dict:
+    def _decode_inverter(self, r: list[int]) -> dict:
         ac = _s32(r, 0x0C)                             # +discharge on the wire
-        if abs(ac) <= _STANDBY_BAND_W:
+        # With the battery at 0 W, AC output is not a discharge: an idle SMILE-G3-T10
+        # reports 53-80 W (#1102), and DC solar goes out the same way.
+        dc = self._last_dc_power_w
+        battery_idle = dc is not None and abs(dc) <= _STANDBY_BAND_W
+        if abs(ac) <= _STANDBY_BAND_W or (ac > 0 and battery_idle):
             state = _STATE_STANDBY
         elif ac < 0:
             state = _STATE_CHARGE
