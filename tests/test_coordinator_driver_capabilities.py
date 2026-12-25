@@ -85,7 +85,7 @@ def test_marstek_writable_max_charge_skips_software_max():
 
 
 def test_venus_e_v2_v3_keep_a_software_power_cap_during_polling():
-    for version in ("v2", "v3"):
+    for version in ("v2", "v3", "vEMax"):
         coordinator = SimpleNamespace(
             brand="marstek", battery_version=version,
             traits=fake_traits("marstek", version),

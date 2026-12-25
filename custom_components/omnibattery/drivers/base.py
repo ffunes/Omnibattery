@@ -337,7 +337,7 @@ class DriverTraits:
     # Marstek derives it from its stored version in its own ``traits_for``.
     soc_decimals: Optional[int] = None
     # The device's max-power setting is only a hardware ceiling chosen from
-    # fixed options (Marstek v2/v3: 800 W or 2500 W), so the user's own limit
+    # fixed options (Marstek v2/v3: 800 W or 2500 W, E Max: 800 W or 3600 W), so the user's own limit
     # must survive polling.
     hardware_power_cap_choices: bool = False
     # The config flow's battery-capacity field: Sessy cannot report one

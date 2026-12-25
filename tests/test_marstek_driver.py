@@ -10,6 +10,7 @@ phases move out of the coordinator and control loop:
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -112,7 +113,7 @@ def test_capability_envelope_uses_hardware_ceiling_not_user_limit():
     assert drv.capabilities.max_discharge_power_w == 2500
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_no_hardware_power_floor(version):
     """min_*_power_w must come from the setpoint registers (min 0), not from
     max_charge_power's min (800 W on v2/v3). The latter is only the lowest
@@ -186,7 +187,7 @@ def test_alarm_registers_capability_derived_from_definitions():
     assert with_alarm.has_alarm_registers is True
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_rs485_control_capability(version):
     assert _driver(version).capabilities.has_rs485_control is True
 
@@ -278,7 +279,7 @@ def test_capabilities_use_version_loaded_definitions():
     assert v2.has_alarm_registers is True
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_marstek_daily_energy_is_derived_from_lifetime_counters(version):
     """Every Marstek model uses the same software-derived daily counters."""
     drv = MarstekModbusDriver("1.2.3.4", 502, version, client=_fake_client())
@@ -932,7 +933,7 @@ async def test_write_control_resolves_key_to_register():
     client.async_write_register.assert_awaited_once_with(reg, 2)
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 async def test_write_control_writes_user_work_mode(version):
     """User work mode is a writable register on every supported model."""
     client = _fake_client()
@@ -1584,7 +1585,7 @@ def test_per_attempt_timeout_reaches_the_client(monkeypatch):
         _fake_client_factory,
     )
 
-    for version in ("v2", "v3", "vA", "vD"):
+    for version in ("v2", "v3", "vEMax", "vA", "vD"):
         MarstekModbusDriver("1.2.3.4", 502, version)
         assert captured["timeout"] == READ_TIMEOUT_S[version], version
 
@@ -1684,3 +1685,70 @@ async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(version):
     await driver.close()
 
     client.async_write_register.assert_not_called()
+
+
+# ----------------------------------------------------------------------
+# Venus E Max: a v3 with 3600 W, an 800/3600 W selector and 10 cells (D#1076)
+# ----------------------------------------------------------------------
+def test_venus_e_max_is_a_v3_with_its_own_power_and_cells():
+    v3 = MarstekModbusDriver("1.2.3.4", 502, "v3", client=_fake_client())
+    emax = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=_fake_client())
+
+    assert emax.model_label == "Venus E Max"
+    assert REGISTER_MAP["vEMax"] == REGISTER_MAP["v3"]
+    assert emax.capabilities == replace(
+        v3.capabilities, max_charge_power_w=3600, max_discharge_power_w=3600
+    )
+    assert MarstekModbusDriver.traits_for(
+        {"battery_version": "vEMax"}
+    ) == MarstekModbusDriver.traits_for({"battery_version": "v3"})
+    assert emax.supplemental_discharge_dependency_keys
+
+    # Cells 11-16 always read 0 on this pack: they must not be polled at all.
+    missing = {d["key"] for d in v3.all_definitions} - {
+        d["key"] for d in emax.all_definitions
+    }
+    assert missing == {f"cell_{n}_voltage" for n in range(11, 17)}
+
+    assert {d["key"]: d["max"] for d in emax.number_definitions} == dict.fromkeys(
+        ("set_charge_power", "set_discharge_power", "max_charge_power", "max_discharge_power"),
+        3600,
+    )
+    assert {d["max"] for d in v3.number_definitions} == {2500}  # the v3 table is untouched
+
+
+@pytest.mark.parametrize("key", ["max_charge_power", "max_discharge_power"])
+@pytest.mark.parametrize(("requested", "expected"), [(500, 800), (800, 800), (2500, 3600), (3600, 3600)])
+async def test_venus_e_max_power_cap_is_800_or_3600(key, requested, expected):
+    client = _fake_client()
+    drv = _driver("vEMax", client=client)
+
+    assert await drv.write_control(key, requested) is True
+    client.async_write_register.assert_awaited_once_with(REGISTER_MAP["vEMax"][key], expected)
+
+
+@pytest.mark.parametrize(("net", "key"), [(5000, "set_charge_power"), (-5000, "set_discharge_power")])
+async def test_venus_e_max_setpoint_reaches_3600_w(net, key):
+    client = _fake_client()
+    drv = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=client)
+
+    await drv.apply_setpoint(net, read_back=False)
+
+    writes = dict(call.args for call in client.async_write_register.await_args_list)
+    assert writes[REGISTER_MAP["vEMax"][key]] == 3600
+
+
+def test_venus_e_max_holds_bms_values_during_can_silence_like_a_v3():
+    drv = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=_fake_client())
+
+    assert drv.untrusted_telemetry_keys(
+        {"max_cell_voltage": 0, "min_cell_voltage": 0, "battery_soc": 0}
+    ) == {"max_cell_voltage", "min_cell_voltage", "battery_soc"}
+
+
+def test_the_setup_form_offers_every_supported_version():
+    from custom_components.omnibattery.const import SUPPORTED_VERSIONS
+    from custom_components.omnibattery.drivers.marstek_flow import _model_selector
+
+    offered = [option["value"] for option in _model_selector().config["options"]]
+    assert offered == SUPPORTED_VERSIONS

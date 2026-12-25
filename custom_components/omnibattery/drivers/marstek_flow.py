@@ -62,6 +62,7 @@ def _model_selector() -> SelectSelector:
         options=[
             {"value": "v2", "label": "Ev2"},
             {"value": "v3", "label": "Ev3"},
+            {"value": "vEMax", "label": "E Max"},
             {"value": "vA", "label": "A"},
             {"value": "vD", "label": "D"},
         ],
