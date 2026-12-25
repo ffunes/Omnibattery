@@ -2,11 +2,25 @@
 
 ## [2.1.0b6] - Unreleased
 
+### Added
+
+- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3; more than 2500 W has not been tested on a real battery yet. Thanks to @daniellieuw.
+
+### Changed
+
+- ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
+
 ### Fixed
 
+- **Three-phase protection for a balanced three-phase battery**: adds per-phase protection for a single three-phase battery and combines its phase budget with single-phase batteries.
+
 - **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
-- **Three-phase protection no longer says *Active* when it protects nothing** (#1101): the status now requires a configured phase with an assigned battery or a managed EV charger.
-- **AlphaESS SMILE-G3 voltages and grid current** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+- **SolarFlow 2400 Pro relay at min SOC, second part** (#1087): a small dip in the sun no longer stops and restarts the panel power passed to the house. It now starts from about 45 W of sun.
+- **Three-phase protection no longer says *Active* when it protects nothing** (#1101): with the switch on but no phase set up, or no battery assigned to a phase that is, *Three-Phase Protection Status* now says *Not configured*. Thanks to @stefanduiker88.
+- **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
+- **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
+- **A battery could keep its last power order after a reload or removal**: when its last reading had just failed, Omnibattery skipped the final stop. It now tries it once, for up to 10 seconds, and says in the log if the battery did not confirm.
+- **Excluded devices named after their entity ID** (D#636): after a Home Assistant restart, a device whose sensor loaded later than Omnibattery showed its entity ID instead of its name. Thanks to @Floriszz.
 
 ## [2.1.0b5] - 2026-12-23
 

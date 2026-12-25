@@ -527,6 +527,7 @@ def test_protection_diagnostics_report_limited_and_unassigned_batteries():
     [
         ((), PHASE_UNASSIGNED, False, "not_configured"),
         ((), PHASE_L1, False, "not_configured"),
+        ((), PHASE_L1, True, "not_configured"),
         ((PHASE_L1,), PHASE_UNASSIGNED, False, "not_configured"),
         ((PHASE_L1,), PHASE_L2, False, "not_configured"),
         ((PHASE_L1,), PHASE_L1, False, "active"),

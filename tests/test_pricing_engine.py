@@ -2123,8 +2123,14 @@ def test_manual_button_uses_remaining_horizon_at_midday():
     calls = []
 
     class PricingStub:
+        plan = "old"
+
+        def plan_times(self):
+            return self.plan
+
         async def evaluate_dynamic_pricing_now(self, *, horizon, extended_horizon=False):
             calls.append((horizon, extended_horizon))
+            self.plan = "new"
 
     button = ReevaluateDynamicPricingButton(
         SimpleNamespace(
@@ -2132,9 +2138,50 @@ def test_manual_button_uses_remaining_horizon_at_midday():
             predictive_charging_mode=PREDICTIVE_MODE_DYNAMIC_PRICING,
         )
     )
+    button.async_write_ha_state = lambda: None
     asyncio.run(button.async_press())
 
     assert calls == [(DynamicPricingEvaluationHorizon.REMAINING, True)]
+    assert button.extra_state_attributes == {"plan_changed": True}
+    asyncio.run(button.async_press())
+    assert button.extra_state_attributes == {"plan_changed": False}
+
+
+def test_plan_times_change_with_the_hours_only():
+    """What the re-evaluate button calls a new plan: other hours, not another
+    kWh figure nor a quarter that is already over."""
+    now = datetime(2026, 8, 11, 12, 0)
+
+    def quarter(minutes, kind, kwh):
+        start = now + timedelta(minutes=minutes)
+        return (start, start + timedelta(minutes=15), kind, 0.1, kwh)
+
+    def slot(hours):
+        return PriceSlot(now + timedelta(hours=hours), now + timedelta(hours=hours + 1), 0.1)
+
+    def times(**plan):
+        manager = PricingManager(SimpleNamespace(), SimpleNamespace(**plan))
+        manager._now = lambda: now
+        return manager.plan_times()
+
+    base = times(
+        _dp_plan_quarters=(quarter(-15, "charge", 0.5), quarter(60, "charge", 0.5)),
+        _dp_plan_holds=frozenset({slot(-1), slot(3)}),
+    )
+    assert base == times(
+        _dp_plan_quarters=(quarter(60, "charge", 0.47),), _dp_plan_holds=frozenset({slot(3)})
+    )
+    assert base != times(
+        _dp_plan_quarters=(quarter(75, "charge", 0.5),), _dp_plan_holds=frozenset({slot(3)})
+    )
+    assert base != times(
+        _dp_plan_quarters=(quarter(60, "charge", 0.5),), _dp_plan_holds=frozenset({slot(4)})
+    )
+    # Without the optimizer the calendar decides, and only when it charges.
+    calendar = SimpleNamespace(charging_needed=True, selected_slots=[slot(2)])
+    assert times(_dynamic_pricing_schedule=calendar) != times()
+    calendar.charging_needed = False
+    assert times(_dynamic_pricing_schedule=calendar) == times()
 
 
 def test_manual_button_invalidates_the_plan_in_time_slot_mode():
