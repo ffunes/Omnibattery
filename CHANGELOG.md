@@ -2,6 +2,10 @@
 
 ## [2.1.0b6] - Unreleased
 
+### Changed
+
+- ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
+
 ### Fixed
 
 - **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.

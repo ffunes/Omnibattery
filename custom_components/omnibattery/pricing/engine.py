@@ -5702,6 +5702,32 @@ class PricingManager:
                 decision_data=decision_data
             )
 
+    def plan_times(self) -> tuple[frozenset, ...]:
+        """When, from now on, the plan charges, holds, exports, sells and makes
+        room: equal before and after a re-evaluation = no new plan. Without the
+        kWh, which move a little with every SOC reading."""
+        controller = self._controller
+        now = self._now()
+        quarters = getattr(controller, "_dp_plan_quarters", None)
+        schedule = getattr(controller, "_dynamic_pricing_schedule", None)
+        if quarters is not None:
+            charges = [end for _start, end, kind, *_ in quarters if kind == "charge"]
+        elif schedule is not None and schedule.charging_needed:
+            charges = [slot.end for slot in schedule.selected_slots]
+        else:
+            charges = []
+        orders = (
+            getattr(controller, "_dp_plan_holds", None),
+            getattr(controller, "_dp_plan_weekly_holds", None),
+            getattr(controller, "_dp_plan_exports", None),
+            getattr(controller, "_dp_plan_sales", None),
+            getattr(self._plan_room(), "orders", None),
+        )
+        return tuple(
+            frozenset(end for end in ends if _in_frame_of(end, now) > now)
+            for ends in (charges, *([slot.end for slot in slots or ()] for slots in orders))
+        )
+
     async def evaluate_dynamic_pricing_now(
         self,
         *,

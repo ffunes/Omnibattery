@@ -153,10 +153,15 @@ class ReevaluateDynamicPricingButton(ButtonEntity):
             return
         # The button is commonly pressed after a price/forecast adjustment.  It
         # must not reuse the full-day 00:05 balance after energy has elapsed.
-        await self.controller._pricing_mgr.evaluate_dynamic_pricing_now(
+        pricing = self.controller._pricing_mgr
+        before = pricing.plan_times()
+        await pricing.evaluate_dynamic_pricing_now(
             horizon=DynamicPricingEvaluationHorizon.REMAINING,
             extended_horizon=True,
         )
+        # The panel reads it when the press ends, to say that nothing changed.
+        self._attr_extra_state_attributes = {"plan_changed": pricing.plan_times() != before}
+        self.async_write_ha_state()
 
     @property
     def device_info(self):
