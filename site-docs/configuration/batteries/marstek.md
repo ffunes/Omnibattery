@@ -8,6 +8,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 |---|---|---:|
 | Venus E v2 | **Ev2** | 2,500 W |
 | Venus E v3 | **Ev3** | 2,500 W |
+| Venus E Max | **E Max** | 3,600 W (more than 2,500 W not yet verified on hardware) |
 | Venus A | **A** | 1,500 W |
 | Venus D | **D** | 2,200 W before EMS firmware 149, or when firmware is unknown; 2,500 W from firmware 149 |
 
@@ -16,7 +17,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 ## Before you start
 
 - For Venus E v2, prepare an RS-485-to-TCP gateway or a USB-to-RS-485 adapter. For an Elfin EW11, use the [tested gateway settings](../../hardware/elfin-ew11.md).
-- For Venus E v3, Venus A, or Venus D, confirm that Home Assistant can reach the battery's Ethernet address.
+- For Venus E v3, Venus E Max, Venus A, or Venus D, confirm that Home Assistant can reach the battery's Ethernet address.
 - Know the Modbus slave ID and the exact Venus version.
 - If several batteries share one gateway, give each unit its own slave ID.
 
@@ -25,7 +26,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 1. In the Omnibattery setup flow, choose **Marstek Venus**.
 2. Enter a battery name and either **Host IP** or **Serial port**. Leave **Serial port** empty for a network connection.
 3. Keep **Modbus port** at `502` unless the battery or gateway uses another port.
-4. Enter the **Modbus slave ID** and select **Ev2**, **Ev3**, **A**, or **D**.
+4. Enter the **Modbus slave ID** and select **Ev2**, **Ev3**, **E Max**, **A**, or **D**.
 5. Continue to the limits form and choose values no higher than the model limit above.
 
 ![Marstek connection form](../../assets/screenshots/configuration/battery-connection-form.png){ width="650" style="display: block; margin: 0 auto;" }
@@ -34,7 +35,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 
 Marstek exposes automatic and manual charge/discharge control, state of charge (SOC), power and energy readings, and the sensors available in the selected register map. Solar and alarm readings appear only on models whose map provides them.
 
-Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC limits in software for Venus E v3, Venus A, and Venus D. Venus A and Venus D also ask whether direct-current solar is connected so power-flow calculations can use the correct source.
+Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC limits in software for Venus E v3, Venus E Max, Venus A, and Venus D. Venus A and Venus D also ask whether direct-current solar is connected so power-flow calculations can use the correct source.
 
 ![Marstek configuration form](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }
 
@@ -52,7 +53,7 @@ Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC
 ??? "Advanced details"
     Marstek uses native force mode and separate charge/discharge setpoints. The available registers depend on the selected version; Omnibattery derives force mode, solar, alarms, hardware SOC cutoffs, and RS-485 control capability from that map.
 
-    On Venus E v2 and v3, the battery's maximum charge and discharge power registers are the same two-value selector the Marstek app shows: `800 W` or `2,500 W`. Omnibattery writes `800 W` when your **Max Charge Power** or **Max Discharge Power** is `800 W` or less, and `2,500 W` otherwise, then enforces your exact limit in software. Reading those registers directly therefore shows `800` or `2500`, not your setting.
+    On Venus E v2 and v3, the battery's maximum charge and discharge power registers are the same two-value selector the Marstek app shows: `800 W` or `2,500 W`. Omnibattery writes `800 W` when your **Max Charge Power** or **Max Discharge Power** is `800 W` or less, and `2,500 W` otherwise, then enforces your exact limit in software. Reading those registers directly therefore shows `800` or `2500`, not your setting. Venus E Max works the same way with `800 W` or `3,600 W`.
 
     The optional **100% Charge Voltage Taper** is Marstek-specific. At a 100% target, it limits charging to `200 W` when the highest measured cell reaches `3.48 V`. Venus E pauses at `3.60 V` and waits `60 s` before evaluating cell imbalance. Coupled-pack Venus A and D systems continue at the taper power until the battery management system (BMS) ends charging. See [Cell balance monitor](../../features/cell-balance-monitor.md).
 

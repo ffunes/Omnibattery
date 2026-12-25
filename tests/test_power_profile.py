@@ -166,7 +166,7 @@ def test_zendure_profile_uses_the_packs(monkeypatch, clock):
     assert profile.diagnostics("b1")["discharge"][0]["efficiency_pct"] == 93.8
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_every_marstek_is_profiled(version):
     driver = MarstekModbusDriver("192.0.2.1", 502, version, client=AsyncMock())
     assert driver.capabilities.dc_power_measured is True
