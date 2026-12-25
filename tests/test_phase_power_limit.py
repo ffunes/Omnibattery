@@ -532,16 +532,23 @@ def test_protection_diagnostics_report_limited_and_unassigned_batteries():
         ((PHASE_L1,), PHASE_L2, False, "not_configured"),
         ((PHASE_L1,), PHASE_L1, False, "active"),
         ((PHASE_L1,), PHASE_UNASSIGNED, True, "active"),
-        # A three-phase battery covers every configured phase.
-        ((PHASE_L1,), PHASE_THREE_PHASE, False, "active"),
+        # A three-phase battery is active only when all three phase budgets
+        # are configured and have usable sensor readings.
+        ((PHASE_L1, PHASE_L2, PHASE_L3), PHASE_THREE_PHASE, False, "active"),
     ],
 )
 def test_status_is_not_configured_when_no_phase_can_limit_anything(
     configured_phases, battery_phase, charger, expected
 ):
     """#1101: the switch alone must not read as a working protection."""
+    sensor_ids = {
+        PHASE_L1: "sensor.l1",
+        PHASE_L2: "sensor.l2",
+        PHASE_L3: "sensor.l3",
+    }
+    states = {sensor_ids[phase]: _state(5) for phase in configured_phases}
     limiter = _limiter(
-        {"sensor.l1": _state(5)},
+        states,
         [FakeCoordinator("Battery", battery_phase)],
         configured_phases=configured_phases,
     )
