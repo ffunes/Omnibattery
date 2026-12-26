@@ -6654,6 +6654,12 @@ class MarstekVenusPanel extends HTMLElement {
     return { text: this._t("idle") + (why ? ` · ${this._lower(this._t(why))}` : ""), tone: "neutral" };
   }
 
+  /** With a single battery, its line adds nothing to the headline and the ring
+   *  unless it is stopped for a reason or needs attention. */
+  _nowRepeats(says) {
+    return says.tone === "good" || says.text === this._t("idle");
+  }
+
   /** A label inside a sentence. German keeps the capital of its nouns. */
   _lower(text) {
     return this._lang2() === "de" ? text : text[0].toLowerCase() + text.slice(1);
@@ -6709,6 +6715,7 @@ class MarstekVenusPanel extends HTMLElement {
       cell.firstChild.lastChild.textContent = b.soc == null ? "" : `${Math.round(b.soc)}%`;
       this._setChip(cell.lastChild, says.text, says.tone);
       cell.title = `${b.name}: ${says.text}`;
+      n.bats.hidden = list.length === 1 && this._nowRepeats(says);
     });
 
     // The plan is a big attribute: read it again only when it changes.
@@ -10039,7 +10046,7 @@ class MarstekVenusPanel extends HTMLElement {
       .now-bats .diag-cell-label { display: flex; gap: 8px; }
       .now-bats b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
       .now-next { padding-top: 4px; font-size: 13px; }
-      .now-next[hidden] { display: none; }
+      .now-bats[hidden], .now-next[hidden] { display: none; }
       .diag-all > summary { display: flex; align-items: center; gap: 10px; padding: 9px 0; cursor: pointer; font-size: 13px; color: var(--ink-mid); list-style: none; }
       .diag-all > summary::-webkit-details-marker { display: none; }
       .diag-all > summary::before { content: ""; width: 6px; height: 6px; margin: 0 3px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }

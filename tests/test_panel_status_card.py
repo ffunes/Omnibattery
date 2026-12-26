@@ -49,6 +49,7 @@ for (const tone in tones) {
 }
 console.log(JSON.stringify({
   battery: inst._nowBattery({ dev: "d1", name: "Garage", ...battery }, flow),
+  repeats: inst._nowRepeats(inst._nowBattery({ dev: "d1", name: "Garage", ...battery }, flow)),
   next: plan ? inst._nowNext() : null,
   tones,
 }));
@@ -111,6 +112,19 @@ def test_a_battery_says_what_it_does_or_that_it_needs_attention(card):
         "text": "Manual mode", "tone": "warn"}
     assert card(battery={"powerW": 0, "readOnly": True})["battery"] == {
         "text": "Read-only", "tone": "neutral"}
+
+
+def test_the_line_of_a_single_battery_shows_only_when_it_adds_something(card):
+    assert card(battery={"powerW": -804}, flow=-0.804)["repeats"]
+    assert card()["repeats"]
+    for given in (
+        {"attributes": FULL},
+        {"attributes": EMPTY, "flow": -0.8},
+        {"attributes": {"manual_batteries": ["Venus"]}},
+        {"battery": {"powerW": 500, "readOnly": True}},
+        {"nonResponsive": {"Venus": {"excluded": True}}},
+    ):
+        assert not card(**given)["repeats"], given
 
 
 def _plan(today, tomorrow, **extra):
