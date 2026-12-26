@@ -31,6 +31,8 @@ La tarjeta está en la pestaña Resumen, donde ocupa el sitio de *SOC · hoy* (l
 | Desde el… | **Ahorro Acumulado de la Batería**, **Ahorro Acumulado de las Placas** | Cada ahorro sumado desde que empezó la cuenta. |
 | Por meses | **Ahorro de Este Mes** | Batería más placas en el mes natural en curso; su atributo `months` lista cada mes desde que empezó la cuenta. |
 
+Un coste negativo es dinero que has ganado: la tarjeta lo muestra *a favor*, por ejemplo *0,12 € a favor*.
+
 Abre **Por meses** en la tarjeta para ver el ahorro de cada mes natural y lo que costó el mes.
 
 Dos líneas suman exactamente el ahorro de la batería:

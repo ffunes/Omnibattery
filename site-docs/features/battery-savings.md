@@ -31,6 +31,8 @@ The card is in the Overview tab, where it takes the place of *SOC · today* (the
 | Since… | **Total Battery Savings**, **Total Solar Savings** | Each saving added up since the count began. |
 | By month | **Savings This Month** | Battery plus panels in the current calendar month; its `months` attribute lists every month since the count began. |
 
+A negative cost means you earned money: the card shows it as credit, for example *0.12 € credit*.
+
 Open **By month** in the card to see each calendar month's saving and what the month cost.
 
 Two lines add up exactly to the battery's saving:
