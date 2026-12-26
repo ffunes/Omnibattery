@@ -227,3 +227,13 @@ def test_a_battery_held_in_reserve_has_its_own_cell_legend_and_label():
     assert "ref.holdLegend.hidden = !snapshot.holdSeen;" in panel
     assert panel.count('this._t("dailyOperationHold")') == 3  # legend, tip, aria
     assert panel.count("dailyOperationHold: ") == 6  # one per language
+
+
+def test_the_plan_comes_right_after_the_status_card():
+    panel = PANEL.read_text(encoding="utf-8")
+    layout = panel[panel.index('return wrap("res-stack", ['):]
+    layout = layout[: layout.index("\n  }\n")]
+    order = [layout.index(card) for card in (
+        "c.soc,", "c.dailyOperation,", "c.flow,", "c.savings,", "c.mini]", "c.daily,", "c.weekly,", "c.power]",
+    )]
+    assert order == sorted(order)

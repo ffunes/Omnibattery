@@ -3676,17 +3676,18 @@ class MarstekVenusPanel extends HTMLElement {
       children.forEach((ch) => d.appendChild(ch));
       return d;
     };
-    // hero (SOC + power + diagnostics) on top; below, Flujo on the left and a
-    // 2×2 chart grid on the right (top row auto-fits Energía hoy, bottom fills)
+    // hero (SOC + power + diagnostics) on top, then the plan; below, Flujo and
+    // the cost card on the left and the charts on the right (top row auto-fits
+    // Energía hoy, Potencias fills the bottom)
     return wrap("res-stack", [
       c.soc,
-      wrap("resumen-lower", [
-        c.flow,
-        // The fourth cell is the cost card; SOC today only stands in for it
-        // while there is no price source (the daily operation chart draws the SOC).
-        wrap("charts-2x2", [c.daily, c.weekly, c.power, c.savings, c.mini]),
-      ]),
       c.dailyOperation,
+      wrap("resumen-lower", [
+        // SOC today only stands in for the cost card while there is no price
+        // source (the daily operation chart draws the SOC).
+        wrap("flow-col", [c.flow, c.savings, c.mini]),
+        wrap("charts-2x2", [c.daily, c.weekly, c.power]),
+      ]),
     ]);
   }
 
@@ -9629,6 +9630,9 @@ class MarstekVenusPanel extends HTMLElement {
          drives the block height and Flujo follows/crops to it (see .scene-stage). */
       .charts-2x2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: min-content minmax(0, 1fr); gap: var(--gap); min-width: 0; }
       .charts-2x2 > .card { min-width: 0; }
+      .charts-2x2 > .card:nth-child(3) { grid-column: 1 / -1; }
+      .flow-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+      .flow-col > .card:not(.flow-card) { flex: 1 1 auto; }
       /* Energía hoy is a fixed list of rows — keep it at content height instead of
          stretching to the (taller) Flujo column, which left empty space below it. */
       .charts-2x2 > .daily-card { align-self: start; }
