@@ -10103,7 +10103,8 @@ class MarstekVenusPanel extends HTMLElement {
       .sav-block-h .num { font-size: 20px; }
       /* Battery, panels and the day's total share the card's width in one row:
          never wider, never a second row; without panels the battery takes it all. */
-      .sav-heads { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px 16px; }
+      .sav-heads { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px 16px;
+        align-items: end; /* figures level when only some labels take two lines */ }
       .sav-fig[hidden], .sav-block[hidden] { display: none; }
       .sav-block-h.clickable { cursor: pointer; }
       .sav-line { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
