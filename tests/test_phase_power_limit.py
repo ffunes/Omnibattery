@@ -895,11 +895,12 @@ def test_three_phase_direct_discharge_command_uses_all_three_phase_budgets():
     assert limiter.limit_single_command(nexus, 0, 9000) == (0, 615)
 
 
-def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase():
+@pytest.mark.parametrize("power_w", [3000, -3000])
+def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase(power_w):
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
-    nexus.data["battery_power"] = 3000
-    phase_current = 1000 / (230 * 0.90)
+    nexus.data["battery_power"] = power_w
+    phase_current = (power_w / 3) / (230 * 0.90)
     limiter = _limiter(
         {
             "sensor.l1": _state(phase_current, now=now),
@@ -909,9 +910,8 @@ def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase():
         [nexus],
     )
 
-    assert limiter.phase_snapshot(PHASE_L1)["base_a"] == pytest.approx(0, abs=0.01)
-    assert limiter.phase_snapshot(PHASE_L2)["base_a"] == pytest.approx(0, abs=0.01)
-    assert limiter.phase_snapshot(PHASE_L3)["base_a"] == pytest.approx(0, abs=0.01)
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert limiter.phase_snapshot(phase)["base_a"] == pytest.approx(0, abs=0.01)
 
 
 def test_three_phase_battery_requires_all_three_phase_sensors():
@@ -1014,12 +1014,15 @@ def test_unconfigured_phase_does_not_start_degraded_repair_timer(monkeypatch):
     assert created == []
 
 
-def test_backcalc_recognizes_three_phase_battery_at_any_configured_phase_limit():
+@pytest.mark.parametrize("limiting_phase", [PHASE_L1, PHASE_L2, PHASE_L3])
+def test_backcalc_recognizes_three_phase_battery_at_any_configured_phase_limit(limiting_phase):
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
     nexus.commanded_charge_power = 3000
+    currents = {PHASE_L1: 0, PHASE_L2: 0, PHASE_L3: 0}
+    currents[limiting_phase] = 24.9
     limiter = _limiter(
-        {"sensor.l1": _state(24.9, now=now), "sensor.l2": _state(0, now=now), "sensor.l3": _state(0, now=now)},
+        {f"sensor.{phase[-1]}": _state(value, now=now) for phase, value in currents.items()},
         [nexus],
     )
     controller = SimpleNamespace(
