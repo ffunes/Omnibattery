@@ -1,4 +1,4 @@
-"""Status card: the headline, one row per battery, what comes next and which rows show."""
+"""Status card: one row per battery, what comes next and which rows show."""
 
 import json
 import re
@@ -22,14 +22,14 @@ vm.createContext(ctx);
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
 vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel; this.__rows = DIAG_ROWS;", ctx);
 
-const { lang, status, attributes, battery, flow, nonResponsive, plan } = JSON.parse(process.argv[3]);
+const { lang, attributes, battery, flow, nonResponsive, plan } = JSON.parse(process.argv[3]);
 const states = {}, entities = {};
 const add = (key, state, attrs = {}) => {
   const id = `sensor.${key}`;
   states[id] = { entity_id: id, state, attributes: attrs };
   entities[id] = { entity_id: id, platform: "omnibattery", translation_key: key, device_id: "sys" };
 };
-add("integration_status", status, attributes);
+add("integration_status", "balanced", attributes);
 add("non_responsive_batteries", "None", nonResponsive);
 if (plan) add("daily_operation_timeline", "2026-12-26", plan);
 const inst = Object.create(ctx.__cls.prototype);
@@ -43,13 +43,11 @@ Object.assign(inst, {
   },
   _lang: () => lang,
 });
-const m = { battery: flow, diagStates: { integration_status: states["sensor.integration_status"] } };
 const tones = { good: {}, warn: {}, bad: {}, neutral: {} };
 for (const tone in tones) {
   tones[tone] = [...ctx.__rows].filter((row) => inst._diagOnTop(row, { tone, on: false })).map((row) => row.key);
 }
 console.log(JSON.stringify({
-  head: inst._nowHead(m),
   battery: inst._nowBattery({ dev: "d1", name: "Garage", ...battery }, flow),
   next: plan ? inst._nowNext() : null,
   tones,
@@ -66,7 +64,7 @@ def card(tmp_path):
 
     def run(**given):
         args = {
-            "lang": "en", "status": "balanced", "attributes": {}, "battery": {"powerW": 0},
+            "lang": "en", "attributes": {}, "battery": {"powerW": 0},
             "flow": 0, "nonResponsive": {}, "plan": None, **given,
         }
         out = subprocess.run(
@@ -76,22 +74,6 @@ def card(tmp_path):
         return json.loads(out.strip().splitlines()[-1])
 
     return run
-
-
-@pytest.mark.parametrize(
-    ("status", "flow", "attributes", "expected"),
-    [
-        ("discharging", -0.804, {}, ("ha:discharging 804 W", "good")),
-        ("charging", 0.6, {"temperature_charge_limit": {"Venus": {"limiting": True}}},
-         ("ha:charging 600 W - Limited by temperature", "good")),
-        ("grid_charging", 2.4, {}, ("ha:grid_charging · 2.40 kW", "good")),
-        ("manual", 0, {}, ("ha:manual", "warn")),
-        ("balanced", -0.02, {}, ("ha:balanced", "good")),
-    ],
-)
-def test_headline_says_the_state_and_its_power(card, status, flow, attributes, expected):
-    head = card(status=status, flow=flow, attributes=attributes)["head"]
-    assert (head["text"], head["tone"]) == expected
 
 
 FULL = {"battery_charge_blockers": {"Venus": {"max_soc": {}, "charge_hysteresis": {}}}}

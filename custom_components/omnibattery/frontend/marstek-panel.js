@@ -6603,19 +6603,6 @@ class MarstekVenusPanel extends HTMLElement {
     return tone === "warn" || tone === "bad" || (tone === "good" && row.fold !== "good");
   }
 
-  /** The headline of the status card: the integration's state and its power. */
-  _nowHead(m) {
-    const so = m.diagStates[K.integration];
-    const { text, tone } = this._diagDisplay(K.integration, so, m);
-    if (Math.abs(m.battery) <= 0.03) return { text, tone };
-    const watts = this._fmtPowerStr(Math.abs(m.battery) * 1000);
-    const raw = String((so && so.state) || "").toLowerCase();
-    // "Charging 804 W - Limited by temperature"; any other state is a name.
-    return raw === "charging" || raw === "discharging"
-      ? { text: text.replace(/( - |$)/, ` ${watts}$1`), tone }
-      : { text: `${text} · ${watts}`, tone };
-  }
-
   /** What one battery is doing or, when it is known, why it does nothing.
    *  `flow` is the power of all of them (kW, + charging). */
   _nowBattery(b, flow) {
@@ -6667,7 +6654,9 @@ class MarstekVenusPanel extends HTMLElement {
   /** Refresh the headline, the battery rows and what comes next. True on a warning. */
   _patchNow(m) {
     const n = this._r.now;
-    const { text, tone } = this._nowHead(m);
+    const so = m.diagStates[K.integration];
+    // No power here: the ring next to it has the total.
+    const { text, tone } = this._diagDisplay(K.integration, so, m);
     n.text.textContent = text;
     n.dot.style.background = tone === "warn" ? "var(--warn-text)"
       : Math.abs(m.battery) <= 0.03 ? "var(--ink-dim)" : m.battery > 0 ? "var(--battery)" : "var(--grid)";
@@ -6700,7 +6689,6 @@ class MarstekVenusPanel extends HTMLElement {
       Object.assign(n, { plan, lang: this._lang(), nextText: plan ? this._nowNext() : "" });
     }
     // Manual Mode does not follow the plan.
-    const so = m.diagStates[K.integration];
     n.next.hidden = !n.nextText || (so && so.state === "manual");
     n.next.textContent = n.nextText;
     return tone === "warn";

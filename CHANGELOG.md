@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **What the system is doing, at a glance**: *Overview* now starts with the state and the power, one line per battery with its charge level and why it is stopped when it is full or at its minimum, and what the plan does next. Under it you only see the status rows with something to say; the rest are in *All features*.
+- **What the system is doing, at a glance**: *Overview* now starts with the state, one line per battery with its charge level and why it is stopped when it is full or at its minimum, and what the plan does next. Under it you only see the status rows with something to say; the rest are in *All features*.
 - **Two columns of cards on a laptop**: *Batteries*, *Car* and *Control* no longer leave half of the screen empty. Cards you resized keep their size.
 - **Modes left on are easier to notice**: *Manual Mode* is amber in the system status, and *Vacation Mode* and *Off-grid Meter Mode* have a row there while they are on.
 - **Clearer figures in *Savings today***: a negative cost is shown as credit, and a note says why the battery saving is not the difference between the costs.
