@@ -12,6 +12,7 @@
 
 - **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
 - **Numbers in *Control***: decimals and thousands are now written the way of your language, like in the rest of the dashboard.
+- **Energy flow on a phone**: *self-sufficiency* no longer covers the battery's label.
 
 ## [2.1.0b6] - 2026-12-26
 

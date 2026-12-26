@@ -9796,7 +9796,7 @@ class MarstekVenusPanel extends HTMLElement {
          bottom-left corner, clear of the battery label at x=30%. */
       @container (max-width: 560px) {
         .scene-stage.wide .lbl-bottom .lbl-badge { display: none; }
-        .scene-stage.wide .scene-self { left: 2%; bottom: 2%; max-width: 16%; line-height: 1.2; }
+        .scene-stage.wide .scene-self { left: 2%; bottom: 24%; max-width: 16%; line-height: 1.2; }
       }
       .scene-stage.wide .lead { stroke-width: 0.2; }
       .scene-stage.wide .lead.on { stroke-width: 0.25; }
