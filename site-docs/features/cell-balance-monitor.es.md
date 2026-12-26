@@ -85,7 +85,7 @@ Si el naranja o el rojo persisten tras varias cargas completas, usa el [blueprin
     cell_delta_mV = (maximum_cell_voltage - minimum_cell_voltage) × 1000
     ```
 
-    El enclavamiento de reducción gradual se libera después de que la celda de control baje de 3,44 V. Empezar y liberar a tensiones diferentes evita transiciones repetidas mientras la celda se relaja.
+    El enclavamiento de reducción gradual se libera después de que la celda de control baje de 3,38 V. Empezar y liberar a tensiones diferentes evita transiciones repetidas mientras la celda se relaja.
 
     Las baterías Venus A/D pueden contener packs acoplados, y sus registros máximo/mínimo a nivel de batería describen el pack 1 en lugar de todos los packs. Por tanto, alcanzar 3,60 V no detiene la carga ni inicia por sí solo la medición. Omnibattery mantiene la orden de 200 W hasta confirmar un corte del BMS, espera 60 segundos y luego registra la peor diferencia interna entre los packs que proporcionan datos válidos. Se excluyen las diferencias de tensión entre packs porque cada pack tiene su propio BMS.
 
@@ -97,7 +97,7 @@ Si el naranja o el rojo persisten tras varias cargas completas, usa el [blueprin
     |---|---|---|
     | 3,45 V | Referencia para el inicio de la rodilla superior | Aproximadamente donde la curva LFP abandona la meseta; por debajo, las tensiones de celda están demasiado próximas para distinguir un desequilibrio real |
     | 3,48 V | Activador para reducir gradualmente la carga a 200 W (`NORMAL_BALANCE_TAPER_CELL_VOLTAGE`) | Un pequeño margen por encima de la rodilla confirma que el pack está entrando realmente en la ventana de equilibrio, y no solo oscilando tras un escalón de carga, antes de reducir la potencia |
-    | 3,44 V | Punto de liberación de la reducción gradual (`NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE`) | Empezar y liberar la reducción gradual a tensiones diferentes evita transiciones repetidas mientras la celda se relaja |
+    | 3,38 V | Punto de liberación de la reducción gradual (`NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE`) | Empezar y liberar la reducción gradual a tensiones diferentes evita transiciones repetidas mientras la celda se relaja |
     | 3,60 V | Punto de medición superior; la carga se detiene y la integración espera 60 s antes de leer la diferencia (`NORMAL_BALANCE_PAUSE_CELL_VOLTAGE`) | Lo bastante alto para que el firmware de BMS compatible alcance su comportamiento nativo de final de carga, manteniendo margen respecto al límite de LFP; el BMS de la batería aún puede cortar antes |
     | 3,57 V | Tensión de reintento de recalibración del SOC | La celda debe relajarse de nuevo dentro de la ventana de equilibrio antes de iniciar el único reintento a 200 W |
     | 0,20 V (200 mV) | Límite de estado verde/amarillo (`BALANCE_THRESHOLD_YELLOW`) | Se fija por encima de la diferencia normal de fábrica cerca del final de carga, para que una pequeña discrepancia esperable no se interprete como un fallo |

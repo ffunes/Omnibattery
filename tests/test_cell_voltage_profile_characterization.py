@@ -8,7 +8,7 @@ replace the four constants without changing a result.
 The thresholds are LiFePO4 per-cell levels (chemistry, not brand):
 
 * 3.48 V  top-of-charge taper entry (``>=``)
-* 3.44 V  taper latch release (``<``)
+* 3.38 V  taper latch release (``<``)
 * 3.57 V  relaxation voltage for the one-shot retry (``<=``)
 * 3.60 V  pause / top-cell point (``>=``; ``>`` for the first-cutoff test)
 
@@ -46,11 +46,11 @@ from tests.test_driver_construction_characterization import BRAND_CONFIGS, _buil
 
 # The LFP thresholds, written out so a change of the shipped numbers fails here.
 TAPER_ENTRY = 3.48
-TAPER_EXIT = 3.44
+TAPER_EXIT = 3.38
 RETRY = 3.57
 PAUSE = 3.60
 
-VOLTAGES = [3.30, 3.43, 3.44, 3.45, 3.47, 3.48, 3.49, 3.56, 3.57, 3.58, 3.59, 3.60, 3.61]
+VOLTAGES = [3.30, 3.37, 3.38, 3.39, 3.45, 3.47, 3.48, 3.49, 3.56, 3.57, 3.58, 3.59, 3.60, 3.61]
 
 CASES = [
     ("marstek", "v2"), ("marstek", "v3"), ("marstek", "vA"), ("marstek", "vD"),
