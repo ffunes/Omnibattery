@@ -1,7 +1,7 @@
 """Tests for system-level binary sensor diagnostics."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 from custom_components.omnibattery.binary_sensor import (
@@ -300,8 +300,8 @@ def test_the_evaluation_time_is_there_without_a_schedule():
     controller = _predictive_controller(decision={}, chronological={})
     controller.predictive_charging_mode = "dynamic_pricing"
     controller.max_price_threshold = None
-    controller._dp_last_eval_at = datetime(2026, 12, 25, 16, 59)
+    controller._dp_last_eval_at = datetime(2026, 12, 25, 16, 59, tzinfo=timezone.utc)
 
     attrs = PredictiveChargingStatusSensor(None, None, controller).extra_state_attributes
 
-    assert attrs["evaluation_time"] == "2026-12-25T16:59:00"
+    assert attrs["evaluation_time"] == "2026-12-25T16:59:00+00:00"

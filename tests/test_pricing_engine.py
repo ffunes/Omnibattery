@@ -4708,6 +4708,8 @@ def test_plan_price_blocks_use_published_daily_average_when_horizon_ends_at_noon
 def test_the_last_evaluation_time_is_kept_without_a_charge_but_not_without_prices(prices_missing):
     """D#1105: with no charge there is no schedule, so the time lives apart.
     A run that needs prices and has none is retried: it checked nothing."""
+    from homeassistant.util import dt as dt_util
+
     now = datetime(2026, 12, 25, 16, 59)
 
     async def remaining_decision(*, now=None):
@@ -4746,4 +4748,5 @@ def test_the_last_evaluation_time_is_kept_without_a_charge_but_not_without_price
         manager._evaluate_dynamic_pricing(horizon=DynamicPricingEvaluationHorizon.REMAINING)
     )
 
-    assert ctrl._dp_last_eval_at == (None if prices_missing else now)
+    # With a time zone: the panel's browser may be in another one.
+    assert ctrl._dp_last_eval_at == (None if prices_missing else dt_util.as_local(now))

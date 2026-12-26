@@ -27,6 +27,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Optional
 
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 
 from ..infra.clock import local_now
 from ..const import (
@@ -6020,7 +6021,7 @@ class PricingManager:
             )
             if not deficit_charging_needed and not opportunity_pending:
                 # No deficit + no price data: nothing to evaluate
-                self._controller._dp_last_eval_at = now
+                self._controller._dp_last_eval_at = dt_util.as_local(now)
                 self._controller._dynamic_pricing_schedule = None
                 self._controller._dynamic_pricing_evaluated_date = today
                 self._controller._dp_eval_retry_count = 0
@@ -6041,7 +6042,7 @@ class PricingManager:
             )
             return
 
-        self._controller._dp_last_eval_at = now
+        self._controller._dp_last_eval_at = dt_util.as_local(now)
 
         # Step 3: Build the two independent candidate calendars.  Deficit
         # selection keeps the established price ceiling/arbitrage behaviour.

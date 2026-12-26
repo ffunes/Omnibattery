@@ -1053,7 +1053,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["active_slot_purpose"] = getattr(
                 self.controller, "_active_dynamic_slot_purpose", None
             )
-            # Also without charge slots, when there is no schedule below.
+            # With its time zone: the browser of the panel may be in another one.
             evaluated_at = getattr(self.controller, "_dp_last_eval_at", None)
             attrs["evaluation_time"] = evaluated_at.isoformat() if evaluated_at else None
 
@@ -1087,7 +1087,6 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["estimated_cost"] = schedule.estimated_cost
             attrs["in_cheap_slot"] = self.controller._is_in_dynamic_pricing_slot()
             attrs["max_price_threshold"] = self.controller.max_price_threshold
-            attrs["evaluation_time"] = schedule.evaluation_time.isoformat()
             attrs["price_integration_type"] = self.controller.price_integration_type
 
         return attrs
