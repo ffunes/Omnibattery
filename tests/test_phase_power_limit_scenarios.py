@@ -112,20 +112,33 @@ def test_single_phase_direct_command_accounts_for_one_third_of_three_phase_comma
     assert command == expected
 
 
-def test_three_phase_battery_is_blocked_if_any_required_phase_is_unconfigured():
+def test_three_phase_battery_uses_only_configured_phase_budgets():
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
     limiter = _limiter(
         {
             "sensor.l1": _state(0, now=now),
-            "sensor.l2": _state(0, now=now),
-            "sensor.l3": _state(0, now=now),
+            "sensor.l2": _state(24, now=now),
         },
         [nexus],
         configured_phases={PHASE_L1, PHASE_L2},
     )
 
-    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 0}
+    # L3 is intentionally unconfigured and imposes no cap. L2 is the
+    # tightest configured phase and leaves 205 W, or 615 W aggregate.
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 615}
+
+
+def test_three_phase_battery_is_unlimited_when_no_phase_is_configured():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {},
+        [nexus],
+        configured_phases=set(),
+    )
+
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 9000}
 
 
 def test_three_phase_sensor_failure_does_not_allow_a_larger_discharge_than_last_known():
