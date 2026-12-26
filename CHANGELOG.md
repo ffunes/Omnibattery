@@ -5,7 +5,7 @@
 ### Added
 
 - **Grid charging planned with the power each battery really holds** (#1021, PR#1040): after 3 grid charges, a battery that charges at least 10 % below its configured power, because of the cold or its temperature limit, gets the extra time it needs in the plan. `learned_charge_power` in *Predictive Charging Active* shows the power per battery. Thanks to @anorakophobia and @cmseasy.
-- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3; more than 2500 W has not been tested on a real battery yet. Thanks to @daniellieuw.
+- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3. Thanks to @daniellieuw, who confirmed 3600 W on a real battery.
 
 ### Changed
 

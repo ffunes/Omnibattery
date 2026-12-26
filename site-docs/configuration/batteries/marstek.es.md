@@ -8,7 +8,7 @@ Usa esta conexión para una batería Marstek Venus a la que se llega directament
 |---|---|---:|
 | Venus E v2 | **Ev2** | 2.500 W |
 | Venus E v3 | **Ev3** | 2.500 W |
-| Venus E Max | **E Max** | 3.600 W (por encima de 2.500 W aún sin verificar en hardware) |
+| Venus E Max | **E Max** | 3.600 W |
 | Venus A | **A** | 1.500 W |
 | Venus D | **D** | 2.200 W antes del firmware EMS 149, o cuando se desconoce el firmware; 2.500 W desde el firmware 149 |
 

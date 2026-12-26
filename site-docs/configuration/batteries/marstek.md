@@ -8,7 +8,7 @@ Use this connection for a Marstek Venus battery reached directly over Ethernet, 
 |---|---|---:|
 | Venus E v2 | **Ev2** | 2,500 W |
 | Venus E v3 | **Ev3** | 2,500 W |
-| Venus E Max | **E Max** | 3,600 W (more than 2,500 W not yet verified on hardware) |
+| Venus E Max | **E Max** | 3,600 W |
 | Venus A | **A** | 1,500 W |
 | Venus D | **D** | 2,200 W before EMS firmware 149, or when firmware is unknown; 2,500 W from firmware 149 |
 
