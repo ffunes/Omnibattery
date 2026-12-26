@@ -11,11 +11,17 @@
 - **The plan is higher up in *Overview***: *Daily operation* comes right after the system status, and *Savings today* fills the empty space under *Energy flow*.
 - **Control starts with what you use most**: *Manual Mode* comes first and *Vacation Mode* has its own card next to it; the regulator settings, three-phase protection and off-grid come last. If you moved your cards, your order stays and the new card goes at the end.
 - **Unplugged car on a phone**: it takes one line in the system status instead of an empty ring.
+- **The dashboard remembers the tab**: reloading keeps you where you were, and you can link to a tab, for example `/omnibattery#control`.
+- **Screen readers and keyboard**: every control has a name and every switch says if it is on. The *Daily operation* chart is one Tab stop instead of 192; move inside with the arrows.
+- **Lighter house images**: about 0.5 MB instead of 7 MB.
 
 ### Fixed
 
 - **False alarms in *PD Control Quality***: *Oscillating* and *Sluggish* now need 3 minutes in a row, and *Oscillating* an average error of 100 W. A hob or a kettle, and a battery that waits because of the direction hysteresis or the minimum power, no longer count as bad tuning.
 - **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
+- **Grid colour in *Power***: purple, like in the energy charts. Blue is the battery discharge.
+- **Force Mode in your language**: the dashboard showed *None*, *Charge* and *Discharge* in English.
+- **Command delay on its own**: with the *No PD* switch disabled in Home Assistant, *Control* no longer shows its card with only the delay.
 - **Numbers in *Control***: decimals and thousands are now written the way of your language, like in the rest of the dashboard.
 - **Energy flow on a phone**: *self-sufficiency* no longer covers the battery's label.
 - **Light theme**: the green, blue, amber and red texts and the consumption line are now dark enough to read. Small grey texts have more contrast in both themes.

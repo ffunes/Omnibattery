@@ -110,7 +110,7 @@ const I18N = {
     diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
-    nResponsive: "{n} no response", none: "None", disabled: "Disabled",
+    nResponsive: "{n} no response", none: "None", forceNone: "None", disabled: "Disabled",
     noBatteriesTitle: "No batteries",
     noBatteriesMsg: "No battery devices were detected in this integration.",
     healthCells: "Health & cells",
@@ -212,7 +212,7 @@ const I18N = {
     diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
-    nResponsive: "{n} sin respuesta", none: "Ninguna", disabled: "Desactivado",
+    nResponsive: "{n} sin respuesta", none: "Ninguna", forceNone: "Ninguno", disabled: "Desactivado",
     noBatteriesTitle: "Sin baterías",
     noBatteriesMsg: "No se detectaron dispositivos de batería en esta integración.",
     healthCells: "Salud y celdas",
@@ -317,7 +317,7 @@ const I18N = {
     diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
-    nResponsive: "{n} sense resposta", none: "Cap", disabled: "Desactivat",
+    nResponsive: "{n} sense resposta", none: "Cap", forceNone: "Cap", disabled: "Desactivat",
     noBatteriesTitle: "Sense bateries",
     noBatteriesMsg: "No s'han detectat dispositius de bateria en aquesta integració.",
     healthCells: "Salut i cel·les",
@@ -417,7 +417,7 @@ const I18N = {
     diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
-    nResponsive: "{n} ohne Antwort", none: "Keine", disabled: "Deaktiviert",
+    nResponsive: "{n} ohne Antwort", none: "Keine", forceNone: "Keiner", disabled: "Deaktiviert",
     noBatteriesTitle: "Keine Batterien",
     noBatteriesMsg: "In dieser Integration wurden keine Batteriegeräte erkannt.",
     healthCells: "Zustand & Zellen",
@@ -517,7 +517,7 @@ const I18N = {
     diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
-    nResponsive: "{n} sans réponse", none: "Aucune", disabled: "Désactivé",
+    nResponsive: "{n} sans réponse", none: "Aucune", forceNone: "Aucun", disabled: "Désactivé",
     noBatteriesTitle: "Aucune batterie",
     noBatteriesMsg: "Aucun appareil de batterie n'a été détecté dans cette intégration.",
     healthCells: "Santé et cellules",
@@ -617,7 +617,7 @@ const I18N = {
     diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
-    nResponsive: "{n} geen reactie", none: "Geen", disabled: "Uitgeschakeld",
+    nResponsive: "{n} geen reactie", none: "Geen", forceNone: "Geen", disabled: "Uitgeschakeld",
     noBatteriesTitle: "Geen batterijen",
     noBatteriesMsg: "Er zijn geen batterijapparaten gedetecteerd in deze integratie.",
     healthCells: "Gezondheid & cellen",
@@ -2257,6 +2257,11 @@ class MarstekVenusPanel extends HTMLElement {
     this._dailyOperationGlobalListenersAttached = false;
     this._dailyOperationVisualViewport = null;
     this._onDailyOperationViewportChange = this._dismissDailyOperationFloatingTooltip.bind(this);
+    // A link to another tab while the panel is already open.
+    this._onAddressChange = () => {
+      const view = this._hashView();
+      if (view && view !== this._view) this._setView(view);
+    };
   }
 
   // --- HA-injected properties ------------------------------------------------
@@ -2287,8 +2292,10 @@ class MarstekVenusPanel extends HTMLElement {
     this._update();
     this._attachDailyOperationGlobalListeners();
     this._ensureHistoryStarted();
+    for (const ev of ["hashchange", "location-changed"]) window.addEventListener(ev, this._onAddressChange);
   }
   disconnectedCallback() {
+    for (const ev of ["hashchange", "location-changed"]) window.removeEventListener(ev, this._onAddressChange);
     this._detachDailyOperationGlobalListeners();
     if (this._histTimer) clearInterval(this._histTimer);
     this._histTimer = null;
@@ -3162,7 +3169,7 @@ class MarstekVenusPanel extends HTMLElement {
       `</div>` +
       `<div class="ev-slot-form-foot">` +
         `<label class="ev-slot-enable-row"><span>${esc(this._t("evSlotEnabled"))}</span>` +
-          `<button type="button" class="ctl-toggle ev-slot-form-enabled${ed.enabled ? " on" : ""}"><span class="ctl-knob"></span></button></label>` +
+          `<button type="button" role="switch" aria-checked="${Boolean(ed.enabled)}" aria-label="${esc(this._t("evSlotEnabled"))}" class="ctl-toggle ev-slot-form-enabled${ed.enabled ? " on" : ""}"><span class="ctl-knob"></span></button></label>` +
         `<div class="ev-slot-actions">` +
           `<button type="button" class="ev-slot-btn ev-slot-cancel">${esc(this._t("evSlotCancel"))}</button>` +
           `<button type="button" class="ev-slot-btn ev-slot-btn-primary ev-slot-save">${esc(this._t("evSlotSave"))}</button>` +
@@ -3192,7 +3199,7 @@ class MarstekVenusPanel extends HTMLElement {
     limitEl.addEventListener("input", () => { ed.limit_a = limitEl.value; });
     enabledBtn.addEventListener("click", () => {
       ed.enabled = !ed.enabled;
-      enabledBtn.classList.toggle("on", ed.enabled);
+      this._showSwitch(enabledBtn, ed.enabled);
     });
     form.querySelector(".ev-slot-cancel").addEventListener("click", () => {
       r.slotsUi.editing = null;
@@ -3249,7 +3256,7 @@ class MarstekVenusPanel extends HTMLElement {
       const activeBadge = isActive ? `<span class="chip chip-good ev-slot-active-chip">${esc(this._t("evSlotActive"))}</span>` : "";
       return (
         `<div class="ev-slot-item${isActive ? " is-active" : ""}${enabled ? "" : " is-disabled"}" data-slot-idx="${idx}">` +
-          `<button type="button" class="ctl-toggle ev-slot-toggle${enabled ? " on" : ""}" data-slot-idx="${idx}" ${saving ? "disabled" : ""} aria-label="${esc(this._t("evSlotEnabled"))}"><span class="ctl-knob"></span></button>` +
+          `<button type="button" role="switch" aria-checked="${Boolean(enabled)}" class="ctl-toggle ev-slot-toggle${enabled ? " on" : ""}" data-slot-idx="${idx}" ${saving ? "disabled" : ""} aria-label="${esc(`${this._t("evSlotEnabled")} ${timeRange}`)}"><span class="ctl-knob"></span></button>` +
           `<div class="ev-slot-main">` +
             `<div class="ev-slot-top"><b>${esc(timeRange)}</b><span>${esc(this._evSlotModeLabel(s.mode))}${limitTxt}</span>${activeBadge}</div>` +
             `<div class="ev-slot-days">${esc(this._evFormatSlotDays(s.days))}</div>` +
@@ -3533,7 +3540,13 @@ class MarstekVenusPanel extends HTMLElement {
     this._main = main;
 
     this.shadowRoot.appendChild(app);
-    this._setView(this._view); // builds the active view
+    this._setView(this._hashView() || this._view); // builds the active view
+  }
+
+  /** Tab named in the address (#control), or null when there is no such tab. */
+  _hashView() {
+    const id = location.hash.slice(1);
+    return this._tabEls && this._tabEls[id] ? id : null;
   }
 
   _tabList() {
@@ -3574,8 +3587,13 @@ class MarstekVenusPanel extends HTMLElement {
     for (const [id, icon, label] of TABS) {
       const t = document.createElement("button");
       t.className = "tab";
+      t.setAttribute("aria-label", label); // a phone shows only the icon
       t.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span class="tab-label">${label}</span>`;
-      t.addEventListener("click", () => this._setView(id));
+      t.addEventListener("click", () => {
+        this._setView(id);
+        // Survives a reload and can be linked: /omnibattery#control
+        history.replaceState(history.state, "", `#${id}`);
+      });
       this._tabEls[id] = t;
       tabs.appendChild(t);
     }
@@ -3623,6 +3641,8 @@ class MarstekVenusPanel extends HTMLElement {
     this._view = view;
     for (const [id, el] of Object.entries(this._tabEls || {})) {
       el.classList.toggle("active", id === view);
+      if (id === view) el.setAttribute("aria-current", "page");
+      else el.removeAttribute("aria-current");
     }
     if (!this._main) return;
     this._detachDailyOperationGlobalListeners();
@@ -3851,7 +3871,7 @@ class MarstekVenusPanel extends HTMLElement {
         cell.type = "button";
         cell.className = "daily-op-cell daily-op-base-neutral";
         cell.dataset.index = String(index);
-        cell.tabIndex = 0;
+        cell.tabIndex = -1; // one stop for Tab, the arrows move inside
         cell.setAttribute("aria-label", this._dailyOperationTimeRange(index));
         const delay = document.createElement("span");
         delay.className = "daily-op-delay-mark";
@@ -3866,7 +3886,10 @@ class MarstekVenusPanel extends HTMLElement {
         cell.addEventListener("mouseleave", () => {
           if (this._dailyOpPinnedIndex == null) this._hideDailyOperationTooltip();
         });
-        cell.addEventListener("focus", () => this._showDailyOperationTooltip(index, cell));
+        cell.addEventListener("focus", () => {
+          this._dailyOperationTabStop(cell);
+          this._showDailyOperationTooltip(index, cell);
+        });
         cell.addEventListener("blur", () => {
           if (this._dailyOpPinnedIndex == null) this._hideDailyOperationTooltip();
         });
@@ -4852,6 +4875,15 @@ class MarstekVenusPanel extends HTMLElement {
     return `<div class="daily-op-tip-head"><strong>${escape(item.timeRange)}</strong><span>${escape(item.statusLabel)}</span></div>` + rows.join("");
   }
 
+  /** The one cell of the chart that Tab reaches. */
+  _dailyOperationTabStop(cell) {
+    const ref = this._r.dailyOperation;
+    if (!ref || !cell || ref.tabStop === cell) return;
+    if (ref.tabStop) ref.tabStop.tabIndex = -1;
+    cell.tabIndex = 0;
+    ref.tabStop = cell;
+  }
+
   _showDailyOperationTooltip(index, cell) {
     const ref = this._r.dailyOperation;
     const snapshot = this._dailyOperationSnapshot;
@@ -5365,6 +5397,8 @@ class MarstekVenusPanel extends HTMLElement {
       if (this._dailyOperationUpdateCell(snapshot, index).sale) saleSeen = true;
     }
     ref.saleLegend.hidden = !saleSeen;
+    // Tab enters at the current quarter, and stays put while the user is inside.
+    if (!ref.tabStop || !ref.tabStop.matches(":focus")) this._dailyOperationTabStop(ref.cells[snapshot.currentIndex]);
     this._dailyOperationUpdatePaths(snapshot);
     this._centerDailyOperationNow(snapshot);
     this._updateDailyOperationNav();
@@ -5412,8 +5446,8 @@ class MarstekVenusPanel extends HTMLElement {
     // axis-aligned (straight, or an L-elbow), never diagonal, and stop short of
     // the label text. Day/night renders are swapped by sun position.
     const sceneBase = new URL(".", import.meta.url);
-    this._sceneDay = new URL(v2 ? "home-scene-day.png" : "home-scene-day_2.png", sceneBase).href;
-    this._sceneNight = new URL(v2 ? "home-scene-night.png" : "home-scene-night_2.png", sceneBase).href;
+    this._sceneDay = new URL(v2 ? "home-scene-day.webp" : "home-scene-day_2.webp", sceneBase).href;
+    this._sceneNight = new URL(v2 ? "home-scene-night.webp" : "home-scene-night_2.webp", sceneBase).href;
     const GAP = 5; // % gap so the line ends before the label text
 
     // ex,ey = point on the render. lx,ly = label position.
@@ -5480,11 +5514,6 @@ class MarstekVenusPanel extends HTMLElement {
       `</svg>`;
 
     const img = sq.querySelector(".scene-img");
-    img.addEventListener("error", () => {
-      if (img.dataset.fb) return;
-      img.dataset.fb = "1";
-      img.src = new URL("home-scene.png", sceneBase).href; // single-image fallback
-    });
 
     const node = (e) => {
       const n = document.createElement("div");
@@ -6270,7 +6299,7 @@ class MarstekVenusPanel extends HTMLElement {
       { key: "solar", label: this._t("solar"), color: "var(--solar)" },
       { key: "home", label: this._t("home"), color: "var(--home)" },
       { key: "battery", label: this._t("battery"), color: "var(--battery)" },
-      { key: "grid", label: this._t("grid"), color: "var(--grid)" },
+      { key: "grid", label: this._t("grid"), color: "var(--flow-purple)" }, // as in the energy charts; blue is discharge
     ];
     const avail = ps
       ? defs.filter((d) => Array.isArray(ps[d.key]) && ps[d.key].some((v) => v != null))
@@ -8168,6 +8197,10 @@ class MarstekVenusPanel extends HTMLElement {
   // ----- per-battery controls -----------------------------------------------
   /** Localized label for a select option (uses HA's state override formatter). */
   _fmtOption(stateObj, option) {
+    // Force Mode: its options cannot be translated in HA (capital letters), and
+    // new ones would break the automations that use them.
+    const force = { None: "forceNone", Charge: "charge", Discharge: "discharge" }[option];
+    if (force) return this._t(force);
     if (typeof this._hass.formatEntityState === "function") {
       try { return this._hass.formatEntityState(stateObj, option); } catch (e) { /* fall through */ }
     }
@@ -8296,7 +8329,19 @@ class MarstekVenusPanel extends HTMLElement {
       frag.appendChild(wrap);
       r.controls[c.key] = { type: "number", el: range, val: valEl };
     }
+    this._nameControl(r.controls[c.key], cLabel);
     return frag;
+  }
+
+  /** The label is a separate cell: tell a screen reader whose control this is. */
+  _nameControl(w, label) {
+    if (!w.el) return;
+    w.el.setAttribute("aria-label", label);
+    if (w.type === "switch") w.el.setAttribute("role", "switch");
+  }
+  _showSwitch(el, on) {
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-checked", String(on));
   }
 
   /** Status line under a select: hidden while the battery does what it was asked. */
@@ -8318,7 +8363,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (w.note) this._patchStatusNote(w.note, state);
     const focused = this.shadowRoot && this.shadowRoot.activeElement === w.el;
     if (w.type === "switch") {
-      w.el.classList.toggle("on", state.state === "on");
+      this._showSwitch(w.el, state.state === "on");
     } else if (w.type === "select") {
       const opts = Array.isArray(state.attributes.options) ? state.attributes.options : [];
       const sig = opts.join("|");
@@ -8530,6 +8575,9 @@ class MarstekVenusPanel extends HTMLElement {
           || order(a) - order(b)
           || a.id.localeCompare(b.id));
       }
+      // Without its switch (disabled in HA), the delay of the No-PD card is a
+      // setting of a mode nobody can see or turn on here.
+      if (sec.tk === "secNoPd" && !rows.some((r) => r.item.gate)) continue;
       if (rows.length) {
         sections.push({ sec, rows });
         sigParts.push(sec.tk + ":" + rows.map((r) => r.id).join(","));
@@ -8559,6 +8607,9 @@ class MarstekVenusPanel extends HTMLElement {
     for (const { sec, rows } of sections) {
       const { card, head } = this._card(this._t(sec.tk), sec.icon || "mdi:cog-outline");
       card.dataset.tk = sec.tk;
+      // Many cards have an "Enable" row: the card's name says which one it is.
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", this._t(sec.tk));
       card.classList.toggle("adv-off", !this._loadCtlAdv(sec.tk));
       // Tune first, then ⓘ: the toggle that changes what the card shows leads
       // the header cluster (CSS below keys the spacing off this order).
@@ -9417,6 +9468,7 @@ class MarstekVenusPanel extends HTMLElement {
       // is still accepted and the thumb then sits at the end.
       store[sk] = { type: "number", el: range, val: valEl, def: defEl, step, unit, range: item.range };
     }
+    this._nameControl(store[sk], label);
     // optional hover tooltip (set on the label cell, kept fresh on patch)
     if (item.titleFn && store[sk]) {
       store[sk].titleEl = k;
@@ -9431,7 +9483,7 @@ class MarstekVenusPanel extends HTMLElement {
     const focused = this.shadowRoot && this.shadowRoot.activeElement === w.el;
     if (w.type === "switch") {
       const shown = w.invert ? state.state !== "on" : state.state === "on";
-      w.el.classList.toggle("on", shown);
+      this._showSwitch(w.el, shown);
       // gated feature switch: show/hide its sibling param rows when toggled
       if (w.gatedNodes) for (const n of w.gatedNodes) n.style.display = shown ? "" : "none";
       // a switch other rows depend on: re-check every chain in its card
@@ -9659,6 +9711,7 @@ class MarstekVenusPanel extends HTMLElement {
         --ink: oklch(0.97 0.003 250); --ink-mid: oklch(0.74 0.008 250); --ink-dim: oklch(0.62 0.01 250);
         /* The same colours for text: on a light background they must be darker. */
         --accent-text: var(--accent); --battery-text: var(--battery); --grid-text: var(--grid);
+        --flow-purple: oklch(0.60 0.22 295);
         --warn-text: oklch(0.82 0.14 75); --orange-text: oklch(0.75 0.17 58); --bad-text: oklch(0.7 0.18 25);
         color-scheme: dark;
       }
