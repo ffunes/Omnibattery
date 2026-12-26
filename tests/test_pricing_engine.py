@@ -4702,3 +4702,48 @@ def test_plan_price_blocks_use_published_daily_average_when_horizon_ends_at_noon
     assert [slot.start for slot in noon_blocks] == [
         slot.start for slot in full_day_blocks if slot.start < tomorrow + timedelta(hours=12)
     ]
+
+
+@pytest.mark.parametrize("prices_missing", [False, True])
+def test_the_last_evaluation_time_is_kept_without_a_charge_but_not_without_prices(prices_missing):
+    """D#1105: with no charge there is no schedule, so the time lives apart.
+    A run that needs prices and has none is retried: it checked nothing."""
+    now = datetime(2026, 12, 25, 16, 59)
+
+    async def remaining_decision(*, now=None):
+        return {
+            "should_charge": prices_missing,
+            "avg_soc": 50.0,
+            "energy_deficit_kwh": 2.0 if prices_missing else 0.0,
+            "avg_consumption_kwh": 0.0,
+        }
+
+    async def no_op(*_args, **_kwargs):
+        return None
+
+    ctrl = _controller(
+        config_entry=SimpleNamespace(
+            data={CONF_SOLAR_FORECAST_REMAINING_SENSOR: "sensor.remaining"},
+            options={},
+        ),
+        solar_forecast_remaining_sensor=None,
+        solar_forecast_sensor=None,
+        _dp_eval_retry_count=0,
+        _dp_last_eval_at=None,
+    )
+    manager = _mgr(ctrl)
+    manager._now = lambda: now
+    manager._evaluate_remaining_grid_charging = remaining_decision
+    manager._maybe_refresh_service_prices = no_op
+    manager._parse_price_data = lambda horizon_end=None, **_kwargs: []
+    manager._build_curtailment_plan = lambda *_args, **_kwargs: CurtailmentPlan(
+        status="no_risk", reason="none"
+    )
+    manager._send_dynamic_pricing_notification = no_op
+    manager._build_chronological_plan = lambda **_kwargs: None
+
+    asyncio.run(
+        manager._evaluate_dynamic_pricing(horizon=DynamicPricingEvaluationHorizon.REMAINING)
+    )
+
+    assert ctrl._dp_last_eval_at == (None if prices_missing else now)

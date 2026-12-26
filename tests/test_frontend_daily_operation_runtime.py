@@ -7,6 +7,7 @@ accessibility, all 144 timeline cells, SVG paths and navigation run unchanged.
 import json
 import shutil
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -30,13 +31,13 @@ const scenario = JSON.parse(fs.readFileSync(0, 'utf8'));
 const panel = Object.create(Panel.prototype);
 const entityId = 'sensor.test_daily_operation_timeline';
 const attrs = { local_date: '2026-10-05', current_index: 8, current_progress: 0.5, ...scenario.attrs };
-// Other entities of the integration: { entity_id: { key, state } }.
+// Other entities of the integration: { entity_id: { key, state, attributes } }.
 const others = Object.entries(scenario.entities || {});
 panel._panelConfig = {};
 panel._hass = {
   states: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, state: scenario.state || 'ready', attributes: attrs },
-    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, state: e.state, attributes: {} }])),
+    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, state: e.state, attributes: e.attributes || {} }])),
   },
   entities: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, platform: 'omnibattery', translation_key: 'daily_operation_timeline' },
@@ -54,7 +55,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
 ref.viewport.clientWidth = 480;
@@ -92,6 +93,7 @@ process.stdout.write(JSON.stringify({
   saleLegendHidden: ref.saleLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
+  planChecked: ref.planChecked.hidden ? null : ref.planChecked.textContent,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
   priceScale: { hidden: ref.priceScale.hidden, high: ref.priceHigh.textContent, highTop: ref.priceHigh.style.top || null, low: ref.priceLow.textContent, lowHidden: ref.priceLow.hidden },
   navigation: { previousDisabled: ref.previous.disabled, nextDisabled: ref.next.disabled, centered: ref.scrollState.initialized },
@@ -586,3 +588,18 @@ def test_the_planned_load_labels_are_in_the_six_languages():
     for key in ("dailyOperationPlannedLoad", "dailyOperationPlannedEstimated"):
         assert panel.count(f"{key}:") == 6, key
     assert '<span class="daily-op-legend-item daily-op-legend-planned-load" hidden>' in panel
+
+
+@pytest.mark.parametrize(("ago", "shown"), [(timedelta(0), True), (timedelta(days=1), False), (None, False)])
+def test_the_card_says_when_the_plan_was_last_checked_today(ago, shown):
+    at = None if ago is None else datetime.now(timezone.utc) - ago
+    result = _run(entities={"binary_sensor.plan": {
+        "key": "predictive_charging_active", "state": "off",
+        "attributes": {"evaluation_time": at and at.isoformat()},
+    }})
+
+    assert result["planChecked"] == (f"Plan checked at {at:%H:%M}" if shown else None)
+
+
+def test_the_plan_check_line_is_in_the_six_languages():
+    assert PANEL.read_text(encoding="utf-8").count("dailyOperationPlanChecked:") == 6

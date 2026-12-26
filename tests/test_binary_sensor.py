@@ -1,7 +1,7 @@
 """Tests for system-level binary sensor diagnostics."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from types import SimpleNamespace
 
 from custom_components.omnibattery.binary_sensor import (
@@ -293,3 +293,15 @@ def test_planned_loads_are_not_recorded():
     unrecorded = PredictiveChargingStatusSensor._unrecorded_attributes
 
     assert {"planned_loads", "planned_loads_kwh"} <= unrecorded
+
+
+def test_the_evaluation_time_is_there_without_a_schedule():
+    """D#1105: a plan with no charge has no schedule, but it was checked."""
+    controller = _predictive_controller(decision={}, chronological={})
+    controller.predictive_charging_mode = "dynamic_pricing"
+    controller.max_price_threshold = None
+    controller._dp_last_eval_at = datetime(2026, 12, 25, 16, 59)
+
+    attrs = PredictiveChargingStatusSensor(None, None, controller).extra_state_attributes
+
+    assert attrs["evaluation_time"] == "2026-12-25T16:59:00"

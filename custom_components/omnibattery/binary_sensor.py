@@ -1032,6 +1032,9 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["active_slot_purpose"] = getattr(
                 self.controller, "_active_dynamic_slot_purpose", None
             )
+            # Also without charge slots, when there is no schedule below.
+            evaluated_at = getattr(self.controller, "_dp_last_eval_at", None)
+            attrs["evaluation_time"] = evaluated_at.isoformat() if evaluated_at else None
 
         if self.controller._dynamic_pricing_schedule:
             schedule = self.controller._dynamic_pricing_schedule
