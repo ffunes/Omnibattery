@@ -141,6 +141,46 @@ def test_three_phase_battery_is_unlimited_when_no_phase_is_configured():
     assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 9000}
 
 
+
+def test_three_phase_direct_command_uses_only_configured_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(24, now=now),
+        },
+        [nexus],
+        configured_phases={PHASE_L1, PHASE_L2},
+    )
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (615, 0)
+
+
+def test_three_phase_direct_command_is_unlimited_when_no_phase_is_configured():
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter({}, [nexus], configured_phases=set())
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (9000, 0)
+
+
+def test_three_phase_direct_command_fails_safe_on_incomplete_phase_configuration():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+    limiter.config_entry.data["phase_3_fuse_size"] = None
+    limiter.refresh_config()
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (0, 0)
+
+
 def test_three_phase_sensor_failure_does_not_allow_a_larger_discharge_than_last_known():
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
