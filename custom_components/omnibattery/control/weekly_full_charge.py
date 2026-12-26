@@ -27,6 +27,7 @@ from ..infra.clock import local_now
 from .charge_delay import _PROVISIONAL_ZERO_HOLD_HOUR, _energy_needed_kwh
 from .pack_soc import cell_voltage_profile, control_vmax, soc_vs_ceiling
 from ..const import (
+    DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
     DISCHARGE_ENGAGE_GRACE_S,
     DOMAIN,
     NORMAL_BALANCE_RECAL_CUTOFF_CYCLES,
@@ -56,9 +57,9 @@ _BMS_CUTOFF_REQUIRED_CYCLES = NORMAL_BALANCE_RECAL_CUTOFF_CYCLES
 _BMS_CUTOFF_CONFIRM_S = 10
 _OUTLOOK_NOTIFICATION_ID = f"{NOTIFICATION_ID_PREFIX}weekly_full_charge_solar"
 _OUTLOOK_KEYS = ("solar_sufficient", "energy_needed_kwh", "net_solar_kwh")
-# A battery that reached 100% on one of this many days before the target day
-# keeps its normal ceiling that week.
-_SKIP_RECENT_FULL_DAYS = 3
+# Default number of days before the target day during which reaching 100%
+# skips that week's full charge (configurable via weekly_full_charge_skip_recent_days).
+_SKIP_RECENT_FULL_DAYS = DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS
 
 
 class WeeklyFullChargeManager:
@@ -383,21 +384,38 @@ class WeeklyFullChargeManager:
         target_weekday = WEEKDAY_MAP[self._controller.weekly_full_charge_day]
         return today + timedelta(days=(target_weekday - today.weekday()) % 7)
 
+    def _skip_recent_days(self) -> int:
+        """Return configured lookback days for skipping weekly full charge (0 = never skip)."""
+        raw = getattr(
+            self._controller,
+            "weekly_full_charge_skip_recent_days",
+            DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+        )
+        return max(0, int(DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS if raw is None else raw))
+
     @staticmethod
-    def _recently_full(last_full: date | None, run: date) -> bool:
+    def _recently_full(
+        last_full: date | None,
+        run: date,
+        skip_days: int = _SKIP_RECENT_FULL_DAYS,
+    ) -> bool:
+        if skip_days <= 0:
+            return False
         return last_full is not None and (
-            run - timedelta(days=_SKIP_RECENT_FULL_DAYS) <= last_full <= run - timedelta(days=1)
+            run - timedelta(days=skip_days) <= last_full <= run - timedelta(days=1)
         )
 
     def skips(self, coordinator: Any) -> bool:
         """True when this battery keeps its normal ceiling this week: it
-        reached 100% on one of the 3 days before the target day. The force
-        button charges every battery."""
+        reached 100% within the configured days before the target day. The
+        force button charges every battery."""
         last_full = getattr(self, "_last_full", None)
         if not last_full or getattr(self._controller, "_force_full_charge", False):
             return False
         seen = last_full.get(getattr(coordinator, "name", None))
-        return seen is not None and self._recently_full(seen, self.run_date())
+        return seen is not None and self._recently_full(
+            seen, self.run_date(), self._skip_recent_days()
+        )
 
     def fleet_skips(self) -> bool:
         """True when every battery the run would charge skips it."""
@@ -426,7 +444,7 @@ class WeeklyFullChargeManager:
             if seen == today:
                 continue
             run = self.run_date(now)
-            if today >= run and self._recently_full(seen, run):
+            if today >= run and self._recently_full(seen, run, self._skip_recent_days()):
                 # A skipped battery its sun fills during the run stays
                 # skipped: the run must not start in the middle of the day.
                 continue

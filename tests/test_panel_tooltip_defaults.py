@@ -42,6 +42,7 @@ from custom_components.omnibattery.const import (
     DEFAULT_PREDICTIVE_MIN_SOC_FLOOR,
     DEFAULT_PREDISCHARGE_RESERVE_SOC,
     DEFAULT_SURPLUS_HOLD_MIN_SAVING,
+    DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
 )
 
 PANEL = Path("custom_components/omnibattery/frontend/marstek-panel.js")
@@ -103,6 +104,7 @@ DEFAULTS = {
     # weekly full charge card
     "weekly_full_charge_enabled": "off",
     "weekly_full_charge_day": "Sunday",
+    "weekly_full_charge_skip_recent_days": _unit(DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS, "d"),
     "weekly_full_charge_delay": "off",
     # main switches of the other cards
     "manual_mode": "off",

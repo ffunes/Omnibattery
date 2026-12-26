@@ -3735,6 +3735,9 @@
       "delay_safety_margin_min": {
         "name": "Ladungsverzögerung – Puffer"
       },
+      "weekly_full_charge_skip_recent_days": {
+        "name": "Wöchentliche Vollladung – Kürzlich Voll Überspringen"
+      },
       "charge_delay_balance_deadband_kwh": {
         "name": "Ladungsverzögerung – Bilanz-Totband"
       },
