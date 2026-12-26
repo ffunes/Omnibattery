@@ -1477,6 +1477,11 @@ const CTL_COL = 170;
 const CTL_ROW = 40;
 const CTL_GAP = 18; // = --gap
 const CTL_CARD_COLS = 4;
+// Six or seven columns (a laptop) fit two cards of three, but only one of four.
+const ctlCardCols = (width) => {
+  const cols = Math.floor((width + CTL_GAP) / CTL_COL);
+  return cols === 6 || cols === 7 ? 3 : CTL_CARD_COLS;
+};
 const CTL_MIN_COLS = 2;
 const CTL_MIN_ROWS = 3;
 
@@ -8623,7 +8628,7 @@ class MarstekVenusPanel extends HTMLElement {
     const box = { h: rows * CTL_ROW - CTL_GAP, rows, fixed: !!fixed };
     const cols = Math.floor((width + CTL_GAP) / CTL_COL);
     if (cols < CTL_CARD_COLS) return { ...box, x: 0, w: width, folded: true };
-    const w = Math.min(int(g.w, CTL_MIN_COLS) || CTL_CARD_COLS, cols);
+    const w = Math.min(int(g.w, CTL_MIN_COLS) || ctlCardCols(width), cols);
     const c = int(g.c, 0);
     return { ...box, x: c == null ? null : Math.min(c, cols - w) * CTL_COL, w: w * CTL_COL - CTL_GAP, folded: false };
   }
@@ -8636,7 +8641,7 @@ class MarstekVenusPanel extends HTMLElement {
    *  takes the default column whose cards end highest. Returns [{ x, y, w, h }]. */
   _packCanvas(items, width) {
     const placed = [];
-    const step = CTL_CARD_COLS * CTL_COL;
+    const step = ctlCardCols(width) * CTL_COL;
     const cols = Math.max(1, Math.floor((width + CTL_GAP) / step));
     const floor = (x, w) => placed.reduce((y, p) =>
       (x < p.x + p.w + CTL_GAP && p.x < x + w + CTL_GAP ? Math.max(y, p.y + p.h + CTL_GAP) : y), 0);

@@ -92,6 +92,21 @@ def test_default_cards_fill_four_columns_on_a_4k_screen():
     assert max(c["y"] for c in placed[:4]) == 0
 
 
+def test_a_laptop_shows_two_columns_of_narrower_cards():
+    # 1440 px laptop with the sidebar open, and a 1280 px panel: 6 and 7 columns
+    for width in (1124, 1220):
+        box = _box({}, 99, width)
+        assert (box["w"], box["folded"]) == (3 * COL - GAP, False)
+        placed = _pack([{"x": None, "w": box["w"], "h": h} for h in HEIGHTS], width)
+        _assert_valid(placed, width)
+        assert {c["x"] for c in placed} == {0, 3 * COL}
+        # a size the user saved is not changed
+        assert _box({"w": 4}, 99, width)["w"] == CARD_W
+    # one column less or more: the default card stays at four
+    assert _box({}, 99, 5 * COL)["w"] == CARD_W
+    assert _box({}, 99, 8 * COL)["w"] == CARD_W
+
+
 def test_narrow_panel_folds_to_one_column_without_losing_cards():
     items = [{"x": 1356, "w": 900, "h": h} for h in HEIGHTS]
     placed = _pack(items, 400)

@@ -2,6 +2,10 @@
 
 ## [2.2.0] - Unreleased
 
+### Changed
+
+- **Two columns of cards on a laptop**: *Batteries*, *Car* and *Control* no longer leave half of the screen empty. Cards you resized keep their size.
+
 ### Fixed
 
 - **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
