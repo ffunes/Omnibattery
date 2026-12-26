@@ -305,7 +305,7 @@ BALANCE_NOTIFY_COOLDOWN_DAYS = 7    # min days between cell-imbalance notificati
 # When enabled per battery, slow charging only while the target is 100% and
 # cells enter the top voltage range. This is voltage-only; SOC is intentionally
 # ignored because some batteries report it unreliably near the top.
-# The cell-voltage levels (taper entry 3.48 V, latch exit 3.44 V, pause 3.60 V,
+# The cell-voltage levels (taper entry 3.48 V, latch exit 3.38 V, pause 3.60 V,
 # retry 3.57 V) belong to the driver: see ``drivers.base.CellVoltageProfile`` and
 # ``DriverCapabilities.cell_voltage_profile``. The exit level is a hysteresis: at
 # low taper power the cell can relax below the entry but not to the exit, so the
@@ -321,7 +321,7 @@ NORMAL_BALANCE_BMS_CUTOFF_VERSIONS = ("vA", "vD")
 # cell at the top voltage and keep some v3 BMSs from leaving standby to
 # discharge). Venus A/D coupled packs use the BMS-owned path above instead. The
 # The normal SOC hysteresis releases after its configured percentage, while the
-# voltage taper latch itself releases below the 3.44 V exit threshold.
+# voltage taper latch itself releases below the 3.38 V exit threshold.
 # SOC recalibration on a stuck top voltage.
 # A pack that hits the top cell voltage (pause point) while the BMS reports a SOC
 # below full may have a drifted coulomb counter. Some BMS firmware only corrects

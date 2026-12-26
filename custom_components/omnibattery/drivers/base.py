@@ -259,7 +259,7 @@ class CellVoltageProfile:
 # whose cells are LFP and that publishes the highest cell voltage may declare it.
 LFP_CELL_VOLTAGE_PROFILE = CellVoltageProfile(
     taper_entry_v=3.48,
-    taper_exit_v=3.44,
+    taper_exit_v=3.38,  # cut from 2500 W to 200 W near full, a cell relaxes to an estimated 3.40-3.41 V (#1100)
     pause_v=3.60,
     recal_retry_v=3.57,
 )

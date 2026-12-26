@@ -85,7 +85,7 @@ If orange or red persists across full charges, use the [Marstek active-balance b
     cell_delta_mV = (maximum_cell_voltage - minimum_cell_voltage) × 1000
     ```
 
-    The taper latch releases after the control cell drops below 3.44 V. Starting and releasing at different voltages prevents repeated transitions while the cell relaxes.
+    The taper latch releases after the control cell drops below 3.38 V. Starting and releasing at different voltages prevents repeated transitions while the cell relaxes.
 
     Venus A/D batteries can contain coupled packs, and their battery-level maximum/minimum registers describe pack 1 rather than every pack. Reaching 3.60 V therefore does not stop charging or start the measurement by itself. Omnibattery continues the 200 W command until a BMS cutoff is confirmed, waits 60 seconds, and then records the worst internal spread among the packs that provide valid data. Cross-pack voltage differences are excluded because each pack has its own BMS.
 
@@ -97,7 +97,7 @@ If orange or red persists across full charges, use the [Marstek active-balance b
     |---|---|---|
     | 3.45 V | Reference for the start of the upper knee | Roughly where the LFP curve leaves the plateau; below this, cell voltages are too close together to distinguish a real imbalance |
     | 3.48 V | Trigger for tapering charge to 200 W (`NORMAL_BALANCE_TAPER_CELL_VOLTAGE`) | A small margin above the knee confirms the pack is genuinely entering the balance window, not just bouncing on a load step, before power is reduced |
-    | 3.44 V | Taper release point (`NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE`) | Starting and releasing the taper at different voltages avoids repeated transitions while the cell relaxes |
+    | 3.38 V | Taper release point (`NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE`) | Starting and releasing the taper at different voltages avoids repeated transitions while the cell relaxes |
     | 3.60 V | Top measurement point; charge stops and the integration waits 60 s before reading the delta (`NORMAL_BALANCE_PAUSE_CELL_VOLTAGE`) | High enough for supported BMS firmware to reach its native top-charge behaviour while retaining headroom below the LFP ceiling; the battery's own BMS can still cut off earlier |
     | 3.57 V | SOC-recalibration retry voltage | The cell must relax back into the balance window before the one-shot 200 W retry begins |
     | 0.20 V (200 mV) | Green/yellow status boundary (`BALANCE_THRESHOLD_YELLOW`) | Set above the normal factory top-of-charge spread so an expected small mismatch does not read as a fault |

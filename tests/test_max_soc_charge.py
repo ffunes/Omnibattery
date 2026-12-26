@@ -224,13 +224,13 @@ def test_apply_charge_taper_unlatches_when_dropping_out_of_zone():
     ctrl = _controller([c])
     m = _mgr(ctrl)
     m.apply_charge_taper(c, 800)  # latch
-    c.data["max_cell_voltage"] = 3.40  # below exit threshold (3.44 V)
+    c.data["max_cell_voltage"] = 3.35  # below exit threshold (3.38 V)
     assert m.apply_charge_taper(c, 800) == 800
     assert c not in ctrl._normal_balance_voltage_tapered
 
 
 def test_apply_charge_taper_stays_latched_in_hysteresis_band():
-    # Cell relaxes to 3.46 V (below 3.48 entry but above 3.44 exit) — taper must hold.
+    # Cell relaxes to 3.46 V (below 3.48 entry but above 3.38 exit) — taper must hold.
     c = _Coord(data={"max_cell_voltage": 3.50})
     ctrl = _controller([c])
     m = _mgr(ctrl)
@@ -238,6 +238,18 @@ def test_apply_charge_taper_stays_latched_in_hysteresis_band():
     c.data["max_cell_voltage"] = 3.46  # in hysteresis band
     assert m.apply_charge_taper(c, 800) == NORMAL_BALANCE_CHARGE_POWER_W
     assert ctrl._normal_balance_voltage_tapered.get(c) is True
+
+
+def test_taper_holds_while_the_cell_relaxes_from_full_power():
+    # #1100, Venus E v3: the cut from 2500 W to 200 W alone took the top cell
+    # from 3.486 V to 3.427 V in 25 s, and the lifted limit started the loop.
+    c = _Coord(data={"max_cell_voltage": 3.486})
+    ctrl = _controller([c])
+    m = _mgr(ctrl)
+    for vmax in (3.486, 3.461, 3.451, 3.444, 3.440, 3.435, 3.431, 3.429, 3.427):
+        c.data["max_cell_voltage"] = vmax
+        m.refresh_blocks()
+        assert m.apply_charge_taper(c, 2500) == NORMAL_BALANCE_CHARGE_POWER_W, vmax
 
 
 def test_venus_ad_keeps_the_200_w_taper_at_the_top_voltage():
