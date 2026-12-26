@@ -9,7 +9,8 @@ from custom_components.omnibattery.const import PHASE_L1, PHASE_L2, PHASE_THREE_
 from tests.test_phase_power_limit import FakeCoordinator, _limiter, _state
 
 
-def test_three_phase_and_single_phase_batteries_share_the_tightest_phase_budget():
+@pytest.mark.parametrize("is_charging", [True, False])
+def test_three_phase_and_single_phase_batteries_share_the_tightest_phase_budget(is_charging):
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
     l1 = FakeCoordinator("L1 battery", PHASE_L1, max_power=4000)
@@ -23,7 +24,7 @@ def test_three_phase_and_single_phase_batteries_share_the_tightest_phase_budget(
     )
 
     result = limiter.limit_allocation(
-        {l1: 3000, nexus: 9000}, True, [l1, nexus]
+        {l1: 3000, nexus: 9000}, is_charging, [l1, nexus]
     )
 
     # L1's 3 kW single-phase request leaves 2.175 kW for the shared
