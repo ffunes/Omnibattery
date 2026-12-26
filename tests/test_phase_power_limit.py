@@ -786,6 +786,47 @@ def test_a_lasting_degradation_is_reported_in_repairs(monkeypatch):
 
 
 
+
+def test_partial_phase_configuration_fails_safe_for_three_phase_battery():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+    # A sensor without its matching fuse size is invalid, not intentionally unused.
+    limiter.config_entry.data[CONF_PHASE_3_FUSE_SIZE] = None
+    limiter.refresh_config()
+
+    snapshot = limiter.phase_snapshot(PHASE_L3)
+    assert snapshot["reason"] == "invalid_configuration"
+    assert snapshot["degraded"] is True
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 0}
+
+
+def test_unconfigured_phase_clears_an_existing_degraded_repair_timer(monkeypatch):
+    now = datetime.now(timezone.utc)
+    created, deleted = _capture_warning_repairs(monkeypatch)
+    battery = FakeCoordinator("Battery", PHASE_UNASSIGNED)
+    limiter = _limiter({}, [battery], configured_phases=set())
+    issue_id = f"three_phase_sensor_degraded_test-entry_{PHASE_L1}"
+    limiter.config_entry.entry_id = "test-entry"
+    limiter._degraded_since[PHASE_L1] = now - timedelta(seconds=301)
+    limiter._degraded_warning_phases.add(PHASE_L1)
+
+    limiter.phase_snapshot(PHASE_L1)
+    limiter.update_degraded_warning()
+
+    assert PHASE_L1 not in limiter._degraded_since
+    assert created == []
+    assert deleted
+    assert deleted[-1][0][2] == issue_id
+
+
 def test_three_phase_battery_is_limited_by_tightest_phase_when_charging():
     now = datetime.now(timezone.utc)
     nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
