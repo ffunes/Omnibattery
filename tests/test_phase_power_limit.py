@@ -895,6 +895,46 @@ def test_three_phase_direct_discharge_command_uses_all_three_phase_budgets():
     assert limiter.limit_single_command(nexus, 0, 9000) == (0, 615)
 
 
+def test_phase_limiter_uses_solis_active_power_not_battery_power():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    # The generic controller would report the deliberately different battery
+    # value. Phase protection must use the driver's AC active-power source.
+    nexus.data["battery_power"] = 9000
+    nexus.driver.phase_protection_power_w = lambda _data: -3000
+    phase_current = -1000 / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert limiter.phase_snapshot(phase)["base_a"] == pytest.approx(0, abs=0.01)
+
+
+def test_missing_solis_active_power_does_not_fall_back_to_battery_power():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    nexus.data["battery_power"] = -3000
+    nexus.driver.phase_protection_power_w = lambda _data: None
+    phase_current = -1000 / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    snapshot = limiter.phase_snapshot(PHASE_L1)
+    assert snapshot["base_a"] == pytest.approx(phase_current, abs=0.01)
+
+
 @pytest.mark.parametrize("power_w", [3000, -3000])
 def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase(power_w):
     now = datetime.now(timezone.utc)
