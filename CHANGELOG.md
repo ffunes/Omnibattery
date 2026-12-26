@@ -7,7 +7,7 @@
 - **What the system is doing, at a glance**: *Overview* now starts with the state, one line per battery with its charge level and why it is stopped when it is full or at its minimum, and what the plan does next. Under it you only see the status rows with something to say; the rest are in *All features*.
 - **Two columns of cards on a laptop**: *Batteries*, *Car* and *Control* no longer leave half of the screen empty. Cards you resized keep their size.
 - **Modes left on are easier to notice**: *Manual Mode* is amber in the system status, and *Vacation Mode* and *Off-grid Meter Mode* have a row there while they are on.
-- **Clearer figures in *Savings today***: a negative cost is shown as credit, and a note says why the battery saving is not the difference between the costs.
+- **Clearer figures in *Savings today***: each cost says whether you *paid* or *earned* that money, and a note says why the battery saving is not the difference between the costs.
 - **The plan is higher up in *Overview***: *Daily operation* comes right after the system status, and *Savings today* fills the empty space under *Energy flow*.
 - **Control starts with what you use most**: *Manual Mode* comes first and *Vacation Mode* has its own card next to it; the regulator settings, three-phase protection and off-grid come last. If you moved your cards, your order stays and the new card goes at the end.
 - **Unplugged car on a phone**: it takes one line in the system status instead of an empty ring.

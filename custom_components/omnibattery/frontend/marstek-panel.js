@@ -76,7 +76,7 @@ const I18N = {
     zoomReset: "All",
     infoModel: "Model", infoSoftware: "Software", infoSerial: "Serial", infoInverter: "Inverter", infoPowerModule: "Power module",
     placeholderMsg: "This view is coming in a future phase. For now, use the Overview view.",
-    cardSavings: "Savings today", savCost: "Cost today", savPaid: "Paid", savWithout: "Without battery", savBare: "Without panels or battery", savBattery: "Battery saving", savSolar: "Panels saving", savHomeCover: "Battery covering the house", savGridSale: "Battery sold to the grid", savSolarSelf: "Sun used by the house", savSolarExport: "Surplus (what would sell with no battery)", savDayTotal: "Today's total", savSince: "Since {date}: {value} saved by the battery", savSinceBoth: "Since {date}: battery {battery} · panels {solar} · total {total}", savSellBuy: "Export valued at the buy price (no export price set).", savNoData: "{hours} h without data today.", savHistory: "By month", savMonth: "Month", savColBattery: "Battery", savColSolar: "Panels", savColTotal: "Total", savNetBalance: "Settled per hour (hourly net balance).", savDetails: "Details", savCredit: "{value} credit", savTiming: "The saving is counted when the stored energy is used, and what that energy cost on the day it is charged, so it is not the difference between these costs.",
+    cardSavings: "Savings today", savCost: "Cost today", savPaid: "Paid", savDayPaid: "You have paid", savDayEarned: "You have earned", savWithoutPaid: "Without battery you would have paid", savWithoutEarned: "Without battery you would have earned", savBarePaid: "Without panels or battery you would have paid", savBareEarned: "Without panels or battery you would have earned", savBattery: "Battery saving", savSolar: "Panels saving", savHomeCover: "Battery covering the house", savGridSale: "Battery sold to the grid", savSolarSelf: "Sun used by the house", savSolarExport: "Surplus (what would sell with no battery)", savDayTotal: "Today's total", savSince: "Since {date}: {value} saved by the battery", savSinceBoth: "Since {date}: battery {battery} · panels {solar} · total {total}", savSellBuy: "Export valued at the buy price (no export price set).", savNoData: "{hours} h without data today.", savHistory: "By month", savMonth: "Month", savColBattery: "Battery", savColSolar: "Panels", savColTotal: "Total", savNetBalance: "Settled per hour (hourly net balance).", savDetails: "Details", savTiming: "The saving is counted when the stored energy is used, and what that energy cost on the day it is charged, so it is not the difference between these costs.",
     cardFlow: "Energy flow", cardSoc: "System status", cardDaily: "Energy today",
     cardWeekly: "Weekly energy", cardPower: "Power", cardSocToday: "SOC · today",
     dailyOperationTitle: "Daily operation", dailyOperationInterval: "15 min",
@@ -178,7 +178,7 @@ const I18N = {
     zoomReset: "Todo",
     infoModel: "Modelo", infoSoftware: "Software", infoSerial: "N.º serie", infoInverter: "Inversor", infoPowerModule: "Módulo de potencia",
     placeholderMsg: "Esta vista llegará en una próxima fase. Por ahora, usa la vista Resumen.",
-    cardSavings: "Ahorro de hoy", savCost: "Coste de hoy", savPaid: "Pagado", savWithout: "Sin batería", savBare: "Sin placas ni batería", savBattery: "Ahorro de la batería", savSolar: "Ahorro de las placas", savHomeCover: "Cubrir la casa con la batería", savGridSale: "Venta a red desde la batería", savSolarSelf: "Sol consumido en casa", savSolarExport: "Excedente (lo que se vendería sin batería)", savDayTotal: "Total de hoy", savSince: "Desde el {date}: {value} de ahorro de la batería", savSinceBoth: "Desde el {date}: batería {battery} · placas {solar} · total {total}", savSellBuy: "Exportación valorada al precio de compra (no hay precio de venta).", savNoData: "{hours} h sin datos hoy.", savHistory: "Por meses", savMonth: "Mes", savColBattery: "Batería", savColSolar: "Placas", savColTotal: "Total", savNetBalance: "Liquidado por horas (balance neto horario).", savDetails: "Detalles", savCredit: "{value} a favor", savTiming: "El ahorro se cuenta al usar la energía guardada, y lo que costó, el día que se carga: por eso no es la resta de estos costes.",
+    cardSavings: "Ahorro de hoy", savCost: "Coste de hoy", savPaid: "Pagado", savDayPaid: "Has pagado", savDayEarned: "Has ganado", savWithoutPaid: "Sin batería habrías pagado", savWithoutEarned: "Sin batería habrías ganado", savBarePaid: "Sin placas ni batería habrías pagado", savBareEarned: "Sin placas ni batería habrías ganado", savBattery: "Ahorro de la batería", savSolar: "Ahorro de las placas", savHomeCover: "Cubrir la casa con la batería", savGridSale: "Venta a red desde la batería", savSolarSelf: "Sol consumido en casa", savSolarExport: "Excedente (lo que se vendería sin batería)", savDayTotal: "Total de hoy", savSince: "Desde el {date}: {value} de ahorro de la batería", savSinceBoth: "Desde el {date}: batería {battery} · placas {solar} · total {total}", savSellBuy: "Exportación valorada al precio de compra (no hay precio de venta).", savNoData: "{hours} h sin datos hoy.", savHistory: "Por meses", savMonth: "Mes", savColBattery: "Batería", savColSolar: "Placas", savColTotal: "Total", savNetBalance: "Liquidado por horas (balance neto horario).", savDetails: "Detalles", savTiming: "El ahorro se cuenta al usar la energía guardada, y lo que costó, el día que se carga: por eso no es la resta de estos costes.",
     cardFlow: "Flujo de energía", cardSoc: "Estado del sistema", cardDaily: "Energía hoy",
     cardWeekly: "Energía semanal", cardPower: "Potencias", cardSocToday: "SOC · hoy",
     dailyOperationTitle: "Operación diaria", dailyOperationInterval: "15 min",
@@ -283,7 +283,7 @@ const I18N = {
     zoomReset: "Tot",
     infoModel: "Model", infoSoftware: "Programari", infoSerial: "Núm. sèrie", infoInverter: "Inversor", infoPowerModule: "Mòdul de potència",
     placeholderMsg: "Aquesta vista arribarà en una fase futura. De moment, fes servir la vista Resum.",
-    cardSavings: "Estalvi d'avui", savCost: "Cost d'avui", savPaid: "Pagat", savWithout: "Sense bateria", savBare: "Sense plaques ni bateria", savBattery: "Estalvi de la bateria", savSolar: "Estalvi de les plaques", savHomeCover: "Cobrir la casa amb la bateria", savGridSale: "Venda a xarxa des de la bateria", savSolarSelf: "Sol consumit a casa", savSolarExport: "Excedent (el que es vendria sense bateria)", savDayTotal: "Total d'avui", savSince: "Des del {date}: {value} d'estalvi de la bateria", savSinceBoth: "Des del {date}: bateria {battery} · plaques {solar} · total {total}", savSellBuy: "Exportació valorada al preu de compra (no hi ha preu de venda).", savNoData: "{hours} h sense dades avui.", savHistory: "Per mesos", savMonth: "Mes", savColBattery: "Bateria", savColSolar: "Plaques", savColTotal: "Total", savNetBalance: "Liquidat per hores (balanç net horari).", savDetails: "Detalls", savCredit: "{value} a favor", savTiming: "L'estalvi es compta en fer servir l'energia desada, i el que va costar, el dia que es carrega: per això no és la resta d'aquests costos.",
+    cardSavings: "Estalvi d'avui", savCost: "Cost d'avui", savPaid: "Pagat", savDayPaid: "Has pagat", savDayEarned: "Has guanyat", savWithoutPaid: "Sense bateria hauries pagat", savWithoutEarned: "Sense bateria hauries guanyat", savBarePaid: "Sense plaques ni bateria hauries pagat", savBareEarned: "Sense plaques ni bateria hauries guanyat", savBattery: "Estalvi de la bateria", savSolar: "Estalvi de les plaques", savHomeCover: "Cobrir la casa amb la bateria", savGridSale: "Venda a xarxa des de la bateria", savSolarSelf: "Sol consumit a casa", savSolarExport: "Excedent (el que es vendria sense bateria)", savDayTotal: "Total d'avui", savSince: "Des del {date}: {value} d'estalvi de la bateria", savSinceBoth: "Des del {date}: bateria {battery} · plaques {solar} · total {total}", savSellBuy: "Exportació valorada al preu de compra (no hi ha preu de venda).", savNoData: "{hours} h sense dades avui.", savHistory: "Per mesos", savMonth: "Mes", savColBattery: "Bateria", savColSolar: "Plaques", savColTotal: "Total", savNetBalance: "Liquidat per hores (balanç net horari).", savDetails: "Detalls", savTiming: "L'estalvi es compta en fer servir l'energia desada, i el que va costar, el dia que es carrega: per això no és la resta d'aquests costos.",
     cardFlow: "Flux d'energia", cardSoc: "Estat del sistema", cardDaily: "Energia avui",
     cardWeekly: "Energia setmanal", cardPower: "Potències", cardSocToday: "SOC · avui",
     dailyOperationTitle: "Operació diària", dailyOperationInterval: "15 min",
@@ -383,7 +383,7 @@ const I18N = {
     zoomReset: "Alles",
     infoModel: "Modell", infoSoftware: "Software", infoSerial: "Seriennr.", infoInverter: "Wechselrichter", infoPowerModule: "Leistungsmodul",
     placeholderMsg: "Diese Ansicht kommt in einer späteren Phase. Nutze vorerst die Übersicht.",
-    cardSavings: "Ersparnis heute", savCost: "Kosten heute", savPaid: "Bezahlt", savWithout: "Ohne Batterie", savBare: "Ohne Solar und Batterie", savBattery: "Ersparnis der Batterie", savSolar: "Ersparnis der Solaranlage", savHomeCover: "Haus aus der Batterie versorgt", savGridSale: "Aus der Batterie ins Netz verkauft", savSolarSelf: "Im Haus verbrauchte Sonne", savSolarExport: "Überschuss (Verkauf ohne Batterie)", savDayTotal: "Gesamt heute", savSince: "Seit {date}: {value} durch die Batterie gespart", savSinceBoth: "Seit {date}: Batterie {battery} · Solar {solar} · gesamt {total}", savSellBuy: "Einspeisung zum Bezugspreis bewertet (kein Einspeisepreis gesetzt).", savNoData: "{hours} h ohne Daten heute.", savHistory: "Nach Monaten", savMonth: "Monat", savColBattery: "Batterie", savColSolar: "Solar", savColTotal: "Gesamt", savNetBalance: "Stundenweise abgerechnet (stündliche Saldierung).", savDetails: "Details", savCredit: "{value} Guthaben", savTiming: "Die Ersparnis zählt, wenn die gespeicherte Energie genutzt wird, ihre Kosten am Tag des Ladens. Sie ist daher nicht die Differenz dieser Kosten.",
+    cardSavings: "Ersparnis heute", savCost: "Kosten heute", savPaid: "Bezahlt", savDayPaid: "Du hast bezahlt", savDayEarned: "Du hast verdient", savWithoutPaid: "Ohne Batterie hättest du bezahlt", savWithoutEarned: "Ohne Batterie hättest du verdient", savBarePaid: "Ohne Solar und Batterie hättest du bezahlt", savBareEarned: "Ohne Solar und Batterie hättest du verdient", savBattery: "Ersparnis der Batterie", savSolar: "Ersparnis der Solaranlage", savHomeCover: "Haus aus der Batterie versorgt", savGridSale: "Aus der Batterie ins Netz verkauft", savSolarSelf: "Im Haus verbrauchte Sonne", savSolarExport: "Überschuss (Verkauf ohne Batterie)", savDayTotal: "Gesamt heute", savSince: "Seit {date}: {value} durch die Batterie gespart", savSinceBoth: "Seit {date}: Batterie {battery} · Solar {solar} · gesamt {total}", savSellBuy: "Einspeisung zum Bezugspreis bewertet (kein Einspeisepreis gesetzt).", savNoData: "{hours} h ohne Daten heute.", savHistory: "Nach Monaten", savMonth: "Monat", savColBattery: "Batterie", savColSolar: "Solar", savColTotal: "Gesamt", savNetBalance: "Stundenweise abgerechnet (stündliche Saldierung).", savDetails: "Details", savTiming: "Die Ersparnis zählt, wenn die gespeicherte Energie genutzt wird, ihre Kosten am Tag des Ladens. Sie ist daher nicht die Differenz dieser Kosten.",
     cardFlow: "Energiefluss", cardSoc: "Systemstatus", cardDaily: "Energie heute",
     cardWeekly: "Wochenenergie", cardPower: "Leistung", cardSocToday: "SOC · heute",
     dailyOperationTitle: "Tagesbetrieb", dailyOperationInterval: "15 Min.",
@@ -483,7 +483,7 @@ const I18N = {
     zoomReset: "Tout",
     infoModel: "Modèle", infoSoftware: "Logiciel", infoSerial: "N° série", infoInverter: "Onduleur", infoPowerModule: "Module de puissance",
     placeholderMsg: "Cette vue arrivera dans une phase ultérieure. Pour l'instant, utilisez la vue Résumé.",
-    cardSavings: "Économies du jour", savCost: "Coût du jour", savPaid: "Payé", savWithout: "Sans batterie", savBare: "Sans panneaux ni batterie", savBattery: "Économie de la batterie", savSolar: "Économie des panneaux", savHomeCover: "Maison couverte par la batterie", savGridSale: "Vente au réseau depuis la batterie", savSolarSelf: "Soleil consommé par la maison", savSolarExport: "Surplus (ce qui se vendrait sans batterie)", savDayTotal: "Total du jour", savSince: "Depuis le {date} : {value} économisés par la batterie", savSinceBoth: "Depuis le {date} : batterie {battery} · panneaux {solar} · total {total}", savSellBuy: "Export valorisé au prix d'achat (aucun prix de vente défini).", savNoData: "{hours} h sans données aujourd'hui.", savHistory: "Par mois", savMonth: "Mois", savColBattery: "Batterie", savColSolar: "Panneaux", savColTotal: "Total", savNetBalance: "Réglé par heure (bilan net horaire).", savDetails: "Détails", savCredit: "{value} de crédit", savTiming: "L'économie est comptée quand l'énergie stockée est utilisée, et son coût le jour de la charge : ce n'est donc pas la différence entre ces coûts.",
+    cardSavings: "Économies du jour", savCost: "Coût du jour", savPaid: "Payé", savDayPaid: "Vous avez payé", savDayEarned: "Vous avez gagné", savWithoutPaid: "Sans batterie, vous auriez payé", savWithoutEarned: "Sans batterie, vous auriez gagné", savBarePaid: "Sans panneaux ni batterie, vous auriez payé", savBareEarned: "Sans panneaux ni batterie, vous auriez gagné", savBattery: "Économie de la batterie", savSolar: "Économie des panneaux", savHomeCover: "Maison couverte par la batterie", savGridSale: "Vente au réseau depuis la batterie", savSolarSelf: "Soleil consommé par la maison", savSolarExport: "Surplus (ce qui se vendrait sans batterie)", savDayTotal: "Total du jour", savSince: "Depuis le {date} : {value} économisés par la batterie", savSinceBoth: "Depuis le {date} : batterie {battery} · panneaux {solar} · total {total}", savSellBuy: "Export valorisé au prix d'achat (aucun prix de vente défini).", savNoData: "{hours} h sans données aujourd'hui.", savHistory: "Par mois", savMonth: "Mois", savColBattery: "Batterie", savColSolar: "Panneaux", savColTotal: "Total", savNetBalance: "Réglé par heure (bilan net horaire).", savDetails: "Détails", savTiming: "L'économie est comptée quand l'énergie stockée est utilisée, et son coût le jour de la charge : ce n'est donc pas la différence entre ces coûts.",
     cardFlow: "Flux d'énergie", cardSoc: "État du système", cardDaily: "Énergie aujourd'hui",
     cardWeekly: "Énergie hebdomadaire", cardPower: "Puissances", cardSocToday: "SOC · aujourd'hui",
     dailyOperationTitle: "Opération quotidienne", dailyOperationInterval: "15 min",
@@ -583,7 +583,7 @@ const I18N = {
     zoomReset: "Alles",
     infoModel: "Model", infoSoftware: "Software", infoSerial: "Serienr.", infoInverter: "Omvormer", infoPowerModule: "Vermogensmodule",
     placeholderMsg: "Deze weergave komt in een latere fase. Gebruik voorlopig het Overzicht.",
-    cardSavings: "Besparing vandaag", savCost: "Kosten vandaag", savPaid: "Betaald", savWithout: "Zonder batterij", savBare: "Zonder zonnepanelen of batterij", savBattery: "Besparing batterij", savSolar: "Besparing zonnepanelen", savHomeCover: "Huis gedekt door de batterij", savGridSale: "Vanuit de batterij aan het net verkocht", savSolarSelf: "Zon in huis verbruikt", savSolarExport: "Overschot (verkoop zonder batterij)", savDayTotal: "Totaal vandaag", savSince: "Sinds {date}: {value} bespaard door de batterij", savSinceBoth: "Sinds {date}: batterij {battery} · zonnepanelen {solar} · totaal {total}", savSellBuy: "Teruglevering gewaardeerd tegen de inkoopprijs (geen terugleverprijs ingesteld).", savNoData: "{hours} u zonder gegevens vandaag.", savHistory: "Per maand", savMonth: "Maand", savColBattery: "Batterij", savColSolar: "Zonnepanelen", savColTotal: "Totaal", savNetBalance: "Per uur verrekend (saldering per uur).", savDetails: "Details", savCredit: "{value} tegoed", savTiming: "De besparing telt wanneer de opgeslagen energie wordt gebruikt, de kosten ervan op de dag van het laden. Ze is dus niet het verschil tussen deze kosten.",
+    cardSavings: "Besparing vandaag", savCost: "Kosten vandaag", savPaid: "Betaald", savDayPaid: "Je hebt betaald", savDayEarned: "Je hebt verdiend", savWithoutPaid: "Zonder batterij had je betaald", savWithoutEarned: "Zonder batterij had je verdiend", savBarePaid: "Zonder zonnepanelen of batterij had je betaald", savBareEarned: "Zonder zonnepanelen of batterij had je verdiend", savBattery: "Besparing batterij", savSolar: "Besparing zonnepanelen", savHomeCover: "Huis gedekt door de batterij", savGridSale: "Vanuit de batterij aan het net verkocht", savSolarSelf: "Zon in huis verbruikt", savSolarExport: "Overschot (verkoop zonder batterij)", savDayTotal: "Totaal vandaag", savSince: "Sinds {date}: {value} bespaard door de batterij", savSinceBoth: "Sinds {date}: batterij {battery} · zonnepanelen {solar} · totaal {total}", savSellBuy: "Teruglevering gewaardeerd tegen de inkoopprijs (geen terugleverprijs ingesteld).", savNoData: "{hours} u zonder gegevens vandaag.", savHistory: "Per maand", savMonth: "Maand", savColBattery: "Batterij", savColSolar: "Zonnepanelen", savColTotal: "Totaal", savNetBalance: "Per uur verrekend (saldering per uur).", savDetails: "Details", savTiming: "De besparing telt wanneer de opgeslagen energie wordt gebruikt, de kosten ervan op de dag van het laden. Ze is dus niet het verschil tussen deze kosten.",
     cardFlow: "Energiestroom", cardSoc: "Systeemstatus", cardDaily: "Energie vandaag",
     cardWeekly: "Energie per week", cardPower: "Vermogen", cardSocToday: "SOC · vandaag",
     dailyOperationTitle: "Dagelijkse werking", dailyOperationInterval: "15 min",
@@ -5729,8 +5729,8 @@ class MarstekVenusPanel extends HTMLElement {
     card.hidden = true;
     const body = document.createElement("div");
     body.className = "sav-body";
-    const fig = (cls, label) => `
-      <div class="sav-fig sav-fig-${cls}"><span class="muted">${label}</span><span class="num sav-${cls}">—</span></div>`;
+    const fig = (cls) => `
+      <div class="sav-fig sav-fig-${cls}"><span class="muted"></span><span class="num sav-${cls}">—</span></div>`;
     const line = (cls, label) => `
       <div class="sav-line"><span class="muted">${label}</span><span class="num sav-${cls}">—</span></div>`;
     const head = (cls, label) => `
@@ -5748,7 +5748,7 @@ class MarstekVenusPanel extends HTMLElement {
       <div class="sav-foot"><span class="sav-total"></span></div>
       <div class="sav-cost">
         <span class="muted">${this._t("savCost")}</span>
-        <div class="sav-top">${fig("paid", this._t("savPaid"))}${fig("without", this._t("savWithout"))}${fig("bare", this._t("savBare"))}</div>
+        <div class="sav-top">${fig("paid")}${fig("without")}${fig("bare")}</div>
         <span class="sav-note dim"></span>
       </div>
       <details class="sav-history sav-by-month"><summary>${this._t("savHistory")}</summary><div class="sav-months"></div></details>`;
@@ -5778,9 +5778,12 @@ class MarstekVenusPanel extends HTMLElement {
     const symbol = this._dailyOperationPriceUnit().replace("/kWh", "");
     const money = (v, signed) =>
       v == null ? "—" : `${signed && v > 0 ? "+" : ""}${this._nf(v, 2)} ${symbol}`;
-    // A negative cost is money earned: say so instead of leaving a minus sign.
-    const cost = (v) => (v != null && v <= -0.005 ? this._t("savCredit", { value: money(-v) }) : money(v));
     const set = (cls, text) => { body.querySelector(`.sav-${cls}`).textContent = text; };
+    // A negative cost is money earned: the label says it, the figure has no sign.
+    const cost = (cls, key, v) => {
+      set(`fig-${cls} .muted`, this._t(key + (v != null && v <= -0.005 ? "Earned" : "Paid")));
+      set(cls, money(v == null ? v : Math.abs(v)));
+    };
     const gain = (cls, v) => {
       set(cls, money(v, true));
       body.querySelector(`.sav-${cls}`).classList.toggle("sav-gain", v != null && v >= 0);
@@ -5790,8 +5793,8 @@ class MarstekVenusPanel extends HTMLElement {
     };
     const paid = this._num(this._stateFor(byKey, K.sysDailyCost));
     const without = this._num(this._stateFor(byKey, K.sysDailyCostWithout));
-    set("paid", cost(paid));
-    set("without", cost(without));
+    cost("paid", "savDay", paid);
+    cost("without", "savWithout", without);
     const attrs = day.attributes || {};
     gain("saving", saving);
     lines(attrs, ["home_cover", "grid_sale"]);
@@ -5801,7 +5804,7 @@ class MarstekVenusPanel extends HTMLElement {
     body.querySelector(".sav-fig-bare").hidden = solar == null;
     for (const el of body.querySelectorAll(".sav-block-solar, .sav-block-day")) el.hidden = solar == null;
     if (solar != null) {
-      set("bare", cost(this._num(this._stateFor(byKey, K.sysDailyCostBare))));
+      cost("bare", "savBare", this._num(this._stateFor(byKey, K.sysDailyCostBare)));
       gain("solar", solar);
       gain("day", saving + solar);
       lines(solarDay.attributes || {}, ["solar_self", "solar_export"]);

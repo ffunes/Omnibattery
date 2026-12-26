@@ -23,15 +23,15 @@ La tarjeta está en la pestaña Resumen, donde ocupa el sitio de *SOC · hoy* (l
 
 | Cifra | Entidad | Significado |
 |---|---|---|
-| Pagado | **Coste de Hoy** | Importación de red al precio de compra, menos exportación al precio de venta. |
-| Sin batería | **Coste de Hoy sin Batería** | La misma cuenta devolviendo al contador la potencia de la batería. |
-| Sin placas ni batería | **Coste de Hoy sin Placas ni Batería** | Todo el consumo de la casa comprado a la red. |
+| Has pagado / ganado | **Coste de Hoy** | Importación de red al precio de compra, menos exportación al precio de venta. |
+| Sin batería habrías pagado / ganado | **Coste de Hoy sin Batería** | La misma cuenta devolviendo al contador la potencia de la batería. |
+| Sin placas ni batería habrías pagado / ganado | **Coste de Hoy sin Placas ni Batería** | Todo el consumo de la casa comprado a la red. |
 | Ahorro de la batería | **Ahorro de la Batería Hoy** | Lo que valieron las descargas de la batería, menos lo que costó guardar esa energía. |
-| Ahorro de las placas | **Ahorro de las Placas Hoy** | *Sin placas ni batería* menos *Sin batería*. |
+| Ahorro de las placas | **Ahorro de las Placas Hoy** | El coste sin placas ni batería menos el coste sin batería. |
 | Desde el… | **Ahorro Acumulado de la Batería**, **Ahorro Acumulado de las Placas** | Cada ahorro sumado desde que empezó la cuenta. |
 | Por meses | **Ahorro de Este Mes** | Batería más placas en el mes natural en curso; su atributo `months` lista cada mes desde que empezó la cuenta. |
 
-Un coste negativo es dinero que has ganado: la tarjeta lo muestra *a favor*, por ejemplo *0,12 € a favor*.
+Un coste negativo es dinero que has ganado: la tarjeta dice *Has ganado* y muestra la cifra sin signo menos.
 
 Abre **Por meses** en la tarjeta para ver el ahorro de cada mes natural y lo que costó el mes.
 

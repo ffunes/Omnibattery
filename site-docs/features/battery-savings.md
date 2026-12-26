@@ -23,15 +23,15 @@ The card is in the Overview tab, where it takes the place of *SOC · today* (the
 
 | Figure | Entity | Meaning |
 |---|---|---|
-| Paid | **Cost Today** | Grid import at the buy price, minus export at the sell price. |
-| Without battery | **Cost Today Without Battery** | The same sum with the battery's power added back to the meter. |
-| Without panels or battery | **Cost Today Without Solar or Battery** | The house's whole consumption bought from the grid. |
+| You have paid / earned | **Cost Today** | Grid import at the buy price, minus export at the sell price. |
+| Without battery you would have paid / earned | **Cost Today Without Battery** | The same sum with the battery's power added back to the meter. |
+| Without panels or battery you would have paid / earned | **Cost Today Without Solar or Battery** | The house's whole consumption bought from the grid. |
 | Battery saving | **Battery Savings Today** | What the battery's discharges were worth, minus what that energy cost to store. |
-| Panels saving | **Solar Savings Today** | *Without panels or battery* minus *Without battery*. |
+| Panels saving | **Solar Savings Today** | The cost without panels or battery minus the cost without battery. |
 | Since… | **Total Battery Savings**, **Total Solar Savings** | Each saving added up since the count began. |
 | By month | **Savings This Month** | Battery plus panels in the current calendar month; its `months` attribute lists every month since the count began. |
 
-A negative cost means you earned money: the card shows it as credit, for example *0.12 € credit*.
+A negative cost means you earned money: the card says *You have earned* and shows the amount without a minus sign.
 
 Open **By month** in the card to see each calendar month's saving and what the month cost.
 

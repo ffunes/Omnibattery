@@ -48,7 +48,7 @@ Object.assign(inst, {
   },
 });
 inst._updateSavingsCard();
-console.log(JSON.stringify(["paid", "without", "note"].map((c) => els[`.sav-${c}`].textContent)));
+console.log(JSON.stringify(["fig-paid .muted", "paid", "fig-without .muted", "without", "note"].map((c) => els[`.sav-${c}`].textContent)));
 """
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -64,13 +64,21 @@ def _card(tmp_path, *args):
     return json.loads(out.strip().splitlines()[-1])
 
 
-def test_a_negative_cost_reads_as_credit_and_the_note_explains_the_saving(tmp_path):
-    paid, without, note = _card(tmp_path, "es", -0.12, -0.18, 0.07)
-    assert (paid, without) == ("0,12 € a favor", "0,18 € a favor")
+def test_a_negative_cost_reads_as_earned_and_the_note_explains_the_saving(tmp_path):
+    *costs, note = _card(tmp_path, "es", -0.12, -0.18, 0.07)
+    assert costs == ["Has ganado", "0,12 €", "Sin batería habrías ganado", "0,18 €"]
     assert note.startswith("El ahorro se cuenta al usar la energía guardada")
 
 
 def test_costs_that_add_up_need_no_note(tmp_path):
     # 0.42 - 0.30 = 0.12: one cent apart is only the rounding of the three figures.
     for saving in (0.12, 0.13):
-        assert _card(tmp_path, "en", 0.30, 0.42, saving) == ["0.30 €", "0.42 €", ""]
+        assert _card(tmp_path, "en", 0.30, 0.42, saving) == [
+            "You have paid", "0.30 €", "Without battery you would have paid", "0.42 €", "",
+        ]
+
+
+def test_each_cost_has_its_own_verb(tmp_path):
+    assert _card(tmp_path, "es", -0.0, 0.42, 0.42)[:4] == [
+        "Has pagado", "0,00 €", "Sin batería habrías pagado", "0,42 €",
+    ]
