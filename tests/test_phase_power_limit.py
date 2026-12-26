@@ -25,6 +25,7 @@ from custom_components.omnibattery.const import (
     PHASE_L2,
     PHASE_L3,
     PHASE_UNASSIGNED,
+    PHASE_THREE_PHASE,
     SLOT_MODE_MANUAL,
 )
 from custom_components.omnibattery.control import (
@@ -520,24 +521,36 @@ def test_protection_diagnostics_report_limited_and_unassigned_batteries():
     assert disabled["limited_batteries"] == []
 
 
+
 @pytest.mark.parametrize(
     ("configured_phases", "battery_phase", "charger", "expected"),
     [
         ((), PHASE_UNASSIGNED, False, "not_configured"),
+        ((), PHASE_THREE_PHASE, False, "not_configured"),
+        ((), PHASE_L1, False, "not_configured"),
         ((), PHASE_L1, True, "not_configured"),
         ((PHASE_L1,), PHASE_UNASSIGNED, False, "not_configured"),
         ((PHASE_L1,), PHASE_L2, False, "not_configured"),
         ((PHASE_L1,), PHASE_L1, False, "active"),
-        # A managed charger is cut at the phase limit without any battery there.
         ((PHASE_L1,), PHASE_UNASSIGNED, True, "active"),
+        # A three-phase battery is active when at least one usable phase
+        # budget protects it; intentionally unused phases impose no cap.
+        ((PHASE_L1, PHASE_L2), PHASE_THREE_PHASE, False, "active"),
+        ((PHASE_L1, PHASE_L2, PHASE_L3), PHASE_THREE_PHASE, False, "active"),
     ],
 )
 def test_status_is_not_configured_when_no_phase_can_limit_anything(
     configured_phases, battery_phase, charger, expected
 ):
     """#1101: the switch alone must not read as a working protection."""
+    sensor_ids = {
+        PHASE_L1: "sensor.l1",
+        PHASE_L2: "sensor.l2",
+        PHASE_L3: "sensor.l3",
+    }
+    states = {sensor_ids[phase]: _state(5) for phase in configured_phases}
     limiter = _limiter(
-        {"sensor.l1": _state(5)},
+        states,
         [FakeCoordinator("Battery", battery_phase)],
         configured_phases=configured_phases,
     )
@@ -555,7 +568,6 @@ def test_protection_status_states_are_translated_in_every_language():
         assert set(states) == {
             "disabled", "not_configured", "active", "limiting", "degraded"
         }, path.name
-
 
 def test_three_phase_protection_sensor_exposes_status_and_attributes():
     now = datetime.now(timezone.utc)
@@ -773,3 +785,289 @@ def test_a_lasting_degradation_is_reported_in_repairs(monkeypatch):
     # from before a restart); the recovery then deletes the L1 issue itself.
     assert deleted[-1][0][2].endswith(f"_{PHASE_L1}")
 
+
+
+
+
+def test_partial_phase_configuration_fails_safe_for_three_phase_battery():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+    # A sensor without its matching fuse size is invalid, not intentionally unused.
+    limiter.config_entry.data[CONF_PHASE_3_FUSE_SIZE] = None
+    limiter.refresh_config()
+
+    snapshot = limiter.phase_snapshot(PHASE_L3)
+    assert snapshot["reason"] == "invalid_configuration"
+    assert snapshot["degraded"] is True
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 0}
+
+
+def test_unconfigured_phase_clears_an_existing_degraded_repair_timer(monkeypatch):
+    now = datetime.now(timezone.utc)
+    created, deleted = _capture_warning_repairs(monkeypatch)
+    battery = FakeCoordinator("Battery", PHASE_UNASSIGNED)
+    limiter = _limiter({}, [battery], configured_phases=set())
+    issue_id = f"three_phase_sensor_degraded_test-entry_{PHASE_L1}"
+    limiter.config_entry.entry_id = "test-entry"
+    limiter._degraded_since[PHASE_L1] = now - timedelta(seconds=301)
+    limiter._degraded_warning_phases.add(PHASE_L1)
+
+    limiter.phase_snapshot(PHASE_L1)
+    limiter.update_degraded_warning()
+
+    assert PHASE_L1 not in limiter._degraded_since
+    assert created == []
+    assert deleted
+    assert any(item[0][2] == issue_id for item in deleted)
+
+
+def test_three_phase_battery_is_limited_by_tightest_phase_when_charging():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(24, now=now),
+        },
+        [nexus],
+    )
+
+    allocation = limiter.limit_allocation({nexus: 9000}, True, [nexus])
+
+    # L3 has only 1 A / 205 W of phase headroom; the three-phase setpoint
+    # therefore cannot exceed three times that per-phase budget.
+    assert allocation[nexus] == 615
+
+
+def test_three_phase_battery_is_limited_by_tightest_phase_when_discharging():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(-24, now=now),
+        },
+        [nexus],
+    )
+
+    allocation = limiter.limit_allocation({nexus: 9000}, False, [nexus])
+
+    assert allocation[nexus] == 615
+
+
+def test_three_phase_direct_charge_command_uses_all_three_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(24, now=now),
+        },
+        [nexus],
+    )
+
+    assert limiter.limit_single_command(nexus, 9000, 0) == (615, 0)
+
+
+def test_three_phase_direct_discharge_command_uses_all_three_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(-24, now=now),
+        },
+        [nexus],
+    )
+
+    assert limiter.limit_single_command(nexus, 0, 9000) == (0, 615)
+
+
+def test_phase_limiter_uses_solis_active_power_not_battery_power():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    # The generic controller would report the deliberately different battery
+    # value. Phase protection must use the driver's AC active-power source.
+    nexus.data["battery_power"] = 9000
+    nexus.driver.phase_protection_power_w = lambda _data: -3000
+    phase_current = -1000 / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert limiter.phase_snapshot(phase)["base_a"] == pytest.approx(0, abs=0.01)
+
+
+def test_missing_solis_active_power_does_not_fall_back_to_battery_power():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    nexus.data["battery_power"] = -3000
+    nexus.driver.phase_protection_power_w = lambda _data: None
+    phase_current = -1000 / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    snapshot = limiter.phase_snapshot(PHASE_L1)
+    assert snapshot["base_a"] == pytest.approx(phase_current, abs=0.01)
+
+
+@pytest.mark.parametrize("power_w", [3000, -3000])
+def test_three_phase_battery_power_is_reconstructed_as_one_third_per_phase(power_w):
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    nexus.data["battery_power"] = power_w
+    phase_current = (power_w / 3) / (230 * 0.90)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(phase_current, now=now),
+            "sensor.l2": _state(phase_current, now=now),
+            "sensor.l3": _state(phase_current, now=now),
+        },
+        [nexus],
+    )
+
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert limiter.phase_snapshot(phase)["base_a"] == pytest.approx(0, abs=0.01)
+
+
+def test_three_phase_battery_requires_all_three_phase_sensors():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+    limiter.hass.states._states["sensor.l2"] = _state("unavailable", now=now)
+
+    assert limiter.phase_snapshot(PHASE_L2)["degraded"] is True
+    assert limiter.limit_allocation({nexus: 3000}, True) == {nexus: 0}
+
+
+def test_three_phase_battery_appears_in_diagnostics_for_all_phases():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Zonneplan Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [nexus],
+    )
+
+    details = limiter.diagnostics()
+
+    assert details["unassigned_batteries"] == []
+    for phase in (PHASE_L1, PHASE_L2, PHASE_L3):
+        assert details["phases"][phase]["batteries"] == ["Zonneplan Nexus"]
+
+
+
+def test_diagnostics_reports_not_configured_when_no_phase_protection_is_set():
+    limiter = _warning_limiter()
+
+    assert limiter.diagnostics()["state"] == "not_configured"
+
+def test_diagnostics_reports_not_configured_when_all_batteries_are_unassigned():
+    now = datetime.now(timezone.utc)
+    unassigned = FakeCoordinator("Zonneplan Nexus", PHASE_UNASSIGNED)
+    limiter = _limiter(
+        {
+            "sensor.l1": _state(0, now=now),
+            "sensor.l2": _state(0, now=now),
+            "sensor.l3": _state(0, now=now),
+        },
+        [unassigned],
+    )
+
+    details = limiter.diagnostics()
+
+    # Configured phase meters do not activate protection unless a battery
+    # is assigned and its automatic commands can be constrained.
+    assert details["state"] == "not_configured"
+    assert details["unassigned_batteries"] == ["Zonneplan Nexus"]
+    assert details["degraded_phases"] == []
+
+
+
+def test_three_phase_battery_uses_only_configured_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {"sensor.l1": _state(24, now=now), "sensor.l2": _state(0, now=now)},
+        [nexus],
+        configured_phases={PHASE_L1, PHASE_L2},
+    )
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 615}
+
+
+def test_three_phase_battery_is_not_limited_when_no_phase_is_configured():
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter({}, [nexus], configured_phases=set())
+    assert limiter.has_degraded_phase() is False
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 9000}
+    assert limiter.limit_single_command(nexus, 9000, 0) == (9000, 0)
+
+
+def test_unconfigured_phase_does_not_start_degraded_repair_timer(monkeypatch):
+    now = datetime.now(timezone.utc)
+    created, _deleted = _capture_warning_repairs(monkeypatch)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {"sensor.l1": _state(0, now=now), "sensor.l2": _state(0, now=now)},
+        [nexus],
+        configured_phases={PHASE_L1, PHASE_L2},
+    )
+    snapshot = limiter.phase_snapshot(PHASE_L3)
+    assert snapshot["reason"] == "not_configured"
+    assert snapshot["degraded"] is False
+    assert PHASE_L3 not in limiter._degraded_since
+    limiter.update_degraded_warning()
+    assert created == []
+
+
+@pytest.mark.parametrize("limiting_phase", [PHASE_L1, PHASE_L2, PHASE_L3])
+def test_backcalc_recognizes_three_phase_battery_at_any_configured_phase_limit(limiting_phase):
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    nexus.commanded_charge_power = 3000
+    currents = {PHASE_L1: 0, PHASE_L2: 0, PHASE_L3: 0}
+    currents[limiting_phase] = 24.9
+    limiter = _limiter(
+        {f"sensor.{phase[-1]}": _state(value, now=now) for phase, value in currents.items()},
+        [nexus],
+    )
+    controller = SimpleNamespace(
+        coordinators=[nexus],
+        _phase_power_limiter=limiter,
+        saturation_backcalc_threshold=50,
+    )
+    assert ChargeDischargeController._backcalc_is_saturated(controller, True) is True

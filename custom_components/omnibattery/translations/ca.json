@@ -2106,7 +2106,7 @@
       }
     },
     "battery_phase": {
-      "options": {"unassigned": "Sense assignar", "l1": "L1", "l2": "L2", "l3": "L3"}
+      "options": {"unassigned": "Sense assignar", "l1": "L1", "l2": "L2", "l3": "L3", "three_phase": "Trifàsica (L1 + L2 + L3)"}
     },
     "weekday": {
       "options": {
@@ -3526,7 +3526,8 @@
           "unassigned": "Sense assignar",
           "l1": "L1",
           "l2": "L2",
-          "l3": "L3"
+          "l3": "L3",
+          "three_phase": "Trifàsic (L1 + L2 + L3)"
         }
       },
       "autonomous_operating_mode": {

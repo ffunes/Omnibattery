@@ -18,8 +18,8 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 ## Cómo activarlo
 
 1. Abra **Configuración → Dispositivos y servicios → Omnibattery → Configurar → Sensores** y habilite **Protección de corriente trifásica**.
-2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada.
-3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
+2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada. Configure ambos valores juntos: introducir solo el sensor o solo el tamaño del fusible es una configuración no válida y activa el modo seguro.
+3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Trifásica (L1 + L2 + L3)** para una batería trifásica equilibrada. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
 4. Finalice la configuración, luego active **Protección de corriente trifásica** desde el panel de Omnibattery o la página del dispositivo.
 5. Confirme que el **Estado de protección trifásica** informe **Activo** bajo carga normal.
 
@@ -58,11 +58,11 @@ Cuando el interruptor de protección está activado, el selector **Fase de bater
     discharge_budget_current = max(0, -battery_current_min)
     ```
 
-    Los comandos de batería utilizan vatios positivos para carga y vatios negativos para descarga. Los presupuestos actuales se convierten con un factor de potencia nominal de 230 V y 0,90 y luego se redondean hacia abajo en pasos de 5 W. La selección normal de batería y la asignación proporcional se ejecutan primero. La energía rechazada por un límite de fase puede pasar a fases saludables con capacidad de batería disponible, siguiendo el estado normal de carga (SOC) y la prioridad energética.
+    Para Solis Nexus, la contribución trifásica equilibrada se obtiene del registro firmado **Active Power** del inversor (33079), no del registro independiente **Battery Power** del lado de la batería (33149), y se divide entre tres para cada fase. Los comandos de batería utilizan vatios positivos para carga y vatios negativos para descarga. Los presupuestos actuales se convierten con un factor de potencia nominal de 230 V y 0,90 y luego se redondean hacia abajo en pasos de 5 W. La selección normal de batería y la asignación proporcional se ejecutan primero. La energía rechazada por un límite de fase puede pasar a fases saludables con capacidad de batería disponible, siguiendo el estado normal de carga (SOC) y la prioridad energética.
 
     La envolvente se aplica al control proporcional-derivativo (PD), el seguimiento directo, la carga predictiva de la red, el control automático de intervalos de tiempo, el equilibrio activo y la protección final de comando automático compartido. El total aceptado se devuelve al controlador para evitar la liquidación.
 
-    Una lectura actual de más de 65 segundos está obsoleta. Si una fase configurada no tiene una lectura válida, la nueva carga en esa fase tiene un límite de 0 W. Se puede mantener una descarga segura medida previamente porque detenerla devolvería la carga doméstica a la red y podría aumentar la corriente de la fase. Las fases saludables continúan. Una fase sin un par de sensor y límite configurado no tiene límite de fase. Una batería **No asignada** también permanece fuera del sobre.
+    Una lectura actual de más de 65 segundos está obsoleta. Si una fase configurada no tiene una lectura válida, la nueva carga en esa fase tiene un límite de 0 W. Se puede mantener una descarga segura medida previamente porque detenerla devolvería la carga doméstica a la red y podría aumentar la corriente de la fase. Las fases saludables continúan. Una fase sin un par de sensor y límite configurado no tiene límite de fase y se omite al calcular el límite compartido de una batería trifásica. Una batería trifásica queda limitada por la fase configurada más restrictiva; si no hay ninguna fase configurada, no se aplica ningún límite de fase. Una batería **No asignada** también permanece fuera del sobre.
 
     La entidad de estado expone atributos de diagnóstico que incluyen `limited_batteries`, `limited_battery_details`, `unassigned_batteries`, `degraded_phases` y lecturas, presupuestos y asignaciones por fase en `phases`.
 
