@@ -789,7 +789,9 @@ class PhasePowerLimiter:
                 budget = (
                     self._degraded_budget(snapshot, is_charging)
                     if snapshot["degraded"]
-                    else float(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
+                    else float(
+                        snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
+                    )
                 )
                 other_power = sum(
                     self._commanded_direction_power(other, is_charging)
