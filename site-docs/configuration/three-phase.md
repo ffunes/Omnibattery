@@ -18,7 +18,7 @@ Three-phase current protection limits automatic battery commands on the phase wh
 ## How to enable it
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → Sensors** and enable **Three-phase current protection**.
-2. For each protected phase, select its **L1/L2/L3 grid current sensor** and enter the matching **L1/L2/L3 fuse size (A)**. Leave both fields empty for an unused phase.
+2. For each protected phase, select its **L1/L2/L3 grid current sensor** and enter the matching **L1/L2/L3 fuse size (A)**. Leave both fields empty for an unused phase. Configure both values together: entering only a sensor or only a fuse size is an invalid configuration and fails safe.
 3. In each battery's setup, set **Physical battery phase** to its actual conductor. Choose **Three-phase (L1 + L2 + L3)** for a balanced three-phase battery. Choose **Unassigned** only when the battery is outside the protected phase layout.
 4. Finish setup, then turn on **Three-Phase Current Protection** from the Omnibattery dashboard or device page.
 5. Confirm that **Three-Phase Protection Status** reports **Active** under normal load.
