@@ -1185,6 +1185,13 @@ const SYS_SECTIONS = [
     ],
   },
   {
+    tk: "secVacation",
+    icon: "mdi:palm-tree",
+    items: [
+      { key: "vacation_mode", domain: "switch", lk: "secVacation", icon: "mdi:palm-tree" },
+    ],
+  },
+  {
     tk: "secOffgridMeter",
     icon: "mdi:transmission-tower-off",
     items: [
@@ -1272,7 +1279,6 @@ const SYS_SECTIONS = [
     tk: "secCommon",
     icon: "mdi:tune-vertical",
     items: [
-      { key: "vacation_mode", domain: "switch", lk: "secVacation", icon: "mdi:palm-tree" },
       { key: "pd_controller_deadband", lk: "itemPdDeadband", icon: "mdi:arrow-collapse-horizontal" },
       { key: "pd_min_charge_power", lk: "itemPdMinCharge", icon: "mdi:battery-charging-low" },
       { key: "pd_min_discharge_power", lk: "itemPdMinDischarge", icon: "mdi:battery-low" },
@@ -1440,39 +1446,17 @@ const SYS_SECTIONS = [
   },
 ];
 
-// Control tab layout, by section `tk`. Sections absent from the live registry
-// are skipped; an empty column/row is dropped (no gaps).
-//  - `pair`: columns 1 & 2 rendered as a 2-col grid so each row's two cards
-//    share a height (Manual≈Semanal, Predictiva≈Retardo, Horario≈Límites). A
-//    `null` (or absent) partner leaves an invisible spacer to keep the pairing.
-//  - `col`: an independent vertical stack (columns 3-5).
-const SYS_LAYOUT = [
-  {
-    pair: [
-      ["secPhaseProtection", "secManual"],
-      ["secWeeklyFull", "secOffgridMeter"],
-      ["diagPredictive", "diagChargeDelay"],
-      ["secHourly", "secSysLimits"],
-      ["diagPeak", "secTempLimit"],
-    ],
-  },
-  { col: ["secSlots"] },
-  { col: ["secExcluded"] },
-  { col: ["secCommon", "secPd", "secNoPd"] },
-  { col: ["secNotifications"] },
+// Default card order of the Control tab, by section `tk`: what is used day to day
+// first, the regulator and what few homes have last. Sections absent from the live
+// registry are skipped. Moving a card saves the user's own order (_loadCtlOrder).
+const DEFAULT_SYS_ORDER = [
+  "secManual", "secVacation",
+  "diagPredictive", "diagChargeDelay", "secWeeklyFull", "diagPeak",
+  "secSlots", "secExcluded", "secPrimary",
+  "secHourly", "secSysLimits", "secTempLimit", "secNotifications",
+  "secCommon", "secPd", "secNoPd",
+  "secPhaseProtection", "secOffgridMeter",
 ];
-
-// Flattened SYS_LAYOUT → the default left-to-right card order for the Control
-// tab when the user hasn't reordered it (drag-and-drop persists their own order
-// in localStorage; see _loadCtlOrder). Keeps the intended grouping as the seed.
-const DEFAULT_SYS_ORDER = (() => {
-  const out = [];
-  for (const block of SYS_LAYOUT) {
-    if (block.pair) for (const [a, b] of block.pair) { if (a) out.push(a); if (b) out.push(b); }
-    else if (block.col) for (const tk of block.col) out.push(tk);
-  }
-  return out;
-})();
 
 // Control canvas grid (see _gridBox). A column step and a row step each include
 // the gap between cards. Default card: 4 columns (662 px), so four sit side by
@@ -1518,7 +1502,8 @@ const SYS_HELP = {
     secWeeklyFull: "Select the day of the week when batteries should charge to 100% for cell balancing. After reaching 100%, the system reverts to your configured maximum charge limit.",
     secSlots: "Define when and how the batteries are allowed to operate. The ticks control each direction, SOC and power. Manual mode forces an exact power, bypassing the PD algorithm.",
     secExcluded: "Configure devices with special management: you can EXCLUDE devices that should NOT be powered by battery, or ADD devices that SHOULD be powered by battery even if they're not in the home consumption sensor.",
-    secCommon: "System-wide controls. Vacation Mode pauses household-consumption learning without stopping physical metering or battery control. The remaining knobs are shared by both the PD controller and No-PD direct tracking; changing them affects whichever control mode is active.",
+    secVacation: "Vacation Mode pauses household-consumption learning without stopping physical metering or battery control.",
+    secCommon: "Settings shared by both the PD controller and No-PD direct tracking; changing them affects whichever control mode is active.",
     secPrimary: "For installations whose batteries differ: another brand, model or power, or one that Omnibattery only reads. Choose here which battery charges first, which serves the house first and which discharges last. The card only appears when the batteries differ or one of these settings is no longer on its default.",
     secPd: "Configure advanced PD controller parameters for expert tuning of battery charge/discharge behavior. Only modify these if you understand PID control theory. Default values work well for most installations.",
     charge_priority: "Which battery is filled first. Left automatic it follows the day: with sun enough for every battery, the one needing the most hours goes first, since it is the one at risk of not finishing before sunset. On a thin day the DC-coupled one goes first instead, because scarce kilowatt-hours are worth putting where the least of them is lost to conversion. The surplus itself is shared by the room each battery has left, so they aim to finish together rather than one first and one never. Default: automatic.",
@@ -1642,7 +1627,8 @@ const SYS_HELP = {
     secWeeklyFull: "Selecciona el día de la semana en el que las baterías deben cargarse al 100% para el balanceo de celdas. Una vez alcanzado el 100%, el sistema revertirá al límite de carga máximo configurado.",
     secSlots: "Define cuándo y cómo se permite operar a las baterías. Los ticks permiten controlar cada dirección, el SOC y la potencia. El modo manual fuerza una potencia exacta ignorando el algoritmo PD.",
     secExcluded: "Configura dispositivos con gestión especial: puedes EXCLUIR dispositivos que NO deben alimentarse por batería, o AÑADIR dispositivos que SÍ debe alimentar la batería aunque no estén en el sensor de consumo del hogar.",
-    secCommon: "Controles generales del sistema. Modo vacaciones pausa el aprendizaje del consumo doméstico sin detener la medición física ni el control de las baterías. El resto de parámetros se comparte entre el controlador PD y el seguimiento directo sin PD; cambiarlos afecta al modo que esté activo.",
+    secVacation: "Modo vacaciones pausa el aprendizaje del consumo doméstico sin detener la medición física ni el control de las baterías.",
+    secCommon: "Parámetros que se comparten entre el controlador PD y el seguimiento directo sin PD; cambiarlos afecta al modo que esté activo.",
     secPrimary: "Para instalaciones con baterías distintas: otra marca, otro modelo u otra potencia, o una que Omnibattery solo lee. Aquí eliges cuál carga primero, cuál atiende primero a la casa y cuál descarga la última. La tarjeta solo aparece si las baterías son distintas o si alguno de estos ajustes ya no está en su valor por defecto.",
     secPd: "Configura parámetros avanzados del controlador PD para ajustar el comportamiento de carga/descarga de las baterías. Solo modifica estos valores si comprendes la teoría de control PID. Los valores predeterminados funcionan bien para la mayoría de instalaciones.",
     charge_priority: "Qué batería se llena primero. En automático sigue el día: con sol suficiente para todas, va primero la que necesita más horas, porque es la que corre riesgo de no terminar antes del anochecer. En un día pobre va primero la de acoplamiento CC, porque los kilovatios-hora escasos conviene ponerlos donde menos se pierden en conversión. El excedente se reparte según el hueco que le queda a cada batería, de modo que terminen a la vez. Por defecto: automático.",
@@ -1766,7 +1752,8 @@ const SYS_HELP = {
     secWeeklyFull: "Selecciona el dia de la setmana en què les bateries s'han de carregar al 100% per a l'equilibratge de cel·les. Un cop assolit el 100%, el sistema tornarà al límit de càrrega màxim configurat.",
     secSlots: "Defineix quan i com es permet operar a les bateries. Els ticks permeten controlar cada direcció, el SOC i la potència. El mode manual força una potència exacta ignorant l'algorisme PD.",
     secExcluded: "Configura dispositius amb gestió especial: pots EXCLOURE dispositius que NO s'han d'alimentar per bateria, o AFEGIR dispositius que SÍ ha d'alimentar la bateria encara que no estiguin al sensor de consum de la llar.",
-    secCommon: "Controls generals del sistema. El Mode vacances pausa l'aprenentatge del consum domèstic sense aturar la mesura física ni el control de les bateries. La resta de paràmetres es comparteixen entre el controlador PD i el seguiment directe sense PD; canviar-los afecta el mode actiu.",
+    secVacation: "El Mode vacances pausa l'aprenentatge del consum domèstic sense aturar la mesura física ni el control de les bateries.",
+    secCommon: "Paràmetres que es comparteixen entre el controlador PD i el seguiment directe sense PD; canviar-los afecta el mode actiu.",
     secPrimary: "Per a instal·lacions amb bateries diferents: una altra marca, un altre model o una altra potència, o una que Omnibattery només llegeix. Aquí tries quina carrega primer, quina atén primer la casa i quina descarrega l’última. La targeta només apareix si les bateries són diferents o si algun d'aquests ajustos ja no és al valor per defecte.",
     secPd: "Configura paràmetres avançats del controlador PD per ajustar el comportament de càrrega/descàrrega de les bateries. Només modifica aquests valors si comprens la teoria de control PID. Els valors per defecte funcionen bé per a la majoria d'instal·lacions.",
     charge_priority: "Quina bateria s’omple primer. En automàtic segueix el dia: amb prou sol per a totes, va primer la que necessita més hores, perquè és la que corre el risc de no acabar abans del vespre. En un dia pobre va primer la d’acoblament CC, perquè els quilowatts hora escassos val més posar-los on menys se’n perden en conversió. L’excedent es reparteix segons el buit que li queda a cada bateria, de manera que acabin alhora. Per defecte: automàtic.",
@@ -1890,7 +1877,8 @@ const SYS_HELP = {
     secWeeklyFull: "Wähle den Wochentag, an dem die Batterien zum Zellausgleich auf 100% geladen werden. Nach Erreichen von 100% kehrt das System zum konfigurierten maximalen Ladelimit zurück.",
     secSlots: "Lege fest, wann und wie die Batterien arbeiten dürfen. Die Häkchen steuern jede Richtung, SOC und Leistung. Der manuelle Modus erzwingt eine exakte Leistung und umgeht den PD-Algorithmus.",
     secExcluded: "Geräte mit spezieller Verwaltung konfigurieren: Du kannst Geräte AUSSCHLIESSEN, die NICHT von der Batterie versorgt werden sollen, oder Geräte HINZUFÜGEN, die von der Batterie versorgt werden SOLLEN, auch wenn sie nicht im Hausverbrauchssensor erfasst sind.",
-    secCommon: "Systemweite Steuerung. Der Urlaubsmodus pausiert das Lernen des Haushaltsverbrauchs, ohne Messung oder Batteriesteuerung anzuhalten. Die übrigen Parameter werden vom PD-Regler und der direkten Nachführung ohne PD gemeinsam genutzt; Änderungen wirken auf den aktiven Modus.",
+    secVacation: "Der Urlaubsmodus pausiert das Lernen des Haushaltsverbrauchs, ohne Messung oder Batteriesteuerung anzuhalten.",
+    secCommon: "Diese Parameter werden vom PD-Regler und der direkten Nachführung ohne PD gemeinsam genutzt; Änderungen wirken auf den aktiven Modus.",
     secPrimary: "Für Anlagen mit unterschiedlichen Batterien: andere Marke, anderes Modell oder andere Leistung, oder eine, die Omnibattery nur ausliest. Hier wird festgelegt, welche Batterie zuerst lädt, welche das Haus zuerst versorgt und welche zuletzt entlädt. Die Karte erscheint nur, wenn sich die Batterien unterscheiden oder eine dieser Einstellungen nicht mehr auf dem Standardwert steht.",
     secPd: "Erweiterte PD-Reglerparameter für die Experten-Abstimmung des Lade-/Entladeverhaltens konfigurieren. Ändere diese nur, wenn du die PID-Regelungstheorie verstehst. Die Standardwerte funktionieren für die meisten Installationen gut.",
     charge_priority: "Welche Batterie zuerst gefüllt wird. Auf Automatisch richtet es sich nach dem Tag: Reicht die Sonne für alle, geht die mit der längsten Ladedauer voran — sie ist die, die es bis Sonnenuntergang womöglich nicht schafft. An einem dünnen Tag geht stattdessen die DC-gekoppelte voran, weil knappe Kilowattstunden dort landen sollten, wo am wenigsten davon in der Wandlung verloren geht. Der Überschuss selbst wird nach dem verbleibenden Platz aufgeteilt, damit alle möglichst gleichzeitig fertig werden. Standard: automatisch.",
@@ -2014,7 +2002,8 @@ const SYS_HELP = {
     secWeeklyFull: "Sélectionne le jour de la semaine où les batteries doivent se charger à 100% pour l'équilibrage des cellules. Une fois 100% atteint, le système revient à la limite de charge maximale configurée.",
     secSlots: "Définis quand et comment les batteries sont autorisées à fonctionner. Les cases contrôlent chaque direction, le SOC et la puissance. Le mode manuel force une puissance exacte en contournant l'algorithme PD.",
     secExcluded: "Configure des appareils avec une gestion spéciale : tu peux EXCLURE des appareils qui ne doivent PAS être alimentés par la batterie, ou AJOUTER des appareils qui DOIVENT être alimentés par la batterie même s'ils ne sont pas dans le capteur de consommation domestique.",
-    secCommon: "Contrôles généraux du système. Le Mode vacances suspend l'apprentissage de la consommation sans arrêter les mesures physiques ni le contrôle des batteries. Les autres paramètres sont partagés par le régulateur PD et le suivi direct sans PD ; les modifier affecte le mode actif.",
+    secVacation: "Le Mode vacances suspend l'apprentissage de la consommation sans arrêter les mesures physiques ni le contrôle des batteries.",
+    secCommon: "Ces paramètres sont partagés par le régulateur PD et le suivi direct sans PD ; les modifier affecte le mode actif.",
     secPrimary: "Pour les installations dont les batteries diffèrent : autre marque, autre modèle ou autre puissance, ou une batterie qu'Omnibattery ne fait que lire. Sert à choisir laquelle charge en premier, laquelle alimente la maison en premier et laquelle se décharge en dernier. La carte n'apparaît que si les batteries diffèrent ou si l'un de ces réglages n'est plus à sa valeur par défaut.",
     secPd: "Configure les paramètres avancés du contrôleur PD pour un réglage expert du comportement de charge/décharge des batteries. Ne modifie ces valeurs que si tu comprends la théorie du contrôle PID. Les valeurs par défaut conviennent à la plupart des installations.",
     charge_priority: "Quelle batterie est remplie en premier. En automatique cela suit la journée : si le soleil suffit pour toutes, celle qui demande le plus d’heures passe devant, car c’est elle qui risque de ne pas finir avant le coucher. Par temps maigre, c’est la batterie à couplage CC qui passe devant, parce que des kilowattheures rares méritent d’aller là où le moins s’en perd en conversion. L’excédent se répartit selon la place restante, pour que les batteries finissent ensemble. Par défaut : automatique.",
@@ -2138,7 +2127,8 @@ const SYS_HELP = {
     secWeeklyFull: "Selecteer de dag van de week waarop de batterijen tot 100% moeten laden voor celbalancering. Na het bereiken van 100% keert het systeem terug naar de geconfigureerde maximale laadlimiet.",
     secSlots: "Bepaal wanneer en hoe de batterijen mogen werken. De vinkjes regelen elke richting, SOC en vermogen. De handmatige modus forceert een exact vermogen en omzeilt het PD-algoritme.",
     secExcluded: "Configureer apparaten met speciaal beheer: je kunt apparaten UITSLUITEN die NIET door de batterij gevoed mogen worden, of apparaten TOEVOEGEN die WEL door de batterij gevoed moeten worden, ook al staan ze niet in de huisverbruikssensor.",
-    secCommon: "Algemene systeembediening. Vakantiemodus pauzeert het leren van huishoudverbruik zonder fysieke meting of batterijregeling te stoppen. De overige parameters worden gedeeld door de PD-regelaar en directe tracking zonder PD; wijzigingen beïnvloeden de actieve modus.",
+    secVacation: "Vakantiemodus pauzeert het leren van huishoudverbruik zonder fysieke meting of batterijregeling te stoppen.",
+    secCommon: "Deze parameters worden gedeeld door de PD-regelaar en directe tracking zonder PD; wijzigingen beïnvloeden de actieve modus.",
     secPrimary: "Voor installaties met verschillende batterijen: een ander merk, model of vermogen, of een batterij die Omnibattery alleen uitleest. Hier kies je welke batterij eerst laadt, welke het huis eerst bedient en welke als laatste ontlaadt. De kaart verschijnt alleen als de batterijen verschillen of als een van deze instellingen niet meer op de standaardwaarde staat.",
     secPd: "Configureer geavanceerde PD-regelaarparameters voor het expert-afstemmen van het laad-/ontlaadgedrag. Wijzig deze alleen als je de PID-regeltheorie begrijpt. De standaardwaarden werken goed voor de meeste installaties.",
     charge_priority: "Welke batterij het eerst wordt gevuld. Op automatisch volgt dit de dag: is er zon genoeg voor alle, dan gaat degene met de langste laadduur voorop, want die haalt het mogelijk niet voor zonsondergang. Op een schrale dag gaat juist de DC-gekoppelde voorop, omdat schaarse kilowattuur het best terechtkomen waar er het minst van verloren gaat in omzetting. Het overschot zelf wordt verdeeld naar de resterende ruimte, zodat ze samen klaar zijn. Standaard: automatisch.",

@@ -9,6 +9,7 @@
 - **Modes left on are easier to notice**: *Manual Mode* is amber in the system status, and *Vacation Mode* and *Off-grid Meter Mode* have a row there while they are on.
 - **Clearer figures in *Savings today***: a negative cost is shown as credit, and a note says why the battery saving is not the difference between the costs.
 - **The plan is higher up in *Overview***: *Daily operation* comes right after the system status, and *Savings today* fills the empty space under *Energy flow*.
+- **Control starts with what you use most**: *Manual Mode* comes first and *Vacation Mode* has its own card next to it; the regulator settings, three-phase protection and off-grid come last. If you moved your cards, your order stays and the new card goes at the end.
 - **Unplugged car on a phone**: it takes one line in the system status instead of an empty ring.
 
 ### Fixed

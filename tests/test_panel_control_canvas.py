@@ -7,6 +7,7 @@ to one column when the panel is narrower than one default card.
 """
 
 import json
+import re
 import shutil
 import subprocess
 from itertools import combinations
@@ -195,3 +196,14 @@ def test_battery_and_car_cards_use_the_control_canvas():
     for card in ("_buildBatteryCard(b) {", "_buildChargerCard(c) {"):
         assert 'body.className = "card-body"' in method(card), card
     assert 'card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid")' in method("_canvasBody(card) {")
+
+
+def test_every_control_card_has_a_place_in_the_default_order():
+    source = PANEL.read_text(encoding="utf-8")
+    sections = source[source.index("const SYS_SECTIONS = [") : source.index("const DEFAULT_SYS_ORDER = [")]
+    order = source[source.index("const DEFAULT_SYS_ORDER = [") :]
+    order = re.findall(r'"(\w+)"', order[: order.index("];")])
+    assert sorted(order) == sorted(re.findall(r'\n    tk: "(\w+)"', sections))
+    assert order[:2] == ["secManual", "secVacation"]
+    assert order[-2:] == ["secPhaseProtection", "secOffgridMeter"]
+    assert sections.count('key: "vacation_mode"') == 1

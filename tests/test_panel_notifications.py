@@ -46,12 +46,6 @@ def test_the_notifications_section_has_the_switches_in_order():
     assert "gate" not in section
 
 
-def test_the_section_is_in_the_layout():
-    panel = _panel()
-    layout = panel[panel.index("const SYS_LAYOUT = [") : panel.index("const DEFAULT_SYS_ORDER")]
-    assert '"secNotifications"' in layout
-
-
 def test_the_old_predictive_row_is_gone():
     panel = _panel()
     assert "itemPredictiveNotifications" not in panel
