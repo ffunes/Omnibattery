@@ -146,7 +146,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(grens {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
-    "plan.calculated_at": "Plan berekend om {time}",
+    "plan.calculated_at": "📝 Plan berekend om {time}",
     "plan.savings": (
         "💰 Geschatte besparing van het plan: ~{saving:.2f} {cost_unit} (ten opzichte van de batterij zonder plan)"
     ),

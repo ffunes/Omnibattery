@@ -146,7 +146,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(sostre {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
-    "plan.calculated_at": "Pla calculat a les {time}",
+    "plan.calculated_at": "📝 Pla calculat a les {time}",
     "plan.savings": (
         "💰 Estalvi estimat del pla: ~{saving:.2f} {cost_unit} (respecte a fer servir la bateria sense pla)"
     ),

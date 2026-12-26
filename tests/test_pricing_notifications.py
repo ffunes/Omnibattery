@@ -1106,10 +1106,10 @@ def test_optimizer_plan_ends_with_thresholds_and_power_after_a_blank_line():
 @pytest.mark.parametrize(
     "day, lang, line",
     [
-        (24, "en", "Plan calculated at 21:05"),
-        (24, "es", "Plan calculado a las 21:05"),
+        (24, "en", "📝 Plan calculated at 21:05"),
+        (24, "es", "📝 Plan calculado a las 21:05"),
         # Given back after a night charge (#955): the plan is yesterday's.
-        (25, "es", "Plan calculado a las mar 24 · 21:05"),
+        (25, "es", "📝 Plan calculado a las mar 24 · 21:05"),
     ],
 )
 def test_plan_ends_with_the_time_it_was_calculated(schedule, day, lang, line):
