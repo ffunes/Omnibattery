@@ -3735,6 +3735,9 @@
       "delay_safety_margin_min": {
         "name": "Laadvertraging – Marge"
       },
+      "weekly_full_charge_skip_recent_days": {
+        "name": "Wekelijkse Volledige Lading – Recent Vol Overslaan"
+      },
       "charge_delay_balance_deadband_kwh": {
         "name": "Laadvertraging – Balans Dode Band"
       },

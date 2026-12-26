@@ -3735,6 +3735,9 @@
       "delay_safety_margin_min": {
         "name": "Retard de Càrrega – Marge"
       },
+      "weekly_full_charge_skip_recent_days": {
+        "name": "Càrrega Setmanal – Omet si Plena Recentment"
+      },
       "charge_delay_balance_deadband_kwh": {
         "name": "Retard de Càrrega – Banda Morta de Balanç"
       },

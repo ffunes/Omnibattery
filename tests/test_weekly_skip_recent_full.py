@@ -544,3 +544,47 @@ def test_the_day_before_draws_the_weekly_charge_otherwise(monkeypatch):
     controller._weekly_charge_mgr = _manager
 
     assert ChargeDischargeController._weekly_full_charge_tomorrow(controller, sunday) is True
+
+
+def test_skip_recent_days_zero_never_skips(monkeypatch):
+    _controller, manager = _weekly(
+        monkeypatch,
+        MONDAY + timedelta(hours=9),
+        {"A": D - timedelta(days=1)},
+        weekly_full_charge_skip_recent_days=0,
+    )
+
+    assert manager.is_active() is True
+
+
+@pytest.mark.parametrize("skip_days,days_before,expected_active", [
+    (1, 1, False),
+    (1, 2, True),
+    (5, 5, False),
+    (5, 6, True),
+])
+def test_skip_recent_days_configurable_window(monkeypatch, skip_days, days_before, expected_active):
+    _controller, manager = _weekly(
+        monkeypatch,
+        MONDAY + timedelta(hours=9),
+        {"A": D - timedelta(days=days_before)},
+        weekly_full_charge_skip_recent_days=skip_days,
+    )
+
+    assert manager.is_active() is expected_active
+
+
+def test_lowering_skip_recent_days_unskips_same_day(monkeypatch):
+    controller, manager = _weekly(
+        monkeypatch,
+        MONDAY + timedelta(hours=9),
+        {"A": D - timedelta(days=2)},
+        weekly_full_charge_skip_recent_days=3,
+    )
+
+    assert manager.is_active() is False
+    assert controller._weekly_charge_status["state"] == "Skipped"
+
+    controller.weekly_full_charge_skip_recent_days = 0
+    assert manager.is_active() is True
+    assert controller._weekly_charge_status["state"] == "Idle"

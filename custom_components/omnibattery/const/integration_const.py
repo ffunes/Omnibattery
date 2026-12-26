@@ -284,6 +284,8 @@ CONF_WEEKLY_FULL_CHARGE_SKIP_DELAY = "weekly_full_charge_skip_delay"
 # the solar charge delay and charges immediately on its target day. The runtime
 # switch flips this so the weekly charge can instead wait for the delay to unlock.
 DEFAULT_WEEKLY_FULL_CHARGE_SKIP_DELAY = True
+CONF_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS = "weekly_full_charge_skip_recent_days"
+DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS = 3
 CONF_ENABLE_BALANCE_MONITOR = "enable_balance_monitor"
 
 # Cell Balance Monitor
@@ -1327,6 +1329,16 @@ CONFIG_NUMBER_DEFINITIONS = [
         "unit": "W",
         "default": 7000,
         "icon": "mdi:transmission-tower",
+    },
+    {
+        "key": CONF_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+        "name": "Weekly Full Charge Skip Recent Days",
+        "min": 0,
+        "max": 6,
+        "step": 1,
+        "unit": "d",
+        "default": DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+        "icon": "mdi:calendar-remove",
     },
     {
         "key": CONF_DELAY_SAFETY_MARGIN_MIN,

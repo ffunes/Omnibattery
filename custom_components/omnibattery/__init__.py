@@ -80,6 +80,8 @@ from .const import (
     CONF_ENABLE_WEEKLY_FULL_CHARGE_DELAY,
     CONF_WEEKLY_FULL_CHARGE_SKIP_DELAY,
     DEFAULT_WEEKLY_FULL_CHARGE_SKIP_DELAY,
+    CONF_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+    DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
     CONF_ENABLE_CHARGE_DELAY,
     CONF_DELAY_SAFETY_MARGIN_MIN,
     DEFAULT_DELAY_SAFETY_MARGIN_MIN,
@@ -1464,6 +1466,12 @@ class ChargeDischargeController:
         # Weekly Full Charge state
         self.weekly_full_charge_enabled = config_entry.data.get(CONF_ENABLE_WEEKLY_FULL_CHARGE, False)
         self.weekly_full_charge_day = config_entry.data.get(CONF_WEEKLY_FULL_CHARGE_DAY, "sun")
+        self.weekly_full_charge_skip_recent_days = int(
+            config_entry.data.get(
+                CONF_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+                DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+            )
+        )
         self.weekly_full_charge_complete = False  # True when the weekly charge to 100% has completed
         self.last_checked_weekday = None  # Track day transitions for reset logic
         self.weekly_full_charge_registers_written = False  # True when register 44000 set to 100%
@@ -3867,6 +3875,13 @@ class ChargeDischargeController:
             _rounded(getattr(self, "predischarge_reserve_soc", None)),
             bool(getattr(self, "weekly_full_charge_enabled", False)),
             getattr(self, "weekly_full_charge_day", None),
+            int(
+                getattr(
+                    self,
+                    "weekly_full_charge_skip_recent_days",
+                    DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+                )
+            ),
             bool(getattr(self, "capacity_protection_enabled", False)),
             _rounded(getattr(self, "max_contracted_power", None)),
             bool(getattr(self, "enable_system_power_limits", False)),
@@ -3966,6 +3981,12 @@ class ChargeDischargeController:
             )
         self.weekly_full_charge_enabled = new_weekly_enabled
         self.weekly_full_charge_day = new_weekly_day
+        self.weekly_full_charge_skip_recent_days = int(
+            self.config_entry.data.get(
+                CONF_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+                DEFAULT_WEEKLY_FULL_CHARGE_SKIP_RECENT_DAYS,
+            )
+        )
 
         self.deadband = self.config_entry.data.get(CONF_PD_DEADBAND, DEFAULT_PD_DEADBAND)
         self.kp = self.config_entry.data.get(CONF_PD_KP, DEFAULT_PD_KP)

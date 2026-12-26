@@ -3732,6 +3732,9 @@
       "delay_safety_margin_min": {
         "name": "Charge Delay Margin"
       },
+      "weekly_full_charge_skip_recent_days": {
+        "name": "Weekly Full Charge Skip Recent Days"
+      },
       "charge_delay_balance_deadband_kwh": {
         "name": "Charge Delay Balance Deadband"
       },

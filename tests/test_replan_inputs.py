@@ -39,6 +39,7 @@ FINGERPRINT = {
     "predischarge_reserve_soc",
     "weekly_full_charge_enabled",
     "weekly_full_charge_day",
+    "weekly_full_charge_skip_recent_days",
     "capacity_protection_enabled",
     "max_contracted_power",
     "enable_system_power_limits",
