@@ -1,5 +1,6 @@
 """Static contracts for Daily Operation rendering decisions."""
 
+import re
 from pathlib import Path
 
 
@@ -24,6 +25,16 @@ def test_daily_operation_action_colours_follow_the_visual_contract():
     assert 'discharge: "var(--daily-op-discharge)"' in panel
     assert 'item.decision === "not_needed" ? "not-needed" : "neutral"' in panel
     assert "const baseAction = item.solarWindow" in panel
+
+
+def test_lines_are_drawn_over_the_action_blocks_and_under_the_price_labels():
+    # Under the blocks, a line takes their tint and no longer matches its legend.
+    panel = PANEL.read_text(encoding="utf-8")
+
+    def layer(cls):
+        return int(re.search(rf"\n      \.{cls} {{[^}}]*z-index: (\d+)", panel).group(1))
+
+    assert layer("daily-op-grid") < layer("daily-op-svg") < layer("daily-op-price-scale")
 
 
 def test_disabled_charge_delay_suppresses_stale_clock_markers():

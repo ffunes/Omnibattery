@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] - Unreleased
+
+### Fixed
+
+- **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
+
 ## [2.1.0b6] - 2026-12-26
 
 ### Added
