@@ -360,11 +360,9 @@ class PhasePowerLimiter:
             return snapshot
         if not sensor_id and limit <= 0:
             snapshot["reason"] = "not_configured"
-            snapshot["degraded"] = self._phase_has_three_phase_batteries(phase)
-            if snapshot["degraded"]:
-                snapshot["hold_discharge_w"] = self._hold_discharge_w.get(phase, 0)
-                self._degraded_since.setdefault(phase, dt_util.utcnow())
-                self._log_state_change(snapshot)
+            # An intentionally unused phase has no protection envelope. It is
+            # not a sensor failure and must never create a degraded Repair.
+            self._degraded_since.pop(phase, None)
             self._snapshots[phase] = snapshot
             return snapshot
         if not sensor_id or limit <= 0:
@@ -512,8 +510,18 @@ class PhasePowerLimiter:
                 continue
             if assigned_power < requested_power:
                 if phase == PHASE_THREE_PHASE:
-                    snapshots = [self._snapshots.get(p) or self.phase_snapshot(p) for p in PHASE_VALUES]
-                    limiting = min(snapshots, key=lambda x: float(x.get("charge_budget_w" if is_charging else "discharge_budget_w") or 0))
+                    snapshots = [
+                        self._snapshots.get(p) or self.phase_snapshot(p)
+                        for p in PHASE_VALUES
+                    ]
+                    snapshots = [s for s in snapshots if s.get("configured")]
+                    limiting = min(
+                        snapshots,
+                        key=lambda x: float(
+                            x.get("charge_budget_w" if is_charging else "discharge_budget_w") or 0
+                        ),
+                        default={},
+                    )
                 else:
                     limiting = self._snapshots.get(phase) or self.phase_snapshot(phase)
                 reason = limiting.get("reason") if limiting.get("degraded") else "phase_limit"
@@ -608,19 +616,27 @@ class PhasePowerLimiter:
             phase_budgets = []
             for phase in PHASE_VALUES:
                 snapshot = self.phase_snapshot(phase)
-                if snapshot["degraded"]:
-                    budget = self._degraded_budget(snapshot, is_charging)
-                elif snapshot.get("reason") == "not_configured":
-                    budget = 0
-                else:
-                    budget = int(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
+                # An unconfigured phase has no cap; only configured phases
+                # participate in the three-phase aggregate constraint.
+                if not snapshot.get("configured"):
+                    continue
+                budget = (
+                    self._degraded_budget(snapshot, is_charging)
+                    if snapshot["degraded"]
+                    else int(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
+                )
                 single_phase_assigned = sum(
                     value
                     for battery, value in allocation.items()
                     if self._battery_phase(battery) == phase
                 )
                 phase_budgets.append((phase, snapshot, max(0, budget - single_phase_assigned)))
-            aggregate_budget = 3 * min((b for _, _, b in phase_budgets), default=0)
+            # With no configured phases there is no phase envelope at all.
+            aggregate_budget = (
+                3 * min((budget for _, _, budget in phase_budgets), default=0)
+                if phase_budgets
+                else sum(three_phase_requests.values())
+            )
             requested_total = sum(three_phase_requests.values())
             group = self._cap_group_allocation(min(requested_total, aggregate_budget), three_phase_requests)
             allocation.update(group)
@@ -647,19 +663,20 @@ class PhasePowerLimiter:
                 rooms = []
                 for p in PHASE_VALUES:
                     snap = self._snapshots.get(p) or self.phase_snapshot(p)
-                    if snap["degraded"]:
-                        budget = self._degraded_budget(snap, is_charging)
-                    elif snap.get("reason") == "not_configured":
-                        budget = 0
-                    else:
-                        budget = int(snap["charge_budget_w" if is_charging else "discharge_budget_w"])
+                    if not snap.get("configured"):
+                        continue
+                    budget = (
+                        self._degraded_budget(snap, is_charging)
+                        if snap["degraded"]
+                        else int(snap["charge_budget_w" if is_charging else "discharge_budget_w"])
+                    )
                     used = sum(
                         value if self._battery_phase(battery) == p else value / 3
                         for battery, value in allocation.items()
                         if p in self._battery_phases(battery)
                     )
                     rooms.append(max(0, budget - used))
-                phase_room = _round_down(3 * min(rooms, default=0), self.rounding_w)
+                phase_room = _round_down(3 * min(rooms), self.rounding_w) if rooms else remaining
             elif phase in PHASE_VALUES:
                 snap = self._snapshots.get(phase) or self.phase_snapshot(phase)
                 if snap["degraded"]:
@@ -740,14 +757,13 @@ class PhasePowerLimiter:
             phase_snapshots = []
             for physical_phase in PHASE_VALUES:
                 snapshot = self.phase_snapshot(physical_phase)
-                if snapshot["degraded"]:
-                    budget = self._degraded_budget(snapshot, is_charging)
-                elif snapshot.get("reason") == "not_configured":
-                    budget = 0
-                else:
-                    budget = float(
-                        snapshot["charge_budget_w" if is_charging else "discharge_budget_w"]
-                    )
+                if not snapshot.get("configured"):
+                    continue
+                budget = (
+                    self._degraded_budget(snapshot, is_charging)
+                    if snapshot["degraded"]
+                    else float(snapshot["charge_budget_w" if is_charging else "discharge_budget_w"])
+                )
                 other_power = sum(
                     self._commanded_direction_power(other, is_charging)
                     * (1 / 3 if self._battery_phase(other) == PHASE_THREE_PHASE else 1)
@@ -762,8 +778,9 @@ class PhasePowerLimiter:
                 phase_snapshots[phase_rooms.index(min(phase_rooms))]
                 if phase_rooms else None
             )
+            phase_cap = 3 * min(phase_rooms) if phase_rooms else float(requested)
             allowed = _round_down(
-                min(float(requested), 3 * min(phase_rooms, default=0), own_limit),
+                min(float(requested), phase_cap, own_limit),
                 self.rounding_w,
             )
             if allowed < requested:

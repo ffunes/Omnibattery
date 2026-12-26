@@ -68,6 +68,7 @@ from .const import (
     CONF_PHASE_2_CURRENT_SENSOR,
     CONF_PHASE_3_CURRENT_SENSOR,
     CONF_BATTERY_PHASE,
+    PHASE_THREE_PHASE,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
     normalize_battery_phase,
@@ -9407,10 +9408,8 @@ class ChargeDischargeController:
                 phase_batteries = [
                     coordinator
                     for coordinator in self.coordinators
-                    if (
-                        getattr(coordinator, "phase", None) == phase
-                        or getattr(coordinator, CONF_BATTERY_PHASE, None) == phase
-                    ) and not ChargeDischargeController._is_battery_manual_owned(coordinator)
+                    if phase in phase_limiter._battery_phases(coordinator)
+                    and not ChargeDischargeController._is_battery_manual_owned(coordinator)
                 ]
                 if not phase_batteries:
                     continue
@@ -9436,6 +9435,7 @@ class ChargeDischargeController:
                             or 0
                         ),
                     )
+                    * (1 / 3 if phase_limiter._battery_phase(coordinator) == PHASE_THREE_PHASE else 1)
                     for coordinator in phase_batteries
                 )
                 if commanded >= budget - self.saturation_backcalc_threshold:

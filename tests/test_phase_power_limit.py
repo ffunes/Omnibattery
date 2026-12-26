@@ -932,3 +932,56 @@ def test_diagnostics_reports_not_configured_when_all_batteries_are_unassigned():
     assert details["state"] == "not_configured"
     assert details["unassigned_batteries"] == ["Zonneplan Nexus"]
     assert details["degraded_phases"] == []
+
+
+
+def test_three_phase_battery_uses_only_configured_phase_budgets():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter(
+        {"sensor.l1": _state(24, now=now), "sensor.l2": _state(0, now=now)},
+        [nexus],
+        configured_phases={PHASE_L1, PHASE_L2},
+    )
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 615}
+
+
+def test_three_phase_battery_is_not_limited_when_no_phase_is_configured():
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    limiter = _limiter({}, [nexus], configured_phases=set())
+    assert limiter.has_degraded_phase() is False
+    assert limiter.limit_allocation({nexus: 9000}, True, [nexus]) == {nexus: 9000}
+    assert limiter.limit_single_command(nexus, 9000, 0) == (9000, 0)
+
+
+def test_unconfigured_phase_does_not_start_degraded_repair_timer(monkeypatch):
+    now = datetime.now(timezone.utc)
+    created, _deleted = _capture_warning_repairs(monkeypatch)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE)
+    limiter = _limiter(
+        {"sensor.l1": _state(0, now=now), "sensor.l2": _state(0, now=now)},
+        [nexus],
+        configured_phases={PHASE_L1, PHASE_L2},
+    )
+    snapshot = limiter.phase_snapshot(PHASE_L3)
+    assert snapshot["reason"] == "not_configured"
+    assert snapshot["degraded"] is False
+    assert PHASE_L3 not in limiter._degraded_since
+    limiter.update_degraded_warning()
+    assert created == []
+
+
+def test_backcalc_recognizes_three_phase_battery_at_any_configured_phase_limit():
+    now = datetime.now(timezone.utc)
+    nexus = FakeCoordinator("Nexus", PHASE_THREE_PHASE, max_power=9000)
+    nexus.commanded_charge_power = 3000
+    limiter = _limiter(
+        {"sensor.l1": _state(24.9, now=now), "sensor.l2": _state(0, now=now), "sensor.l3": _state(0, now=now)},
+        [nexus],
+    )
+    controller = SimpleNamespace(
+        coordinators=[nexus],
+        _phase_power_limiter=limiter,
+        saturation_backcalc_threshold=50,
+    )
+    assert ChargeDischargeController._backcalc_is_saturated(controller, True) is True

@@ -2195,7 +2195,8 @@
         "unassigned": "Sense assignar",
         "l1": "L1",
         "l2": "L2",
-        "l3": "L3"
+        "l3": "L3",
+        "three_phase": "Trifàsica (L1 + L2 + L3)"
       }
     },
     "weekday": {

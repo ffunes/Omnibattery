@@ -2195,7 +2195,8 @@
         "unassigned": "Nicht zugewiesen",
         "l1": "L1",
         "l2": "L2",
-        "l3": "L3"
+        "l3": "L3",
+        "three_phase": "Dreiphasig (L1 + L2 + L3)"
       }
     },
     "weekday": {
