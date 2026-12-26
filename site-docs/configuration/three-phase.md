@@ -19,7 +19,7 @@ Three-phase current protection limits automatic battery commands on the phase wh
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → Sensors** and enable **Three-phase current protection**.
 2. For each protected phase, select its **L1/L2/L3 grid current sensor** and enter the matching **L1/L2/L3 fuse size (A)**. Leave both fields empty for an unused phase.
-3. In each battery's setup, set **Physical battery phase** to its actual conductor. Choose **Unassigned** only when the battery is outside the protected phase layout.
+3. In each battery's setup, set **Physical battery phase** to its actual conductor. Choose **Three-phase (L1 + L2 + L3)** for a balanced three-phase battery. Choose **Unassigned** only when the battery is outside the protected phase layout.
 4. Finish setup, then turn on **Three-Phase Current Protection** from the Omnibattery dashboard or device page.
 5. Confirm that **Three-Phase Protection Status** reports **Active** under normal load.
 
@@ -62,7 +62,7 @@ When the protection switch is on, each battery's **Physical Battery Phase** sele
 
     The envelope applies to proportional–derivative (PD) control, direct tracking, predictive grid charging, automatic time-slot control, active balancing, and the final shared automatic-command guard. The accepted total is fed back to the controller to prevent windup.
 
-    A current reading older than 65 seconds is stale. If a configured phase has no valid reading, new charging on that phase is capped at 0 W. A previously measured safe discharge may be held because stopping it would hand the household load back to the grid and could increase phase current. Healthy phases continue. A phase with no configured sensor-and-limit pair has no phase cap. An **Unassigned** battery also remains outside the envelope.
+    A current reading older than 65 seconds is stale. If a configured phase has no valid reading, new charging on that phase is capped at 0 W. A previously measured safe discharge may be held because stopping it would hand the household load back to the grid and could increase phase current. Healthy phases continue. A phase with no configured sensor-and-limit pair has no phase cap and is skipped when calculating the shared limit for a three-phase battery. A three-phase battery is constrained by the tightest of the phases that are configured; if none are configured, no phase cap applies. An **Unassigned** battery also remains outside the envelope.
 
     The status entity exposes diagnostic attributes including `limited_batteries`, `limited_battery_details`, `unassigned_batteries`, `degraded_phases`, and per-phase readings, budgets, and assignments under `phases`.
 

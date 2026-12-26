@@ -19,7 +19,7 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 
 1. Abra **Configuración → Dispositivos y servicios → Omnibattery → Configurar → Sensores** y habilite **Protección de corriente trifásica**.
 2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada.
-3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
+3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Trifásica (L1 + L2 + L3)** para una batería trifásica equilibrada. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
 4. Finalice la configuración, luego active **Protección de corriente trifásica** desde el panel de Omnibattery o la página del dispositivo.
 5. Confirme que el **Estado de protección trifásica** informe **Activo** bajo carga normal.
 
@@ -62,7 +62,7 @@ Cuando el interruptor de protección está activado, el selector **Fase de bater
 
     La envolvente se aplica al control proporcional-derivativo (PD), el seguimiento directo, la carga predictiva de la red, el control automático de intervalos de tiempo, el equilibrio activo y la protección final de comando automático compartido. El total aceptado se devuelve al controlador para evitar la liquidación.
 
-    Una lectura actual de más de 65 segundos está obsoleta. Si una fase configurada no tiene una lectura válida, la nueva carga en esa fase tiene un límite de 0 W. Se puede mantener una descarga segura medida previamente porque detenerla devolvería la carga doméstica a la red y podría aumentar la corriente de la fase. Las fases saludables continúan. Una fase sin un par de sensor y límite configurado no tiene límite de fase. Una batería **No asignada** también permanece fuera del sobre.
+    Una lectura actual de más de 65 segundos está obsoleta. Si una fase configurada no tiene una lectura válida, la nueva carga en esa fase tiene un límite de 0 W. Se puede mantener una descarga segura medida previamente porque detenerla devolvería la carga doméstica a la red y podría aumentar la corriente de la fase. Las fases saludables continúan. Una fase sin un par de sensor y límite configurado no tiene límite de fase y se omite al calcular el límite compartido de una batería trifásica. Una batería trifásica queda limitada por la fase configurada más restrictiva; si no hay ninguna fase configurada, no se aplica ningún límite de fase. Una batería **No asignada** también permanece fuera del sobre.
 
     La entidad de estado expone atributos de diagnóstico que incluyen `limited_batteries`, `limited_battery_details`, `unassigned_batteries`, `degraded_phases` y lecturas, presupuestos y asignaciones por fase en `phases`.
 
