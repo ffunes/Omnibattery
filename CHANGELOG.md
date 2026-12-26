@@ -2,10 +2,6 @@
 
 ## [2.1.0b6] - Unreleased
 
-### Added
-
-- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3; more than 2500 W has not been tested on a real battery yet. Thanks to @daniellieuw.
-
 ### Changed
 
 - ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
