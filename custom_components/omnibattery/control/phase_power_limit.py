@@ -286,12 +286,6 @@ class PhasePowerLimiter:
             for coordinator in getattr(self.controller, "coordinators", []) or []
         )
 
-    def _phase_has_three_phase_batteries(self, phase: str) -> bool:
-        return any(
-            self._battery_phase(coordinator) == PHASE_THREE_PHASE
-            for coordinator in getattr(self.controller, "coordinators", []) or []
-        )
-
     def _battery_power_on_phase(self, coordinator: Any) -> float:
         """Return the measured battery power contribution on this phase."""
         power = self._battery_power(coordinator)
@@ -542,7 +536,14 @@ class PhasePowerLimiter:
                 else:
                     limiting = self._snapshots.get(phase) or self.phase_snapshot(phase)
                 reason = limiting.get("reason") if limiting.get("degraded") else "phase_limit"
-                self._record_limited_battery(coordinator, phase, requested_power, assigned_power, is_charging, reason or "phase_limit")
+                self._record_limited_battery(
+                    coordinator,
+                    phase,
+                    requested_power,
+                    assigned_power,
+                    is_charging,
+                    reason or "phase_limit",
+                )
             else:
                 self._limited_batteries.pop(coordinator, None)
 
@@ -655,7 +656,9 @@ class PhasePowerLimiter:
                 else sum(three_phase_requests.values())
             )
             requested_total = sum(three_phase_requests.values())
-            group = self._cap_group_allocation(min(requested_total, aggregate_budget), three_phase_requests)
+            group = self._cap_group_allocation(
+                min(requested_total, aggregate_budget), three_phase_requests
+            )
             allocation.update(group)
             assigned_total = sum(group.values())
             for _phase, snapshot, _budget in phase_budgets:
@@ -665,7 +668,11 @@ class PhasePowerLimiter:
                     self._log_limit(snapshot, requested_total / 3, assigned_total / 3)
 
         # Restore overflow only where every affected phase has room.
-        remaining = _round_down(sum(max(0, int(p)) for p in requested_allocation.values()) - sum(allocation.values()), self.rounding_w)
+        remaining = _round_down(
+            sum(max(0, int(p)) for p in requested_allocation.values())
+            - sum(allocation.values()),
+            self.rounding_w,
+        )
         candidates = list(requested_allocation)
         for c in available_batteries or []:
             if c not in candidates:
@@ -675,7 +682,10 @@ class PhasePowerLimiter:
             if remaining < self.rounding_w:
                 break
             phase = self._battery_phase(c)
-            battery_room = _round_down(self._individual_limit(c, is_charging) - allocation[c], self.rounding_w)
+            battery_room = _round_down(
+                self._individual_limit(c, is_charging) - allocation[c],
+                self.rounding_w,
+            )
             if phase == PHASE_THREE_PHASE:
                 rooms = []
                 for p in PHASE_VALUES:
@@ -839,9 +849,21 @@ class PhasePowerLimiter:
             and phase in self._battery_phases(other)
             and not getattr(other, "battery_manual_mode_enabled", False)
         )
-        allowed = _round_down(min(float(requested), max(0.0, float(budget) - other_power), own_limit), self.rounding_w)
+        allowed = _round_down(
+            min(float(requested), max(0.0, float(budget) - other_power), own_limit),
+            self.rounding_w,
+        )
         if max(0.0, float(budget) - other_power) < requested:
-            self._record_limited_battery(coordinator, phase, requested, allowed, is_charging, (snapshot.get("reason") or "phase_degraded") if snapshot["degraded"] else "phase_limit")
+            self._record_limited_battery(
+                coordinator,
+                phase,
+                requested,
+                allowed,
+                is_charging,
+                (snapshot.get("reason") or "phase_degraded")
+                if snapshot["degraded"]
+                else "phase_limit",
+            )
             snapshot["requested_power_w"] = requested
             snapshot["assigned_power_w"] = allowed if is_charging else -allowed
             if not snapshot["degraded"]:
