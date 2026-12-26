@@ -301,6 +301,23 @@ class PhasePowerLimiter:
 
     def _battery_power(self, coordinator: Any) -> float:
         """Read measured AC power in the controller's +charge/-discharge form."""
+        # Some drivers expose a more appropriate inverter-side measurement for
+        # phase protection than the generic controller's battery-side fallback.
+        # A missing value from that explicit source is treated as 0 W: the live
+        # grid-current reading then remains wholly in the reconstructed base,
+        # which is conservative in both directions.
+        driver = getattr(coordinator, "driver", None)
+        phase_power_getter = getattr(driver, "phase_protection_power_w", None)
+        if phase_power_getter is not None:
+            try:
+                value = phase_power_getter(getattr(coordinator, "data", None) or {})
+                if value is None:
+                    return 0.0
+                value = float(value)
+                return value if math.isfinite(value) else 0.0
+            except (TypeError, ValueError):
+                return 0.0
+
         if self.controller is not None:
             getter = getattr(self.controller, "_coordinator_delivered_power", None)
             if getter is not None:
