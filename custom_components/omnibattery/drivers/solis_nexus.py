@@ -132,7 +132,7 @@ class SolisNexusDriver(BatteryDriver):
             {"key": "grid_power", "name": "Grid Power", "register": 33151,
              "data_type": "int32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "medium"},
             {"key": "active_power", "name": "Active Power", "register": 33079,
-             "data_type": "int32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "medium"},
+             "data_type": "int32", "scale": 1, "unit": "W", "device_class": "power", "state_class": "measurement", "precision": 0, "scan_interval": "high"},
             {"key": "internal_temperature", "name": "Internal Temperature",
              "register": 34351, "data_type": "int16", "scale": 0.1, "unit": "°C",
              "device_class": "temperature", "state_class": "measurement",
@@ -214,7 +214,7 @@ class SolisNexusDriver(BatteryDriver):
         # reads only the contiguous register ranges needed by that group; no
         # sensor is repeated in a faster group merely to share a wider block.
         groups = [
-            ReadGroup("high", ("battery_soc", "battery_power")),
+            ReadGroup("high", ("battery_soc", "battery_power", "active_power")),
             ReadGroup("medium", tuple(
                 d["key"] for d in self._sensor_definitions
                 if d.get("scan_interval") == "medium"
@@ -542,6 +542,19 @@ class SolisNexusDriver(BatteryDriver):
         async with self._lock:
             return await self._write(address, value)
 
+    def phase_protection_power_w(self, data: dict) -> Optional[float]:
+        """Return inverter AC active power in controller convention.
+
+        Solis register 33079 is positive for inverter export/discharge and
+        negative for import/charge. Omnibattery uses the opposite convention:
+        positive means charging and negative means discharging. Do not fall
+        back to battery_power here: it is a separate battery-side measurement.
+        """
+        value = data.get("active_power")
+        if value is None:
+            return None
+        return -float(value)
+
     def net_power_from_data(self, data: dict) -> Optional[int]:
         mode = data.get("force_mode")
         charge = data.get("set_charge_power")
@@ -556,7 +569,7 @@ class SolisNexusDriver(BatteryDriver):
 
     @property
     def control_dependency_keys(self) -> frozenset:
-        return frozenset({"battery_soc", "battery_power", "force_mode",
+        return frozenset({"battery_soc", "battery_power", "active_power", "force_mode",
                           "set_charge_power", "set_discharge_power",
                           "battery_voltage_bms", "battery_charge_limit_bms",
                           "battery_discharge_limit_bms", "internal_temperature"})
