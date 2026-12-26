@@ -210,7 +210,7 @@ Las entidades de batería dependen del controlador. Una entidad ausente normalme
 
 ??? "Otros atributos de diagnóstico"
 
-    **PD Control Quality** usa `stable`, `oscillating`, `sluggish`, `battery_limited`, `blocked` o `collecting_data`. Sus atributos exponen el error de seguimiento, la tasa de oscilación, la antigüedad de la métrica, los ajustes activos de control proporcional–derivativo (PD) y el perfil.
+    **PD Control Quality** usa `stable`, `oscillating`, `sluggish`, `battery_limited`, `blocked` o `collecting_data`. `oscillating` y `sluggish` solo aparecen tras 3 minutos seguidos, y `oscillating` necesita un error medio de al menos 100 W. Sus atributos exponen el error de seguimiento, la tasa de oscilación, la antigüedad de la métrica, los ajustes activos de control proporcional–derivativo (PD) y el perfil.
 
     **Daily Operation Timeline** expone datos de día local acotado en `series`, `operations` y `sources`. Consulta la [cronología diaria](../features/daily-operation-timeline.md).
 

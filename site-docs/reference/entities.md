@@ -210,7 +210,7 @@ Battery entities depend on the driver. A missing entity usually means that the d
 
 ??? "Other diagnostic attributes"
 
-    **PD Control Quality** uses `stable`, `oscillating`, `sluggish`, `battery_limited`, `blocked`, or `collecting_data`. Its attributes expose tracking error, oscillation rate, metric age, active proportional–derivative (PD) settings, and profile.
+    **PD Control Quality** uses `stable`, `oscillating`, `sluggish`, `battery_limited`, `blocked`, or `collecting_data`. `oscillating` and `sluggish` appear only after 3 minutes in a row, and `oscillating` needs an average error of at least 100 W. Its attributes expose tracking error, oscillation rate, metric age, active proportional–derivative (PD) settings, and profile.
 
     **Daily Operation Timeline** exposes bounded local-day `series`, `operations`, and `sources` data. See the [daily operation timeline](../features/daily-operation-timeline.md).
 

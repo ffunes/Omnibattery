@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 import logging
+import time
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -184,9 +185,11 @@ class PdControlQualitySensor(SensorEntity):
     """
 
     # Thresholds for the verdict. Oscillation is the dominant symptom of
-    # over-aggressive tuning (hunting); a high RMS with low oscillation is the
-    # signature of sluggish tuning that never catches up.
+    # over-aggressive tuning (hunting), once it is more than a few watts around
+    # the deadband; a high RMS with low oscillation is the signature of sluggish
+    # tuning that never catches up.
     _OSC_HIGH_PER_MIN = 4.0
+    _OSC_RMS_MIN_W = 100.0
     _RMS_HIGH_W = 150.0
     _OSC_LOW_PER_MIN = 1.0
 
@@ -194,6 +197,11 @@ class PdControlQualitySensor(SensorEntity):
     # EMAs describe an old situation, so report "collecting_data" rather than a
     # stale verdict (5x the 60s metric window).
     _STALE_AFTER_S = 300.0
+
+    # A tuning fault lasts. A load step, or a hob switching on and off, makes the
+    # same numbers for a minute or two with any tuning.
+    _FAULT_HOLD_S = 180.0
+    _fault = None  # (verdict, monotonic time of its first reading in a row)
 
     _STATES = [
         "disabled",
@@ -221,7 +229,18 @@ class PdControlQualitySensor(SensorEntity):
 
     @property
     def native_value(self):
-        """Return the tuning verdict."""
+        """Return the tuning verdict; a fault only once it has lasted."""
+        state = self._live_state()
+        if state not in ("oscillating", "sluggish"):
+            self._fault = None
+            return state
+        now = time.monotonic()
+        if self._fault is None or self._fault[0] != state:
+            self._fault = (state, now)
+        return state if now - self._fault[1] >= self._FAULT_HOLD_S else "stable"
+
+    def _live_state(self):
+        """Return the state the metrics give right now."""
         c = self._controller
         if getattr(c, "no_pd_mode_enabled", False):
             return "disabled"  # No-PD direct-tracking mode: PD loop not running
@@ -262,7 +281,7 @@ class PdControlQualitySensor(SensorEntity):
     @classmethod
     def _verdict(cls, rms: float, osc: float) -> str:
         """Derive the tuning verdict from the live metrics."""
-        if osc >= cls._OSC_HIGH_PER_MIN:
+        if osc >= cls._OSC_HIGH_PER_MIN and rms >= cls._OSC_RMS_MIN_W:
             return "oscillating"  # hunting: smoother profile / higher deadband
         if rms > cls._RMS_HIGH_W and osc < cls._OSC_LOW_PER_MIN:
             return "sluggish"     # too slow: more aggressive profile

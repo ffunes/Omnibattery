@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **False alarms in *PD Control Quality***: *Oscillating* and *Sluggish* now need 3 minutes in a row, and *Oscillating* an average error of 100 W. A hob or a kettle, and a battery that waits because of the direction hysteresis or the minimum power, no longer count as bad tuning.
 - **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
 - **Numbers in *Control***: decimals and thousands are now written the way of your language, like in the rest of the dashboard.
 - **Energy flow on a phone**: *self-sufficiency* no longer covers the battery's label.

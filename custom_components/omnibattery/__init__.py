@@ -12507,8 +12507,12 @@ class ChargeDischargeController:
             # muzzled. Skip the metric there too, else a blocked charge demand
             # (charge delay + solar surplus) scores as sluggish tuning.
             self._set_pd_blocked(self._pd_demand_blocked(error, new_power))
+            # An order of 0 W with the error outside the deadband is a wait set by
+            # the user (direction hysteresis, minimum power), not slow tuning.
+            waiting = new_power == 0 and error_outside_deadband
             self._update_pd_quality_metrics(
-                error, sign_changed, active_target, pd_limited or self._pd_blocked
+                error, sign_changed, active_target,
+                pd_limited or self._pd_blocked or waiting,
             )
             self.previous_error = error
             # Keep the last direction of flow across idle cycles so directional

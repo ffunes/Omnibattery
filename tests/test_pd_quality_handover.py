@@ -66,7 +66,7 @@ class _Clock:
 def _sensor_state(ctrl):
     sensor = PdControlQualitySensor.__new__(PdControlQualitySensor)
     sensor._controller = ctrl
-    return sensor.native_value
+    return sensor._live_state()
 
 
 def _feed(ctrl, clock, errors, interval=1.0, *, blocked=False):
