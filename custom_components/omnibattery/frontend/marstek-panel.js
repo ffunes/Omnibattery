@@ -104,10 +104,10 @@ const I18N = {
     charged: "Charged", discharged: "Discharged",
     gridImport: "Grid imported", gridExport: "Grid exported",
     now: "now", noData: "No data", imported: "Imported", exported: "Exported",
-    diagTitle: "Integration status",
-    diagIntegration: "Integration", diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
+    nowNext: "Next: {action}, {when}", nowFull: "full", nowMin: "at minimum SOC", diagAll: "All features", diagQuiet: "No warnings",
+    diagPhaseProtection: "Phase protection", diagPdState: "PD state", diagNetBalance: "Net balance", diagAlarm: "Alarm",
     limitedByTemp: "Limited by temperature",
-    diagActiveBatteries: "Active batteries", diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
+    diagNonResponsive: "No response", batRetry: "Retry", batReadOnly: "Read-only", batReadOnlyOn: "Omnibattery will stop sending commands to this battery; its own app will run it. The integration reloads for a few seconds. Continue?", batReadOnlyOff: "Omnibattery will control this battery again. The integration reloads for a few seconds. Continue?",
     diagDischargeWindow: "Discharge window", diagPredictive: "Predictive charging", diagCurtailment: "Smart pre-discharge", diagSurplusHold: "Surplus price hold", highPriceSale: "High-price sale", diagHighPriceDischarge: "High-price sale status", diagDischargeReserve: "Discharge reserve",
     diagPeak: "Peak shaving reserve", diagWeeklyCharge: "Weekly charge", diagChargeDelay: "Charge delay",
     nResponsive: "{n} no response", none: "None", disabled: "Disabled",
@@ -206,10 +206,10 @@ const I18N = {
     charged: "Cargada", discharged: "Descargada",
     gridImport: "Red importada", gridExport: "Red exportada",
     now: "ahora", noData: "Sin datos", imported: "Importada", exported: "Exportada",
-    diagTitle: "Estado de la integración",
-    diagIntegration: "Integración", diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
+    nowNext: "Después: {action}, {when}", nowFull: "llena", nowMin: "en su mínimo", diagAll: "Todas las funciones", diagQuiet: "Sin avisos",
+    diagPhaseProtection: "Protección trifásica", diagPdState: "Estado PD", diagNetBalance: "Balance neto", diagAlarm: "Alarma",
     limitedByTemp: "Limitado por temperatura",
-    diagActiveBatteries: "Baterías activas", diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
+    diagNonResponsive: "Sin respuesta", batRetry: "Reintentar", batReadOnly: "Solo lectura", batReadOnlyOn: "Omnibattery dejará de enviar órdenes a esta batería; la controlará su propia aplicación. La integración se recarga durante unos segundos. ¿Continuar?", batReadOnlyOff: "Omnibattery volverá a controlar esta batería. La integración se recarga durante unos segundos. ¿Continuar?",
     diagDischargeWindow: "Ventana de descarga", diagPredictive: "Carga predictiva", diagCurtailment: "Predescarga inteligente", diagSurplusHold: "Retención de excedente por precio", highPriceSale: "Venta a precio alto", diagHighPriceDischarge: "Estado de venta a precio alto", diagDischargeReserve: "Reserva de descarga",
     diagPeak: "Reserva para reducción de picos", diagWeeklyCharge: "Carga semanal", diagChargeDelay: "Retardo de carga",
     nResponsive: "{n} sin respuesta", none: "Ninguna", disabled: "Desactivado",
@@ -311,10 +311,10 @@ const I18N = {
     charged: "Carregada", discharged: "Descarregada",
     gridImport: "Xarxa importada", gridExport: "Xarxa exportada",
     now: "ara", noData: "Sense dades", imported: "Importada", exported: "Exportada",
-    diagTitle: "Estat de la integració",
-    diagIntegration: "Integració", diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
+    nowNext: "Després: {action}, {when}", nowFull: "plena", nowMin: "al mínim", diagAll: "Totes les funcions", diagQuiet: "Sense avisos",
+    diagPhaseProtection: "Protecció trifàsica", diagPdState: "Estat PD", diagNetBalance: "Balanç net", diagAlarm: "Alarma",
     limitedByTemp: "Limitat per temperatura",
-    diagActiveBatteries: "Bateries actives", diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
+    diagNonResponsive: "Sense resposta", batRetry: "Reintenta", batReadOnly: "Només lectura", batReadOnlyOn: "L'Omnibattery deixarà d'enviar ordres a aquesta bateria; la controlarà la seva pròpia aplicació. La integració es recarrega durant uns segons. Voleu continuar?", batReadOnlyOff: "L'Omnibattery tornarà a controlar aquesta bateria. La integració es recarrega durant uns segons. Voleu continuar?",
     diagDischargeWindow: "Finestra de descàrrega", diagPredictive: "Càrrega predictiva", diagCurtailment: "Predescàrrega intel·ligent", diagSurplusHold: "Retenció d'excedent per preu", highPriceSale: "Venda a preu alt", diagHighPriceDischarge: "Estat de venda a preu alt", diagDischargeReserve: "Reserva de descàrrega",
     diagPeak: "Reserva per a reducció de pics", diagWeeklyCharge: "Càrrega setmanal", diagChargeDelay: "Retard de càrrega",
     nResponsive: "{n} sense resposta", none: "Cap", disabled: "Desactivat",
@@ -411,10 +411,10 @@ const I18N = {
     charged: "Geladen", discharged: "Entladen",
     gridImport: "Netzbezug", gridExport: "Netzeinspeisung",
     now: "jetzt", noData: "Keine Daten", imported: "Bezug", exported: "Einspeisung",
-    diagTitle: "Integrationsstatus",
-    diagIntegration: "Integration", diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
+    nowNext: "Danach: {action}, {when}", nowFull: "voll", nowMin: "am Minimum", diagAll: "Alle Funktionen", diagQuiet: "Keine Warnungen",
+    diagPhaseProtection: "Phasenschutz", diagPdState: "PD-Status", diagNetBalance: "Netto-Balance", diagAlarm: "Alarm",
     limitedByTemp: "Temperaturbedingt gedrosselt",
-    diagActiveBatteries: "Aktive Batterien", diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
+    diagNonResponsive: "Keine Antwort", batRetry: "Erneut versuchen", batReadOnly: "Nur lesen", batReadOnlyOn: "Omnibattery sendet dieser Batterie keine Befehle mehr; ihre eigene App steuert sie. Die Integration wird für einige Sekunden neu geladen. Fortfahren?", batReadOnlyOff: "Omnibattery steuert diese Batterie wieder. Die Integration wird für einige Sekunden neu geladen. Fortfahren?",
     diagDischargeWindow: "Entladefenster", diagPredictive: "Prädiktives Laden", diagCurtailment: "Intelligente Vorentladung", diagSurplusHold: "Preisbremse Solarüberschuss", highPriceSale: "Verkauf bei Hochpreis", diagHighPriceDischarge: "Status Verkauf bei Hochpreis", diagDischargeReserve: "Entladereserve",
     diagPeak: "Reserve für Spitzenlastkappung", diagWeeklyCharge: "Wöchentliche Ladung", diagChargeDelay: "Ladeverzögerung",
     nResponsive: "{n} ohne Antwort", none: "Keine", disabled: "Deaktiviert",
@@ -511,10 +511,10 @@ const I18N = {
     charged: "Chargée", discharged: "Déchargée",
     gridImport: "Réseau importé", gridExport: "Réseau exporté",
     now: "maintenant", noData: "Aucune donnée", imported: "Importée", exported: "Exportée",
-    diagTitle: "État de l'intégration",
-    diagIntegration: "Intégration", diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
+    nowNext: "Ensuite : {action}, {when}", nowFull: "pleine", nowMin: "au minimum", diagAll: "Toutes les fonctions", diagQuiet: "Aucune alerte",
+    diagPhaseProtection: "Protection de phase", diagPdState: "État PD", diagNetBalance: "Bilan net", diagAlarm: "Alarme",
     limitedByTemp: "Limitation thermique",
-    diagActiveBatteries: "Batteries actives", diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
+    diagNonResponsive: "Sans réponse", batRetry: "Réessayer", batReadOnly: "Lecture seule", batReadOnlyOn: "Omnibattery n'enverra plus d'ordres à cette batterie ; sa propre application la pilotera. L'intégration se recharge pendant quelques secondes. Continuer ?", batReadOnlyOff: "Omnibattery pilotera de nouveau cette batterie. L'intégration se recharge pendant quelques secondes. Continuer ?",
     diagDischargeWindow: "Fenêtre de décharge", diagPredictive: "Charge prédictive", diagCurtailment: "Pré-décharge intelligente", diagSurplusHold: "Retenue de surplus selon le prix", highPriceSale: "Vente à prix élevé", diagHighPriceDischarge: "État de la vente à prix élevé", diagDischargeReserve: "Réserve de décharge",
     diagPeak: "Réserve pour écrêtement de pointe", diagWeeklyCharge: "Charge hebdomadaire", diagChargeDelay: "Délai de charge",
     nResponsive: "{n} sans réponse", none: "Aucune", disabled: "Désactivé",
@@ -611,10 +611,10 @@ const I18N = {
     charged: "Geladen", discharged: "Ontladen",
     gridImport: "Net ingevoerd", gridExport: "Net teruggeleverd",
     now: "nu", noData: "Geen gegevens", imported: "Ingevoerd", exported: "Teruggeleverd",
-    diagTitle: "Integratiestatus",
-    diagIntegration: "Integratie", diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
+    nowNext: "Daarna: {action}, {when}", nowFull: "vol", nowMin: "op minimum", diagAll: "Alle functies", diagQuiet: "Geen waarschuwingen",
+    diagPhaseProtection: "Fasebeveiliging", diagPdState: "PD-status", diagNetBalance: "Nettosaldo", diagAlarm: "Alarm",
     limitedByTemp: "Begrensd door temperatuur",
-    diagActiveBatteries: "Actieve batterijen", diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
+    diagNonResponsive: "Geen reactie", batRetry: "Opnieuw proberen", batReadOnly: "Alleen-lezen", batReadOnlyOn: "Omnibattery stuurt geen opdrachten meer naar deze batterij; de eigen app stuurt de batterij aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?", batReadOnlyOff: "Omnibattery stuurt deze batterij weer aan. De integratie wordt enkele seconden opnieuw geladen. Doorgaan?",
     diagDischargeWindow: "Ontlaadvenster", diagPredictive: "Voorspellend laden", diagCurtailment: "Slim voorontladen", diagSurplusHold: "Prijsrem zonne-overschot", highPriceSale: "Verkoop bij hoge prijs", diagHighPriceDischarge: "Status verkoop bij hoge prijs", diagDischargeReserve: "Ontlaadreserve",
     diagPeak: "Reserve voor piekbegrenzing", diagWeeklyCharge: "Wekelijkse lading", diagChargeDelay: "Laadvertraging",
     nResponsive: "{n} geen reactie", none: "Geen", disabled: "Uitgeschakeld",
@@ -1042,26 +1042,27 @@ const BAT_CARD_LAYOUT_KEYS = [
 // One per diagnostic-category entity on the system device, except balance_neto
 // (own dedicated card).
 // Values are localized at render time via hass.formatEntityState.
+// `fold` keeps a row out of the short list on top: "good" while it is green (a
+// healthy or finished state is no news), "always" for a figure, and for the
+// batteries that do not respond, which have their own row there.
 const DIAG_ROWS = [
-  { key: K.integration, lk: "diagIntegration" },
   // Modes that are easy to forget on: a row only while they are on.
   { key: K.vacationMode, lk: "secVacation", onlyOn: true },
   { key: K.offgridMode, lk: "secOffgridMeter", onlyOn: true },
-  { key: K.phaseProtection, lk: "diagPhaseProtection" },
-  { key: K.sysAlarm, lk: "diagAlarm" },
-  { key: K.activeBatteries, lk: "diagActiveBatteries" },
-  { key: K.nonResponsive, lk: "diagNonResponsive" },
+  { key: K.phaseProtection, lk: "diagPhaseProtection", fold: "good" },
+  { key: K.sysAlarm, lk: "diagAlarm", fold: "good" },
+  { key: K.nonResponsive, lk: "diagNonResponsive", fold: "always" },
   { key: K.dischargeWindow, lk: "diagDischargeWindow" },
   { key: K.predictiveActive, lk: "diagPredictive" },
   { key: K.curtailmentActive, lk: "diagCurtailment" },
   { key: K.surplusHold, lk: "diagSurplusHold" },
   { key: K.highPriceDischarge, lk: "diagHighPriceDischarge" },
   { key: K.dischargeReserve, lk: "diagDischargeReserve" },
-  { key: K.chargeDelay, lk: "diagChargeDelay" },
-  { key: K.weeklyFullCharge, lk: "diagWeeklyCharge" },
+  { key: K.chargeDelay, lk: "diagChargeDelay", fold: "good" },
+  { key: K.weeklyFullCharge, lk: "diagWeeklyCharge", fold: "good" },
   { key: K.capacityActive, lk: "diagPeak" },
-  { key: K.netBalance, lk: "diagNetBalance" },
-  { key: K.pdQuality, lk: "diagPdState" },
+  { key: K.netBalance, lk: "diagNetBalance", fold: "always" },
+  { key: K.pdQuality, lk: "diagPdState", fold: "good" },
 ];
 
 // Status rows whose entity only says "acting now or not" (on/off). Off is also
@@ -2797,7 +2798,7 @@ class MarstekVenusPanel extends HTMLElement {
 
     // ----- diagnostics -----
     // raw state object per diagnostic row, localized later via formatEntityState
-    const diagStates = {};
+    const diagStates = { [K.integration]: this._stateFor(byKey, K.integration) };
     for (const row of DIAG_ROWS) diagStates[row.key] = this._stateFor(byKey, row.key);
     const alarmObj = diagStates[K.sysAlarm];
     // The net-balance sensor exists whenever the feature was configured, also
@@ -5655,7 +5656,7 @@ class MarstekVenusPanel extends HTMLElement {
     left.appendChild(ring);
     left.appendChild(pw);
 
-    // Right — diagnostics, two columns, same height as the ring column.
+    // Right — what the system is doing and the diagnostics.
     const inner = document.createElement("div");
     inner.className = "soc-inner";
     inner.appendChild(left);
@@ -6536,33 +6537,173 @@ class MarstekVenusPanel extends HTMLElement {
       : `<span>00:00</span><span>${this._t("now")}</span>`;
   }
 
-  // ----- Diagnostics body (section 2 of the SOC card, two columns) -----
+  // ----- Headline and diagnostics (section 2 of the SOC card) -----
   _buildDiagBody() {
     const wrap = document.createElement("div");
     wrap.className = "soc-diag";
-    const title = document.createElement("div");
-    title.className = "soc-diag-title";
-    title.innerHTML = `<ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${this._t("diagTitle")}</span>`;
-    wrap.appendChild(title);
+    // What the system is doing, one row per battery, and what the plan does next.
+    const now = document.createElement("div");
+    now.className = "soc-now";
+    now.innerHTML =
+      `<div class="now-head"><i class="now-dot"></i><span>—</span></div>` +
+      `<div class="now-bats diag-grid"></div><div class="now-next muted" hidden></div>`;
+    const [head, bats, next] = now.children;
+    this._linkMoreInfo(head, this._sysEntityId(K.integration));
+    this._r.now = { dot: head.firstChild, text: head.lastChild, bats, next, chips: [] };
 
-    const grid = document.createElement("div");
-    grid.className = "diag-grid";
-    this._r.diag = {};
-    DIAG_ROWS.forEach((row) => {
-      const cell = document.createElement("div");
-      cell.className = "diag-cell";
-      cell.innerHTML =
-        `<span class="muted diag-cell-label">${this._t(row.lk)}</span>` +
-        `<span class="chip diag-${row.key}"><span class="chip-scroll">—</span></span>`;
-      grid.appendChild(cell);
-      this._r.diag[row.key] = cell.querySelector(".chip");
-      // click a diagnostic -> more-info (history graph)
-      this._linkMoreInfo(cell, this._sysEntityId(row.key));
+    // Every status row in the fold; over it, only the ones with something to say.
+    const rows = DIAG_ROWS
       // Without batteries most of these entities do not exist: no "—" rows.
-      if (this._noBatteries() && !this._sysEntityId(row.key)) cell.style.display = "none";
+      .filter((row) => !(this._noBatteries() && !this._sysEntityId(row.key)));
+    const grid = (cls) => {
+      const box = document.createElement("div");
+      box.className = `diag-grid ${cls}`;
+      const chips = {};
+      for (const row of rows) {
+        const cell = this._diagCell(this._t(row.lk));
+        chips[row.key] = cell.lastChild;
+        // click a diagnostic -> more-info (history graph)
+        this._linkMoreInfo(cell, this._sysEntityId(row.key));
+        box.appendChild(cell);
+      }
+      return { box, chips };
+    };
+    const top = grid("diag-top");
+    const all = grid("");
+    const fold = document.createElement("details");
+    fold.className = "diag-all";
+    fold.innerHTML =
+      `<summary><span>${this._t("diagAll")}</span><span class="chip chip-good">${this._t("diagQuiet")}</span></summary>`;
+    try { fold.open = localStorage.getItem("omnibattery:status-open") === "1"; } catch { /* private mode */ }
+    fold.addEventListener("toggle", () => {
+      try { localStorage.setItem("omnibattery:status-open", fold.open ? "1" : "0"); } catch { /* private mode */ }
     });
-    wrap.appendChild(grid);
+    fold.appendChild(all.box);
+    Object.assign(this._r, { diag: all.chips, diagTop: top.chips, diagQuiet: fold.querySelector(".chip") });
+    // A home without batteries has no integration status, and maybe no row at all.
+    if (this._noBatteries()) now.style.display = "none";
+    if (!rows.length) wrap.style.display = "none";
+    wrap.append(now, top.box, fold);
     return wrap;
+  }
+
+  _diagCell(label) {
+    const cell = document.createElement("div");
+    cell.className = "diag-cell";
+    cell.innerHTML =
+      `<span class="muted diag-cell-label"></span><span class="chip"><span class="chip-scroll">—</span></span>`;
+    cell.firstChild.textContent = label;
+    return cell;
+  }
+
+  /** Whether a status row shows over the fold (see DIAG_ROWS). */
+  _diagOnTop(row, { tone, on }) {
+    if (row.onlyOn) return !!on;
+    if (row.fold === "always") return false;
+    return tone === "warn" || tone === "bad" || (tone === "good" && row.fold !== "good");
+  }
+
+  /** The headline of the status card: the integration's state and its power. */
+  _nowHead(m) {
+    const so = m.diagStates[K.integration];
+    const { text, tone } = this._diagDisplay(K.integration, so, m);
+    if (Math.abs(m.battery) <= 0.03) return { text, tone };
+    const watts = this._fmtPowerStr(Math.abs(m.battery) * 1000);
+    const raw = String((so && so.state) || "").toLowerCase();
+    // "Charging 804 W - Limited by temperature"; any other state is a name.
+    return raw === "charging" || raw === "discharging"
+      ? { text: text.replace(/( - |$)/, ` ${watts}$1`), tone }
+      : { text: `${text} · ${watts}`, tone };
+  }
+
+  /** What one battery is doing or, when it is known, why it does nothing.
+   *  `flow` is the power of all of them (kW, + charging). */
+  _nowBattery(b, flow) {
+    const attrs = (key) => (this._stateFor(this._index().byKey, key) || {}).attributes || {};
+    const status = attrs(K.integration);
+    const dev = this._hass.devices && this._hass.devices[b.dev];
+    const id = (dev && dev.name) || b.name; // the backend's name, not the user's
+    const nr = attrs(K.nonResponsive)[id] || {};
+    if (nr.excluded || nr.unreachable) return { text: this._t("diagNonResponsive"), tone: "warn" };
+    const power = Math.abs(b.powerW || 0) > 30
+      ? `${this._t(b.powerW > 0 ? "charging" : "discharging")} · ${this._fmtPowerStr(Math.abs(b.powerW))}` : "";
+    if (b.readOnly) return { text: power || this._t("batReadOnly"), tone: "neutral" };
+    if ((status.manual_batteries || []).includes(id)) return { text: power || this._t("secManual"), tone: "warn" };
+    if (power) return { text: power, tone: "good" };
+    // Only a block of what the system does now is a reason: most of the time an
+    // idle battery is just not needed.
+    const blocked = (dir, source) => !!((status[`battery_${dir}_blockers`] || {})[id] || {})[source];
+    const why = flow > -0.03 && blocked("charge", "max_soc") ? "nowFull"
+      : flow > -0.03 && blocked("charge", "charge_hysteresis") ? "mHysteresis"
+        : flow < 0.03 && blocked("discharge", "min_soc") ? "nowMin" : null;
+    return { text: this._t("idle") + (why ? ` · ${this._lower(this._t(why))}` : ""), tone: "neutral" };
+  }
+
+  /** A label inside a sentence. German keeps the capital of its nouns. */
+  _lower(text) {
+    return this._lang2() === "de" ? text : text[0].toLowerCase() + text.slice(1);
+  }
+
+  /** "Next: solar charge, tomorrow 10:00", from the plan; "" when nothing changes. */
+  _nowNext() {
+    const plan = this._dailyOperationState();
+    if (!plan || plan.stale || !Array.isArray(plan.plannedMask)) return "";
+    const action = (i) => this._dailyOperationActionBits(this._dailyOperationMaskAt(plan.plannedMask, i))[0] || 0;
+    const now = action(plan.currentIndex);
+    for (let i = plan.currentIndex + 1; i < plan.plannedMask.length; i++) {
+      const next = action(i);
+      // A single quarter is noise of the forecast, not a change to announce.
+      if (!next || next === now || action(i + 1) !== next) continue;
+      const day = i < DAILY_OPERATION_BASE_INTERVALS ? ""
+        : new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto" }).format(1, "day") + " ";
+      return this._t("nowNext", {
+        action: this._lower(this._dailyOperationActionLabel(this._dailyOperationActionKey(next))),
+        when: day + this._dailyOperationTimeRange(i).slice(0, 5),
+      });
+    }
+    return "";
+  }
+
+  /** Refresh the headline, the battery rows and what comes next. True on a warning. */
+  _patchNow(m) {
+    const n = this._r.now;
+    const { text, tone } = this._nowHead(m);
+    n.text.textContent = text;
+    n.dot.style.background = tone === "warn" ? "var(--warn-text)"
+      : Math.abs(m.battery) <= 0.03 ? "var(--ink-dim)" : m.battery > 0 ? "var(--battery)" : "var(--grid)";
+
+    const list = this._batteryModel();
+    const key = JSON.stringify(list.map((b) => [b.dev, b.name]));
+    if (n.key !== key) {
+      n.key = key;
+      n.chips = list.map((b) => {
+        const cell = this._diagCell("");
+        const name = document.createElement("b");
+        name.textContent = b.name;
+        cell.firstChild.append(name, document.createElement("span"));
+        this._linkMoreInfo(cell, b.entIds[K.batterySoc]);
+        return cell;
+      });
+      n.bats.replaceChildren(...n.chips);
+    }
+    list.forEach((b, i) => {
+      const says = this._nowBattery(b, m.battery);
+      const cell = n.chips[i];
+      cell.firstChild.lastChild.textContent = b.soc == null ? "" : `${Math.round(b.soc)}%`;
+      this._setChip(cell.lastChild, says.text, says.tone);
+      cell.title = `${b.name}: ${says.text}`;
+    });
+
+    // The plan is a big attribute: read it again only when it changes.
+    const plan = this._hass.states[this._dailyOperationEntityId()];
+    if (n.plan !== plan || n.lang !== this._lang()) {
+      Object.assign(n, { plan, lang: this._lang(), nextText: plan ? this._nowNext() : "" });
+    }
+    // Manual Mode does not follow the plan.
+    const so = m.diagStates[K.integration];
+    n.next.hidden = !n.nextText || (so && so.state === "manual");
+    n.next.textContent = n.nextText;
+    return tone === "warn";
   }
 
   /** Localized chip text + tone for one diagnostic entity. */
@@ -6632,23 +6773,6 @@ class MarstekVenusPanel extends HTMLElement {
           const until = so.attributes && so.attributes.estimated_unlock_time;
           return { text: until ? `${disp} · ${until}` : disp, tone: "warn" };
         }
-        return { text: disp, tone: "neutral" };
-      }
-      case K.activeBatteries: {
-        // State is "Discharging: <names>" / "Charging: <names>" / "Idle"; the
-        // battery names also live in attributes. Show the active battery, not
-        // just the direction word. Fall back to parsing the state if attrs miss.
-        const a = so.attributes || {};
-        const afterColon = String(so.state).split(":").slice(1).join(":").trim();
-        if (raw.startsWith("discharging")) {
-          const names = (a.discharge_batteries && a.discharge_batteries.join(", ")) || afterColon;
-          return { text: names ? `${this._t("discharging")}: ${names}` : this._t("discharging"), tone: "good" };
-        }
-        if (raw.startsWith("charging")) {
-          const names = (a.charge_batteries && a.charge_batteries.join(", ")) || afterColon;
-          return { text: names ? `${this._t("charging")}: ${names}` : this._t("charging"), tone: "good" };
-        }
-        if (raw === "idle") return { text: this._t("idle"), tone: "neutral" };
         return { text: disp, tone: "neutral" };
       }
       case K.vacationMode:
@@ -6933,16 +7057,23 @@ class MarstekVenusPanel extends HTMLElement {
 
     this._updateSavingsCard();
 
-    // ----- diagnostics (section 2, two columns) -----
+    // ----- diagnostics (section 2) -----
     const ds = m.diagStates || {};
+    let warned = this._patchNow(m);
     for (const row of DIAG_ROWS) {
-      const el = r.diag[row.key];
-      if (!el) continue;
-      const { text, tone, on } = this._diagDisplay(row.key, ds[row.key], m);
-      if (row.onlyOn) el.parentElement.style.display = on ? "" : "none";
-      this._setChip(el, text, tone);
-      el.title = `${this._t(row.lk)}: ${text}`; // full value on hover (long chips scroll)
+      if (!r.diag[row.key]) continue;
+      const shown = this._diagDisplay(row.key, ds[row.key], m);
+      const put = (el, visible) => {
+        el.parentElement.style.display = visible ? "" : "none";
+        this._setChip(el, shown.text, shown.tone);
+        el.title = `${this._t(row.lk)}: ${shown.text}`; // full value on hover (long chips scroll)
+      };
+      const onTop = this._diagOnTop(row, shown);
+      put(r.diag[row.key], !row.onlyOn || shown.on);
+      put(r.diagTop[row.key], onTop);
+      if ((onTop || row.key === K.nonResponsive) && (shown.tone === "warn" || shown.tone === "bad")) warned = true;
     }
+    r.diagQuiet.style.display = warned ? "none" : "";
 
     // ponytail: hass is set on every state change in HA (~1/s); redraw the
     // ~100 KB timeline only when its own inputs changed.
@@ -9634,7 +9765,8 @@ class MarstekVenusPanel extends HTMLElement {
       .charts-2x2 > .card { min-width: 0; }
       .charts-2x2 > .card:nth-child(3) { grid-column: 1 / -1; }
       .flow-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-      .flow-col > .card:not(.flow-card) { flex: 1 1 auto; }
+      .flow-col > .card { flex: 1 1 auto; }
+      .flow-col > .flow-card:has(~ .card:not([hidden])) { flex: none; }
       /* Energía hoy is a fixed list of rows — keep it at content height instead of
          stretching to the (taller) Flujo column, which left empty space below it. */
       .charts-2x2 > .daily-card { align-self: start; }
@@ -9858,6 +9990,21 @@ class MarstekVenusPanel extends HTMLElement {
       .soc-diag-title { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); --mdc-icon-size: 17px; }
       .soc-diag-title ha-icon { color: var(--ink-dim); }
       .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 30px; }
+      /* One battery per line until two fit with their whole name. */
+      .now-bats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+      .soc-now { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+      .now-head { display: flex; align-items: center; gap: 11px; font-size: 21px; font-weight: 600; line-height: 1.25; }
+      .now-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; }
+      /* On a narrow phone a long name is cut, never the charge level. */
+      .now-bats .diag-cell-label { display: flex; gap: 8px; }
+      .now-bats b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
+      .now-next { padding-top: 4px; font-size: 13px; }
+      .now-next[hidden] { display: none; }
+      .diag-all > summary { display: flex; align-items: center; gap: 10px; padding: 9px 0; cursor: pointer; font-size: 13px; color: var(--ink-mid); list-style: none; }
+      .diag-all > summary::-webkit-details-marker { display: none; }
+      .diag-all > summary::before { content: ""; width: 6px; height: 6px; margin: 0 3px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+      .diag-all[open] > summary::before { transform: rotate(45deg); }
+      .diag-all > summary > .chip { margin-left: auto; }
       .diag-cell { container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
       .diag-cell-label { color: var(--ink-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; white-space: nowrap; }
@@ -9868,12 +10015,16 @@ class MarstekVenusPanel extends HTMLElement {
       @media (prefers-reduced-motion: reduce) { .chip-scroll { animation: none; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
       @media (max-width: 860px) {
         .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
-        .soc-diag { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+        /* The headline goes over the rings, the status rows stay under them. */
+        .soc-diag { display: contents; }
+        .soc-diag > * { align-self: stretch; }
+        .soc-now { order: -1; }
+        .diag-top { margin-bottom: -20px; } /* no double gap while it is empty */
         /* No car: on a stacked layout its title says it all. */
         .soc-left.unplugged > .ring, .soc-left.unplugged > .soc-power { display: none; }
         .soc-left.unplugged > .soc-diag-title { margin-bottom: 0; }
       }
-      @media (max-width: 560px) { .diag-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 560px) { .diag-grid:not(.now-bats) { grid-template-columns: 1fr; } }
       .ring { position: relative; }
       /* let the SOC-color glow (drop-shadow) paint outside the svg box instead of being clipped */
       .ring svg { overflow: visible; }

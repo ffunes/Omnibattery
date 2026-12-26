@@ -100,7 +100,10 @@ def test_the_summary_hides_the_battery_on_every_refresh():
     patch = source[source.index("  _patch(m) {"):source.index("// ----- flow nodes -----")]
     assert "if (!m.hasBattery) this._hideBatteryParts(r);" in patch
     # rows of entities that do not exist, and the SOC chart, go with it
-    assert 'if (this._noBatteries() && !this._sysEntityId(row.key)) cell.style.display = "none";' in source
+    assert ".filter((row) => !(this._noBatteries() && !this._sysEntityId(row.key)));" in source
+    # nor a headline: the integration status is one of them
+    assert 'if (this._noBatteries()) now.style.display = "none";' in source
+    assert 'if (!rows.length) wrap.style.display = "none";' in source
     assert "this._cards.mini.hidden = saving != null || this._noBatteries();" in source
 
 

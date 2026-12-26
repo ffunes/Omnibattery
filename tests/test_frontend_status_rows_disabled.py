@@ -155,7 +155,7 @@ def test_modes_left_on_have_a_row_only_while_they_are_on(tmp_path, mode):
     assert not _render(tmp_path, "en", mode, "switch", "off")["on"]
     assert "on" not in _render(tmp_path, "en", mode, "switch", "unavailable")
     source = PANEL.read_text(encoding="utf-8")
-    assert 'if (row.onlyOn) el.parentElement.style.display = on ? "" : "none";' in source
+    assert "put(r.diag[row.key], !row.onlyOn || shown.on);" in source
 
 
 def test_temperature_suffix_keeps_the_tone_of_the_state(tmp_path):
