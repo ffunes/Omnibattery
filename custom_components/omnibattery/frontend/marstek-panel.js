@@ -2409,14 +2409,19 @@ class MarstekVenusPanel extends HTMLElement {
     this.setAttribute("data-theme", dark ? "dark" : "light");
     this.style.setProperty("--accent-h", this._accentHue);
   }
+  /** The fonts come with the integration. They go in the page's head: a shadow
+   *  root ignores @font-face. */
   _injectFonts() {
     if (document.getElementById("mvem-fonts")) return;
-    const l = document.createElement("link");
-    l.id = "mvem-fonts";
-    l.rel = "stylesheet";
-    l.href =
-      "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap";
-    document.head.appendChild(l);
+    const face = (family, weight, file) =>
+      `@font-face { font-family: "${family}"; font-weight: ${weight}; font-display: swap; ` +
+      `src: url("${new URL(`fonts/${file}`, import.meta.url).href}") format("woff2"); }`;
+    const style = document.createElement("style");
+    style.id = "mvem-fonts";
+    style.textContent =
+      face("Manrope", "400 700", "manrope.woff2") +
+      face("Space Grotesk", "500 700", "space-grotesk.woff2");
+    document.head.appendChild(style);
   }
 
   // --- entity resolution -----------------------------------------------------

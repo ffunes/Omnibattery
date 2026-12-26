@@ -98,8 +98,11 @@ def test_the_no_pd_card_needs_its_switch(out):
     assert out["noPd"] == [["secPd", "secNoPd"], ["secPd"]]
 
 
-def test_the_house_images_exist():
-    names = set(re.findall(r'"(home-scene[^"]+)"', PANEL.read_text(encoding="utf-8")))
-    assert len(names) == 4
-    for name in names:
+def test_images_and_fonts_come_with_the_integration():
+    source = PANEL.read_text(encoding="utf-8")
+    images = set(re.findall(r'"(home-scene[^"]+)"', source))
+    fonts = {f"fonts/{name}" for name in re.findall(r'"([\w-]+\.woff2)"', source)}
+    assert (len(images), len(fonts)) == (4, 2)
+    for name in images | fonts:
         assert (FRONTEND / name).is_file(), name
+    assert "googleapis" not in source

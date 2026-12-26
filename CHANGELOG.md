@@ -14,6 +14,7 @@
 - **The dashboard remembers the tab**: reloading keeps you where you were, and you can link to a tab, for example `/omnibattery#control`.
 - **Screen readers and keyboard**: every control has a name and every switch says if it is on. The *Daily operation* chart is one Tab stop instead of 192; move inside with the arrows.
 - **Lighter house images**: about 0.5 MB instead of 7 MB.
+- **Fonts included**: the dashboard no longer asks Google for its fonts, so it looks the same without internet.
 
 ### Fixed
 
