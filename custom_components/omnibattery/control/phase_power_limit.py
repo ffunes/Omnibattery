@@ -514,7 +514,7 @@ class PhasePowerLimiter:
                         self._snapshots.get(p) or self.phase_snapshot(p)
                         for p in PHASE_VALUES
                     ]
-                    snapshots = [s for s in snapshots if s.get("configured")]
+                    snapshots = [s for s in snapshots if s.get("reason") != "not_configured"]
                     limiting = min(
                         snapshots,
                         key=lambda x: float(
@@ -618,7 +618,7 @@ class PhasePowerLimiter:
                 snapshot = self.phase_snapshot(phase)
                 # An unconfigured phase has no cap; only configured phases
                 # participate in the three-phase aggregate constraint.
-                if not snapshot.get("configured"):
+                if snapshot.get("reason") == "not_configured":
                     continue
                 budget = (
                     self._degraded_budget(snapshot, is_charging)
@@ -663,7 +663,7 @@ class PhasePowerLimiter:
                 rooms = []
                 for p in PHASE_VALUES:
                     snap = self._snapshots.get(p) or self.phase_snapshot(p)
-                    if not snap.get("configured"):
+                    if snap.get("reason") == "not_configured":
                         continue
                     budget = (
                         self._degraded_budget(snap, is_charging)
@@ -757,7 +757,7 @@ class PhasePowerLimiter:
             phase_snapshots = []
             for physical_phase in PHASE_VALUES:
                 snapshot = self.phase_snapshot(physical_phase)
-                if not snapshot.get("configured"):
+                if snapshot.get("reason") == "not_configured":
                     continue
                 budget = (
                     self._degraded_budget(snapshot, is_charging)
