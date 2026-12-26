@@ -269,7 +269,7 @@ Optional controls in the **Control** tab solve different problems:
     | `selected_hours` | Selected periods and prices; can be informational when no charge is needed |
     | `average_price` | Average price over the evaluated profile |
     | `estimated_cost` | Estimated charging cost |
-    | `evaluation_timestamp` | Time of the last evaluation |
+    | `evaluation_time` | Time of the last completed evaluation, also when the plan did not change or has no charge period. The *Daily operation* card shows it too |
     | `price_data_status` | Price source result such as `ok (N slots)`, `sensor_unavailable`, `no_slots`, or `not_evaluated` |
     | `chronological_planning_active` | Whether deadline-aware planning produced the schedule |
     | `chronological_source` / `solar_timeline_source` | Household-demand and solar timing sources |

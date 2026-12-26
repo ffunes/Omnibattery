@@ -937,3 +937,22 @@ def test_held_battery_below_its_floor_stays_flat_until_the_sun():
     assert soc[:2] == pytest.approx([27.0, 27.0])
     assert soc[2] > 31.0
     assert min(soc[2:]) == pytest.approx(31.0)
+
+
+def test_the_plan_time_is_the_last_evaluation_without_a_schedule():
+    """D#1105: with no charge planned it followed the clock."""
+    now = datetime(2026, 12, 25, 18, 0, tzinfo=MADRID)
+    checked = now - timedelta(hours=1)
+    controller = _controller_for_projection(
+        now,
+        [ProjectionIntervalInput(now, now + timedelta(minutes=15), consumption_kwh=0.1)],
+        [],
+        [BatteryProjectionInput("a", 7.0, 10.0, 0, 100, 4000, 4000)],
+        _daily_operation_mode=lambda: "dynamic_pricing",
+        _dynamic_pricing_schedule=None,
+        _dp_last_eval_at=checked,
+    )
+
+    result = ChargeDischargeController._daily_operation_build_projection(controller, now)
+
+    assert result["plan_evaluated_at"] == checked

@@ -86,7 +86,7 @@ const I18N = {
     dailyOperationNotNeeded: "Grid charge not needed", dailyOperationGridStandby: "Grid charge if the sun falls short", dailyOperationNoAction: "No action", dailyOperationSetpoint: "Until setpoint",
     dailyOperationDelay: "Charge delayed", dailyOperationUnlock: "Estimated unlock: {time}", dailyOperationAxis: "kWh/15 min",
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationEv: "Car", dailyOperationPlannedLoad: "Planned load", dailyOperationPlannedEstimated: "estimated",dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
-    dailyOperationSinusoidal: "Sinusoidal fallback", dailyOperationGenericFallback: "Fallback estimate", dailyOperationZeroFallback: "Zero-solar fallback", dailyOperationFallback: "Fallback: {reason}", dailyOperationPlan: "Plan",
+    dailyOperationSinusoidal: "Sinusoidal fallback", dailyOperationGenericFallback: "Fallback estimate", dailyOperationZeroFallback: "Zero-solar fallback", dailyOperationFallback: "Fallback: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan checked at {time}",
     dailyOperationObserved: "Observed", dailyOperationProjected: "Projected", dailyOperationPrevious: "Previous",
     dailyOperationNext: "Next", dailyOperationNow: "Now", dailyOperationCoverage: "Coverage", dailyOperationMode: "Mode",
     dailyOperationSource: "Source", dailyOperationCommanded: "Commanded", dailyOperationRuntimeCommand: "Commanded setpoint, not measured", dailyOperationRuntimeMeasured: "Measured",
@@ -188,7 +188,7 @@ const I18N = {
     dailyOperationNotNeeded: "Carga de red no necesaria", dailyOperationGridStandby: "Carga de red si falta sol", dailyOperationNoAction: "Sin acción", dailyOperationSetpoint: "Hasta el setpoint",
     dailyOperationDelay: "Carga retrasada", dailyOperationUnlock: "Desbloqueo estimado: {time}", dailyOperationAxis: "kWh/15 min",
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationEv: "Coche", dailyOperationPlannedLoad: "Carga prevista", dailyOperationPlannedEstimated: "estimado",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
-    dailyOperationSinusoidal: "Curva sinusoidal alternativa", dailyOperationGenericFallback: "Estimación alternativa", dailyOperationZeroFallback: "Previsión solar nula", dailyOperationFallback: "Estimación alternativa: {reason}", dailyOperationPlan: "Plan",
+    dailyOperationSinusoidal: "Curva sinusoidal alternativa", dailyOperationGenericFallback: "Estimación alternativa", dailyOperationZeroFallback: "Previsión solar nula", dailyOperationFallback: "Estimación alternativa: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan revisado a las {time}",
     dailyOperationObserved: "Observado", dailyOperationProjected: "Previsto", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Siguiente", dailyOperationNow: "Ahora", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Modo",
     dailyOperationSource: "Fuente", dailyOperationCommanded: "Comandado", dailyOperationRuntimeCommand: "Consigna enviada, sin medir", dailyOperationRuntimeMeasured: "Medido",
@@ -293,7 +293,7 @@ const I18N = {
     dailyOperationNotNeeded: "Càrrega de xarxa no necessària", dailyOperationGridStandby: "Càrrega de xarxa si falta sol", dailyOperationNoAction: "Sense acció", dailyOperationSetpoint: "Fins al setpoint",
     dailyOperationDelay: "Càrrega retardada", dailyOperationUnlock: "Desbloqueig estimat: {time}", dailyOperationAxis: "kWh/15 min",
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationEv: "Cotxe", dailyOperationPlannedLoad: "Càrrega prevista", dailyOperationPlannedEstimated: "estimat",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
-    dailyOperationSinusoidal: "Corba sinusoidal alternativa", dailyOperationGenericFallback: "Estimació alternativa", dailyOperationZeroFallback: "Previsió solar nul·la", dailyOperationFallback: "Estimació alternativa: {reason}", dailyOperationPlan: "Pla",
+    dailyOperationSinusoidal: "Corba sinusoidal alternativa", dailyOperationGenericFallback: "Estimació alternativa", dailyOperationZeroFallback: "Previsió solar nul·la", dailyOperationFallback: "Estimació alternativa: {reason}", dailyOperationPlan: "Pla", dailyOperationPlanChecked: "Pla revisat a les {time}",
     dailyOperationObserved: "Observat", dailyOperationProjected: "Previst", dailyOperationPrevious: "Anterior",
     dailyOperationNext: "Següent", dailyOperationNow: "Ara", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Mode",
     dailyOperationSource: "Font", dailyOperationCommanded: "Comandat", dailyOperationRuntimeCommand: "Consigna enviada, sense mesurar", dailyOperationRuntimeMeasured: "Mesurat",
@@ -393,7 +393,7 @@ const I18N = {
     dailyOperationNotNeeded: "Keine Netzladung erforderlich", dailyOperationGridStandby: "Netzladung, falls die Sonne nicht reicht", dailyOperationNoAction: "Keine Aktion", dailyOperationSetpoint: "Bis zum Sollwert",
     dailyOperationDelay: "Laden verzögert", dailyOperationUnlock: "Voraussichtliche Freigabe: {time}", dailyOperationAxis: "kWh/15 Min.",
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplante Last", dailyOperationPlannedEstimated: "geschätzt",dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
-    dailyOperationSinusoidal: "Sinusförmige Ersatzkurve", dailyOperationGenericFallback: "Ersatzprognose", dailyOperationZeroFallback: "Solarprognose ohne Ertrag", dailyOperationFallback: "Ersatzprognose: {reason}", dailyOperationPlan: "Plan",
+    dailyOperationSinusoidal: "Sinusförmige Ersatzkurve", dailyOperationGenericFallback: "Ersatzprognose", dailyOperationZeroFallback: "Solarprognose ohne Ertrag", dailyOperationFallback: "Ersatzprognose: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan geprüft um {time}",
     dailyOperationObserved: "Beobachtet", dailyOperationProjected: "Prognostiziert", dailyOperationPrevious: "Zurück",
     dailyOperationNext: "Weiter", dailyOperationNow: "Jetzt", dailyOperationCoverage: "Abdeckung", dailyOperationMode: "Modus",
     dailyOperationSource: "Quelle", dailyOperationCommanded: "Angesteuert", dailyOperationRuntimeCommand: "Vorgegebener Sollwert, nicht gemessen", dailyOperationRuntimeMeasured: "Gemessen",
@@ -493,7 +493,7 @@ const I18N = {
     dailyOperationNotNeeded: "Charge réseau non nécessaire", dailyOperationGridStandby: "Charge réseau si le soleil manque", dailyOperationNoAction: "Aucune action", dailyOperationSetpoint: "Jusqu'au point de consigne",
     dailyOperationDelay: "Charge retardée", dailyOperationUnlock: "Déblocage estimé : {time}", dailyOperationAxis: "kWh/15 min",
     dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationEv: "Voiture", dailyOperationPlannedLoad: "Charge prévue", dailyOperationPlannedEstimated: "estimé",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
-    dailyOperationSinusoidal: "Courbe sinusoïdale de secours", dailyOperationGenericFallback: "Estimation de secours", dailyOperationZeroFallback: "Prévision solaire nulle", dailyOperationFallback: "Estimation de secours : {reason}", dailyOperationPlan: "Plan",
+    dailyOperationSinusoidal: "Courbe sinusoïdale de secours", dailyOperationGenericFallback: "Estimation de secours", dailyOperationZeroFallback: "Prévision solaire nulle", dailyOperationFallback: "Estimation de secours : {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan vérifié à {time}",
     dailyOperationObserved: "Observé", dailyOperationProjected: "Prévu", dailyOperationPrevious: "Précédent",
     dailyOperationNext: "Suivant", dailyOperationNow: "Maintenant", dailyOperationCoverage: "Couverture", dailyOperationMode: "Mode",
     dailyOperationSource: "Source", dailyOperationCommanded: "Commandé", dailyOperationRuntimeCommand: "Consigne envoyée, non mesurée", dailyOperationRuntimeMeasured: "Mesuré",
@@ -593,7 +593,7 @@ const I18N = {
     dailyOperationNotNeeded: "Laden vanaf net niet nodig", dailyOperationGridStandby: "Laden vanaf net als de zon tekortschiet", dailyOperationNoAction: "Geen actie", dailyOperationSetpoint: "Tot setpoint",
     dailyOperationDelay: "Laden vertraagd", dailyOperationUnlock: "Geschatte vrijgave: {time}", dailyOperationAxis: "kWh/15 min",
     dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplande belasting", dailyOperationPlannedEstimated: "geschat",dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
-    dailyOperationSinusoidal: "Alternatieve sinuscurve", dailyOperationGenericFallback: "Alternatieve prognose", dailyOperationZeroFallback: "Zonneprognose zonder opbrengst", dailyOperationFallback: "Alternatieve prognose: {reason}", dailyOperationPlan: "Plan",
+    dailyOperationSinusoidal: "Alternatieve sinuscurve", dailyOperationGenericFallback: "Alternatieve prognose", dailyOperationZeroFallback: "Zonneprognose zonder opbrengst", dailyOperationFallback: "Alternatieve prognose: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan gecontroleerd om {time}",
     dailyOperationObserved: "Geobserveerd", dailyOperationProjected: "Verwacht", dailyOperationPrevious: "Vorige",
     dailyOperationNext: "Volgende", dailyOperationNow: "Nu", dailyOperationCoverage: "Dekking", dailyOperationMode: "Modus",
     dailyOperationSource: "Bron", dailyOperationCommanded: "Aangestuurd", dailyOperationRuntimeCommand: "Aangestuurd setpoint, niet gemeten", dailyOperationRuntimeMeasured: "Gemeten",
@@ -3930,6 +3930,10 @@ class MarstekVenusPanel extends HTMLElement {
     priceScale.innerHTML = `<span class="daily-op-price-high"></span><span class="daily-op-price-low"></span>`;
     layout.appendChild(priceScale);
     card.appendChild(layout);
+    const planChecked = document.createElement("div");
+    planChecked.className = "daily-op-plan-checked";
+    planChecked.hidden = true;
+    card.appendChild(planChecked);
     // The tooltip is positioned against the card, outside the horizontally
     // clipped viewport, so the first and last intervals remain fully visible.
     card.appendChild(tooltip);
@@ -3951,7 +3955,7 @@ class MarstekVenusPanel extends HTMLElement {
     viewport.addEventListener("touchstart", markManualScroll, { passive: true });
     viewport.addEventListener("pointerdown", markManualScroll, { passive: true });
     this._r.dailyOperation = {
-      card, badge, notice, legend,
+      card, badge, notice, planChecked, legend,
       hourlyBalanceLegend: legend.querySelector(".daily-op-legend-hourly-balance"),
       saleLegend: legend.querySelector(".daily-op-legend-sale"),
       holdLegend: legend.querySelector(".daily-op-legend-hold"),
@@ -4330,6 +4334,7 @@ class MarstekVenusPanel extends HTMLElement {
       timezone: data.timezone || null,
       generatedAt: data.generated_at || null,
       planEvaluatedAt: data.plan_evaluated_at || null,
+      planCheckedAt: (this._stateFor(byKey, K.predictiveActive) || { attributes: {} }).attributes.evaluation_time,
       setpointInfo: data.setpoint && typeof data.setpoint === "object" ? data.setpoint : null,
       delayInfo: data.delay && typeof data.delay === "object" ? data.delay : null,
       currentIndex, currentProgress, totalIntervals,
@@ -5345,6 +5350,11 @@ class MarstekVenusPanel extends HTMLElement {
     if (snapshot.realtimeNoFuture) notices.push(this._t("dailyOperationRealtimeNoFuture"));
     ref.notice.textContent = notices.join(" · ");
     ref.notice.hidden = !notices.length;
+    // Yesterday's check says nothing about today's plan.
+    const checkedAt = Date.parse(snapshot.planCheckedAt || "");
+    ref.planChecked.hidden = !(checkedAt >= this._dayStartEpoch());
+    ref.planChecked.textContent = ref.planChecked.hidden ? ""
+      : this._t("dailyOperationPlanChecked", { time: this._fmtClock(checkedAt / 1000) });
     ref.viewport.setAttribute("aria-label", `${this._t("dailyOperationTitle")}. ${badgeText}`);
     this._applyDailyOperationSpan(snapshot);
     let saleSeen = false;
@@ -9671,6 +9681,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border: 1px solid var(--accent-line); border-radius: 999px; color: var(--accent); background: var(--accent-soft); font-size: 11px; font-weight: 600; white-space: nowrap; }
       .daily-op-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
       .daily-op-badge-stale { color: oklch(0.82 0.14 75); border-color: oklch(0.82 0.14 75 / .4); background: oklch(0.82 0.14 75 / .1); }
+      .daily-op-plan-checked { margin-top: 8px; color: var(--ink-mid); font-size: 11px; text-align: right; }
       .daily-op-notice { margin: 0 0 9px; padding: 7px 10px; border: 1px solid oklch(0.82 0.14 75 / .35); border-radius: 9px; color: oklch(0.82 0.14 75); background: oklch(0.82 0.14 75 / .08); font-size: 11px; line-height: 1.4; }
       .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; min-width: 0; }
       .daily-op-price-scale { position: absolute; top: 0; right: 42px; height: 190px; z-index: 2; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }

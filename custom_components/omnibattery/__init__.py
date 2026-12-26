@@ -1376,6 +1376,7 @@ class ChargeDischargeController:
         # the first healthy check had nothing to clear it against.
         self._missing_sensors_issue_cleared = False
         self._dp_evening_reevaluated_date = None  # Prevent multiple evening re-evaluations per day
+        self._dp_last_eval_at = None  # when the last DP (re)eval finished, plan changed or not (D#1105)
         self._dp_last_eval_soc = None  # avg SOC at last DP (re)eval; SOC-drop reeval reference (#411)
         self._dp_eval_projection = None  # ((time, delta_kwh), ...) the published plan projects from the last eval
         self._dp_eval_projection_capacity_kwh = 0.0  # fleet kWh converting that projection to SOC points
@@ -2613,8 +2614,9 @@ class ChargeDischargeController:
             else "profile_projection"
         )
         evaluated_at = (
-            getattr(schedule, "evaluation_time", None)
-            if schedule is not None and mode == "dynamic_pricing"
+            getattr(self, "_dp_last_eval_at", None)
+            or getattr(schedule, "evaluation_time", None)
+            if mode == "dynamic_pricing"
             else now
         )
         dto = build_daily_operation_projection(

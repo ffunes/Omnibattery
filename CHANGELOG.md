@@ -10,6 +10,7 @@
 ### Changed
 
 - ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
+- **When the plan was last checked** (D#1105): with Dynamic Pricing, the *Daily operation* card shows the time, and `evaluation_time` in *Predictive Charging Active* is now there even when the plan has no charge. Thanks to @tomtom1204.
 
 ### Fixed
 

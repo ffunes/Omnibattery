@@ -269,7 +269,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
     | `selected_hours` | Periodos y precios seleccionados; pueden ser informativos cuando no hace falta carga |
     | `average_price` | Precio medio sobre el perfil evaluado |
     | `estimated_cost` | Coste de carga estimado |
-    | `evaluation_timestamp` | Hora de la última evaluación |
+    | `evaluation_time` | Hora de la última evaluación completada, también si el plan no cambió o no tiene franjas de carga. La tarjeta *Operación diaria* también la muestra |
     | `price_data_status` | Resultado de fuente de precio como `ok (N slots)`, `sensor_unavailable`, `no_slots` o `not_evaluated` |
     | `chronological_planning_active` | Si la planificación consciente de plazos produjo el horario |
     | `chronological_source` / `solar_timeline_source` | Fuentes de tiempo de demanda de la vivienda y solar |
