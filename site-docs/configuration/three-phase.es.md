@@ -18,7 +18,7 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 ## Cómo activarlo
 
 1. Abra **Configuración → Dispositivos y servicios → Omnibattery → Configurar → Sensores** y habilite **Protección de corriente trifásica**.
-2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada.
+2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada. Configure ambos valores juntos: introducir solo el sensor o solo el tamaño del fusible es una configuración no válida y activa el modo seguro.
 3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Trifásica (L1 + L2 + L3)** para una batería trifásica equilibrada. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
 4. Finalice la configuración, luego active **Protección de corriente trifásica** desde el panel de Omnibattery o la página del dispositivo.
 5. Confirme que el **Estado de protección trifásica** informe **Activo** bajo carga normal.
