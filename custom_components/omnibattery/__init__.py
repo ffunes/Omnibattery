@@ -290,6 +290,11 @@ from .tracking.savings_tracker import (
     has_price_source,
 )
 from .tracking.non_responsive_tracker import NonResponsiveTracker
+from .tracking.charge_power_learner import (
+    ChargePowerLearner,
+    ChargeSample,
+    planning_power_w,
+)
 from .tracking.daily_timeline import (
     ACTION_DISCHARGE,
     ACTION_GRID_CHARGE,
@@ -1086,6 +1091,7 @@ class ChargeDischargeController:
         self.planning_charge_capacity = self._effective_system_capacity(
             coordinators, is_charging=True, planning=True
         )
+        self.configured_charge_capacity = self.planning_charge_capacity
 
         # Load sharing state: track which batteries were active last cycle.
         # Active-battery lists stay here (sensor.py/switch.py and the control loop
@@ -1491,6 +1497,9 @@ class ChargeDischargeController:
         self._delay_setpoint_reached = False      # True once SOC first reached the setpoint
         self._charge_delay_mgr = ChargeDelayManager(hass, config_entry, self)
         self._balance_monitor = None  # Set from async_setup_entry after monitor is created
+        # Learned sustained charge power per battery (#1021); set from
+        # async_setup_entry once its store is loaded.
+        self._charge_power_learner: ChargePowerLearner | None = None
 
         # Hourly Net Balance
         self.hourly_balance_enabled = config_entry.data.get(CONF_ENABLE_HOURLY_BALANCE, False)
@@ -3148,15 +3157,22 @@ class ChargeDischargeController:
         return max(0, limit)
 
     def _effective_system_capacity(
-        self, batteries: list, is_charging: bool, *, planning: bool = False
+        self,
+        batteries: list,
+        is_charging: bool,
+        *,
+        planning: bool = False,
+        learned: bool = True,
     ) -> int:
         """Return available capacity after applying the optional global cap.
 
-        ``planning`` sums each battery's configured ceiling instead of this
+        ``planning`` sums each battery's configured ceiling, or the power it
+        held over its recent grid charges when lower (#1021), instead of this
         cycle's limit: temperature derate, top-of-charge taper, driver
         telemetry and the active slot's ceiling describe now, not the slot a
         planner books for later. A battery that takes no setpoint (observed)
-        cannot carry a booked charge, so it is left out.
+        cannot carry a booked charge, so it is left out. ``learned=False``
+        keeps every battery at its configured ceiling.
         """
         batteries = [
             coordinator for coordinator in batteries
@@ -3164,7 +3180,11 @@ class ChargeDischargeController:
             and not (planning and is_observed(coordinator))
         ]
         total_capacity = sum(
-            getattr(c, "effective_max_charge_power", c.max_charge_power)
+            (
+                self.planning_charge_power_w(c)
+                if learned
+                else int(round(planning_power_w(None, c)))
+            )
             if planning
             else self._battery_power_limit(c, is_charging)
             for c in batteries
@@ -3173,6 +3193,140 @@ class ChargeDischargeController:
         if system_limit > 0:
             return min(total_capacity, system_limit)
         return total_capacity
+
+    def planning_charge_power_w(self, coordinator) -> int:
+        """Charge power to book future slots of ``coordinator`` with (#1021).
+
+        The configured power (``effective_max_charge_power``), or the power the
+        battery has held over its recent grid charges when lower: a battery
+        derated during its own run (Temperature Charge Limit, a cold BMS) holds
+        less than configured for the whole night. Not this cycle's limit: that
+        describes now, not the slot booked for later (#984).
+        """
+        return int(round(
+            planning_power_w(getattr(self, "_charge_power_learner", None), coordinator)
+        ))
+
+    def _observe_charge_power(self) -> None:
+        """Feed the charge power learner one sample per battery (#1021).
+
+        A sample counts only while a grid-charge slot runs and the battery is
+        asked for its full power; the learner leaves out ramps and the top band.
+        Runs ahead of every control path, so it never raises into the cycle.
+        """
+        learner = getattr(self, "_charge_power_learner", None)
+        if learner is None:
+            return
+        now = dt_util.utcnow()
+        slot_active = bool(getattr(self, "_current_price_slot_active", False))
+        refresh = False
+        for coordinator in self.coordinators:
+            try:
+                sample = None
+                data = coordinator.data
+                if (
+                    slot_active
+                    and data
+                    and ChargeDischargeController._charge_power_sampled(self, coordinator)
+                ):
+                    sample = self._charge_power_sample(coordinator, data, now)
+                ceiling = getattr(
+                    coordinator, "effective_max_charge_power", coordinator.max_charge_power
+                )
+                if learner.observe(
+                    coordinator.device_key,
+                    now,
+                    slot_active=slot_active,
+                    sample=sample,
+                    ceiling_w=float(ceiling),
+                ) is not None:
+                    refresh = True
+            except Exception:  # noqa: BLE001 - must not gate control
+                _LOGGER.debug(
+                    "[%s] Charge power learning skipped this cycle",
+                    getattr(coordinator, "name", "?"),
+                    exc_info=True,
+                )
+        if refresh:
+            self._refresh_effective_system_capacities()
+
+    def _charge_power_sampled(self, coordinator) -> bool:
+        """Whether ``coordinator`` follows the automatic charge command now.
+
+        ``commanded_charge_power`` is the last command the controller wrote;
+        it goes stale while something else drives the battery or the write is
+        skipped (manual mode or a manual time slot, RS485 control off, the
+        backup function, a battery excluded as non-responsive), and kept data
+        of an unreachable battery is stale too.
+        """
+        non_responsive = getattr(self, "_non_responsive", None)
+        manual_slot_owned = getattr(self, "_manual_slot_owned", ())
+        return not (
+            getattr(self, "manual_mode_enabled", False)
+            or not getattr(coordinator, "is_available", True)
+            or not getattr(coordinator, "last_update_success", True)
+            or getattr(coordinator, "rs485_user_disabled", False)
+            or self._is_battery_manual_owned(coordinator)
+            or coordinator in manual_slot_owned
+            or ChargeDischargeController._backup_function_seen(self, coordinator)
+            or (non_responsive is not None and non_responsive.is_excluded(coordinator))
+        )
+
+    def _backup_function_seen(self, coordinator) -> bool:
+        """``_is_backup_function_active`` without its side effects (read only)."""
+        driver = getattr(coordinator, "driver", None)
+        on_backup = getattr(driver, "on_backup_power", None)
+        if callable(on_backup) and coordinator.data is not None and on_backup(coordinator.data):
+            return True
+        cooldown_until = getattr(self, "_backup_cooldown_until", {}).get(coordinator)
+        return bool(cooldown_until and dt_util.utcnow() < cooldown_until)
+
+    def _charge_power_sample(self, coordinator, data: dict, now) -> ChargeSample:
+        """This cycle's charge command, limit and delivery of ``coordinator``."""
+        commanded = float(getattr(coordinator, "commanded_charge_power", 0) or 0)
+        battery_power = data.get("battery_power")
+        delivered = None
+        if battery_power is not None:
+            try:
+                delivered = _delivered_toward(data, float(battery_power), is_charge=True)
+            except (TypeError, ValueError):
+                delivered = None
+        # A slow inverter is still ramping within its engage grace.
+        engage_started = self._charge_engage_started.get(coordinator)
+        grace_s = getattr(coordinator.capabilities, "engage_grace_s", None)
+        if grace_s is None:
+            grace_s = DISCHARGE_ENGAGE_GRACE_S
+        if engage_started is not None and (now - engage_started).total_seconds() < grace_s:
+            delivered = None
+        try:
+            soc = float(data.get("battery_soc"))
+        except (TypeError, ValueError):
+            soc = None
+        vmax = control_vmax(coordinator)
+        profile = cell_voltage_profile(coordinator)
+        return ChargeSample(
+            commanded_w=commanded,
+            # Without the time slot's power override: a command capped by it
+            # is not the battery's full power.
+            limit_w=float(self._battery_charge_limit_before_slot(coordinator)),
+            delivered_w=delivered,
+            soc=soc,
+            # The ceiling the battery charges to: 100 % during a Weekly or
+            # Force Full Charge, so the top band is the last points below 100,
+            # not the five below max_soc it has already passed.
+            ceiling_soc=ChargeDischargeController._charge_ceiling_soc(self, coordinator),
+            # Every new command waits out the driver's engage grace too.
+            settle_s=float(grace_s),
+            # The software taper stays latched down to its exit voltage.
+            in_taper_zone=bool(
+                getattr(self, "_normal_balance_voltage_tapered", {}).get(coordinator)
+            )
+            or (
+                vmax is not None
+                and profile is not None
+                and vmax >= profile.taper_entry_v
+            ),
+        )
 
     @staticmethod
     def _is_battery_manual_owned(coordinator) -> bool:
@@ -3438,6 +3592,12 @@ class ChargeDischargeController:
             is_charging=True,
             planning=True,
         )
+        self.configured_charge_capacity = self._effective_system_capacity(
+            self.coordinators,
+            is_charging=True,
+            planning=True,
+            learned=False,
+        )
 
     def _clamp_to_system_capacity(self, power: float, batteries: list, is_charging: bool) -> float:
         """Clamp a positive direction-specific power request to available capacity."""
@@ -3609,17 +3769,28 @@ class ChargeDischargeController:
                 limit = min(limit, passthrough)
             return self._apply_slot_power_ceiling(coordinator, False, limit)
 
+        return self._apply_slot_power_ceiling(
+            coordinator,
+            True,
+            ChargeDischargeController._battery_charge_limit_before_slot(self, coordinator),
+        )
+
+    def _battery_charge_limit_before_slot(self, coordinator) -> int:
+        """This cycle's charge limit without the active time slot's power override.
+
+        The configured ceiling under the driver's dynamic limit, the software
+        top-of-charge taper and the temperature charge limit.
+        """
         limit = getattr(
             coordinator,
             "effective_max_charge_power",
             coordinator.max_charge_power,
         )
         if coordinator.data is None:
-            return self._apply_slot_power_ceiling(coordinator, True, limit)
+            return limit
         limit = _apply_driver_dynamic_limit(coordinator, limit, charging=True)
         limit = self._max_soc_mgr.apply_charge_taper(coordinator, limit)
-        limit = self._temp_limit_mgr.apply_temperature_limit(coordinator, limit)
-        return self._apply_slot_power_ceiling(coordinator, True, limit)
+        return self._temp_limit_mgr.apply_temperature_limit(coordinator, limit)
 
     def _apply_no_pd_overrides(self):
         """Read the grid sensor raw while no-PD direct-tracking mode is active.
@@ -11273,6 +11444,12 @@ class ChargeDischargeController:
             for coordinator in self.coordinators:
                 await self._balance_monitor.async_process(coordinator)
 
+        # === LEARNED CHARGE POWER (#1021) ===
+        # Ahead of the early returns too: a grid-charge slot runs through them.
+        observe_charge_power = getattr(self, "_observe_charge_power", None)
+        if callable(observe_charge_power):
+            observe_charge_power()
+
         # === PRICE FEED HEALTH ===
         # Slow-timer poll that raises/clears the price-data repair. Like the
         # accumulators above it must not sit behind an early return: manual mode,
@@ -13867,6 +14044,13 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # Restore solar T_start if not already restored by weekly charge state (date-based check)
     if controller._solar_t_start is None:
         await consumption_tracker.load_solar_t_start()
+
+    # Learned sustained charge power per battery (#1021), before the first plan
+    # and before the control timer starts.
+    charge_power_learner = ChargePowerLearner(hass, entry.entry_id)
+    await charge_power_learner.async_setup()
+    controller._charge_power_learner = charge_power_learner
+    controller._refresh_effective_system_capacities()
 
     # Restore the canonical predictive diagnostics through the pricing flow,
     # before Daily Operation consumes them.  The dashboard is strictly a

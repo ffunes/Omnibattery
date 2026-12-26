@@ -42,6 +42,8 @@ Con los valores predeterminados, la reducción empieza por encima de 40 °C y al
 
 Mientras el límite está frenando de verdad a una batería que carga, o que descarga si también limitas la descarga, el estado **Integración** del **Resumen** del panel lo dice, por ejemplo *Cargando - Limitado por temperatura*. Una batería caliente que está en reposo, o que necesita menos potencia que su techo reducido, no lo añade. En los detalles `temperature_charge_limit`, esa batería tiene `limiting: true`; `derating: true` solo indica que su techo es más bajo.
 
+La carga predictiva reserva los periodos de carga desde la red con la potencia que cada batería mantuvo en sus últimas cargas desde la red, así que una batería que se calienta hasta el límite durante la noche se planifica con su potencia reducida una vez registradas 3 cargas (ver `learned_charge_power` en [Precios dinámicos](../configuration/predictive-charging/dynamic-pricing.md)).
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |
