@@ -5,6 +5,7 @@
 ### Changed
 
 - **Two columns of cards on a laptop**: *Batteries*, *Car* and *Control* no longer leave half of the screen empty. Cards you resized keep their size.
+- **Modes left on are easier to notice**: *Manual Mode* is amber in *Integration status*, and *Vacation Mode* and *Off-grid Meter Mode* have a row there while they are on.
 
 ### Fixed
 

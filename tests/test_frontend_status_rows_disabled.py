@@ -143,6 +143,21 @@ def test_integration_status_says_temperature_limits_the_power(tmp_path, lang, su
     assert shown == {"text": f"ha:charging - {suffix}", "tone": "good"}
 
 
+def test_manual_mode_is_a_warning_but_a_manual_time_slot_is_not(tmp_path):
+    # Manual Mode stays on until the user turns it off; a slot was scheduled and ends.
+    assert _integration(tmp_path, "manual", []) == {"text": "ha:manual", "tone": "warn"}
+    assert _integration(tmp_path, "time_slot_manual", []) == {"text": "ha:time_slot_manual", "tone": "good"}
+
+
+@pytest.mark.parametrize("mode", ["vacation_mode", "offgrid_mode"])
+def test_modes_left_on_have_a_row_only_while_they_are_on(tmp_path, mode):
+    assert _render(tmp_path, "en", mode, "switch", "on") == {"text": "ha:on", "tone": "warn", "on": True}
+    assert not _render(tmp_path, "en", mode, "switch", "off")["on"]
+    assert "on" not in _render(tmp_path, "en", mode, "switch", "unavailable")
+    source = PANEL.read_text(encoding="utf-8")
+    assert 'if (row.onlyOn) el.parentElement.style.display = on ? "" : "none";' in source
+
+
 def test_temperature_suffix_keeps_the_tone_of_the_state(tmp_path):
     shown = _integration(tmp_path, "price_discharge_blocked", [True])
     assert shown == {"text": "ha:price_discharge_blocked - Limited by temperature", "tone": "warn"}

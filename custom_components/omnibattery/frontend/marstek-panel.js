@@ -1014,6 +1014,7 @@ const K = {
   dischargeWindow: "discharge_window",
   predictiveSwitch: "predictive_charging",
   offgridMode: "offgrid_mode", // switch: no grid, the backup ports carry the island
+  vacationMode: "vacation_mode", // switch: consumption learning paused
   peakSwitch: "capacity_protection",
   smartPredischargeSwitch: "smart_predischarge",
   surplusHoldSwitch: "surplus_price_hold",
@@ -1043,6 +1044,9 @@ const BAT_CARD_LAYOUT_KEYS = [
 // Values are localized at render time via hass.formatEntityState.
 const DIAG_ROWS = [
   { key: K.integration, lk: "diagIntegration" },
+  // Modes that are easy to forget on: a row only while they are on.
+  { key: K.vacationMode, lk: "secVacation", onlyOn: true },
+  { key: K.offgridMode, lk: "secOffgridMeter", onlyOn: true },
   { key: K.phaseProtection, lk: "diagPhaseProtection" },
   { key: K.sysAlarm, lk: "diagAlarm" },
   { key: K.activeBatteries, lk: "diagActiveBatteries" },
@@ -6638,9 +6642,12 @@ class MarstekVenusPanel extends HTMLElement {
         if (raw === "idle") return { text: this._t("idle"), tone: "neutral" };
         return { text: disp, tone: "neutral" };
       }
+      case K.vacationMode:
+      case K.offgridMode:
+        return { text: disp, tone: "warn", on: raw === "on" };
       case K.integration: {
         let tone = "good";
-        if (raw.includes("blocked") || raw.includes("pause") || raw.includes("backup")) tone = "warn";
+        if (raw === "manual" || raw.includes("blocked") || raw.includes("pause") || raw.includes("backup")) tone = "warn";
         else if (raw === "initializing") tone = "neutral";
         const temp = (so.attributes && so.attributes.temperature_charge_limit) || {};
         const limited = Object.values(temp).some((battery) => battery.limiting);
@@ -6922,7 +6929,8 @@ class MarstekVenusPanel extends HTMLElement {
     for (const row of DIAG_ROWS) {
       const el = r.diag[row.key];
       if (!el) continue;
-      const { text, tone } = this._diagDisplay(row.key, ds[row.key], m);
+      const { text, tone, on } = this._diagDisplay(row.key, ds[row.key], m);
+      if (row.onlyOn) el.parentElement.style.display = on ? "" : "none";
       this._setChip(el, text, tone);
       el.title = `${this._t(row.lk)}: ${text}`; // full value on hover (long chips scroll)
     }
