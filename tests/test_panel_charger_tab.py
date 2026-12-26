@@ -57,8 +57,9 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, addEventLis
 inst._lang = () => "en";  // number format
 const car = { c: inst._chargerModel()[0], circ: 100 };
 for (const k of ["title", "ring", "fg", "val", "sub", "power", "session", "bar", "status"]) car[k] = el();
+car.col = { classList: { toggle: (name, on) => { car.unplugged = name === "unplugged" && on; } } };
 inst._patchSocCar(car);
-out.hero = { title: car.title.textContent, soc: car.val.innerHTML, offset: car.fg["stroke-dashoffset"],
+out.hero = { unplugged: car.unplugged, title: car.title.textContent, soc: car.val.innerHTML, offset: car.fg["stroke-dashoffset"],
              sub: car.sub.textContent, bar: car.bar.style.width, status: car.status.textContent };
 hass.states["sensor.tesla_soc"].state = "unavailable";
 hass.states["sensor.wb_amps"].state = "0";
@@ -68,7 +69,7 @@ out.heroIdle = { soc: car.val.innerHTML, sub: car.sub.textContent, bar: car.bar.
 hass.states["sensor.tesla_soc"].state = "63.6";
 hass.states["binary_sensor.wb_plug"].state = "off";
 inst._patchSocCar(car);
-out.heroUnplugged = { title: car.title.textContent, soc: car.val.innerHTML, sub: car.sub.textContent };
+out.heroUnplugged = { unplugged: car.unplugged, title: car.title.textContent, soc: car.val.innerHTML, sub: car.sub.textContent };
 // Coche card: time left to the car's target, two readings 2 s apart
 vm.runInContext("this.__t = 1e12; Date.now = () => (this.__t += 2000);", ctx);
 hass.entities["sensor.wb_power"] = ent("sensor.wb_power", "charger_power", "d1");
@@ -111,10 +112,10 @@ def test_coche_tab_model_and_plan(tmp_path):
     html = out["html"]
     assert "No plan" in out["empty"]
     assert "3.7 kW" in html and "1.5 kWh not covered" in html and "provisional" in html
-    assert out["hero"] == {"title": "Car · Tesla", "soc": "64<span>%</span>", "offset": "36.40",
+    assert out["hero"] == {"unplugged": False, "title": "Car · Tesla", "soc": "64<span>%</span>", "offset": "36.40",
                            "sub": "38.2 / 60.0 kWh", "bar": "50%", "status": "solar"}
     assert out["heroIdle"] == {"soc": "—<span>%</span>", "sub": "", "bar": "0%"}
-    assert out["heroUnplugged"] == {"title": "Car · Unplugged", "sub": "",
+    assert out["heroUnplugged"] == {"unplugged": True, "title": "Car · Unplugged", "sub": "",
                                     "soc": '<ha-icon class="ring-nocar" icon="mdi:car-electric"></ha-icon>'}
     assert out["eta"] == ["80% in 1 h 15 min", "", "", "", "Target in 1 h 15 min"]
 

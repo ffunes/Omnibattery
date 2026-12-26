@@ -2947,6 +2947,7 @@ class MarstekVenusPanel extends HTMLElement {
     const plugged = this._sval(st("charger_vehicle_plugged")) === "on";
     const who = plugged ? a.last_vehicle : this._t("evUnplugged");
     r.title.textContent = this._t("tabCoche") + (who ? " · " + who : "");
+    r.col.classList.toggle("unplugged", !plugged);
 
     const socId = (plugged && a.last_vehicle_soc_entity) || null;
     const soc = num(hass.states[socId]);
@@ -5686,6 +5687,7 @@ class MarstekVenusPanel extends HTMLElement {
       inner.appendChild(col);
       this._r.car = {
         c: charger,
+        col,
         title: carTitle.lastChild,
         ring: col.querySelector(".ring"),
         fg: col.querySelector(".ring-fg"),
@@ -9867,6 +9869,9 @@ class MarstekVenusPanel extends HTMLElement {
       @media (max-width: 860px) {
         .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
         .soc-diag { align-self: stretch; border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px; }
+        /* No car: on a stacked layout its title says it all. */
+        .soc-left.unplugged > .ring, .soc-left.unplugged > .soc-power { display: none; }
+        .soc-left.unplugged > .soc-diag-title { margin-bottom: 0; }
       }
       @media (max-width: 560px) { .diag-grid { grid-template-columns: 1fr; } }
       .ring { position: relative; }
