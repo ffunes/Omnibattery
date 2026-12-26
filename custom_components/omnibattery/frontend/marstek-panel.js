@@ -1043,8 +1043,9 @@ const BAT_CARD_LAYOUT_KEYS = [
 // (own dedicated card).
 // Values are localized at render time via hass.formatEntityState.
 // `fold` keeps a row out of the short list on top: "good" while it is green (a
-// healthy or finished state is no news), "always" for a figure, and for the
-// batteries that do not respond, which have their own row there.
+// healthy or finished state is no news), "always" for a figure, for the PD
+// verdict, which changes for a minute many times a day, and for the batteries
+// that do not respond, which have their own row there.
 const DIAG_ROWS = [
   // Modes that are easy to forget on: a row only while they are on.
   { key: K.vacationMode, lk: "secVacation", onlyOn: true },
@@ -1062,7 +1063,7 @@ const DIAG_ROWS = [
   { key: K.weeklyFullCharge, lk: "diagWeeklyCharge", fold: "good" },
   { key: K.capacityActive, lk: "diagPeak" },
   { key: K.netBalance, lk: "diagNetBalance", fold: "always" },
-  { key: K.pdQuality, lk: "diagPdState", fold: "good" },
+  { key: K.pdQuality, lk: "diagPdState", fold: "always" },
 ];
 
 // Status rows whose entity only says "acting now or not" (on/off). Off is also

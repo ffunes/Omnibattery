@@ -158,8 +158,9 @@ def test_only_rows_with_something_to_say_show_over_the_fold(card):
     }
     for tone in ("warn", "bad"):
         assert {"system_alarm_status", "three_phase_protection_status"} <= set(tones[tone])
-        # a negative hourly balance is a figure, and the battery has its own row
-        assert not {"balance_neto", "non_responsive_batteries"} & set(tones[tone])
+        # a negative hourly balance is a figure, the PD verdict comes and goes all
+        # day, and the battery has its own row
+        assert not {"balance_neto", "system_pd_control_quality", "non_responsive_batteries"} & set(tones[tone])
 
 
 def test_the_new_texts_exist_in_all_six_languages():
