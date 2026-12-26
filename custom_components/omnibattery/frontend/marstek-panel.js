@@ -5870,15 +5870,16 @@ class MarstekVenusPanel extends HTMLElement {
     this._updateSavingsMonths(byKey, money, solar != null);
   }
 
-  /** Calendar months, newest first; rebuilt only when the figures change. */
+  /** Calendar months, newest first; rebuilt only when the figures change. The
+   *  key lives in _r, so a card built anew (tab change) is filled again. */
   _updateSavingsMonths(byKey, money, withSolar) {
     const history = this._stateFor(byKey, K.sysSavingsHistory);
     const months = (history && history.attributes && history.attributes.months) || [];
     const details = this._r.savBody.querySelector(".sav-by-month");
     details.hidden = months.length === 0;
     const key = JSON.stringify([months, withSolar, this._lang()]);
-    if (key === this._savMonthsKey) return;
-    this._savMonthsKey = key;
+    if (key === this._r.savMonthsKey) return;
+    this._r.savMonthsKey = key;
     const cell = (text, cls) => `<span class="${cls}">${text}</span>`;
     const head = [cell(this._t("savMonth"), "muted"), cell(this._t("savColBattery"), "muted num")];
     if (withSolar) head.push(cell(this._t("savColSolar"), "muted num"), cell(this._t("savColTotal"), "muted num"));

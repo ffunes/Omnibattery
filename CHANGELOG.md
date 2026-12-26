@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Empty *By month* in *Savings today***: after a visit to another tab of the dashboard, the list of months stayed empty until you left the dashboard and came back.
+
 ## [2.1.0b7] - 2026-12-26
 
 ### Changed
