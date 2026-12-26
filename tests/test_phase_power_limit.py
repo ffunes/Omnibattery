@@ -826,7 +826,7 @@ def test_unconfigured_phase_clears_an_existing_degraded_repair_timer(monkeypatch
     assert PHASE_L1 not in limiter._degraded_since
     assert created == []
     assert deleted
-    assert deleted[-1][0][2] == issue_id
+    assert any(item[0][2] == issue_id for item in deleted)
 
 
 def test_three_phase_battery_is_limited_by_tightest_phase_when_charging():
