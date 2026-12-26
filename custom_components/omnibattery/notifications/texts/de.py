@@ -149,6 +149,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(Obergrenze {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "Plan berechnet um {time}",
     "plan.savings": (
         "💰 Geschätzte Ersparnis des Plans: ~{saving:.2f} {cost_unit} (gegenüber der Batterie ohne Plan)"
     ),

@@ -151,6 +151,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(ceiling {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "Plan calculated at {time}",
     "plan.savings": (
         "💰 Estimated saving of the plan: ~{saving:.2f} {cost_unit} (against using the battery with no plan)"
     ),

@@ -1102,6 +1102,27 @@ def test_optimizer_plan_ends_with_thresholds_and_power_after_a_blank_line():
     assert message.count("Price thresholds") == 1 and "\n\n\n" not in message
 
 
+@pytest.mark.parametrize("schedule", [None, "charge"])
+@pytest.mark.parametrize(
+    "day, lang, line",
+    [
+        (24, "en", "Plan calculated at 21:05"),
+        (24, "es", "Plan calculado a las 21:05"),
+        # Given back after a night charge (#955): the plan is yesterday's.
+        (25, "es", "Plan calculado a las mar 24 · 21:05"),
+    ],
+)
+def test_plan_ends_with_the_time_it_was_calculated(schedule, day, lang, line):
+    # The controller's time has a zone and the engine's clock has none.
+    at = datetime(2026, 11, 24, 21, 5, tzinfo=ZoneInfo("Europe/Madrid"))
+    charge = schedule and _schedule([0.1] * 4, charging_needed=True)
+    _, message, _ = notifications.format_dynamic_pricing_notification(
+        _decision(should_charge=bool(charge)), charge or None, calculated_at=at,
+        **{**_DP_CFG, "now": datetime(2026, 11, day, 21, 6), "lang": lang},
+    )
+    assert message.endswith("\n\n" + line)
+
+
 def test_not_needed_ends_with_thresholds_after_a_blank_line():
     _, message, _ = notifications.format_dynamic_pricing_notification(
         _decision(should_charge=False), None, **_DP_CFG

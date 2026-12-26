@@ -259,6 +259,24 @@ def test_changed_plan_notifies_again(monkeypatch, second):
     assert len(_creates(calls)) == 2
 
 
+def test_a_later_check_with_the_same_plan_keeps_the_time_sent(monkeypatch):
+    """D#1105: the time in the card must not turn every check into a notice."""
+    manager, calls = _dedupe_manager(monkeypatch)
+    monkeypatch.setattr(
+        engine_module.notifications,
+        "format_dynamic_pricing_notification",
+        lambda *a, **k: ("needed", f"at {k['calculated_at']:%H:%M}", PLAN_CHARGE),
+    )
+
+    async def _run():
+        for hour in (11, 13):
+            manager._controller._dp_last_eval_at = datetime(2026, 12, 26, hour, 0)
+            await manager._send_dynamic_pricing_notification({}, _plan(((1, 2), 3.0)))
+
+    asyncio.run(_run())
+    assert [c[2]["message"] for c in _creates(calls)] == ["at 11:00"]
+
+
 def test_changed_title_notifies_again(monkeypatch):
     titles = iter(["needed", "not needed"])
     manager, calls = _dedupe_manager(monkeypatch, title=lambda: next(titles))

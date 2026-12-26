@@ -6636,6 +6636,8 @@ class PricingManager:
             plan_saving=getattr(controller, "_dp_plan_saving", None),
             planned_loads=planned,
             planned_overruns=overruns,
+            # Not part of the key below: a check that leaves the plan as it was sends nothing.
+            calculated_at=getattr(controller, "_dp_last_eval_at", None),
             now=self._now(),
             lang=language(self._hass),
         )

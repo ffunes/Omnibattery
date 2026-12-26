@@ -711,6 +711,7 @@ def format_dynamic_pricing_notification(
     plan_saving=None,
     planned_loads=(),
     planned_overruns=(),
+    calculated_at: datetime | None = None,
     now: datetime,
     lang: str = "en",
 ) -> tuple[str, str, str]:
@@ -1137,6 +1138,10 @@ def format_dynamic_pricing_notification(
                 + _footer(charge_power=True, discharge=True)
             )
 
+    if calculated_at is not None:
+        message += "\n\n" + translate(
+            lang, "plan.calculated_at", time=_clock(calculated_at, now, lang)
+        )
     # A table closes with a blank line; the text after it may add its own.
     return (title, re.sub(r"\n{3,}", "\n\n", message), category)
 
