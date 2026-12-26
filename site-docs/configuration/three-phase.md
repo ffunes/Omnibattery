@@ -58,7 +58,7 @@ When the protection switch is on, each battery's **Physical Battery Phase** sele
     discharge_budget_current = max(0, -battery_current_min)
     ```
 
-    Battery commands use positive watts for charge and negative watts for discharge. Current budgets are converted with a nominal 230 V and 0.90 power factor, then rounded down in 5 W steps. Normal battery selection and proportional allocation run first. Power rejected by a phase cap may move to healthy phases with available battery capacity, following the normal state of charge (SOC) and energy priority.
+    For the Solis Nexus, the balanced three-phase contribution is taken from the signed inverter **Active Power** register (33079), not the separate battery-side **Battery Power** register (33149), and divided by three for each phase. Battery commands use positive watts for charge and negative watts for discharge. Current budgets are converted with a nominal 230 V and 0.90 power factor, then rounded down in 5 W steps. Normal battery selection and proportional allocation run first. Power rejected by a phase cap may move to healthy phases with available battery capacity, following the normal state of charge (SOC) and energy priority.
 
     The envelope applies to proportional–derivative (PD) control, direct tracking, predictive grid charging, automatic time-slot control, active balancing, and the final shared automatic-command guard. The accepted total is fed back to the controller to prevent windup.
 
