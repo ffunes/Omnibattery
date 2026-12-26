@@ -526,14 +526,16 @@ def test_protection_diagnostics_report_limited_and_unassigned_batteries():
     ("configured_phases", "battery_phase", "charger", "expected"),
     [
         ((), PHASE_UNASSIGNED, False, "not_configured"),
+        ((), PHASE_THREE_PHASE, False, "not_configured"),
         ((), PHASE_L1, False, "not_configured"),
         ((), PHASE_L1, True, "not_configured"),
         ((PHASE_L1,), PHASE_UNASSIGNED, False, "not_configured"),
         ((PHASE_L1,), PHASE_L2, False, "not_configured"),
         ((PHASE_L1,), PHASE_L1, False, "active"),
         ((PHASE_L1,), PHASE_UNASSIGNED, True, "active"),
-        # A three-phase battery is active only when all three phase budgets
-        # are configured and have usable sensor readings.
+        # A three-phase battery is active when at least one usable phase
+        # budget protects it; intentionally unused phases impose no cap.
+        ((PHASE_L1, PHASE_L2), PHASE_THREE_PHASE, False, "active"),
         ((PHASE_L1, PHASE_L2, PHASE_L3), PHASE_THREE_PHASE, False, "active"),
     ],
 )
