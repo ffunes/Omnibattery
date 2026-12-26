@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from custom_components.omnibattery.const import PHASE_L1, PHASE_L2, PHASE_THREE_PHASE
+from custom_components.omnibattery.const import PHASE_L1, PHASE_L2, PHASE_L3, PHASE_THREE_PHASE
 from tests.test_phase_power_limit import FakeCoordinator, _limiter, _state
 
 
