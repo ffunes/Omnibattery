@@ -9101,7 +9101,7 @@ class MarstekVenusPanel extends HTMLElement {
   }
   _fmtCtlNum(value, step, unit) {
     const v = Number(value);
-    const txt = Number.isNaN(v) ? "—" : v.toFixed(this._stepDecimals(step));
+    const txt = this._nf(v, this._stepDecimals(step));
     return unit ? `${txt} ${unit}` : txt;
   }
   /** Friendly name minus the device prefix, for multi-instance controls. */
