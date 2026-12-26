@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.2.0] - Unreleased
+## [2.1.0b7] - 2026-12-26
 
 ### Changed
 
