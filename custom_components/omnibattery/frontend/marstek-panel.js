@@ -3451,7 +3451,7 @@ class MarstekVenusPanel extends HTMLElement {
     const f = this._fmtPower(w);
     r.pwrVal.textContent = f.v;
     r.pwrUnit.textContent = f.u ? " " + f.u : "";
-    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery)" : "var(--ink)";
+    r.pwrVal.style.color = w != null && w > 30 ? "var(--battery-text)" : "var(--ink)";
     r.pwrLbl.textContent = fmt(control);
     const need = (control && control.attributes) || {};
     const left = this._timeLeft(r, need.energy_needed_kwh, w);
@@ -5637,11 +5637,11 @@ class MarstekVenusPanel extends HTMLElement {
       <div class="pw-stats">
         <div class="statblock">
           <div class="stat-label"><ha-icon icon="mdi:plus"></ha-icon>${this._t("charge")}</div>
-          <div class="stat-value pw-charge" style="color:var(--battery)">—<span class="stat-unit"></span></div>
+          <div class="stat-value pw-charge" style="color:var(--battery-text)">—<span class="stat-unit"></span></div>
         </div>
         <div class="statblock" style="text-align:right">
           <div class="stat-label" style="justify-content:flex-end"><ha-icon icon="mdi:minus"></ha-icon>${this._t("discharge")}</div>
-          <div class="stat-value pw-disch" style="color:var(--grid)">—<span class="stat-unit"></span></div>
+          <div class="stat-value pw-disch" style="color:var(--grid-text)">—<span class="stat-unit"></span></div>
         </div>
       </div>
       <div class="socbar" style="height:6px;margin-top:9px"><span class="pw-bar"></span></div>
@@ -7899,8 +7899,8 @@ class MarstekVenusPanel extends HTMLElement {
     r.pwrVal.textContent = f.v;
     r.pwrUnit.textContent = f.u ? " " + f.u : "";
     let lbl = this._t("idle"), pcol = "var(--ink)";
-    if (charging) { lbl = this._t("charging"); pcol = "var(--battery)"; }
-    else if (discharging) { lbl = this._t("discharging"); pcol = "var(--grid)"; }
+    if (charging) { lbl = this._t("charging"); pcol = "var(--battery-text)"; }
+    else if (discharging) { lbl = this._t("discharging"); pcol = "var(--grid-text)"; }
     r.pwrLbl.textContent = lbl;
     r.pwrVal.style.color = pcol;
     r.powerRoot.classList.toggle("has-mppt", b.hasMppt);
@@ -7922,7 +7922,7 @@ class MarstekVenusPanel extends HTMLElement {
         : acInput
           ? this._t("fromAcBus")
           : this._t("idle");
-      r.acVal.style.color = acOutput ? "var(--grid)" : acInput ? "var(--battery)" : "var(--ink)";
+      r.acVal.style.color = acOutput ? "var(--grid-text)" : acInput ? "var(--battery-text)" : "var(--ink)";
 
       r.cellVal.textContent = f.v;
       r.cellUnit.textContent = f.u ? " " + f.u : "";
@@ -7962,9 +7962,9 @@ class MarstekVenusPanel extends HTMLElement {
         M.cdelta.textContent = `${Math.round(d)} mV`;
         // tiers mirror const.py BALANCE_THRESHOLD_YELLOW/ORANGE/RED (raw delta)
         M.cdelta.style.color =
-          d >= DELTA_MV_RED ? "oklch(0.7 0.18 25)"
-            : d >= DELTA_MV_ORANGE ? "oklch(0.72 0.16 50)"
-              : d >= DELTA_MV_YELLOW ? "oklch(0.82 0.14 75)"
+          d >= DELTA_MV_RED ? "var(--bad-text)"
+            : d >= DELTA_MV_ORANGE ? "var(--orange-text)"
+              : d >= DELTA_MV_YELLOW ? "var(--warn-text)"
                 : "";
       } else {
         M.cdelta.textContent = "—";
@@ -7982,7 +7982,7 @@ class MarstekVenusPanel extends HTMLElement {
       M.hyst.style.color = "";
     } else {
       M.hyst.textContent = b.hysteresisActive ? this._t("active") : this._t("inactive");
-      M.hyst.style.color = b.hysteresisActive ? "oklch(0.82 0.14 75)" : "";
+      M.hyst.style.color = b.hysteresisActive ? "var(--warn-text)" : "";
     }
 
     // energía hoy
@@ -9540,14 +9540,20 @@ class MarstekVenusPanel extends HTMLElement {
         --bg-0: oklch(0.17 0.008 250); --bg-1: oklch(0.215 0.009 250);
         --bg-2: oklch(0.255 0.01 250); --bg-hover: oklch(0.30 0.012 250);
         --line: oklch(1 0 0 / 0.08); --line-strong: oklch(1 0 0 / 0.14);
-        --ink: oklch(0.97 0.003 250); --ink-mid: oklch(0.74 0.008 250); --ink-dim: oklch(0.56 0.01 250);
+        --ink: oklch(0.97 0.003 250); --ink-mid: oklch(0.74 0.008 250); --ink-dim: oklch(0.62 0.01 250);
+        /* The same colours for text: on a light background they must be darker. */
+        --accent-text: var(--accent); --battery-text: var(--battery); --grid-text: var(--grid);
+        --warn-text: oklch(0.82 0.14 75); --orange-text: oklch(0.75 0.17 58); --bad-text: oklch(0.7 0.18 25);
         color-scheme: dark;
       }
       :host([data-theme="light"]) {
         --bg-0: oklch(0.965 0.004 250); --bg-1: oklch(0.995 0.002 250);
         --bg-2: oklch(0.975 0.003 250); --bg-hover: oklch(0.93 0.005 250);
         --line: oklch(0 0 0 / 0.09); --line-strong: oklch(0 0 0 / 0.16);
-        --ink: oklch(0.25 0.01 250); --ink-mid: oklch(0.45 0.01 250); --ink-dim: oklch(0.6 0.01 250);
+        --ink: oklch(0.25 0.01 250); --ink-mid: oklch(0.45 0.01 250); --ink-dim: oklch(0.54 0.01 250);
+        --accent-text: oklch(0.50 0.13 var(--accent-h)); --battery-text: oklch(0.50 0.13 155); --grid-text: oklch(0.50 0.13 268);
+        --warn-text: oklch(0.50 0.10 75); --orange-text: oklch(0.52 0.13 50); --bad-text: oklch(0.52 0.19 25);
+        --home: oklch(0.58 0.10 220);
         color-scheme: light;
       }
       * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -9583,7 +9589,7 @@ class MarstekVenusPanel extends HTMLElement {
       .tabs::-webkit-scrollbar { display: none; }
       .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
       .kofi:hover { color: var(--ink-mid); }
-      .accent-btn { display: flex; flex-shrink: 0; margin-left: auto; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent); --mdc-icon-size: 18px; }
+      .accent-btn { display: flex; flex-shrink: 0; margin-left: auto; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent-text); --mdc-icon-size: 18px; }
       .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
         display: flex; align-items: center; gap: 9px; padding: 0 17px; height: 100%;
@@ -9593,7 +9599,7 @@ class MarstekVenusPanel extends HTMLElement {
         --mdc-icon-size: 18px;
       }
       .tab:hover { color: var(--ink); }
-      .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+      .tab.active { color: var(--accent-text); border-bottom-color: var(--accent); }
 
 
       /* min-height:0 lets .main shrink to the viewport and be the real scroller
@@ -9663,7 +9669,7 @@ class MarstekVenusPanel extends HTMLElement {
       .zoom-btn { font-family: var(--font-ui); font-size: 11px; color: var(--ink-mid); background: var(--bg-2);
         border: 1px solid var(--line); border-radius: 7px; padding: 2px 8px; cursor: pointer; line-height: 1.5; }
       .zoom-btn:hover { background: var(--bg-hover); color: var(--ink); }
-      .zoom-btn.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+      .zoom-btn.active { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
       .chart-plot, .mini-spark { touch-action: pan-y; }
       .brush-box { position: absolute; top: 0; bottom: 0; background: var(--accent-soft);
         border-left: 1px solid var(--accent-line); border-right: 1px solid var(--accent-line);
@@ -9697,11 +9703,11 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-nav-btn { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); color: var(--ink-mid); cursor: pointer; --mdc-icon-size: 18px; }
       .daily-op-nav-btn:hover:not(:disabled) { color: var(--ink); background: var(--bg-hover); }
       .daily-op-nav-btn:disabled { opacity: .38; cursor: default; }
-      .daily-op-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border: 1px solid var(--accent-line); border-radius: 999px; color: var(--accent); background: var(--accent-soft); font-size: 11px; font-weight: 600; white-space: nowrap; }
+      .daily-op-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border: 1px solid var(--accent-line); border-radius: 999px; color: var(--accent-text); background: var(--accent-soft); font-size: 11px; font-weight: 600; white-space: nowrap; }
       .daily-op-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-      .daily-op-badge-stale { color: oklch(0.82 0.14 75); border-color: oklch(0.82 0.14 75 / .4); background: oklch(0.82 0.14 75 / .1); }
+      .daily-op-badge-stale { color: var(--warn-text); border-color: oklch(0.82 0.14 75 / .4); background: oklch(0.82 0.14 75 / .1); }
       .daily-op-plan-checked { margin-top: 8px; color: var(--ink-mid); font-size: 11px; text-align: right; }
-      .daily-op-notice { margin: 0 0 9px; padding: 7px 10px; border: 1px solid oklch(0.82 0.14 75 / .35); border-radius: 9px; color: oklch(0.82 0.14 75); background: oklch(0.82 0.14 75 / .08); font-size: 11px; line-height: 1.4; }
+      .daily-op-notice { margin: 0 0 9px; padding: 7px 10px; border: 1px solid oklch(0.82 0.14 75 / .35); border-radius: 9px; color: var(--warn-text); background: oklch(0.82 0.14 75 / .08); font-size: 11px; line-height: 1.4; }
       .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; min-width: 0; }
       .daily-op-price-scale { position: absolute; top: 0; right: 42px; height: 190px; z-index: 4; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }
       .daily-op-price-scale span { position: absolute; right: 2px; transform: translateY(-50%); padding: 1px 3px; border-radius: 4px; background: var(--bg-1); white-space: nowrap; }
@@ -9736,7 +9742,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-now-marker { position: absolute; z-index: 5; top: 3px; bottom: 20px; width: 0; pointer-events: none; }
       .daily-op-now-marker::before { content: ""; position: absolute; top: 21px; bottom: 0; left: 0; border-left: 1.5px solid var(--accent); }
       .daily-op-now-marker::after { content: ""; position: absolute; top: 18px; left: -3px; width: 7px; height: 7px; border: 1px solid var(--bg-1); border-radius: 50%; background: var(--accent); }
-      .daily-op-now-text { position: absolute; top: 0; left: 0; transform: translateX(-50%); padding: 2px 7px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--bg-2); color: var(--accent); box-shadow: 0 2px 8px oklch(0 0 0 / .22); font-size: 9px; line-height: 14px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+      .daily-op-now-text { position: absolute; top: 0; left: 0; transform: translateX(-50%); padding: 2px 7px; border: 1px solid var(--accent-line); border-radius: 999px; background: var(--bg-2); color: var(--accent-text); box-shadow: 0 2px 8px oklch(0 0 0 / .22); font-size: 9px; line-height: 14px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
       .daily-op-hour-labels, .daily-op-hours { display: grid; grid-template-columns: repeat(var(--daily-op-hours, 36), minmax(0, 1fr)); min-width: 0; }
       .daily-op-hour[hidden], .daily-op-hour-label[hidden] { display: none; }
       .daily-op-hour-label { padding-left: 4px; color: var(--ink-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -9875,9 +9881,9 @@ class MarstekVenusPanel extends HTMLElement {
 
       /* chips */
       .chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-mid); }
-      .chip-good { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
-      .chip-warn { color: oklch(0.82 0.14 75); border-color: oklch(0.82 0.14 75 / 0.35); background: oklch(0.82 0.14 75 / 0.12); }
-      .chip-bad { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); background: oklch(0.7 0.18 25 / 0.12); }
+      .chip-good { color: var(--accent-text); border-color: var(--accent-line); background: var(--accent-soft); }
+      .chip-warn { color: var(--warn-text); border-color: oklch(0.82 0.14 75 / 0.35); background: oklch(0.82 0.14 75 / 0.12); }
+      .chip-bad { color: var(--bad-text); border-color: oklch(0.7 0.18 25 / 0.4); background: oklch(0.7 0.18 25 / 0.12); }
 
       /* daily bars */
       .socbar { height: 8px; border-radius: 999px; background: var(--bg-2); overflow: hidden; }
@@ -9888,7 +9894,7 @@ class MarstekVenusPanel extends HTMLElement {
       .sav-top { display: flex; flex-wrap: wrap; gap: 8px 28px; }
       .sav-fig { display: flex; flex-direction: column; gap: 2px; }
       .sav-fig .num { font-size: 14px; }
-      .sav-gain { color: var(--accent); }
+      .sav-gain { color: var(--accent-text); }
       .sav-cost { display: flex; flex-direction: column; gap: 6px; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line); }
       .sav-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; }
       .sav-block { display: flex; flex-direction: column; gap: 4px; }
@@ -9922,7 +9928,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ev-plan-empty { color: var(--ink-mid); padding: 6px 0; }
       .ev-slots-sect { border-top: 1px solid var(--line); padding-top: 12px; }
       .ev-slots-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-      .ev-slot-add-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); font-family: var(--font-ui); font-size: 12px; font-weight: 600; cursor: pointer; --mdc-icon-size: 14px; }
+      .ev-slot-add-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-text); font-family: var(--font-ui); font-size: 12px; font-weight: 600; cursor: pointer; --mdc-icon-size: 14px; }
       .ev-slot-add-btn:disabled { opacity: 0.45; cursor: not-allowed; }
       .ev-slots-list { display: flex; flex-direction: column; gap: 8px; }
       .ev-slot-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); }
@@ -9937,15 +9943,15 @@ class MarstekVenusPanel extends HTMLElement {
       .ev-slot-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
       .ev-slot-icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-1); color: var(--ink-mid); cursor: pointer; --mdc-icon-size: 15px; }
       .ev-slot-icon-btn:hover { color: var(--ink); border-color: var(--line-strong); }
-      .ev-slot-icon-btn.ev-slot-del:hover { color: oklch(0.7 0.18 25); border-color: oklch(0.7 0.18 25 / 0.4); }
-      .ev-slot-err { padding: 7px 10px; border-radius: 9px; border: 1px solid oklch(0.7 0.18 25 / 0.45); background: oklch(0.7 0.18 25 / 0.12); color: oklch(0.78 0.15 25); font-size: 12px; }
+      .ev-slot-icon-btn.ev-slot-del:hover { color: var(--bad-text); border-color: oklch(0.7 0.18 25 / 0.4); }
+      .ev-slot-err { padding: 7px 10px; border-radius: 9px; border: 1px solid oklch(0.7 0.18 25 / 0.45); background: oklch(0.7 0.18 25 / 0.12); color: var(--bad-text); font-size: 12px; }
       .ev-slot-form { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-2); }
       .ev-slot-form[hidden], .ev-slot-err[hidden] { display: none; }
       .ev-slot-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
       .ev-slot-lbl { font-size: 11.5px; font-weight: 600; color: var(--ink-mid); }
       .ev-day-pills { display: flex; flex-wrap: wrap; gap: 5px; }
       .ev-day-pill { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 11.5px; font-weight: 600; cursor: pointer; }
-      .ev-day-pill.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-day-pill.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-text); }
       .ev-slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
       .ev-slot-input { width: 100%; box-sizing: border-box; font-family: var(--font-ui); font-size: 13px; color: var(--ink); background: var(--bg-1); border: 1px solid var(--line-strong); border-radius: 9px; padding: 5px 8px; }
       .ev-slot-limit-wrap { display: flex; align-items: center; gap: 6px; }
@@ -9955,7 +9961,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ev-slot-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
       .ev-slot-btn { padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--ink-mid); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; cursor: pointer; }
       .ev-slot-btn:hover { color: var(--ink); }
-      .ev-slot-btn-primary { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+      .ev-slot-btn-primary { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-text); }
       .ev-slot-btn:disabled { opacity: 0.45; cursor: not-allowed; }
       .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 80px 20px; color: var(--ink-mid); --mdc-icon-size: 48px; }
       .placeholder ha-icon { color: var(--ink-dim); }
@@ -9998,7 +10004,7 @@ class MarstekVenusPanel extends HTMLElement {
       /* off-grid power: right edge, aligned with the AC-power line */
       .bat-offgrid { position: absolute; top: 0; right: 0; text-align: right; }
       .bat-offgrid .bat-pwr { justify-content: flex-end; }
-      .bat-og-val { font-size: 20px; color: oklch(0.75 0.17 58); }
+      .bat-og-val { font-size: 20px; color: var(--orange-text); }
       .bat-og-unit { font-size: 12px; }
       .bat-og-lbl { font-size: 11px; margin-top: 3px; }
       .bat-power.has-mppt .bat-offgrid { position: static; margin-top: 8px; text-align: left; }
@@ -10011,11 +10017,11 @@ class MarstekVenusPanel extends HTMLElement {
       .metric .m-v { flex-shrink: 0; font-size: 14px; }
       /* clickable values open HA more-info (history graph) */
       .clickable { cursor: pointer; }
-      .metric.clickable:hover .m-v { color: var(--accent); }
-      .bat-pwr.clickable:hover .bat-pwr-val { color: var(--accent); }
-      .bat-flow.clickable:hover .bat-flow-value, .bat-mppt-total.clickable:hover .bat-mppt-total-val { color: var(--accent); }
+      .metric.clickable:hover .m-v { color: var(--accent-text); }
+      .bat-pwr.clickable:hover .bat-pwr-val { color: var(--accent-text); }
+      .bat-flow.clickable:hover .bat-flow-value, .bat-mppt-total.clickable:hover .bat-mppt-total-val { color: var(--accent-text); }
       .bat-cap.clickable:hover { color: var(--ink); }
-      .ctl-val.ctl-sensor.clickable:hover { color: var(--accent); }
+      .ctl-val.ctl-sensor.clickable:hover { color: var(--accent-text); }
       .daily-row.clickable:hover .daily-head .muted { color: var(--ink); }
       .ring.clickable:hover { filter: brightness(1.08); }
       .ring-sub.clickable:hover { color: var(--ink); }
@@ -10045,7 +10051,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-empty { grid-column: 1 / -1; font-size: 12px; line-height: 1.45; }
       .ctl-status { grid-column: 1 / -1; margin-top: -6px; font-size: 12px; line-height: 1.45; }
       .ctl-status[hidden] { display: none; }
-      .ctl-status.warn { color: oklch(0.82 0.14 75); }
+      .ctl-status.warn { color: var(--warn-text); }
       .ctl-toggle { justify-self: start; position: relative; width: 40px; height: 22px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg-2); cursor: pointer; padding: 0; transition: background 0.2s, border-color 0.2s; }
       .ctl-toggle .ctl-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-dim); transition: transform 0.2s, background 0.2s; }
       .ctl-toggle.on { background: var(--accent-soft); border-color: var(--accent-line); }
@@ -10055,7 +10061,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-num input[type="range"] { flex: 1 1 auto; accent-color: var(--accent); cursor: pointer; min-width: 0; }
       .ctl-num .ctl-val { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink); white-space: nowrap; min-width: 56px; text-align: right; }
       .ctl-num .ctl-default { font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
-      .ctl-num .ctl-reset { font: inherit; font-size: 11px; color: var(--accent); background: none; border: 1px solid var(--accent-line); border-radius: 6px; padding: 2px 6px; cursor: pointer; white-space: nowrap; }
+      .ctl-num .ctl-reset { font: inherit; font-size: 11px; color: var(--accent-text); background: none; border: 1px solid var(--accent-line); border-radius: 6px; padding: 2px 6px; cursor: pointer; white-space: nowrap; }
       .ctl-k .ctl-type { margin-left: 6px; font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
       .ctl-num .ctl-val-edit { cursor: text; text-decoration: underline dotted var(--ink-dim); text-underline-offset: 3px; }
       .ctl-num .ctl-val-input { width: 72px; font-family: var(--font-display); font-size: 13px; color: var(--ink); background: var(--bg-2); border: 1px solid var(--accent-line); border-radius: 6px; padding: 2px 6px; text-align: right; }
@@ -10090,7 +10096,7 @@ class MarstekVenusPanel extends HTMLElement {
         border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-1);
         color: var(--ink-mid); cursor: pointer; font-size: 13px; --mdc-icon-size: 16px; }
       .ctl-arrange-btn:hover { color: var(--ink); }
-      .ctl-arrange-btn.active { color: var(--accent); border-color: var(--accent); }
+      .ctl-arrange-btn.active { color: var(--accent-text); border-color: var(--accent); }
       .ctl-root.sliders-locked :is(.ctl-num input[type="range"], .ctl-val-edit, .ctl-btn, .ctl-toggle, .ctl-select) { pointer-events: none; opacity: 0.5; }
       .sys-stack { display: grid; gap: var(--gap); align-items: start;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -10128,7 +10134,7 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-resize { display: none; position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px;
         place-items: center; color: var(--ink-dim); cursor: nwse-resize; touch-action: none;
         --mdc-icon-size: 18px; }
-      .ctl-resize:hover { color: var(--accent); }
+      .ctl-resize:hover { color: var(--accent-text); }
       .ctl-root.arranging .ctl-canvas .ctl-resize { display: grid; }
       @media (prefers-reduced-motion: reduce) { .ctl-canvas > .card { transition: none; } }
       /* hide/show eye toggle: only shown while arranging */
@@ -10141,7 +10147,7 @@ class MarstekVenusPanel extends HTMLElement {
         cursor: pointer; color: var(--ink-dim); display: grid; place-items: center;
         --mdc-icon-size: 16px; }
       .ctl-adv-btn:hover { color: var(--ink); }
-      .ctl-adv-btn.active { color: var(--accent); }
+      .ctl-adv-btn.active { color: var(--accent-text); }
       .card.adv-off .adv-row { display: none; }
       .card .sub-off { display: none; }
       .card-head .ctl-adv-btn + .card-info, .card-head .ctl-adv-btn + .ctl-hide-btn { margin-left: 8px; }

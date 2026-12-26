@@ -13,6 +13,7 @@
 - **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
 - **Numbers in *Control***: decimals and thousands are now written the way of your language, like in the rest of the dashboard.
 - **Energy flow on a phone**: *self-sufficiency* no longer covers the battery's label.
+- **Light theme**: the green, blue, amber and red texts and the consumption line are now dark enough to read. Small grey texts have more contrast in both themes.
 
 ## [2.1.0b6] - 2026-12-26
 

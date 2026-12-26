@@ -1,6 +1,7 @@
 """The app bar palette button cycles the accent hue and remembers it."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -38,6 +39,17 @@ const reloaded = hue(new ctx.__cls());
 store["omnibattery:accent-hue"] = "junk";
 console.log(JSON.stringify({ seen, reloaded, invalid: hue(new ctx.__cls()) }));
 """
+
+
+def test_text_uses_the_colours_made_for_text():
+    # The plain accent on white is 1.9:1. Only the label over the dark photo keeps it.
+    source = PANEL.read_text(encoding="utf-8")
+    plain = [line for line in source.splitlines() if re.search(r"[; {]color: var\(--accent\)", line)]
+    assert len(plain) == 1 and ".hub-self" in plain[0]
+    for theme in ("dark", "light"):
+        block = source[source.index(f':host([data-theme="{theme}"]) {{'):].split("}")[0]
+        for token in ("accent", "battery", "grid", "warn", "orange", "bad"):
+            assert f"--{token}-text:" in block, (theme, token)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
