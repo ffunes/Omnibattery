@@ -3614,7 +3614,7 @@ class MarstekVenusPanel extends HTMLElement {
 
     bar.appendChild(brand);
     bar.appendChild(tabs);
-    this._barSlot = document.createElement("div"); // Overview's Arrange button
+    this._barSlot = document.createElement("div"); // the tab's padlock and Arrange
     this._barSlot.className = "bar-slot";
     bar.appendChild(this._barSlot);
     bar.appendChild(this._accentButton());
@@ -7721,6 +7721,7 @@ class MarstekVenusPanel extends HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "bat-grid";
     if (!list.length) {
+      if (this._barSlot) this._barSlot.innerHTML = ""; // nothing to arrange
       const e = document.createElement("div");
       e.className = "placeholder";
       e.innerHTML =
@@ -8470,7 +8471,10 @@ class MarstekVenusPanel extends HTMLElement {
     });
     this._ctlSig = sig;
     // Only offer drag-to-arrange when there are real cards (not the empty state).
-    if (!wrap.querySelector(".card")) return wrap;
+    if (!wrap.querySelector(".card")) {
+      if (this._barSlot) this._barSlot.innerHTML = "";
+      return wrap;
+    }
     // Hidden cards move to their own stack BEFORE layout so the canvas only
     // places the visible ones. Each card gets its eye toggle (arrange mode only).
     const hiddenSet = new Set(this._loadCtlHidden());
@@ -8526,20 +8530,17 @@ class MarstekVenusPanel extends HTMLElement {
     this._main.appendChild(this._kofi());
   }
 
-  /** Toolbar above the Control grid: the arrange-mode toggle. While ON, cards
-   *  are draggable and their inner controls are locked (so a drag never grabs a
-   *  slider); OFF restores normal interaction. State is sticky across rebuilds. */
+  /** The arrange-mode toggle, in the app bar: there it takes no room from the
+   *  cards and stays reachable while scrolling. While ON, cards are draggable and
+   *  their inner controls are locked (so a drag never grabs a slider); OFF
+   *  restores normal interaction. State is sticky across rebuilds. Returns the
+   *  bar above the cards with the hint, only seen while ON. */
   _buildArrangeBar(stack) {
     const bar = document.createElement("div");
     bar.className = "ctl-bar";
     const hint = document.createElement("span");
     hint.className = "ctl-hint";
     bar.appendChild(hint);
-    // Overview has nothing to lock, and a bar there would push down what is seen
-    // on opening: its button goes in the app bar, and only the hint stays here.
-    const overview = this._ctlScope() === "overview";
-    if (overview) bar.classList.add("hint-only");
-    else bar.appendChild(this._buildLockBtn());
     const btn = document.createElement("button");
     btn.className = "ctl-arrange-btn";
     btn.innerHTML = `<ha-icon icon="mdi:drag-variant"></ha-icon><span>${this._t("ctlArrange")}</span>`;
@@ -8548,7 +8549,8 @@ class MarstekVenusPanel extends HTMLElement {
       this._applyArrangeMode(stack, btn, hint);
     });
     btn.title = this._t("ctlArrange"); // a phone shows only the icon
-    (overview ? this._barSlot : bar).appendChild(btn);
+    // Overview has nothing to lock. A view rebuilt in place drops its old buttons.
+    this._barSlot.replaceChildren(...(this._ctlScope() === "overview" ? [] : [this._buildLockBtn()]), btn);
     this._applyArrangeMode(stack, btn, hint); // restore sticky state on rebuild
     return bar;
   }
@@ -9913,7 +9915,11 @@ class MarstekVenusPanel extends HTMLElement {
         border-bottom: 1px solid var(--line);
         background: color-mix(in oklab, var(--bg-1) 80%, transparent);
         backdrop-filter: blur(10px);
+        container-type: inline-size;
       }
+      /* room for the tabs first (by its own width: Home Assistant's sidebar takes some) */
+      @container (max-width: 1040px) { .bar-slot .ctl-arrange-btn span { display: none; } }
+      @container (max-width: 920px) { .brand .btext { display: none; } }
       .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
       .brand .logo {
         width: 36px; height: 36px; border-radius: 11px; cursor: pointer;
@@ -9926,7 +9932,7 @@ class MarstekVenusPanel extends HTMLElement {
       .tabs::-webkit-scrollbar { display: none; }
       .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
       .kofi:hover { color: var(--ink-mid); }
-      .bar-slot { flex-shrink: 0; margin-left: auto; }
+      .bar-slot { display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; }
       .accent-btn { display: flex; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent-text); --mdc-icon-size: 18px; }
       .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
@@ -9938,6 +9944,7 @@ class MarstekVenusPanel extends HTMLElement {
       }
       .tab:hover { color: var(--ink); }
       .tab.active { color: var(--accent-text); border-bottom-color: var(--accent); }
+      @container (max-width: 800px) { .tab { padding: 0 10px; } }
 
 
       /* min-height:0 lets .main shrink to the viewport and be the real scroller
@@ -10431,7 +10438,6 @@ class MarstekVenusPanel extends HTMLElement {
          height, placed by _layoutCanvas (each card falls until it rests on the
          one above it). Moved and resized in arrange mode; saved in localStorage. */
       .ctl-root { display: flex; flex-direction: column; gap: var(--gap); }
-      /* sticky so the padlock stays reachable while scrolling: lock → scroll → unlock → adjust. */
       .ctl-bar { display: flex; align-items: center; gap: 10px;
         position: sticky; z-index: 5;
         /* sticky stops at .main's padding edge, leaving a see-through strip under the
@@ -10442,7 +10448,7 @@ class MarstekVenusPanel extends HTMLElement {
         /* same glow as .app, mapped to app coordinates (the bar's top always sits
            at the appbar's bottom) so the bar blends into the page background. */
         background: var(--app-glow) 0 calc(-1 * var(--appbar-h)) / 100% 100dvh no-repeat, var(--bg-0); }
-      .ctl-root:not(.arranging) > .ctl-bar.hint-only { display: none; }
+      .ctl-root:not(.arranging) > .ctl-bar { display: none; }
       .ctl-hint { margin-right: auto; color: var(--ink-dim); font-size: 12px; }
       .ctl-arrange-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
         border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-1);
@@ -10549,10 +10555,9 @@ class MarstekVenusPanel extends HTMLElement {
         .app { --appbar-h: 60px; }
         .appbar { padding: 0 14px; gap: 14px; }
         .brand .btext { display: none; }
-        .tab { padding: 0 12px; }
+        .tab { width: 42px; min-width: 28px; padding: 0; justify-content: center; }
         .tab .tab-label { display: none; }
         .bar-slot .ctl-arrange-btn { padding: 6px; }
-        .bar-slot .ctl-arrange-btn span { display: none; }
         .kofi-top { display: none; }
         .kofi-bottom { display: flex; }
         .main { --main-pt: 18px; --main-px: 14px; padding: var(--main-pt) var(--main-px) 32px; }

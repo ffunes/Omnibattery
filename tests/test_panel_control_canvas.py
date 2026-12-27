@@ -203,6 +203,17 @@ def test_battery_and_car_cards_use_the_control_canvas():
     assert 'card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid")' in method("_canvasBody(card) {")
 
 
+def test_arrange_buttons_live_in_the_app_bar_and_never_pile_up():
+    # Above the cards they left a gap in every tab. A view rebuilt in place
+    # (hidden card, new battery) must replace them, not add a second pair.
+    source = PANEL.read_text(encoding="utf-8")
+    body = source[source.index("  _buildArrangeBar(stack) {"):]
+    body = body[: body.index("\n  }\n")]
+    assert "this._barSlot.replaceChildren(" in body
+    assert "bar.appendChild(btn)" not in body
+    assert ".ctl-root:not(.arranging) > .ctl-bar { display: none; }" in source
+
+
 def test_every_control_card_has_a_place_in_the_default_order():
     source = PANEL.read_text(encoding="utf-8")
     sections = source[source.index("const SYS_SECTIONS = [") : source.index("const DEFAULT_SYS_ORDER = [")]
