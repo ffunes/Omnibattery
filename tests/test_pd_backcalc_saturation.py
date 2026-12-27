@@ -88,6 +88,7 @@ def test_unconfigured_phase_is_not_treated_as_saturated():
     controller = _ctrl([coordinator])
     controller._phase_power_limiter = SimpleNamespace(
         enabled=True,
+        _battery_phases=lambda battery: (battery.phase,),
         all_snapshots=lambda: {
             "l2": {
                 "configured": False,

@@ -67,6 +67,27 @@ def _driver(client=None):
     return SolisNexusDriver("192.0.2.10", client=client or _FakeClient())
 
 
+
+def test_phase_protection_uses_signed_active_power_register():
+    driver = _driver()
+
+    # Register 33079 is positive for export/discharge and negative for
+    # import/charge; the controller convention is the inverse.
+    assert driver.phase_protection_power_w({"active_power": 3000}) == -3000
+    assert driver.phase_protection_power_w({"active_power": -3000}) == 3000
+    assert driver.phase_protection_power_w({}) is None
+
+
+def test_active_power_is_polled_as_high_frequency_control_telemetry():
+    driver = _driver()
+
+    assert "active_power" in driver.control_dependency_keys
+    assert any(
+        group.scan_interval == "high" and "active_power" in group.keys
+        for group in driver.read_groups
+    )
+
+
 def test_driver_implements_the_2_0_driver_contract():
     assert SolisNexusDriver.__abstractmethods__ == frozenset()
     assert SolisNexusDriver.BRAND == "solis_nexus"
