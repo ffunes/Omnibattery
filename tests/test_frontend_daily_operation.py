@@ -37,6 +37,19 @@ def test_lines_are_drawn_over_the_action_blocks_and_under_the_price_labels():
     assert layer("daily-op-grid") < layer("daily-op-svg") < layer("daily-op-price-scale")
 
 
+def test_plot_stretches_with_the_card():
+    # 190 px is only the least the stage takes; a fixed height anywhere in the
+    # stack leaves a taller card with the same small chart.
+    panel = PANEL.read_text(encoding="utf-8")
+
+    def rule(cls):
+        return re.search(rf"\n      \.{cls} {{([^}}]*)}}", panel).group(1)
+
+    assert "height: 100%; min-height: 190px;" in rule("daily-op-stage")
+    for cls in ("daily-op-svg", "daily-op-grid", "daily-op-cell", "daily-op-yaxis", "daily-op-soc-axis", "daily-op-price-scale"):
+        assert not re.search(r"height: \d+px", rule(cls)), cls
+
+
 def test_disabled_charge_delay_suppresses_stale_clock_markers():
     panel = PANEL.read_text(encoding="utf-8")
 

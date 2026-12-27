@@ -3748,7 +3748,7 @@ class MarstekVenusPanel extends HTMLElement {
    */
   _buildDailyOperationTimelineCard() {
     const { card, head } = this._card(this._t("dailyOperationTitle"), "mdi:chart-timeline-variant");
-    card.classList.add("daily-operation-card");
+    card.classList.add("daily-operation-card", "chart-card");
     card.hidden = true;
     this._dailyOpPinnedIndex = null;
 
@@ -3831,7 +3831,9 @@ class MarstekVenusPanel extends HTMLElement {
 
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.classList.add("daily-op-svg");
-    svg.setAttribute("viewBox", `0 0 ${DAILY_OPERATION_TOTAL_INTERVALS * 10} 190`);
+    // y 24–170 of the 190 px stage: the hour labels above and the gap below keep
+    // their size when the card is made taller, only the plot stretches.
+    svg.setAttribute("viewBox", `0 24 ${DAILY_OPERATION_TOTAL_INTERVALS * 10} 146`);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.innerHTML =
@@ -4998,7 +5000,7 @@ class MarstekVenusPanel extends HTMLElement {
       ref.stage.style.setProperty("--daily-op-hours", String(hours));
     }
     if (ref.svg) {
-      ref.svg.setAttribute("viewBox", `0 0 ${total * 10} 190`);
+      ref.svg.setAttribute("viewBox", `0 24 ${total * 10} 146`);
       // The SVG draws with overflow visible: lines past the span would widen
       // the scroll area.
       const gridLines = ref.svg.querySelector(".daily-op-grid-lines");
@@ -5020,6 +5022,8 @@ class MarstekVenusPanel extends HTMLElement {
     const max = Math.max(0, ref.viewport.scrollWidth - ref.viewport.clientWidth);
     ref.previous.disabled = ref.viewport.scrollLeft <= 2;
     ref.next.disabled = ref.viewport.scrollLeft >= max - 2;
+    // The axes end where the plot does, above the scroll bar.
+    ref.card.style.setProperty("--daily-op-bar", `${ref.viewport.offsetHeight - ref.viewport.clientHeight}px`);
   }
 
   _dailyOperationPlotValues(values, coverage, snapshot, future) {
@@ -5284,10 +5288,11 @@ class MarstekVenusPanel extends HTMLElement {
     if (ref.priceScale) {
       ref.priceScale.hidden = !priceD;
       if (priceD) {
-        // Same y as _dailyOperationPricePath: high at 40, low at 156, flat at the middle.
+        // Same y as _dailyOperationPricePath, as % of the plot (24–170): high at 40,
+        // low at 156, flat at the middle.
         const flat = priceHigh === priceLow;
         ref.priceHigh.textContent = this._nf(priceHigh, 3);
-        ref.priceHigh.style.top = flat ? "98px" : "40px";
+        ref.priceHigh.style.top = flat ? "50.68%" : "10.96%";
         ref.priceLow.textContent = this._nf(priceLow, 3);
         ref.priceLow.hidden = flat;
       }
@@ -10029,20 +10034,20 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-badge-stale { color: var(--warn-text); border-color: oklch(0.82 0.14 75 / .4); background: oklch(0.82 0.14 75 / .1); }
       .daily-op-plan-checked { margin-top: 8px; color: var(--ink-mid); font-size: 11px; text-align: right; }
       .daily-op-notice { margin: 0 0 9px; padding: 7px 10px; border: 1px solid oklch(0.82 0.14 75 / .35); border-radius: 9px; color: var(--warn-text); background: oklch(0.82 0.14 75 / .08); font-size: 11px; line-height: 1.4; }
-      .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; min-width: 0; }
-      .daily-op-price-scale { position: absolute; top: 0; right: 42px; height: 190px; z-index: 4; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }
+      .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; flex: 1 1 auto; min-width: 0; }
+      .daily-op-price-scale { position: absolute; top: 24px; right: 42px; bottom: calc(20px + var(--daily-op-bar, 0px)); z-index: 4; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }
       .daily-op-price-scale span { position: absolute; right: 2px; transform: translateY(-50%); padding: 1px 3px; border-radius: 4px; background: var(--bg-1); white-space: nowrap; }
-      .daily-op-price-low { top: 156px; }
-      .daily-op-yaxis { position: relative; height: 190px; color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
+      .daily-op-price-low { top: 90.41%; }
+      .daily-op-yaxis { position: relative; margin-bottom: var(--daily-op-bar, 0px); color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
       .daily-op-yaxis small { position: absolute; top: 7px; right: 8px; font-size: 9px; writing-mode: horizontal-tb; transform: none; }
-      .daily-op-yaxis-ticks { position: absolute; top: 32px; right: 8px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
-      .daily-op-soc-axis { position: relative; height: 190px; color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
+      .daily-op-yaxis-ticks { position: absolute; top: calc(24px + (100% - 44px) * 8 / 146); right: 8px; bottom: calc(20px + (100% - 44px) * 6 / 146); display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+      .daily-op-soc-axis { position: relative; margin-bottom: var(--daily-op-bar, 0px); color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
       .daily-op-soc-axis small { position: absolute; top: 7px; left: 8px; font-size: 9px; }
-      .daily-op-soc-axis-ticks { position: absolute; top: 32px; left: 8px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+      .daily-op-soc-axis-ticks { position: absolute; top: calc(24px + (100% - 44px) * 8 / 146); left: 8px; bottom: calc(20px + (100% - 44px) * 6 / 146); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; }
       .daily-op-viewport { position: relative; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; outline: none; }
       .daily-op-viewport:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); border-radius: 8px; }
-      .daily-op-stage { position: relative; width: calc(150% * var(--daily-op-hours, 36) / 36); min-width: calc(40px * var(--daily-op-hours, 36)); height: 190px; }
-      .daily-op-svg { position: absolute; inset: 0; z-index: 3; display: block; width: 100%; height: 190px; overflow: visible; pointer-events: none; }
+      .daily-op-stage { position: relative; width: calc(150% * var(--daily-op-hours, 36) / 36); min-width: calc(40px * var(--daily-op-hours, 36)); height: 100%; min-height: 190px; }
+      .daily-op-svg { position: absolute; top: 24px; left: 0; z-index: 3; display: block; width: 100%; height: calc(100% - 44px); overflow: visible; pointer-events: none; }
       .daily-op-grid-lines line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
       .daily-op-grid-lines .daily-op-hour-line { stroke: var(--line-strong); }
       .daily-op-path { stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
@@ -10059,7 +10064,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-path-soc-forecast { stroke: var(--daily-op-soc); stroke-dasharray: 5 4; opacity: .82; }
       .daily-op-path-soc-margin { stroke: var(--daily-op-soc); stroke-width: 1.4; stroke-dasharray: 1 5; opacity: .7; }
       .daily-op-path-price { stroke: var(--daily-op-price); stroke-width: 1.5; stroke-linecap: butt; stroke-linejoin: miter; opacity: .85; }
-      .daily-op-grid { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: 24px 146px 20px; pointer-events: none; }
+      .daily-op-grid { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: 24px minmax(0, 1fr) 20px; pointer-events: none; }
       .daily-op-now-marker { position: absolute; z-index: 5; top: 3px; bottom: 20px; width: 0; pointer-events: none; }
       .daily-op-now-marker::before { content: ""; position: absolute; top: 21px; bottom: 0; left: 0; border-left: 1.5px solid var(--accent); }
       .daily-op-now-marker::after { content: ""; position: absolute; top: 18px; left: -3px; width: 7px; height: 7px; border: 1px solid var(--bg-1); border-radius: 50%; background: var(--accent); }
@@ -10068,7 +10073,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-hour[hidden], .daily-op-hour-label[hidden] { display: none; }
       .daily-op-hour-label { padding-left: 4px; color: var(--ink-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
       .daily-op-hour { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; scroll-snap-align: start; border-right: 1px solid var(--line-strong); }
-      .daily-op-cell { position: relative; display: block; min-width: 0; height: 146px; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background-color: transparent; background-repeat: repeat; background-size: 8px 8px; cursor: pointer; pointer-events: auto; transition: filter .12s, opacity .12s; }
+      .daily-op-cell { position: relative; display: block; min-width: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background-color: transparent; background-repeat: repeat; background-size: 8px 8px; cursor: pointer; pointer-events: auto; transition: filter .12s, opacity .12s; }
       .daily-op-cell:hover, .daily-op-cell:focus-visible { z-index: 4; filter: brightness(1.18); outline: 2px solid var(--accent); outline-offset: -2px; }
       .daily-op-cell.daily-op-current { box-shadow: inset 0 0 0 1px var(--accent); }
       .daily-op-cell.daily-op-forecast { border-bottom: 1px dashed var(--line-strong); --daily-op-shade-opacity: var(--daily-op-future-shade-opacity); }
