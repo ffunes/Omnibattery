@@ -9050,9 +9050,12 @@ class MarstekVenusPanel extends HTMLElement {
     }
     const placed = this._packCanvas(cards.map((c) => boxes.get(c)), width);
     if (overview) {
-      // A chart uses any height. The rest only lines up with its neighbours: with
-      // more room than that it would be an empty box.
-      const grow = cards.map((c) => (boxes.get(c).fixed ? 0 : c.classList.contains("chart-card") ? Infinity : 120));
+      // Cards line up with their neighbours. With more room than that, a chart
+      // would be a tower and the rest an empty box: they keep their own height.
+      const grow = cards.map((c) => {
+        const { fixed, w } = boxes.get(c);
+        return fixed ? 0 : c.classList.contains("chart-card") ? Math.max(400, w / 2) : 120;
+      });
       this._fillCanvas(placed, grow).forEach((h, i) => {
         cards[i].style.minHeight = `${h}px`;
       });
