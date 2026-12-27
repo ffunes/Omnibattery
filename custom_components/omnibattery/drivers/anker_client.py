@@ -45,6 +45,8 @@ async def _close_quietly(client) -> None:
 class AnkerModbusClient:
     """Thin async Modbus TCP transport for Anker Solarbank devices."""
 
+    _brand = "Anker"
+
     def __init__(
         self,
         host: str,
@@ -80,7 +82,8 @@ class AnkerModbusClient:
             connected = await client.connect()
         except Exception as err:
             _LOGGER.error(
-                "Anker Modbus connect failed %s:%s: %s",
+                "%s Modbus connect failed %s:%s: %s",
+                self._brand,
                 self.host,
                 self.port,
                 err,
@@ -89,7 +92,7 @@ class AnkerModbusClient:
             return False
         if not connected:
             _LOGGER.error(
-                "Anker Modbus connect refused %s:%s", self.host, self.port
+                "%s Modbus connect refused %s:%s", self._brand, self.host, self.port
             )
             # The client object (and any transport or reconnect task pymodbus
             # opened for it) was left open on this path, leaking one per
@@ -111,7 +114,7 @@ class AnkerModbusClient:
             if asyncio.iscoroutine(result):
                 await result
         except Exception as err:
-            _LOGGER.debug("Error closing Anker Modbus connection: %s", err)
+            _LOGGER.debug("Error closing %s Modbus connection: %s", self._brand, err)
 
     async def _pace(self) -> None:
         if self._is_shutting_down:
@@ -130,7 +133,7 @@ class AnkerModbusClient:
             raise ValueError(f"Unsupported register_type: {register_type}")
         if not (0 <= address <= 0xFFFF) or not (1 <= count <= 125):
             _LOGGER.error(
-                "Invalid Anker Modbus read address=%s count=%s", address, count
+                "Invalid %s Modbus read address=%s count=%s", self._brand, address, count
             )
             return None
         if self._client is None or not self.connected:
@@ -159,7 +162,8 @@ class AnkerModbusClient:
             if result.isError():
                 if not self._is_shutting_down:
                     _LOGGER.error(
-                        "Anker Modbus %s read error at %d (count=%d)",
+                        "%s Modbus %s read error at %d (count=%d)",
+                        self._brand,
                         register_type,
                         address,
                         count,
@@ -169,7 +173,8 @@ class AnkerModbusClient:
             if regs is None or len(regs) < count:
                 if not self._is_shutting_down:
                     _LOGGER.warning(
-                        "Anker Modbus incomplete %s read at %d: got %s expected %d",
+                        "%s Modbus incomplete %s read at %d: got %s expected %d",
+                        self._brand,
                         register_type,
                         address,
                         len(regs) if regs else 0,
@@ -180,7 +185,8 @@ class AnkerModbusClient:
         except (ConnectionException, ModbusIOException, asyncio.TimeoutError):
             if not self._is_shutting_down:
                 _LOGGER.debug(
-                    "Anker Modbus connection error reading %s %d",
+                    "%s Modbus connection error reading %s %d",
+                    self._brand,
                     register_type,
                     address,
                 )
@@ -188,7 +194,8 @@ class AnkerModbusClient:
         except Exception as err:
             if not self._is_shutting_down:
                 _LOGGER.exception(
-                    "Anker Modbus exception reading %s %d: %s",
+                    "%s Modbus exception reading %s %d: %s",
+                    self._brand,
                     register_type,
                     address,
                     err,
@@ -260,13 +267,14 @@ class AnkerModbusClient:
         except (ConnectionException, ModbusIOException, asyncio.TimeoutError):
             if not self._is_shutting_down:
                 _LOGGER.debug(
-                    "Anker Modbus connection error writing register %d", address
+                    "%s Modbus connection error writing register %d", self._brand, address
                 )
             return False
         except Exception as err:
             if not self._is_shutting_down:
                 _LOGGER.exception(
-                    "Anker Modbus exception writing register %d: %s",
+                    "%s Modbus exception writing register %d: %s",
+                    self._brand,
                     address,
                     err,
                 )
@@ -292,13 +300,14 @@ class AnkerModbusClient:
         except (ConnectionException, ModbusIOException, asyncio.TimeoutError):
             if not self._is_shutting_down:
                 _LOGGER.debug(
-                    "Anker Modbus connection error writing INT32 at %d", address
+                    "%s Modbus connection error writing INT32 at %d", self._brand, address
                 )
             return False
         except Exception as err:
             if not self._is_shutting_down:
                 _LOGGER.exception(
-                    "Anker Modbus exception writing INT32 at %d: %s",
+                    "%s Modbus exception writing INT32 at %d: %s",
+                    self._brand,
                     address,
                     err,
                 )
