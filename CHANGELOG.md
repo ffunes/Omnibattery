@@ -6,9 +6,11 @@
 
 - **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
 - **Arrange *Overview*** (D#1114): the *Arrange* button is in the top bar. Move and resize the cards like in *Control*; for example, drag *Daily operation* to the end to have *Energy flow* back near the top. Each browser keeps its own layout, and nothing changes until you move a card. Thanks to @reacherke-ai.
+- **Hide cards in *Overview***: while arranging, the eye of each card hides it, like in *Control*. Hidden cards wait at the end of the page to be shown again.
 
 ### Changed
 
+- **The *SOC · today* chart is always there**: it used to give way to *Savings today*; now it goes under *Weekly energy*. If you do not want it, hide it.
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
 

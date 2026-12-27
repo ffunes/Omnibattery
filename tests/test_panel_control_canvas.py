@@ -33,11 +33,14 @@ const context = vm.createContext({
 const runtime = new vm.SourceTextModule(fs.readFileSync(process.argv[1], 'utf8'), { context });
 await runtime.link(() => { throw new Error('Unexpected external import'); });
 await runtime.evaluate();
-const { fn, args, viewport, arranged } = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { fn, args, viewport, arranged, savings } = JSON.parse(fs.readFileSync(0, 'utf8'));
 // a viewport width = the Overview tab, whose layout depends on it
 context.window = { innerWidth: viewport };
 const panel = Object.assign(Object.create(Panel.prototype), { _ctlGeo: {}, _arrangeMode: arranged },
   viewport ? { _view: 'resumen' } : {});
+panel._ctlCanvas = {};
+panel._cards = { savings: { hidden: savings === 'no data',
+  parentNode: savings === 'hidden by the user' ? {} : panel._ctlCanvas } };
 process.stdout.write(JSON.stringify(panel[fn](...args)));
 })().catch((err) => { console.error(err); process.exit(1); });
 """
@@ -46,12 +49,13 @@ process.stdout.write(JSON.stringify(panel[fn](...args)));
 HEIGHTS = [120, 640, 210, 380, 150, 900, 260, 170, 520, 140, 330, 200]
 
 
-def _call(fn, *args, viewport=None, arranged=False):
+def _call(fn, *args, viewport=None, arranged=False, savings="shown"):
     node = shutil.which("node")
     assert node, "Node is required to execute the shipped frontend"
     result = subprocess.run(
         [node, "--experimental-vm-modules", "-e", HARNESS, str(PANEL)],
-        input=json.dumps({"fn": fn, "args": args, "viewport": viewport, "arranged": arranged}),
+        input=json.dumps({"fn": fn, "args": args, "viewport": viewport, "arranged": arranged,
+                          "savings": savings}),
         text=True,
         capture_output=True,
         timeout=10,
@@ -239,7 +243,7 @@ def _overview_defaults():
 
 
 # Natural heights on a 1440 px laptop: the free one is the power chart's.
-OVERVIEW_H = {"soc": 444, "dailyOperation": 357, "flow": 319, "savings": 420, "daily": 485, "weekly": 220, "power": 226}
+OVERVIEW_H = {"soc": 444, "dailyOperation": 357, "flow": 319, "savings": 420, "daily": 485, "weekly": 220, "socToday": 246, "power": 226}
 
 
 def _overview(geo, order, width, viewport):
@@ -257,12 +261,15 @@ def test_overview_default_layout_reaches_both_edges_at_any_width():
         for wide in ("soc", "dailyOperation"):
             assert (cards[wide]["x"], cards[wide]["w"]) == (0, width)
         assert cards["flow"]["x"] == cards["savings"]["x"] == 0
-        for last in ("weekly", "power"):
+        for last in ("weekly", "socToday", "power"):
             assert cards[last]["x"] + cards[last]["w"] == width
         # neighbours are one gap apart, and the charts start level with the flow
         assert cards["flow"]["w"] + GAP == cards["daily"]["x"] == cards["power"]["x"]
         assert cards["daily"]["x"] + cards["daily"]["w"] + GAP == cards["weekly"]["x"]
         assert cards["flow"]["y"] == cards["daily"]["y"] == cards["weekly"]["y"]
+        # SOC today fits under the weekly chart, next to today's energy
+        assert cards["socToday"]["y"] == cards["weekly"]["y"] + cards["weekly"]["h"] + GAP
+        assert cards["power"]["y"] - cards["daily"]["y"] - cards["daily"]["h"] - GAP <= 1
 
 
 def test_overview_moving_the_plan_to_the_end_brings_the_flow_up():
@@ -274,11 +281,45 @@ def test_overview_moving_the_plan_to_the_end_brings_the_flow_up():
     assert cards["dailyOperation"]["y"] == max(c["y"] for c in cards.values())
 
 
+def test_soc_today_shows_next_to_the_cost_card_and_takes_its_place_without_it():
+    # It used to show only while there was no cost card.
+    source = PANEL.read_text(encoding="utf-8")
+    assert '["weekly", c.weekly], ["socToday", c.mini]' in source
+    under_weekly = {"c": 7, "w": 3, "half": True}
+    under_flow = {"c": 0, "w": 4, "half": True}
+    for savings, saved, place in (
+        ("shown", None, under_weekly),
+        ("no data", None, under_flow),
+        ("hidden by the user", None, under_flow),
+        # moved by the user: the column is theirs, whatever the cost card does
+        ("shown", 0, under_flow),
+        ("hidden by the user", 7, under_weekly),
+    ):
+        got = _call("_overviewPlace", "socToday", saved, viewport=1440, savings=savings)
+        assert got == place, (savings, saved)
+    assert _call("_overviewPlace", "flow", None, viewport=1440) == {"c": 0, "w": 4}
+
+
+def test_overview_cards_can_be_hidden_like_the_control_ones():
+    # each tab its own list, and the one Control had stays valid
+    assert _call("_ctlHiddenKey") == "omnibattery:control-hidden"
+    assert _call("_ctlHiddenKey", viewport=1440) == "omnibattery:overview-hidden"
+    source = PANEL.read_text(encoding="utf-8")
+    assert 'this._ctlScope() === "overview" && this._parkHiddenCards(grid)' in source
+    # the card is locked while arranging, its eye is not
+    eye = source[source.index("      .ctl-hide-btn { display: none;"):]
+    assert "pointer-events: auto;" in eye[: eye.index("}")]
+    # the diagram built anew by its v1/v2 toggle keeps the eye
+    assert 'fresh.querySelector(".card-head").append(card.querySelector(".ctl-hide-btn"))' in source
+    for key in ("ctlHide:", "ctlShow:", "ctlHidden:"):
+        assert source.count(key) == source.count("ctlArrange:"), key
+
+
 def test_overview_on_a_tablet_and_a_phone_only_keeps_the_order():
     # a place and a width saved on a wide window are not used on a narrow one
     geo = {tk: {**g, "c": 5, "w": 4} for tk, g in _overview_defaults().items()}
     tablet = _overview(geo, list(geo), 840, viewport=900)
-    assert {tk for tk, c in tablet.items() if c["w"] != 840} == {"daily", "weekly"}
+    assert {tk for tk, c in tablet.items() if c["w"] != 840} == {"daily", "weekly", "socToday"}
     assert tablet["daily"]["y"] == tablet["weekly"]["y"]
     assert tablet["weekly"]["x"] + tablet["weekly"]["w"] == 840
     phone = _overview(geo, list(geo), 362, viewport=390)

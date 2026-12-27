@@ -247,6 +247,6 @@ def test_the_plan_comes_right_after_the_status_card():
     layout = panel[panel.index("  _renderResumen() {"):]
     layout = layout[: layout.index("\n  }\n")]
     order = [layout.index(card) for card in (
-        "c.soc]", "c.dailyOperation]", "c.flow]", "c.savings]", "c.mini]", "c.daily]", "c.weekly]", "c.power]",
+        "c.soc]", "c.dailyOperation]", "c.flow]", "c.savings]", "c.daily]", "c.weekly]", "c.mini]", "c.power]",
     )]
     assert order == sorted(order)
