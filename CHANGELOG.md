@@ -10,6 +10,7 @@
 ### Changed
 
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
+- **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
 
 ### Fixed
 

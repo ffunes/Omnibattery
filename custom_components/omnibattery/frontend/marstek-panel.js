@@ -6595,13 +6595,13 @@ class MarstekVenusPanel extends HTMLElement {
   _buildDiagBody() {
     const wrap = document.createElement("div");
     wrap.className = "soc-diag";
-    // What the system is doing, one row per battery, and what the plan does next.
+    // What the system is doing, what the plan does next, and one row per battery.
     const now = document.createElement("div");
     now.className = "soc-now";
     now.innerHTML =
       `<div class="now-head"><i class="now-dot"></i><span>—</span></div>` +
-      `<div class="now-bats diag-grid"></div><div class="now-next muted" hidden></div>`;
-    const [head, bats, next] = now.children;
+      `<div class="now-next muted" hidden></div><div class="now-bats diag-grid"></div>`;
+    const [head, next, bats] = now.children;
     this._linkMoreInfo(head, this._sysEntityId(K.integration));
     this._r.now = { dot: head.firstChild, text: head.lastChild, bats, next, chips: [] };
 
@@ -10195,7 +10195,7 @@ class MarstekVenusPanel extends HTMLElement {
       /* On a narrow phone a long name is cut, never the charge level. */
       .now-bats .diag-cell-label { display: flex; gap: 8px; }
       .now-bats b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
-      .now-next { padding-top: 4px; font-size: 13px; }
+      .now-next { padding: 0 0 4px 21px; font-size: 13px; } /* under the headline's text, not its dot */
       .now-bats[hidden], .now-next[hidden] { display: none; }
       .diag-all > summary { display: flex; align-items: center; gap: 10px; padding: 9px 0; cursor: pointer; font-size: 13px; color: var(--ink-mid); list-style: none; }
       .diag-all > summary::-webkit-details-marker { display: none; }
