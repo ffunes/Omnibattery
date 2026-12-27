@@ -79,6 +79,36 @@ def test_export_does_not_discount(monkeypatch):
     assert t.window_import_kwh == pytest.approx(after_import + 0.00025)
 
 
+@pytest.mark.parametrize("meter_w, car_w, imported, exported, window", [
+    (30.0, 6400.0, 6.43, 0.0, 0.03),      # the car alone is the import
+    (-2000.0, 6400.0, 4.4, 0.0, 0.0),     # the car takes the surplus: nothing is exported
+    (-2000.0, 1500.0, 0.0, 0.5, 0.0),     # only what the car leaves is exported
+])
+def test_a_car_outside_the_sensor_counts_in_the_day_and_not_in_the_window(
+    monkeypatch, meter_w, car_w, imported, exported, window
+):
+    import asyncio
+
+    t = _tracker()
+    t._controller = SimpleNamespace(
+        _apply_meter_transform=lambda state: state, consumption_sensor="sensor.grid",
+        _external_loads=SimpleNamespace(unmetered_power_w=lambda: car_w),
+        _daily_grid_import_energy_kwh=0.0, _daily_grid_export_energy_kwh=0.0,
+    )
+    t._hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: meter_w))
+    t._daily_grid_last_time = t._daily_grid_last_power_kw = None
+    clock = iter([0.0, 3600.0])
+    monkeypatch.setattr(
+        "custom_components.omnibattery.tracking.consumption_tracker.monotonic",
+        lambda: next(clock),
+    )
+    for _ in range(2):
+        asyncio.run(t.accumulate_daily_grid_energy(now=Q0 + timedelta(seconds=40)))
+    assert t._controller._daily_grid_import_energy_kwh == pytest.approx(imported)
+    assert t._controller._daily_grid_export_energy_kwh == pytest.approx(exported)
+    assert t.window_import_kwh == pytest.approx(window)
+
+
 # --- Validity --------------------------------------------------------------------------
 
 def test_a_restart_mid_quarter_is_not_trusted_until_the_next_boundary():

@@ -6,6 +6,20 @@
 
 - **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
 
+## [2.1.0b8] - Unreleased
+
+### Added
+
+- **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
+
+### Fixed
+
+- **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
+- **AlphaESS Modbus errors** (#1110, PR#1112): the log now names AlphaESS instead of Anker. Thanks to @mvanhorn, and to @stefanduiker88 for the report.
+- **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
+- **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
+- **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
+
 ## [2.1.0b7] - 2026-12-26
 
 ### Changed

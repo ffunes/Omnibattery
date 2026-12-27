@@ -30,6 +30,7 @@ from ..const import (
     MULTI_BATTERY_LAST_JOIN_SECONDS,
     MULTI_BATTERY_MAX_ACTIVATION,
     MULTI_BATTERY_MIN_ACTIVATION,
+    MULTI_BATTERY_MIN_CHARGE_SHARE_W,
     MULTI_BATTERY_SELECTION_HOLD_SECONDS,
 )
 from .charge_order import charge_allocation_weights, charge_order
@@ -128,6 +129,8 @@ class PowerDistribution:
         battery finishing first and the slowest running out of daylight — see
         :func:`~.charge_order.charge_allocation_weights`. Either way a battery
         that would exceed its limit is capped and the excess redistributed.
+        No battery is left charging on a trickle, see
+        :meth:`_raise_small_charge_shares`.
 
         Returns dict mapping coordinator -> power (int, rounded to 5W).
         """
@@ -193,6 +196,9 @@ class PowerDistribution:
             if c not in allocation:
                 allocation[c] = 0
 
+        if is_charging:
+            allocation = self._raise_small_charge_shares(allocation, weights, limits)
+
         # Preserve the normal selector and proportional distribution exactly.
         # Three-phase protection is a final aggregate cap on that plan: it must
         # never activate an unselected battery or move rejected power elsewhere.
@@ -212,6 +218,37 @@ class PowerDistribution:
             )
 
         return allocation
+
+    def _raise_small_charge_shares(self, allocation: dict, weights: dict, limits: dict) -> dict:
+        """Give every charging battery at least MULTI_BATTERY_MIN_CHARGE_SHARE_W.
+
+        Or its own limit, when lower. It comes out of what the others have above
+        their own minimum, so the total stays the same. A full battery (no
+        weight) stays at 0.
+
+        shortcut: a charge too small for everyone's minimum is shared in
+        proportion to the minimums, so each gets less than it; stop the smallest
+        battery in the selector, with hysteresis, if that range matters.
+        """
+        minimum = {
+            c: min(MULTI_BATTERY_MIN_CHARGE_SHARE_W, limits[c]) if weights[c] > 0 else 0
+            for c in allocation
+        }
+        total = sum(allocation.values())
+        if total < sum(minimum.values()):
+            scale = total / sum(minimum.values())
+            minimum = {c: watts * scale for c, watts in minimum.items()}
+
+        missing = sum(max(0, minimum[c] - watts) for c, watts in allocation.items())
+        if missing < 1:  # not 0: float noise, and then nobody may have any spare
+            return allocation
+        spare = sum(max(0, watts - minimum[c]) for c, watts in allocation.items())
+        return {
+            c: self._round_to_5w(
+                minimum[c] + max(0, watts - minimum[c]) * (1 - missing / spare)
+            )
+            for c, watts in allocation.items()
+        }
 
     def _select_batteries_for_operation(
         self,

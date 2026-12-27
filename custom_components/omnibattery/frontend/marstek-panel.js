@@ -2516,6 +2516,12 @@ class MarstekVenusPanel extends HTMLElement {
   _allowAggregateSolar(socObj) {
     return Boolean(socObj && socObj.attributes && socObj.attributes.aggregate_solar);
   }
+  _excludedEnabled(device) {
+    const live = device.enabled_entity ? this._hass.states[device.enabled_entity] : null;
+    if (live && live.state === "on") return true;
+    if (live && live.state === "off") return false;
+    return device.enabled !== false;
+  }
   /** Sum live power (W) of every enabled excluded device. Configuration comes
    *  from the panel payload so disabling a control entity cannot remove a load
    *  from the diagram. A loaded Enabled switch overrides the persisted value,
@@ -2546,13 +2552,7 @@ class MarstekVenusPanel extends HTMLElement {
     let hasEv = false;
     let evActive = false; // no-telemetry charger reporting "charging" on its state sensor
     for (const device of devices) {
-      let enabled = device.enabled !== false;
-      const enabledState = device.enabled_entity
-        ? hass.states[device.enabled_entity]
-        : null;
-      if (enabledState && enabledState.state === "on") enabled = true;
-      else if (enabledState && enabledState.state === "off") enabled = false;
-      if (!enabled) continue;
+      if (!this._excludedEnabled(device)) continue;
       const isEv = device.is_ev_charger === true;
       if (isEv) {
         hasEv = true;
@@ -4701,6 +4701,8 @@ class MarstekVenusPanel extends HTMLElement {
       solarForecast: this._dailyOperationValueAt(snapshot.forecastSolar, index),
       consumptionActual: this._dailyOperationValueAt(snapshot.actualConsumption, index),
       consumptionForecast: this._dailyOperationValueAt(snapshot.forecastConsumption, index),
+      evActual: this._dailyOperationValueAt(snapshot.actualEv, index),
+      evForecast: this._dailyOperationValueAt(snapshot.plannedEv, index),
       socActual: this._dailyOperationValueAt(snapshot.actualSoc, index),
       socForecast,
       solarMargin: this._dailyOperationSolarMarginAt(snapshot, snapshot.forecastSolar, index),
@@ -4785,6 +4787,8 @@ class MarstekVenusPanel extends HTMLElement {
     if (item.solarMargin > 0) parts.push(`${this._t("dailyOperationSolarMargin")}: ${this._dailyOperationFormatKwh(item.solarMargin)}`);
     if (item.consumptionActual != null) parts.push(`${this._t("dailyOperationConsumption")} (${this._t("dailyOperationReal")}): ${this._dailyOperationFormatKwh(item.consumptionActual)}`);
     if (item.consumptionForecast != null) parts.push(`${this._t("dailyOperationConsumption")} (${this._t("dailyOperationForecast")}): ${this._dailyOperationFormatKwh(item.consumptionForecast)}`);
+    if (item.evActual != null) parts.push(`${this._t("dailyOperationEv")} (${this._t("dailyOperationReal")}): ${this._dailyOperationFormatKwh(item.evActual)}`);
+    if (item.evForecast != null) parts.push(`${this._t("dailyOperationEv")} (${this._t("dailyOperationForecast")}): ${this._dailyOperationFormatKwh(item.evForecast)}`);
     for (const load of item.plannedLoad) parts.push(this._dailyOperationPlannedLoadText(load).join(": "));
     if (item.socActual != null) parts.push(`${this._t("dailyOperationSoc")} (${this._t("dailyOperationReal")}): ${this._nf(item.socActual, 1)} %`);
     if (item.socForecast != null) parts.push(`${this._t("dailyOperationSoc")} (${this._t("dailyOperationForecast")}): ${this._nf(item.socForecast, 1)} %`);
@@ -4849,10 +4853,12 @@ class MarstekVenusPanel extends HTMLElement {
     const useForecast = item.status === "forecast";
     const solar = useForecast ? item.solarForecast : item.solarActual;
     const consumption = useForecast ? item.consumptionForecast : item.consumptionActual;
+    const ev = useForecast ? item.evForecast : item.evActual;
     const soc = useForecast ? item.socForecast : item.socActual;
     if (solar != null) rows.push(row(this._t("dailyOperationSolar"), this._dailyOperationFormatKwh(solar)));
     if (item.solarMargin > 0) rows.push(row(this._t("dailyOperationSolarMargin"), this._dailyOperationFormatKwh(item.solarMargin)));
     if (consumption != null) rows.push(row(this._t("dailyOperationConsumption"), this._dailyOperationFormatKwh(consumption)));
+    if (ev != null) rows.push(row(this._t("dailyOperationEv"), this._dailyOperationFormatKwh(ev)));
     for (const load of item.plannedLoad) rows.push(row(...this._dailyOperationPlannedLoadText(load)));
     if (soc != null) rows.push(row(this._t("dailyOperationSoc"), `${this._nf(soc, 1)} %`));
     if (item.socMargin != null) rows.push(row(this._t("dailyOperationSocMargin"), `${this._nf(item.socMargin, 1)} %`));
@@ -5870,15 +5876,16 @@ class MarstekVenusPanel extends HTMLElement {
     this._updateSavingsMonths(byKey, money, solar != null);
   }
 
-  /** Calendar months, newest first; rebuilt only when the figures change. */
+  /** Calendar months, newest first; rebuilt only when the figures change. The
+   *  key lives in _r, so a card built anew (tab change) is filled again. */
   _updateSavingsMonths(byKey, money, withSolar) {
     const history = this._stateFor(byKey, K.sysSavingsHistory);
     const months = (history && history.attributes && history.attributes.months) || [];
     const details = this._r.savBody.querySelector(".sav-by-month");
     details.hidden = months.length === 0;
     const key = JSON.stringify([months, withSolar, this._lang()]);
-    if (key === this._savMonthsKey) return;
-    this._savMonthsKey = key;
+    if (key === this._r.savMonthsKey) return;
+    this._r.savMonthsKey = key;
     const cell = (text, cls) => `<span class="${cls}">${text}</span>`;
     const head = [cell(this._t("savMonth"), "muted"), cell(this._t("savColBattery"), "muted num")];
     if (withSolar) head.push(cell(this._t("savColSolar"), "muted num"), cell(this._t("savColTotal"), "muted num"));
@@ -6097,10 +6104,11 @@ class MarstekVenusPanel extends HTMLElement {
     for (const s of series) {
       if (!s.data || s.data.length < 2) continue;
       const d = s.data
-        .map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1))
+        .map((v, i) => v == null ? "" // a gap
+          : (i && s.data[i - 1] != null ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1))
         .join(" ");
       paths +=
-        `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ` +
+        `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ` +
         `vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
     return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" width="100%" height="100%">${g}${paths}</svg>`;
@@ -6271,7 +6279,7 @@ class MarstekVenusPanel extends HTMLElement {
       .join("");
   }
 
-  // ----- Potencias (24 h, up to 4 series) -----
+  // ----- Potencias (24 h, up to 5 series) -----
   _buildPowerHistoryCard() {
     const { card, head } = this._card(this._t("cardPower"), "mdi:flash");
     card.classList.add("chart-card");
@@ -6304,6 +6312,9 @@ class MarstekVenusPanel extends HTMLElement {
       { key: "solar", label: this._t("solar"), color: "var(--solar)" },
       { key: "home", label: this._t("home"), color: "var(--home)" },
       { key: "battery", label: this._t("battery"), color: "var(--battery)" },
+      // Colored as in the daily operation chart. Wide and under the grid: a car
+      // charging at night is nearly the same line.
+      { key: "ev", label: this._t("dailyOperationEv"), color: "var(--grid)", width: 5 },
       { key: "grid", label: this._t("grid"), color: "var(--flow-purple)" }, // as in the energy charts; blue is discharge
     ];
     const avail = ps
@@ -6315,7 +6326,7 @@ class MarstekVenusPanel extends HTMLElement {
       plot.__hv = null;
       return;
     }
-    const fullSeries = avail.map((d) => ({ color: d.color, data: ps[d.key].map((v) => (v == null ? 0 : v)) }));
+    const fullSeries = avail.map((d) => ({ color: d.color, width: d.width, data: ps[d.key].map((v) => (v == null && d.key !== "ev" ? 0 : v)) }));
     // Anchor each sample to its real time-of-day so a partial day (e.g. 03:00)
     // only fills the left of the fixed 00–24 axis instead of stretching across it.
     const startS = this._dayStartEpoch() / 1000;
@@ -6333,7 +6344,7 @@ class MarstekVenusPanel extends HTMLElement {
       if (idx.length >= 2) {
         const sp = z.hi - z.lo || 1;
         xs = idx.map((i) => (fullXs[i] - z.lo) / sp);
-        series = fullSeries.map((s) => ({ color: s.color, data: idx.map((i) => s.data[i]) }));
+        series = fullSeries.map((s) => ({ ...s, data: idx.map((i) => s.data[i]) }));
         times = t ? idx.map((i) => t[i]) : null;
       }
     }
@@ -7306,7 +7317,7 @@ class MarstekVenusPanel extends HTMLElement {
     }
   }
 
-  /** 24 h power history for the Potencias chart (Solar/Casa/Batería/Red, kW). */
+  /** 24 h power history for the Potencias chart (Solar/Casa/Batería/Red/Coche, kW). */
   async _fetchPowerHistory() {
     if (!this._hass || !this._hass.callWS) return;
     const cfg = this._panelConfig;
@@ -7326,6 +7337,10 @@ class MarstekVenusPanel extends HTMLElement {
     if (sysCh) ids.add(sysCh);
     if (sysDis) ids.add(sysDis);
     acIds.forEach((x) => x && ids.add(x));
+    const cars = (cfg.excluded_devices || []).filter(
+      (d) => d.is_ev_charger === true && d.power_sensor && this._excludedEnabled(d)
+    );
+    cars.forEach((car) => ids.add(car.power_sensor));
     if (!ids.size) { this._powerSeries = null; this._drawPowerHistory(); return; }
     const { grid, startISO } = this._historyGrid();
     const idList = [...ids];
@@ -7351,7 +7366,7 @@ class MarstekVenusPanel extends HTMLElement {
     const sample = (id) =>
       this._sampleStatisticsToGrid(statistics, id, grid) || this._sampleToGrid(history, id, grid);
     const solar = cfg.solar_entity ? sample(cfg.solar_entity) : null;
-    const home = homeEid ? sample(homeEid) : null;
+    let home = homeEid ? sample(homeEid) : null;
     let gridS = cfg.grid_entity ? sample(cfg.grid_entity) : null;
     // Match the integration's +import / -export convention for an inverted meter.
     if (gridS && cfg.grid_inverted) gridS = gridS.map((v) => (v == null ? v : -v));
@@ -7367,7 +7382,22 @@ class MarstekVenusPanel extends HTMLElement {
       const samples = acIds.map(sample).filter(Boolean);
       if (samples.length) battery = grid.map((_, i) => -samples.reduce((a, s) => a + (s[i] || 0), 0));
     }
-    this._powerSeries = { t: grid, solar, home, grid: gridS, battery };
+    // The car has its own line, as in the energy flow: out of a home sensor
+    // that counts it, and on top of a meter that does not see it.
+    let ev = null;
+    for (const car of cars) {
+      const watts = sample(car.power_sensor);
+      if (!watts) continue;
+      ev = grid.map((_, i) => ((ev && ev[i]) || 0) + (watts[i] || 0));
+      if (home && car.included_in_consumption !== false) {
+        home = home.map((v, i) => (v == null ? v : Math.max(0, v - (watts[i] || 0))));
+      }
+      if (gridS && car.outside_grid_meter === true) {
+        gridS = gridS.map((v, i) => (v == null ? v : v + (watts[i] || 0)));
+      }
+    }
+    if (ev) ev = ev.map((v) => (v > 0.05 ? v : null)); // drawn only while it charges
+    this._powerSeries = { t: grid, solar, home, grid: gridS, battery, ev };
     this._drawPowerHistory();
   }
 

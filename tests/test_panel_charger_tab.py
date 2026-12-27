@@ -198,6 +198,45 @@ def test_diagram_grid_is_the_meter_plus_a_charger_outside_it(tmp_path):
     assert out["inside"] == pytest.approx({"grid": 7.3, "home": 0.9, "ev": 6.4})
 
 
+POWER_HARNESS = GRID_HARNESS[:GRID_HARNESS.index("const model =")] + r"""
+const chart = async (outside, extra = {}) => {
+  const inst = Object.create(ctx.__cls.prototype);
+  inst._panelConfig = { grid_entity: "sensor.grid", home_entity: "sensor.home", excluded_devices: [{
+    power_sensor: "sensor.car", enabled: true, is_ev_charger: true,
+    included_in_consumption: !outside, outside_grid_meter: outside, ...extra }] };
+  // the car has no statistics, only history: 6.4 kW, the house 0.9 kW
+  const mean = { "sensor.grid": outside ? 900 : 7300, "sensor.home": outside ? 900 : 7300 };
+  const start = Date.now() - 86400000;
+  inst._hass = { entities: {}, states: { "sensor.grid": w(0), "sensor.home": w(0), "sensor.car": w(0), "switch.car": w(0) },
+    callWS: async (msg) => msg.type === "recorder/statistics_during_period"
+      ? Object.fromEntries(Object.entries(mean).map(([id, v]) => [id, [{ start, mean: v }]]))
+      : Object.fromEntries(msg.entity_ids.map((id) => [id, [{ s: "6400", lu: start / 1000 }]])) };
+  inst._hass.states["switch.car"].state = "off";
+  inst._drawPowerHistory = () => {};
+  await inst._fetchPowerHistory();
+  const last = (line) => line && line[line.length - 1];
+  const { home, grid, ev } = inst._powerSeries;
+  return { home: last(home), grid: last(grid), ev: last(ev) };
+};
+(async () => console.log(JSON.stringify({ outside: await chart(true), inside: await chart(false),
+  off: await chart(false, { enabled_entity: "switch.car" }) })))();
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_power_chart_draws_the_car_apart_from_the_home(tmp_path):
+    script = tmp_path / "p.js"
+    script.write_text(POWER_HARNESS, encoding="utf-8")
+    out = json.loads(subprocess.run(
+        ["node", str(script), str(PANEL)], capture_output=True, text=True, check=True,
+    ).stdout)
+    # same figures as the flow diagram, whichever side of the meter the car is on
+    assert out["outside"] == pytest.approx({"home": 0.9, "grid": 7.3, "ev": 6.4})
+    assert out["inside"] == pytest.approx({"home": 0.9, "grid": 7.3, "ev": 6.4})
+    # a device switched off is not drawn, as in the diagram
+    assert out["off"] == {"home": 7.3, "grid": 7.3, "ev": None}
+
+
 def test_daily_chart_draws_the_car_series():
     source = PANEL.read_text(encoding="utf-8")
     for needle in ('pickOperation(["actual_ev_kwh"])', 'pickOperation(["planned_ev_kwh"])',

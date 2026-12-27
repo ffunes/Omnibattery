@@ -50,6 +50,7 @@ from .consumption_profile import (
     _interval_index,
     _local_segments,
 )
+from .savings_tracker import split_energy
 from .solar_profile import SolarProfileTracker
 
 if TYPE_CHECKING:
@@ -180,6 +181,9 @@ class ConsumptionTracker:
     window_import_kwh: float = 0.0
     window_sample_at: datetime | None = None
     window_valid: bool = False
+
+    # Power the grid sensor missed (a car outside it) at the last grid sample.
+    _daily_grid_last_unseen_w: float = 0.0
 
     def __init__(
         self,
@@ -1444,8 +1448,10 @@ class ConsumptionTracker:
 
         Sign convention of the consumption sensor: positive = importing from the
         grid, negative = exporting to it. Each half integrates separately so the
-        panel can show both totals. The import half also feeds the 15-min
-        window (``update_grid_window``); export never discounts it.
+        panel can show both totals. They include the loads the sensor does not
+        see (a car outside it), as the savings do. The 15-min window
+        (``update_grid_window``) takes the sensor's import alone, the reading
+        the control regulates on; export never discounts it.
         """
         ctrl = self._controller
         local_now = now or dt_util.now()
@@ -1460,47 +1466,28 @@ class ConsumptionTracker:
             return
         # Off-grid mode means no grid: the alternate meter is the island's
         # source (the grid-forming battery), never an import or an export.
+        unseen_w = 0.0
+        loads = getattr(ctrl, "_external_loads", None)
         if getattr(ctrl, "offgrid_mode_enabled", False):
             grid_w = 0.0
-        power_kw = grid_w / 1000.0
+        elif loads is not None:
+            unseen_w = loads.unmetered_power_w()
         now = monotonic()
         imported_kwh = 0.0
         interval_s = None
-        # Trapezoidal rule with zero-crossing split: when the meter sign flips
-        # between samples (import↔export), the interval is split at the crossing so
-        # each half is booked to the correct side instead of misclassifying the
-        # whole interval by the start sample's sign.
         if self._daily_grid_last_time is not None and self._daily_grid_last_power_kw is not None:
-            dt_hours = (now - self._daily_grid_last_time) / 3600.0
-            interval_s = dt_hours * 3600.0
-            if dt_hours > 0:
-                prev_kw = self._daily_grid_last_power_kw
-                curr_kw = power_kw
-                if (prev_kw >= 0) == (curr_kw >= 0):
-                    kwh = (prev_kw + curr_kw) / 2.0 * dt_hours
-                    if kwh >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh
-                        imported_kwh += kwh
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh
-                else:
-                    frac = abs(prev_kw) / (abs(prev_kw) + abs(curr_kw))
-                    dt_first = dt_hours * frac
-                    dt_second = dt_hours - dt_first
-                    kwh_first = prev_kw / 2.0 * dt_first
-                    kwh_second = curr_kw / 2.0 * dt_second
-                    if kwh_first >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh_first
-                        imported_kwh += kwh_first
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh_first
-                    if kwh_second >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh_second
-                        imported_kwh += kwh_second
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh_second
+            interval_s = now - self._daily_grid_last_time
+            hours = interval_s / 3600.0
+            last_w = self._daily_grid_last_power_kw * 1000.0
+            imported_kwh, _ = split_energy(last_w, grid_w, hours)
+            total_import, total_export = split_energy(
+                last_w + self._daily_grid_last_unseen_w, grid_w + unseen_w, hours
+            )
+            ctrl._daily_grid_import_energy_kwh += total_import
+            ctrl._daily_grid_export_energy_kwh += total_export
         self._daily_grid_last_time = now
-        self._daily_grid_last_power_kw = power_kw
+        self._daily_grid_last_power_kw = grid_w / 1000.0
+        self._daily_grid_last_unseen_w = unseen_w
         self.update_grid_window(local_now, imported_kwh, interval_s)
 
     def update_grid_window(

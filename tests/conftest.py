@@ -15,6 +15,8 @@ To opt a future test into loading the integration, request the
 from __future__ import annotations
 
 import asyncio
+import socket
+import struct
 import sys
 import time
 
@@ -48,6 +50,21 @@ def pytest_configure(config: pytest.Config) -> None:
 
     pytest_socket.disable_socket = lambda *args, **kwargs: None  # type: ignore[assignment]
     pytest_socket.enable_socket()
+
+    # Every event loop opens a local TCP pair, whose ports Windows keeps in
+    # TIME_WAIT after the close. Two runs in a row nearly fill the 16384 ports,
+    # and a pair that gets the ports of an old one waits in accept() for ever:
+    # the worker dies at the timeout on whatever test it had. SO_LINGER 0
+    # closes them with no TIME_WAIT.
+    socketpair = socket.socketpair
+
+    def _socketpair_without_time_wait(*args, **kwargs):
+        pair = socketpair(*args, **kwargs)
+        for sock in pair:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("hh", 1, 0))
+        return pair
+
+    socket.socketpair = _socketpair_without_time_wait  # type: ignore[assignment]
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:

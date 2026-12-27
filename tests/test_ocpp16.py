@@ -85,8 +85,11 @@ def _free_port():
 
 @pytest.fixture
 async def server():
-    srv = OcppServer(hass=None, port=_free_port(), host="127.0.0.1")
-    assert await srv.async_start()
+    for _ in range(5):  # another process may take the free port first
+        srv = OcppServer(hass=None, port=_free_port(), host="127.0.0.1")
+        if started := await srv.async_start():
+            break
+    assert started, srv.error
     yield srv
     await srv.async_stop()
 

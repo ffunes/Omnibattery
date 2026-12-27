@@ -538,8 +538,82 @@ def test_the_head_battery_reaches_its_own_rating():
         _battery("Marstek", capacity=15.36, soc=21, limit_w=2500),
         _battery("Huawei", capacity=13.8, soc=97, limit_w=7000, dc_coupled=True),
     ]
-    assert _split(batteries, 2500)["Marstek"] == 2420    # the old, capped figure
+    # The old, capped figure: 2500 less the hybrid's 200 W minimum.
+    assert _split(batteries, 2500)["Marstek"] == 2300
     assert _split(batteries, 6828)["Marstek"] == 2500    # the whole surplus
+
+
+# ----------------------------------------------------------------------
+# no battery is left charging on a trickle
+# ----------------------------------------------------------------------
+def test_a_nearly_full_battery_is_not_left_on_a_trickle():
+    """Seen live on 2026-12-27: a Venus at 96 %, held to 200 W by its voltage
+    taper, got 4 % of the surplus. Of those 55 W about 20 reached the cells."""
+    batteries = [
+        _battery("Venus", capacity=5.12, soc=96, limit_w=200),
+        _battery("Zendure", capacity=5.28, soc=16, limit_w=2400),
+    ]
+    assert _split(batteries, 1250) == {"Venus": 200, "Zendure": 1050}
+
+
+def test_a_battery_that_takes_less_than_the_minimum_gets_all_it_takes():
+    batteries = [
+        _battery("Venus", capacity=5.12, soc=96, limit_w=100),
+        _battery("Zendure", capacity=5.28, soc=16, limit_w=2400),
+    ]
+    assert _split(batteries, 1250) == {"Venus": 100, "Zendure": 1150}
+
+
+def test_the_minimum_comes_out_of_what_the_others_have_above_theirs():
+    batteries = [
+        _battery("A", capacity=10.0, soc=98, limit_w=2500),   # 0.2 kWh left
+        _battery("B", capacity=10.0, soc=80, limit_w=2500),   # 2.0
+        _battery("C", capacity=10.0, soc=20, limit_w=2500),   # 8.0
+    ]
+    split = _split(batteries, 1100)
+    assert split["A"] == 200
+    assert split["B"] >= 200
+    assert split["C"] > split["B"]
+    assert sum(split.values()) == pytest.approx(1100, abs=5)
+
+
+@pytest.mark.parametrize("watts", [100, 200, 300, 395, 400, 405, 600, 1250, 2590, 2600])
+def test_the_minimum_never_changes_the_total(watts):
+    batteries = [
+        _battery("Venus", capacity=5.12, soc=96, limit_w=200),
+        _battery("Zendure", capacity=5.28, soc=16, limit_w=2400),
+    ]
+    split = _split(batteries, watts)
+    assert sum(split.values()) == pytest.approx(watts, abs=5)
+    assert split["Venus"] <= 200 and split["Zendure"] <= 2400
+
+
+def test_the_shares_do_not_jump_around_the_point_where_everyone_has_the_minimum():
+    """A jump there would swap power between two batteries that answer at
+    different speeds each time the surplus wobbles across it."""
+    batteries = [
+        _battery("Venus", capacity=5.12, soc=96, limit_w=200),
+        _battery("Zendure", capacity=5.28, soc=16, limit_w=2400),
+    ]
+    shares = [_split(batteries, watts)["Venus"] for watts in range(200, 700, 10)]
+    assert max(abs(b - a) for a, b in zip(shares, shares[1:])) <= 10
+
+
+def test_alike_batteries_on_a_small_charge_still_share_evenly():
+    batteries = [_battery(n, capacity=10.0, soc=50, limit_w=2500) for n in "ABC"]
+    for watts in range(5, 700, 5):
+        assert len(set(_split(batteries, watts).values())) == 1
+
+
+def test_the_minimum_is_for_charging_only():
+    batteries = [
+        _battery("Venus", capacity=5.12, soc=50, limit_w=2500),
+        _battery("Zendure", capacity=5.28, soc=50, limit_w=100),
+    ]
+    allocation = _distributor(batteries)._distribute_power_by_limits(
+        1300, batteries, is_charging=False
+    )
+    assert {c.name: allocation[c] for c in batteries} == {"Venus": 1250, "Zendure": 50}
 
 
 # ----------------------------------------------------------------------
