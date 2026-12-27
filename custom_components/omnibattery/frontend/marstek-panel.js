@@ -268,6 +268,7 @@ const I18N = {
     ctlLock: "Bloqueja els controls", ctlUnlock: "Desbloqueja els controls",
     ctlArrange: "Reordena", ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
+    ctlHide: "Amaga la targeta", ctlShow: "Mostra la targeta", ctlHidden: "Targetes amagades",
     live: "En directe",
     evCharger: "Carregador VE",
     evChargerInHome: "Carregador VE (inclòs a Casa)",
@@ -368,6 +369,7 @@ const I18N = {
     ctlLock: "Steuerelemente sperren", ctlUnlock: "Steuerelemente entsperren",
     ctlArrange: "Anordnen", ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
+    ctlHide: "Karte ausblenden", ctlShow: "Karte einblenden", ctlHidden: "Ausgeblendete Karten",
     live: "Live",
     evCharger: "E-Auto-Lader",
     evChargerInHome: "E-Auto-Lader (in Haus enthalten)",
@@ -468,6 +470,7 @@ const I18N = {
     ctlLock: "Verrouiller les commandes", ctlUnlock: "Déverrouiller les commandes",
     ctlArrange: "Réorganiser", ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
+    ctlHide: "Masquer la carte", ctlShow: "Afficher la carte", ctlHidden: "Cartes masquées",
     live: "En direct",
     evCharger: "Chargeur VE",
     evChargerInHome: "Chargeur VE (inclus dans Maison)",
@@ -568,6 +571,7 @@ const I18N = {
     ctlLock: "Bediening vergrendelen", ctlUnlock: "Bediening ontgrendelen",
     ctlArrange: "Herschikken", ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
+    ctlHide: "Kaart verbergen", ctlShow: "Kaart tonen", ctlHidden: "Verborgen kaarten",
     live: "Live",
     evCharger: "EV-lader",
     evChargerInHome: "EV-lader (inbegrepen in Huis)",
@@ -1481,6 +1485,7 @@ const OVERVIEW_GEO = {
   savings: { c: 0, w: 4 },
   daily: { c: 4, w: 3, half: true },
   weekly: { c: 7, w: 3, half: true },
+  socToday: { c: 7, w: 3, half: true }, // see _overviewPlace
   power: { c: 4, w: 6 },
 };
 
@@ -3706,12 +3711,10 @@ class MarstekVenusPanel extends HTMLElement {
     stack.className = "res-stack";
     // Default order; OVERVIEW_GEO says where each one goes: status and plan on
     // top, then the flow and the cost on the left and the charts on the right.
-    // SOC today only stands in for the cost card while there is no price source
-    // (the daily operation chart draws the SOC), so both share one place.
     const cards = [
       ["soc", c.soc], ["dailyOperation", c.dailyOperation],
-      ["flow", c.flow], ["savings", c.savings], ["savings", c.mini],
-      ["daily", c.daily], ["weekly", c.weekly], ["power", c.power],
+      ["flow", c.flow], ["savings", c.savings],
+      ["daily", c.daily], ["weekly", c.weekly], ["socToday", c.mini], ["power", c.power],
     ];
     for (const [tk, card] of cards) stack.appendChild(card).dataset.tk = tk;
     return this._canvasView(stack);
@@ -5457,6 +5460,7 @@ class MarstekVenusPanel extends HTMLElement {
       const fresh = this._buildFlowCard();
       fresh.dataset.tk = card.dataset.tk;
       card.replaceWith(fresh);
+      fresh.querySelector(".card-head").append(card.querySelector(".ctl-hide-btn"));
       this._watchCanvasCard(fresh);
       this._cards.flow = fresh;
       this._patch(this._model());
@@ -5781,7 +5785,8 @@ class MarstekVenusPanel extends HTMLElement {
   _buildSavingsCard() {
     const { card } = this._card(this._t("cardSavings"), "mdi:piggy-bank-outline");
     card.classList.add("savings-card");
-    card.hidden = true;
+    // right from the start: the place of SOC today depends on it
+    card.hidden = this._num(this._stateFor(this._index().byKey, K.sysDailySavings)) == null;
     const body = document.createElement("div");
     body.className = "sav-body";
     const fig = (cls) => `
@@ -5827,7 +5832,6 @@ class MarstekVenusPanel extends HTMLElement {
     const day = this._stateFor(byKey, K.sysDailySavings);
     const saving = this._num(day);
     card.hidden = saving == null;
-    if (this._cards && this._cards.mini) this._cards.mini.hidden = saving != null || this._noBatteries();
     if (saving == null) return;
     const body = this._r.savBody;
     const symbol = this._dailyOperationPriceUnit().replace("/kWh", "");
@@ -6029,6 +6033,7 @@ class MarstekVenusPanel extends HTMLElement {
     card.appendChild(sparkWrap);
     card.appendChild(axis);
     card.appendChild(this._buildZoomBar(sparkWrap, "soc"));
+    this._r.miniCard = card;
     this._r.miniPct = pct;
     this._r.miniSpark = sparkWrap;
     this._r.miniAxis = axis;
@@ -6861,6 +6866,7 @@ class MarstekVenusPanel extends HTMLElement {
     const r = this._r;
     if (!r.flowSvg) return; // not on Resumen
     if (!m.hasBattery) this._hideBatteryParts(r);
+    r.miniCard.hidden = !m.hasBattery;
     const p = (kw) => {
       const f = this._fmtPower(Math.abs(kw * 1000));
       return f.v + (f.u ? " " + f.u : "");
@@ -7735,21 +7741,23 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   /** Overview, Batteries and Car tabs: their cards on the Control tab's canvas,
-   *  with its arrange bar (move, resize, lock), saved per browser under the
-   *  tab's own keys (see _ctlScope). Cards are keyed by device id, or by name
-   *  in Overview. */
+   *  with its arrange bar (move, resize, lock; hide in Overview), saved per
+   *  browser under the tab's own keys (see _ctlScope). Cards are keyed by device
+   *  id, or by name in Overview. */
   _canvasView(grid) {
     const order = this._loadCtlOrder() || [];
     const rank = (c) => (order.indexOf(c.dataset.tk) + 1) || order.length + 1;
     // saved order first; a new card keeps its place after them (stable sort)
     [...grid.children].sort((a, b) => rank(a) - rank(b)).forEach((c) => grid.appendChild(c));
     if (this._ctlRO) this._ctlRO.disconnect(); // the previous canvas is gone
+    const hidden = this._ctlScope() === "overview" && this._parkHiddenCards(grid);
     this._initCanvas(grid);
     const root = document.createElement("div");
     root.className = "ctl-root";
     this._ctlRoot = root;
     root.appendChild(this._buildArrangeBar(grid));
     root.appendChild(grid);
+    if (hidden) root.appendChild(hidden);
     return root;
   }
 
@@ -8475,8 +8483,21 @@ class MarstekVenusPanel extends HTMLElement {
       if (this._barSlot) this._barSlot.innerHTML = "";
       return wrap;
     }
-    // Hidden cards move to their own stack BEFORE layout so the canvas only
-    // places the visible ones. Each card gets its eye toggle (arrange mode only).
+    const hidden = this._parkHiddenCards(wrap);
+    this._initCanvas(wrap);
+    const root = document.createElement("div");
+    root.className = "ctl-root";
+    this._ctlRoot = root; // _applyArrangeMode toggles .arranging here too
+    root.appendChild(this._buildArrangeBar(wrap));
+    root.appendChild(wrap);
+    if (hidden) root.appendChild(hidden);
+    return root;
+  }
+
+  /** Hidden cards move to their own stack BEFORE layout so the canvas only
+   *  places the visible ones. Each card gets its eye toggle (arrange mode only).
+   *  Returns the "Hidden cards" section, or null when there are none. */
+  _parkHiddenCards(wrap) {
     const hiddenSet = new Set(this._loadCtlHidden());
     const hiddenStack = document.createElement("div");
     hiddenStack.className = "sys-stack ctl-hidden-stack";
@@ -8485,22 +8506,14 @@ class MarstekVenusPanel extends HTMLElement {
       this._addHideBtn(card, isHidden);
       if (isHidden) hiddenStack.appendChild(card);
     }
-    this._initCanvas(wrap);
-    const root = document.createElement("div");
-    root.className = "ctl-root";
-    this._ctlRoot = root; // _applyArrangeMode toggles .arranging here too
-    root.appendChild(this._buildArrangeBar(wrap));
-    root.appendChild(wrap);
-    if (hiddenStack.childElementCount) {
-      const sec = document.createElement("div");
-      sec.className = "ctl-hidden";
-      sec.innerHTML =
-        `<div class="ctl-hidden-title"><ha-icon icon="mdi:eye-off-outline"></ha-icon>` +
-        `<span>${this._t("ctlHidden")}</span></div>`;
-      sec.appendChild(hiddenStack);
-      root.appendChild(sec);
-    }
-    return root;
+    if (!hiddenStack.childElementCount) return null;
+    const sec = document.createElement("div");
+    sec.className = "ctl-hidden";
+    sec.innerHTML =
+      `<div class="ctl-hidden-title"><ha-icon icon="mdi:eye-off-outline"></ha-icon>` +
+      `<span>${this._t("ctlHidden")}</span></div>`;
+    sec.appendChild(hiddenStack);
+    return sec;
   }
 
   /** Eye toggle in the card header: hides the card into the "Hidden cards"
@@ -8516,18 +8529,14 @@ class MarstekVenusPanel extends HTMLElement {
       if (isHidden) set.delete(card.dataset.tk);
       else set.add(card.dataset.tk);
       this._saveCtlHidden([...set]);
-      this._rebuildControl();
+      // Rebuilt: the card changes between the canvas and the hidden stack. Laid
+      // out before scrolling back, as the canvas has no height until then.
+      const { scrollTop } = this._main;
+      this._setView(this._view);
+      this._layoutCanvas();
+      this._main.scrollTop = scrollTop;
     });
     card.querySelector(".card-head").appendChild(btn);
-  }
-
-  /** Rebuild the whole Control view in place (used when a card is hidden or
-   *  shown, which moves it between the canvas and the hidden stack). */
-  _rebuildControl() {
-    if (this._view !== "control" || !this._main) return;
-    this._main.innerHTML = "";
-    this._main.appendChild(this._renderControl());
-    this._main.appendChild(this._kofi());
   }
 
   /** The arrange-mode toggle, in the app bar: there it takes no room from the
@@ -8882,6 +8891,17 @@ class MarstekVenusPanel extends HTMLElement {
     return { cols, col: CTL_COL, card, min: CTL_MIN_COLS, folded: cols < CTL_CARD_COLS };
   }
 
+  /** The place of an Overview card until it is moved, `c` being its saved column.
+   *  SOC today goes under the weekly chart; without the cost card, under the flow
+   *  in its place. In that column it is as wide as they are. */
+  _overviewPlace(tk, c) {
+    const place = OVERVIEW_GEO[tk];
+    if (tk !== "socToday") return place;
+    const { savings } = this._cards;
+    const free = savings.hidden || savings.parentNode !== this._ctlCanvas;
+    return (c ?? (free ? 0 : place.c)) === 0 ? { ...place, c: 0, w: OVERVIEW_GEO.savings.w } : place;
+  }
+
   /** Overview goes by whole rows, like the other tabs, while it is being arranged
    *  and once it has been: two cards of the same size in rows are equally tall. */
   _overviewArranged() {
@@ -9030,8 +9050,9 @@ class MarstekVenusPanel extends HTMLElement {
     const d = this._ctlDrag;
     const overview = this._ctlScope() === "overview";
     const geo = (c) => {
-      const g = { ...(overview && OVERVIEW_GEO[c.dataset.tk]), ...this._ctlGeo[c.dataset.tk] };
-      return d && c === d.card ? { ...g, c: d.c } : g;
+      const g = { ...this._ctlGeo[c.dataset.tk] };
+      if (d && c === d.card) g.c = d.c;
+      return overview ? { ...this._overviewPlace(c.dataset.tk, g.c), ...g } : g;
     };
     let cards = [...cv.children].filter((c) => c.classList.contains("card"));
     // widths first: the height the controls need depends on them
@@ -9227,8 +9248,8 @@ class MarstekVenusPanel extends HTMLElement {
     const order = [...stack.querySelectorAll(".card")].map((c) => c.dataset.tk).filter(Boolean);
     try { localStorage.setItem(this._ctlOrderKey(), JSON.stringify(order)); } catch { /* private mode */ }
   }
-  // --- Control-tab hidden cards (eye toggle in arrange mode, persisted) -------
-  _ctlHiddenKey() { return "omnibattery:control-hidden"; }
+  // --- Hidden cards of Control and Overview (eye toggle in arrange mode, persisted) --
+  _ctlHiddenKey() { return `omnibattery:${this._ctlScope()}-hidden`; }
   _loadCtlHidden() {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlHiddenKey()));
@@ -10498,6 +10519,7 @@ class MarstekVenusPanel extends HTMLElement {
       @media (prefers-reduced-motion: reduce) { .ctl-canvas > .card { transition: none; } }
       /* hide/show eye toggle: only shown while arranging */
       .ctl-hide-btn { display: none; margin-left: auto; padding: 0; border: 0; background: none;
+        pointer-events: auto; /* Overview locks the whole card while arranging */
         cursor: pointer; color: var(--ink-dim); place-items: center; --mdc-icon-size: 16px; }
       .ctl-hide-btn:hover { color: var(--ink); }
       /* per-card advanced-settings toggle (always visible on cards that own
@@ -10511,7 +10533,7 @@ class MarstekVenusPanel extends HTMLElement {
       .card .sub-off { display: none; }
       .card-head .ctl-adv-btn + .card-info, .card-head .ctl-adv-btn + .ctl-hide-btn { margin-left: 8px; }
       .ctl-root.arranging .ctl-hide-btn { display: grid; }
-      .card-head .card-info + .ctl-hide-btn, .card-head .ctl-hide-btn + .card-info { margin-left: 8px; }
+      .card-head > :not(h2) + .ctl-hide-btn, .card-head .ctl-hide-btn + .card-info { margin-left: 8px; }
       /* hidden-cards section: only visible while arranging; cards are parked
          (dimmed, controls locked) until the eye toggle restores them */
       .ctl-hidden { display: none; }
@@ -10519,7 +10541,8 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-hidden-title { display: inline-flex; align-items: center; gap: 6px;
         color: var(--ink-dim); font-size: 12px; --mdc-icon-size: 16px; }
       .ctl-hidden-stack .card { border-style: dashed; opacity: 0.7; }
-      .ctl-hidden-stack .card .bat-ctl-grid { pointer-events: none; }
+      .ctl-hidden-stack > .card > :not(.card-head) { pointer-events: none; }
+      .ctl-hidden-stack > .card > .card-head + :not(.bat-ctl-grid) { margin-top: 16px; }
       /* options-flow help affordance pinned to the right of a section header */
       .card-info { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer;
         color: var(--ink-dim); display: grid; place-items: center; --mdc-icon-size: 16px; }
