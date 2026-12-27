@@ -2,8 +2,13 @@
 
 ## [2.1.0b8] - Unreleased
 
+### Added
+
+- **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
+
 ### Fixed
 
+- **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
 - **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
 
 ## [2.1.0b7] - 2026-12-26

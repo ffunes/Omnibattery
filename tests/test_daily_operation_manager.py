@@ -1796,3 +1796,19 @@ def test_managed_charger_series_measured_and_booked():
     assert ops["actual_ev_kwh"][40] == pytest.approx(0.75)  # 10:00-10:15
     assert ops["planned_ev_kwh"][88] == pytest.approx(1.0)  # 22:00-22:15, 4 kW
     assert ops["planned_ev_kwh"][87] is None
+
+
+def test_the_entity_carries_the_car_only_with_a_managed_charger():
+    from custom_components.omnibattery.sensor import _daily_operation_timeline_attributes
+
+    clock = MutableClock(datetime(2026, 8, 24, 10, 5, tzinfo=MADRID))
+    manager = _manager(clock)
+    controller = SimpleNamespace(daily_operation_timeline=manager)
+    operations = _daily_operation_timeline_attributes(controller)["operations"]
+    assert "actual_ev_kwh" not in operations and "planned_ev_kwh" not in operations
+
+    manager._controller._ev_charging_mgr = SimpleNamespace(plans={})
+    manager.record_ev_energy(clock.value, 0.5)
+    operations = _daily_operation_timeline_attributes(controller)["operations"]
+    assert operations["actual_ev_kwh"][40] == pytest.approx(0.5)
+    assert operations["planned_ev_kwh"] == [None] * 96

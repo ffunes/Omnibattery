@@ -2378,6 +2378,12 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
             "observed_seconds_by_action_by_interval": _timeline_duration_series(
                 raw_observed_by_interval
             ),
+            # Only with a managed charger: no payload change otherwise.
+            **{
+                name: _timeline_array(values, _timeline_energy, None)
+                for name in ("actual_ev_kwh", "planned_ev_kwh")
+                if (values := _timeline_find(source, (name,), operations)) is not None
+            },
         },
         "dst_skipped": _timeline_array(
             _timeline_find(source, ("dst_skipped",), interval_grid, metadata),
