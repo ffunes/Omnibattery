@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.0b8] - Unreleased
+
+### Fixed
+
+- **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
+
 ## [2.1.0b7] - 2026-12-26
 
 ### Changed
