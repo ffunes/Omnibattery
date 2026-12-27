@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] - Unreleased
+
+### Added
+
+- **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
+
 ## [2.1.0b7] - 2026-12-26
 
 ### Changed
@@ -41,8 +47,6 @@
 - **When the plan was last checked** (D#1105): with Dynamic Pricing, the *Daily operation* card shows the time, the plan notification says when that plan was calculated, and `evaluation_time` in *Predictive Charging Active* is now there even when the plan has no charge. Thanks to @tomtom1204.
 
 ### Fixed
-
-- **Three-phase protection for a balanced three-phase battery**: adds per-phase protection for a single three-phase battery and combines its phase budget with single-phase batteries.
 
 - **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
 - **SolarFlow 2400 Pro relay at min SOC, second part** (#1087): a small dip in the sun no longer stops and restarts the panel power passed to the house. It now starts from about 45 W of sun.

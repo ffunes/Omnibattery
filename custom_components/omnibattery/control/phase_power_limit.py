@@ -297,9 +297,9 @@ class PhasePowerLimiter:
         """Read measured AC power in the controller's +charge/-discharge form."""
         # Some drivers expose a more appropriate inverter-side measurement for
         # phase protection than the generic controller's battery-side fallback.
-        # A missing value from that explicit source is treated as 0 W: the live
-        # grid-current reading then remains wholly in the reconstructed base,
-        # which is conservative in both directions.
+        # Without a value from that source, the generic reading below is used. If
+        # that is missing too, 0 W keeps the live grid-current reading wholly in
+        # the reconstructed base, which is conservative in both directions.
         driver = getattr(coordinator, "driver", None)
         phase_power_getter = getattr(driver, "phase_protection_power_w", None)
         if phase_power_getter is not None:

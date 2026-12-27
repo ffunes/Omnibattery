@@ -547,8 +547,8 @@ class SolisNexusDriver(BatteryDriver):
 
         Solis register 33079 is positive for inverter export/discharge and
         negative for import/charge. Omnibattery uses the opposite convention:
-        positive means charging and negative means discharging. Do not fall
-        back to battery_power here: it is a separate battery-side measurement.
+        positive means charging and negative means discharging. None until the
+        register is read: the caller then uses the signed battery_power.
         """
         value = data.get("active_power")
         if value is None:
