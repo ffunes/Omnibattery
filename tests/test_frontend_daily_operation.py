@@ -231,9 +231,9 @@ def test_a_battery_held_in_reserve_has_its_own_cell_legend_and_label():
 
 def test_the_plan_comes_right_after_the_status_card():
     panel = PANEL.read_text(encoding="utf-8")
-    layout = panel[panel.index('return wrap("res-stack", ['):]
+    layout = panel[panel.index("  _renderResumen() {"):]
     layout = layout[: layout.index("\n  }\n")]
     order = [layout.index(card) for card in (
-        "c.soc,", "c.dailyOperation,", "c.flow,", "c.savings,", "c.mini]", "c.daily,", "c.weekly,", "c.power]",
+        "c.soc]", "c.dailyOperation]", "c.flow]", "c.savings]", "c.mini]", "c.daily]", "c.weekly]", "c.power]",
     )]
     assert order == sorted(order)

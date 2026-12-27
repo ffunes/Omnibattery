@@ -5,6 +5,7 @@
 ### Added
 
 - **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
+- **Arrange *Overview*** (D#1114): the *Arrange* button is in the top bar. Move and resize the cards like in *Control*; for example, drag *Daily operation* to the end to have *Energy flow* back near the top. Each browser keeps its own layout, and nothing changes until you move a card. Thanks to @reacherke-ai.
 
 ### Fixed
 

@@ -17,9 +17,9 @@ const el = () => {
   const found = {};
   let html = "";
   return {
-    style: {}, writes: 0, hidden: false, textContent: "",
+    style: {}, dataset: {}, writes: 0, hidden: false, textContent: "",
     classList: { add() {}, remove() {}, toggle() {} },
-    appendChild() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {},
+    appendChild: (child) => child, addEventListener() {}, setAttribute() {}, removeAttribute() {},
     querySelector: (sel) => (found[sel] ||= el()),
     querySelectorAll: () => [],
     get innerHTML() { return html; },
@@ -50,6 +50,7 @@ Object.assign(inst, {
   _panelConfig: {},
   _hass: { states, entities, devices: {}, config: {}, language: "en", locale: { language: "en" } },
   _detachDailyOperationGlobalListeners() {},
+  _canvasView() {}, // places the cards; needs a real page
   // Only the savings card; _renderResumen itself runs unchanged.
   _buildCards() {
     this._cards = Object.fromEntries(
