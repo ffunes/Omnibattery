@@ -33,10 +33,11 @@ const context = vm.createContext({
 const runtime = new vm.SourceTextModule(fs.readFileSync(process.argv[1], 'utf8'), { context });
 await runtime.link(() => { throw new Error('Unexpected external import'); });
 await runtime.evaluate();
-const { fn, args, viewport } = JSON.parse(fs.readFileSync(0, 'utf8'));
+const { fn, args, viewport, arranged } = JSON.parse(fs.readFileSync(0, 'utf8'));
 // a viewport width = the Overview tab, whose layout depends on it
 context.window = { innerWidth: viewport };
-const panel = Object.assign(Object.create(Panel.prototype), viewport ? { _view: 'resumen' } : {});
+const panel = Object.assign(Object.create(Panel.prototype), { _ctlGeo: {}, _arrangeMode: arranged },
+  viewport ? { _view: 'resumen' } : {});
 process.stdout.write(JSON.stringify(panel[fn](...args)));
 })().catch((err) => { console.error(err); process.exit(1); });
 """
@@ -45,12 +46,12 @@ process.stdout.write(JSON.stringify(panel[fn](...args)));
 HEIGHTS = [120, 640, 210, 380, 150, 900, 260, 170, 520, 140, 330, 200]
 
 
-def _call(fn, *args, viewport=None):
+def _call(fn, *args, viewport=None, arranged=False):
     node = shutil.which("node")
     assert node, "Node is required to execute the shipped frontend"
     result = subprocess.run(
         [node, "--experimental-vm-modules", "-e", HARNESS, str(PANEL)],
-        input=json.dumps({"fn": fn, "args": args, "viewport": viewport}),
+        input=json.dumps({"fn": fn, "args": args, "viewport": viewport, "arranged": arranged}),
         text=True,
         capture_output=True,
         timeout=10,
@@ -275,10 +276,21 @@ def test_overview_on_a_tablet_and_a_phone_only_keeps_the_order():
 
 
 def test_overview_cards_are_never_shorter_than_what_they_show():
-    box = lambda g: _call("_gridBox", g, 301, 1114, viewport=1440)  # noqa: E731
-    assert box({"c": 0, "w": 4})["h"] == 301  # not rounded up to whole rows
-    assert box({"c": 0, "w": 4, "h": 5})["h"] == 301
-    assert box({"c": 0, "w": 4, "h": 10})["h"] == 10 * ROW - GAP
+    # as it comes, a card is as tall as what it shows: not rounded up to whole rows
+    assert _call("_gridBox", {"c": 0, "w": 4}, 301, 1114, viewport=1440)["h"] == 301
+    for saved, rows in ((None, 8), (5, 8), (10, 10)):
+        box = _call("_gridBox", {"c": 0, "w": 4, "h": saved}, 301, 1114, viewport=1440, arranged=True)
+        assert (box["h"], box["rows"], box["fixed"]) == (rows * ROW - GAP, rows, saved is not None)
+
+
+def test_overview_cards_of_the_same_rows_are_equally_tall_once_arranged():
+    # 444, 467 and 480 px all read "10" when only the size label was in rows
+    status, flow, energy = (
+        _call("_gridBox", {"c": 0, "w": 3}, h, 2372, viewport=2703, arranged=True) for h in (444, 467, 480)
+    )
+    assert (status["rows"], status["h"]) == (12, 462)
+    assert flow["h"] == energy["h"] == 502
+    assert _call("_gridBox", {"c": 0, "w": 5, "h": 13}, 444, 2372, viewport=2703, arranged=True)["h"] == flow["h"]
 
 
 def test_overview_cards_grow_to_close_the_holes_without_moving():

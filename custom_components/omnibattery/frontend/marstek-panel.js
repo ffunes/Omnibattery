@@ -8574,6 +8574,7 @@ class MarstekVenusPanel extends HTMLElement {
     btn.classList.toggle("active", on);
     hint.textContent = on ? this._t("ctlArrangeHint") : "";
     for (const card of stack.querySelectorAll(".card")) card.draggable = on;
+    this._layoutCanvas(); // Overview goes by whole rows from now on
   }
   _patchControl() {
     this._patchSysView(SYS_SECTIONS, "_ctlStore", "_ctlSig", "control", () => this._renderControl());
@@ -8871,20 +8872,28 @@ class MarstekVenusPanel extends HTMLElement {
     return { cols, col: CTL_COL, card, min: CTL_MIN_COLS, folded: cols < CTL_CARD_COLS };
   }
 
+  /** Overview goes by whole rows, like the other tabs, while it is being arranged
+   *  and once it has been: two cards of the same size in rows are equally tall. */
+  _overviewArranged() {
+    return this._arrangeMode || Object.keys(this._ctlGeo).length > 0 || !!this._loadCtlOrder();
+  }
+
   /** A card's box in px on a panel `width` px wide, from its saved place and
    *  size `g` (see _loadCtlGeo) and the height its controls need. Sizes are
    *  whole columns and rows. A saved height is kept even when the controls need
    *  more (they scroll) or less. A panel narrower than one default card shows
-   *  every card full width in one column (`folded`). Overview cards never scroll
-   *  and are not rounded up to whole rows: they have no controls to line up. */
+   *  every card full width in one column (`folded`). Overview cards never scroll:
+   *  a saved height too short for one is not used. Until Overview is arranged
+   *  they are not rounded up to whole rows either. */
   _gridBox(g, naturalH, width) {
     const int = (v, min) => (Number.isInteger(v) && v >= min ? v : null);
     const overview = this._ctlScope() === "overview";
     const { cols, col, card, min, folded } = this._ctlGrid(width);
     const fixed = int(g.h, CTL_MIN_ROWS);
-    const rows = fixed || Math.max(CTL_MIN_ROWS, Math.ceil((naturalH + CTL_GAP) / CTL_ROW));
+    const need = Math.max(CTL_MIN_ROWS, Math.ceil((naturalH + CTL_GAP) / CTL_ROW));
+    const rows = overview ? Math.max(fixed || 0, need) : fixed || need;
     const box = { h: rows * CTL_ROW - CTL_GAP, rows, fixed: !!fixed };
-    if (overview) box.h = Math.max(naturalH, fixed ? box.h : 0);
+    if (overview && !this._overviewArranged()) box.h = naturalH;
     const at = (c) => Math.round(c * col); // whole px, so neighbours meet exactly
     if (folded) {
       const half = overview && g.half && window.innerWidth > 720;
@@ -8991,7 +9000,10 @@ class MarstekVenusPanel extends HTMLElement {
   /** Follow a card's size and let it be moved: every card of the canvas, and one
    *  that takes another's place later. */
   _watchCanvasCard(card) {
-    this._ctlRO.observe(this._canvasBody(card) || card);
+    const body = this._canvasBody(card);
+    // An Overview card keeps the height it was given when what it shows gets
+    // shorter, so its content is followed too.
+    for (const el of body ? [body] : [card, ...card.children]) this._ctlRO.observe(el);
     this._wireCanvasCard(card);
   }
 
@@ -9038,9 +9050,7 @@ class MarstekVenusPanel extends HTMLElement {
       // more room than that it would be an empty box.
       const grow = cards.map((c) => (boxes.get(c).fixed ? 0 : c.classList.contains("chart-card") ? Infinity : 120));
       this._fillCanvas(placed, grow).forEach((h, i) => {
-        // Only where it adds something: a card with a set height does not tell
-        // when what it shows gets shorter.
-        if (h > natural.get(cards[i])) cards[i].style.minHeight = `${h}px`;
+        cards[i].style.minHeight = `${h}px`;
       });
     }
     this._ctlPos = new Map(cards.map((c, i) => [c, placed[i]]));
@@ -10093,6 +10103,8 @@ class MarstekVenusPanel extends HTMLElement {
          letterboxed). It anchors the block height; the 2×2 column matches it. */
       .flow-card { position: relative; overflow: hidden; }
       .flow-wrap { display: grid; place-items: center; }
+      /* a card taller than what it shows: centred under the title, as in Control */
+      .flow-wrap, .soc-inner, .daily-body, .sav-body { margin-block: auto; }
       .scene-stage { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
       .scene-stage.wide { max-width: none; aspect-ratio: 1672 / 941; }
       .scene-stage.wide .scene-self { left: 3%; transform: none; }
