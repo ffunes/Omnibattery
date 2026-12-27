@@ -13,6 +13,7 @@
 - **The *SOC · today* chart is always there**: it used to give way to *Savings today*; now it goes under *Weekly energy*. If you do not want it, hide it.
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
+- **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
 
 ### Fixed
 

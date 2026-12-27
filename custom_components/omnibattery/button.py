@@ -158,6 +158,7 @@ class ReevaluateDynamicPricingButton(ButtonEntity):
         await pricing.evaluate_dynamic_pricing_now(
             horizon=DynamicPricingEvaluationHorizon.REMAINING,
             extended_horizon=True,
+            reason="re-evaluate button pressed",
         )
         # The panel reads it when the press ends, to say that nothing changed.
         self._attr_extra_state_attributes = {"plan_changed": pricing.plan_times() != before}

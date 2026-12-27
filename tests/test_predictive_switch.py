@@ -50,8 +50,8 @@ def _make_switch(
     control_cycles: list[None] = []
     evaluations: list[tuple] = []
 
-    async def _evaluate_dynamic_pricing(*, horizon, extended_horizon=False):
-        evaluations.append((horizon, extended_horizon))
+    async def _evaluate_dynamic_pricing(*, horizon, extended_horizon=False, reason=None):
+        evaluations.append((horizon, extended_horizon, reason))
 
     controller = SimpleNamespace(
         predictive_charging_enabled=enabled,
@@ -170,9 +170,10 @@ def test_dynamic_enable_rebuilds_remaining_schedule_without_reload():
     assert clears == []
     assert cycles == [None]
     assert len(evaluations) == 1
-    horizon, extended = evaluations[0]
+    horizon, extended, reason = evaluations[0]
     assert horizon.value == "remaining"
     assert extended is True
+    assert reason == "predictive charging turned on"
 
 
 def test_disabling_clears_all_predictive_runtime_ownership():

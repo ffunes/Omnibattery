@@ -5771,6 +5771,7 @@ class PricingManager:
         *,
         horizon: DynamicPricingEvaluationHorizon,
         extended_horizon: bool = False,
+        reason: str | None = None,
     ) -> None:
         """Rebuild the calendar from outside the control cycle.
 
@@ -5780,6 +5781,8 @@ class PricingManager:
         was replacing. Take the control lock first; a cycle that finds it held
         skips, as it does for any other locked operation.
         """
+        if reason:
+            _LOGGER.info("Dynamic pricing: %s — re-evaluating", reason)
         lock = getattr(self._controller, "_control_lock", None)
         if lock is None:
             await self._evaluate_dynamic_pricing(
