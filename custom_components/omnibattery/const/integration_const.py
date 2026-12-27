@@ -90,6 +90,9 @@ MULTI_BATTERY_SELECTION_HOLD_SECONDS = 120
 # above its line this long: one PD overshoot is not saturation. Longer than the
 # slowest actuator (v3, 3-4 s), which is how long an overshoot can last.
 MULTI_BATTERY_LAST_JOIN_SECONDS = 10
+# Least a battery in a shared charge gets: below this most of it stays in the
+# inverter (Venus v3 measured: 55 W in, about 20 W at the cells).
+MULTI_BATTERY_MIN_CHARGE_SHARE_W = 200
 
 # Predictive Grid Charging Configuration
 CONF_ENABLE_PREDICTIVE_CHARGING = "enable_predictive_charging"
