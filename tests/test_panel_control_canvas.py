@@ -33,8 +33,12 @@ const context = vm.createContext({
 const runtime = new vm.SourceTextModule(fs.readFileSync(process.argv[1], 'utf8'), { context });
 await runtime.link(() => { throw new Error('Unexpected external import'); });
 await runtime.evaluate();
-const { fn, args } = JSON.parse(fs.readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify(Panel.prototype[fn](...args)));
+const { fn, args, viewport, arranged } = JSON.parse(fs.readFileSync(0, 'utf8'));
+// a viewport width = the Overview tab, whose layout depends on it
+context.window = { innerWidth: viewport };
+const panel = Object.assign(Object.create(Panel.prototype), { _ctlGeo: {}, _arrangeMode: arranged },
+  viewport ? { _view: 'resumen' } : {});
+process.stdout.write(JSON.stringify(panel[fn](...args)));
 })().catch((err) => { console.error(err); process.exit(1); });
 """
 
@@ -42,12 +46,12 @@ process.stdout.write(JSON.stringify(Panel.prototype[fn](...args)));
 HEIGHTS = [120, 640, 210, 380, 150, 900, 260, 170, 520, 140, 330, 200]
 
 
-def _call(fn, *args):
+def _call(fn, *args, viewport=None, arranged=False):
     node = shutil.which("node")
     assert node, "Node is required to execute the shipped frontend"
     result = subprocess.run(
         [node, "--experimental-vm-modules", "-e", HARNESS, str(PANEL)],
-        input=json.dumps({"fn": fn, "args": args}),
+        input=json.dumps({"fn": fn, "args": args, "viewport": viewport, "arranged": arranged}),
         text=True,
         capture_output=True,
         timeout=10,
@@ -176,7 +180,8 @@ def test_control_keeps_its_storage_keys_and_each_tab_has_its_own():
     assert _call("_ctlGeoKey") == "omnibattery:control-grid"
     assert _call("_ctlOrderKey") == "omnibattery:control-order"
     source = PANEL.read_text(encoding="utf-8")
-    assert 'this._view === "baterias" ? "batteries" : this._view === "coche" ? "car" : "control"' in source
+    assert '{ resumen: "overview", baterias: "batteries", coche: "car" }[this._view] || "control"' in source
+    assert _call("_ctlGeoKey", viewport=1440) == "omnibattery:overview-grid"
     # the px layout of the first canvas version is the Control tab's only
     assert 'this._ctlScope() === "control" && JSON.parse(localStorage.getItem("omnibattery:control-cards"))' in source
 
@@ -198,6 +203,17 @@ def test_battery_and_car_cards_use_the_control_canvas():
     assert 'card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid")' in method("_canvasBody(card) {")
 
 
+def test_arrange_buttons_live_in_the_app_bar_and_never_pile_up():
+    # Above the cards they left a gap in every tab. A view rebuilt in place
+    # (hidden card, new battery) must replace them, not add a second pair.
+    source = PANEL.read_text(encoding="utf-8")
+    body = source[source.index("  _buildArrangeBar(stack) {"):]
+    body = body[: body.index("\n  }\n")]
+    assert "this._barSlot.replaceChildren(" in body
+    assert "bar.appendChild(btn)" not in body
+    assert ".ctl-root:not(.arranging) > .ctl-bar { display: none; }" in source
+
+
 def test_every_control_card_has_a_place_in_the_default_order():
     source = PANEL.read_text(encoding="utf-8")
     sections = source[source.index("const SYS_SECTIONS = [") : source.index("const DEFAULT_SYS_ORDER = [")]
@@ -207,3 +223,105 @@ def test_every_control_card_has_a_place_in_the_default_order():
     assert order[:2] == ["secManual", "secVacation"]
     assert order[-2:] == ["secPhaseProtection", "secOffgridMeter"]
     assert sections.count('key: "vacation_mode"') == 1
+
+
+# --- Overview: the same canvas on ten columns that always fill the width
+
+
+def _overview_defaults():
+    source = PANEL.read_text(encoding="utf-8")
+    table = source[source.index("const OVERVIEW_GEO = {") :]
+    table = table[: table.index("};")]
+    return {
+        tk: {"c": int(c), "w": int(w), "half": bool(half)}
+        for tk, c, w, half in re.findall(r"(\w+): \{ c: (\d+), w: (\d+)(, half: true)? \}", table)
+    }
+
+
+# Natural heights on a 1440 px laptop: the free one is the power chart's.
+OVERVIEW_H = {"soc": 444, "dailyOperation": 357, "flow": 319, "savings": 420, "daily": 485, "weekly": 220, "power": 226}
+
+
+def _overview(geo, order, width, viewport):
+    boxes = [_call("_gridBox", geo[tk], OVERVIEW_H[tk], width, viewport=viewport) for tk in order]
+    placed = _call("_packCanvas", boxes, width, viewport=viewport)
+    _assert_valid(placed, width)
+    return dict(zip(order, placed, strict=True))
+
+
+def test_overview_default_layout_reaches_both_edges_at_any_width():
+    geo = _overview_defaults()
+    assert list(geo) == list(OVERVIEW_H)
+    for width in (1011, 1114, 1604, 2756):
+        cards = _overview(geo, list(geo), width, viewport=1440)
+        for wide in ("soc", "dailyOperation"):
+            assert (cards[wide]["x"], cards[wide]["w"]) == (0, width)
+        assert cards["flow"]["x"] == cards["savings"]["x"] == 0
+        for last in ("weekly", "power"):
+            assert cards[last]["x"] + cards[last]["w"] == width
+        # neighbours are one gap apart, and the charts start level with the flow
+        assert cards["flow"]["w"] + GAP == cards["daily"]["x"] == cards["power"]["x"]
+        assert cards["daily"]["x"] + cards["daily"]["w"] + GAP == cards["weekly"]["x"]
+        assert cards["flow"]["y"] == cards["daily"]["y"] == cards["weekly"]["y"]
+
+
+def test_overview_moving_the_plan_to_the_end_brings_the_flow_up():
+    # #1114: the flow right under the status card, with the charts next to it
+    geo = _overview_defaults()
+    order = [tk for tk in geo if tk != "dailyOperation"] + ["dailyOperation"]
+    cards = _overview(geo, order, 1114, viewport=1440)
+    assert cards["flow"]["y"] == cards["daily"]["y"] == OVERVIEW_H["soc"] + GAP
+    assert cards["dailyOperation"]["y"] == max(c["y"] for c in cards.values())
+
+
+def test_overview_on_a_tablet_and_a_phone_only_keeps_the_order():
+    # a place and a width saved on a wide window are not used on a narrow one
+    geo = {tk: {**g, "c": 5, "w": 4} for tk, g in _overview_defaults().items()}
+    tablet = _overview(geo, list(geo), 840, viewport=900)
+    assert {tk for tk, c in tablet.items() if c["w"] != 840} == {"daily", "weekly"}
+    assert tablet["daily"]["y"] == tablet["weekly"]["y"]
+    assert tablet["weekly"]["x"] + tablet["weekly"]["w"] == 840
+    phone = _overview(geo, list(geo), 362, viewport=390)
+    assert {c["w"] for c in phone.values()} == {362}
+    assert [c["y"] for c in phone.values()] == sorted(c["y"] for c in phone.values())
+
+
+def test_overview_cards_are_never_shorter_than_what_they_show():
+    # as it comes, a card is as tall as what it shows: not rounded up to whole rows
+    assert _call("_gridBox", {"c": 0, "w": 4}, 301, 1114, viewport=1440)["h"] == 301
+    for saved, rows in ((None, 8), (5, 8), (10, 10)):
+        box = _call("_gridBox", {"c": 0, "w": 4, "h": saved}, 301, 1114, viewport=1440, arranged=True)
+        assert (box["h"], box["rows"], box["fixed"]) == (rows * ROW - GAP, rows, saved is not None)
+
+
+def test_overview_cards_of_the_same_rows_are_equally_tall_once_arranged():
+    # 444, 467 and 480 px all read "10" when only the size label was in rows
+    status, flow, energy = (
+        _call("_gridBox", {"c": 0, "w": 3}, h, 2372, viewport=2703, arranged=True) for h in (444, 467, 480)
+    )
+    assert (status["rows"], status["h"]) == (12, 462)
+    assert flow["h"] == energy["h"] == 502
+    assert _call("_gridBox", {"c": 0, "w": 5, "h": 13}, 444, 2372, viewport=2703, arranged=True)["h"] == flow["h"]
+
+
+def test_overview_cards_grow_to_close_the_holes_without_moving():
+    placed = [
+        {"x": 0, "y": 0, "w": 400, "h": 700},
+        {"x": 418, "y": 0, "w": 300, "h": 200},  # chart with a card under it
+        {"x": 418, "y": 503, "w": 618, "h": 100},  # chart at the end: down to 700
+        {"x": 736, "y": 0, "w": 300, "h": 485},
+    ]
+    inf = 10**9
+    assert _call("_fillCanvas", placed, [120, inf, inf, 120]) == [700, 485, 197, 485]
+    # a text card lines up, but does not become an empty box; a set height is kept
+    assert _call("_fillCanvas", placed, [120, 120, 120, 120]) == [700, 200, 197, 485]
+    assert _call("_fillCanvas", placed, [0, 0, 0, 0]) == [700, 200, 100, 485]
+
+
+def test_overview_cards_go_down_to_two_columns_where_they_fit():
+    # 2372 px: two columns are 460 px; 1114 px: 209 px, too few for the ring
+    for width, cols in ((2372, 2), (1604, 2), (1114, 3)):
+        assert _call("_ctlGrid", width, viewport=1440)["min"] == cols
+        box = _call("_gridBox", {"c": 0, "w": 2}, 301, width, viewport=1440, arranged=True)
+        assert box["w"] == round(cols * (width + GAP) / 10) - GAP
+        assert box["w"] >= 290
