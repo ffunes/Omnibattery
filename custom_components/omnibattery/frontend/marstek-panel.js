@@ -266,7 +266,7 @@ const I18N = {
   ca: {
     subtitle: "Tauler de control", statusSurplusHold: "Estat de retenció d'excedent per preu", statusDischargeReserve: "Estat de reserva de descàrrega", statusPredischarge: "Estat de predescàrrega intel·ligent", statusPredictive: "Estat de la càrrega predictiva", statusWeekly: "Estat de la càrrega setmanal completa", typeExcluded: "exclòs", typeAdditional: "addicional", statusTempLimit: "Estat del límit de càrrega per temperatura",
     ctlLock: "Bloqueja els controls", ctlUnlock: "Desbloqueja els controls",
-    ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
+    ctlArrange: "Reordena", ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
     live: "En directe",
     evCharger: "Carregador VE",
@@ -366,7 +366,7 @@ const I18N = {
   de: {
     subtitle: "Bedienfeld", statusSurplusHold: "Status Preisbremse Solarüberschuss", statusDischargeReserve: "Status Entladereserve", statusPredischarge: "Status intelligente Vorentladung", statusPredictive: "Status prädiktives Laden", statusWeekly: "Status wöchentliche Vollladung", typeExcluded: "ausgeschlossen", typeAdditional: "zusätzlich", statusTempLimit: "Status temperaturbasierte Ladebegrenzung",
     ctlLock: "Steuerelemente sperren", ctlUnlock: "Steuerelemente entsperren",
-    ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
+    ctlArrange: "Anordnen", ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
     live: "Live",
     evCharger: "E-Auto-Lader",
@@ -466,7 +466,7 @@ const I18N = {
   fr: {
     subtitle: "Panneau de contrôle", statusSurplusHold: "État de la retenue de surplus", statusDischargeReserve: "État de la réserve de décharge", statusPredischarge: "État de la pré-décharge intelligente", statusPredictive: "État de la charge prédictive", statusWeekly: "État de la charge complète hebdomadaire", typeExcluded: "exclu", typeAdditional: "supplémentaire", statusTempLimit: "État de la limite de charge par température",
     ctlLock: "Verrouiller les commandes", ctlUnlock: "Déverrouiller les commandes",
-    ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
+    ctlArrange: "Réorganiser", ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
     live: "En direct",
     evCharger: "Chargeur VE",
@@ -566,7 +566,7 @@ const I18N = {
   nl: {
     subtitle: "Bedieningspaneel", statusSurplusHold: "Status prijsrem zonne-overschot", statusDischargeReserve: "Status ontlaadreserve", statusPredischarge: "Status slim voorontladen", statusPredictive: "Status voorspellend laden", statusWeekly: "Status wekelijkse volledige lading", typeExcluded: "uitgesloten", typeAdditional: "extra", statusTempLimit: "Status temperatuurbegrenzing laden",
     ctlLock: "Bediening vergrendelen", ctlUnlock: "Bediening ontgrendelen",
-    ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
+    ctlArrange: "Herschikken", ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
     live: "Live",
     evCharger: "EV-lader",
@@ -1473,6 +1473,7 @@ const CTL_MIN_ROWS = 3;
 // edges. Where each card sits until it is moved; `half`: two of them share a row
 // on a tablet, where every other card takes the whole width.
 const OVERVIEW_COLS = 10;
+const OVERVIEW_MIN_W = 290; // px every card needs (the status card's ring, mostly)
 const OVERVIEW_GEO = {
   soc: { c: 0, w: 10 },
   dailyOperation: { c: 0, w: 10 },
@@ -8864,7 +8865,9 @@ class MarstekVenusPanel extends HTMLElement {
   _ctlGrid(width) {
     if (this._ctlScope() === "overview") {
       const folded = window.innerWidth <= 1080;
-      return { cols: OVERVIEW_COLS, col: (width + CTL_GAP) / OVERVIEW_COLS, card: 5, min: 3, folded };
+      const col = (width + CTL_GAP) / OVERVIEW_COLS;
+      const min = 2 * col - CTL_GAP >= OVERVIEW_MIN_W ? 2 : 3;
+      return { cols: OVERVIEW_COLS, col, card: 5, min, folded };
     }
     const cols = Math.floor((width + CTL_GAP) / CTL_COL);
     // Six or seven columns (a laptop) fit two cards of three, but only one of four.
@@ -8899,7 +8902,8 @@ class MarstekVenusPanel extends HTMLElement {
       const half = overview && g.half && window.innerWidth > 720;
       return { ...box, x: half ? null : 0, w: half ? at(card) - CTL_GAP : width, folded };
     }
-    const w = Math.min(int(g.w, min) || card, cols);
+    // at least `min`: a width saved on a wider window may be too narrow here
+    const w = Math.min(Math.max(int(g.w, CTL_MIN_COLS) || card, min), cols);
     const c = int(g.c, 0);
     const x = c == null ? null : Math.min(c, cols - w);
     return { ...box, x: x == null ? null : at(x), w: at((x || 0) + w) - at(x || 0) - CTL_GAP, folded };
@@ -9987,6 +9991,9 @@ class MarstekVenusPanel extends HTMLElement {
         pointer-events: none; z-index: 5; }
 
       /* ===== Daily operation timeline ===== */
+      /* no room for both: the title breaks first, then the badge goes under it */
+      .daily-operation-card .card-head { flex-wrap: wrap; }
+      .daily-operation-card .card-head h2 { flex: 1 1 0; min-width: min-content; }
       .daily-operation-card { position: relative; min-width: 0; overflow: visible; --daily-op-confirmed-shade-opacity: 50%; --daily-op-future-shade-opacity: 25%; --daily-op-shade-opacity: var(--daily-op-confirmed-shade-opacity); }
       .daily-operation-card[hidden], .daily-operation-card [hidden] { display: none !important; }
       .daily-op-toolbar { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 9px; }

@@ -305,3 +305,12 @@ def test_overview_cards_grow_to_close_the_holes_without_moving():
     # a text card lines up, but does not become an empty box; a set height is kept
     assert _call("_fillCanvas", placed, [120, 120, 120, 120]) == [700, 200, 197, 485]
     assert _call("_fillCanvas", placed, [0, 0, 0, 0]) == [700, 200, 100, 485]
+
+
+def test_overview_cards_go_down_to_two_columns_where_they_fit():
+    # 2372 px: two columns are 460 px; 1114 px: 209 px, too few for the ring
+    for width, cols in ((2372, 2), (1604, 2), (1114, 3)):
+        assert _call("_ctlGrid", width, viewport=1440)["min"] == cols
+        box = _call("_gridBox", {"c": 0, "w": 2}, 301, width, viewport=1440, arranged=True)
+        assert box["w"] == round(cols * (width + GAP) / 10) - GAP
+        assert box["w"] >= 290
