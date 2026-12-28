@@ -5,6 +5,7 @@
 ### Added
 
 - **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
+- **Sessy Plus** as its own brand (local API V2): automatic control up to 7,500 W, split evenly over its three inverters, with battery, PV and per-inverter readings. Energy totals come from the battery's own counters when its firmware reports them, and are calculated from battery power otherwise. The original Sessy is unchanged.
 
 ## [2.1.0b7] - 2026-12-26
 

@@ -13,13 +13,14 @@
 - Indevolt SolidFlex 1200, 2000, 3000 and 3600, and PowerFlex 1200, 2000 and 3000 (Local HTTP API)
 - Marstek Venus E and C (v2 and v3), Venus E Max, Venus D and Venus A via Modbus TCP, or Venus E v2 through a LilyGo RS485 board running ESPHome
 - Sessy Home Battery
+- Sessy Plus (local API V2)
 - Zendure SolarFlow 4000 Mix Pro, 4000 Mix AC+, 3000 Mix AC+, 2400 AC+, 2400 AC Pro, 1600 AC+, 800 Pro 2, 800 Pro, 800 Plus and 800 (Local API)
 - Zonneplan Nexus with Solis S6-EH3P10K-H-ZP via native Modbus TCP (physically remove the Zonneplan control dongle; Omnibattery is the only battery controller; thanks @Arnoudd!)
 - Any other battery another Home Assistant integration already reads, monitored only (no power control)
 
 ## Key Features
 
-- **Mix and match different battery brands**: AlphaESS, Anker SOLIX, APsystems, Hoymiles MQTT, Huawei, Indevolt, Marstek, Sessy, Zendure, Zonneplan Nexus and more to come!
+- **Mix and match different battery brands**: AlphaESS, Anker SOLIX, APsystems, Hoymiles MQTT, Huawei, Indevolt, Marstek, Sessy, Sessy Plus, Zendure, Zonneplan Nexus and more to come!
 - **Zero Export/Import PD Controller**: Keeps grid exchange near zero using a Proportional-Derivative algorithm.
 - **Integrated dashboard**: All the controls and adjustments from a single place. Graphs and power flow diagram included!
 - **One-Click PD Profiles + Quality Sensor**: Pick a tuning profile (Very smooth → Very aggressive) instead of tuning gains by hand; a control-quality sensor reports whether the result is stable, oscillating or sluggish.

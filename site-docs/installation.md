@@ -23,6 +23,7 @@ The battery or its bridge must be reachable over the relevant local connection. 
 | **Anker SOLIX Solarbank Max AC, Solarbank 4 E5000 Pro or Solarbank XE AC** | Enable **Third-Party Control** in the Anker app and disconnect any other Modbus client. | Modbus TCP |
 | **Huawei SUN2000 + LUNA2000** | Prepare the inverter's Modbus connection. The default control method also needs the Huawei Solar integration. | Modbus TCP through the inverter or a shared proxy |
 | **Sessy Home Battery** | Have the local credentials printed on the Sessy dongle available. | Local HTTP API |
+| **Sessy Plus** | Have the local username and password of the Sessy Plus available. | Local HTTP API |
 | **Hoymiles MS-A2 or HiBattery** | Configure Home Assistant's MQTT integration and a local MQTT broker, then enable **MQTT Service** in S-Miles Home. | MQTT through Home Assistant |
 | **Indevolt SolidFlex or PowerFlex** | In the Indevolt app, enable the local API with **HTTP** and select the **Realtime** working mode. | Local HTTP API |
 
