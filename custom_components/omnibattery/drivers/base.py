@@ -259,7 +259,10 @@ class CellVoltageProfile:
 # whose cells are LFP and that publishes the highest cell voltage may declare it.
 LFP_CELL_VOLTAGE_PROFILE = CellVoltageProfile(
     taper_entry_v=3.48,
-    taper_exit_v=3.38,  # cut from 2500 W to 200 W near full, a cell relaxes to an estimated 3.40-3.41 V (#1100)
+    # Measured on Venus E above 80 % SOC: 3.345 V or more while charging slowly or
+    # just stopped; it settles at 3.32 V or less while discharging over 200 W. At
+    # 3.38 V the slow charge itself released the latch after 2-8 min (#1100).
+    taper_exit_v=3.34,
     pause_v=3.60,
     recal_retry_v=3.57,
 )

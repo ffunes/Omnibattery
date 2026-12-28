@@ -20,6 +20,7 @@
 ### Fixed
 
 - **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
+- **Marstek charge still jumping between 200 W and full power near 100%** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.38 V). The last few percent can take longer.
 - **AlphaESS Modbus errors** (#1110, PR#1112): the log now names AlphaESS instead of Anker. Thanks to @mvanhorn, and to @stefanduiker88 for the report.
 - **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
 - **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
