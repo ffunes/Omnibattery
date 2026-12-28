@@ -50,9 +50,9 @@ Battery state of charge (SOC), power, temperature, energy, and the device's PV r
 
 ## Sessy Plus
 
-The Sessy Plus (serial number starting with **S**) has three inverters, one per phase, and a newer local interface. Choose **Sessy Plus** as the brand, not **Sessy**; the wizard checks that the device is one. The steps are the same as above: address, port, local username and password, then the nominal capacity and limits.
+Choose **Sessy** as the brand and follow the same steps, with the local username and password of the Sessy Plus. Omnibattery recognizes the Plus by its serial number, which starts with **S**.
 
-- **Power:** up to `7,500 W` both ways, the peak of the three inverters together. It is rated `6,000 W` continuous; lower the power limits if you do not want it to run above that.
-- **Three-phase protection:** choose **Three-phase (L1 + L2 + L3)** as the battery phase. Omnibattery always divides a command evenly over the three inverters, so each phase carries a third. See [Three-phase protection](../three-phase.md).
+- **Power:** up to `6,000 W` both ways. Every command is divided evenly over the three inverters, one per phase.
+- **Three-phase protection:** choose **Three-phase (L1 + L2 + L3)** as the battery phase. See [Three-phase protection](../three-phase.md).
 - **The Sessy's own grid connection monitoring:** turn it off in the Sessy settings when you use Omnibattery's three-phase protection. With both on they correct each other and the power per phase swings.
-- **Energy totals:** read from the battery when its firmware reports them, otherwise calculated from battery power.
+- **Energy totals:** read from the battery when its firmware has energy counters, otherwise calculated from battery power.

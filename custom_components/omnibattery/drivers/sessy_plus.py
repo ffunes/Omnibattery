@@ -1,9 +1,10 @@
 """Local HTTP driver for a Sessy Plus home battery (local API V2).
 
 The Sessy Plus (serial numbers starting with ``S``) has three integrated
-inverters, one per phase, of 2,500 W peak each. It speaks the same local JSON
-API as the Sessy dongle for the power strategy and the setpoint, but reads its
-telemetry from ``/api/v2/power/status``.
+inverters, one per phase, and takes 6,000 W in total. ``SessyLocalDriver``
+creates this driver when the stored model is a Sessy Plus. It speaks the same
+local JSON API as the Sessy dongle for the power strategy and the setpoint, but
+reads its telemetry from ``/api/v2/power/status``.
 
 Differences from the dongle that matter here:
 
@@ -26,38 +27,32 @@ Energy: newer firmware serves ``/api/v2/energy/status`` with lifetime
 ``import_wh`` (charge) and ``export_wh`` (discharge) per inverter and the PV
 energy per phase. When the driver finds it on connect it reports
 ``has_energy_counters`` and reads those totals. Older firmware answers HTTP 404
-and Omnibattery integrates battery power instead.
+and Omnibattery integrates battery power instead. Any other failure fails the
+connection: starting on integrated totals would make them jump later.
 """
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import logging
 from typing import Any, Optional
 
 from .base import (
     DriverCapabilities,
-    DriverTraits,
     ReadGroup,
     SetpointResult,
     TelemetrySnapshot,
 )
-import aiohttp
-
-from .sessy import _API_STRATEGY, _HTTP_TIMEOUT, SessyLocalDriver
-from .sessy_plus_flow import SESSY_PLUS_SETUP
+from .sessy import _API_STRATEGY, SessyLocalDriver
 
 _LOGGER = logging.getLogger(__name__)
 
 _STATUS_PATH = "/api/v2/power/status"
 _ENERGY_PATH = "/api/v2/energy/status"
-_SYSTEM_INFO_PATH = "/api/v1/system/info"
-_SERIAL_PREFIX = "S"
 _INVERTER_COUNT = 3
-_INVERTER_MAX_POWER_W = 2500
-_MAX_CHARGE_POWER_W = _INVERTER_COUNT * _INVERTER_MAX_POWER_W
-_MAX_DISCHARGE_POWER_W = _INVERTER_COUNT * _INVERTER_MAX_POWER_W
+# The live range the battery reports (-6000..6000 W).
+_MAX_CHARGE_POWER_W = 6000
+_MAX_DISCHARGE_POWER_W = 6000
 
 # operating_state flag -> Omnibattery key
 _OPERATING_FLAGS = {
@@ -247,12 +242,6 @@ def parse_energy_status(body: dict) -> dict:
 class SessyPlusDriver(SessyLocalDriver):
     """Poll and control one Sessy Plus using its local API V2."""
 
-    BRAND = "sessy_plus"
-    SETUP = SESSY_PLUS_SETUP
-    TRAITS = DriverTraits(supports_voltage_taper=False, fixed_power_envelope=True, ip_addressed=True,
-                          capacity_field="required", min_soc_range=(0, 30, 5))
-    LABEL = "Sessy Plus"
-    MANUFACTURER = "Sessy"
     DEFAULT_MODEL = "Sessy Plus"
 
     def __init__(
@@ -274,11 +263,13 @@ class SessyPlusDriver(SessyLocalDriver):
             has_daily_energy_counters=False,
             has_nominal_capacity=False,
             cycles_from_discharge_only=True,
-            # Same standby transition timing as the dongle until measured.
+            # Unlike the original Sessy, the Plus needs no minute to leave
+            # standby: power follows within about 10 s of the command.
             actuator_latency_s=1.5,
-            readback_latency_s=65.0,
-            engage_grace_s=65.0)
-        self._energy_counters = False
+            readback_latency_s=15.0,
+            engage_grace_s=15.0)
+        # None until the battery has answered whether it has energy counters.
+        self._energy_counters: Optional[bool] = None
         self._read_groups = [
             ReadGroup("high", tuple(sorted(_POWER_KEYS))),
             ReadGroup("low", tuple(sorted(_DEVICE_INFO_KEYS))),
@@ -295,40 +286,31 @@ class SessyPlusDriver(SessyLocalDriver):
     def all_definitions(self) -> list[dict]: return self.sensor_definitions + BINARY_SENSOR_DEFINITIONS
 
     async def connect(self) -> bool:
-        connected = await super().connect()
-        if connected and not self._energy_counters:
-            energy = await self._probe_energy()
-            if isinstance(energy, dict) and parse_energy_status(energy).keys() >= {
-                "total_charging_energy", "total_discharging_energy"
-            }:
-                self._enable_energy_counters()
-        return connected
+        if await super().connect() and self._energy_counters is None:
+            self._connected = await self._detect_energy_counters()
+        return self._connected
 
-    async def _probe_energy(self) -> Optional[dict]:
-        """GET the energy endpoint once, quietly: older firmware answers 404."""
-        try:
-            async with self._ensure_session().get(
-                self._base_url + _ENERGY_PATH, timeout=_HTTP_TIMEOUT
-            ) as response:
-                if response.status != 200:
-                    _LOGGER.debug("Sessy Plus %s returned HTTP %s", _ENERGY_PATH, response.status)
-                    return None
-                body = await response.json(content_type=None)
-        except (asyncio.TimeoutError, aiohttp.ClientError, ValueError) as exc:
-            _LOGGER.debug("Sessy Plus %s failed: %s", _ENERGY_PATH, exc)
-            return None
-        return body if isinstance(body, dict) else None
+    async def _detect_energy_counters(self) -> bool:
+        """Find out whether the firmware has energy counters; False without an answer.
 
-    def _enable_energy_counters(self) -> None:
-        """Switch from integrated power to the firmware's energy counters.
-
-        Sticky for the driver's lifetime: the sensor platform creates its
-        energy entities once, so a later reconnect must not flip it back.
+        Asked once: the sensor platform creates its energy entities once, so a
+        later reconnect must not change the answer.
         """
+        status, body = await self._probe_json(_ENERGY_PATH)
+        if status == 404:
+            self._energy_counters = False
+            return True
+        if not body or not parse_energy_status(body).keys() >= {
+            "total_charging_energy", "total_discharging_energy"
+        }:
+            _LOGGER.warning("Sessy Plus at %s: no usable answer from %s (HTTP status %s)",
+                            self._base_url, _ENERGY_PATH, status)
+            return False
         self._energy_counters = True
         self._capabilities = dataclasses.replace(self._capabilities, has_energy_counters=True)
         self._read_groups = [*self._read_groups, ReadGroup("low", tuple(sorted(_ENERGY_KEYS)))]
         _LOGGER.info("Sessy Plus at %s reports energy counters; using them", self._base_url)
+        return True
 
     async def _get_status(self) -> Optional[dict]: return await self._get_json(_STATUS_PATH)
 
@@ -384,27 +366,3 @@ class SessyPlusDriver(SessyLocalDriver):
         confirmed = setpoint is not None and abs(setpoint + applied) <= _INVERTER_COUNT
         return SetpointResult(True, applied, confirmed, battery_power_w=measured,
             applied={"power_setpoint": -applied, **({"battery_power": measured} if measured is not None else {})})
-
-    async def is_sessy_plus(self) -> bool:
-        """True when ``/api/v1/system/info`` reports a Sessy Plus serial (``S...``)."""
-        info = await self._get_json(_SYSTEM_INFO_PATH)
-        serial = str((info or {}).get("self_serial") or "").strip().upper()
-        if not serial.startswith(_SERIAL_PREFIX):
-            if info is not None and not self._shutting_down:
-                _LOGGER.warning(
-                    "Device at %s is not a Sessy Plus (its serial does not start with S); "
-                    "use the Sessy brand for a Sessy dongle",
-                    self._base_url,
-                )
-            return False
-        return True
-
-    @classmethod
-    async def probe(
-        cls, host: str, port: int = 80, username: str = "", password: str = ""
-    ) -> bool:
-        driver = cls(host, port=port, username=username, password=password)
-        try:
-            return await driver.connect() and await driver.is_sessy_plus()
-        finally:
-            await driver.close()

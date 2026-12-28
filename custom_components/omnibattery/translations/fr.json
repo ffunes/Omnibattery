@@ -183,7 +183,7 @@
           "brand": "Marque de la batterie"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP. Sessy Plus: local HTTP (API V2)."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -777,12 +777,6 @@
         "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
         "data_description": {"name": "Nom descriptif permettant identifier cette batterie", "host": "Adresse IP du dispositif Sessy sur le réseau local", "port": "Port HTTP (80 par défaut)", "username": "Nom d’utilisateur local imprimé sur le dongle Sessy", "password": "Mot de passe local imprimé sur le dongle Sessy"}
       },
-      "reconfigure_battery_sessy_plus": {
-        "title": "Reconfigure battery {battery_num} — Connection (Sessy Plus)",
-        "description": "Update connection details for the Sessy Plus battery {battery_num}. All other settings are preserved.",
-        "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
-        "data_description": {"name": "Descriptive name to identify this battery", "host": "IP address of the Sessy Plus on your local network", "port": "HTTP port (default 80)", "username": "Local username of the Sessy Plus", "password": "Local password of the Sessy Plus"}
-      },
       "reconfigure_battery_indevolt": {
         "title": "Reconfigurer la batterie {battery_num} — Connexion (Indevolt)",
         "description": "Mettez à jour les paramètres de connexion de la batterie Indevolt {battery_num}. Les autres réglages sont conservés.",
@@ -934,12 +928,6 @@
         "description": "Saisissez les informations de connexion et les identifiants locaux imprimés sur le dongle Sessy de la batterie {battery_num}.",
         "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
         "data_description": {"name": "Nom descriptif permettant identifier cette batterie", "host": "Adresse IP du dispositif Sessy sur le réseau local", "port": "Port HTTP (80 par défaut)", "username": "Nom d’utilisateur local imprimé sur le dongle Sessy", "password": "Mot de passe local imprimé sur le dongle Sessy"}
-      },
-      "battery_connection_sessy_plus": {
-        "title": "Configure battery {battery_num} — Connection (Sessy Plus)",
-        "description": "Enter the IP address and the local credentials of the Sessy Plus for battery {battery_num}. Omnibattery uses the local API V2 and checks that the device is a Sessy Plus (serial number starting with S).",
-        "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
-        "data_description": {"name": "Descriptive name to identify this battery", "host": "IP address of the Sessy Plus on your local network", "port": "HTTP port (default 80)", "username": "Local username of the Sessy Plus", "password": "Local password of the Sessy Plus"}
       },
       "battery_connection_indevolt": {
         "title": "Configurer la batterie {battery_num} — Connexion (Indevolt)",
@@ -1251,7 +1239,7 @@
           "brand": "Marque de la batterie"
         },
         "data_description": {
-          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP. Sessy Plus: local HTTP (API V2)."
+          "brand": "Marstek Venus: Modbus TCP. Zendure SolarFlow: local HTTP (HEMS must be disabled for Omnibattery control). Anker SOLIX Solarbank Max / Max AC / 4 E5000 Pro: Modbus TCP (enable Modbus TCP under Third-Party Control in the Anker app; only one Modbus client at a time). Sessy: local HTTP."
         }
       },
       "battery_connection": {
@@ -1804,12 +1792,6 @@
         "description": "Modifiez les informations de connexion et les identifiants locaux du dongle de la batterie Sessy {battery_num}.",
         "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
         "data_description": {"name": "Nom descriptif permettant identifier cette batterie", "host": "Adresse IP du dispositif Sessy sur le réseau local", "port": "Port HTTP (80 par défaut)", "username": "Nom d’utilisateur local imprimé sur le dongle Sessy", "password": "Mot de passe local imprimé sur le dongle Sessy"}
-      },
-      "battery_connection_sessy_plus": {
-        "title": "Configure battery {battery_num} — Connection (Sessy Plus)",
-        "description": "Modify the connection details and local credentials for the Sessy Plus battery {battery_num}.",
-        "data": {"name": "Nom", "host": "Adresse IP", "port": "Port HTTP", "username": "Nom d’utilisateur", "password": "Mot de passe"},
-        "data_description": {"name": "Descriptive name to identify this battery", "host": "IP address of the Sessy Plus on your local network", "port": "HTTP port (default 80)", "username": "Local username of the Sessy Plus", "password": "Local password of the Sessy Plus"}
       },
       "battery_connection_indevolt": {
         "title": "Configurer la batterie {battery_num} — Connexion (Indevolt)",
@@ -2806,6 +2788,63 @@
       "ac_offgrid_power": {
         "name": "Puissance CA Hors Réseau"
       },
+      "pv_power": {
+        "name": "Puissance PV"
+      },
+      "power_setpoint": {
+        "name": "Consigne de puissance"
+      },
+      "plus_power_range_start": {
+        "name": "Début de la plage de puissance"
+      },
+      "plus_power_range_end": {
+        "name": "Fin de la plage de puissance"
+      },
+      "plus_inverter1_power": {
+        "name": "Puissance de l'onduleur 1"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Consigne de l'onduleur 1"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 1"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 1"
+      },
+      "pv_energy_l1": {
+        "name": "Énergie PV L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Puissance de l'onduleur 2"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Consigne de l'onduleur 2"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 2"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 2"
+      },
+      "pv_energy_l2": {
+        "name": "Énergie PV L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Puissance de l'onduleur 3"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Consigne de l'onduleur 3"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 3"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 3"
+      },
+      "pv_energy_l3": {
+        "name": "Énergie PV L3"
+      },
       "mppt1_power": {
         "name": "Puissance MPPT1"
       },
@@ -3415,6 +3454,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch Active"
+      },
+      "plus_battery_full": {
+        "name": "Batterie pleine"
+      },
+      "plus_battery_empty": {
+        "name": "Batterie vide"
+      },
+      "plus_standby": {
+        "name": "Veille"
+      },
+      "plus_error": {
+        "name": "Erreur"
+      },
+      "plus_grid_directives_active": {
+        "name": "Directives réseau actives"
       },
       "indevolt_meter_connected": {
         "name": "Compteur Indevolt connecté"

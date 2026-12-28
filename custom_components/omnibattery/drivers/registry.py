@@ -23,7 +23,6 @@ from .huawei import HuaweiSolarDriver
 from .indevolt import IndevoltDriver
 from .marstek import MarstekModbusDriver
 from .sessy import SessyLocalDriver
-from .sessy_plus import SessyPlusDriver
 from .solis_nexus import SolisNexusDriver
 from .zendure import ZendureLocalDriver
 
@@ -35,7 +34,6 @@ DRIVERS: dict[str, type[BatteryDriver]] = {
     "esphome": EsphomeEntityDriver,
     "anker": AnkerModbusDriver,
     "sessy": SessyLocalDriver,
-    "sessy_plus": SessyPlusDriver,
     "indevolt": IndevoltDriver,
     "hoymiles": HoymilesMqttDriver,
     "huawei": HuaweiSolarDriver,

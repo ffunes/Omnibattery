@@ -66,7 +66,7 @@ def _old_soc_selector_limits(brand, battery_version="v2"):
         min_lo, min_hi, min_default = 5, 50, 12
     elif brand == "anker":
         min_lo, min_hi, min_default = 0, 20, 10
-    elif brand in ("sessy", "sessy_plus"):
+    elif brand == "sessy":
         min_lo, min_hi, min_default = 0, 30, 5
     elif brand == "indevolt":
         min_lo, min_hi, min_default = 5, 50, 20
@@ -109,7 +109,6 @@ TRAIT_TABLE = {
     "esphome": ("none", (12, 30, 12)),
     "anker": ("none", (0, 20, 10)),
     "sessy": ("required", (0, 30, 5)),
-    "sessy_plus": ("required", (0, 30, 5)),
     "indevolt": ("none", (5, 50, 20)),
     "hoymiles": ("optional", (0, 30, 10)),
     "huawei": ("none", (0, 30, 10)),
