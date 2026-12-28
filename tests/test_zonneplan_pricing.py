@@ -273,6 +273,30 @@ def test_legacy_entries_without_tax_excluded_keep_price_without_bonus():
     assert slots[0].price == pytest.approx(0.2518481)
 
 
+@pytest.mark.parametrize("bonus, expected", [(False, [0.2518481, 0.100]), (True, [0.2838481, 0.132])])
+def test_the_older_hourly_sensor_switches_to_bare_epex_too(bonus, expected):
+    """*Current electricity tariff* lists the tax-excluded price under another name."""
+    controller = SimpleNamespace(
+        price_integration_type="zonneplan", price_sensor="sensor.import",
+        export_price_sensor="sensor.export", export_price_integration_type="zonneplan",
+        zonneplan_export_bonus_enabled=bonus,
+        _consumption_tracker=SimpleNamespace(
+            calculate_sunrise=lambda _day: 8.0, calculate_sunset=lambda _day: 18.0
+        ),
+        _price_data_status="ok",
+    )
+    forecast = [
+        {"start_date": f"{day}T12:00:00", "electricity_price": 2518481, "electricity_price_excl_tax": 1410000}
+        for day in ("2026-12-31", "2027-01-01")
+    ]
+    state = SimpleNamespace(state="0.25", attributes={"forecast": forecast})
+    manager = PricingManager(SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller)
+    manager._now = lambda: datetime(2026, 12, 31, 10, 0)
+
+    slots = manager.get_future_export_price_slots(datetime(2027, 1, 2))
+    assert [slot.price for slot in slots] == pytest.approx(expected)
+
+
 def test_new_year_eve_transition_from_net_metering_to_bare_epex():
     """Slots before 2027-01-01 use tax-inclusive base; slots from 2027-01-01 use bare EPEX."""
     controller = SimpleNamespace(

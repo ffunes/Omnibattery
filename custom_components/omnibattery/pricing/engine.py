@@ -1730,7 +1730,7 @@ class PricingManager:
         (bare EPEX + 0.02) > 0 receive the sun bonus uplift (for both solar and
         battery export, per #997):
             uplift = (bare EPEX + 0.02) * 1.10 - bare EPEX
-        Night export stays at the base export price. Legacy entries without
+        Night export stays at the base export price. Entries without
         ``bare_epex`` keep their existing price with no bonus.
         """
         controller = self._controller
@@ -1755,7 +1755,7 @@ class PricingManager:
 
         result = []
         for slot, bare_epex in slot_entries:
-            # Entries without price_tax_excluded keep their price without a bonus.
+            # Entries without a tax-excluded price keep theirs without a bonus.
             if bare_epex is None:
                 result.append(slot)
                 continue

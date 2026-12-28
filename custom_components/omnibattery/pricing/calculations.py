@@ -431,17 +431,20 @@ def parse_epex_prices(attrs: dict) -> list:
 
 
 def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
-    """Derive bare EPEX in EUR/kWh from the scaled ``price_tax_excluded`` amount."""
+    """Derive bare EPEX in EUR/kWh from the scaled tax-excluded amount.
+
+    The older *Current electricity tariff* sensor lists the same amount as
+    ``electricity_price_excl_tax``.
+    """
     excl = entry.get("price_tax_excluded")
-    if isinstance(excl, dict):
-        amount = excl.get("amount")
-        if amount is not None and not isinstance(amount, bool):
-            try:
-                price_excl = float(amount) / 10_000_000
-                if math.isfinite(price_excl):
-                    return zonneplan_bare_epex(price_excl)
-            except (TypeError, ValueError, OverflowError):
-                pass
+    amount = excl.get("amount") if isinstance(excl, dict) else entry.get("electricity_price_excl_tax")
+    if amount is not None and not isinstance(amount, bool):
+        try:
+            price_excl = float(amount) / 10_000_000
+            if math.isfinite(price_excl):
+                return zonneplan_bare_epex(price_excl)
+        except (TypeError, ValueError, OverflowError):
+            pass
     return None
 
 
@@ -492,12 +495,7 @@ def _parse_zonneplan_slots(
                 continue
             slot = PriceSlot(start, end, price)
             if include_bare_epex:
-                bare_epex = (
-                    _zonneplan_bare_epex_from_entry(entry)
-                    if "price_tax_included" in entry
-                    else None
-                )
-                slots[(start, end)] = (slot, bare_epex)
+                slots[(start, end)] = (slot, _zonneplan_bare_epex_from_entry(entry))
             else:
                 slots[(start, end)] = slot
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
@@ -523,7 +521,7 @@ def parse_zonneplan_export_slots(attrs: dict) -> list[tuple[PriceSlot, float | N
 
     Returns ``(PriceSlot, bare_epex)`` pairs sorted by start time, where
     ``PriceSlot.price`` is the tax-inclusive rate and ``bare_epex`` is derived
-    from ``price_tax_excluded``, or ``None`` when that amount is unavailable.
+    from the tax-excluded amount, or ``None`` when that amount is unavailable.
     """
     return _parse_zonneplan_slots(attrs, include_bare_epex=True)
 
