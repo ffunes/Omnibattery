@@ -73,7 +73,7 @@ Optional controls in the **Control** tab solve different problems:
 | Keep battery energy while the current price is cheap | **Price-Based Discharge** | Blocks ordinary discharge until price exceeds its active threshold |
 | Avoid losing solar when export is penalized | **Smart Pre-discharge / Anti-curtailment** | Creates battery space before forecast solar-risk periods |
 | Export solar now and absorb it later when feed-in value is lower | **Surplus Price Hold** | Pauses surplus charging outside selected low export-price periods |
-| Save stored energy for dearer household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
+| Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
 | Sell solar-refillable energy during a qualifying price peak | **High-Price Sale** → *Surplus only* | Exports battery energy that tomorrow’s forecast solar can replace after covering the home until sunrise |
 | Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when replacing the household demand it gives up later still saves money |
@@ -205,9 +205,9 @@ Optional controls in the **Control** tab solve different problems:
 
     Leave the separate discharge threshold empty to use the maximum price threshold for both decisions. Solar-surplus charging remains available in the idle band. Operating time slots and price permission must both allow discharge; see [operating time slots](../time-slots.md).
 
-    ### Holding the battery for a dearer hour
+    ### Holding the battery for a more expensive hour
 
-    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a dearer period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
+    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a more expensive period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
 
     When the previous planner makes the plan (a fallback, see the planner's warning), nothing is held. Manual control, anti-curtailment, a manual slot and peak shaving release a hold; the grid import cap and emergency protection ignore it.
 
@@ -245,7 +245,7 @@ Optional controls in the **Control** tab solve different problems:
 
     When the forecast says the battery will run out before sunrise and the plan does not hold the battery (the previous planner made it), Omnibattery compares the export price with the last household-demand periods that would be bought back because of the sale. It starts with the latest period before sunrise and stops at the first sale that would not pay. For example, if the battery would last until 05:00, selling at 18:00 makes it run out a little earlier, around 04:00. What you buy back is the 04:00–05:00 demand, so the sale is compared with that price—not with the expensive 20:00 period the battery still covers.
 
-    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The dearest qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
+    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The highest-priced qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
 
     #### Surplus only
 

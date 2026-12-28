@@ -14,6 +14,7 @@
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
 - **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
+- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
 - **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
 
 ### Fixed

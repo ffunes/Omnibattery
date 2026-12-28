@@ -2530,7 +2530,7 @@
           "weekly_full_charge": "Weekly Full Charge",
           "charge_delayed": "Charge Delayed",
           "surplus_price_hold": "Surplus Exporting (Cheaper Window Ahead)",
-          "price_reserve_hold": "Holding Charge for Dearer Hours",
+          "price_reserve_hold": "Holding Charge for More Expensive Hours",
           "high_price_discharge": "Selling to Grid at High Price",
           "waiting_for_solar": "Waiting for Solar",
           "charging_to_setpoint": "Charging to Setpoint",
