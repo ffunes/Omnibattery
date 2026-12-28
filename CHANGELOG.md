@@ -25,6 +25,7 @@
 - **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
 - ***% self-sufficient* with the car charging**: in *Energy flow*, the energy the car or another excluded device takes from the grid no longer counts against the home, so it does not drop to 0 % when the battery is carrying the home.
 - **Zonneplan export price with the older sensor**: with *Current electricity tariff* as the export sensor, export is now valued at the bare EPEX price from 1 January 2027, and gets the export bonus if you turned it on, like with the newer sensors.
+- **Energy counted while a battery is out of reach**: the energy totals of batteries without their own counters (for example Zendure, Dyness or Zonneplan Nexus) kept growing with the last power read. They now stop until the battery answers again.
 - **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
 
 ## [2.1.0b7] - 2026-12-26
