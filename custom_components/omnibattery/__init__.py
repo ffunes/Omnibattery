@@ -8003,6 +8003,8 @@ class ChargeDischargeController:
                     "value; maintaining last command %.1fW",
                     self.previous_power,
                 )
+                if self._phase_power_limiter.enabled:
+                    self._phase_power_limiter.keep_last_orders()
                 return
             _LOGGER.debug(
                 "Predictive charging: fresh unchanged overload publication; "
@@ -11718,6 +11720,8 @@ class ChargeDischargeController:
                     self._last_control_sample_value = None
                     self._last_sensor_report_time = previous_report_time
                 self._cycle_kept_last_command = True
+                if self._phase_power_limiter.enabled:
+                    self._phase_power_limiter.keep_last_orders()
                 return
             # A paced tick that a safety condition needs reviewed runs a normal
             # cycle on its fresh sample: protections never wait for pacing.
