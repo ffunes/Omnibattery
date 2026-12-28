@@ -40,6 +40,8 @@ from .const import (
     DEFAULT_TEMP_CHARGE_LIMIT_FLOOR_PCT,
     CONF_PREDICTIVE_CHARGING_MODE,
     CONF_PRICE_INTEGRATION_TYPE,
+    CONF_NL_ENERGY_TAX_PER_KWH,
+    PRICE_INTEGRATION_ZONNEPLAN,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
     PRICE_INTEGRATION_CKW,
     CONF_NEGATIVE_INJECTION_THRESHOLD,
@@ -189,6 +191,10 @@ async def async_setup_entry(
             continue
         if condition in dynamic_pricing_only and not is_dynamic_pricing:
             continue
+        if definition["key"] == CONF_NL_ENERGY_TAX_PER_KWH and not _wants_nl_energy_tax(
+            hass, entry
+        ):
+            continue
         entities.append(ConfigNumberEntity(hass, entry, definition))
 
     # Dynamic-pricing charge ceiling / discharge floor as live entities (#408),
@@ -221,6 +227,19 @@ async def async_setup_entry(
     # Without batteries only what talks about the grid, the house, the sun,
     # the prices, the phases or the car (no_battery.py).
     async_add_entities(entities_for(entry.data, entities))
+
+
+def _wants_nl_energy_tax(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """The Dutch energy tax slider: Dutch installations whose price has no tax split.
+
+    Zonneplan's forecast carries the tax per slot, so it needs no slider. A
+    value set before stays editable wherever it is.
+    """
+    if entry.data.get(CONF_NL_ENERGY_TAX_PER_KWH):
+        return True
+    if entry.data.get(CONF_PRICE_INTEGRATION_TYPE) == PRICE_INTEGRATION_ZONNEPLAN:
+        return False
+    return getattr(getattr(hass, "config", None), "country", None) == "NL"
 
 
 class MarstekVenusNumber(CoordinatorEntity, NumberEntity):

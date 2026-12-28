@@ -70,6 +70,10 @@
       "title": "Solar forecast unusable",
       "description": "The configured solar forecast sensor {sensor} has been unavailable or unreadable for over {minutes} minutes. Omnibattery keeps running, but every feature that depends on the forecast is now blind: the charge delay unlocks for the rest of the day, grid-charge decisions assume no sun at all and may book grid slots you do not need, and remaining-solar estimates read as 0 kWh. Check the sensor or the integration that provides it."
     },
+    "zonneplan_export_sensor_missing": {
+      "title": "Zonneplan: set the export price sensor",
+      "description": "Your price source is Zonneplan ({sensor}), but no export price sensor is set, so Omnibattery values every exported kWh at the import price, energy tax included. That is net metering (salderen), which ends on 1 January 2027. From then on export is paid at the bare EPEX price (plus the sun bonus if you have it), and the plan, the high-price sale and the savings would value export far too high. Open Options → Prices and pick your Zonneplan electricity sensor as the export price sensor too: Omnibattery then applies Zonneplan's export rules itself. The notice disappears once an export sensor is set."
+    },
     "solar_forecast_remaining_recommended": {
       "title": "Use a remaining solar forecast",
       "description": "{sensor} is a legacy whole-day solar forecast. Omnibattery still supports it, but past forecast errors can make intraday decisions inaccurate. Configure the provider's \"remaining today\" forecast sensor in Omnibattery options for a more accurate remaining-solar calculation."
@@ -3659,6 +3663,9 @@
     "number": {
       "surplus_hold_min_saving": {
         "name": "Surplus Hold Minimum Saving"
+      },
+      "nl_energy_tax_per_kwh": {
+        "name": "Energy Tax per kWh (NL)"
       },
       "excluded_device_exclusion_pct": {
         "name": "{device} – Exclusion %"

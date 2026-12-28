@@ -51,6 +51,10 @@ Two lines add up to the panels' saving:
 | Sun used by the house | Production the house consumes | + kWh × buy price |
 | Surplus sold | Production the house does not need | + kWh × sell price |
 
+In the Netherlands a third line, **of which tax**, shows under each saving: the part of it that is energy tax you did not pay. It is there with a Zonneplan price sensor, whose forecast carries the tax per slot, and for any other supplier once you set **Energy Tax per kWh (NL)** (the energy tax per kWh with VAT, from your contract). The slider only appears when Home Assistant's country is the Netherlands. It matters most for sun you keep: from 1 January 2027 export is paid without energy tax, so each kWh of sun the house or the battery uses instead of exporting saves the whole tax. A battery charged from the grid pays the tax going in and saves it going out, so its tax part stays near 0.
+
+Under the totals, **Still in the battery** shows what the energy inside cost and has not been used yet. A night charge raises it; the next day's use takes it out and books it against what that energy was worth.
+
 The panels are credited with selling their whole surplus. When the battery stores part of it, the sale given up is what that energy costs when it goes into the battery, so the two savings can be added without counting anything twice.
 
 ### How it is calculated
@@ -60,9 +64,10 @@ Every control cycle Omnibattery reads the grid meter and the batteries' power at
 - **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back. Losses, and the power a battery draws while idle, make the energy inside more expensive.
 - **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.
 - **Devices the grid sensor does not see count too.** The power of an excluded device with *Consumption is included in home consumption sensor* unticked is added to the meter reading, also while its *Enabled* switch is off; so is a [managed EV charger](../configuration/ev-chargers.md) marked as outside the grid meter. What the battery or the panels give it is a purchase avoided, not a sale.
-- **Sell price.** With no export price configured, export is valued at the buy price. The card says so.
+- **Sell price.** With no export price configured, export is valued at the buy price. The card says so. With Zonneplan, Home Assistant raises a notice until you pick an export price sensor: net metering ends on 1 January 2027, and from then on the buy price values export far too high.
 - **Hourly net balance.** With [Hourly net balance](hourly-net-balance.md) on, import and export inside the same civil hour cancel out and only the hour's net is bought or sold, as your meter is settled. Every figure is then worked out on each hour's net energy, so the figures of the hour in progress can go down as well as up. Turn it on if your contract is settled that way, as in Spain; otherwise every instant is priced on its own and the cost comes out too high.
 - **Charging books nothing; using the energy does.** What a charge costs (the import at the buy price, the sun at the sale given up) goes into the battery. Each discharge takes out its share, the kWh it delivers over the energy stored (SOC × capacity of the batteries Omnibattery controls), and books the energy's value minus that share. So a day that only charges shows *Paid* above *Without battery* and a saving of 0: on a single day the battery's saving is *Without battery* minus *Paid*, plus the money that went into the battery that day less what came out. The money still inside is the `in_battery` attribute of **Total Battery Savings**.
+- **Energy that moves while nothing is counted.** A charge or discharge while there is no price, no meter reading or Home Assistant is stopped is not booked, but the battery's SOC still changes. The money inside is then scaled to the new energy, at the cost per kWh of what was inside, so the next discharge is not booked too high.
 - **What was inside when the count began costs nothing.** It was paid for before the count, or counted already, so the first discharges come out slightly in favour, once.
 - **Batteries with their own panels.** Their sun goes in at no cost: its production already counts as the battery's saving.
 - **Holding the battery has no line of its own.** An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a more expensive hour, and is inside the total.

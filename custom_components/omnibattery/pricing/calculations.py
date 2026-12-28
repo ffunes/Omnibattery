@@ -430,8 +430,8 @@ def parse_epex_prices(attrs: dict) -> list:
     return slots
 
 
-def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
-    """Derive bare EPEX in EUR/kWh from the scaled tax-excluded amount.
+def _zonneplan_price_excl_from_entry(entry: dict) -> float | None:
+    """Zonneplan's tax-excluded price in EUR/kWh, unscaled; None when absent.
 
     The older *Current electricity tariff* sensor lists the same amount as
     ``electricity_price_excl_tax``.
@@ -442,14 +442,30 @@ def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
         try:
             price_excl = float(amount) / 10_000_000
             if math.isfinite(price_excl):
-                return zonneplan_bare_epex(price_excl)
+                return price_excl
         except (TypeError, ValueError, OverflowError):
             pass
     return None
 
 
+def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
+    """Derive bare EPEX in EUR/kWh from the scaled tax-excluded amount."""
+    price_excl = _zonneplan_price_excl_from_entry(entry)
+    return None if price_excl is None else zonneplan_bare_epex(price_excl)
+
+
+def _zonneplan_tax_from_entry(entry: dict, price: float) -> float | None:
+    """The energy tax inside a tax-inclusive Zonneplan price, VAT on it included.
+
+    ``price_tax_excluded`` leaves out only the energy tax (and the VAT on it),
+    so the difference with the tax-inclusive price is that tax.
+    """
+    price_excl = _zonneplan_price_excl_from_entry(entry)
+    return None if price_excl is None else price - price_excl
+
+
 def _parse_zonneplan_slots(
-    attrs: dict, *, include_bare_epex: bool = False
+    attrs: dict, *, include_bare_epex: bool = False, include_tax: bool = False
 ) -> list:
     """Shared Zonneplan forecast parser for import and single-pass export curves."""
     from homeassistant.util import dt as dt_util
@@ -496,11 +512,14 @@ def _parse_zonneplan_slots(
             slot = PriceSlot(start, end, price)
             if include_bare_epex:
                 slots[(start, end)] = (slot, _zonneplan_bare_epex_from_entry(entry))
+            elif include_tax:
+                slots[(start, end)] = (slot, _zonneplan_tax_from_entry(entry, price))
             else:
                 slots[(start, end)] = slot
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
             _LOGGER.debug("Dynamic pricing: invalid Zonneplan forecast entry %s: %s", entry, exc)
-    key_fn = (lambda item: item[0].start) if include_bare_epex else (lambda slot: slot.start)
+    paired = include_bare_epex or include_tax
+    key_fn = (lambda item: item[0].start) if paired else (lambda slot: slot.start)
     return sorted(slots.values(), key=key_fn)
 
 
@@ -524,6 +543,15 @@ def parse_zonneplan_export_slots(attrs: dict) -> list[tuple[PriceSlot, float | N
     from the tax-excluded amount, or ``None`` when that amount is unavailable.
     """
     return _parse_zonneplan_slots(attrs, include_bare_epex=True)
+
+
+def parse_zonneplan_tax_slots(attrs: dict) -> list[tuple[PriceSlot, float | None]]:
+    """Zonneplan forecast entries as ``(PriceSlot, energy tax)`` pairs.
+
+    The tax is the tax-inclusive price minus ``price_tax_excluded``, in EUR/kWh,
+    or ``None`` when the entry has no tax-excluded amount.
+    """
+    return _parse_zonneplan_slots(attrs, include_tax=True)
 
 
 def zonneplan_bare_epex(price_tax_excluded: float) -> float:

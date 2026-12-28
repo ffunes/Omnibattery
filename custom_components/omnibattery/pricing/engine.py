@@ -1714,6 +1714,42 @@ class PricingManager:
                 return buy, slot.price, slot.price
         return None
 
+    def current_energy_tax(self) -> tuple[float, float, float] | None:
+        """Energy tax inside the buy and the two sell prices of the moment.
+
+        In currency/kWh, VAT on the tax included; None when the tax cannot be
+        told apart. Zonneplan's forecast carries it per slot (tax-inclusive
+        minus ``price_tax_excluded``); any other price source needs the Dutch
+        energy tax setting.
+
+        The sell side follows the price the export is valued at. Without an
+        export curve that is the buy price, tax included. With one, the export
+        carries the tax only under net metering (through 2026); from 2027 the
+        export is paid without it, and Zonneplan's sun bonus is no tax.
+        """
+        controller = self._controller
+        now = self._now()
+        buy_tax = None
+        if getattr(controller, "price_integration_type", None) == PRICE_INTEGRATION_ZONNEPLAN:
+            entity_id = getattr(controller, "price_sensor", None)
+            state = self._hass.states.get(entity_id) if entity_id else None
+            if state is not None:
+                for slot, tax in calculations.parse_zonneplan_tax_slots(state.attributes):
+                    if slot.start <= now < slot.end:
+                        buy_tax = tax
+                        break
+        if buy_tax is None:
+            setting = float(getattr(controller, "nl_energy_tax_per_kwh", 0.0) or 0.0)
+            if setting > 0:
+                buy_tax = setting
+        if buy_tax is None:
+            return None
+        if not self._has_export_curve() or now < DUTCH_NET_METERING_END_DATE:
+            sell_tax = buy_tax
+        else:
+            sell_tax = 0.0
+        return buy_tax, sell_tax, sell_tax
+
     def _apply_zonneplan_export_curve_entries(
         self,
         slot_entries: list[tuple[PriceSlot, float | None]],

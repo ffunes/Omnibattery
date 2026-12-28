@@ -78,6 +78,10 @@
       "title": "Previsión solar inutilizable",
       "description": "El sensor de previsión solar configurado {sensor} lleva más de {minutes} minutos no disponible o ilegible. Omnibattery sigue funcionando, pero todo lo que depende de la previsión está a ciegas: el retardo de carga se libera durante el resto del día, las decisiones de carga desde red asumen que no habrá sol y pueden reservar franjas innecesarias, y la estimación de sol restante marca 0 kWh. Revise el sensor o la integración que lo proporciona."
     },
+    "zonneplan_export_sensor_missing": {
+      "title": "Zonneplan: configura el sensor de precio de exportación",
+      "description": "Tu fuente de precios es Zonneplan ({sensor}), pero no hay sensor de precio de exportación, así que Omnibattery valora cada kWh exportado al precio de compra, impuesto energético incluido. Eso es el balance neto neerlandés (salderen), que termina el 1 de enero de 2027. A partir de entonces la exportación se paga al precio EPEX sin más (más el bono solar si lo tienes), y el plan, la venta a precio alto y el ahorro valorarían la exportación muy por encima. Abre Opciones → Precios y elige también tu sensor de electricidad de Zonneplan como sensor de precio de exportación: Omnibattery aplicará entonces las reglas de exportación de Zonneplan. El aviso desaparece en cuanto haya un sensor de exportación."
+    },
     "solar_forecast_remaining_recommended": {
       "title": "Usa una previsión solar restante",
       "description": "{sensor} es una previsión solar heredada para todo el día. Omnibattery la sigue admitiendo, pero los errores de previsión ya ocurridos pueden hacer imprecisas las decisiones intradía. Configura en las opciones de Omnibattery el sensor de previsión del proveedor para \"restante hoy\" para calcular con más precisión el sol restante."
@@ -3662,6 +3666,9 @@
     "number": {
       "surplus_hold_min_saving": {
         "name": "Ahorro mínimo de retención de excedente"
+      },
+      "nl_energy_tax_per_kwh": {
+        "name": "Impuesto energético por kWh (NL)"
       },
       "excluded_device_exclusion_pct": {
         "name": "{device} – % excluido"

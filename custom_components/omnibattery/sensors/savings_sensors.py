@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
 from ..infra.entity_naming import SYSTEM_UNIQUE_ID_PREFIX, system_entity_id
+from ..tracking import savings_tracker
 from ..tracking.savings_tracker import SavingsTracker, Tally
 
 _LINES = ("home_cover", "grid_sale", "grid_charge", "stored_sun")
@@ -33,6 +34,21 @@ SOLAR_SAVINGS_SENSOR_KINDS = {
 }
 
 
+# kind -> the Tally field holding the energy tax part of its saving.
+_TAX_FIELD = {
+    "daily_savings": "battery_tax",
+    "total_savings": "battery_tax",
+    "daily_solar_savings": "solar_tax",
+    "total_solar_savings": "solar_tax",
+}
+
+
+def _is_today(tracker: SavingsTracker) -> bool:
+    """Whether the tracker's "today" is still the local date (no sample yet past midnight)."""
+    # The tracker's own clock, so both read the same local date.
+    return tracker.today_date in (None, savings_tracker.local_now().date().isoformat())
+
+
 def _device_info() -> dict:
     return {
         "identifiers": {(DOMAIN, "marstek_venus_system")},
@@ -48,7 +64,7 @@ def _month_row(month: str, tally: Tally) -> dict:
         "battery": round(tally.saving, 2) + 0.0,
         "solar": round(tally.solar_saving, 2) + 0.0,
         "paid": round(tally.paid, 2) + 0.0,
-        **_lines(tally, _LINES + _SOLAR_LINES),
+        **_lines(tally, _LINES + _SOLAR_LINES + ("battery_tax", "solar_tax")),
     }
 
 
@@ -114,7 +130,7 @@ class SavingsSensor(SensorEntity):
     # statistics of a total sensor read last_reset from the recorded states.
     _unrecorded_attributes = frozenset({
         "home_cover", "grid_sale", "grid_charge", "stored_sun",
-        "solar_self", "solar_export", "in_battery",
+        "solar_self", "solar_export", "in_battery", "in_battery_tax", "tax",
     })
     _attr_should_poll = True
 
@@ -134,6 +150,10 @@ class SavingsSensor(SensorEntity):
     def native_value(self) -> float | None:
         if self._tracker.since is None:
             return None  # nothing counted yet: no price or no meter so far
+        if self._period == "today" and not _is_today(self._tracker):
+            # Past midnight, before the first sample of the day: last_reset
+            # already says today, so yesterday's figure would be counted twice.
+            return 0.0
         # + 0.0: a tiny negative rounds to -0.0, which would show as "-0,00".
         return round(getattr(getattr(self._tracker, self._period), self._field), 2) + 0.0
 
@@ -145,9 +165,18 @@ class SavingsSensor(SensorEntity):
     @property
     def extra_state_attributes(self) -> dict | None:
         tracker = self._tracker
+        # Of the saving, the energy tax not paid: only where it is known.
+        tax = {}
+        if tracker.tax_known and self._kind in _TAX_FIELD:
+            period = getattr(tracker, self._period)
+            tax = {"tax": round(getattr(period, _TAX_FIELD[self._kind]), 2) + 0.0}
         if self._kind == "daily_savings":
             return {
                 **_lines(tracker.today),
+                **tax,
+                # Paid for what the batteries hold and not used yet: a night
+                # charge shows here until the energy is used.
+                "in_battery": round(tracker.in_battery, 2) + 0.0,
                 "hours_without_data": round(tracker.hours_without_data(), 2),
                 "hours_partial": round(tracker.partial_s / 3600.0, 2),
                 # Settled per civil hour on its net energy (Hourly Net Balance).
@@ -165,11 +194,17 @@ class SavingsSensor(SensorEntity):
                 # Paid for what the batteries hold and not used yet: the
                 # total is "without battery" minus "paid" plus this.
                 "in_battery": round(tracker.in_battery, 2) + 0.0,
+                **(
+                    {"in_battery_tax": round(tracker.in_battery_tax, 2) + 0.0}
+                    if tracker.tax_known
+                    else {}
+                ),
+                **tax,
             }
         if self._kind == "daily_solar_savings":
-            return _lines(tracker.today, _SOLAR_LINES)
+            return {**_lines(tracker.today, _SOLAR_LINES), **tax}
         if self._kind == "total_solar_savings":
-            return _lines(tracker.total, _SOLAR_LINES)
+            return {**_lines(tracker.total, _SOLAR_LINES), **tax}
         return None
 
     @property

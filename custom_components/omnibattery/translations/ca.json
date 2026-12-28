@@ -78,6 +78,10 @@
       "title": "Previsió solar inutilitzable",
       "description": "El sensor de previsió solar configurat {sensor} fa més de {minutes} minuts que no està disponible o no es pot llegir. Omnibattery continua funcionant, però tot allò que depèn de la previsió va a cegues: el retard de càrrega s'allibera la resta del dia, les decisions de càrrega des de la xarxa assumeixen que no hi haurà sol i poden reservar franges innecessàries, i l'estimació de sol restant marca 0 kWh. Reviseu el sensor o la integració que el proporciona."
     },
+    "zonneplan_export_sensor_missing": {
+      "title": "Zonneplan: configura el sensor de preu d'exportació",
+      "description": "La teva font de preus és Zonneplan ({sensor}), però no hi ha sensor de preu d'exportació, així que Omnibattery valora cada kWh exportat al preu de compra, impost energètic inclòs. Això és el balanç net neerlandès (salderen), que s'acaba l'1 de gener de 2027. A partir d'aleshores l'exportació es paga al preu EPEX net (més el bo solar si el tens), i el pla, la venda a preu alt i l'estalvi valorarien l'exportació molt per sobre. Obre Opcions → Preus i tria també el teu sensor d'electricitat de Zonneplan com a sensor de preu d'exportació: Omnibattery aplicarà aleshores les regles d'exportació de Zonneplan. L'avís desapareix quan hi hagi un sensor d'exportació."
+    },
     "solar_forecast_remaining_recommended": {
       "title": "Utilitza una previsió solar restant",
       "description": "{sensor} és una previsió solar heretada per a tot el dia. Omnibattery encara l'admet, però els errors de previsió ja produïts poden fer imprecises les decisions intradia. Configura a les opcions d'Omnibattery el sensor de previsió del proveïdor per a \"restant avui\" per calcular amb més precisió el sol restant."
@@ -3662,6 +3666,9 @@
     "number": {
       "surplus_hold_min_saving": {
         "name": "Estalvi mínim de retenció d'excedent"
+      },
+      "nl_energy_tax_per_kwh": {
+        "name": "Impost energètic per kWh (NL)"
       },
       "excluded_device_exclusion_pct": {
         "name": "{device} – % exclòs"

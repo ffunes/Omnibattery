@@ -186,6 +186,9 @@ from .const import (
     CONF_SURPLUS_HOLD_MIN_SAVING,
     DEFAULT_SURPLUS_HOLD_MIN_SAVING,
     CONF_EXPORT_PRICE_SENSOR,
+    CONF_NL_ENERGY_TAX_PER_KWH,
+    DEFAULT_NL_ENERGY_TAX_PER_KWH,
+    PRICE_INTEGRATION_ZONNEPLAN,
     CONF_EXPORT_PRICE_INTEGRATION_TYPE,
     CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
     DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
@@ -1312,6 +1315,9 @@ class ChargeDischargeController:
         self.zonneplan_export_bonus_enabled = config_entry.data.get(
             CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
             DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+        )
+        self.nl_energy_tax_per_kwh = config_entry.data.get(
+            CONF_NL_ENERGY_TAX_PER_KWH, DEFAULT_NL_ENERGY_TAX_PER_KWH
         )
         # Single switch backing both DP and RT gating (they are mutually exclusive
         # modes). dp_price_discharge_control / rt_price_discharge_control stay
@@ -4110,6 +4116,9 @@ class ChargeDischargeController:
         self.zonneplan_export_bonus_enabled = self.config_entry.data.get(
             CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
             DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+        )
+        self.nl_energy_tax_per_kwh = self.config_entry.data.get(
+            CONF_NL_ENERGY_TAX_PER_KWH, DEFAULT_NL_ENERGY_TAX_PER_KWH
         )
         # A stale plan built against the old price curve, or one left behind by
         # a feature that was just switched off, must never keep charging blocked.
@@ -10844,6 +10853,35 @@ class ChargeDischargeController:
             },
         )
 
+    def _check_zonneplan_export_sensor(self) -> None:
+        """Ask Zonneplan users without an export price sensor to set one.
+
+        Without it, export is valued at the import price, tax included. That
+        is net metering, which ends on 1 January 2027: from then on the plan
+        and the savings would value every exported kWh too high. Zonneplan's
+        own sensor carries the export rules (bare EPEX, the sun bonus), so the
+        fix is to pick it as the export price. Informational: it changes no
+        setting and deletes itself once an export sensor is set.
+        """
+        issue_id = f"zonneplan_export_sensor_missing_{self.config_entry.entry_id}"
+        if (
+            getattr(self, "price_integration_type", None) == PRICE_INTEGRATION_ZONNEPLAN
+            and not getattr(self, "export_price_sensor", None)
+        ):
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                is_persistent=True,
+                issue_domain=DOMAIN,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="zonneplan_export_sensor_missing",
+                translation_placeholders={"sensor": self.price_sensor or "-"},
+            )
+            return
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
     def _check_solar_forecast_migration(self) -> None:
         """Nudge legacy whole-day forecast users towards the remaining sensor.
 
@@ -13947,6 +13985,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
     # This is advisory only and is evaluated at setup and after option updates,
     # independently of grid-sensor health or the control loop.
     controller._check_solar_forecast_migration()
+    controller._check_zonneplan_export_sensor()
     _check_ev_charger_type_notice(hass, entry)
     predictive_configured = CONF_ENABLE_PREDICTIVE_CHARGING in entry.data
 
@@ -14272,6 +14311,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         if controller:
             controller.update_pd_parameters()
             controller._check_solar_forecast_migration()
+            controller._check_zonneplan_export_sensor()
             # Per-battery SOC limits are written straight onto the coordinator
             # and persisted through this same entry update, so the fingerprint
             # covers them as well as the predictive margins and the floor.

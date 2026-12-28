@@ -78,6 +78,10 @@
       "title": "Zonneprognose onbruikbaar",
       "description": "De ingestelde zonneprognose-sensor {sensor} is al meer dan {minutes} minuten niet beschikbaar of onleesbaar. Omnibattery blijft draaien, maar alles wat op de prognose leunt werkt nu blind: de laadvertraging geeft de rest van de dag vrij, beslissingen over netladen gaan uit van geen enkele zon en kunnen onnodig netlaadslots boeken, en de resterende-zon-schatting leest 0 kWh. Controleer de sensor of de integratie die hem levert."
     },
+    "zonneplan_export_sensor_missing": {
+      "title": "Zonneplan: stel de terugleverprijs-sensor in",
+      "description": "Je prijsbron is Zonneplan ({sensor}), maar er is geen sensor voor de terugleverprijs ingesteld. Omnibattery waardeert daardoor elke teruggeleverde kWh tegen de inkoopprijs, inclusief energiebelasting. Dat is salderen, en dat stopt op 1 januari 2027. Daarna krijg je voor teruglevering de kale EPEX-prijs (plus de zonnebonus als je die hebt), en zouden het plan, de verkoop bij hoge prijs en de besparing teruglevering veel te hoog waarderen. Open Opties → Prijzen en kies je Zonneplan-stroomsensor ook als terugleverprijs-sensor: Omnibattery past dan zelf de terugleverregels van Zonneplan toe. De melding verdwijnt zodra er een terugleversensor is ingesteld."
+    },
     "solar_forecast_remaining_recommended": {
       "title": "Gebruik een resterende zonneprognose",
       "description": "{sensor} is een verouderde zonneprognose voor de hele dag. Omnibattery blijft deze ondersteunen, maar eerdere prognosefouten kunnen beslissingen binnen de dag onnauwkeurig maken. Configureer in de Omnibattery-opties de provider-sensor voor de prognose \"vandaag resterend\" om de resterende zonne-energie nauwkeuriger te berekenen."
@@ -3662,6 +3666,9 @@
     "number": {
       "surplus_hold_min_saving": {
         "name": "Minimale besparing overschotrem"
+      },
+      "nl_energy_tax_per_kwh": {
+        "name": "Energiebelasting per kWh (NL)"
       },
       "excluded_device_exclusion_pct": {
         "name": "{device} – Uitsluiting %"

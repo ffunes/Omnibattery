@@ -1118,6 +1118,11 @@ ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
 ZONNEPLAN_VAT_RATE = 0.21
 DUTCH_NET_METERING_END_DATE = datetime(2027, 1, 1)
+# Dutch energy tax per kWh, VAT on it included, for the "of which tax" figure of
+# the savings. Zonneplan's forecast carries it per slot; for any other supplier
+# the user enters it here. 0 = not set.
+CONF_NL_ENERGY_TAX_PER_KWH = "nl_energy_tax_per_kwh"
+DEFAULT_NL_ENERGY_TAX_PER_KWH = 0.0
 
 PREDICTIVE_MODE_TIME_SLOT = "time_slot"
 PREDICTIVE_MODE_DYNAMIC_PRICING = "dynamic_pricing"
@@ -1411,6 +1416,16 @@ CONFIG_NUMBER_DEFINITIONS = [
         "default": DEFAULT_SURPLUS_HOLD_MIN_SAVING,
         "icon": "mdi:transmission-tower-export",
         "condition": CONF_SURPLUS_PRICE_HOLD_ENABLED,
+    },
+    {
+        "key": CONF_NL_ENERGY_TAX_PER_KWH,
+        "name": "Energy Tax per kWh (NL)",
+        "min": 0.0,
+        "max": 0.5,
+        "step": 0.0001,
+        "unit": "/kWh",
+        "default": DEFAULT_NL_ENERGY_TAX_PER_KWH,
+        "icon": "mdi:bank-outline",
     },
     {
         "key": CONF_HOURLY_BALANCE_TARGET_NET_WH,

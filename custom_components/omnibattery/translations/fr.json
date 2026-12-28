@@ -78,6 +78,10 @@
       "title": "Prévision solaire inutilisable",
       "description": "Le capteur de prévision solaire configuré {sensor} est indisponible ou illisible depuis plus de {minutes} minutes. Omnibattery continue de fonctionner, mais tout ce qui dépend de la prévision avance à l'aveugle : le report de charge se libère pour le reste de la journée, les décisions de charge depuis le réseau supposent une absence totale de soleil et peuvent réserver des créneaux inutiles, et l'estimation du solaire restant indique 0 kWh. Vérifiez le capteur ou l'intégration qui le fournit."
     },
+    "zonneplan_export_sensor_missing": {
+      "title": "Zonneplan : définissez le capteur de prix d'injection",
+      "description": "Votre source de prix est Zonneplan ({sensor}), mais aucun capteur de prix d'injection n'est défini : Omnibattery valorise donc chaque kWh injecté au prix d'achat, taxe sur l'énergie comprise. C'est la compensation néerlandaise (salderen), qui prend fin le 1er janvier 2027. Ensuite, l'injection est payée au prix EPEX nu (plus le bonus solaire si vous l'avez), et le plan, la vente à prix élevé et les économies surévalueraient fortement l'injection. Ouvrez Options → Prix et choisissez aussi votre capteur d'électricité Zonneplan comme capteur de prix d'injection : Omnibattery applique alors lui-même les règles d'injection de Zonneplan. L'avis disparaît dès qu'un capteur d'injection est défini."
+    },
     "solar_forecast_remaining_recommended": {
       "title": "Utiliser une prévision solaire restante",
       "description": "{sensor} est une ancienne prévision solaire pour toute la journée. Omnibattery la prend toujours en charge, mais les erreurs de prévision déjà survenues peuvent rendre les décisions intrajournalières imprécises. Configurez dans les options d'Omnibattery le capteur du fournisseur pour la prévision \"restant aujourd'hui\" afin de calculer plus précisément le solaire restant."
@@ -3662,6 +3666,9 @@
     "number": {
       "surplus_hold_min_saving": {
         "name": "Économie minimale de retenue du surplus"
+      },
+      "nl_energy_tax_per_kwh": {
+        "name": "Taxe sur l'énergie par kWh (NL)"
       },
       "excluded_device_exclusion_pct": {
         "name": "{device} – % exclu"

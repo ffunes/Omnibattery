@@ -80,6 +80,8 @@ LIVE = {
     "max_power_change_per_cycle",
     "min_charge_power",
     "min_discharge_power",
+    # Read by the savings count every sample; the plan never uses it.
+    "nl_energy_tax_per_kwh",
     "no_pd_mode_enabled",
     "observed_charge_priority",
     "offgrid_mode_enabled",

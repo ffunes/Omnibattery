@@ -7,6 +7,9 @@
 - **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
 - **Arrange *Overview*** (D#1114): the *Arrange* button is in the top bar. Move and resize the cards like in *Control*; for example, drag *Daily operation* to the end to have *Energy flow* back near the top. Each browser keeps its own layout, and nothing changes until you move a card. Thanks to @reacherke-ai.
 - **Hide cards in *Overview***: while arranging, the eye of each card hides it, like in *Control*. Hidden cards wait at the end of the page to be shown again.
+- **Savings: *of which tax* for Dutch installations**: under the battery's and the panels' saving, the part that is energy tax not paid. Automatic with Zonneplan (from its forecast's tax-excluded price); for other suppliers set the new *Energy Tax per kWh (NL)*, which shows only when Home Assistant's country is the Netherlands. It matters most for sun you keep from 2027, when export is paid without energy tax.
+- **Savings: *Still in the battery***: under the totals, what the energy inside cost and has not been used yet, so a night charge is visible before the next day books it.
+- **Zonneplan: a notice when no export price sensor is set**: without it export is valued at the import price, which is net metering, and that ends on 1 January 2027.
 
 ### Changed
 
@@ -19,6 +22,11 @@
 
 ### Fixed
 
+- **Battery saving too high after a pause**: a charge while there was no price, no meter reading or Home Assistant was stopped was never paid for, so the next discharge spread the old cost over more kWh. The money inside now follows the energy at the cost per kWh of what was inside.
+- **Battery saving jumping when a battery briefly had no SOC**: one discharge took all the money inside as its cost. The last known stored energy is used instead, and a fleet with one battery missing its SOC no longer counts as smaller than it is.
+- **Savings priced at the previous hour for up to 15 minutes**: when the price sensor turned a little after the quarter began, the old price stayed for the whole quarter. The prices are now read again during a quarter's first two minutes.
+- **Savings on the daylight-saving days**: on the spring day the card no longer shows an hour without data that was not missing, and on the autumn day a real gap is no longer hidden. With Hourly Net Balance the repeated hour in October is settled on its own instead of with the first one.
+- **Daily savings counted twice in long-term statistics just after midnight**: the daily figures read 0 from midnight until the first count of the new day, instead of yesterday's figure under today's reset.
 - **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
 - **Marstek charge still jumping between 200 W and full power near 100%** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.38 V). The last few percent can take longer.
 - **Weekly Full Charge buying for a battery it skips**: with only one battery left to fill, the last purchase also charged another one that was full a few days ago. It now buys only what the pending battery needs, plus what pays for itself.

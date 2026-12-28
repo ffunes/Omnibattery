@@ -279,11 +279,11 @@ def test_no_price_counts_nothing_and_shows_as_hours_without_data(world):
     tracker = world.tracker()
     tracker.sample()
     world.run(tracker, 1800)
-    world.prices = None  # gone at 12:30:00; read again at 12:45, the next quarter
+    world.prices = None  # gone at 12:30:00, seen at once: a quarter's first minutes re-read
     world.run(tracker, 1800)
 
-    assert tracker.today.saving == pytest.approx(0.75 * 0.30, abs=0.002)
-    assert tracker.hours_without_data() == pytest.approx(0.25, abs=0.01)
+    assert tracker.today.saving == pytest.approx(0.5 * 0.30, abs=0.002)
+    assert tracker.hours_without_data() == pytest.approx(0.5, abs=0.01)
 
 
 def test_the_total_reaches_the_disk_while_running(world):
