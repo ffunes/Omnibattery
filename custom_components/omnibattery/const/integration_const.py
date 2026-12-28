@@ -1114,6 +1114,9 @@ CONF_EXPORT_PRICE_SENSOR = "export_price_sensor"
 CONF_EXPORT_PRICE_INTEGRATION_TYPE = "export_price_integration_type"
 CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED = "zonneplan_export_bonus_enabled"
 DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED = False
+# Until then export pays at least this share of the bare import price, by law.
+DUTCH_MINIMUM_EXPORT_END_DATE = datetime(2030, 1, 1)
+DUTCH_MINIMUM_EXPORT_SHARE = 0.5
 ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
 ZONNEPLAN_VAT_RATE = 0.21

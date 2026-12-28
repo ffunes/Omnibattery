@@ -28,7 +28,10 @@ from ..const import (
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_ZONNEPLAN,
     ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
+    ZONNEPLAN_EXPORT_BONUS_RATE,
     ZONNEPLAN_VAT_RATE,
+    DUTCH_MINIMUM_EXPORT_END_DATE,
+    DUTCH_MINIMUM_EXPORT_SHARE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -538,6 +541,22 @@ def zonneplan_bare_epex(price_tax_excluded: float) -> float:
     return (price_tax_excluded - ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH) / (
         1 + ZONNEPLAN_VAT_RATE
     )
+
+
+def zonneplan_export_price(bare_epex: float, start: datetime, *, sun_bonus: bool) -> float:
+    """What Zonneplan pays per exported kWh from 2027, in EUR/kWh without VAT.
+
+    The sun bonus refunds the purchase fee, without its VAT, and adds 10% while
+    EPEX plus that fee is positive. Until 2030 the law sets a minimum of half the
+    bare import price; Zonneplan does not apply it at negative market prices.
+    """
+    with_fee = bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH / (1 + ZONNEPLAN_VAT_RATE)
+    price = bare_epex
+    if sun_bonus:
+        price = with_fee * (1 + ZONNEPLAN_EXPORT_BONUS_RATE) if with_fee > 0 else with_fee
+    if start < DUTCH_MINIMUM_EXPORT_END_DATE and bare_epex >= 0:
+        price = max(price, with_fee * DUTCH_MINIMUM_EXPORT_SHARE)
+    return price
 
 
 def parse_frank_energie_prices(attrs: dict) -> list:
