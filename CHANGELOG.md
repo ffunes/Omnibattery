@@ -23,6 +23,7 @@
 - **AlphaESS Modbus errors** (#1110, PR#1112): the log now names AlphaESS instead of Anker. Thanks to @mvanhorn, and to @stefanduiker88 for the report.
 - **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
 - **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
+- ***% self-sufficient* with the car charging**: in *Energy flow*, the energy the car or another excluded device takes from the grid no longer counts against the home, so it does not drop to 0 % when the battery is carrying the home.
 - **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
 
 ## [2.1.0b7] - 2026-12-26

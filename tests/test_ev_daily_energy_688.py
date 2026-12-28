@@ -151,7 +151,30 @@ const card = (evKwh, inHome, extra = []) => {
   return { shown, home: r.dHomeV.innerHTML.split("<")[0], ...(shown && {
     value: r.dEvV.innerHTML.split("<")[0], bar: r.dEvBar.style.width }) };
 };
-console.log(JSON.stringify({
+// The energy flow's "% self-sufficient": the house without the car, all in W.
+const selfSufficient = (gridW, homeW, carW, car) => {
+  const inst = Object.create(ctx.__cls.prototype);
+  inst._lang2 = inst._lang = () => "en";
+  const w = (v) => ({ state: String(v), attributes: { unit_of_measurement: "W" } });
+  inst._panelConfig = { grid_entity: "sensor.grid", home_entity: "sensor.home", excluded_devices: car
+    ? [{ power_sensor: "sensor.car", is_ev_charger: true, ...car }] : [] };
+  inst._hass = { entities: {}, states: {
+    "sensor.grid": w(gridW), "sensor.home": w(homeW), "sensor.car": w(carW) } };
+  inst._patchEdge = () => {};
+  inst._patchSocCar = () => { throw new Error("hub done"); };
+  const r = { flowSvg: el(), car: el() };
+  inst._r = new Proxy(r, { get: (t, k) => (k in t ? t[k] : (t[k] = el())) });
+  try { inst._patch(inst._model()); } catch (e) { if (e.message !== "hub done") throw e; }
+  return r.hubSelf.textContent;
+};
+const outside = { included_in_consumption: false, outside_grid_meter: true };
+if (process.argv[3] === "self") {
+  console.log(JSON.stringify({
+    noCar: selfSufficient(500, 1000, 0), gridCar: selfSufficient(7000, 8000, 7000, {}),
+    houseToo: selfSufficient(7500, 8000, 7000, {}), allGrid: selfSufficient(8000, 8000, 7000, {}),
+    outsideCar: selfSufficient(0, 1000, 7000, outside),
+    outsideToo: selfSufficient(500, 1000, 7000, outside) }));
+} else console.log(JSON.stringify({
   inside: card(2, true), outside: card(20, false), none: card(null, true), stale: card("unavailable", true),
   disabled: card(2, true, [{ is_ev_charger: true, included_in_consumption: false, enabled: false }]),
   over: card(12, true) }));
@@ -173,3 +196,20 @@ def test_home_leaves_the_car_out_only_when_the_sensor_contains_it(tmp_path):
     # a disabled charger outside the meter does not put the car back
     assert out["disabled"] == out["inside"]
     assert out["over"]["home"] == "0.00"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_self_sufficiency_is_the_house_s_own_not_the_car_s(tmp_path):
+    script = tmp_path / "h.js"
+    script.write_text(HARNESS, encoding="utf-8")
+    out = json.loads(subprocess.run(
+        ["node", str(script), str(PANEL), "self"], capture_output=True, encoding="utf-8", check=True,
+    ).stdout)
+    assert out == {
+        "noCar": 50,
+        "gridCar": 100,  # 7 kW from the grid for the car, the battery carries the house's 1 kW
+        "houseToo": 50,  # half of the house's 1 kW is bought too
+        "allGrid": 0,
+        # wired before the grid meter: the reading never had the car
+        "outsideCar": 100, "outsideToo": 50,
+    }

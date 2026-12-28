@@ -2796,6 +2796,11 @@ class MarstekVenusPanel extends HTMLElement {
     // A charger wired before the grid meter: the real grid flow is the meter's
     // reading plus the car. Added after Home, which the reading alone derives.
     if (grid != null && excludedW != null) grid += excludedW.outside / 1000;
+    // What the house alone buys: Home leaves the car and the other excluded
+    // loads out, so the import they take is not the house's.
+    const homeImport = Math.max(
+      0, (grid || 0) - (excludedW ? (excludedW.included + excludedW.outside) / 1000 : 0)
+    );
 
     const netBalance = this._num(this._stateFor(byKey, K.netBalance));
 
@@ -2860,6 +2865,7 @@ class MarstekVenusPanel extends HTMLElement {
       solar,
       hasSolar,
       home,
+      homeImport,
       grid,
       battery,
       excluded,
@@ -6990,7 +6996,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._patchEdge("batt", "mv-e-batt", "var(--battery)", Math.abs(battery) > 0.05, battery > 0, battery);
 
     // hub self-sufficiency: share of the house consumption not bought from the grid
-    const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
+    const self = home > 0.03 ? this._clamp(100 * (1 - m.homeImport / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
     if (r.car) this._patchSocCar(r.car);
