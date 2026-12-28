@@ -80,7 +80,7 @@
     },
     "zonneplan_export_sensor_missing": {
       "title": "Zonneplan: configura el sensor de precio de exportación",
-      "description": "Tu fuente de precios es Zonneplan ({sensor}), pero no hay sensor de precio de exportación, así que Omnibattery valora cada kWh exportado al precio de compra, impuesto energético incluido. Eso es el balance neto neerlandés (salderen), que termina el 1 de enero de 2027. A partir de entonces la exportación se paga al precio EPEX sin más (más el bono solar si lo tienes), y el plan, la venta a precio alto y el ahorro valorarían la exportación muy por encima. Abre Opciones → Precios y elige también tu sensor de electricidad de Zonneplan como sensor de precio de exportación: Omnibattery aplicará entonces las reglas de exportación de Zonneplan. El aviso desaparece en cuanto haya un sensor de exportación."
+      "description": "Tu fuente de precios es Zonneplan ({sensor}), pero no hay sensor de precio de exportación. El plan de precios dinámicos valora entonces la energía exportada a 0, y el ahorro la valora al precio de compra, impuesto energético incluido. Ese precio de compra solo encaja con el balance neto neerlandés (salderen), que termina el 1 de enero de 2027: a partir de entonces la exportación se paga al precio EPEX sin más (más el bono solar si lo tienes), y el ahorro valoraría la exportación muy por encima. Abre Opciones → Precios y elige también tu sensor de electricidad de Zonneplan como sensor de precio de exportación: Omnibattery aplicará entonces los precios de exportación de Zonneplan. El aviso desaparece en cuanto haya un sensor de exportación."
     },
     "solar_forecast_remaining_recommended": {
       "title": "Usa una previsión solar restante",

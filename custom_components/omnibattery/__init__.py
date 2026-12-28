@@ -10856,9 +10856,10 @@ class ChargeDischargeController:
     def _check_zonneplan_export_sensor(self) -> None:
         """Ask Zonneplan users without an export price sensor to set one.
 
-        Without it, export is valued at the import price, tax included. That
-        is net metering, which ends on 1 January 2027: from then on the plan
-        and the savings would value every exported kWh too high. Zonneplan's
+        Without it the Dynamic Pricing plan values export at 0, and the savings
+        value it at the import price, tax included. That is net metering, which
+        ends on 1 January 2027: from then on the savings would value every
+        exported kWh too high. Zonneplan's
         own sensor carries the export rules (bare EPEX, the sun bonus), so the
         fix is to pick it as the export price. Informational: it changes no
         setting and deletes itself once an export sensor is set.

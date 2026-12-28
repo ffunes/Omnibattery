@@ -9,7 +9,7 @@
 - **Hide cards in *Overview***: while arranging, the eye of each card hides it, like in *Control*. Hidden cards wait at the end of the page to be shown again.
 - **Savings: *of which tax* for Dutch installations**: under the battery's and the panels' saving, the part that is energy tax not paid. Automatic with Zonneplan (from its forecast's tax-excluded price); for other suppliers set the new *Energy Tax per kWh (NL)*, which shows only when Home Assistant's country is the Netherlands. It matters most for sun you keep from 2027, when export is paid without energy tax.
 - **Savings: *Still in the battery***: under the totals, what the energy inside cost and has not been used yet, so a night charge is visible before the next day books it.
-- **Zonneplan: a notice when no export price sensor is set**: without it export is valued at the import price, which is net metering, and that ends on 1 January 2027.
+- **Zonneplan: a notice when no export price sensor is set**: without it the Dynamic Pricing plan values export at 0 and the savings value it at the import price, which only fits net metering, and that ends on 1 January 2027.
 
 ### Changed
 

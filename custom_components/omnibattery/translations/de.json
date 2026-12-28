@@ -80,7 +80,7 @@
     },
     "zonneplan_export_sensor_missing": {
       "title": "Zonneplan: Einspeisepreis-Sensor festlegen",
-      "description": "Deine Preisquelle ist Zonneplan ({sensor}), aber es ist kein Einspeisepreis-Sensor festgelegt. Omnibattery bewertet daher jede eingespeiste kWh zum Bezugspreis, einschließlich Energiesteuer. Das ist die niederländische Saldierung (salderen), die am 1. Januar 2027 endet. Danach wird die Einspeisung zum reinen EPEX-Preis vergütet (plus Sonnenbonus, falls vorhanden), und der Plan, der Verkauf bei hohen Preisen und die Ersparnis würden die Einspeisung viel zu hoch bewerten. Öffne Optionen → Preise und wähle deinen Zonneplan-Stromsensor auch als Einspeisepreis-Sensor: Omnibattery wendet dann die Einspeiseregeln von Zonneplan selbst an. Der Hinweis verschwindet, sobald ein Einspeisesensor festgelegt ist."
+      "description": "Deine Preisquelle ist Zonneplan ({sensor}), aber es ist kein Einspeisepreis-Sensor festgelegt. Der Plan für dynamische Preise bewertet eingespeiste Energie dann mit 0, und die Ersparnis bewertet sie zum Bezugspreis, einschließlich Energiesteuer. Dieser Bezugspreis passt nur zur niederländischen Saldierung (salderen), die am 1. Januar 2027 endet: Danach wird die Einspeisung zum reinen EPEX-Preis vergütet (plus Sonnenbonus, falls vorhanden), und die Ersparnis würde die Einspeisung viel zu hoch bewerten. Öffne Optionen → Preise und wähle deinen Zonneplan-Stromsensor auch als Einspeisepreis-Sensor: Omnibattery wendet dann die Einspeisepreise von Zonneplan selbst an. Der Hinweis verschwindet, sobald ein Einspeisesensor festgelegt ist."
     },
     "solar_forecast_remaining_recommended": {
       "title": "Verbleibende Solarprognose verwenden",

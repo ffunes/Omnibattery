@@ -80,7 +80,7 @@
     },
     "zonneplan_export_sensor_missing": {
       "title": "Zonneplan : définissez le capteur de prix d'injection",
-      "description": "Votre source de prix est Zonneplan ({sensor}), mais aucun capteur de prix d'injection n'est défini : Omnibattery valorise donc chaque kWh injecté au prix d'achat, taxe sur l'énergie comprise. C'est la compensation néerlandaise (salderen), qui prend fin le 1er janvier 2027. Ensuite, l'injection est payée au prix EPEX nu (plus le bonus solaire si vous l'avez), et le plan, la vente à prix élevé et les économies surévalueraient fortement l'injection. Ouvrez Options → Prix et choisissez aussi votre capteur d'électricité Zonneplan comme capteur de prix d'injection : Omnibattery applique alors lui-même les règles d'injection de Zonneplan. L'avis disparaît dès qu'un capteur d'injection est défini."
+      "description": "Votre source de prix est Zonneplan ({sensor}), mais aucun capteur de prix d'injection n'est défini. Le plan de tarification dynamique valorise alors l'énergie injectée à 0, et les économies la valorisent au prix d'achat, taxe sur l'énergie comprise. Ce prix d'achat ne convient qu'à la compensation néerlandaise (salderen), qui prend fin le 1er janvier 2027 : ensuite, l'injection est payée au prix EPEX nu (plus le bonus solaire si vous l'avez), et les économies surévalueraient fortement l'injection. Ouvrez Options → Prix et choisissez aussi votre capteur d'électricité Zonneplan comme capteur de prix d'injection : Omnibattery applique alors lui-même les prix d'injection de Zonneplan. L'avis disparaît dès qu'un capteur d'injection est défini."
     },
     "solar_forecast_remaining_recommended": {
       "title": "Utiliser une prévision solaire restante",

@@ -72,7 +72,7 @@
     },
     "zonneplan_export_sensor_missing": {
       "title": "Zonneplan: set the export price sensor",
-      "description": "Your price source is Zonneplan ({sensor}), but no export price sensor is set, so Omnibattery values every exported kWh at the import price, energy tax included. That is net metering (salderen), which ends on 1 January 2027. From then on export is paid at the bare EPEX price (plus the sun bonus if you have it), and the plan, the high-price sale and the savings would value export far too high. Open Options → Prices and pick your Zonneplan electricity sensor as the export price sensor too: Omnibattery then applies Zonneplan's export rules itself. The notice disappears once an export sensor is set."
+      "description": "Your price source is Zonneplan ({sensor}), but no export price sensor is set. The Dynamic Pricing plan then values exported energy at 0, and the savings value it at the import price, energy tax included. That import price only fits net metering (salderen), which ends on 1 January 2027: from then on export is paid at the bare EPEX price (plus the sun bonus if you have it), and the savings would value export far too high. Open Options → Prices and pick your Zonneplan electricity sensor as the export price sensor too: Omnibattery then applies Zonneplan's export prices itself. The notice disappears once an export sensor is set."
     },
     "solar_forecast_remaining_recommended": {
       "title": "Use a remaining solar forecast",

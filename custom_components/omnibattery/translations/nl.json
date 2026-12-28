@@ -80,7 +80,7 @@
     },
     "zonneplan_export_sensor_missing": {
       "title": "Zonneplan: stel de terugleverprijs-sensor in",
-      "description": "Je prijsbron is Zonneplan ({sensor}), maar er is geen sensor voor de terugleverprijs ingesteld. Omnibattery waardeert daardoor elke teruggeleverde kWh tegen de inkoopprijs, inclusief energiebelasting. Dat is salderen, en dat stopt op 1 januari 2027. Daarna krijg je voor teruglevering de kale EPEX-prijs (plus de zonnebonus als je die hebt), en zouden het plan, de verkoop bij hoge prijs en de besparing teruglevering veel te hoog waarderen. Open Opties → Prijzen en kies je Zonneplan-stroomsensor ook als terugleverprijs-sensor: Omnibattery past dan zelf de terugleverregels van Zonneplan toe. De melding verdwijnt zodra er een terugleversensor is ingesteld."
+      "description": "Je prijsbron is Zonneplan ({sensor}), maar er is geen sensor voor de terugleverprijs ingesteld. Het plan van Dynamische prijs waardeert teruglevering dan op 0, en de besparing waardeert die tegen de inkoopprijs, inclusief energiebelasting. Die inkoopprijs past alleen bij salderen, en dat stopt op 1 januari 2027: daarna krijg je voor teruglevering de kale EPEX-prijs (plus de zonnebonus als je die hebt), en zou de besparing teruglevering veel te hoog waarderen. Open Opties → Prijzen en kies je Zonneplan-stroomsensor ook als terugleverprijs-sensor: Omnibattery past dan zelf de terugleverprijzen van Zonneplan toe. De melding verdwijnt zodra er een terugleversensor is ingesteld."
     },
     "solar_forecast_remaining_recommended": {
       "title": "Gebruik een resterende zonneprognose",
