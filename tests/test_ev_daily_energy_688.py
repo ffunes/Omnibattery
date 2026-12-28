@@ -1,4 +1,4 @@
-"""#688: the EV chargers' energy today, as a sensor and as a row under Home."""
+"""#688: the EV chargers' energy today, as a sensor and as a row apart from Home."""
 from __future__ import annotations
 
 import json
@@ -128,13 +128,13 @@ const el = () => new Proxy(() => {}, {
   get: (t, k) => (k in t ? t[k] : (t[k] = el())), set: (t, k, v) => { t[k] = v; return true; },
   apply: () => el() });
 const kwh = (v) => ({ state: String(v), attributes: { unit_of_measurement: "kWh" } });
-const card = (evKwh, inHome) => {
+const card = (evKwh, inHome, extra = []) => {
   const inst = Object.create(ctx.__cls.prototype);
   inst._lang2 = () => "en";
   inst._lang = () => "en";
   inst._panelConfig = { excluded_devices: [
     { power_sensor: "sensor.car", is_ev_charger: true, included_in_consumption: inHome },
-    { power_sensor: "sensor.pool", included_in_consumption: false }] };
+    { power_sensor: "sensor.pool", included_in_consumption: false }, ...extra] };
   inst._hass = { entities: {}, states: {} };
   const add = (id, key, state) => {
     inst._hass.entities[id] = { entity_id: id, translation_key: key, platform: "omnibattery" };
@@ -148,27 +148,28 @@ const card = (evKwh, inHome) => {
   inst._r = new Proxy(r, { get: (t, k) => (k in t ? t[k] : (t[k] = el())) });
   try { inst._patch(inst._model()); } catch (e) { if (e.message !== "daily card done") throw e; }
   const shown = r.dEvRow.style.display !== "none";
-  return { shown, home: r.dHomeBar.style.width, ...(shown && {
-    label: r.dEvLabel.textContent, value: r.dEvV.innerHTML.split("<")[0], bar: r.dEvBar.style.width }) };
+  return { shown, home: r.dHomeV.innerHTML.split("<")[0], ...(shown && {
+    value: r.dEvV.innerHTML.split("<")[0], bar: r.dEvBar.style.width }) };
 };
 console.log(JSON.stringify({
-  inside: card(4, true), outside: card(20, false), none: card(null, true), stale: card("unavailable", true) }));
+  inside: card(2, true), outside: card(20, false), none: card(null, true), stale: card("unavailable", true),
+  disabled: card(2, true, [{ is_ev_charger: true, included_in_consumption: false, enabled: false }]),
+  over: card(12, true) }));
 """
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-def test_the_row_reads_as_part_of_home_only_when_home_contains_the_car(tmp_path):
+def test_home_leaves_the_car_out_only_when_the_sensor_contains_it(tmp_path):
     script = tmp_path / "h.js"
     script.write_text(HARNESS, encoding="utf-8")
     out = json.loads(subprocess.run(
         ["node", str(script), str(PANEL)], capture_output=True, encoding="utf-8", check=True,
     ).stdout)
-    assert out["inside"] == {
-        "shown": True, "home": "100%", "label": "EV charger (included in Home)",
-        "value": "4.00", "bar": "40%",
-    }
-    # wired before the grid meter: not in Home, and it may be the longest bar
-    assert out["outside"] == {
-        "shown": True, "home": "50%", "label": "EV charger", "value": "20.00", "bar": "100%",
-    }
-    assert out["none"] == out["stale"] == {"shown": False, "home": "100%"}
+    # the sensor says 10 kWh, 2 of them the car's
+    assert out["inside"] == {"shown": True, "home": "8.00", "value": "2.00", "bar": "25%"}
+    # wired before the grid meter: never in Home
+    assert out["outside"] == {"shown": True, "home": "10.00", "value": "20.00", "bar": "100%"}
+    assert out["none"] == out["stale"] == {"shown": False, "home": "10.00"}
+    # a disabled charger outside the meter does not put the car back
+    assert out["disabled"] == out["inside"]
+    assert out["over"]["home"] == "0.00"

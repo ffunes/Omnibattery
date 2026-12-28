@@ -63,7 +63,6 @@ const I18N = {
     subtitle: "Control Panel", statusSurplusHold: "Surplus price hold status", statusDischargeReserve: "Discharge reserve status", statusPredischarge: "Smart pre-discharge status", statusPredictive: "Predictive charging status", statusWeekly: "Weekly full charge status", typeExcluded: "excluded", typeAdditional: "additional", statusTempLimit: "Temperature charge limit status",
     live: "Live",
     evCharger: "EV charger",
-    evChargerInHome: "EV charger (included in Home)",
     flowToggle: "Switch diagram",
     accentToggle: "Change accent color",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
@@ -165,7 +164,6 @@ const I18N = {
     subtitle: "Panel de Control", statusSurplusHold: "Estado de retención de excedente por precio", statusDischargeReserve: "Estado de reserva de descarga", statusPredischarge: "Estado de predescarga inteligente", statusPredictive: "Estado de la carga predictiva", statusWeekly: "Estado de la carga semanal completa", typeExcluded: "excluido", typeAdditional: "adicional", statusTempLimit: "Estado del límite de carga por temperatura",
     live: "En vivo",
     evCharger: "Cargador VE",
-    evChargerInHome: "Cargador VE (incluido en Casa)",
     flowToggle: "Cambiar diagrama",
     accentToggle: "Cambiar color de acento",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
@@ -271,7 +269,6 @@ const I18N = {
     ctlHide: "Amaga la targeta", ctlShow: "Mostra la targeta", ctlHidden: "Targetes amagades",
     live: "En directe",
     evCharger: "Carregador VE",
-    evChargerInHome: "Carregador VE (inclòs a Casa)",
     flowToggle: "Canviar diagrama",
     accentToggle: "Canviar color d'accent",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
@@ -372,7 +369,6 @@ const I18N = {
     ctlHide: "Karte ausblenden", ctlShow: "Karte einblenden", ctlHidden: "Ausgeblendete Karten",
     live: "Live",
     evCharger: "E-Auto-Lader",
-    evChargerInHome: "E-Auto-Lader (in Haus enthalten)",
     flowToggle: "Diagramm wechseln",
     accentToggle: "Akzentfarbe wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
@@ -473,7 +469,6 @@ const I18N = {
     ctlHide: "Masquer la carte", ctlShow: "Afficher la carte", ctlHidden: "Cartes masquées",
     live: "En direct",
     evCharger: "Chargeur VE",
-    evChargerInHome: "Chargeur VE (inclus dans Maison)",
     flowToggle: "Changer de diagramme",
     accentToggle: "Changer la couleur d'accent",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
@@ -574,7 +569,6 @@ const I18N = {
     ctlHide: "Kaart verbergen", ctlShow: "Kaart tonen", ctlHidden: "Verborgen kaarten",
     live: "Live",
     evCharger: "EV-lader",
-    evChargerInHome: "EV-lader (inbegrepen in Huis)",
     flowToggle: "Diagram wisselen",
     accentToggle: "Accentkleur wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
@@ -2832,11 +2826,15 @@ class MarstekVenusPanel extends HTMLElement {
 
     // exact daily solar/home/grid energy (kWh) from the backend accumulator sensors
     const dailySolar = this._num(this._stateFor(byKey, K.sysDailySolar));
-    const dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
     const dailyEv = this._num(this._stateFor(byKey, K.sysDailyEv));
-    // A charger wired before the grid meter is not in Home: the row must not say so.
-    const evInHome = (this._panelConfig.excluded_devices || [])
-      .every((d) => d.is_ev_charger !== true || d.included_in_consumption !== false);
+    // The sensor counts the car; the row shows the house alone, like the energy
+    // flow. A charger wired before the grid meter was never in it.
+    // shortcut: one charger inside and one outside leaves the car in Home, the
+    // sensor adds both up; split it per charger if someone has that wiring.
+    const evInHome = (this._panelConfig.excluded_devices || []).every((d) =>
+      d.is_ev_charger !== true || d.included_in_consumption !== false || !this._excludedEnabled(d));
+    let dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
+    if (dailyHome != null && evInHome) dailyHome = Math.max(0, dailyHome - (dailyEv || 0));
     const dailyGridImport = this._num(this._stateFor(byKey, K.sysDailyGridImport));
     const dailyGridExport = this._num(this._stateFor(byKey, K.sysDailyGridExport));
     const profileObj = this._stateFor(byKey, K.consumptionProfile);
@@ -2878,7 +2876,6 @@ class MarstekVenusPanel extends HTMLElement {
       dailySolar,
       dailyHome,
       dailyEv,
-      evInHome,
       dailyGridImport,
       dailyGridExport,
       forecastInitial,
@@ -5976,7 +5973,6 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dHomeV = body.querySelector(".daily-home-v");
     this._r.dHomeBar = body.querySelector(".daily-home-bar");
     this._r.dEvRow = rows[4];
-    this._r.dEvLabel = body.querySelector(".daily-row-ev .muted");
     this._r.dEvV = body.querySelector(".daily-ev-v");
     this._r.dEvBar = body.querySelector(".daily-ev-bar");
     this._r.dImpRow = rows[5];
@@ -7077,7 +7073,6 @@ class MarstekVenusPanel extends HTMLElement {
     }
     if (r.dEvRow) r.dEvRow.style.display = ev == null ? "none" : "";
     if (ev != null) {
-      r.dEvLabel.textContent = this._t(m.evInHome ? "evChargerInHome" : "evCharger");
       r.dEvV.innerHTML = `${this._nf(ev, 2)}${u}`;
       r.dEvBar.style.width = (ev / max) * 100 + "%";
     }
