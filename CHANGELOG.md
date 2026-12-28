@@ -14,8 +14,9 @@
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
 - **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
-- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
+- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding charge for more expensive hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
 - **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
+- **Status texts in sentence case, as in the rest of Home Assistant**: *Integration Status*, *Net Balance*, *Three-Phase Protection Status*, *Charge Delay*, *PD Tuning Profile* and *User Work Mode* now read like *Charging from grid* or *Holding charge for more expensive hours* instead of capitalising every word, in all six languages. German keeps its nouns capitalised and loses the capitals that were wrong (*Ladung für teurere Stunden halten*, *Netzverkauf zu hohem Preis*). The values automations use do not change.
 
 ### Fixed
 
