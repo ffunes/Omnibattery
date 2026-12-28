@@ -16,6 +16,7 @@
 - **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
 - **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
 - **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
+- **Guaranteed Minimum SOC can now be set up to 100%** (was 90%), so it can request a full charge instead of stopping just short of full. Each battery's charge ceiling (max SOC) still caps the target.
 
 ### Fixed
 
