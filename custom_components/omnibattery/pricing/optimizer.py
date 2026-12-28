@@ -99,6 +99,7 @@ FLOOR_PENALTY_EUR = 100.0
 # above any price; decides, never reported.
 FULL_PENALTY_EUR = FLOOR_PENALTY_EUR
 _FULL_TOL = 1e-6  # "full": within this of the top
+WEEKLY_TOP_ASK = -1.0  # a charge up to the weekly top, no further (not a quota)
 _TOL = 1e-9
 
 
@@ -322,6 +323,10 @@ def optimize_charge(
         step = max(QUOTA_STEP_KWH, most / (PENDING_MAX_ASKS if pending else MAX_ASKS))
         asks = [(a, False) for a in list(np.arange(step, most, step)) + [most]]
         asks.append((most + max(soc_step, QUOTA_STEP_KWH), True))
+        if pending and weekly_top < cap - _FULL_TOL:
+            # The quotas round up past the weekly top, into the batteries the
+            # run skips: what they get has to pay for itself.
+            asks.insert(0, (WEEKLY_TOP_ASK, True))
         if pending and not reachable and not in_risk:
             # An unreachable top pays no shortfall, so nothing would value
             # its charge: it charges as far as it may (scenario 905). Not in
@@ -363,7 +368,8 @@ def optimize_charge(
         while a weekly charge is pending), then raised to the floor while the
         guaranteed floor is active."""
         model = layer_model[pending]
-        target = model.slot_target(e, ask)
+        target = np.where(np.equal(ask, WEEKLY_TOP_ASK), np.maximum(weekly_top, e),
+                          model.slot_target(e, ask))
         if slot_start in charge_caps and not pending:
             target = np.minimum(target, charge_caps[slot_start])
         return np.maximum(target, floor) if floor > 0 else target
@@ -738,11 +744,17 @@ def optimize_charge(
         ):
             exports.append(slot)
         if option not in (None, HOLD, EXPORT) and not selling and stored > _TOL:
+            quota = _published_quota(
+                model, soc_step, e,
+                None if open_ else float(target_of(e, option[0], slot.start, weekly)), stored)
+            if layer and hit and weekly_top < cap - _FULL_TOL:
+                # Without the step the run was planned short (``e0``): the
+                # controller would give it to the batteries the run skips.
+                # Never 0, which reads as a slot that does not charge.
+                quota = max(quota - (min(usable, cap) - e0), 1e-3)
             allocations.append(SlotAllocation(
                 slot,
-                _published_quota(model, soc_step, e,
-                                 None if open_ else float(target_of(e, option[0], slot.start, weekly)),
-                                 stored),
+                quota,
                 None, "flexible",
                 # Charged to the slot's end or to the top: executing
                 # ``stored`` as a plain quota would stop it early.

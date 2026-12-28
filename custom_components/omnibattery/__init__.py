@@ -7100,6 +7100,9 @@ class ChargeDischargeController:
             # A slot planned to charge until it ends asks each battery one SOC
             # step more, so its whole-percent target is not reached early.
             step = 1.0 if to_slot_end else 0.0
+            if weekly and c not in weekly and share_kwh < 0.01:
+                # The weekly charge skips it and the slot leaves it nothing.
+                share_kwh = step = 0.0
             target = min(ceiling, current_soc + (share_kwh / capacity) * 100.0 + step)
             if floor_soc:
                 target = min(ceiling, max(target, floor_soc))
