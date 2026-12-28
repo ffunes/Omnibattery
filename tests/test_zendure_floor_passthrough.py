@@ -18,6 +18,7 @@ import pytest
 
 from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.control.power_distribution import PowerDistribution
+from custom_components.omnibattery.drivers import zendure
 from custom_components.omnibattery.drivers.zendure import (
     ZENDURE_MODEL_2400AC_PRO,
     ZendureLocalDriver,
@@ -36,10 +37,12 @@ class _ProCoord(FakeCoordinator):
 
 
 def _pro(soc=10, solar=122):
-    return _ProCoord(
+    pro = _ProCoord(
         name="pro", max_discharge_power=2400, min_soc=10,
         data={"battery_soc": soc, "solar_power": solar, "battery_power": 0},
     )
+    pro._driver = ZendureLocalDriver("192.0.2.48", model=ZENDURE_MODEL_2400AC_PRO)
+    return pro
 
 
 def _controller(coords, *, min_discharge_power=0):
@@ -247,3 +250,89 @@ def test_the_pack_does_not_replace_lost_sun(solar, battery):
     assert _discharge(ctrl, 450) == {pro: 25}  # positive control
     _reports(pro, output=25, solar=solar, battery=battery)
     assert _discharge(ctrl, 450) == {}
+
+
+# --- at the unit's own min SOC: ask for more than the sun (#1087) ------------
+
+
+def _at_own_floor(*, output=0, solar=25, battery=0, soc=10):
+    """A running 2400 Pro whose own min SOC (10 %) keeps the pack out of it."""
+    pro = _pro(soc=soc)
+    pro.data["min_soc"] = 10
+    _reports(pro, output=output, solar=solar, battery=battery)
+    return pro
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(zendure.time, "monotonic", lambda: now[0])
+    return now
+
+
+def test_panels_limited_to_25_w_climb_back_to_the_sun():
+    """28 Dec: the output stayed at 25 W for minutes with about 200 W of sun."""
+    pro = _at_own_floor(output=25, solar=25)
+    ctrl = _controller([pro])
+    outputs = []
+    for _ in range(10):
+        output = _discharge(ctrl, 450)[pro]
+        outputs.append(output)
+        _reports(pro, output=output, solar=min(200, output), battery=0)
+    assert outputs == [50, 75, 100, 125, 150, 175, 200, 225, 225, 225]
+
+
+def test_the_house_demand_still_caps_the_panels():
+    pro = _at_own_floor(output=100, solar=200, battery=100)
+    assert _discharge(_controller([pro]), 100) == {pro: 100}
+
+
+@pytest.mark.parametrize(
+    ("solar", "battery"), [(0, 0), (0, -25)], ids=["false-zero", "pack-helps"]
+)
+def test_a_short_zero_reading_does_not_stop_the_output(clock, solar, battery):
+    """28 Dec 11:09:30 and 11:11:49: one 0 W reading at 25 W cost a relay cycle."""
+    pro = _at_own_floor(output=25, solar=25)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 50}
+    _reports(pro, output=25, solar=solar, battery=battery)
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 119
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 1
+    assert _discharge(ctrl, 450) == {}  # the sun is really gone
+
+
+def test_a_good_reading_starts_the_wait_again(clock):
+    pro = _at_own_floor(output=25, solar=0)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 100
+    _reports(pro, output=25, solar=30, battery=0)
+    assert _discharge(ctrl, 450) == {pro: 55}
+    clock[0] += 100
+    _reports(pro, output=55, solar=0, battery=0)
+    assert _discharge(ctrl, 450) == {pro: 25}
+
+
+def test_a_pack_that_keeps_helping_lowers_the_output(clock):
+    pro = _at_own_floor(output=125, solar=100, battery=-25)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 125}
+    clock[0] += 120
+    assert _discharge(ctrl, 450) == {pro: 80}
+
+
+def test_above_its_own_min_soc_the_unit_would_use_the_pack():
+    """At 11 % with min SOC 10 % it gave 925 W from the pack: stay under the sun."""
+    pro = _at_own_floor(output=100, solar=122)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 145}  # positive control: at its min SOC
+    pro.data["battery_soc"] = 11
+    assert _discharge(ctrl, 450) == {pro: 100}
+
+
+@pytest.mark.parametrize(("solar", "expected"), [(39, None), (42, None), (45, 25)])
+def test_the_start_still_needs_45_w_of_sun(solar, expected):
+    pro = _at_own_floor(output=0, solar=solar)
+    assert _discharge(_controller([pro]), 450).get(pro) == expected
