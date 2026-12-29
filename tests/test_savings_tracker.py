@@ -830,6 +830,17 @@ async def test_energy_that_moved_while_home_assistant_was_stopped(world):
     assert restored.in_battery == pytest.approx(1.5)
 
 
+def test_sun_stored_in_off_grid_mode_costs_nothing(world):
+    """No grid, no sale given up: only what moves after it follows the cost inside."""
+    tracker = _held(world)
+    world.controller.offgrid_mode_enabled = True
+    world.batteries[0].data["battery_soc"] = 75
+    world.run(tracker, 20)
+    world.controller.offgrid_mode_enabled = False
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(1.0)
+
+
 def test_a_corrected_capacity_is_not_a_charge(world):
     tracker = _held(world, capacity=5.0)
     world.batteries[0].data["battery_total_energy"] = 10.0

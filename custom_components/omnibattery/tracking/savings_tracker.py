@@ -663,6 +663,9 @@ class SavingsTracker:
         if grid_w is None or prices is None:
             self._last = None
             self._after_pause = True
+            if getattr(ctrl, "offgrid_mode_enabled", False):
+                # No grid: what goes in is own sun, with no sale given up.
+                self._charges = self._read_charges()
             return
         battery_w, partial = self._battery_power_w()
         solar_w = self._solar_w()
