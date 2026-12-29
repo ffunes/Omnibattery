@@ -19,6 +19,10 @@
 
 ### Fixed
 
+- **Battery saving too high after a pause**: energy charged while there was no price or no meter reading, or while Home Assistant was stopped, was never paid for, so the next discharge looked cheaper than it was. The cost of what is inside now follows that energy, at the cost per kWh it already had.
+- **Battery saving jumping when a battery briefly had no SOC**: one discharge took all the money inside as its cost. The last known charge is used instead.
+- **Savings at the old price for up to 15 minutes**: when the price sensor changed a little after the quarter hour began, the old price stayed for the whole quarter. Prices are now read again during its first two minutes.
+- **Savings on the daylight-saving days**: *hours without data* no longer shows an hour too many in spring or hides one in autumn. With Hourly Net Balance, the repeated hour in October is settled on its own.
 - **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
 - **Marstek charge still jumping between 200 W and full power near 100%** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.38 V). The last few percent can take longer.
 - **Weekly Full Charge buying for a battery it skips**: with only one battery left to fill, the last purchase also charged another one that was full a few days ago. It now buys only what the pending battery needs, plus what pays for itself.
