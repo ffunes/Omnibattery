@@ -10,6 +10,7 @@
 
 ### Changed
 
+- **Netherlands: check your export price before 1 January 2027**: net metering ends that day. With no export price, or with a sensor that gives your import price, the savings and *High-Price Sale* value what you export too high from then on. With *Zonneplan* as the export price integration it changes by itself.
 - **The *SOC · today* chart is always there**: it used to give way to *Savings today*; now it goes under *Weekly energy*. If you do not want it, hide it.
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
