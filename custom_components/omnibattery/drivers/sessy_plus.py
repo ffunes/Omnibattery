@@ -32,7 +32,9 @@ power instead. After any other failure the counters stay unavailable until they
 answer: starting on integrated totals would make the totals jump later.
 
 SOC: around a short HTTP 500 the battery sometimes reports 0 % once.
-``untrusted_telemetry_keys`` ignores such a sudden 0 for a limited time.
+The pack voltage stays normal and ``empty`` stays false in that answer, while a
+battery that really is empty sets ``empty`` together with the 0.
+``untrusted_telemetry_keys`` ignores a sudden 0 without ``empty`` for a limited time.
 """
 
 from __future__ import annotations
@@ -334,13 +336,17 @@ class SessyPlusDriver(SessyLocalDriver):
     def untrusted_telemetry_keys(self, snapshot: TelemetrySnapshot) -> frozenset[str]:
         """Ignore a sudden 0 % SOC, but not for longer than ``_SUDDEN_ZERO_SOC_HOLD_S``.
 
-        One false reading would stop the discharge. A battery that drains to 0 %
-        passes through the low values first and is believed at once.
+        One false reading would stop the discharge. Believed at once are a 0 %
+        with the battery's own "empty" flag, and one that follows a low SOC.
         """
         soc = snapshot.get("battery_soc")
         if soc is None:
             return frozenset()
-        if soc == 0 and (self._last_soc or 0) > _SUDDEN_ZERO_MIN_PRIOR_SOC:
+        if (
+            soc == 0
+            and not snapshot.get("plus_battery_empty")
+            and (self._last_soc or 0) > _SUDDEN_ZERO_MIN_PRIOR_SOC
+        ):
             now = time.monotonic()
             if self._zero_soc_since is None:
                 self._zero_soc_since = now

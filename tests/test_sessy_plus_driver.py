@@ -559,6 +559,16 @@ def test_the_wait_starts_again_after_a_normal_soc(clock):
     assert _ignored(driver, 0)
 
 
+def test_a_sudden_zero_soc_is_believed_when_the_battery_says_it_is_empty(clock):
+    """A wrong SOC can drop from 92 % to a real 0 %; ``empty`` clears again within seconds."""
+    driver = SessyPlusDriver("plus.local")
+    assert not _ignored(driver, 92)
+    assert _ignored(driver, 0)
+    status = {"sessy": {"state_of_charge": 0, "operating_state": {"empty": True}}}
+    assert driver.untrusted_telemetry_keys(parse_power_status(status)) == frozenset()
+    assert not _ignored(driver, 0)
+
+
 @pytest.mark.parametrize("previous", [None, 1, 5])
 def test_an_expected_zero_soc_is_believed_at_once(clock, previous):
     """After a start without an earlier reading, or a battery that drains to 0 %."""
