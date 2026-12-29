@@ -503,7 +503,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -2532,24 +2532,24 @@
           "grid_charging": "Laden aus dem Netz",
           "weekly_full_charge": "Wöchentliche Volladung",
           "charge_delayed": "Ladung verzögert",
-          "surplus_price_hold": "Überschuss Einspeisen (Günstigeres Zeitfenster Folgt)",
-          "price_reserve_hold": "Ladung für Teurere Stunden Halten",
-          "high_price_discharge": "Netzverkauf zu Hohem Preis",
+          "surplus_price_hold": "Überschuss einspeisen (günstigeres Zeitfenster folgt)",
+          "price_reserve_hold": "Ladung für teurere Stunden halten",
+          "high_price_discharge": "Netzverkauf zu hohem Preis",
           "waiting_for_solar": "Warten auf Solar",
           "charging_to_setpoint": "Laden bis Sollwert",
           "capacity_protection": "Kapazitätsschutz",
           "peak_shaving": "Spitzenlastkappung",
-          "capacity_conserving": "Kapazität Schonen",
+          "capacity_conserving": "Kapazität schonen",
           "capacity_protection_charging": "Kapazitätsschutz - Laden",
           "price_discharge_blocked": "Entladung durch Preis blockiert",
           "time_slot_floor_hold": "Energie für nach dem günstigen Zeitfenster halten",
           "hourly_balance_import": "Stundensaldo - Import",
           "hourly_balance_export": "Stundensaldo - Export",
-          "hourly_balance_capped": "Stundensaldo - Begrenzt",
-          "hourly_balance_blocked": "Stundensaldo - Blockiert",
+          "hourly_balance_capped": "Stundensaldo - begrenzt",
+          "hourly_balance_blocked": "Stundensaldo - blockiert",
           "cell_balance_hold": "Zellbalance-Haltephase",
           "ev_charger_pause": "EV-Ladepause",
-          "ev_discharge_blocked": "EV-Entladung Blockiert",
+          "ev_discharge_blocked": "EV-Entladung blockiert",
           "backup_mode": "Backup-Modus",
           "time_slot_manual": "Manuelles Zeitfenster",
           "no_discharge_slot": "Entlade-Sperrzeit",
@@ -3303,7 +3303,7 @@
           "capped": "Begrenzt",
           "compensating_import": "Import-Kompensation",
           "compensating_export": "Export-Kompensation",
-          "compensation_stopped": "Kompensation Gestoppt"
+          "compensation_stopped": "Kompensation gestoppt"
         }
       },
       "remain_discharge_time": {

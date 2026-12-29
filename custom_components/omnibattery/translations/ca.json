@@ -503,7 +503,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat (compensació d'excedents). Deixa-ho buit si no tens compensació contractada.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per a Espanya sense província.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat. Deixa-ho buit si no et paguen els excedents.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per al teu país.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor que proporciona preus horaris d'electricitat. Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat (compensació d'excedents). Deixa-ho buit si no tens compensació contractada.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per a Espanya sense província.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "El que et paguen per cada kWh abocat. Deixa-ho buit si no et paguen els excedents.",
           "td20_workday_entity": "Sensor binari de la integració Workday, configurada per al teu país.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor que proporciona preus horaris d'electricitat. Per a EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Els preus ja inclouen els costos del proveïdor i els impostos configurats en EUR/kWh; no cal cap plantilla ni token d’ENTSO-e. Són preus d’importació: configura una font d’exportació separada si la tarifa d’injecció és diferent.",
           "export_price_sensor": "Sensor que proporciona els teus preus d'injecció, amb el format del proveïdor d'exportació triat.",
-          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació."
+          "zonneplan_export_bonus_enabled": "Afegeix la bonificació solar de Zonneplan als preus d'exportació diürns: un 10% sobre el preu de mercat pur més 0,02 €/kWh de tarifa. S'aplica entre la sortida i la posta del sol a tota l'exportació (solar i bateria) quan el preu més 0,02 € és positiu. L'exportació nocturna rep el preu EPEX pur sense bonificació. No es té en compte que Zonneplan la paga per un màxim de 7.500 kWh l'any i no per l'exportació des de la seva pròpia bateria domèstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -2528,32 +2528,32 @@
         "name": "Estat de la Integració",
         "state": {
           "initializing": "Iniciant",
-          "manual": "Mode Manual",
-          "grid_charging": "Carregant des de la Xarxa",
-          "weekly_full_charge": "Càrrega Setmanal Completa",
-          "charge_delayed": "Càrrega Retardada",
-          "surplus_price_hold": "Exportant Excedent (Franja Més Barata Propera)",
-          "price_reserve_hold": "Reservant Càrrega per a Hores Més Cares",
-          "high_price_discharge": "Venent a la Xarxa a Preu Alt",
-          "waiting_for_solar": "Esperant Solar",
-          "charging_to_setpoint": "Carregant al Setpoint",
-          "capacity_protection": "Protecció de Capacitat",
-          "peak_shaving": "Reducció de Pics",
-          "capacity_conserving": "Conservant Capacitat",
-          "capacity_protection_charging": "Protecció de Capacitat - Carregant",
-          "price_discharge_blocked": "Descàrrega Bloquejada per Preu",
-          "time_slot_floor_hold": "Guardant Energia per a Després de la Franja Barata",
-          "hourly_balance_import": "Balanç Horari - Important",
-          "hourly_balance_export": "Balanç Horari - Exportant",
-          "hourly_balance_capped": "Balanç Horari - Limitat",
-          "hourly_balance_blocked": "Balanç Horari - Bloquejat",
-          "cell_balance_hold": "Retenció per Balanç de Cel·les",
-          "ev_charger_pause": "Pausa per Carregador EV",
-          "ev_discharge_blocked": "Descàrrega EV Bloquejada",
-          "backup_mode": "Mode Backup",
-          "time_slot_manual": "Franja Manual",
-          "no_discharge_slot": "Franja sense Descàrrega",
-          "no_charge_slot": "Franja sense Càrrega",
+          "manual": "Mode manual",
+          "grid_charging": "Carregant des de la xarxa",
+          "weekly_full_charge": "Càrrega setmanal completa",
+          "charge_delayed": "Càrrega retardada",
+          "surplus_price_hold": "Exportant excedent (franja més barata propera)",
+          "price_reserve_hold": "Reservant càrrega per a hores més cares",
+          "high_price_discharge": "Venent a la xarxa a preu alt",
+          "waiting_for_solar": "Esperant solar",
+          "charging_to_setpoint": "Carregant al setpoint",
+          "capacity_protection": "Protecció de capacitat",
+          "peak_shaving": "Reducció de pics",
+          "capacity_conserving": "Conservant capacitat",
+          "capacity_protection_charging": "Protecció de capacitat - carregant",
+          "price_discharge_blocked": "Descàrrega bloquejada per preu",
+          "time_slot_floor_hold": "Guardant energia per a després de la franja barata",
+          "hourly_balance_import": "Balanç horari - important",
+          "hourly_balance_export": "Balanç horari - exportant",
+          "hourly_balance_capped": "Balanç horari - limitat",
+          "hourly_balance_blocked": "Balanç horari - bloquejat",
+          "cell_balance_hold": "Retenció per balanç de cel·les",
+          "ev_charger_pause": "Pausa per carregador EV",
+          "ev_discharge_blocked": "Descàrrega EV bloquejada",
+          "backup_mode": "Mode backup",
+          "time_slot_manual": "Franja manual",
+          "no_discharge_slot": "Franja sense descàrrega",
+          "no_charge_slot": "Franja sense càrrega",
           "charging": "Carregant",
           "discharging": "Descarregant",
           "balanced": "En standby"
@@ -2577,7 +2577,7 @@
           "waiting_for_solar": "Esperant solar",
           "delayed": "Retardat",
           "charging_allowed": "Càrrega permesa",
-          "skipped_full_charge_day": "Omès – Dia de càrrega completa",
+          "skipped_full_charge_day": "Omès – dia de càrrega completa",
           "charging_to_setpoint": "Carregant fins al setpoint",
           "planned": "Planificat per l'optimitzador"
         }
@@ -3299,11 +3299,11 @@
         "name": "Balanç Net",
         "state": {
           "idle": "Inactiu",
-          "out_of_slot": "Fora de Franja",
+          "out_of_slot": "Fora de franja",
           "capped": "Limitat",
-          "compensating_import": "Compensant Importació",
-          "compensating_export": "Compensant Exportació",
-          "compensation_stopped": "Compensació Aturada"
+          "compensating_import": "Compensant importació",
+          "compensating_export": "Compensant exportació",
+          "compensation_stopped": "Compensació aturada"
         }
       },
       "remain_discharge_time": {
@@ -3612,11 +3612,11 @@
       "pd_tuning_profile": {
         "name": "Perfil d'Ajust PD",
         "state": {
-          "very_smooth": "Molt Suau",
+          "very_smooth": "Molt suau",
           "smooth": "Suau",
           "balanced": "Equilibrat",
           "aggressive": "Agressiu",
-          "very_aggressive": "Molt Agressiu",
+          "very_aggressive": "Molt agressiu",
           "custom": "Personalitzat"
         }
       },

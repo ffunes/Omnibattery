@@ -39,6 +39,12 @@ Zonneplan disconnects the inverter's PV inputs, so nothing else feeds the batter
 
 Several adjacent load registers are intentionally not exposed until their actual widths and signedness are confirmed.
 
+## Zonneplan export bonus
+
+Zonneplan pays [no sun bonus (Zonnebonus)](https://www.zonneplan.nl/energie/zonnebonus) on export from its own home battery, because that battery already earns grid revenue. Its page does not say whether this still holds once the dongle is removed; ask Zonneplan if it matters to you.
+
+Omnibattery does not make this exception. With **Apply Zonneplan export bonus** on, daylight export from the Nexus is valued with the bonus, just like solar export, so the plan may sell from the battery at a price you do not get. If you want the plan to be cautious, leave the option off; solar export is then valued without the bonus too.
+
 ## Troubleshooting
 
 | Symptom | What to check |

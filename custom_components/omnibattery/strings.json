@@ -588,7 +588,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -623,7 +623,7 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -651,7 +651,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1546,7 +1546,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1581,7 +1581,7 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1609,7 +1609,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -2416,8 +2416,8 @@
           "disabled": "Disabled",
           "not_configured": "Not configured",
           "active": "Active",
-          "limiting": "Limiting Batteries",
-          "degraded": "Degraded / Failsafe"
+          "limiting": "Limiting batteries",
+          "degraded": "Degraded / failsafe"
         }
       },
       "system_battery_cell_power": {
@@ -2523,32 +2523,32 @@
         "name": "Integration Status",
         "state": {
           "initializing": "Initializing",
-          "manual": "Manual Mode",
-          "grid_charging": "Charging from Grid",
-          "weekly_full_charge": "Weekly Full Charge",
-          "charge_delayed": "Charge Delayed",
-          "surplus_price_hold": "Surplus Exporting (Cheaper Window Ahead)",
-          "price_reserve_hold": "Holding Charge for More Expensive Hours",
-          "high_price_discharge": "Selling to Grid at High Price",
-          "waiting_for_solar": "Waiting for Solar",
-          "charging_to_setpoint": "Charging to Setpoint",
-          "capacity_protection": "Capacity Protection",
-          "peak_shaving": "Peak Shaving",
-          "capacity_conserving": "Conserving Capacity",
-          "capacity_protection_charging": "Capacity Protection - Charging",
-          "price_discharge_blocked": "Discharge Blocked by Price",
-          "time_slot_floor_hold": "Holding Energy for After the Cheap Slot",
-          "hourly_balance_import": "Hourly Balance - Importing",
-          "hourly_balance_export": "Hourly Balance - Exporting",
-          "hourly_balance_capped": "Hourly Balance - Capped",
-          "hourly_balance_blocked": "Hourly Balance - Blocked",
-          "cell_balance_hold": "Cell Balance Hold",
-          "ev_charger_pause": "EV Charger Pause",
-          "ev_discharge_blocked": "EV Discharge Blocked",
-          "backup_mode": "Backup Mode",
-          "time_slot_manual": "Manual Time Slot",
-          "no_discharge_slot": "No-Discharge Window",
-          "no_charge_slot": "No-Charge Window",
+          "manual": "Manual mode",
+          "grid_charging": "Charging from grid",
+          "weekly_full_charge": "Weekly full charge",
+          "charge_delayed": "Charge delayed",
+          "surplus_price_hold": "Surplus exporting (cheaper window ahead)",
+          "price_reserve_hold": "Holding charge for more expensive hours",
+          "high_price_discharge": "Selling to grid at high price",
+          "waiting_for_solar": "Waiting for solar",
+          "charging_to_setpoint": "Charging to setpoint",
+          "capacity_protection": "Capacity protection",
+          "peak_shaving": "Peak shaving",
+          "capacity_conserving": "Conserving capacity",
+          "capacity_protection_charging": "Capacity protection - charging",
+          "price_discharge_blocked": "Discharge blocked by price",
+          "time_slot_floor_hold": "Holding energy for after the cheap slot",
+          "hourly_balance_import": "Hourly balance - importing",
+          "hourly_balance_export": "Hourly balance - exporting",
+          "hourly_balance_capped": "Hourly balance - capped",
+          "hourly_balance_blocked": "Hourly balance - blocked",
+          "cell_balance_hold": "Cell balance hold",
+          "ev_charger_pause": "EV charger pause",
+          "ev_discharge_blocked": "EV discharge blocked",
+          "backup_mode": "Backup mode",
+          "time_slot_manual": "Manual time slot",
+          "no_discharge_slot": "No-discharge window",
+          "no_charge_slot": "No-charge window",
           "charging": "Charging",
           "discharging": "Discharging",
           "balanced": "Standby"
@@ -2572,7 +2572,7 @@
           "waiting_for_solar": "Waiting for solar",
           "delayed": "Delayed",
           "charging_allowed": "Charging allowed",
-          "skipped_full_charge_day": "Skipped – Full charge day",
+          "skipped_full_charge_day": "Skipped – full charge day",
           "charging_to_setpoint": "Charging to setpoint",
           "planned": "Planned by the optimizer"
         }
@@ -3294,11 +3294,11 @@
         "name": "Net Balance",
         "state": {
           "idle": "Idle",
-          "out_of_slot": "Out of Slot",
+          "out_of_slot": "Out of slot",
           "capped": "Capped",
-          "compensating_import": "Compensating Import",
-          "compensating_export": "Compensating Export",
-          "compensation_stopped": "Compensation Stopped"
+          "compensating_import": "Compensating import",
+          "compensating_export": "Compensating export",
+          "compensation_stopped": "Compensation stopped"
         }
       },
       "remain_discharge_time": {
@@ -3569,8 +3569,8 @@
         "name": "User Work Mode",
         "state": {
           "manual": "Manual",
-          "anti_feed": "Self Consumption",
-          "trade_mode": "AI Optimization"
+          "anti_feed": "Self consumption",
+          "trade_mode": "AI optimization"
         }
       },
       "weekly_full_charge_day": {
@@ -3623,11 +3623,11 @@
       "pd_tuning_profile": {
         "name": "PD Tuning Profile",
         "state": {
-          "very_smooth": "Very Smooth",
+          "very_smooth": "Very smooth",
           "smooth": "Smooth",
           "balanced": "Balanced",
           "aggressive": "Aggressive",
-          "very_aggressive": "Very Aggressive",
+          "very_aggressive": "Very aggressive",
           "custom": "Custom"
         }
       },
