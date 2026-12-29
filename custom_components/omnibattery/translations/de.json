@@ -503,7 +503,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {

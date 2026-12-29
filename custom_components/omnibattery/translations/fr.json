@@ -503,7 +503,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
