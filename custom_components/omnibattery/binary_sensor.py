@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .infra.clock import local_now
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_CAPACITY_PROTECTION_ENABLED,
@@ -25,9 +26,30 @@ from .energy import effective_round_trip_efficiency
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .pricing import shown_slot_purpose
+from .pricing.planned_load import planned_kwh
 from .solar_forecast import read_solar_forecast_kwh
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _learned_charge_power(controller) -> dict | None:
+    """Per battery: the charge power grid-charge slots are booked with, the
+    learned power (None until enough runs) and the number of runs (#1021)."""
+    learner = getattr(controller, "_charge_power_learner", None)
+    summary = getattr(learner, "summary", None)
+    if not callable(summary):
+        return None
+    try:
+        return {
+            name: {
+                "planning_w": item["planning_w"],
+                "learned_w": item["learned_w"],
+                "runs": len(item["runs"]),
+            }
+            for name, item in summary(getattr(controller, "coordinators", ())).items()
+        }
+    except Exception:  # noqa: BLE001 - an attribute must never break the entity
+        return None
 
 
 async def async_setup_entry(
@@ -36,6 +58,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the binary sensor platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "binary_sensor"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     controller = hass.data[DOMAIN][entry.entry_id].get("controller")
     entities = []
@@ -69,7 +94,9 @@ async def async_setup_entry(
     if controller and CONF_ENABLE_TEMP_CHARGE_LIMIT in entry.data:
         entities.append(TemperatureChargeLimitStatusSensor(hass, entry, controller))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusBinarySensor(CoordinatorEntity, BinarySensorEntity):
@@ -626,7 +653,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
     # restore fallback are unaffected — neither reads from recorder history).
     _unrecorded_attributes = frozenset({
         # heavy nested structures
-        "active_slot_per_battery", "manual_slot_owned",
+        "active_slot_per_battery", "manual_slot_owned", "learned_charge_power",
         "daily_consumption_history",
         "predictive_target_soc_pct", "selected_hours",
         # per-cycle accumulators
@@ -643,6 +670,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
         "energy_deadlines", "slot_energy_targets_kwh", "slot_deadlines",
         "decision_reason", "solar_forecast_periods",
         "energy_horizon_end", "overnight_consumption_kwh",
+        "planned_loads", "planned_loads_kwh",
     })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
@@ -829,6 +857,7 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
                 "battery_charge_power_w": _chronological_value(
                     "battery_charge_power_w"
                 ),
+                "learned_charge_power": _learned_charge_power(self.controller),
                 "solar_timeline_source": _chronological_value(
                     "solar_timeline_source"
                 ),
@@ -953,6 +982,23 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["slot_energy_targets_kwh"] = targets
             attrs["slot_deadlines"] = deadlines
 
+        # The excluded devices' planned loads (evcc) the last plan reserved import for.
+        planned = [
+            load for load in getattr(self.controller, "_dp_planned_loads", None) or () if load.pieces
+        ]
+        if planned:
+            attrs["planned_loads"] = [
+                {
+                    "device": load.name,
+                    "start": load.pieces[0].start.isoformat(),
+                    "end": load.pieces[-1].end.isoformat(),
+                    "kwh": round(planned_kwh([load], load.pieces[0].start, load.pieces[-1].end), 3),
+                    "source": load.source,
+                }
+                for load in planned
+            ]
+            attrs["planned_loads_kwh"] = round(sum(item["kwh"] for item in attrs["planned_loads"]), 3)
+
         # Keep the live remainder current even between pricing reevaluations.
         # This also gives legacy whole-day forecast sensors the same dashboard
         # value as the control path, which maps the forecast's future periods
@@ -1007,6 +1053,9 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["active_slot_purpose"] = getattr(
                 self.controller, "_active_dynamic_slot_purpose", None
             )
+            # With its time zone: the browser of the panel may be in another one.
+            evaluated_at = getattr(self.controller, "_dp_last_eval_at", None)
+            attrs["evaluation_time"] = evaluated_at.isoformat() if evaluated_at else None
 
         if self.controller._dynamic_pricing_schedule:
             schedule = self.controller._dynamic_pricing_schedule
@@ -1038,7 +1087,6 @@ class PredictiveChargingStatusSensor(BinarySensorEntity):
             attrs["estimated_cost"] = schedule.estimated_cost
             attrs["in_cheap_slot"] = self.controller._is_in_dynamic_pricing_slot()
             attrs["max_price_threshold"] = self.controller.max_price_threshold
-            attrs["evaluation_time"] = schedule.evaluation_time.isoformat()
             attrs["price_integration_type"] = self.controller.price_integration_type
 
         return attrs

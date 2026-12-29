@@ -42,7 +42,7 @@ _KEPT_BY_RECORDER = {"device_class", "state_class", "unit_of_measurement", "frie
         (ActiveBatteriesSensor, {"*"}),
         (CurtailmentStatusSensor, {"evaluation_time", "risk_slots"}),
         (TemperatureChargeLimitStatusSensor, {"batteries"}),
-        (SavingsSensor, {"home_cover", "solar_self"}),
+        (SavingsSensor, {"home_cover", "solar_self", "in_battery"}),
         (ChargePrioritySelect, {"order"}),
         (PrimaryFeedforwardSwitch, {"feedforward_w"}),
     ],

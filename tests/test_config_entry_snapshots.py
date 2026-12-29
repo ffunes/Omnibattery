@@ -47,7 +47,7 @@ def _add_steps(case: BrandCase) -> list[str]:
 
 def _options_steps(case: BrandCase) -> list[str]:
     return [
-        "init", "battery_count", "battery_brand", case.connection_step,
+        "init", "batteries", "battery_count", "battery_brand", case.connection_step,
         *case.extra_add_steps, "battery_limits",
     ]
 
@@ -73,8 +73,6 @@ async def test_edit_via_options_flow(flow_env, case_id):
     case = CASES[case_id]
     run = await flow_env.edit_via_options_flow(case)
 
-    # `batteries` has fewer than two stored, so it goes straight to battery_count
-    # (the menu step is visited as "init" only).
     assert run.steps == _options_steps(case)
     assert len(run.batteries) == 1
     assert_snapshot(f"options_{case_id}", run.batteries[0])

@@ -198,6 +198,7 @@ class HoymilesMqttDriver(BatteryDriver):
     """Push telemetry and external-power control for one Hoymiles system."""
 
     BRAND = "hoymiles"
+    REDACT_KEYS = frozenset({"device_id"})  # same value as host
     SETUP = HOYMILES_SETUP
     TRAITS = DriverTraits(
         supports_voltage_taper=False, capacity_field="optional", min_soc_range=(0, 30, 10)
@@ -300,6 +301,8 @@ class HoymilesMqttDriver(BatteryDriver):
         return frozenset({
             "battery_soc", "battery_power", "commanded_net_power",
             DELIVERED_AC_POWER_KEY,
+            # Their sensors ship disabled; the limit numbers still follow them (#1062).
+            "max_charge_power", "max_discharge_power",
         })
 
     def _topic(self, component: str, object_id: str, suffix: str) -> str:
@@ -577,6 +580,7 @@ class HoymilesMqttDriver(BatteryDriver):
             has_daily_energy_counters=True, has_nominal_capacity=False,
             setpoint_confirm_reliable=False, actuator_latency_s=1.8,
             readback_latency_s=4.0,
+            dc_power_measured=True,  # V x I, battery_dc_power
         )
 
     def _merge_battery(self, data: dict) -> None:
@@ -623,6 +627,8 @@ class HoymilesMqttDriver(BatteryDriver):
         return float(-net_power_w)
 
     async def _publish(self, mode: str, wire_power: float | None) -> None:
+        if self.read_only:
+            return  # also the hand-back to the general mode at close
         await mqtt.async_publish(self.hass, self._ems_command_topic, mode, qos=1, retain=False)
         if wire_power is not None:
             payload = f"{wire_power:.1f}" if wire_power % 1 else str(int(wire_power))

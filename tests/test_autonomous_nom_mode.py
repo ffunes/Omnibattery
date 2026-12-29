@@ -531,6 +531,7 @@ async def test_unloading_goes_to_manual_and_shows_a_failure(monkeypatch, obeys):
     controller._hourly_balance_mgr = None
     controller._consumption_tracker = None
     controller._daily_operation_timeline = None
+    controller._ev_charging_mgr = None
     hass = MagicMock()
     hass.data = {DOMAIN: {"e1": {"coordinators": [battery], "controller": controller}}}
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
@@ -733,6 +734,45 @@ async def test_at_startup_nom_waits_for_every_excluded_device_to_be_readable():
     states["sensor.washer"] = reading(0)
     await rig.run(40)
     assert battery.driver.mode is NOM
+
+
+# ------------------------------------------------------------- managed charger
+
+def charger(measured_w=0.0, *, reason="excluded", unseen_w=0.0, blocked=False):
+    """The EV manager as the control cycle leaves it: one charger's policy."""
+    from custom_components.omnibattery.control.ev_charging import ManagedLoadPolicy
+
+    policy = ManagedLoadPolicy(
+        "c1", measured_w, measured_w, False, blocked, None, reason, unseen_w
+    )
+    return SimpleNamespace(policies={"c1": policy})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ev, suspended", [
+    (charger(3000), True),
+    (charger(0), False),
+    (charger(0, blocked=True), True),                     # plugged, power unknown
+    (charger(3000, reason="battery_supply"), False),      # the battery may feed it
+    (charger(0, unseen_w=3000), False),                   # outside the grid meter
+])
+async def test_a_charging_car_suspends_nom(ev, suspended):
+    battery = nom_battery()
+    rig = Rig(battery, _ev_charging_mgr=ev)
+    await rig.run(6)
+    assert (battery.driver.mode is MANUAL) is suspended
+
+
+@pytest.mark.asyncio
+async def test_nom_comes_back_after_the_car_stops():
+    battery = nom_battery()
+    ev = charger(3000)
+    rig = Rig(battery, _ev_charging_mgr=ev)
+    await rig.run(10)
+    assert rig.manager.status(battery) == "nom_suspended_ev_charging"
+    ev.policies = charger(0).policies
+    await rig.run(120)
+    assert battery.driver.writes == [MANUAL, NOM]
 
 
 # ------------------------------------------------------------- grid charge
@@ -958,14 +998,14 @@ async def test_every_status_has_its_text_in_every_language():
     from pathlib import Path
 
     statuses = {"manual", "nom_active", "nom_pending", "degraded"}
-    for source in ("global_manual_mode", "grid_charge:x", "excluded_device:x",
+    for source in ("global_manual_mode", "grid_charge:x", "excluded_device:x", "ev_charging:x",
                    "cross_charge", "import_cap", "grid_target"):
         battery = nom_battery()
         rig = Rig(battery)
         rig.causes[source] = {}
         await rig.run(6)
         statuses.add(rig.manager.status(battery))
-    assert len(statuses) == 10
+    assert len(statuses) == 11
     base = Path("custom_components/omnibattery")
     issues = {"nom_manual_unconfirmed", "nom_restore_failed", "nom_telemetry_lost",
               "nom_cross_charge"}

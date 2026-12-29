@@ -20,7 +20,7 @@ def _battery_count_selector(schema):
 def test_battery_count_selector_allows_ten_batteries():
     selector = _battery_count_selector(_battery_count_schema(default=MAX_BATTERIES))
 
-    assert selector.config["min"] == 1
+    assert selector.config["min"] == 0  # 0 = no batteries: only the car's charger
     assert selector.config["max"] == MAX_BATTERIES == 10
 
 
@@ -29,7 +29,7 @@ def test_system_power_definitions_cover_ten_max_power_batteries():
         definition["key"]: definition for definition in CONFIG_NUMBER_DEFINITIONS
     }
 
-    assert MAX_SYSTEM_POWER_W == 25_000
+    assert MAX_SYSTEM_POWER_W == 36_000
     assert definitions[CONF_SYSTEM_MAX_CHARGE_POWER]["max"] == MAX_SYSTEM_POWER_W
     assert definitions[CONF_SYSTEM_MAX_DISCHARGE_POWER]["max"] == MAX_SYSTEM_POWER_W
     assert (

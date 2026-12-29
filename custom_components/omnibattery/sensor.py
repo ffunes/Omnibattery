@@ -26,6 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from .infra.clock import local_now
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
+from .no_battery import entities_for, has_batteries
 from .const import (
     DOMAIN,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
@@ -47,13 +48,26 @@ from .drivers.base import (
     KEY_TOTAL_DISCHARGING_ENERGY,
     can_take_setpoint,
     has_connected_mppt_pv,
+    is_read_only,
 )
 from .energy import (
+    BACKUP_CHARGING_ENERGY_KEY,
     BACKUP_DISCHARGING_ENERGY_KEY,
+    effective_total_charging_energy,
     effective_total_discharging_energy,
 )
 from .tracking.consumption_profile import INTERVAL_COUNT, INTERVAL_MINUTES
-from .sensors.aggregate_sensors import AGGREGATE_SENSOR_DEFINITIONS, SYSTEM_BATTERY_CELL_POWER_DEFINITION, MarstekVenusAggregateSensor, DailyGridAtMinSocSensor, SystemAlarmSensor, PdControlQualitySensor
+from .sensors.aggregate_sensors import (
+    AGGREGATE_SENSOR_DEFINITIONS,
+    SYSTEM_BATTERY_CELL_POWER_DEFINITION,
+    DailyGridAtMinSocSensor,
+    DirectionalEnergySensor,
+    DirectionalPowerSensor,
+    MarstekVenusAggregateSensor,
+    PdControlQualitySensor,
+    SystemAlarmSensor,
+)
+from .tracking.savings_tracker import DIRECTIONAL_FLOW_KEYS
 from .sensors.savings_sensors import (
     SAVINGS_SENSOR_KINDS,
     SOLAR_SAVINGS_SENSOR_KINDS,
@@ -137,6 +151,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the sensor platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "sensor"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
 
     _remove_obsolete_solar_entities(hass, entry, coordinators)
@@ -232,14 +249,21 @@ async def async_setup_entry(
     if controller:
         entities.append(ThreePhaseProtectionSensor(hass, entry, controller))
 
+    # Only with a designated grid-forming battery: the value to copy to an
+    # external solar limiter.
+    if controller and controller.offgrid_grid_former:
+        entities.append(OffgridSolarCeilingSensor(controller))
+
     # Add high-price discharge status sensor. The feature only runs under
     # dynamic pricing (control/high_price_discharge.py), so elsewhere this was
     # a permanently-idle diagnostic.
     if controller and controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING:
         entities.append(HighPriceDischargeSensor(hass, entry, controller))
 
-    # Add weekly full charge status sensor (when weekly charge is enabled)
-    if controller and controller.weekly_full_charge_enabled:
+    # Weekly full charge status, created like its switch and day select: the
+    # switch turns the feature on and off live, so a sensor created only while
+    # it was on at setup stayed missing after turning it on until a reload.
+    if controller:
         entities.append(WeeklyFullChargeSensor(hass, entry, controller))
 
     # Add charge delay sensor (when charge delay is configured, regardless of enabled state)
@@ -297,6 +321,18 @@ async def async_setup_entry(
     # grid + battery AC + solar, matching the power-flow Home Consumption sensor.
     if controller and getattr(controller, "consumption_sensor", None):
         entities.append(DailyHomeEnergySensor(controller))
+    # The car's energy: only with a charger whose power is read. A managed one
+    # always has a power entity, maybe not registered yet at this point.
+    if controller and (
+        entry.data.get("chargers")
+        or any(
+            device.get("is_ev_charger")
+            and device.get("power_sensor")
+            and not device.get("ev_charger_no_telemetry")
+            for device in entry.data.get("excluded_devices", [])
+        )
+    ):
+        entities.append(DailyEvChargerEnergySensor(controller))
     # Grid import/export are sign-split from the net consumption meter, which is
     # always configured, so these are always added.
     if controller and getattr(controller, "consumption_sensor", None):
@@ -313,6 +349,19 @@ async def async_setup_entry(
         )
         entities.append(SavingsHistorySensor(savings, hass.config.currency))
 
+    # Directional battery flows for Home Assistant's Energy dashboard (system level).
+    if controller and has_batteries(entry.data):
+        directional = getattr(controller, "_directional_energy", None)
+        if directional is not None:
+            entities.extend(
+                DirectionalEnergySensor(directional, flow)
+                for flow in DIRECTIONAL_FLOW_KEYS
+            )
+        entities.extend(
+            DirectionalPowerSensor(hass, controller, flow)
+            for flow in DIRECTIONAL_FLOW_KEYS
+        )
+
     # Quarter-hour household profile.  It is diagnostic-only and remains
     # available even while it is learning; control consumers explicitly inspect
     # the maturity/source metadata before using it.
@@ -322,15 +371,18 @@ async def async_setup_entry(
 
 
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
     # Balance monitor sensors (registered separately so they get their own setup call)
     from .sensors import balance_sensors as _balance_sensors
     await _balance_sensors.async_setup_entry(hass, entry, async_add_entities)
 
-    # Hourly balance sensors
-    from .sensors import hourly_balance_sensors as _hourly_balance_sensors
-    await _hourly_balance_sensors.async_setup_entry(hass, entry, async_add_entities)
+    # Hourly balance sensors (an offset on the batteries' target: none without them)
+    if has_batteries(entry.data):
+        from .sensors import hourly_balance_sensors as _hourly_balance_sensors
+        await _hourly_balance_sensors.async_setup_entry(hass, entry, async_add_entities)
 
 
 class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
@@ -366,8 +418,12 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
             return None
         key = self.definition["key"]
         value = self.coordinator.data.get(key)
-        if key == KEY_TOTAL_DISCHARGING_ENERGY:
-            corrected = effective_total_discharging_energy(self.coordinator.data)
+        if key in (KEY_TOTAL_DISCHARGING_ENERGY, "total_charging_energy"):
+            corrected = (
+                effective_total_discharging_energy
+                if key == KEY_TOTAL_DISCHARGING_ENERGY
+                else effective_total_charging_energy
+            )(self.coordinator.data)
             if corrected is not None:
                 value = round(corrected, self.definition.get("precision", 2))
         
@@ -413,21 +469,24 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
         (Marstek version / Zendure product) rides along here on the always-present
         battery_soc entity the panel already reads.
         """
-        if self.definition["key"] == KEY_TOTAL_DISCHARGING_ENERGY:
-            backup = self.coordinator.data.get(BACKUP_DISCHARGING_ENERGY_KEY)
+        if self.definition["key"] in (KEY_TOTAL_DISCHARGING_ENERGY, "total_charging_energy"):
+            leg = "discharging" if self.definition["key"] == KEY_TOTAL_DISCHARGING_ENERGY else "charging"
+            backup = self.coordinator.data.get(
+                BACKUP_DISCHARGING_ENERGY_KEY if leg == "discharging" else BACKUP_CHARGING_ENERGY_KEY
+            )
             if backup is None:
                 return None
             return {
-                "hardware_discharging_energy": self.coordinator.data.get(
-                    "total_discharging_energy"
-                ),
-                "backup_discharging_energy": backup,
+                f"hardware_{leg}_energy": self.coordinator.data.get(f"total_{leg}_energy"),
+                f"backup_{leg}_energy": backup,
             }
         if self.definition["key"] != KEY_BATTERY_SOC:
             return None
         model = getattr(self.coordinator.driver, "model_label", None)
         attributes = {"model": model} if model else {}
         attributes["aggregate_solar"] = self.coordinator.driver.allows_aggregate_solar
+        if is_read_only(self.coordinator):
+            attributes["read_only"] = True  # the panel's chip on the battery card
         if getattr(self.coordinator.capabilities, "has_mppt_pv", False):
             attributes["dc_pv_connected"] = has_connected_mppt_pv(self.coordinator)
         return attributes
@@ -625,7 +684,9 @@ class ActiveBatteriesSensor(SensorEntity):
                 discharge_kwh = effective_total_discharging_energy(c.data)
                 if discharge_kwh is None:
                     discharge_kwh = "N/A"
-                charge_kwh = c.data.get("total_charging_energy", "N/A")
+                charge_kwh = effective_total_charging_energy(c.data)
+                if charge_kwh is None:
+                    charge_kwh = "N/A"
                 attrs[f"{c.name}_soc"] = f"{soc}%"
                 attrs[f"{c.name}_total_discharged"] = f"{discharge_kwh} kWh"
                 attrs[f"{c.name}_total_charged"] = f"{charge_kwh} kWh"
@@ -770,8 +831,17 @@ class WeeklyFullChargeSensor(SensorEntity):
 
     @property
     def native_value(self) -> str:
-        """Return the current weekly charge status as a translation key."""
+        """Return the current weekly charge status as a translation key.
+
+        The switch toggles the feature live, while the stored state says
+        "Disabled" only from setup. So the switch decides: off reads disabled
+        unless a Force Full Charge is running, on never reads disabled.
+        """
         state = self._controller._weekly_charge_status.get("state", "Idle")
+        if not getattr(self._controller, "weekly_full_charge_enabled", True):
+            return "charging" if state == "Charging to 100%" else "disabled"
+        if state == "Disabled":
+            return "idle"
         return {
             "Idle": "idle",
             "Disabled": "disabled",
@@ -1568,6 +1638,20 @@ def _timeline_text(value: object) -> str | None:
     return None if safe is None else str(safe)
 
 
+def _timeline_planned_load(value: object) -> list[dict[str, object]] | None:
+    """One interval's planned loads (evcc) as ``{name, kwh}``; None without."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    return [
+        {
+            "name": _timeline_text(item.get("name")),
+            "kwh": _timeline_number(item.get("kwh"), 4),
+        }
+        for item in value[:8]
+        if isinstance(item, Mapping)
+    ] or None
+
+
 def _timeline_projection_extension(value: object) -> list[dict[str, object]]:
     """Copy the optional 12-hour cross-midnight projection safely."""
     if isinstance(value, Mapping):
@@ -1672,6 +1756,7 @@ def _timeline_horizon(value: object) -> dict[str, object]:
         ("dst_skipped", _timeline_bool, False),
         ("dst_repeated", _timeline_bool, False),
         ("price_per_kwh", _timeline_number, None),
+        ("planned_load", _timeline_planned_load, None),
     ):
         raw = value.get(key)
         if not isinstance(raw, (list, tuple)):
@@ -1853,6 +1938,7 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
     series = _timeline_find(source, ("series", "energy"))
     operations = _timeline_find(source, ("operations", "operation"))
     interval_grid = _timeline_find(source, ("interval_grid", "grid"))
+    planned_load = _timeline_find(source, ("planned_load",), series)
 
     actual_action = _timeline_find(
         source, ("actual_action_mask", "actual_action_masks"), operations
@@ -2129,6 +2215,12 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
                 _timeline_number,
                 None,
             ),
+            # Only with a planned load (evcc): no payload change otherwise.
+            **(
+                {"planned_load": _timeline_array(planned_load, _timeline_planned_load, None)}
+                if planned_load is not None
+                else {}
+            ),
         },
         "operations": {
             "actual_action_mask": _timeline_array(actual_action, _timeline_mask, 0),
@@ -2286,6 +2378,12 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
             "observed_seconds_by_action_by_interval": _timeline_duration_series(
                 raw_observed_by_interval
             ),
+            # Only with a managed charger: no payload change otherwise.
+            **{
+                name: _timeline_array(values, _timeline_energy, None)
+                for name in ("actual_ev_kwh", "planned_ev_kwh")
+                if (values := _timeline_find(source, (name,), operations)) is not None
+            },
         },
         "dst_skipped": _timeline_array(
             _timeline_find(source, ("dst_skipped",), interval_grid, metadata),
@@ -2644,6 +2742,10 @@ class ConsumptionProfileSensor(SensorEntity):
             "hourly_profile_kwh": hourly,
             "interval_profile_kwh": intervals,
             "expected_remaining_kwh": round(forecast.energy_kwh, 6),
+            "extra_consumption": [
+                {"start": start.isoformat(), "end": end.isoformat(), "energy_kwh": energy_kwh}
+                for start, end, energy_kwh in tracker.pending_extra_consumption().values()
+            ],
             "source": forecast.source,
             "mature": forecast.mature,
             "coverage_ratio": round(forecast.coverage_ratio, 6),
@@ -2828,6 +2930,53 @@ class SystemSolarPowerSensor(SensorEntity):
         }
 
 
+class OffgridSolarCeilingSensor(SensorEntity):
+    """Ceiling for the grid former's port, for an external solar limiter to hold.
+
+    In the off-grid meter's sign (negative = the former charging), so it can be
+    copied as it is to the limiter's target. Unavailable while the former's SOC
+    is unknown: a consumer must then keep its last value, not release the sun.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "offgrid_solar_ceiling"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}offgrid_solar_ceiling"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "W"
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:solar-power-variant"
+    _attr_should_poll = True
+
+    def __init__(self, controller) -> None:
+        self._controller = controller
+        self.entity_id = system_entity_id("sensor", "offgrid_solar_ceiling")
+
+    @property
+    def available(self) -> bool:
+        return self._controller.offgrid_solar_ceiling() is not None
+
+    @property
+    def native_value(self) -> float | None:
+        ceiling = self._controller.offgrid_solar_ceiling()
+        return None if ceiling is None else round(ceiling[0])
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        ceiling = self._controller.offgrid_solar_ceiling()
+        return {} if ceiling is None else {"phase": ceiling[1]}
+
+    @property
+    def device_info(self):
+        """Return device information for the system."""
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
 class DailyHomeEnergySensor(SensorEntity):
     """Exact daily home consumption (kWh), integrated from the home power.
 
@@ -2856,6 +3005,44 @@ class DailyHomeEnergySensor(SensorEntity):
     def native_value(self) -> float:
         """Return today's accumulated home consumption in kWh."""
         return round(self._controller._daily_home_energy_kwh, 2)
+
+    @property
+    def device_info(self):
+        """Return device information for the system."""
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
+class DailyEvChargerEnergySensor(SensorEntity):
+    """Exact daily energy (kWh) of the EV chargers the flow diagram draws.
+
+    Integrated from the chargers' own power sensors (see ConsumptionTracker).
+    Display only; the daily home total keeps including the car.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "system_daily_ev_charger_energy"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}daily_ev_charger_energy"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_suggested_display_precision = 2
+    _attr_icon = "mdi:ev-station"
+    _attr_should_poll = True
+
+    def __init__(self, controller) -> None:
+        """Initialize the daily EV charger energy sensor."""
+        self._controller = controller
+        self.entity_id = system_entity_id("sensor", "daily_ev_charger_energy")
+
+    @property
+    def native_value(self) -> float:
+        """Return the EV chargers' accumulated energy today in kWh."""
+        return round(self._controller._daily_ev_energy_kwh, 2)
 
     @property
     def device_info(self):

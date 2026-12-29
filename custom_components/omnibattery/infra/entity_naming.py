@@ -13,7 +13,7 @@ so existing installs keep their current (possibly localized) ids untouched.
 """
 from __future__ import annotations
 
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
 
 
@@ -97,4 +97,19 @@ def excluded_device_name(hass, device: dict) -> str:
         friendly_name = state.attributes.get("friendly_name")
         if friendly_name:
             return friendly_name
+    # At startup the source may load after us and has no state yet: build the
+    # name Home Assistant will give it from the registry.
+    try:
+        entry = er.async_get(hass).async_get(entity_id)
+        if entry is not None:
+            device_id = entry.has_entity_name and not entry.name and entry.device_id
+            source = dr.async_get(hass).async_get(device_id) if device_id else None
+            parts = (
+                source and (source.name_by_user or source.name),
+                entry.name or entry.original_name,
+            )
+            if name := " ".join(part for part in parts if part):
+                return name
+    except (AttributeError, KeyError, TypeError):
+        pass
     return entity_id.split(".", 1)[-1].replace("_", " ").title()

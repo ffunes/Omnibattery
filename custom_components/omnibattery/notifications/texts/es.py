@@ -56,6 +56,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "La carga por encima de la potencia máxima de descarga se toma de la red: {carried:.2f} kWh, fuera de la carga"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Carga prevista ({name}): {spans} · {kwh:.1f} kWh de red "
+        "reservados para el dispositivo, no para la batería"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ La casa y la carga prevista superan el Máximo de importación de red entre las {start} y las {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Carga Predictiva: modo seguro",
     "plan.safe.no_forecast": "⚠️ Sin previsión solar disponible — modo conservador",
@@ -141,6 +149,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(techo {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Plan calculado a las {time}",
     "plan.savings": (
         "💰 Ahorro estimado del plan: ~{saving:.2f} {cost_unit} (frente a usar la batería sin plan)"
     ),
@@ -350,4 +359,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Rápida (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Conservadora (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "Carga del coche: plan de {name}",
+    "ev.plan.headline": "🚗 Carga de red planificada: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ No hace falta cargar de la red.",
+    "ev.plan.short": "⚠️ No se alcanza antes de la salida: faltan {kwh:.2f} kWh",
+    "ev.plan.reason.max_price": "💶 Las demás horas cuestan más que el techo de precio de carga.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ No hay tiempo suficiente antes de la salida con la potencia disponible."
+    ),
+    "ev.plan.provisional": "⏳ Provisional: los precios de mañana aún no están publicados.",
 }

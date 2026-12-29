@@ -78,6 +78,8 @@ def _old_soc_selector_limits(brand, battery_version="v2"):
         min_lo, min_hi, min_default = 7, 50, 7
     elif brand == "alphaess":
         min_lo, min_hi, min_default = 10, 50, 10
+    elif brand == "dyness":
+        min_lo, min_hi, min_default = 5, 50, 20
     else:
         min_lo, min_hi, min_default = 12, 30, 12
         # fixed: plan section 8 T1.1: an unregistered brand is served by the Marstek driver.
@@ -112,6 +114,7 @@ TRAIT_TABLE = {
     "huawei": ("none", (0, 30, 10)),
     "solis_nexus": ("required", (7, 50, 7)),
     "alphaess": ("none", (10, 50, 10)),
+    "dyness": ("required", (5, 50, 20)),
 }
 
 
@@ -377,7 +380,7 @@ async def test_options_flow_limits_use_the_hooks(flow_env, limits_brand):
     manager = hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     form, _ = await drive(hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": FAKE}, CONNECT: LIMITS_CASE.options_input,
     }, stop_at="battery_limits")
 
@@ -411,7 +414,7 @@ async def _limits_form(flow_env, case, entry):
     manager = flow_env.hass.config_entries.options
     result = await manager.async_init(entry.entry_id)
     form, _ = await drive(flow_env.hass, manager, result, {
-        "init": "batteries", "battery_count": {"num_batteries": 1},
+        "init": "batteries", "batteries": "battery_count", "battery_count": {"num_batteries": 1},
         "battery_brand": {"brand": case.brand}, case.connection_step: case.options_input,
         **case.extra_add_steps,
     }, stop_at="battery_limits")

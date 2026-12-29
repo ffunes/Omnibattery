@@ -1,0 +1,107 @@
+# Managed EV charger (beta)
+
+Omnibattery can drive one wallbox together with the batteries: it sets the charging current from solar surplus, cheap hours or a schedule, and keeps the battery from feeding the car. This differs from an [excluded device](excluded-devices.md), which Omnibattery only observes.
+
+!!! warning "Beta: control is off by default"
+    After setup the charger runs in **monitor mode**: the dashboard shows the current Omnibattery *would* apply, but no order is sent. Turn on **Omnibattery control** only after watching it for a while with your charger.
+
+## Do I need it?
+
+**Use it if** you want the car to charge from solar surplus, in the cheapest hours before a departure, or on a weekly schedule, without the battery emptying into the car.
+
+**You do not need it if** another system (evcc, the wallbox's own app) already controls the current. Then add the wallbox as an [excluded device](excluded-devices.md) instead; with evcc, see [evcc](evcc.md). Never configure both for the same wallbox: Omnibattery raises a Repair and ignores the excluded entry.
+
+## Without batteries
+
+Omnibattery also runs with no battery, to manage the charger with only the grid sensor. In the setup wizard set **Number of batteries** to **0**: the wizard then only asks whether to configure a price source, and ends. Add the charger afterwards in **Configure → EV chargers**. To add a battery later, choose **Configure → Batteries → Add a battery**.
+
+| What works | How |
+|---|---|
+| **Solar** and **Solar + minimum** | From the export the grid sensor sees: no solar sensor or forecast is needed. Without panels, Solar waits and Solar + minimum charges at the minimum |
+| **Cheapest hours** and **Guarantee departure** | They need a price source: tick **Configure a price source** in the wizard, or open **Configure → Prices**. Any Dynamic Pricing provider works, the fixed tariff by time bands included |
+| **Fast** and **Scheduled** | As with batteries |
+| Maximum grid import and phase limits | The car is cut to stay under them, as with batteries |
+| Home consumption and the energy of the day | From the grid sensor plus the solar production sensor. With panels that sensor is needed: without it the house's consumption is unknown while the meter exports. The cost of the day needs a price source |
+
+What is not there:
+
+- No battery entities, no Batteries tab and no battery in the panel; no time slots, predictive charging, weekly full charge or any other battery feature. The charger has no **Surplus priority**, **Battery can feed the car** or **House reserve SOC**.
+- Prices come from Dynamic Pricing only. Time Slot and Real-Time Price are ways to charge a battery and give the car no price per hour. Without a price source, Cheapest hours books nothing.
+- Setting the number of batteries to 0 in an installation that had them removes the batteries, their devices and their entities, and switches off the battery features that would still act: manual mode, weekly full charge, charge delay, the charge price ceiling, and predictive charging in Time Slot or Real-Time Price mode.
+
+## Before you start
+
+Choose how Omnibattery talks to the charger:
+
+- **Entities of another integration** (go-e, Easee, Wallbox, Zaptec, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
+- **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. In the charger's settings, set the OCPP server URL to `ws://<Home Assistant IP>:9000/<charge point ID>`. A charger points to one backend only, so this replaces any other OCPP server.
+
+Also note the charger's phases, its minimum and maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
+
+## How to enable it
+
+1. Open **Settings → Devices & services → Omnibattery → Configure → EV chargers**.
+2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic). Every field has its own help below it.
+3. Set the phases and the minimum and maximum current. If you picked the charger's device, the maximum comes filled in with what the charger accepts; otherwise it starts at 16 A. Check it: it must not be higher than the cable and the breaker allow, and **Maximum grid import** does not protect them. With [three-phase protection](three-phase.md) set up, the form also asks for the phase of a single-phase charger. If you set the protection up later, come back and enter it: until then no phase limit applies to the car.
+4. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram, the *Power* chart and the day's grid import and export show the reading plus the car as the grid.
+5. Next screen: the usual departure time for each weekday (leave a day empty for none). Saving it adds the charger.
+6. Open the **Car** tab of the panel and choose the **charging mode**. *Cheapest hours* also needs a target.
+7. When the current it shows makes sense, turn on **Omnibattery control**. With the mode on *Off*, turning it on pauses the car.
+8. Optional: open **EV chargers → Cars** and add your cars, to set targets in % instead of kWh (see [Cars](#cars)).
+9. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.
+
+### Advanced settings
+
+**EV chargers → Advanced settings** has the values almost nobody needs to change:
+
+| Setting | Default | What it is |
+|---|---|---|
+| **Safe current** | 6 A | The current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops. With an import limit set, also the most the car gets while the grid sensor gives no reading. Always between the minimum and the maximum |
+| **Nominal voltage** | 230 V | Per phase, to convert between watts and amps |
+| **Order-to-power latency** | 10 s | How long the car takes to follow a new current. Cloud wallboxes are slower |
+| **OCPP connector** | 1 | OCPP only: change it if the charger has more than one socket |
+| **OCPP server port** | 9000 | OCPP only: change it in the charger too |
+
+## What you will see
+
+A **Car** tab in the Omnibattery panel, between Batteries and Control, and a device per charger. Every option on the card explains itself and states its default: hover its name, or tap it on a phone. While the car charges, the card says how long until its target at the current power. The device has:
+
+| Entity | Purpose |
+|---|---|
+| **Charging mode** | Off, Fast, Solar, Solar + minimum, Cheapest hours, Scheduled |
+| **Car on the charger** | The detected car; it changes on its own. Pick another one if the detection gets it wrong: the pick lasts until the car is unplugged. Shown only with a car plugged in |
+| **Surplus priority** | Car first, Battery first, Battery up to X % |
+| **Omnibattery control** | Off = monitor only; on = Omnibattery sends orders |
+| **Current limit** | A ceiling you can move while the car charges; a cut is applied at once. At the charger's maximum it limits nothing |
+| **Energy to add** / **Target SOC: _car_** (one per car) | The charge stops when it is reached, in every mode; it counts from plugging in to unplugging. **0 kWh = no target**: the car charges until it is full. Cheapest hours and Guarantee departure book the hours for it and never one above the battery's **Charge price ceiling**, when you have set one by hand. With no target they book nothing: Cheapest hours does not charge and the control status reads "No charge target set" |
+| **Next departure** | Overrides the weekly departure once. With no departure at all, Cheapest hours plans up to the next 08:00 |
+| **Guarantee departure** | In Solar modes, books the cheap hours still needed to reach the target |
+| **Battery can feed the car** + **House reserve SOC** | Lets the battery charge the car above the reserve |
+| **Control status** | Why the current is what it is (waiting for surplus, import limit, planned hour…); its attributes hold the plan |
+
+## Cars
+
+**EV chargers → Cars** holds up to 3 cars that use the charger. The screens come one after another: each stored car first, to change it or to tick **Remove this car**, then **Add another car** for a new one. Untick it to save.
+
+Each car has a **name**, its **SOC sensor**, its **battery capacity**, and a **'connected' sensor**: the car's own sensor that says it is plugged in, from the car's integration. With a three-phase charger, you can also set the car's **Phases** (1 or 3); this option is not shown with a single-phase charger. Each car gets its own **Target SOC** slider on the Car card (80 % until you move it). The EV power calculations use the lower of the charger's and the car's phase counts.
+
+Omnibattery uses a car's SOC and target only while the charger has a car plugged in **and** that car's sensor says it is connected:
+
+- **Exactly one car says so**: that is the car on the charger. The card shows its name and its SOC.
+- **No car says so** (a guest's car, or the car's cloud is late) **or more than one does** (another one is plugged in somewhere else): the card shows **Car not identified**. No car's SOC is used, because the wrong one could stop the charge early. The charger still charges in its mode, with **Energy to add** as the only target; at 0 kWh, Cheapest hours books nothing.
+
+The charging plan is rebuilt when the car is identified or changes. With a single car whose integration has no such sensor, pick the charger's own **Vehicle plugged in** sensor. A car set up before this screen existed keeps working as it did and shows up as car 1: give it a name and a 'connected' sensor the first time you open the screen.
+
+## How it behaves
+
+- **Solar** charges only from real surplus: a discharging battery never counts as sun. It starts after a minute of surplus above the minimum current and stops after two minutes below it. **Solar + minimum** always charges at least the minimum.
+- **Car first** gives the surplus to the car and lets the battery take what is left; **Battery first** charges the battery first; **Battery up to X %** switches at X % (2 % hysteresis). A Weekly full charge day forces Battery first; a departure at risk forces Car first.
+- **Cheapest hours** keeps the charge in as few stretches as it can: a price difference of tenths of a cent is not worth another start.
+- The car is the first thing cut at the **maximum grid import** and at the phase limits.
+- The car's energy stays out of the learned house consumption, and its booked hours leave less import room for the battery's grid charge.
+
+## Limits
+
+- One charger. No 1↔3 phase switching: a three-phase car needs about 4.1 kW of surplus to start in Solar mode.
+- With the entities connection, what the charger does when Omnibattery is gone depends on its integration.
+- Still beta. Developed with a V2C Trydan over OCPP; users also run it with SmartEVSE, Zaptec and Alfen chargers through their integrations. Report your charger model and results in the Feature Ideas discussion.

@@ -11,7 +11,14 @@ from datetime import datetime
 import math
 import re
 
-from .gateway import EXECUTION, PLAN_CHARGE, PLAN_INFO
+from .gateway import (
+    EV_PLAN,
+    EXECUTION,
+    PLAN_CHARGE,
+    PLAN_INFO,
+    PLAN_WARNING,
+    SLOT_CONFIRMED,
+)
 from .texts import day_name, translate
 
 
@@ -298,7 +305,7 @@ def format_predictive_notification_message(
             + "\n"
             + translate(lang, "plan.safe.not_activated")
         )
-        return (title, message, PLAN_INFO)
+        return (title, message, PLAN_WARNING)
 
     if decision_data.get("chronological_deferred"):
         shortfall = float(decision_data.get("deadline_shortfall_kwh", 0.0) or 0.0)
@@ -314,7 +321,7 @@ def format_predictive_notification_message(
             )
             + "\n"
         )
-        return (title, message, PLAN_INFO)
+        return (title, message, PLAN_WARNING)
 
     # Sufficient energy — no charging needed
     if not should_charge:
@@ -702,6 +709,9 @@ def format_dynamic_pricing_notification(
     plan_orders=None,
     arbitrage_margin=None,
     plan_saving=None,
+    planned_loads=(),
+    planned_overruns=(),
+    calculated_at: datetime | None = None,
     now: datetime,
     lang: str = "en",
 ) -> tuple[str, str, str]:
@@ -710,11 +720,45 @@ def format_dynamic_pricing_notification(
     With the 2.0.0 optimizer (``planner == "optimizer"``) the old planner's
     words (deficit, deadlines, flexible) mean nothing: it lists the charge in
     blocks and the plan's other orders (``plan_orders``: the published holds,
-    exports, sales and solar delay), and what it saves (``plan_saving``)."""
+    exports, sales and solar delay), and what it saves (``plan_saving``).
+    The plan's orders close with the excluded devices' planned loads
+    (``planned_loads``: ``(name, ((start, end), ...), kWh)``) and where house
+    and planned load pass the import cap (``planned_overruns``: ``(start, end)``)."""
     optimizer = decision_data.get("planner") == "optimizer"
+    # Its stretches one by one: on a price curve they are scattered, and first
+    # start to last end would read as one long charge. The first three: prices
+    # that jump every quarter give a dozen.
+    planned_block = "".join(
+        line + "\n"
+        for line in [
+            translate(
+                lang,
+                "plan.planned_load.line",
+                name=name,
+                spans=", ".join([_span(a, b, now, lang) for a, b in spans[:3]] + ["…"] * (len(spans) > 3)),
+                kwh=kwh,
+            )
+            for name, spans, kwh in planned_loads
+        ]
+        + [
+            translate(
+                lang,
+                "plan.planned_load.over_cap",
+                start=_clock(start, now, lang),
+                end=_clock(end, now, lang),
+            )
+            for start, end in planned_overruns
+        ]
+    )
+
+    def _with_planned(text: str) -> str:
+        """``text`` and the planned loads, for a branch without ``orders_lines``;
+        after a blank line, or markdown takes them for a row of a table above."""
+        return text + ("\n\n" + planned_block.rstrip("\n") if planned_block else "")
+
     orders_lines = (
         _plan_order_lines(plan_orders, now, lang, unit, saving=plan_saving) if optimizer else ""
-    )
+    ) + planned_block
     avg_soc = decision_data.get("avg_soc", 0)
     usable_energy = decision_data.get("usable_energy_kwh", 0)
     energy_deficit = decision_data.get("energy_deficit_kwh", 0)
@@ -807,7 +851,7 @@ def format_dynamic_pricing_notification(
             )
         elif decision_data.get("deferred_to_next_day"):
             title = translate(lang, "plan.pricing.deferred.title")
-            category = PLAN_INFO
+            category = PLAN_WARNING
             message = (
                 translate(lang, "plan.pricing.deferred.headline")
                 + "\n\n"
@@ -821,7 +865,8 @@ def format_dynamic_pricing_notification(
                 decision_data, unit, arbitrage_binding, now, lang
             )
             plan_reason = decision_data.get("chronological_plan_reason")
-            category = PLAN_INFO
+            # Cheaper to import is a result; no prices or no slots is a warning.
+            category = PLAN_INFO if plan_reason == "cheaper_to_import" else PLAN_WARNING
             title = translate(
                 lang,
                 "plan.pricing.import.title"
@@ -977,8 +1022,7 @@ def format_dynamic_pricing_notification(
                 + translate(lang, "plan.pricing.negative.no_deficit")
                 + "\n\n"
                 + translate(lang, "plan.pricing.negative.header")
-                + f"\n{slot_lines}"
-                + cost_lines
+                + _with_planned(f"\n{slot_lines}" + cost_lines)
                 + _footer(charge_power=True)
             )
         elif not schedule.charging_needed:
@@ -1090,10 +1134,14 @@ def format_dynamic_pricing_notification(
             message = (
                 f"{forecast_lines}"
                 + f"{charge_lines}"
-                + slots_block
+                + _with_planned(slots_block)
                 + _footer(charge_power=True, discharge=True)
             )
 
+    if calculated_at is not None:
+        message += "\n\n" + translate(
+            lang, "plan.calculated_at", time=_clock(calculated_at, now, lang)
+        )
     # A table closes with a blank line; the text after it may add its own.
     return (title, re.sub(r"\n{3,}", "\n\n", message), category)
 
@@ -1171,4 +1219,29 @@ def format_dp_pre_slot_reevaluation_notification(
         + "\n"
         + translate(lang, "pre_slot.activate", time=_clock(slot.start, now, lang))
     )
-    return (title, message, EXECUTION)
+    return (title, message, SLOT_CONFIRMED)
+
+
+def format_ev_plan_notification(
+    name: str, plan, *, unit: str, now: datetime, lang: str = "en"
+) -> tuple[str, str, str]:
+    """Format the car's grid charging plan: the quarters it charges in as the
+    battery plan's table, then what cannot be reached and why."""
+    lines = []
+    if plan.quarters:
+        rows = []
+        for q in plan.quarters:
+            kwh = q.power_w / 1000.0 * (q.end - q.start).total_seconds() / 3600.0
+            rows.append((q.start, q.end, q.price, kwh, q.price * kwh))
+        # Blank lines around the table, or markdown does not render it as one.
+        lines += [translate(lang, "ev.plan.headline", kwh=plan.energy_kwh), ""]
+        lines += _table({"🚗": rows}, now, lang, unit) + [""]
+    elif not plan.at_risk:
+        lines.append(translate(lang, "ev.plan.nothing"))
+    if plan.at_risk:
+        lines.append(translate(lang, "ev.plan.short", kwh=plan.uncovered_kwh))
+        if plan.reason != "no_prices":  # the provisional line says that one
+            lines.append(translate(lang, f"ev.plan.reason.{plan.reason}"))
+    if plan.provisional:
+        lines.append(translate(lang, "ev.plan.provisional"))
+    return (translate(lang, "ev.plan.title", name=name), "\n".join(lines), EV_PLAN)

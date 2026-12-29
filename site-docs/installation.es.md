@@ -11,7 +11,7 @@ Comprueba [si tu batería exacta es compatible](compatibility.md) antes de insta
 Necesitas:
 
 - Home Assistant **2024.4.1** o posterior
-- una [batería compatible](configuration/batteries/index.md) accesible desde Home Assistant
+- una [batería compatible](configuration/batteries/index.md) accesible desde Home Assistant, o ninguna si solo quieres gestionar un [cargador VE](configuration/ev-chargers.md#without-batteries)
 - un sensor de potencia de Home Assistant que mida la importación y exportación total de red en vatios o kilovatios
 
 La batería o su puente deben ser accesibles mediante la conexión local correspondiente. El sensor de red es obligatorio porque Omnibattery lo usa para decidir cuánto deben cargar o descargar las baterías.
@@ -76,7 +76,7 @@ Home Assistant Community Store (HACS) es el método de instalación recomendado.
 1. Abre **Ajustes → Dispositivos y servicios**.
 2. Selecciona **Añadir integración** y busca **Omnibattery**.
 3. Elige el sensor de red e introduce los ajustes eléctricos de tu instalación.
-4. Añade cada batería y, después, termina o configura las secciones opcionales de franjas horarias, dispositivos excluidos y carga predictiva.
+4. Añade cada batería y, después, termina o configura las secciones opcionales de franjas horarias, dispositivos excluidos y carga predictiva. Con **0** baterías el asistente solo pregunta si quieres configurar un origen de precios, y termina.
 
 ![Añadir Omnibattery desde el diálogo de integración de Home Assistant](assets/screenshots/installation/add-integration.png){ width="600" style="display: block; margin: 0 auto;" }
 
@@ -89,6 +89,8 @@ Cuando termine el asistente:
 - abre el panel lateral de Omnibattery y confirma que **Red**, **Casa** y **Batería** muestran valores de potencia plausibles
 - abre **Baterías** y confirma que cada batería informa de su estado de carga (SOC) y potencia
 - abre **Control** para activar solo las funciones opcionales que quieras
+
+Sin baterías el panel no tiene nodo Batería ni pestaña Baterías: confirma **Red** y **Casa**, y añade el cargador en **Configurar → Cargadores VE**.
 
 Si la batería no está disponible o sus valores tienen el signo equivocado, utiliza la [guía de configuración de batería](configuration/batteries/index.md) correspondiente y [Solución de problemas](troubleshooting.md) antes de activar el control automático.
 

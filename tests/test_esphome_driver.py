@@ -485,3 +485,28 @@ def test_liveness_capability_enables_the_reconnect_probe():
     driver = _driver({})
     assert driver.capabilities.push_telemetry
     assert driver.capabilities.telemetry_liveness_checked
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(monkeypatch):
+    """RS485 control off and an idle battery: the driver reads states, calls no service."""
+    driver = _driver({
+        _ENTITIES["battery_soc"]: "57",
+        _ENTITIES["battery_power"]: "0",
+        _ENTITIES["force_mode"]: "None",
+        _ENTITIES["rs485_control_mode"]: "disable",
+    })
+    monkeypatch.setattr(
+        EsphomeEntityDriver, "resolve", lambda *_: (dict(_ENTITIES), [])
+    )
+    driver.read_only = True
+
+    assert await driver.connect()
+    for _ in range(3):
+        await driver.read_telemetry()
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+    assert await driver.get_rs485_control() is False
+    await driver.close()
+
+    driver.hass.services.async_call.assert_not_called()

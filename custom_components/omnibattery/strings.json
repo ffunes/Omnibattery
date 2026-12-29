@@ -20,7 +20,7 @@
     },
     "excluded_device_ev_type": {
       "title": "Mark your EV charger among excluded devices",
-      "description": "The new energy-flow diagram (switch it on with the button in the flow card header) draws EV chargers on their own cable, next to the car. Omnibattery cannot tell which excluded device is the EV charger, so until you mark it, its power is shown on the other excluded-devices cable (the outdoor unit) and the EV cable stays empty. Open Options → Excluded devices and save your devices again, ticking \"EV charger\" on the charger (leave it unticked on the others). This only affects how the diagram is drawn, not battery control. The notice disappears once the devices have been saved."
+      "description": "The new energy-flow diagram (switch it on with the button in the flow card header) draws EV chargers on their own cable, next to the car. Omnibattery cannot tell which excluded device is the EV charger, so until you mark it, its power is shown on the other excluded-devices cable (the outdoor unit) and the EV cable stays empty. Open Options → Excluded devices and save your devices again, ticking \"EV charger\" on the charger (leave it unticked on the others). This only affects what the dashboard shows, not battery control. The notice disappears once the devices have been saved."
     },
     "battery_not_delivering": {
       "title": "Battery {battery} is not delivering power",
@@ -81,6 +81,25 @@
     "three_phase_manual_mode": {
       "title": "Three-phase protection can be bypassed by manual commands",
       "description": "Three-phase protection is enabled, but manual register or manual time-slot commands can write directly to a battery without the automatic phase envelope. Keep those commands within the configured phase limits."
+    },
+    "charger_commands_failing": {
+      "title": "EV charger {charger} is rejecting orders",
+      "description": "Omnibattery could not apply its limit to {charger} several times in a row. It keeps the last accepted limit and retries with a growing delay. Check the charger and its integration."
+    },
+    "ocpp_port_unavailable": {
+      "title": "OCPP server cannot start",
+      "description": "Port {port} is not available ({error}). Batteries keep working; OCPP chargers stay offline until the port is free and the integration is reloaded."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} is also an excluded device",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} is also an excluded device",
+            "description": "The managed charger uses the same power sensor ({sensor}) as an excluded device. Omnibattery ignores that excluded device so the car is not counted twice; remove it from Options → Excluded devices.\n\nSubmit removes {sensor} from the excluded devices and reloads Omnibattery; the managed charger keeps counting the car."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -91,7 +110,7 @@
       },
       "user": {
         "title": "Configure Omnibattery",
-        "description": "Select the sensor that measures grid import/export power. Optionally, configure the solar forecast sensor for advanced features.",
+        "description": "Select the sensor that measures grid import/export power. Optionally, configure the solar forecast sensor for advanced features. Without batteries only the grid sensor is needed: the off-grid sensor and the solar forecast are for batteries.",
         "data": {
           "consumption_sensor": "Grid consumption sensor",
           "offgrid_power_sensor": "Off-grid power sensor (optional)",
@@ -105,7 +124,7 @@
         },
         "data_description": {
           "consumption_sensor": "Real-time sensor for imported (+) or exported (-) grid power. Updates every 1-2 seconds are recommended. Slower sensors are accepted, but delayed readings reduce regulation quality; the latest reading is followed for up to 65 seconds.",
-          "offgrid_power_sensor": "Separate W/kW meter for the backed-up circuit. It must differ from the normal grid sensor. Configuring it exposes a software switch that selects this source for control and statistics; it does not enable the battery's physical off-grid/EPS port.",
+          "offgrid_power_sensor": "Separate W/kW meter for the backed-up circuit. It must differ from the normal grid sensor. Configuring it exposes a software switch that selects this source for control. While it is on there is no grid: no grid import or export is counted and Predictive Charging pauses. It does not enable the battery's physical off-grid/EPS port.",
           "offgrid_meter_inverted": "Enable when the off-grid sensor uses the opposite convention: positive = export and negative = consumption. This setting applies only while off-grid meter mode is active.",
           "solar_forecast_sensor": "Legacy sensor providing the whole-day solar forecast. Existing installations can keep using it during the transition; prefer Remaining Today for new configurations.",
           "solar_forecast_remaining_sensor": "Sensor providing solar production still expected today in kWh. Saving it replaces the legacy whole-day forecast and it is never reduced by production already measured.",
@@ -144,9 +163,19 @@
       },
       "batteries": {
         "title": "Number of batteries",
-        "description": "How many batteries do you have installed?",
+        "description": "How many batteries do you have installed? Enter 0 if you have none: the integration then works with the grid meter, the prices and an EV charger.",
         "data": {
           "num_batteries": "Number of batteries"
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Without batteries the prices are for the EV charger: Cheapest hours books the cheapest hours before the car leaves, and the cost of the day is counted. You can change this later in Configure → Prices.",
+        "data": {
+          "configure_prices": "Configure a price source"
+        },
+        "data_description": {
+          "configure_prices": "A price integration (Nord Pool, Tibber, PVPC...) or a fixed tariff by time bands. Without one, Cheapest hours has no prices to choose from."
         }
       },
       "battery_brand": {
@@ -176,7 +205,7 @@
           "host": "IP address of the battery on your local network. Leave empty if you use a serial port.",
           "port": "Modbus port (usually 502)",
           "slave_id": "Modbus slave/unit id (default 1). Change only when a Modbus proxy maps several batteries to one IP:port using distinct slave ids.",
-          "battery_version": "Select your battery model version. Ev2 for older models, Ev3 for newer models with updated register map, A (Venus A) or D (Venus D) for hybrid inverter models",
+          "battery_version": "Select your battery model version. Ev2 for older models, Ev3 for newer models with updated register map, E Max for the 3600 W Venus E Max, A (Venus A) or D (Venus D) for hybrid inverter models",
           "serial_port": "USB-RS485 adapter path, e.g. /dev/ttyUSB0 or COM3. Fill this instead of the IP address to use Modbus RTU over serial; leave empty for TCP.",
           "rs485_gateway": "Tick when the Modbus TCP connection goes to an RS485 gateway (Elfin EW11, USB-RS485 bridge, ...) instead of the battery's own TCP port. The wait between messages only exists in the battery's TCP server, so dropping it to 30 ms makes polling roughly three times faster on a Venus Ev3/A/D. The wait is applied per battery: on a gateway shared by several batteries the bus carries that many times the traffic, so untick it again if reads start failing or timing out. Leave off when you connect straight to the battery's IP."
         }
@@ -354,7 +383,8 @@
           "battery_phase": "Physical battery phase",
           "dc_pv_connected": "Solar panels are connected directly to this battery",
           "track_mac": "Re-find this battery by its MAC address if its IP address changes",
-          "mac": "MAC Address"
+          "mac": "MAC Address",
+          "read_only": "Read-only (monitor only)"
         },
         "data_description": {
           "max_charge_power": "Maximum power allowed to charge the battery",
@@ -367,7 +397,8 @@
           "battery_phase": "Physical AC phase (L1/L2/L3) where this battery is wired, or Unassigned when it is outside the protected phase layout. An unassigned battery is outside the three-phase envelope and continues normal automatic operation.",
           "dc_pv_connected": "Venus A/D only. Enable this when solar panels are wired to the battery's MPPT inputs. Disable it when those inputs are unused so battery power remains based on AC power without adding MPPT production.",
           "track_mac": "The MAC address is the battery's permanent hardware address: unlike the IP address above, it never changes. Home Assistant uses it to find the battery again and update the IP address by itself. Behind a Wi-Fi-to-LAN bridge or a powerline adapter the address you see is the adapter's own, shared with everything behind it, so tracking only works while a single battery sits behind that adapter.",
-          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available."
+          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available.",
+          "read_only": "Omnibattery reads this battery and never sends it a command: its own app or integration keeps running it. It is shown and counted in the home consumption, but left out of the power sharing, the plans and the savings. The limits below are not sent to the battery."
         }
       },
       "time_slots": {
@@ -474,9 +505,11 @@
           "dynamic_power_control": "Device has dynamic power control",
           "cover_home_when_active": "Cover home while device is active",
           "ev_charger_no_telemetry": "EV charger without power telemetry",
-          "is_ev_charger": "EV charger (flow diagram only)",
+          "is_ev_charger": "EV charger (dashboard only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
-          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)"
+          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
+          "planned_end_sensor": "End of the planned load (optional)",
+          "planned_power_w": "Maximum charging power (W)"
         },
         "data_description": {
           "power_sensor": "Numeric power sensor (W) for the device. Optional for EV chargers without power telemetry; existing configurations that stored the charging-state sensor here remain supported.",
@@ -486,9 +519,11 @@
           "dynamic_power_control": "Enable for devices that automatically adjust their own demand from the grid meter, such as a solar-surplus wallbox. If an activity sensor is configured, Omnibattery yields before power appears; otherwise it reacts to the power sensor. It then uses genuine leftover export.",
           "cover_home_when_active": "Requires Solar Surplus and a solar-production sensor. The battery may cover the home's own load while this device is active; only the device's grid share stays excluded.",
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
-          "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
-          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice.",
-          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there."
+          "is_ev_charger": "Tick it if this device is an electric-vehicle charger. Only the dashboard uses it: the animated energy-flow diagram draws the device on the EV charger cable instead of the excluded-devices cable, and the Energy today card shows how much it used. It does not change how the battery manages the device.",
+          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the planned load is set, it is also the energy of that charge.",
+          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
+          "planned_end_sensor": "Date and time entity with the moment this device plans to have finished drawing from the grid, for example sensor.evcc_[loadpoint]_plan_projected_end. Predictive charging assumes the device draws its Expected remaining demand in the cheapest hours between now and that moment, keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. With an evcc entity (ha-evcc integration) it copies evcc's own slots and power instead and needs nothing else. Otherwise it needs Expected remaining demand and Maximum charging power. Leave empty to keep today's behaviour.",
+          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its planned load takes and to plan the battery around it. Required when End of the planned load is set, unless that end is an evcc entity: then evcc's own power is used, capped at this figure if you enter one."
         }
       },
       "add_more_excluded_devices": {
@@ -517,7 +552,7 @@
       },
       "predictive_charging_config": {
         "title": "Predictive Charging — Time Slot",
-        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.",
+        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.\n\nIf your tariff has fixed prices by time of day (day/night, Economy 7...), consider **Dynamic Pricing** with the **Fixed tariff by time bands** provider instead: you type your hours and prices, and the optimizer decides when charging pays off.",
         "data": {
           "start_time": "Window 1 — start time (off-peak tariff)",
           "end_time": "Window 1 — end time (off-peak tariff)",
@@ -553,20 +588,55 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+        }
+      },
+      "fixed_tariff_config": {
+        "title": "Fixed tariff by time bands",
+        "description": "For contracts whose price depends only on the time of day (day/night, Economy 7, Octopus Go, heures creuses, dal/normaal...). Enter the hours and the price of each band, taxes included, and the price of the rest of the day. Only band 1 is required: leave the other rows empty if you do not need them.\n\n- Where two bands overlap, the one further down wins.\n- A band can cross midnight (23:00 to 07:00): each selected day gets its early-morning part and its night part.\n- An end time of 00:00 is the end of the day. The same start and end time is the whole day.\n- Prices change on the quarter hour: 09:10 counts as 09:15.\n\n**Public holidays** are priced as Sundays if you pick the entity of Home Assistant's **Workday** integration below. Without it only the calendar counts.",
+        "data": {
+          "start_time": "Band 1 — start time",
+          "end_time": "Band 1 — end time",
+          "days": "Band 1 — days of the week",
+          "price": "Band 1 — price",
+          "start_time_2": "Band 2 — start time (optional)",
+          "end_time_2": "Band 2 — end time (optional)",
+          "days_2": "Band 2 — days of the week",
+          "price_2": "Band 2 — price (optional)",
+          "start_time_3": "Band 3 — start time (optional)",
+          "end_time_3": "Band 3 — end time (optional)",
+          "days_3": "Band 3 — days of the week",
+          "price_3": "Band 3 — price (optional)",
+          "start_time_4": "Band 4 — start time (optional)",
+          "end_time_4": "Band 4 — end time (optional)",
+          "days_4": "Band 4 — days of the week",
+          "price_4": "Band 4 — price (optional)",
+          "fixed_tariff_base_price": "Price of the rest of the day",
+          "td20_export_price": "Surplus price (optional)",
+          "td20_workday_entity": "Workday entity (optional)",
+          "export_price_sensor": "Export/feed-in price sensor",
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+        },
+        "data_description": {
+          "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
+          "fixed_tariff_base_price": "Price of every hour outside the bands, taxes included.",
+          "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
+          "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
+          "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
-        "description": "Choose your price providers. The next screen asks only for what they need.",
+        "description": "Choose your price providers. The next screen asks only for what they need. Without batteries the car only uses the purchase price: the export price and the solar forecast can stay empty.",
         "data": {
           "price_integration_type": "Price integration",
           "export_price_integration_type": "Export price integration (optional)",
           "solar_forecast_sensor": "Solar forecast sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead. Fixed tariff by time bands needs no sensor either: you type the hours and prices of your contract.",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD or the fixed tariff by time bands. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -579,9 +649,9 @@
           "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
         },
         "data_description": {
-          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
+          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -926,6 +996,38 @@
           "restore": "Restore previous configuration"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
         "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
@@ -988,17 +1090,20 @@
       "phase_sensor_and_limit_required": "Set both the phase current sensor and its fuse size, or leave both fields empty.",
       "battery_phase_required": "Select the physical phase for this battery.",
       "incomplete_window": "Each extra charging window needs both a start and an end time. Fill both, or leave both empty to skip it.",
+      "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
       "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
       "manual_requires_power": "Manual mode requires the power override tick to be enabled.",
       "manual_requires_single_direction": "Manual mode forces a single direction: tick either Allow charge or Allow discharge, not both.",
-      "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list.",
+      "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list. Zonneplan: select a tariff sensor with a `forecast` list.",
       "tibber_unavailable": "The Tibber integration is not installed, or its `tibber.get_prices` service is unavailable. Install and configure Tibber first.",
       "energyzero_unavailable": "The EnergyZero integration is not installed, or its `energyzero.get_energy_prices` service is unavailable. Install and configure EnergyZero first.",
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
-      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry."
+      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
+      "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
+      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw."
     },
     "abort": {
       "ip_updated": "The battery's IP address changed; the connection was updated automatically.",
@@ -1008,7 +1113,11 @@
       "reconfigure_successful": "Battery connection settings updated successfully.",
       "no_legacy_entries": "No legacy Marstek Venus configuration was found to migrate.",
       "migration_successful": "Migrated {count} configuration(s) to Omnibattery. Your entities, history and settings were preserved.",
-      "restore_successful": "Restored {count} configuration(s). Your entities, history and settings were recovered."
+      "restore_successful": "Restored {count} configuration(s). Your entities, history and settings were recovered.",
+      "no_batteries": "No batteries are configured, so there is no battery connection to change. Add one in Configure → Batteries."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery is set up without batteries. Next step: open Configure → EV chargers on the integration and add your charger."
     }
   },
   "options": {
@@ -1034,7 +1143,9 @@
           "temp_charge_limit": "Temperature charge limit",
           "capacity_protection": "Capacity protection",
           "hourly_balance": "Hourly net balance",
-          "pd_advanced": "PD controller (advanced)"
+          "pd_advanced": "PD controller (advanced)",
+          "chargers": "EV chargers",
+          "prices": "Prices"
         }
       },
       "sensors": {
@@ -1044,6 +1155,7 @@
           "consumption_sensor": "Grid consumption sensor",
           "offgrid_power_sensor": "Off-grid power sensor (optional)",
           "offgrid_meter_inverted": "Off-grid meter sign inverted",
+          "offgrid_grid_former": "Grid-forming battery (optional)",
           "solar_forecast_sensor": "Whole-day solar forecast sensor (legacy)",
           "solar_forecast_remaining_sensor": "Solar forecast remaining today sensor (recommended)",
           "solar_production_sensor": "Solar production sensor (optional)",
@@ -1053,8 +1165,9 @@
         },
         "data_description": {
           "consumption_sensor": "Real-time sensor for imported (+) or exported (-) grid power. Updates every 1-2 seconds are recommended. Slower sensors are accepted, but delayed readings reduce regulation quality; the latest reading is followed for up to 65 seconds.",
-          "offgrid_power_sensor": "Separate W/kW meter for the backed-up circuit. It must differ from the normal grid sensor. Configuring it exposes a software switch that selects this source for control and statistics; it does not enable the battery's physical off-grid/EPS port.",
+          "offgrid_power_sensor": "Separate W/kW meter for the backed-up circuit. It must differ from the normal grid sensor. Configuring it exposes a software switch that selects this source for control. While it is on there is no grid: no grid import or export is counted and Predictive Charging pauses. It does not enable the battery's physical off-grid/EPS port.",
           "offgrid_meter_inverted": "Enable when the off-grid sensor uses the opposite convention: positive = export and negative = consumption. This setting applies only while off-grid meter mode is active.",
+          "offgrid_grid_former": "The battery that forms the grid on the backed-up circuit, whose port the off-grid sensor measures. While off-grid meter mode is on it charges first: the other batteries only take the surplus it leaves and only discharge while it is supplying the house, and the PD target grid power is not used. A sensor with the ceiling for an external solar limiter is added. Leave empty to keep the current behaviour.",
           "solar_forecast_sensor": "Legacy sensor providing the whole-day solar forecast. Existing installations can keep using it during the transition; prefer Remaining Today for new configurations.",
           "solar_forecast_remaining_sensor": "Sensor providing solar production still expected today in kWh. Saving it replaces the legacy whole-day forecast and it is never reduced by production already measured.",
           "solar_production_sensor": "Real-time PV production power sensor (W/kW) from an external inverter not wired through the battery MPPT inputs. Used to show the Solar node in the dashboard energy-flow diagram. Leave empty if your panels feed the battery MPPT directly.",
@@ -1065,7 +1178,7 @@
       },
       "three_phase": {
         "title": "Three-phase current protection",
-        "description": "Configure one signed RMS current sensor and one fuse-size limit in amperes for each phase you want to protect. Leave both fields empty for unused phases. Sensors must be distinct Home Assistant sensor entities with A or mA units; positive means grid import and negative means grid export.",
+        "description": "Configure one signed RMS current sensor and one fuse-size limit in amperes for each phase you want to protect. Leave both fields empty for unused phases. Sensors must be distinct Home Assistant sensor entities with A or mA units; positive means grid import and negative means grid export. If you have a single-phase EV charger, set its phase afterwards in EV chargers → Charger.",
         "data": {
           "phase_1_current_sensor": "L1 grid current sensor",
           "phase_2_current_sensor": "L2 grid current sensor",
@@ -1092,17 +1205,28 @@
       },
       "batteries": {
         "title": "Batteries",
-        "description": "Add or modify batteries, or remove a specific one.",
+        "description": "Add a battery without going through the ones you have, change their number or settings, or remove a specific one.",
         "menu_options": {
-          "battery_count": "Add / modify batteries",
+          "add_battery": "Add a battery",
+          "battery_count": "Change the number of batteries or their settings",
           "remove_battery": "Remove a battery"
         }
       },
       "battery_count": {
         "title": "Number of batteries",
-        "description": "Modify the number of batteries. If you reduce the number, the last configured batteries will be removed.",
+        "description": "Modify the number of batteries. If you reduce the number, the last configured batteries will be removed. Set it to 0 to remove them all and keep the grid meter, the prices and the EV charger.",
         "data": {
           "num_batteries": "Number of batteries"
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Without batteries the prices are for the EV charger: Cheapest hours books the cheapest hours before the car leaves, and the cost of the day is counted. You can change this later in Configure → Prices.",
+        "data": {
+          "configure_prices": "Configure a price source"
+        },
+        "data_description": {
+          "configure_prices": "A price integration (Nord Pool, Tibber, PVPC...) or a fixed tariff by time bands. Without one, Cheapest hours has no prices to choose from."
         }
       },
       "battery_brand": {
@@ -1132,7 +1256,7 @@
           "host": "IP address of the battery on your local network. Leave empty if you use a serial port.",
           "port": "Modbus port (usually 502)",
           "slave_id": "Modbus slave/unit id (default 1). Change only when a Modbus proxy maps several batteries to one IP:port using distinct slave ids.",
-          "battery_version": "Select your battery model version. Ev2 for older models, Ev3 for newer models with updated register map, A (Venus A) or D (Venus D) for hybrid inverter models",
+          "battery_version": "Select your battery model version. Ev2 for older models, Ev3 for newer models with updated register map, E Max for the 3600 W Venus E Max, A (Venus A) or D (Venus D) for hybrid inverter models",
           "serial_port": "USB-RS485 adapter path, e.g. /dev/ttyUSB0 or COM3. Fill this instead of the IP address to use Modbus RTU over serial; leave empty for TCP.",
           "rs485_gateway": "Tick when the Modbus TCP connection goes to an RS485 gateway (Elfin EW11, USB-RS485 bridge, ...) instead of the battery's own TCP port. The wait between messages only exists in the battery's TCP server, so dropping it to 30 ms makes polling roughly three times faster on a Venus Ev3/A/D. The wait is applied per battery: on a gateway shared by several batteries the bus carries that many times the traffic, so untick it again if reads start failing or timing out. Leave off when you connect straight to the battery's IP."
         }
@@ -1215,7 +1339,8 @@
           "battery_phase": "Physical battery phase",
           "dc_pv_connected": "Solar panels are connected directly to this battery",
           "track_mac": "Re-find this battery by its MAC address if its IP address changes",
-          "mac": "MAC Address"
+          "mac": "MAC Address",
+          "read_only": "Read-only (monitor only)"
         },
         "data_description": {
           "max_charge_power": "Maximum power allowed to charge the battery",
@@ -1228,7 +1353,8 @@
           "battery_phase": "Physical AC phase (L1/L2/L3) where this battery is wired, or Unassigned when it is outside the protected phase layout. An unassigned battery is outside the three-phase envelope and continues normal automatic operation.",
           "dc_pv_connected": "Venus A/D only. Enable this when solar panels are wired to the battery's MPPT inputs. Disable it when those inputs are unused so battery power remains based on AC power without adding MPPT production.",
           "track_mac": "The MAC address is the battery's permanent hardware address: unlike the IP address above, it never changes. Home Assistant uses it to find the battery again and update the IP address by itself. Behind a Wi-Fi-to-LAN bridge or a powerline adapter the address you see is the adapter's own, shared with everything behind it, so tracking only works while a single battery sits behind that adapter.",
-          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available."
+          "mac": "Permanent hardware address of the interface the battery uses on your network. Take it from your router's device list: a battery can report a different MAC than the one its wired interface actually uses. Filled in automatically when Home Assistant's DHCP cache is available.",
+          "read_only": "Omnibattery reads this battery and never sends it a command: its own app or integration keeps running it. It is shown and counted in the home consumption, but left out of the power sharing, the plans and the savings. The limits below are not sent to the battery."
         }
       },
       "time_slots": {
@@ -1336,9 +1462,11 @@
           "dynamic_power_control": "Device has dynamic power control",
           "cover_home_when_active": "Cover home while device is active",
           "ev_charger_no_telemetry": "EV charger without power telemetry",
-          "is_ev_charger": "EV charger (flow diagram only)",
+          "is_ev_charger": "EV charger (dashboard only)",
           "remaining_demand_sensor": "Expected remaining demand (kWh)",
-          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)"
+          "remaining_demand_presence_sensor": "Presence entity for the remaining demand (optional)",
+          "planned_end_sensor": "End of the planned load (optional)",
+          "planned_power_w": "Maximum charging power (W)"
         },
         "data_description": {
           "remove_device": "Deletes this device when you submit; the other fields on this form are ignored.",
@@ -1349,9 +1477,11 @@
           "dynamic_power_control": "Enable for devices that automatically adjust their own demand from the grid meter, such as a solar-surplus wallbox. If an activity sensor is configured, Omnibattery yields before power appears; otherwise it reacts to the power sensor. It then uses genuine leftover export.",
           "cover_home_when_active": "Requires Solar Surplus and a solar-production sensor. The battery may cover the home's own load while this device is active; only the device's grid share stays excluded.",
           "ev_charger_no_telemetry": "✓ CHECKED = Use the Activity / EV charging sensor instead of numeric power telemetry. Existing configurations that placed this state sensor in Device power sensor continue to work. When charging is detected, the battery pauses for 5 minutes; afterwards it may only charge from solar surplus and never discharges for the EV.",
-          "is_ev_charger": "Tick it if this device is an electric-vehicle charger. It is used only by the animated energy-flow diagram, to draw the device on the EV charger cable instead of the excluded-devices cable. It does not change how the battery manages the device.",
-          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice.",
-          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there."
+          "is_ev_charger": "Tick it if this device is an electric-vehicle charger. Only the dashboard uses it: the animated energy-flow diagram draws the device on the EV charger cable instead of the excluded-devices cable, and the Energy today card shows how much it used. It does not change how the battery manages the device.",
+          "remaining_demand_sensor": "Optional. Sensor reporting the energy (kWh) this device still expects to consume today, for example sensor.evcc_[loadpoint]_charge_remaining_energy. Predictive charging then reserves that much of the remaining solar forecast for the device instead of assuming the battery receives it. Only used when 'Consumption is included in home consumption sensor' is checked. Devices marked 'EV charger without power telemetry' are skipped: their energy is already inside the consumption forecast, so reserving it would count it twice. When End of the planned load is set, it is also the energy of that charge.",
+          "remaining_demand_presence_sensor": "Only count the expected remaining demand while this entity reports the device as present: on, true, home, connected, plugged or present. Leave empty to always count it. Point it at your charger's connected entity when the upstream keeps reporting a demand with nothing plugged in: evcc reports the energy to the vehicle's SOC target whether or not a car is there, and reserving solar for an absent car takes it from the battery for nothing. An unavailable or unknown entity counts as absent, so a broken sensor stops reserving rather than reserving for a device that may not be there.",
+          "planned_end_sensor": "Date and time entity with the moment this device plans to have finished drawing from the grid, for example sensor.evcc_[loadpoint]_plan_projected_end. Predictive charging assumes the device draws its Expected remaining demand in the cheapest hours between now and that moment, keeps that share of Maximum grid import free in those hours and charges the battery before or after, by price. With an evcc entity (ha-evcc integration) it copies evcc's own slots and power instead and needs nothing else. Otherwise it needs Expected remaining demand and Maximum charging power. Leave empty to keep today's behaviour.",
+          "planned_power_w": "Highest power (W) the device draws while it charges, for example 11000 for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure is only used to work out how many hours its planned load takes and to plan the battery around it. Required when End of the planned load is set, unless that end is an evcc entity: then evcc's own power is used, capped at this figure if you enter one."
         }
       },
       "add_more_excluded_devices": {
@@ -1380,7 +1510,7 @@
       },
       "predictive_charging_config": {
         "title": "Predictive Charging — Time Slot",
-        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.",
+        "description": "Configure when and how to charge batteries from the grid based on solar forecast. You can set up to 3 charging windows — fill only window 1 to keep a single window, or add windows 2 and 3 as needed.\n\nIf your tariff has fixed prices by time of day (day/night, Economy 7...), consider **Dynamic Pricing** with the **Fixed tariff by time bands** provider instead: you type your hours and prices, and the optimizer decides when charging pays off.",
         "data": {
           "start_time": "Window 1 — start time (off-peak tariff)",
           "end_time": "Window 1 — end time (off-peak tariff)",
@@ -1416,20 +1546,55 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+        }
+      },
+      "fixed_tariff_config": {
+        "title": "Fixed tariff by time bands",
+        "description": "For contracts whose price depends only on the time of day (day/night, Economy 7, Octopus Go, heures creuses, dal/normaal...). Enter the hours and the price of each band, taxes included, and the price of the rest of the day. Only band 1 is required: leave the other rows empty if you do not need them.\n\n- Where two bands overlap, the one further down wins.\n- A band can cross midnight (23:00 to 07:00): each selected day gets its early-morning part and its night part.\n- An end time of 00:00 is the end of the day. The same start and end time is the whole day.\n- Prices change on the quarter hour: 09:10 counts as 09:15.\n\n**Public holidays** are priced as Sundays if you pick the entity of Home Assistant's **Workday** integration below. Without it only the calendar counts.",
+        "data": {
+          "start_time": "Band 1 — start time",
+          "end_time": "Band 1 — end time",
+          "days": "Band 1 — days of the week",
+          "price": "Band 1 — price",
+          "start_time_2": "Band 2 — start time (optional)",
+          "end_time_2": "Band 2 — end time (optional)",
+          "days_2": "Band 2 — days of the week",
+          "price_2": "Band 2 — price (optional)",
+          "start_time_3": "Band 3 — start time (optional)",
+          "end_time_3": "Band 3 — end time (optional)",
+          "days_3": "Band 3 — days of the week",
+          "price_3": "Band 3 — price (optional)",
+          "start_time_4": "Band 4 — start time (optional)",
+          "end_time_4": "Band 4 — end time (optional)",
+          "days_4": "Band 4 — days of the week",
+          "price_4": "Band 4 — price (optional)",
+          "fixed_tariff_base_price": "Price of the rest of the day",
+          "td20_export_price": "Surplus price (optional)",
+          "td20_workday_entity": "Workday entity (optional)",
+          "export_price_sensor": "Export/feed-in price sensor",
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+        },
+        "data_description": {
+          "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
+          "fixed_tariff_base_price": "Price of every hour outside the bands, taxes included.",
+          "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
+          "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
+          "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
         "title": "Predictive Charging — Dynamic Pricing",
-        "description": "Choose your price providers. The next screen asks only for what they need.",
+        "description": "Choose your price providers. The next screen asks only for what they need. Without batteries the car only uses the purchase price: the export price and the solar forecast can stay empty.",
         "data": {
           "price_integration_type": "Price integration",
           "export_price_integration_type": "Export price integration (optional)",
           "solar_forecast_sensor": "Solar forecast sensor (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead.",
-          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
+          "price_integration_type": "Select your electricity price provider integration. Nord Pool supports both the official Home Assistant integration and HACS. Its sensor is asked on the next screen; Tibber needs none (it is service-based) and Tarifa 2.0TD (Spain) asks for its period prices instead. Fixed tariff by time bands needs no sensor either: you type the hours and prices of your contract.",
+          "export_price_integration_type": "Only if you are paid for export: the provider of your export/feed-in price sensor, asked on the next screen. Left empty, the Dynamic Pricing plan values export at 0, or at the surplus price with Tarifa 2.0TD or the fixed tariff by time bands. Tibber is not available here: it is service-based and its cache belongs to the import curve. For the Zonneplan export bonus, pick Zonneplan here too (it can be the same sensor).",
           "solar_forecast_sensor": "Sensor providing the solar production forecast in kWh (e.g., Solcast). If you have solar panels, configure this sensor — the system will only charge from the grid when solar forecast is insufficient. If you have no solar panels, leave this empty — the system will charge whenever battery energy is not enough for the day. Not required if you already configured this sensor in the initial setup step — it will be used automatically."
         }
       },
@@ -1442,9 +1607,9 @@
           "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
         },
         "data_description": {
-          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland)",
+          "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1690,6 +1855,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigure battery {battery_num} — Connection (Dyness AquaVolt)",
+        "description": "Enter the Modbus TCP details of the RS485 gateway wired to the battery's EMS port. Omnibattery must be the only one writing to the battery.",
+        "data": {
+          "name": "Name",
+          "host": "Host / IP address",
+          "port": "Modbus TCP port (default 502)",
+          "slave_id": "Modbus slave ID (1–247)"
+        },
+        "data_description": {
+          "name": "A descriptive name for this battery",
+          "host": "IP address of the RS485 to Modbus TCP gateway on the battery's EMS port",
+          "port": "Modbus TCP port of the gateway; normally 502",
+          "slave_id": "Modbus slave ID of the battery; normally 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configure battery {battery_num} — Connection (Zonneplan Nexus)",
         "description": "Enter the inverter's local Modbus TCP connection details. The Zonneplan control dongle must be physically removed; Omnibattery is the only controller.",
@@ -1720,6 +1917,140 @@
           "host": "Local IP address of the Solis inverter",
           "port": "Modbus TCP port; normally 502",
           "slave_id": "Modbus unit/slave ID configured on the inverter"
+        }
+      },
+      "chargers": {
+        "title": "EV charger",
+        "description": "Manage the EV charger Omnibattery controls.",
+        "menu_options": {
+          "charger_edit": "Charger",
+          "charger_vehicles": "Cars",
+          "charger_slots": "Scheduled slots",
+          "charger_advanced": "Advanced settings",
+          "charger_remove": "Remove charger"
+        }
+      },
+      "charger_backend": {
+        "title": "EV charger",
+        "description": "Choose how Omnibattery talks to the charger. With 'Entities of another integration', pick the charger's device: Omnibattery fills in its entities on the next screen for you to check. Leave the device empty to pick them by hand.",
+        "data": {
+          "backend": "Connection",
+          "device_id": "Charger device"
+        },
+        "data_description": {
+          "backend": "Entities: the charger is already in Home Assistant through its own integration. OCPP: the charger lets you choose its OCPP server.",
+          "device_id": "Only for the entities connection."
+        }
+      },
+      "charger_edit": {
+        "title": "EV charger",
+        "description": "Fields marked optional can stay empty. Control stays off until you turn it on in the Car tab.",
+        "data": {
+          "name": "Name",
+          "current_entity": "Charging current (number)",
+          "power_sensor": "Charging power sensor",
+          "switch_entity": "Charging switch (optional)",
+          "status_sensor": "Status sensor (optional)",
+          "current_sensor": "Current sensor (optional)",
+          "session_energy_sensor": "Session energy sensor (optional)",
+          "charge_point_id": "OCPP charge point ID",
+          "phases": "Phases",
+          "phase": "Phase (single-phase charger)",
+          "min_current_a": "Minimum current",
+          "max_current_a": "Maximum current",
+          "auth_secret": "OCPP password (optional)",
+          "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
+        },
+        "data_description": {
+          "name": "The name you will see on the dashboard.",
+          "current_entity": "The entity that sets the charging current, in A.",
+          "power_sensor": "The power the charger is drawing, in W or kW.",
+          "switch_entity": "On must mean charging: do not pick a pause switch. You need it if the charging current does not accept 0 A.",
+          "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
+          "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
+          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",
+          "charge_point_id": "Exactly as the charger sends it. In the charger, set the OCPP server to ws://HA_IP:9000/ID.",
+          "auth_secret": "Only if you also set a password in the charger.",
+          "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
+          "phase": "The phase it is connected to, for the three-phase protection. Leave it empty on a three-phase charger.",
+          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
+          "max_current_a": "The highest current your installation allows: charger, cable and breaker. It may come filled in with what the charger accepts: lower it if your cable or breaker takes less.",
+          "outside_grid_meter": "For example, a charger wired before the meter clamp."
+        }
+      },
+      "charger_advanced": {
+        "title": "Advanced charger settings",
+        "description": "The default values suit almost every charger.",
+        "data": {
+          "safe_current_a": "Safe current if Omnibattery is lost",
+          "nominal_voltage_v": "Nominal voltage",
+          "latency_s": "Order-to-power latency",
+          "connector_id": "OCPP connector",
+          "ocpp_port": "OCPP server port"
+        },
+        "data_description": {
+          "safe_current_a": "The current the charger is left at when Omnibattery stops. With OCPP, also when the connection is lost.",
+          "nominal_voltage_v": "Per phase. Used to convert between watts and amps.",
+          "latency_s": "How long the car takes to follow a new current. Raise it if your charger works through the cloud.",
+          "connector_id": "1, unless the charger has more than one socket.",
+          "ocpp_port": "If you change it, change it in the charger too."
+        }
+      },
+      "charger_departures": {
+        "title": "Departure times",
+        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
+        "data": {
+          "mon": "Monday",
+          "tue": "Tuesday",
+          "wed": "Wednesday",
+          "thu": "Thursday",
+          "fri": "Friday",
+          "sat": "Saturday",
+          "sun": "Sunday"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Car {number}",
+        "description": "A car that charges on this charger (up to 3). Omnibattery uses a car's SOC and target only while the charger has a car plugged in and this car's own sensor says it is connected. If no car says so, or more than one, the car is not identified: the charger still charges in its mode, with 'Energy to add' as the only target.",
+        "data": {
+          "remove_vehicle": "Remove this car",
+          "name": "Name",
+          "soc_sensor": "SOC sensor",
+          "capacity_kwh": "Battery capacity",
+          "vehicle_phases": "Phases",
+          "connected_sensor": "'Connected' sensor"
+        },
+        "data_description": {
+          "soc_sensor": "The car's battery level in %, from the car's integration.",
+          "capacity_kwh": "Turns the target in % into the energy to charge.",
+          "vehicle_phases": "The phases this car charges on. Many plug-in hybrids use only 1.",
+          "connected_sensor": "The car's own sensor that says it is plugged in (from the car's integration). With a single car and no such sensor, the charger's own plugged-in sensor will do."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Add another car",
+        "description": "You have {count} car(s) configured. You can add up to {max} in total.",
+        "data": {
+          "add_more": "Add another car"
+        }
+      },
+      "charger_slots": {
+        "title": "Scheduled slots",
+        "description": "Slots used by the Scheduled mode ({count} configured). Outside every slot the charger is off.",
+        "data": {
+          "days": "Days",
+          "start": "Start",
+          "end": "End",
+          "mode": "Mode",
+          "limit_a": "Current limit (optional)",
+          "clear_slots": "Delete all slots instead"
+        }
+      },
+      "charger_remove": {
+        "title": "Remove charger",
+        "description": "Removes the charger from Omnibattery.",
+        "data": {
+          "confirm": "Confirm"
         }
       }
     },
@@ -1752,17 +2083,29 @@
       "phase_sensor_and_limit_required": "Set both the phase current sensor and its fuse size, or leave both fields empty.",
       "battery_phase_required": "Select the physical phase for this battery.",
       "incomplete_window": "Each extra charging window needs both a start and an end time. Fill both, or leave both empty to skip it.",
+      "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
       "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
       "manual_requires_power": "Manual mode requires the power override tick to be enabled.",
       "manual_requires_single_direction": "Manual mode forces a single direction: tick either Allow charge or Allow discharge, not both.",
-      "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list.",
+      "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list. Zonneplan: select a tariff sensor with a `forecast` list.",
       "tibber_unavailable": "The Tibber integration is not installed, or its `tibber.get_prices` service is unavailable. Install and configure Tibber first.",
       "energyzero_unavailable": "The EnergyZero integration is not installed, or its `energyzero.get_energy_prices` service is unavailable. Install and configure EnergyZero first.",
       "host_or_serial_required": "Enter either an IP address (TCP) or a serial port path (Modbus RTU).",
       "missing_power_sensor": "Select a device power sensor, or enable EV charger without power telemetry and select an activity sensor.",
-      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry."
+      "missing_activity_sensor": "Select an Activity / EV charging sensor for Dynamic Power Control or an EV charger without power telemetry.",
+      "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
+      "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw.",
+      "charger_current_entity_required": "Select the charger's current entity.",
+      "charger_id_required": "Enter the charge point ID.",
+      "charger_limits_invalid": "The minimum current cannot be higher than the maximum.",
+      "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",
+      "charger_too_many_slots": "Too many slots.",
+      "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause.",
+      "charger_slot_days_required": "Select at least one day.",
+      "charger_slot_mode_invalid": "Select a valid charging mode for the slot.",
+      "charger_slot_limit_invalid": "Current limit must stay within the charger limits."
     }
   },
   "selector": {
@@ -1833,12 +2176,35 @@
         "ckw": "CKW (Switzerland)",
         "epex": "EPEX Spot (e.g. aWATTar)",
         "entsoe": "ENTSO-e (Transparency Platform)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (Spain, fixed 3 periods)",
+        "fixed_tariff": "Fixed tariff by time bands (hours and prices typed by hand)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (service-based)",
         "be_electricity_prices": "BE Electricity Prices (Belgium, all-in)"
+      }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entities of another integration",
+        "ocpp16": "OCPP 1.6J (built-in server)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Single-phase",
+        "3": "Three-phase"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Off",
+        "fast": "Fast",
+        "solar": "Solar",
+        "solar_min": "Solar + minimum",
+        "cheap": "Cheapest hours"
       }
     }
   },
@@ -1883,11 +2249,26 @@
       "notify_plan_info": {
         "name": "Notifications: Plan Info"
       },
+      "notify_plan_warning": {
+        "name": "Notifications: Plan Warnings"
+      },
       "notify_execution": {
-        "name": "Notifications: Execution"
+        "name": "Notifications: Charging Started"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notifications: Slot Confirmed"
       },
       "notify_modes": {
-        "name": "Notifications: Modes"
+        "name": "Notifications: Manual Mode"
+      },
+      "notify_predictive_off": {
+        "name": "Notifications: Predictive Charging Off"
+      },
+      "notify_weekly_charge": {
+        "name": "Notifications: Weekly Full Charge"
+      },
+      "notify_ev_plan": {
+        "name": "Notifications: EV Charging Plan"
       },
       "vacation_mode": {
         "name": "Vacation Mode"
@@ -1928,6 +2309,9 @@
       "battery_manual_mode": {
         "name": "Manual Battery Control"
       },
+      "battery_read_only": {
+        "name": "Read-only"
+      },
       "full_charge_voltage_taper": {
         "name": "100% Charge Voltage Taper"
       },
@@ -1966,6 +2350,15 @@
       },
       "lamp_switch": {
         "name": "Status LEDs"
+      },
+      "charger_control_enabled": {
+        "name": "Omnibattery control"
+      },
+      "charger_battery_supply": {
+        "name": "Battery can feed the car"
+      },
+      "charger_guarantee_departure": {
+        "name": "Guarantee departure"
       }
     },
     "time": {
@@ -2058,13 +2451,17 @@
         "name": "Three-Phase Protection Status",
         "state": {
           "disabled": "Disabled",
+          "not_configured": "Not configured",
           "active": "Active",
-          "limiting": "Limiting Batteries",
-          "degraded": "Degraded / Failsafe"
+          "limiting": "Limiting batteries",
+          "degraded": "Degraded / failsafe"
         }
       },
       "system_battery_cell_power": {
         "name": "System Battery Cell Power"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Off-grid Solar Ceiling"
       },
       "system_solar_power": {
         "name": "Total Solar Power"
@@ -2074,6 +2471,9 @@
       },
       "system_daily_home_energy": {
         "name": "Daily Home Consumption"
+      },
+      "system_daily_ev_charger_energy": {
+        "name": "Daily EV Charger Consumption"
       },
       "expected_home_consumption_profile": {
         "name": "Expected Home Consumption Profile"
@@ -2129,6 +2529,30 @@
       "system_savings_history": {
         "name": "Savings This Month"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Grid to Battery Energy"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Solar to Battery Energy"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Battery to Home Energy"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Battery to Grid Energy"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Grid to Battery Power"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Solar to Battery Power"
+      },
+      "system_battery_to_home_power": {
+        "name": "Battery to Home Power"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Battery to Grid Power"
+      },
       "non_responsive_batteries": {
         "name": "Non-Responsive Batteries"
       },
@@ -2136,32 +2560,32 @@
         "name": "Integration Status",
         "state": {
           "initializing": "Initializing",
-          "manual": "Manual Mode",
-          "grid_charging": "Charging from Grid",
-          "weekly_full_charge": "Weekly Full Charge",
-          "charge_delayed": "Charge Delayed",
-          "surplus_price_hold": "Surplus Exporting (Cheaper Window Ahead)",
-          "price_reserve_hold": "Holding Charge for Dearer Hours",
-          "high_price_discharge": "Selling to Grid at High Price",
-          "waiting_for_solar": "Waiting for Solar",
-          "charging_to_setpoint": "Charging to Setpoint",
-          "capacity_protection": "Capacity Protection",
-          "peak_shaving": "Peak Shaving",
-          "capacity_conserving": "Conserving Capacity",
-          "capacity_protection_charging": "Capacity Protection - Charging",
-          "price_discharge_blocked": "Discharge Blocked by Price",
-          "time_slot_floor_hold": "Holding Energy for After the Cheap Slot",
-          "hourly_balance_import": "Hourly Balance - Importing",
-          "hourly_balance_export": "Hourly Balance - Exporting",
-          "hourly_balance_capped": "Hourly Balance - Capped",
-          "hourly_balance_blocked": "Hourly Balance - Blocked",
-          "cell_balance_hold": "Cell Balance Hold",
-          "ev_charger_pause": "EV Charger Pause",
-          "ev_discharge_blocked": "EV Discharge Blocked",
-          "backup_mode": "Backup Mode",
-          "time_slot_manual": "Manual Time Slot",
-          "no_discharge_slot": "No-Discharge Window",
-          "no_charge_slot": "No-Charge Window",
+          "manual": "Manual mode",
+          "grid_charging": "Charging from grid",
+          "weekly_full_charge": "Weekly full charge",
+          "charge_delayed": "Charge delayed",
+          "surplus_price_hold": "Surplus exporting (cheaper window ahead)",
+          "price_reserve_hold": "Holding charge for more expensive hours",
+          "high_price_discharge": "Selling to grid at high price",
+          "waiting_for_solar": "Waiting for solar",
+          "charging_to_setpoint": "Charging to setpoint",
+          "capacity_protection": "Capacity protection",
+          "peak_shaving": "Peak shaving",
+          "capacity_conserving": "Conserving capacity",
+          "capacity_protection_charging": "Capacity protection - charging",
+          "price_discharge_blocked": "Discharge blocked by price",
+          "time_slot_floor_hold": "Holding energy for after the cheap slot",
+          "hourly_balance_import": "Hourly balance - importing",
+          "hourly_balance_export": "Hourly balance - exporting",
+          "hourly_balance_capped": "Hourly balance - capped",
+          "hourly_balance_blocked": "Hourly balance - blocked",
+          "cell_balance_hold": "Cell balance hold",
+          "ev_charger_pause": "EV charger pause",
+          "ev_discharge_blocked": "EV discharge blocked",
+          "backup_mode": "Backup mode",
+          "time_slot_manual": "Manual time slot",
+          "no_discharge_slot": "No-discharge window",
+          "no_charge_slot": "No-charge window",
           "charging": "Charging",
           "discharging": "Discharging",
           "balanced": "Standby"
@@ -2185,7 +2609,7 @@
           "waiting_for_solar": "Waiting for solar",
           "delayed": "Delayed",
           "charging_allowed": "Charging allowed",
-          "skipped_full_charge_day": "Skipped – Full charge day",
+          "skipped_full_charge_day": "Skipped – full charge day",
           "charging_to_setpoint": "Charging to setpoint",
           "planned": "Planned by the optimizer"
         }
@@ -2907,11 +3331,11 @@
         "name": "Net Balance",
         "state": {
           "idle": "Idle",
-          "out_of_slot": "Out of Slot",
+          "out_of_slot": "Out of slot",
           "capped": "Capped",
-          "compensating_import": "Compensating Import",
-          "compensating_export": "Compensating Export",
-          "compensation_stopped": "Compensation Stopped"
+          "compensating_import": "Compensating import",
+          "compensating_export": "Compensating export",
+          "compensation_stopped": "Compensation stopped"
         }
       },
       "remain_discharge_time": {
@@ -2949,6 +3373,57 @@
       },
       "active_power": {
         "name": "Active AC Power"
+      },
+      "charger_power": {
+        "name": "Charging power"
+      },
+      "charger_current": {
+        "name": "Charging current"
+      },
+      "charger_session_energy": {
+        "name": "Session energy"
+      },
+      "charger_effective_limit": {
+        "name": "Effective limit"
+      },
+      "charger_status": {
+        "name": "Charger status",
+        "state": {
+          "unavailable": "Unavailable",
+          "idle": "Idle",
+          "plugged": "Plugged in",
+          "charging": "Charging",
+          "fault": "Fault"
+        }
+      },
+      "charger_control_status": {
+        "name": "Control status",
+        "state": {
+          "starting": "Starting",
+          "offline": "Charger offline",
+          "fault": "Charger fault",
+          "no_vehicle": "No vehicle",
+          "off": "Off",
+          "limit": "User limit",
+          "import_limit": "Import limit",
+          "grid_stale": "Grid meter stale",
+          "phase_limit": "Phase limit",
+          "fast": "Fast",
+          "negative_price": "Negative price",
+          "planned": "Planned hour",
+          "waiting_cheap_slot": "Waiting for a cheap hour",
+          "target_reached": "Target reached",
+          "no_target": "No charge target set",
+          "solar": "Solar surplus",
+          "solar_min": "Solar + minimum",
+          "telemetry_incomplete": "Incomplete telemetry",
+          "solar_deficit_hold": "Holding minimum (short dip)",
+          "waiting_surplus": "Waiting for surplus",
+          "surplus_confirming": "Confirming surplus",
+          "resume_hold": "Waiting before resuming",
+          "guarantee_departure": "Guaranteeing departure",
+          "settling": "Settling the last raise"
+        }
       }
     },
     "binary_sensor": {
@@ -3062,6 +3537,15 @@
       },
       "charge_hysteresis": {
         "name": "Charge Hysteresis"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Vehicle plugged in"
+      },
+      "charger_online": {
+        "name": "Charger connected"
+      },
+      "charger_fault": {
+        "name": "Charger fault"
       }
     },
     "select": {
@@ -3091,6 +3575,7 @@
               "nom_active": "NOM active",
               "nom_pending": "NOM about to resume",
               "nom_suspended_excluded_load": "NOM suspended: excluded device running",
+              "nom_suspended_ev_charging": "NOM suspended: car charging",
               "nom_suspended_grid_charge": "NOM suspended: grid charge",
               "nom_suspended_global_manual": "NOM suspended: global manual mode",
               "nom_suspended_cross_charge": "NOM suspended: it discharged into another battery",
@@ -3121,8 +3606,8 @@
         "name": "User Work Mode",
         "state": {
           "manual": "Manual",
-          "anti_feed": "Self Consumption",
-          "trade_mode": "AI Optimization"
+          "anti_feed": "Self consumption",
+          "trade_mode": "AI optimization"
         }
       },
       "weekly_full_charge_day": {
@@ -3143,10 +3628,25 @@
           "automatic": "Automatic (by hours to full)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Charge priority with observed batteries",
+        "state": {
+          "none": "No priority (whoever reacts first)",
+          "observed_first": "Observed battery first",
+          "fleet_first": "Controlled batteries first",
+          "by_soc": "Lowest state of charge first"
+        }
+      },
       "primary_battery": {
         "name": "Primary battery",
         "state": {
           "automatic": "Automatic (fullest first)"
+        }
+      },
+      "discharge_last_battery": {
+        "name": "Discharge last",
+        "state": {
+          "automatic": "Automatic (none)"
         }
       },
       "high_price_sale": {
@@ -3160,13 +3660,35 @@
       "pd_tuning_profile": {
         "name": "PD Tuning Profile",
         "state": {
-          "very_smooth": "Very Smooth",
+          "very_smooth": "Very smooth",
           "smooth": "Smooth",
           "balanced": "Balanced",
           "aggressive": "Aggressive",
-          "very_aggressive": "Very Aggressive",
+          "very_aggressive": "Very aggressive",
           "custom": "Custom"
         }
+      },
+      "charger_mode": {
+        "name": "Charging mode",
+        "state": {
+          "off": "Off",
+          "fast": "Fast",
+          "solar": "Solar",
+          "solar_min": "Solar + minimum",
+          "cheap": "Cheapest hours",
+          "scheduled": "Scheduled"
+        }
+      },
+      "charger_priority": {
+        "name": "Surplus priority",
+        "state": {
+          "car_first": "Car first",
+          "battery_first": "Battery first",
+          "battery_until": "Battery up to X %"
+        }
+      },
+      "charger_vehicle": {
+        "name": "Car on the charger"
       }
     },
     "number": {
@@ -3307,14 +3829,43 @@
       },
       "predischarge_reserve_soc": {
         "name": "Pre-discharge Lowest SOC"
+      },
+      "charger_battery_until_pct": {
+        "name": "Battery first up to"
+      },
+      "charger_limit_a": {
+        "name": "Current limit"
+      },
+      "charger_home_reserve_soc": {
+        "name": "House reserve SOC"
+      },
+      "charger_target_kwh": {
+        "name": "Energy to add"
+      },
+      "charger_target_soc": {
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "Target SOC: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "Target SOC: {vehicle}"
       }
     },
     "button": {
       "reset_device": {
         "name": "Reset Device"
       },
+      "reset_non_responsive": {
+        "name": "Reset Non-Responsive State"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Re-evaluate Predictive Charging"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Next departure"
       }
     }
   },
@@ -3325,8 +3876,23 @@
     "exclude_days_too_old": {
       "message": "Consumption learning only keeps the last {days} days, so an older day can no longer be excluded."
     },
+    "extra_consumption_past": {
+      "message": "That time has already passed."
+    },
     "manual_control_required": {
       "message": "{battery} is under automatic control, so Force Mode and the charge/discharge setpoints are rewritten every control cycle. Enable Manual Mode (system-wide or for this battery) before commanding it directly."
+    },
+    "charger_not_found": {
+      "message": "EV charger not found."
+    },
+    "charger_slot_days_required": {
+      "message": "Select at least one weekday."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Select a valid charging mode for the scheduled slot."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "Current limit must stay within the charger limits."
     }
   },
   "services": {
@@ -3341,6 +3907,28 @@
         "end_date": {
           "name": "End date",
           "description": "Last local day to exclude. Defaults to the start date, excluding a single day."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Set extra consumption",
+      "description": "Adds energy to the expected home consumption of one day, for example when guests are coming. The charging plan is recalculated with it, so set it before the cheap hours end. Consumption learning keeps using the real consumption.",
+      "fields": {
+        "date": {
+          "name": "Date",
+          "description": "Local day with the extra consumption. Each day holds one value: setting it again replaces it."
+        },
+        "energy_kwh": {
+          "name": "Extra energy",
+          "description": "Only the energy on top of the usual consumption. 0 removes that day's extra."
+        },
+        "start_time": {
+          "name": "Start time",
+          "description": "When the extra consumption starts. Defaults to the start of the day, or to now if the day is today."
+        },
+        "end_time": {
+          "name": "End time",
+          "description": "When the extra consumption ends. Defaults to the end of the day. A time earlier than the start is taken as the next day."
         }
       }
     },

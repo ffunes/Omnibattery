@@ -60,7 +60,7 @@ def clock(monkeypatch):
 
     monkeypatch.setattr(engine_module, "datetime", _Clock)
     monkeypatch.setattr(engine_module, "local_now", _Clock.now)
-    monkeypatch.setattr(omnibattery_module, "datetime", _Clock)
+    monkeypatch.setattr(omnibattery_module, "_datetime", _Clock)
     monkeypatch.setattr(omnibattery_module, "local_now", _Clock.now)
     return _Clock
 
@@ -940,3 +940,26 @@ def test_running_slot_is_released_when_a_replan_clears_the_schedule(clock):
     assert ctrl._active_dynamic_price_slot is None
     # Normal PD takes over in the same cycle, as at the end of a slot.
     assert ctrl.idle_writes == []
+
+
+def test_offgrid_mode_stops_a_running_slot(clock):
+    """Off-grid mode pauses predictive charging: a running price slot stops."""
+    battery = _Battery(20.0)
+    (a,) = _slots(_at(9, 30), [0.30])
+    ctrl = _controller(battery, _decision(8.0), _schedule({a: SLOT_PURPOSE_DEFICIT}))
+    manager = _manager(ctrl, _balance(battery, 5.0))
+    _run(manager)
+    assert ctrl._current_price_slot_active is True
+    assert ctrl.grid_charging_active is True
+
+    # What the real controller reads once the off-grid switch is on.
+    ctrl.predictive_charging_overridden = (
+        ChargeDischargeController.predictive_charging_overridden.fget(
+            SimpleNamespace(offgrid_mode_enabled=True)
+        )
+    )
+    _run(manager)
+
+    assert ctrl._current_price_slot_active is False
+    assert ctrl.grid_charging_active is False
+    assert ctrl.first_execution is True

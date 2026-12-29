@@ -22,9 +22,11 @@ from copy import deepcopy
 from dataclasses import replace
 import logging
 import math
+import time
 from typing import Optional
 
 from ..const import (
+    CELL_VOLTAGE_KEYS_V3,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
     CONF_RS485_GATEWAY,
@@ -36,6 +38,8 @@ from ..const import (
     SUPPORTED_VERSIONS,
     MESSAGE_WAIT_MS,
     MESSAGE_WAIT_MS_RS485_GATEWAY,
+    PACK_DC_POWER_DEFINITIONS,
+    PACK_DC_POWER_KEYS,
     PACK_MAX_CELL_KEYS,
     PACK_MIN_CELL_KEYS,
     PACK_ONLINE_MASK_DEFINITION,
@@ -102,7 +106,32 @@ def slot_power_ceiling_by_version(battery_config) -> Optional[int]:
 
 # Firmware families that share the v3 quirks: single TCP slot, int16 power, no
 # hardware SOC cut-off registers, packet correction.
-_V3_FAMILY = ("v3", "vA", "vD")
+_V3_FAMILY = ("v3", "vEMax", "vA", "vD")
+
+# The Venus E Max is a v3 with 3600 W and 10 cells: same register map.
+_VENUS_E_V3_MAP = ("v3", "vEMax")
+
+# Venus E v3 BMS telemetry keys that cannot legitimately be 0 while the BMS
+# answers over CAN. On firmware 151, a BMS CAN timeout clears both the
+# aggregate and pack BMS structs in RAM while Modbus TCP keeps serving 0.
+# Silence state toggles solely on the atomic 2 s cell-extrema block (37007/37008)
+# so 5 s / 30 s groups cannot oscillate it during staged recovery. Live BMS
+# values are held for at most _MAX_BMS_SILENCE_HOLD_S so lasting BMS outages
+# surface rather than freezing stale SOC forever. Scoped to the v3 map because
+# multi-pack Venus A/D map 37007/37008 to pack 1 only and probe absent slots as 0.
+_BMS_LIVENESS_KEYS = frozenset({"max_cell_voltage", "min_cell_voltage"})
+_NONZERO_BMS_KEYS = (
+    _BMS_LIVENESS_KEYS
+    | frozenset({"battery_total_energy", "battery_voltage"})
+    | frozenset(CELL_VOLTAGE_KEYS_V3)
+)
+_MAX_BMS_SILENCE_HOLD_S = 300.0
+# Minimum prior SOC (%) for treating a sudden single-poll drop to 0 % as a
+# CAN-silence onset race before the 2 s 37007/37008 block notices.
+_BMS_SILENCE_MIN_PRIOR_SOC = 5
+# Grace window (s) after 37007/37008 recover during which battery_soc = 0 is
+# still treated as a staged-recovery placeholder before accepting 0 %.
+_BMS_RECOVERY_SOC_GRACE_S = 30.0
 
 
 def _message_wait_ms(version: str, rs485_gateway: bool = False) -> int:
@@ -132,17 +161,19 @@ _EMPTY_SLOT_AGGREGATE_SOC = 5
 # being asked for instead of costing a frame per cycle forever on a battery with
 # one TCP slot.
 _PACK_CELL_KEYS = frozenset(PACK_MAX_CELL_KEYS + PACK_MIN_CELL_KEYS)
-_SLOT_KEYS = frozenset(PACK_SOC_KEYS) | _PACK_CELL_KEYS
+_PACK_POWER_KEYS = frozenset(PACK_DC_POWER_KEYS)
+_SLOT_KEYS = frozenset(PACK_SOC_KEYS) | _PACK_CELL_KEYS | _PACK_POWER_KEYS
 
 # Marstek force_mode register values.
 _FORCE_NONE = 0
 _FORCE_CHARGE = 1
 _FORCE_DISCHARGE = 2
 
-# Venus E v2/v3 expose the max-power register in the Marstek app as a two-value
-# hardware selector. The integration may still keep a lower user software cap.
+# The Venus E models expose the max-power register in the Marstek app as a
+# two-value hardware selector: 800 W or the model's maximum. The integration may
+# still keep a lower user software cap.
+_POWER_CAP_SELECTOR_VERSIONS = ("v2", "v3", "vEMax")
 _VENUS_E_POWER_CAP_LOW_W = 800
-_VENUS_E_POWER_CAP_HIGH_W = 2500
 
 # RS485 control-mode toggle. The rs485_control register is a write-command
 # register, not a plain bool: 0x55AA enables external (Modbus) control, 0x55BB
@@ -180,17 +211,19 @@ def _load_definitions(version: str) -> dict[str, list[dict]]:
         BUTTON_DEFINITIONS,
     )
 
-    if version == "v3":
+    if version in _VENUS_E_V3_MAP:
         from ..const import (
             SENSOR_DEFINITIONS_V3,
+            SENSOR_DEFINITIONS_VEMAX,
             NUMBER_DEFINITIONS_V3,
+            NUMBER_DEFINITIONS_VEMAX,
             SELECT_DEFINITIONS_V3,
             SWITCH_DEFINITIONS_V3,
             BINARY_SENSOR_DEFINITIONS_V3,
             BUTTON_DEFINITIONS_V3,
         )
-        sensor = SENSOR_DEFINITIONS_V3
-        number = NUMBER_DEFINITIONS_V3
+        sensor = SENSOR_DEFINITIONS_V3 if version == "v3" else SENSOR_DEFINITIONS_VEMAX
+        number = NUMBER_DEFINITIONS_V3 if version == "v3" else NUMBER_DEFINITIONS_VEMAX
         select = SELECT_DEFINITIONS_V3
         switch = SWITCH_DEFINITIONS_V3
         binary_sensor = BINARY_SENSOR_DEFINITIONS_V3
@@ -220,7 +253,10 @@ def _load_definitions(version: str) -> dict[str, list[dict]]:
         binary_sensor = BINARY_SENSOR_DEFINITIONS
         button = BUTTON_DEFINITIONS
     # Polled but entity-less: read only by the driver itself.
-    internal = [PACK_ONLINE_MASK_DEFINITION] if version in ("vA", "vD") else []
+    internal = (
+        [PACK_ONLINE_MASK_DEFINITION, *PACK_DC_POWER_DEFINITIONS]
+        if version in ("vA", "vD") else []
+    )
 
     # Venus D number definitions contain mutable slider metadata.  Each Venus D
     # driver needs its own copy because its maxima can change after EMS firmware
@@ -270,7 +306,15 @@ def _probe_family(key: str) -> str:
         return "pack-soc"
     if key in _PACK_CELL_KEYS:
         return "pack-cell"
+    if key in _PACK_POWER_KEYS:
+        return "pack-power"
     return ""
+
+
+def _pack_power_w(raw: int) -> float:
+    """Watts of one pack, + charge, from its voltage and current words."""
+    volts, amps = raw >> 16, raw & 0xFFFF
+    return round(volts * (amps - 0x10000 if amps & 0x8000 else amps) / 1000.0, 1)
 
 
 def _derive_register_blocks(definitions: list[dict]) -> list[dict]:
@@ -376,7 +420,7 @@ class MarstekModbusDriver(BatteryDriver):
     LABEL = "Marstek Venus"
     MANUFACTURER = "Marstek"
     DEFAULT_MODEL = "Venus"
-    REDACT_KEYS = frozenset({"serial_port"})
+    REDACT_KEYS = frozenset({"serial_port", "sn_code"})
 
     @classmethod
     def traits_for(cls, battery_config) -> DriverTraits:
@@ -389,13 +433,11 @@ class MarstekModbusDriver(BatteryDriver):
             optional_dc_pv_input=version in ("vA", "vD"),
             bms_owns_top_cutoff=coupled_packs,
             sequential_pack_fill=coupled_packs,
-            soc_decimals=1 if version in ("v3", "vA", "vD") else None,
+            soc_decimals=1 if version in _V3_FAMILY else None,
             # A stored serial port is a serial link, not an IP address.
             ip_addressed=cls.TRAITS.ip_addressed
             and not (battery_config.get("serial_port") or "").strip(),
-            # v2/v3 only: their app max-power setting is an 800/2500 W selector.
-            hardware_power_cap_choices=resolve_battery_version(battery_config)
-            in ("v2", "v3"),
+            hardware_power_cap_choices=version in _POWER_CAP_SELECTOR_VERSIONS,
         )
         # v3/vA/vD enforce the SOC limits in software, so the 30 % of the v2
         # register doesn't apply: the config flow offers what the SOC limit
@@ -570,6 +612,13 @@ class MarstekModbusDriver(BatteryDriver):
         # from a real pack that is genuinely flat. It arrives in a different read
         # group, hence the cache.
         self._last_aggregate_soc: Optional[float] = None
+        # Tracks BMS CAN-silence duration (started on zeroed 37007/37008),
+        # hold expiry, and last healthy SOC for v3 firmware 151 placeholder filtering.
+        self._bms_silent_since: Optional[float] = None
+        self._bms_hold_expired_logged = False
+        self._bms_recovered_at: Optional[float] = None
+        self._last_good_soc: Optional[float] = None
+        self._pending_zero_soc = False
 
         # The apply-path clamp (apply_setpoint) must be this model's *hardware*
         # ceiling — the writable power register's max — not the user's per-battery
@@ -623,6 +672,9 @@ class MarstekModbusDriver(BatteryDriver):
             # v3/vA/vD pace at 150 ms/frame through a single TCP slot, so a setpoint
             # write + the inverter engaging settles slower than v2's 50 ms/frame.
             actuator_latency_s=0.8 if self._is_v3_family else 0.3,
+            # vA/vD mirror the AC side in battery_power (#625): their cells are
+            # the sum of the packs, dc_power_pack_n.
+            dc_power_measured=True,
             cell_voltage_profile=(
                 LFP_CELL_VOLTAGE_PROFILE
                 if "max_cell_voltage" in self._telemetry_index
@@ -745,6 +797,7 @@ class MarstekModbusDriver(BatteryDriver):
     _MODEL_LABELS: dict[str, str] = {
         "v2": "Venus E v2",
         "v3": "Venus E v3",
+        "vEMax": "Venus E Max",
         "vA": "Venus A",
         "vD": "Venus D",
     }
@@ -809,7 +862,7 @@ class MarstekModbusDriver(BatteryDriver):
     @property
     def supplemental_discharge_dependency_keys(self) -> frozenset[str]:
         """Telemetry needed to supplement Venus E v3's discharge counter."""
-        if self._version != "v3":
+        if self._version not in _VENUS_E_V3_MAP:
             return frozenset()
         return frozenset({"ac_offgrid_power", "inverter_state"})
 
@@ -833,6 +886,32 @@ class MarstekModbusDriver(BatteryDriver):
             return 0.0
         return power_w
 
+    def supplemental_charge_power_w(
+        self,
+        data: dict,
+        updated_keys: frozenset[str],
+    ) -> Optional[float]:
+        """Return backup-port charge omitted by the Venus E v3 lifetime counter.
+
+        A grid former charging from its island: power enters the backup port
+        (negative) while the state alternates Charge / Backup Mode.
+        """
+        if (
+            not self.supplemental_discharge_dependency_keys
+            or "ac_offgrid_power" not in updated_keys
+        ):
+            return None
+        try:
+            state = int(data.get("inverter_state"))
+            power_w = float(data.get("ac_offgrid_power"))
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+        # shortcut: inflow only seen with the grid down (island); a grid-present
+        # source on the backup port would read as charge. Check if one appears.
+        if state not in (2, 4) or not math.isfinite(power_w) or power_w >= 0:
+            return 0.0
+        return -power_w
+
     @property
     def _power_dtype(self) -> str:
         return "int16" if self._is_v3_family else "int32"
@@ -844,6 +923,11 @@ class MarstekModbusDriver(BatteryDriver):
         return self._client.connected
 
     async def connect(self) -> bool:
+        self._bms_silent_since = None
+        self._bms_hold_expired_logged = False
+        self._bms_recovered_at = None
+        self._last_good_soc = None
+        self._pending_zero_soc = False
         return await self._client.async_connect()
 
     async def close(self) -> None:
@@ -944,7 +1028,13 @@ class MarstekModbusDriver(BatteryDriver):
         # cell registers are a diagnostic (#439), and making the first wait on the
         # second would strand the control layer on a battery that never answers a
         # cell read at all.
-        family = frozenset(PACK_SOC_KEYS) if key in PACK_SOC_KEYS else _PACK_CELL_KEYS
+        family, label = next(
+            (f, name) for f, name in (
+                (frozenset(PACK_SOC_KEYS), "SOC"),
+                (_PACK_CELL_KEYS, "cell voltage"),
+                (_PACK_POWER_KEYS, "power"),
+            ) if key in f
+        )
         if not family.isdisjoint(self._pack_probes_left):
             return
         absent = family - self._packs
@@ -957,7 +1047,7 @@ class MarstekModbusDriver(BatteryDriver):
         _LOGGER.info(
             "[%s] Pack %s probe finished: %d present (%s)",
             getattr(self._client, "host", "?"),
-            "SOC" if family is not _PACK_CELL_KEYS else "cell voltage",
+            label,
             len(found), ", ".join(found) or "none",
         )
 
@@ -1000,6 +1090,110 @@ class MarstekModbusDriver(BatteryDriver):
     @property
     def read_groups(self) -> list[ReadGroup]:
         return self._read_groups
+
+    def untrusted_telemetry_keys(self, snapshot: TelemetrySnapshot) -> frozenset[str]:
+        """Flag Venus E v3 zero placeholders emitted during BMS CAN silence.
+
+        On firmware 151, a BMS CAN timeout clears the aggregate and pack BMS
+        structs in RAM while Modbus TCP keeps answering 0. Only 37007/37008
+        (always polled together every 2 s) toggle silence state so separate
+        5 s / 30 s groups cannot oscillate it. Live BMS values are held for
+        at most ``_MAX_BMS_SILENCE_HOLD_S`` so a lasting BMS fault surfaces;
+        nominal capacity (``battery_total_energy``) stays protected from 0.
+        Scoped to the v3 map because Venus A/D map 37007/37008 to pack 1 only.
+        """
+        if self._version not in _VENUS_E_V3_MAP:
+            return frozenset()
+
+        now = time.monotonic()
+        was_silent = self._bms_silent_since is not None
+        saw_silent = False
+        saw_live = False
+
+        for key in _BMS_LIVENESS_KEYS.intersection(snapshot):
+            value = snapshot[key]
+            if not isinstance(value, (int, float)):
+                continue
+            if value <= 0:
+                saw_silent = True
+            else:
+                saw_live = True
+
+        if saw_silent and not saw_live:
+            self._pending_zero_soc = False
+            self._bms_recovered_at = None
+            if self._bms_silent_since is None:
+                self._bms_silent_since = now
+                self._bms_hold_expired_logged = False
+                _LOGGER.warning(
+                    "Marstek %s BMS reports zeroed telemetry (likely BMS CAN "
+                    "timeout); holding last known BMS values for up to %d s.",
+                    self.model_label,
+                    int(_MAX_BMS_SILENCE_HOLD_S),
+                )
+        elif saw_live and not saw_silent:
+            if was_silent:
+                _LOGGER.info("Marstek %s BMS telemetry recovered.", self.model_label)
+                self._bms_recovered_at = now
+            self._bms_silent_since = None
+            self._bms_hold_expired_logged = False
+
+        hold_expired = (
+            self._bms_silent_since is not None
+            and (now - self._bms_silent_since) >= _MAX_BMS_SILENCE_HOLD_S
+        )
+        if hold_expired and not self._bms_hold_expired_logged:
+            self._bms_hold_expired_logged = True
+            _LOGGER.warning(
+                "Marstek %s BMS has remained silent for over %d s; "
+                "stopping placeholder hold for live BMS telemetry.",
+                self.model_label,
+                int(_MAX_BMS_SILENCE_HOLD_S),
+            )
+
+        discarded: set[str] = set()
+        for key in _NONZERO_BMS_KEYS.intersection(snapshot):
+            value = snapshot[key]
+            if not isinstance(value, (int, float)) or value > 0:
+                continue
+            if key == "battery_total_energy" or not hold_expired:
+                discarded.add(key)
+
+        soc = snapshot.get("battery_soc")
+        if isinstance(soc, (int, float)):
+            if soc < 0 or soc > 100:
+                discarded.add("battery_soc")
+            elif soc > 0:
+                self._last_good_soc = soc
+                self._pending_zero_soc = False
+                self._bms_recovered_at = None
+            elif self._bms_silent_since is not None:
+                if not hold_expired:
+                    discarded.add("battery_soc")
+                else:
+                    self._last_good_soc = 0
+                    self._pending_zero_soc = False
+            elif self._bms_recovered_at is not None:
+                if (now - self._bms_recovered_at) < _BMS_RECOVERY_SOC_GRACE_S:
+                    discarded.add("battery_soc")
+                else:
+                    self._bms_recovered_at = None
+                    self._last_good_soc = 0
+                    self._pending_zero_soc = False
+            elif (
+                self._last_good_soc is not None
+                and self._last_good_soc > _BMS_SILENCE_MIN_PRIOR_SOC
+                and not self._pending_zero_soc
+            ):
+                # Guard the gap where battery_soc (5 s) polls just after CAN
+                # silence starts and before the 2 s 37007/37008 block notices.
+                self._pending_zero_soc = True
+                discarded.add("battery_soc")
+            else:
+                self._last_good_soc = 0
+                self._pending_zero_soc = False
+
+        return frozenset(discarded)
 
     async def read_telemetry(self, keys: Optional[list[str]] = None) -> TelemetrySnapshot:
         """Read the requested logical keys and return raw decoded values.
@@ -1081,6 +1275,10 @@ class MarstekModbusDriver(BatteryDriver):
         for key in wanted:
             if key in self._pack_probes_left:
                 self._learn_pack(key, snapshot.get(key), snapshot)
+        # After the probe, which needs the voltage: an idle pack is at 0 W.
+        for key in _PACK_POWER_KEYS & snapshot.keys():
+            if snapshot[key] is not None:
+                snapshot[key] = _pack_power_w(snapshot[key])
         return snapshot
 
     # --- control (write) ----------------------------------------------------
@@ -1201,7 +1399,8 @@ class MarstekModbusDriver(BatteryDriver):
     def _normalize_power_cap(self, key: str, value: int) -> int:
         """Map a requested Venus E max-power cap to the app's register values.
 
-        Venus E v2/v3 accept only 800 W or 2500 W in these hardware registers.
+        The Venus E models accept only 800 W or their maximum (2500 W, E Max
+        3600 W) in these hardware registers.
         The requested value remains the integration's software limit; this
         conversion only changes what is sent to the battery.
         """
@@ -1211,14 +1410,14 @@ class MarstekModbusDriver(BatteryDriver):
             "max_discharge_power",
         ):
             return min(value, self._capabilities.max_charge_power_w)
-        if self._version not in ("v2", "v3"):
+        if self._version not in _POWER_CAP_SELECTOR_VERSIONS:
             return value
         if key not in ("max_charge_power", "max_discharge_power"):
             return value
         return (
             _VENUS_E_POWER_CAP_LOW_W
             if value <= _VENUS_E_POWER_CAP_LOW_W
-            else _VENUS_E_POWER_CAP_HIGH_W
+            else MAX_POWER_BY_VERSION[self._version]
         )
 
     def ac_register_power_w(self, data: dict):

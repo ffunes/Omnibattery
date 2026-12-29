@@ -230,3 +230,90 @@ def test_the_margin_line_is_the_plan_without_the_margin_sun():
     (c,) = dto["extended_intervals"]
     assert [x["soc_margin_end_pct"] for x in (a, b, c)] == pytest.approx([47.5, 56.5, 60.5])
     assert c["soc_end_pct"] == pytest.approx(63.5)
+
+
+def _sale_marks(controller, tzinfo=None, held=None):
+    """The quarters (0 to 4, from T0) marked as a sale."""
+    from custom_components.omnibattery import ChargeDischargeController as CDC
+    from custom_components.omnibattery.pricing.daily_timeline import CONTEXT_BATTERY_HOLD, CONTEXT_BATTERY_SALE
+
+    ends = [(datetime(2026, 11, 10, 0, 15) + Q * k).replace(tzinfo=tzinfo) for k in range(5)]
+    items = [_item(end - Q, end) for end in ends]
+    if held is not None:
+        items[held]["context_mask"] |= CONTEXT_BATTERY_HOLD
+    CDC._daily_operation_mark_sales(controller, {"intervals": items[:3], "extended_intervals": items[3:]})
+    return [k for k, item in enumerate(items) if item["context_mask"] & CONTEXT_BATTERY_SALE]
+
+
+def _seller(*, sale=True, predischarge=False, sales=None, own_sale=None, room=None, own_room=(), mode="automatic", **kw):
+    """A controller with High-Price Sale and Smart Pre-Discharge, whoever plans them."""
+    from types import SimpleNamespace as N
+
+    # 0: out 0.6. 1: in 0.2 (the sun). 2: out 0.6. 3: out 0.3. 4: out 0.1.
+    deltas = [-0.6, -0.4, -1.0, -1.3, -1.4]
+    ends = [datetime(2026, 11, 10, 0, 15) + Q * k for k in range(5)]
+    rows = tuple((end - Q, end, 0.0, 0.1, delta, 0.0) for end, delta in zip(ends, deltas))
+    return _controller(**{
+        "_dp_eval_rows": rows,
+        "_dp_plan_sales": sales,
+        "_curtailment_plan": N(selected_discharge_slots=own_room),
+        "_high_price_discharge_mgr": N(feature_enabled=lambda: sale, plan=own_sale),
+        "_pricing_mgr": N(
+            _smart_predischarge_enabled=lambda: predischarge,
+            _plan_room=lambda: None if room is None else N(orders=room),
+            _curtailment_export_settings=lambda: (mode, 0.0),
+        ),
+        **kw,
+    })
+
+
+def _slot(first, last, **kw):
+    """Quarters first..last as one slot, on the engine's naive clock."""
+    from types import SimpleNamespace as N
+
+    midnight = datetime(2026, 11, 10)
+    return N(**{"start": midnight + Q * first, "end": midnight + Q * (last + 1), **kw})
+
+
+class _Key:
+    """A price slot as a dictionary key."""
+
+    def __init__(self, first, last):
+        self.start, self.end = (getattr(_slot(first, last), k) for k in ("start", "end"))
+
+
+def test_the_optimizer_s_sale_marks_only_the_quarters_the_battery_gives_energy():
+    from zoneinfo import ZoneInfo
+
+    # Every quarter discharges or charges; only the plan's sale slot (0 to 2) is
+    # a sale, less the quarter that runs on the sun alone.
+    assert _sale_marks(_seller(sales={_Key(0, 2): 2.0})) == [0, 2]
+    assert _sale_marks(_seller(sales={_Key(0, 2): 2.0}), tzinfo=ZoneInfo("Europe/Madrid")) == [0, 2]
+    # A discharge outside a sale is never one, whatever it leaks.
+    assert _sale_marks(_seller(sales={})) == []
+    # The switch went off or the mode changed, and the next plan is not here yet.
+    assert _sale_marks(_seller(sales={_Key(0, 2): 2.0}, sale=False)) == []
+    assert _sale_marks(_seller(sales={_Key(0, 2): 2.0}, predictive_charging_mode="time_slot")) == []
+
+
+def test_making_room_is_a_sale_until_it_reaches_its_level():
+    # Down to -1.0: quarter 3 starts there and only covers the house.
+    room = {_Key(2, 4): (1.0, -1.0)}
+    assert _sale_marks(_seller(sales={}, room=room, predischarge=True)) == [2]
+    assert _sale_marks(_seller(sales={}, room=room, predischarge=False)) == []
+
+
+def test_the_module_s_own_plan_marks_its_slots_when_the_optimizer_does_not_decide():
+    from types import SimpleNamespace as N
+
+    # "Surplus only": the optimizer gives no sale orders (None).
+    own = N(allocations=(_slot(1, 2),))
+    assert _sale_marks(_seller(own_sale=own)) == [1, 2]
+    assert _sale_marks(_seller(own_sale=own), held=1) == [2]
+    assert _sale_marks(_seller(own_sale=own, sales={})) == []
+    assert _sale_marks(_seller(own_sale=own, sale=False)) == []
+    # Smart Pre-Discharge without export prices.
+    slots = (_slot(0, 0, export_allowed=True), _slot(3, 3, export_allowed=False))
+    assert _sale_marks(_seller(sales={}, own_room=slots, predischarge=True)) == [0]
+    assert _sale_marks(_seller(sales={}, own_room=slots, predischarge=True, mode="self_consumption")) == []
+    assert _sale_marks(_seller(sales={}, own_room=slots, room={}, predischarge=True)) == []

@@ -402,6 +402,7 @@ class EsphomeEntityDriver(BatteryDriver):
 
     BRAND = "esphome"
     SETUP = ESPHOME_SETUP
+    REDACT_KEYS = frozenset({"esp_ip", "esp_ssid"})
     LABEL = "Marstek via LilyGo RS485 (ESPHome)"
     MANUFACTURER = "Marstek"
     DEFAULT_MODEL = "Venus"
@@ -459,6 +460,7 @@ class EsphomeEntityDriver(BatteryDriver):
             has_rs485_control=True,
             has_energy_counters=True,
             has_daily_energy_counters=True,
+            dc_power_measured=True,
             # State echoes ride the ESP's 3 s battery poll (plus delta filters),
             # so a readback right after a write compares against stale values.
             setpoint_confirm_reliable=False,

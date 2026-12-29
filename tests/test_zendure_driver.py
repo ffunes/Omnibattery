@@ -524,7 +524,7 @@ def test_control_dependency_keys_cover_net_power_inputs():
     # net_power_from_data reads these; they must stay polled though their
     # entities are disabled, so the skip-if-unchanged guard can fire.
     assert _driver().control_dependency_keys == frozenset(
-        {"ac_mode", "input_limit", "output_limit", "solar_power"}
+        {"ac_mode", "input_limit", "output_limit", "solar_power", "battery_power", "min_soc"}
     )
 
 
@@ -698,7 +698,7 @@ async def test_read_telemetry_key_filter():
     assert {"battery_soc", "battery_power"} <= set(snap)
     extras = set(snap) - {
         "battery_soc", "battery_power", "max_charge_power", "ac_delivered_power",
-        "battery_total_energy",
+        "battery_total_energy", "battery_dc_power",
     }
     assert all(re.match(r"pack\d+_", k) for k in extras)
 
@@ -1254,13 +1254,17 @@ def _standby_posts(session):
 @pytest.mark.parametrize(("props", "fires"), [
     ({}, True),
     ({"outputPackPower": 30}, False),     # solar still charging the pack
+    ({"solarInputPower": 30}, False),     # PV input active
     ({"gridOffMode": 1}, False),          # off-grid port on (#882)
     ({"socStatus": 1}, False),            # calibrating
     ({"smartMode": 0, "inputLimit": 0}, False),  # already in full standby
-    ({"model": "2400ac_pro"}, False),     # PV model: untested in standby
+    ({"model": "2400ac_pro"}, True),      # PV models qualify once idle (#633)
+    ({"model": "solarflow_800_pro"}, True),
+    ({"pv_in": True}, True),
 ])
 async def test_full_standby_after_15_min_idle(monkeypatch, props, fires):
     model = props.pop("model", "2400ac_plus")
+    pv_in = props.pop("pv_in", False)
     clock = [1000.0]
     monkeypatch.setattr(
         "custom_components.omnibattery.drivers.zendure.time.monotonic", lambda: clock[0]
@@ -1268,6 +1272,7 @@ async def test_full_standby_after_15_min_idle(monkeypatch, props, fires):
     session = _session(get_data=_idle_report(**props))
     drv = _driver(session=session)
     drv._model = model
+    drv._pv_in = pv_in
 
     await drv.read_telemetry()          # starts the idle count
     clock[0] += 14 * 60
@@ -1329,3 +1334,29 @@ async def test_lamp_refresh_every_20_min(monkeypatch, props, fires):
     clock[0] += 60
     await drv.read_telemetry()
     assert len(lamp_posts()) == (1 if fires else 0)
+
+
+# ---------------------------------------------------------------------------
+# read-only battery: the driver's own writes stay off too
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("read_only", [True, False])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(monkeypatch, read_only):
+    """Half an hour held idle with the LEDs on: both of the poll's writes are due."""
+    clock = [1000.0]
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.zendure.time.monotonic", lambda: clock[0]
+    )
+    session = _session(get_data=_idle_report(lampSwitch=1))
+    drv = _driver(session=session)
+    drv._model = "2400ac_plus"
+    drv.read_only = read_only
+
+    assert await drv.connect()
+    for _ in range(30):
+        await drv.read_telemetry()
+        clock[0] += 60
+    await drv.close()
+
+    assert bool(session.post.call_args_list) is (not read_only)

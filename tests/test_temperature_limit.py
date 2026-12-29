@@ -53,6 +53,10 @@ def _mgr(
         _temp_charge_limit_c=limit_c,
         _temp_charge_limit_band_c=band_c,
         _temp_charge_limit_floor_pct=floor_pct,
+        manual_mode_enabled=False,
+        _manual_slot_owned=set(),
+        _active_charge_batteries=[],
+        _active_discharge_batteries=[],
         coordinators=coords or [],
     )
     return TemperatureChargeLimitManager(hass=None, controller=ctrl)
@@ -181,6 +185,50 @@ def test_get_status_reports_per_battery():
     assert status["hot"]["derate_factor"] == 0.7
     assert status["cool"]["derating"] is False
     assert status["cool"]["derate_factor"] == 1.0
+
+
+def _limiting(*, temp=45, is_charging=True, order=1750, delivered=None, active=True, **ctrl):
+    """``limiting`` of a 2500 W battery; at 45 C its ceiling is 1750 W."""
+    coord = _Coord(data={"internal_temperature": temp})
+    coord.max_charge_power = coord.max_discharge_power = CEIL
+    coord.commanded_charge_power = order if is_charging else 0
+    coord.commanded_discharge_power = 0 if is_charging else order
+    mgr = _mgr(coords=[coord], apply_discharge=ctrl.pop("apply_discharge", False))
+    controller = mgr._controller
+    if active:
+        side = "charge" if is_charging else "discharge"
+        getattr(controller, f"_active_{side}_batteries").append(coord)
+    measured = order if delivered is None else delivered
+    controller._coordinator_delivered_power = lambda _c: measured if is_charging else -measured
+    if ctrl.pop("manual_slot", False):
+        controller._manual_slot_owned.add(coord)
+    vars(controller).update(ctrl)
+    return mgr.get_status()["bat"]["limiting"]
+
+
+def test_limiting_while_charging_at_the_lowered_ceiling():
+    assert _limiting() is True
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        {"order": 600},  # hot, but the surplus is smaller than the ceiling
+        {"order": 0, "active": False},  # hot and idle
+        {"temp": 30, "order": 2500},  # full power, not hot
+        {"delivered": 300},  # near full: the battery itself takes less
+        {"temp_charge_limit_enabled": False},
+        {"manual_mode_enabled": True},  # the limit does not apply to manual orders
+        {"manual_slot": True},
+    ],
+)
+def test_not_limiting_when_temperature_cuts_nothing(case):
+    assert _limiting(**case) is False
+
+
+def test_limiting_on_discharge_only_when_opted_in():
+    assert _limiting(is_charging=False) is False
+    assert _limiting(is_charging=False, apply_discharge=True) is True
 
 
 # ----------------------------------------------------------------------

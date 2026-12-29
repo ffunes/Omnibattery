@@ -9,13 +9,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_BATTERY_PHASE,
+    CONF_BATTERY_VERSION,
     CONF_CHARGE_PRIORITY,
+    CONF_DISCHARGE_LAST_BATTERY,
+    CONF_OBSERVED_CHARGE_PRIORITY,
     CONF_PRIMARY_BATTERY,
+    CONF_PRIMARY_FEEDFORWARD_ENABLED,
     CONF_THREE_PHASE_ENABLED,
     DEFAULT_CHARGE_PRIORITY,
+    DEFAULT_DISCHARGE_LAST_BATTERY,
+    DEFAULT_OBSERVED_CHARGE_PRIORITY,
     DEFAULT_PRIMARY_BATTERY,
     CONF_WEEKLY_FULL_CHARGE_DAY,
     DEFAULT_THREE_PHASE_ENABLED,
@@ -29,13 +36,18 @@ from .const import (
     PD_PROFILE_CUSTOM,
     PD_TUNING_PROFILES,
     PD_TUNING_PROFILE_OPTIONS,
+    effective_battery_power_limits,
     normalize_battery_phase,
     pd_profile_from_params,
 )
+from .control import observed_priority
+from .drivers.registry import DEFAULT_BRAND
 from .drivers.base import (
     KEY_FORCE_MODE,
     NativeOperatingMode,
+    has_observed_and_commanded,
     is_observed,
+    is_read_only,
     supports_nom_mode,
 )
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
@@ -51,11 +63,17 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the select platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "select"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     entities = []
 
     # Add Modbus register selects (per battery)
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.select_definitions:
             entities.append(MarstekVenusSelect(coordinator, definition))
 
@@ -93,7 +111,11 @@ async def async_setup_entry(
     # and the battery count is structural: changing it reloads the entry.
     if len(entry.data.get("batteries", [])) > 1:
         entities.append(PrimaryBatterySelect(hass, entry))
+        entities.append(DischargeLastBatterySelect(hass, entry))
         entities.append(ChargePrioritySelect(hass, entry))
+    # Who charges first only has two sides with a battery on each of them.
+    if has_observed_and_commanded(coordinators):
+        entities.append(ObservedChargePrioritySelect(hass, entry))
 
     # High-price sale (#270): one ladder over both triggers. Dynamic pricing
     # only, like the other price-aware export toggles (see switch.py).
@@ -105,7 +127,9 @@ async def async_setup_entry(
     ):
         entities.append(HighPriceSaleSelect(hass, entry, controller))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class BatteryPhaseSelect(CoordinatorEntity, SelectEntity):
@@ -331,6 +355,35 @@ class WeeklyFullChargeDaySelect(SelectEntity):
         }
 
 
+def battery_priority_applies(data) -> bool:
+    """Whether the panel's battery priority card concerns this installation.
+
+    It does when the batteries differ in brand, model or power, and when one of
+    its settings is already away from its default. Identical batteries left on
+    automatic need none of it, so every entity of the card says it does not
+    apply and the panel draws no card.
+    """
+    batteries = data.get("batteries", [])
+    # shortcut: brands that keep their model under a key of their own are told
+    # apart by power only; add a per-driver kind if two such models ever share it.
+    kinds = {
+        (
+            battery.get("brand") or DEFAULT_BRAND,
+            battery.get(CONF_BATTERY_VERSION),
+            *effective_battery_power_limits(battery),
+        )
+        for battery in batteries
+    }
+    names = {battery.get("name") for battery in batteries} - {None, ""}
+    return (
+        len(kinds) > 1
+        or data.get(CONF_PRIMARY_BATTERY) in names
+        or data.get(CONF_DISCHARGE_LAST_BATTERY) in names
+        or data.get(CONF_CHARGE_PRIORITY) in names
+        or bool(data.get(CONF_PRIMARY_FEEDFORWARD_ENABLED))
+    )
+
+
 class _BatteryNameSelect(SelectEntity):
     """Base for a system-level select whose options are the battery names.
 
@@ -341,6 +394,13 @@ class _BatteryNameSelect(SelectEntity):
     _AUTOMATIC = "automatic"
     _conf_key: str = ""
     _default: str = ""
+    # ``applies`` follows the other settings of the card, which reload nothing.
+    _attr_should_poll = True
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Whether the panel shows this row."""
+        return {"applies": battery_priority_applies(self.entry.data)}
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the select."""
@@ -411,7 +471,20 @@ class PrimaryBatterySelect(_BatteryNameSelect):
     _default = DEFAULT_PRIMARY_BATTERY
     _attr_translation_key = "primary_battery"
     _attr_icon = "mdi:numeric-1-box-outline"
-    _attr_should_poll = False
+
+
+class DischargeLastBatterySelect(_BatteryNameSelect):
+    """Which battery discharges after all the others, such as a backup one.
+
+    An order, not a reserve: it joins once the demand passes 95 % of what the
+    others can give, not at the efficiency crossover. Named primary too, the
+    primary wins.
+    """
+
+    _conf_key = CONF_DISCHARGE_LAST_BATTERY
+    _default = DEFAULT_DISCHARGE_LAST_BATTERY
+    _attr_translation_key = "discharge_last_battery"
+    _attr_icon = "mdi:battery-lock"
 
 
 class ChargePrioritySelect(_BatteryNameSelect):
@@ -440,14 +513,79 @@ class ChargePrioritySelect(_BatteryNameSelect):
 
         controller = self._controller
         if controller is None:
-            return {}
+            return super().extra_state_attributes
         batteries = list(getattr(controller, "coordinators", []))
         return {
+            **super().extra_state_attributes,
             "order": [c.name for c in charge_order(controller, batteries)],
             "hours_to_full": {
                 c.name: round(time_to_full_h(controller, c), 1) for c in batteries
             },
             "thin_solar_day": scarce_solar_day(controller),
+        }
+
+
+class ObservedChargePrioritySelect(SelectEntity):
+    """Who charges first: the batteries that take no setpoint, or the fleet.
+
+    See control/observed_priority.py.
+    """
+
+    # The offer moves every few seconds.
+    _unrecorded_attributes = frozenset({"offer_w"})
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "observed_charge_priority"
+    _attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}observed_charge_priority"
+    _attr_icon = "mdi:battery-sync-outline"
+    _attr_options = list(observed_priority.MODES)
+    # The attributes follow the control cycle, not the selection.
+    _attr_should_poll = True
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize the select."""
+        self.hass = hass
+        self.entry = entry
+        self.entity_id = system_entity_id("select", "observed_charge_priority")
+
+    @property
+    def _controller(self):
+        """The running controller, or None before setup has finished."""
+        return self.hass.data.get(DOMAIN, {}).get(self.entry.entry_id, {}).get("controller")
+
+    @property
+    def current_option(self) -> str:
+        """Return the stored mode."""
+        mode = self.entry.data.get(CONF_OBSERVED_CHARGE_PRIORITY)
+        return mode if mode in self._attr_options else DEFAULT_OBSERVED_CHARGE_PRIORITY
+
+    async def async_select_option(self, option: str) -> None:
+        """Persist the choice and hand it to the running controller."""
+        new_data = dict(self.entry.data)
+        new_data[CONF_OBSERVED_CHARGE_PRIORITY] = option
+        self.hass.config_entries.async_update_entry(self.entry, data=new_data)
+        controller = self._controller
+        if controller is not None:
+            controller.observed_charge_priority = option
+        _LOGGER.info("Charge priority with observed batteries set to %s", option)
+        self.async_write_ha_state()
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Who leads now and the offer on the meter, to see the rule at work."""
+        state = getattr(self._controller, "_observed_priority_state", None)
+        if state is None:
+            return {}
+        return {"leading": state.leader, "offer_w": round(state.shift_w)}
+
+    @property
+    def device_info(self):
+        """Return device information for the system."""
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
         }
 
 

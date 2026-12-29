@@ -90,6 +90,16 @@ class _StubCoordinator:
         self.name = name
         self.driver = SimpleNamespace(connected=True, model_label="Venus v3")
         self.capabilities = _make_caps()
+        self.data = {
+            "battery_soc": 55.0,
+            "max_cell_voltage": 3.412,
+            "battery_power": None,
+            "device_name": "VNSE3-0",
+            "mac_address": "aabbccddeeff",
+            "sn_code": "SN123",
+            "pack1_sn": "SN456",
+            "pack1_serial_number": "SN789",
+        }
 
     def health_snapshot(self) -> dict:
         return {"name": self.name, "connected": True, "suspended": False}
@@ -140,6 +150,16 @@ async def test_diagnostics_dump_structure_and_redaction():
 
     battery = result["batteries"][0]
     assert battery["health"]["name"] == "Battery 1"
+    assert battery["telemetry"] == {
+        "battery_soc": 55.0,
+        "max_cell_voltage": 3.412,
+        "battery_power": None,
+        "device_name": "VNSE3-0",
+        "mac_address": "**REDACTED**",
+        "sn_code": "**REDACTED**",
+        "pack1_sn": "**REDACTED**",
+        "pack1_serial_number": "**REDACTED**",
+    }
     assert battery["driver"]["model_label"] == "Venus v3"
     assert battery["driver"]["capabilities"]["max_charge_power_w"] == 2500
     assert battery["tracker"]["excluded"] is True

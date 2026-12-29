@@ -19,7 +19,7 @@ Omnibattery coordina todas las baterías configuradas como un sistema, respetand
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar**.
 2. Añade o revisa cada batería en la sección de configuración de baterías.
 3. Termina el formulario y deja que la integración se recargue.
-4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control**, **Primary Battery** y **Charge Priority**.
+4. Abre el panel de Omnibattery y revisa **Allow Charge**, **Allow Discharge**, **Manual Battery Control** y, en la tarjeta *Prioridad entre baterías*, **Primary Battery** y **Charge Priority**.
 
 Este comportamiento es automático cuando la entrada de configuración contiene varias baterías; no hay un interruptor independiente para varias baterías.
 
@@ -29,9 +29,29 @@ Este comportamiento es automático cuando la entrada de configuración contiene 
 
 **Active Batteries** identifica las baterías que están cargando, descargando, en reposo o bajo control manual. **Non-Responsive Batteries** identifica exclusiones temporales. **Integration Status** expone bloqueadores globales y por batería.
 
-Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también muestran **Primary Battery** y **Charge Priority**. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
+Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery**, **Discharge Last** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
 
-La selección automática normalmente prefiere mayor SOC para descargar y menor SOC para cargar. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
+La selección automática normalmente prefiere mayor SOC para descargar y, para cargar, la batería que más horas necesita para llenarse. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
+
+## Prioridad entre baterías {#prioridad-entre-baterias}
+
+La tarjeta del panel con este nombre es para instalaciones con baterías de distinta marca, modelo o potencia, o con alguna que solo se lee. Aparece en esos casos, y siempre que alguno de sus ajustes ya no esté en su valor por defecto. Dos baterías iguales en automático no la ven; las entidades siguen existiendo en el dispositivo del sistema.
+
+Con los valores por defecto no hace falta tocar nada: el orden automático ya tiene en cuenta las diferencias entre las baterías.
+
+| Ajuste | En automático o apagado | Cuándo cambiarlo |
+|---|---|---|
+| **Prioridad de carga** (Charge Priority) | Empieza la batería que más horas necesita para llenarse, y un excedente que da para varias se reparte según el hueco de cada una, para que terminen a la vez; cada una recibe al menos 200 W, o su propio límite si es menor. En un día cuyo excedente cabe en una batería acoplada en continua, esa va primero | Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Decide quién arranca mientras el excedente no da para todas |
+| **Batería principal** (Primary Battery) | Descarga primero la más llena | Quieres que una batería atienda la casa mientras baste con una sola. Hace más ciclos que las demás |
+| **Descargar la última** (Discharge Last) | Ninguna batería se deja para el final | Quieres que una batería, por ejemplo la de respaldo, descargue después de todas las demás. Es un orden, no una reserva: entra cuando la demanda pasa del 95 % de lo que dan las demás, no en el punto de eficiencia que siguen las otras (con baterías de 2500 W, por encima de unos 2375 W con una delante y de 4750 W con dos; sale por debajo del 85 %, pasados 2 minutos), y entonces toma su parte como las demás. Esa parte va según su potencia: una batería grande detrás de otra pequeña lleva la mayor parte de la carga en cuanto entra. También descarga cuando es la única por encima de su mínimo. Si también es la **Batería principal**, manda la principal |
+| **Anticipar la demanda real** (Feed the real demand forward) | Apagado | Otro regulador comparte el contador, normalmente un inversor híbrido en autoconsumo, y hace el trabajo antes de que Omnibattery vea una desviación, de modo que una batería no llega a funcionar. Comprueba `feedforward_w` en el interruptor antes de activarlo |
+| **Prioridad de carga con baterías no controladas** | Sin prioridad | Solo con una batería a la que Omnibattery no da órdenes. Consulta [Quién carga primero](../configuration/batteries/generic-ha.md#quien-carga-primero) |
+
+### Mantener llena una batería de respaldo {#bateria-de-respaldo}
+
+Para tener una batería lo más llena posible cuando se va la red, elígela en **Prioridad de carga** y en **Descargar la última**. Se llena la primera con el excedente y es la última en atender la casa. Deja la **Batería principal** en automático o elige otra: elegir ahí la de respaldo la vuelve a poner la primera.
+
+Así llega más llena, pero no aparta energía. Un consumo grande, o que las demás lleguen a su mínimo, la sigue descargando.
 
 ## Si no funciona
 
@@ -117,7 +137,7 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
 
     ### Descarga
 
-    **Mayor SOC primero**: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema.
+    **Mayor SOC primero**: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema. Una **Batería principal** va por delante, y una batería en **Descargar la última** va detrás; esta no sigue el punto de cruce de eficiencia y solo entra por encima del 95 % de la potencia de las demás.
 
     ### Carga
 
@@ -200,7 +220,7 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
 
     Cuando una batería no entrega de forma constante la potencia ordenada —por ejemplo, por un fallo de comunicación Modbus o una respuesta de autoprotección del firmware— la integración la detecta y la retira temporalmente del grupo activo.
 
-    Una batería se marca como sin respuesta cuando su salida medida es inferior al 5% de la consigna durante **3 ciclos de control consecutivos**. Una vez marcada, entra en una **ventana de exclusión de 5 minutos** en la que no recibe órdenes nuevas y las baterías restantes absorben su parte de carga. Cuando expira la ventana, el contador de fallos se reinicia y la batería vuelve a ser elegible.
+    Una batería se marca como sin respuesta cuando su salida medida es inferior al 10% de la consigna durante **3 ciclos de control consecutivos**. Una vez marcada, entra en una **ventana de exclusión de 5 minutos** en la que no recibe órdenes nuevas y las baterías restantes absorben su parte de carga. Cuando expira la ventana, el contador de fallos se reinicia y la batería vuelve a ser elegible.
 
     Las negativas a descargar con SOC bajo están exentas. En o por debajo de **20% SOC** (o justo por encima del SOC mínimo configurado), el BMS puede cortar la descarga por sí mismo —por ejemplo, una celda débil que cae bajo carga— aunque el SOC informado siga por encima del mínimo. La batería confirma la orden pero entrega 0 W; se trata como un corte esperado del BMS y no como un fallo, así que sigue en el grupo. Esto refleja el manejo de corte del BMS a SOC alto en el lado de carga.
 

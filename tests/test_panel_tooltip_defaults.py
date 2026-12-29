@@ -76,8 +76,13 @@ DEFAULTS = {
     "predictive_charging": "off",
     "predictive_charging_notifications": "on",
     "notify_plan_info": "same as Charge plan",
+    "notify_plan_warning": "same as Plan info",
     "notify_execution": "same as Charge plan",
+    "notify_slot_confirmed": "same as Charging started",
     "notify_modes": "on",
+    "notify_predictive_off": "same as Manual mode",
+    "notify_weekly_charge": "same as Manual mode",
+    "notify_ev_plan": "same as Charge plan",
     "predictive_safety_margin_pct": "learned (10 % until there are 7 days)",
     "min_soc_floor_enabled": "off",
     "predictive_min_soc_floor": _pct(DEFAULT_PREDICTIVE_MIN_SOC_FLOOR),
@@ -125,7 +130,9 @@ DEFAULTS = {
     "pd_min_cycle_interval": _unit(DEFAULT_PD_MIN_CYCLE_INTERVAL, "s"),
     "no_pd_command_delay": _unit(DEFAULT_NO_PD_COMMAND_DELAY, "s"),
     "charge_priority": "automatic",
+    "observed_charge_priority": "no priority",
     "primary_battery": "automatic",
+    "discharge_last_battery": "automatic",
     "primary_feedforward": "off",
     # charge delay
     "delay_safety_margin_min": _unit(DEFAULT_DELAY_SAFETY_MARGIN_MIN / 60, "h"),
@@ -152,6 +159,21 @@ DEFAULTS = {
     "excluded_device_dynamic_power_control": "off",
     "excluded_device_cover_home": "off",
     "excluded_device_exclusion_pct": "100 %",
+    # Car tab (EV_CONTROLS): the defaults of chargers/entities.py
+    "charger_mode": "Off",
+    "charger_control_enabled": "off",
+    "charger_vehicle": "the detected car",
+    "charger_limit_a": "the charger's maximum (no limit)",
+    "charger_priority": "Battery first",
+    "charger_battery_until_pct": "80 %",
+    "charger_target_kwh": "0 kWh (no target)",
+    "charger_target_soc": "80 %",
+    "charger_target_soc_2": "80 %",
+    "charger_target_soc_3": "80 %",
+    "charger_next_departure": "not set (the weekly departure times apply)",
+    "charger_guarantee_departure": "off",
+    "charger_battery_supply": "off",
+    "charger_home_reserve_soc": "50 %",
 }
 
 NO_DEFAULT = (
@@ -202,6 +224,14 @@ def test_every_setting_row_of_the_panel_is_covered():
     block = panel[panel.index("const SYS_SECTIONS = [") : panel.index("const SYS_HELP = {")]
     keys = set(re.findall(r'\{ key: "(\w+)"', block))
     assert keys - set(DEFAULTS) - set(NO_DEFAULT) == set()
+
+
+def test_every_car_card_control_is_covered():
+    # The Car tab builds its rows from EV_CONTROLS with the same tooltip lookup.
+    panel = PANEL.read_text(encoding="utf-8")
+    block = panel[panel.index("const EV_CONTROLS = [") : panel.index("const BAT_CONTROLS = [")]
+    keys = set(re.findall(r'\{ key: "(\w+)"', block))
+    assert keys and keys - set(DEFAULTS) == set()
 
 
 @pytest.mark.parametrize("lang", LANGS)

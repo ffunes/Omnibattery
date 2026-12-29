@@ -7,6 +7,7 @@ accessibility, all 144 timeline cells, SVG paths and navigation run unchanged.
 import json
 import shutil
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -30,13 +31,13 @@ const scenario = JSON.parse(fs.readFileSync(0, 'utf8'));
 const panel = Object.create(Panel.prototype);
 const entityId = 'sensor.test_daily_operation_timeline';
 const attrs = { local_date: '2026-10-05', current_index: 8, current_progress: 0.5, ...scenario.attrs };
-// Other entities of the integration: { entity_id: { key, state } }.
+// Other entities of the integration: { entity_id: { key, state, attributes } }.
 const others = Object.entries(scenario.entities || {});
 panel._panelConfig = {};
 panel._hass = {
   states: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, state: scenario.state || 'ready', attributes: attrs },
-    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, state: e.state, attributes: {} }])),
+    ...Object.fromEntries(others.map(([id, e]) => [id, { entity_id: id, state: e.state, attributes: e.attributes || {} }])),
   },
   entities: scenario.missingEntity ? {} : {
     [entityId]: { entity_id: entityId, platform: 'omnibattery', translation_key: 'daily_operation_timeline' },
@@ -54,16 +55,17 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice hourlyBalanceLegend holdLegend socMarginLegend solarMarginLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
+ref.card.style.setProperty = () => {};
 ref.viewport.clientWidth = 480;
 ref.viewport.scrollWidth = ref.stage.scrollWidth = 1440;
 ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast socActual socForecast socMargin solarMargin price'
+  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -80,6 +82,7 @@ process.stdout.write(JSON.stringify({
   items,
   tooltips: snapshot ? items.map(item => panel._dailyOperationTooltipHTML(snapshot, item)) : [],
   solarMarginLegendHidden: ref.solarMarginLegend.hidden,
+  plannedLoadLegendHidden: ref.plannedLoadLegend.hidden,
   cells: indexes.map(index => ({
     className: ref.cells[index].className, toggles: ref.cells[index].toggles,
     background: ref.cells[index].style.backgroundImage || null,
@@ -88,8 +91,10 @@ process.stdout.write(JSON.stringify({
     setpointHidden: ref.cells[index].querySelector('.daily-op-setpoint-mark').hidden,
   })),
   gridStandbyLegendHidden: ref.gridStandbyLegend.hidden,
+  saleLegendHidden: ref.saleLegend.hidden,
   patchedCells: ref.cells.filter(cell => Object.hasOwn(cell.attributes, 'aria-label')).length,
   cardHidden: ref.card.hidden, notice: ref.notice.textContent, noticeHidden: ref.notice.hidden,
+  planChecked: ref.planChecked.hidden ? null : ref.planChecked.textContent,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
   priceScale: { hidden: ref.priceScale.hidden, high: ref.priceHigh.textContent, highTop: ref.priceHigh.style.top || null, low: ref.priceLow.textContent, lowHidden: ref.priceLow.hidden },
   navigation: { previousDisabled: ref.previous.disabled, nextDisabled: ref.next.disabled, centered: ref.scrollState.initialized },
@@ -105,6 +110,7 @@ def _run(attrs=None, **scenario):
         [node, "--experimental-vm-modules", "-e", HARNESS, str(PANEL)],
         input=json.dumps({"attrs": attrs or {}, **scenario}),
         text=True,
+        encoding="utf-8",  # Node writes UTF-8; Windows' default code page garbles "·"
         capture_output=True,
         timeout=10,
         check=False,
@@ -344,7 +350,7 @@ def test_grid_price_shows_in_the_cell_and_as_a_stepped_line():
     assert "L80," in result["paths"]["price"]
     # High/low labels give the axis-less line its scale.
     assert result["priceScale"]["hidden"] is False
-    assert result["priceScale"]["highTop"] == "40px"
+    assert result["priceScale"]["highTop"] == "10.96%"
     assert result["priceScale"]["lowHidden"] is False
     assert result["priceScale"]["high"] and result["priceScale"]["low"]
 
@@ -358,7 +364,7 @@ def test_no_price_data_draws_no_price_line():
 
 def test_flat_price_shows_one_label_at_the_line():
     result = _run({"price_per_kwh": _series(**{"7": 0.2, "8": 0.2, "9": 0.2})})
-    assert result["priceScale"]["highTop"] == "98px"
+    assert result["priceScale"]["highTop"] == "50.68%"
     assert result["priceScale"]["lowHidden"] is True
 
 
@@ -504,3 +510,97 @@ def test_a_charge_the_drawn_day_does_not_need_is_a_stand_by_hatch(mask, standby)
     assert ("--daily-op-grid" in (result["cells"][2]["background"] or "")) is standby
     assert result["gridStandbyLegendHidden"] is not standby
     assert result["items"][1]["gridStandby"] is False
+
+
+@pytest.mark.parametrize("index", [7, 8, 9])
+def test_a_quarter_that_sells_battery_energy_has_its_own_colour_and_name(index):
+    # #702: measured (7), in progress (8) and planned (9) look the same.
+    kind = "planned" if index > 8 else "actual"
+    result = _run(
+        {
+            f"{kind}_action_mask": _series(**{str(index): 4}),
+            f"{kind}_context_mask": _series(**{str(index): 128}),
+            f"{kind}_discharge_from_battery_kwh": _series(**{str(index): 1.5}),
+            # The sun covers the house: the sale still wins over its window.
+            "solar_actual_kwh": _series(**{str(index): 0.3}),
+            "solar_forecast_kwh": _series(**{str(index): 0.3}),
+            "consumption_actual_kwh": _series(**{str(index): 0.1}),
+            "consumption_forecast_kwh": _series(**{str(index): 0.1}),
+        },
+        indexes=[index],
+    )
+    (cell,), (item,), (tooltip,) = result["cells"], result["items"], result["tooltips"]
+    assert item["actions"] == ["sale"]
+    assert cell["className"] == "daily-op-cell daily-op-base-sale"
+    assert "Grid sale" in cell["aria"] and "Grid sale" in tooltip
+    assert "Battery discharge" not in tooltip
+    assert "Energy from battery" in tooltip and "1.500 kWh" in tooltip
+    assert result["saleLegendHidden"] is False
+
+
+def test_the_sale_needs_the_battery_to_give_energy_once_measured():
+    # An order to export that the battery did not follow, and a plain discharge.
+    result = _run(
+        {
+            "actual_action_mask": _series(**{"6": 4, "7": 1}),
+            "actual_context_mask": _series(**{"7": 128}),
+            "planned_action_mask": _series(**{"9": 4}),
+            # The plan sold at 7; what the quarter did is what counts.
+            "planned_context_mask": _series(**{"7": 128, "9": 4}),
+        },
+        indexes=[6, 7, 9],
+    )
+    assert [item["actions"] for item in result["items"]] == [["discharge"], ["solar"], ["discharge"]]
+    assert result["saleLegendHidden"] is True
+
+
+_WALLBOX = {"name": "Wallbox", "kwh": 0.9}
+
+
+def test_a_planned_load_is_a_line_named_in_the_tooltip_today_and_after_midnight():
+    result = _run(
+        {
+            "planned_load": _series(**{"9": [_WALLBOX, {"name": "Heater", "kwh": 0.5}]}),
+            "extended_horizon": {"planned_load": [[_WALLBOX]] + [None] * 47},
+        }
+    )
+    # Up from 0 and back down around each stretch, so one quarter shows too.
+    assert result["paths"]["plannedLoad"].count("M") == 2
+    assert result["paths"]["plannedLoad"].count("L") == 4
+    assert result["plannedLoadLegendHidden"] is False
+    tip = result["tooltips"][2]
+    assert "Planned load · Wallbox" in tip and "0.900 kWh · estimated" in tip
+    assert "Planned load · Heater" in tip and "0.500 kWh · estimated" in tip
+    assert "Planned load · Wallbox: 0.900 kWh · estimated" in result["cells"][2]["aria"]
+    assert "0.900 kWh · estimated" in result["tooltips"][3]  # 00:00 tomorrow
+    assert "dailyOperationPlannedSlots" not in PANEL.read_text(encoding="utf-8")
+    assert "Planned load" not in result["tooltips"][1]
+
+
+def test_no_planned_load_draws_no_line_and_hides_its_legend():
+    result = _run({"actual_action_mask": _series(**{"8": 2})})
+    assert result["paths"]["plannedLoad"] == ""
+    assert result["plannedLoadLegendHidden"] is True
+    assert not any("Planned load" in tip for tip in result["tooltips"])
+
+
+def test_the_planned_load_labels_are_in_the_six_languages():
+    panel = PANEL.read_text(encoding="utf-8")
+    for key in ("dailyOperationPlannedLoad", "dailyOperationPlannedEstimated"):
+        assert panel.count(f"{key}:") == 6, key
+    assert '<span class="daily-op-legend-item daily-op-legend-planned-load" hidden>' in panel
+
+
+@pytest.mark.parametrize(("ago", "shown"), [(timedelta(0), True), (timedelta(days=1), False), (None, False)])
+def test_the_card_says_when_the_plan_was_last_checked_today(ago, shown):
+    at = None if ago is None else datetime.now(timezone.utc) - ago
+    result = _run(entities={"binary_sensor.plan": {
+        "key": "predictive_charging_active", "state": "off",
+        "attributes": {"evaluation_time": at and at.isoformat()},
+    }})
+
+    assert result["planChecked"] == (f"Plan checked at {at:%H:%M}" if shown else None)
+
+
+def test_the_plan_check_line_is_in_the_six_languages():
+    assert PANEL.read_text(encoding="utf-8").count("dailyOperationPlanChecked:") == 6

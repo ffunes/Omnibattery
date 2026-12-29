@@ -351,6 +351,39 @@ def test_a_running_excluded_device_stops_nom_and_the_other_battery_goes_on():
     assert house.battery.driver.writes == ["manual", "nom"]
 
 
+def test_a_charging_car_stops_nom_and_the_other_battery_covers_only_the_house():
+    """House 300 W plus a managed car at 3000 W the batteries must not feed."""
+    from types import SimpleNamespace
+
+    from custom_components.omnibattery.control.ev_charging import ManagedLoadPolicy
+
+    def car(watts):
+        return {"c1": ManagedLoadPolicy("c1", watts, watts, False, False, None, "excluded")}
+
+    house = House(house=300, nom=regulate(1200))
+    ev = SimpleNamespace(policies=car(0.0))
+    ev.prepare_cycle = lambda: None  # the policies stay as the test sets them
+    house.controller._ev_charging_mgr = ev
+    loads = house.controller._external_loads
+    loads.calculate_adjustment = lambda: 0.0
+    house.run(60)
+    house.house = 3300
+    ev.policies = car(3000.0)
+    loads.calculate_adjustment = lambda: 3000.0  # the commanded side's exclusion
+    house.run(4)
+    house.history.clear()
+    house.run(120)
+    assert all(nom == 0 for _, _, nom in house.history)
+    assert house.command == pytest.approx(-300, abs=60)
+    assert house.manager.status(house.battery) == "nom_suspended_ev_charging"
+    house.house = 300
+    ev.policies = car(0.0)
+    loads.calculate_adjustment = lambda: 0.0
+    house.run(60)
+    assert house.battery.driver.mode == "nom"
+    assert house.battery.driver.writes == ["manual", "nom"]
+
+
 def test_a_manual_charge_slot_waits_too():
     """It commands its battery directly, past the predictive handler."""
     house = House(house=400, nom=regulate(1200))

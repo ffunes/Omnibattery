@@ -1,0 +1,204 @@
+{
+  "source": {
+    "issue": 976,
+    "kind": "discussion",
+    "reporter": "Varashi",
+    "date": "2026-11-26",
+    "url": "https://github.com/ffunes/Omnibattery/discussions/976"
+  },
+  "note": [
+    "Reconstructed night from Feature Ideas #976 (measured by Varashi): Maximum Grid Import 4.6 kW, evcc charged the car at 3.6 kW from 21:00 to 05:00, three Venus E, Discharge Reserve on. In real time the battery got ~0.1 kW in its slots and ended the night at 43 %: the plan did not know the car was there.",
+    "ASSUMED: every price (only the shape matters: the night is the cheapest, 02:00-05:00 most of all, 05:00-07:00 next), the house load, SOC 25 % at 19:30, the batteries as in #834 (5.12 kWh, 2500 W, min SOC 12 %, efficiency 0.86, margin 0.04, max price 0.453), 2 kWh of sun tomorrow, and evcc's end read as 05:00 with 28.8 kWh (21:00-05:00 at 3.6 kW, the cheapest 8 h from 19:30).",
+    "The prices are made up, so the file asserts only what does not depend on them: inside the car's window the plan books no more than the 1 kW the car leaves, less the house (at most 4.0 kWh over the window; per quarter the harness checks rule R2). Where the rest goes depends on the prices: here, after 05:00.",
+    "PLAN (planned load in the plan): 1.67 kWh in 02:00-05:00 (0.14 per quarter = (4.6 - 3.6 - 0.4) kW x 0.25 h x sqrt(0.86)) and 3.34 kWh in 05:00-06:00; without the car it books 6.24 kWh in 03:15-04:45. The battery holds through the evening and the night.",
+    "MEASURED (tests/test_planned_load_price_functions.py): from 21:00 to 22:00 house + car (4.8 kW) pass the ceiling while the plan holds the battery; real time then cuts the 0.2 kWh over it from the battery, 1.3 SOC points of the fleet, under the 3 points that would make the plan model it. With this file's house load: each further evening hour at 1.2 kW beside the car adds 1.3 points."
+  ],
+  "level": "engine",
+  "now": "2026-11-26T19:30:00",
+  "time_zone": "Europe/Amsterdam",
+  "sun": {
+    "sunrise": "08:25",
+    "solar_noon": "12:30"
+  },
+  "prices": {
+    "slot_minutes": 15,
+    "blocks": [
+      {
+        "start": "2026-11-26T00:00:00",
+        "end": "2026-11-26T02:00:00",
+        "price": 0.26
+      },
+      {
+        "start": "2026-11-26T02:00:00",
+        "end": "2026-11-26T05:00:00",
+        "price": 0.23
+      },
+      {
+        "start": "2026-11-26T05:00:00",
+        "end": "2026-11-26T07:00:00",
+        "price": 0.25
+      },
+      {
+        "start": "2026-11-26T07:00:00",
+        "end": "2026-11-26T09:00:00",
+        "price": 0.34
+      },
+      {
+        "start": "2026-11-26T09:00:00",
+        "end": "2026-11-26T17:00:00",
+        "price": 0.3
+      },
+      {
+        "start": "2026-11-26T17:00:00",
+        "end": "2026-11-26T21:00:00",
+        "price": 0.38
+      },
+      {
+        "start": "2026-11-26T21:00:00",
+        "end": "2026-11-27T00:00:00",
+        "price": 0.3
+      },
+      {
+        "start": "2026-11-27T00:00:00",
+        "end": "2026-11-27T02:00:00",
+        "price": 0.26
+      },
+      {
+        "start": "2026-11-27T02:00:00",
+        "end": "2026-11-27T05:00:00",
+        "price": 0.23
+      },
+      {
+        "start": "2026-11-27T05:00:00",
+        "end": "2026-11-27T07:00:00",
+        "price": 0.25
+      },
+      {
+        "start": "2026-11-27T07:00:00",
+        "end": "2026-11-27T09:00:00",
+        "price": 0.34
+      },
+      {
+        "start": "2026-11-27T09:00:00",
+        "end": "2026-11-27T17:00:00",
+        "price": 0.3
+      },
+      {
+        "start": "2026-11-27T17:00:00",
+        "end": "2026-11-27T21:00:00",
+        "price": 0.38
+      },
+      {
+        "start": "2026-11-27T21:00:00",
+        "end": "2026-11-28T00:00:00",
+        "price": 0.3
+      }
+    ]
+  },
+  "consumption": {
+    "profile_kw": [
+      {
+        "from": "00:00",
+        "kw": 0.4
+      },
+      {
+        "from": "06:00",
+        "kw": 0.6
+      },
+      {
+        "from": "08:00",
+        "kw": 0.5
+      },
+      {
+        "from": "17:00",
+        "kw": 1.2
+      },
+      {
+        "from": "22:00",
+        "kw": 0.5
+      }
+    ]
+  },
+  "solar": {
+    "remaining_kwh": 0.0,
+    "periods": [
+      {
+        "start": "2026-11-27T10:00:00",
+        "end": "2026-11-27T11:00:00",
+        "kwh": 0.222
+      },
+      {
+        "start": "2026-11-27T11:00:00",
+        "end": "2026-11-27T12:00:00",
+        "kwh": 0.444
+      },
+      {
+        "start": "2026-11-27T12:00:00",
+        "end": "2026-11-27T13:00:00",
+        "kwh": 0.667
+      },
+      {
+        "start": "2026-11-27T13:00:00",
+        "end": "2026-11-27T14:00:00",
+        "kwh": 0.444
+      },
+      {
+        "start": "2026-11-27T14:00:00",
+        "end": "2026-11-27T15:00:00",
+        "kwh": 0.222
+      }
+    ]
+  },
+  "fleet": [
+    {
+      "capacity_kwh": 5.12,
+      "soc": 25,
+      "min_soc": 12,
+      "max_soc": 100,
+      "max_charge_w": 2500,
+      "max_discharge_w": 2500
+    },
+    {
+      "capacity_kwh": 5.12,
+      "soc": 25,
+      "min_soc": 12,
+      "max_soc": 100,
+      "max_charge_w": 2500,
+      "max_discharge_w": 2500
+    },
+    {
+      "capacity_kwh": 5.12,
+      "soc": 25,
+      "min_soc": 12,
+      "max_soc": 100,
+      "max_charge_w": 2500,
+      "max_discharge_w": 2500
+    }
+  ],
+  "settings": {
+    "max_price_threshold": 0.453,
+    "min_arbitrage_margin": 0.04,
+    "round_trip_efficiency": 0.86,
+    "peak_shaving": null,
+    "contracted_power_w": 4600,
+    "guaranteed_floor_soc": null,
+    "safety_margin_pct": 0.0
+  },
+  "planned_loads": [
+    {
+      "name": "Car (evcc)",
+      "power_w": 3600,
+      "end": "2026-11-27T05:00:00",
+      "energy_kwh": 28.8
+    }
+  ],
+  "expected": {
+    "windows": [
+      {
+        "start": "2026-11-26T21:00:00",
+        "end": "2026-11-27T05:00:00",
+        "max_kwh": 4.0
+      }
+    ]
+  }
+}

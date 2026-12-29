@@ -3,6 +3,14 @@ from __future__ import annotations
 
 import pytest
 
+try:
+    from pymodbus.pdu import ExceptionResponse
+except ImportError:  # renamed in pymodbus 3.17, which also takes the device id first
+    from pymodbus.pdu import PDUexception
+
+    def ExceptionResponse(function_code, exception_code):
+        return PDUexception(1, function_code, exception_code)
+
 from custom_components.omnibattery.drivers.solis_nexus import (
     HOLDING_REGISTERS,
     SolisNexusDriver,
@@ -252,6 +260,42 @@ async def test_partial_setpoint_write_failure_releases_force_mode(monkeypatch):
     assert client.holding[HOLDING_REGISTERS["force_mode"]] == 0
 
 
+class _NoRcTimeoutClient(_FakeClient):
+    """Firmware that answers a Modbus exception to the RC timeout write (#1050)."""
+    def __init__(self, exception_code=2):
+        super().__init__()
+        self.exception_code = exception_code
+    async def write_register(self, address, value, slave=1):
+        if address == HOLDING_REGISTERS["rc_timeout"]:
+            self.writes.append((address, value, slave))
+            return ExceptionResponse(6, self.exception_code)
+        return await super().write_register(address, value, slave)
+
+
+@pytest.mark.asyncio
+async def test_firmware_without_rc_timeout_register_still_takes_power_commands():
+    client = _NoRcTimeoutClient()
+    driver = _driver(client)
+    assert (await driver.apply_setpoint(1000, read_back=False)).ok is True
+    assert await driver._refresh_command() is True  # the keepalive refresh
+    assert (await driver.apply_setpoint(-500, read_back=False)).ok is True
+    assert client.holding[HOLDING_REGISTERS["force_mode"]] == 2
+    # Asked once; later commands and refreshes skip the missing register.
+    assert [w for w in client.writes if w[0] == HOLDING_REGISTERS["rc_timeout"]] == [
+        (HOLDING_REGISTERS["rc_timeout"], 1, 1)
+    ]
+    await driver.close()
+
+
+@pytest.mark.asyncio
+async def test_other_rc_timeout_errors_still_fail_and_release_force_mode():
+    client = _NoRcTimeoutClient(exception_code=4)
+    result = await _driver(client).apply_setpoint(1000, read_back=False)
+    assert result.ok is False
+    assert result.failure_reason == "modbus_write_failed"
+    assert client.holding[HOLDING_REGISTERS["force_mode"]] == 0
+
+
 @pytest.mark.asyncio
 async def test_probe_reads_soc_register_and_closes_client(monkeypatch):
     from custom_components.omnibattery.drivers import solis_nexus
@@ -353,3 +397,31 @@ def test_sensor_definitions_include_statistics_metadata():
         assert definitions[key].get("device_class")
         assert definitions[key].get("state_class") == "measurement"
         assert "precision" in definitions[key]
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, poll every read group and close without a command: nothing is written."""
+    import asyncio
+
+    client = _FakeClient()          # reports a standing force command (mode 1, 1050 W)
+    client.connected = False
+    known_read = client.read_input_registers
+    async def read_input_registers(address, count, slave=1):
+        if address == 34351:        # temperature: not in the shared fake
+            return _Response([215])
+        return await known_read(address, count, slave)
+    client.read_input_registers = read_input_registers
+    driver = _driver(client)
+    driver.read_only = True
+    driver._keepalive_interval_s = driver._keepalive_retry_s = 0.01
+
+    assert await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+        await driver.read_telemetry()
+        await asyncio.sleep(0.02)
+    await driver.close()
+
+    assert client.writes == []

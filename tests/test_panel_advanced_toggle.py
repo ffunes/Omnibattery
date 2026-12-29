@@ -42,7 +42,7 @@ NOT_ADV_KEYS = {
 
 def _sys_sections_block(panel: str) -> str:
     start = panel.index("const SYS_SECTIONS = [")
-    end = panel.index("const SYS_LAYOUT", start)
+    end = panel.index("const DEFAULT_SYS_ORDER", start)
     return panel[start:end]
 
 

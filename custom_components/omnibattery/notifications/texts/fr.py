@@ -53,6 +53,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "La charge au-dessus de la puissance de décharge max. vient du réseau : {carried:.2f} kWh, exclue de la charge"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Charge prévue ({name}) : {spans} · {kwh:.1f} kWh d'import réseau "
+        "réservés à l'appareil, pas à la batterie"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ La maison et la charge prévue dépassent l'import réseau maximal entre {start} et {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Charge prédictive : mode sécurité",
     "plan.safe.no_forecast": "⚠️ Aucune prévision solaire disponible — mode prudent",
@@ -137,6 +145,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(plafond {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Plan calculé à {time}",
     "plan.savings": (
         "💰 Économie estimée du plan : ~{saving:.2f} {cost_unit} (par rapport à la batterie sans plan)"
     ),
@@ -349,4 +358,16 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Rapide (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Conservateur (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "Charge de la voiture : plan de {name}",
+    "ev.plan.headline": "🚗 Charge réseau planifiée : {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ Aucune charge depuis le réseau nécessaire.",
+    "ev.plan.short": "⚠️ Inatteignable avant le départ : il manque {kwh:.2f} kWh",
+    "ev.plan.reason.max_price": (
+        "💶 Les autres heures coûtent plus que le plafond de prix de charge."
+    ),
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ Pas assez de temps avant le départ à la puissance disponible."
+    ),
+    "ev.plan.provisional": "⏳ Provisoire : les prix de demain ne sont pas encore publiés.",
 }

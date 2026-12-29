@@ -4,15 +4,18 @@ from __future__ import annotations
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 import logging
+import time
 
 _LOGGER = logging.getLogger(__name__)
 
+from ..no_battery import has_batteries
 from ..const import (
     DOMAIN,
     DEBUG_POLL_SENSOR_VALUES,
@@ -26,10 +29,14 @@ from ..const import (
 )
 from ..drivers.base import DELIVERED_AC_POWER_KEY, InverterStatus, mppt_power_keys
 from ..infra.coordinator import MarstekVenusDataUpdateCoordinator
-from ..infra.entity_naming import system_entity_id
+from ..infra.entity_naming import SYSTEM_UNIQUE_ID_PREFIX, system_entity_id
 from ..tracking.consumption_tracker import (
     has_battery_charging,
     home_balance_is_suspicious,
+)
+from ..tracking.savings_tracker import (
+    DirectionalEnergyTracker,
+    read_directional_power_w,
 )
 
 
@@ -178,9 +185,11 @@ class PdControlQualitySensor(SensorEntity):
     """
 
     # Thresholds for the verdict. Oscillation is the dominant symptom of
-    # over-aggressive tuning (hunting); a high RMS with low oscillation is the
-    # signature of sluggish tuning that never catches up.
+    # over-aggressive tuning (hunting), once it is more than a few watts around
+    # the deadband; a high RMS with low oscillation is the signature of sluggish
+    # tuning that never catches up.
     _OSC_HIGH_PER_MIN = 4.0
+    _OSC_RMS_MIN_W = 100.0
     _RMS_HIGH_W = 150.0
     _OSC_LOW_PER_MIN = 1.0
 
@@ -188,6 +197,11 @@ class PdControlQualitySensor(SensorEntity):
     # EMAs describe an old situation, so report "collecting_data" rather than a
     # stale verdict (5x the 60s metric window).
     _STALE_AFTER_S = 300.0
+
+    # A tuning fault lasts. A load step, or a hob switching on and off, makes the
+    # same numbers for a minute or two with any tuning.
+    _FAULT_HOLD_S = 180.0
+    _fault = None  # (verdict, monotonic time of its first reading in a row)
 
     _STATES = [
         "disabled",
@@ -215,7 +229,18 @@ class PdControlQualitySensor(SensorEntity):
 
     @property
     def native_value(self):
-        """Return the tuning verdict."""
+        """Return the tuning verdict; a fault only once it has lasted."""
+        state = self._live_state()
+        if state not in ("oscillating", "sluggish"):
+            self._fault = None
+            return state
+        now = time.monotonic()
+        if self._fault is None or self._fault[0] != state:
+            self._fault = (state, now)
+        return state if now - self._fault[1] >= self._FAULT_HOLD_S else "stable"
+
+    def _live_state(self):
+        """Return the state the metrics give right now."""
         c = self._controller
         if getattr(c, "no_pd_mode_enabled", False):
             return "disabled"  # No-PD direct-tracking mode: PD loop not running
@@ -256,7 +281,7 @@ class PdControlQualitySensor(SensorEntity):
     @classmethod
     def _verdict(cls, rms: float, osc: float) -> str:
         """Derive the tuning verdict from the live metrics."""
-        if osc >= cls._OSC_HIGH_PER_MIN:
+        if osc >= cls._OSC_HIGH_PER_MIN and rms >= cls._OSC_RMS_MIN_W:
             return "oscillating"  # hunting: smoother profile / higher deadband
         if rms > cls._RMS_HIGH_W and osc < cls._OSC_LOW_PER_MIN:
             return "sluggish"     # too slow: more aggressive profile
@@ -344,7 +369,31 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
             self.async_on_remove(
                 coordinator.async_add_listener(self._handle_coordinator_update)
             )
-    
+        if self._follows_the_meter:
+            # No battery refresh to ride on: follow the meter and the sun.
+            sources = [
+                entity_id
+                for entity_id in (
+                    self.entry.data.get("consumption_sensor"),
+                    self.entry.data.get(CONF_SOLAR_PRODUCTION_SENSOR),
+                )
+                if entity_id
+            ]
+            self.async_on_remove(
+                async_track_state_change_event(self.hass, sources, self._handle_source_event)
+            )
+
+    @property
+    def _follows_the_meter(self) -> bool:
+        """Home consumption in a home without batteries: grid + solar."""
+        return self.definition["key"] == "home_consumption" and not has_batteries(
+            self.entry.data
+        )
+
+    @callback
+    def _handle_source_event(self, _event) -> None:
+        self.async_write_ha_state()
+
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from any coordinator."""
         if self._daily_source_key is not None:
@@ -415,11 +464,10 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
                 # charging the cells, so adding it double-counts PV (#738).
                 mppt = sum(mppt_values) if mppt_values else 0.0
                 # Off-grid/backup output only draws from the cells in Backup Mode
-                # (inverter_state == 4, grid down). With the grid present it's fed
-                # by passthrough, so counting it would inflate discharge / eat charge.
-                aco = 0.0
-                if coordinator.driver.inverter_status(data) is InverterStatus.BACKUP:
-                    aco = data.get("ac_offgrid_power") or 0.0
+                # (inverter_state == 4, grid down) or in off-grid mode. With the grid
+                # present it's fed by passthrough, so counting it would inflate
+                # discharge / eat charge.
+                aco = self._cell_backup_port_w(coordinator)
                 total += -ac - aco + mppt
                 has_data = True
             else:
@@ -474,6 +522,43 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         precision = max(decimals) if decimals else self.definition.get("precision", 0)
         return round(weighted_soc, precision)
 
+    def _cell_backup_port_w(self, coordinator) -> float:
+        """Backup-port power the cells supply (+) or absorb (−), else 0.
+
+        In Backup Mode, or always in off-grid mode: with no grid nothing passes
+        through, and a grid-forming battery charging from its island reports
+        Charge, not Backup.
+        """
+        # shortcut: off-grid counts every battery's backup port as cells; a support
+        # battery whose grid port is on the island passes its port loads through,
+        # so they would read as discharge. Upgrade if such a setup reports it.
+        data = coordinator.data
+        entry_data = getattr(getattr(self, "entry", None), "data", {})
+        offgrid_active = bool(
+            entry_data.get(CONF_OFFGRID_MODE_ENABLED, False)
+            and entry_data.get(CONF_OFFGRID_POWER_SENSOR)
+        )
+        if offgrid_active or coordinator.driver.inverter_status(data) is InverterStatus.BACKUP:
+            return data.get("ac_offgrid_power") or 0.0
+        return 0.0
+
+    def _battery_bus_power(self, coordinator) -> float | None:
+        """AC-convention battery power, its backup port included when the cells feed it.
+
+        Only on the ac_power path: delivered-AC and battery_power sources already
+        cover the whole unit. Not for Home Consumption, whose off-grid meter is
+        that port.
+        """
+        data = coordinator.data
+        power = self._ac_convention_power(data)
+        if (
+            power is not None
+            and data.get(DELIVERED_AC_POWER_KEY) is None
+            and data.get("ac_power") is not None
+        ):
+            power += self._cell_backup_port_w(coordinator)
+        return power
+
     @staticmethod
     def _ac_convention_power(data: dict) -> float | None:
         """Return battery power at the AC bus (charge negative, discharge positive).
@@ -507,7 +592,7 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         for coordinator in self.coordinators:
             # Disconnected units keep a stale ac_power (merged dict, never expired).
             if coordinator.is_available and coordinator.data:
-                power = self._ac_convention_power(coordinator.data)
+                power = self._battery_bus_power(coordinator)
                 if power is not None:
                     # Only count negative values (charging)
                     if power < 0:
@@ -531,7 +616,7 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
         for coordinator in self.coordinators:
             # Disconnected units keep a stale ac_power (merged dict, never expired).
             if coordinator.is_available and coordinator.data:
-                power = self._ac_convention_power(coordinator.data)
+                power = self._battery_bus_power(coordinator)
                 if power is not None:
                     ac_powers.append(f"{coordinator.name}={power}W")
                     # Only count positive values (discharging)
@@ -766,7 +851,9 @@ class MarstekVenusAggregateSensor(RestoreEntity, SensorEntity):
     def available(self) -> bool:
         """Return if entity is available."""
         # Available if at least one coordinator has data
-        return any(coordinator.data is not None for coordinator in self.coordinators)
+        return self._follows_the_meter or any(
+            coordinator.data is not None for coordinator in self.coordinators
+        )
 
 
 class SystemAlarmSensor(SensorEntity):
@@ -846,3 +933,98 @@ class SystemAlarmSensor(SensorEntity):
             "manufacturer": "Omnibattery",
             "model": "Multi-Battery System",
         }
+
+
+def _system_device_info() -> dict:
+    """Return device information for the system."""
+    return {
+        "identifiers": {(DOMAIN, "marstek_venus_system")},
+        "name": "Omnibattery System",
+        "manufacturer": "Omnibattery",
+        "model": "Multi-Battery System",
+    }
+
+
+_DIRECTIONAL_ENERGY_SPECS = {
+    "grid_to_battery": ("grid_to_battery_energy", "mdi:transmission-tower-import"),
+    "solar_to_battery": ("solar_to_battery_energy", "mdi:solar-power"),
+    "battery_to_home": ("battery_to_home_energy", "mdi:home-battery"),
+    "battery_to_grid": ("battery_to_grid_energy", "mdi:transmission-tower-export"),
+}
+
+_DIRECTIONAL_POWER_SPECS = {
+    "grid_to_battery": ("grid_to_battery_power", "mdi:transmission-tower-import"),
+    "solar_to_battery": ("solar_to_battery_power", "mdi:solar-power"),
+    "battery_to_home": ("battery_to_home_power", "mdi:home-battery"),
+    "battery_to_grid": ("battery_to_grid_power", "mdi:transmission-tower-export"),
+}
+
+
+class DirectionalEnergySensor(SensorEntity):
+    """Cumulative directional battery energy (kWh) for Home Assistant's Energy dashboard."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = "kWh"
+    _attr_suggested_display_precision = 2
+    _attr_should_poll = True
+
+    def __init__(self, tracker: DirectionalEnergyTracker, flow: str) -> None:
+        """Initialize a directional energy sensor."""
+        self._tracker = tracker
+        self._flow = flow
+        key, self._attr_icon = _DIRECTIONAL_ENERGY_SPECS[flow]
+        self._attr_translation_key = f"system_{key}"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
+        self.entity_id = system_entity_id("sensor", key)
+
+    @property
+    def native_value(self) -> float:
+        """Return cumulative energy for this flow in kWh."""
+        return round(self._tracker.totals[self._flow], 3)
+
+    @property
+    def device_info(self) -> dict:
+        """Return device information for the system."""
+        return _system_device_info()
+
+
+class DirectionalPowerSensor(SensorEntity):
+    """Live instantaneous directional battery power (W, never negative)."""
+
+    _attr_has_entity_name = True
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "W"
+    _attr_suggested_display_precision = 0
+    _attr_should_poll = False
+
+    def __init__(self, hass: HomeAssistant, controller, flow: str) -> None:
+        """Initialize a directional power sensor."""
+        self._hass = hass
+        self._controller = controller
+        self._flow = flow
+        key, self._attr_icon = _DIRECTIONAL_POWER_SPECS[flow]
+        self._attr_translation_key = f"system_{key}"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}{key}"
+        self.entity_id = system_entity_id("sensor", key)
+
+    async def async_added_to_hass(self) -> None:
+        """Publish on every battery refresh, like the other system power sensors."""
+        await super().async_added_to_hass()
+        for coordinator in self._controller.coordinators:
+            self.async_on_remove(coordinator.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> int | None:
+        """Return instantaneous non-negative power for this flow in W."""
+        flows = read_directional_power_w(self._hass, self._controller)
+        if flows is None:
+            return None
+        return max(0, round(getattr(flows, self._flow)))
+
+    @property
+    def device_info(self) -> dict:
+        """Return device information for the system."""
+        return _system_device_info()

@@ -27,6 +27,8 @@ One setting (`number.<prefix>_max_contracted_power`, always present; `500–20,0
 
 This is best effort, not a guarantee. If the house draws 8 kW, the cap is 5.75 kW and the battery delivers 2.5 kW, the meter still goes over. When that happens, **Peak Shaving Active** shows it in its attributes (`grid_import_cap_active`, `cap_requested_w`: what the battery had to deliver, `cap_delivered_w`: what it delivered) and the log gets one warning per episode once the meter stays above the cap for 30 seconds.
 
+An excluded device with a [planned load](../configuration/excluded-devices.md#planned-load) takes its share of this limit in the predictive charging plan: those quarter hours keep that import free, and the battery is grid-charged around them. In real time the limit still counts the device. If the house and the device together go over it, the battery covers the excess, so it ends up covering part of the device's load. If the limit is not above the device's power, for example the `7,000 W` default with an 11 kW wallbox, the plan does not grid-charge the battery while the device runs.
+
 ## 15-minute window
 
 Some capacity tariffs bill the average import of each quarter hour, not every instant. The switch **Grid Import 15-min Window** (`switch.<prefix>_grid_import_window_15min`, always present) makes the Maximum grid import work that way.

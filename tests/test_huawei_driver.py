@@ -3012,3 +3012,29 @@ async def test_no_meter_reconnect_while_shutting_down():
     await driver.read_telemetry(["grid_power"])
 
     meter.async_connect.assert_not_awaited()
+
+
+# ----------------------------------------------------------------------
+# read-only battery: the driver's own writes stay off too
+# ----------------------------------------------------------------------
+@pytest.mark.asyncio
+@pytest.mark.parametrize("direct_write", [True, False])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(direct_write):
+    """Connect, poll a lit roof and close: no register write and no service call."""
+    client = _fake_client(_lit_blocks())
+    client.async_write_registers = AsyncMock(return_value=True)
+    hass = _hass_with_services()
+    meter = _fake_client({})
+    meter.connected = False
+    driver = _driver(client, hass=hass, direct_write=direct_write, meter_client=meter)
+    driver.read_only = True
+
+    assert await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            await driver.read_telemetry(list(group.keys))
+        await driver.read_telemetry()
+    await driver.close()
+
+    client.async_write_registers.assert_not_awaited()
+    hass.services.async_call.assert_not_awaited()

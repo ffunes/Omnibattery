@@ -16,8 +16,9 @@ Elige el comportamiento que coincide con tu objetivo:
 | Dejar que un VE u otra carga use el sol disponible antes de que cargue la batería | **Solar Surplus** |
 | Dejar que la batería cubra la demanda de casa mientras el sol y la red suministran la carga grande | **Cover Home**, junto con Solar Surplus |
 | Coordinar con una wallbox que cambia su propia potencia según el contador de red | **Dynamic Power Control**, junto con Solar Surplus |
-| Gestionar un cargador que informa del estado de carga pero no de vatios | **EV charger without power telemetry** |
-| Evitar que la carga predictiva prometa el mismo sol a la batería y al VE | **Expected remaining demand** y, cuando sea necesario, su entidad de presencia |
+| Gestionar un cargador que informa del estado de carga pero no de vatios | **Cargador VE sin telemetría de potencia** |
+| Evitar que la carga predictiva prometa el mismo sol a la batería y al VE | **Demanda restante prevista (kWh)** y, cuando sea necesario, su entidad de presencia |
+| Dejar libre importación de red para un dispositivo que planifica cuándo funciona, como un plan de carga de evcc | **[Carga prevista](../configuration/excluded-devices.md#carga-prevista)** |
 
 ## Antes de empezar
 
@@ -43,7 +44,7 @@ Elige el comportamiento que coincide con tu objetivo:
 - **Device – Solar Surplus** da al dispositivo activo prioridad sobre la carga de batería cuando hay sol disponible. La batería sigue sin descargar para la parte excluida.
 - **Device – Cover Home** permite que la batería continúe cubriendo la demanda doméstica real mientras solo queda excluida la parte de red del dispositivo.
 - **Device – Dynamic Power Control** da a una wallbox flexible tiempo para detectar y reclamar la exportación cambiante antes de que la batería cargue con el resto.
-- **Device – Status** («Dispositivo – Estado» con Home Assistant en español) muestra qué hace Omnibattery con el dispositivo ahora mismo:
+- **Dispositivo – Estado** muestra qué hace Omnibattery con el dispositivo ahora mismo:
 
 | Estado | Significado |
 |---|---|
@@ -63,16 +64,18 @@ Un cargador de VE solo con estado pausa la carga y descarga de batería cuando a
 
 Si el dispositivo tiene configurada demanda restante prevista, la carga predictiva resta esa demanda del sol disponible para la batería. Una entidad de presencia libera la reserva cuando el VE o dispositivo está ausente. La [página de configuración](../configuration/excluded-devices.md) contiene las unidades aceptadas y las reglas de presencia.
 
+Si el dispositivo tiene una [carga prevista](../configuration/excluded-devices.md#carga-prevista), la carga predictiva deja libre su parte del **Máximo de importación de red** en esos cuartos de hora y carga la batería antes o después. La entidad de presencia libera también esta reserva: con el dispositivo ausente no se deja libre nada. **Dispositivo – Estado** muestra en sus atributos el fin que ha leído.
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |
 |---|---|---|
-| La batería sigue cubriendo todo el dispositivo | La exclusión está desactivada o su porcentaje es cero | Comprueba **Device – Enabled**, **Device – Exclusion %** y **Device – Status** |
+| La batería sigue cubriendo todo el dispositivo | La exclusión está desactivada o su porcentaje es cero | Comprueba **Device – Enabled**, **Device – Exclusion %** y **Dispositivo – Estado** |
 | La batería ignora demasiada demanda de casa | **Cover Home** está desactivado mientras Solar Surplus da prioridad al dispositivo | Activa **Cover Home** si quieres que la batería cubra el resto de la casa |
 | Batería y wallbox compiten por un sol cambiante | Dynamic Power Control está desactivado o su señal de actividad es incorrecta | Activa **Dynamic Power Control** y verifica que la entidad de actividad configurada cambie antes o junto con la demanda |
 | La batería nunca carga mientras está activa la carga flexible | La wallbox sigue pidiendo prioridad o no queda exportación real | Comprueba potencia de dispositivo, estado de actividad, producción solar externa y exportación de red |
-| Un cargador solo con estado no pausa la batería | Su entidad de actividad no informa de un estado activo reconocido | Comprueba **Device active / EV charging sensor** en la configuración del dispositivo |
-| La carga predictiva omite energía barata y la batería queda baja | El sol prometido al dispositivo no está reservado | Configura **Expected remaining demand (kWh)** y una entidad de presencia si la demanda persiste tras desconectar |
+| Un cargador solo con estado no pausa la batería | Su entidad de actividad no informa de un estado activo reconocido | Comprueba **Sensor de dispositivo activo / carga del VE** en la configuración del dispositivo |
+| La carga predictiva omite energía barata y la batería queda baja | El sol prometido al dispositivo no está reservado | Configura **Demanda restante prevista (kWh)** y una entidad de presencia si la demanda persiste tras desconectar |
 
 ??? "Detalles avanzados"
     **Corrección de carga**

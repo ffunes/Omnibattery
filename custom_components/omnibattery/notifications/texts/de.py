@@ -53,6 +53,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "Last über der maximalen Entladeleistung kommt aus dem Netz: {carried:.2f} kWh, nicht in der Ladung enthalten"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Geplante Last ({name}): {spans} · {kwh:.1f} kWh Netzbezug "
+        "für das Gerät freigehalten, nicht für die Batterie"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ Haus und geplante Last überschreiten den maximalen Netzbezug zwischen {start} und {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Prädiktives Laden: Sicherer Modus",
     "plan.safe.no_forecast": "⚠️ Keine Solarprognose verfügbar — vorsichtiger Modus",
@@ -141,6 +149,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(Obergrenze {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Plan berechnet um {time}",
     "plan.savings": (
         "💰 Geschätzte Ersparnis des Plans: ~{saving:.2f} {cost_unit} (gegenüber der Batterie ohne Plan)"
     ),
@@ -352,4 +361,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Schnell (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Konservativ (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "E-Auto-Laden: Plan für {name}",
+    "ev.plan.headline": "🚗 Geplantes Laden aus dem Netz: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ Kein Laden aus dem Netz nötig.",
+    "ev.plan.short": "⚠️ Bis zur Abfahrt nicht erreichbar: {kwh:.2f} kWh fehlen",
+    "ev.plan.reason.max_price": "💶 Die übrigen Stunden kosten mehr als die Lade-Preisobergrenze.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ Nicht genug Zeit bis zur Abfahrt bei der verfügbaren Leistung."
+    ),
+    "ev.plan.provisional": "⏳ Vorläufig: Die Preise für morgen sind noch nicht veröffentlicht.",
 }

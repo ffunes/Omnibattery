@@ -9,6 +9,7 @@ Choose the route that matches your battery and the way it is connected to Home A
 | AlphaESS SMILE or Zinvolt Base | Modbus TCP, one client at a time | **AlphaESS SMILE / Zinvolt** | [AlphaESS SMILE / Zinvolt](alphaess.md) |
 | Anker SOLIX Solarbank Max AC, 4 E5000 Pro, or XE AC | Modbus TCP and Third-Party Control enabled | **Anker SOLIX Solarbank Max AC / 4 E5000 Pro** (also detects XE AC) | [Anker SOLIX](anker.md) |
 | APsystems EZHI | Local Mode enabled in the AP EasyPower app | **APsystems EZHI** | [APsystems EZHI](apsystems-ezhi.md) |
+| Dyness AquaVolt | An RS485 to Modbus TCP gateway on the battery's EMS port | **Dyness AquaVolt** | [Dyness AquaVolt](dyness.md) |
 | Hoymiles MS-A2 or supported HiBattery | MQTT configured in Home Assistant and the complete device ID | **Hoymiles MQTT** | [Hoymiles MQTT](hoymiles.md) |
 | Huawei SUN2000 with LUNA2000 | A Modbus TCP endpoint and either Huawei Solar or direct Modbus writes | **Huawei SUN2000 + LUNA2000** | [Huawei](huawei.md) |
 | Indevolt SolidFlex or PowerFlex | The local API enabled and Realtime mode selected in the Indevolt app | **Indevolt SolidFlex / PowerFlex** | [Indevolt](indevolt.md) |
@@ -26,10 +27,12 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 ## Add each battery
 
 1. Open **Settings → Devices & services → Add integration** and select **Omnibattery**. For an existing installation, open Omnibattery and choose **Configure**.
-2. Choose the number of battery units in the installation.
+2. Choose the number of battery units in the installation. **0** means no batteries: Omnibattery then manages only an [EV charger](../ev-chargers.md#without-batteries). In an existing installation, 0 removes every battery, its device and its entities.
 3. Select the brand or connection route for the first battery.
 4. Follow its setup guide, then repeat the brand and connection steps for each remaining unit.
 5. Complete the common power and state-of-charge limits.
+
+To add one battery to an existing installation, choose **Configure → Batteries → Add a battery**. Only the new battery is asked for, and the ones already configured stay as they are.
 
 ![Number of batteries slider](../../assets/screenshots/configuration/battery-slider.png){ width="650" style="display: block; margin: 0 auto;" }
 
@@ -40,12 +43,29 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 | Setting | What it changes |
 |---|---|
 | **Name** | Identifies the battery in Home Assistant and the Omnibattery dashboard. |
+| **Read-only (monitor only)** | Omnibattery reads the battery and never sends it a command. See [read-only battery](#read-only-battery). |
 | **Max charge power** / **Max discharge power** | Caps what Omnibattery may request. A device-reported hardware limit can reduce the effective value. |
 | **Max SOC** / **Min SOC** | Sets the upper charging limit and lower discharging limit. SOC means state of charge. |
 | **Charge hysteresis** | Prevents rapid cycling after the battery reaches its upper limit. The minimum is 2%; see [charge hysteresis](#charge-hysteresis). |
 | **Nominal capacity** | Enables stored-energy and efficiency calculations when the battery does not report its capacity. |
 
 The integration creates runtime controls for state-of-charge and power limits, so you can adjust them without running the setup flow again. **Battery Manual Control** reserves one battery for your own charge, discharge, or idle commands; see [manual control in a multi-battery installation](../../features/multi-battery.md#manual-control-per-battery).
+
+## Read-only battery
+
+Turn on **Read-only** when the battery's own app or another integration runs it and you only want to see it in Omnibattery. There are two places: the **Read-only** switch at the end of **Controls** on the battery's card, which asks before it changes anything, and the **Read-only (monitor only)** tick in the setup form. Every brand in the table above has both; **Other battery via Home Assistant entities** is always only read.
+
+A read-only battery:
+
+- keeps its sensors and its card on the dashboard, which shows a *Read-only* chip, and is counted in the home consumption;
+- gets no command: no power order, no control or mode change, no limits written when Home Assistant starts or stops;
+- keeps only the **Read-only** switch of its number, select, switch and button entities, and its device model ends in *(read-only)*;
+- is left out of power sharing, the plans and the savings, like any [battery Omnibattery cannot control](generic-ha.md).
+
+Either way the integration reloads, which takes a few seconds. If Omnibattery was controlling the battery, it sends it one last stop (0 W) before the change applies; set the battery back to its own mode in its app afterwards (the strategy on a Sessy, for example). An Anker is left in *Self Consumption*, because its app cannot leave *Third-Party Control*; pick another mode in the app if you want one.
+
+!!! note "One connection at a time"
+    Some batteries accept a single local connection: a Marstek Venus v3 or an AlphaESS, for example. While Omnibattery reads one of these, another integration cannot read it over the same connection. The manufacturer's app keeps working.
 
 ## Charge hysteresis
 

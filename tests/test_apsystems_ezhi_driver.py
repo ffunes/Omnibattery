@@ -281,3 +281,21 @@ def test_start_up_grace_covers_the_measured_delay():
     caps = make()[0].capabilities
     assert caps.engage_grace_s >= 140 * 1.4      # margin over the measured start-up
     assert caps.readback_latency_s >= 15         # settling once running
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, every read group and close never call /setPower (a GET on this device)."""
+    d, s = make()
+    d.read_only = True
+
+    assert await d.connect()
+    for _ in range(3):
+        await d.read_telemetry()
+        for group in d.read_groups:
+            await d.read_telemetry(list(group.keys))
+    await d.get_rs485_control()
+    await d.close()
+
+    assert s.calls
+    assert wire(s) == []

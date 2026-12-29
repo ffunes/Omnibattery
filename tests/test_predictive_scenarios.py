@@ -53,6 +53,7 @@ from custom_components.omnibattery.pricing.engine import (
     DynamicPricingEvaluationHorizon,
     PricingManager,
 )
+from custom_components.omnibattery.pricing.planned_load import planned_kwh, resolve_planned_load
 from custom_components.omnibattery.pricing.solar_timeline import build_boundaries
 from custom_components.omnibattery.solar_forecast import (
     SolarForecastInput,
@@ -72,8 +73,10 @@ _EPS = 1e-6
 _TOP_KEYS = {
     "source", "note", "level", "xfail", "now", "time_zone", "sun", "prices",
     "consumption", "solar", "fleet", "settings", "expected", "weekly",
+    "planned_loads",
 }
-_OPTIONAL_TOP_KEYS = {"xfail", "weekly"}
+_OPTIONAL_TOP_KEYS = {"xfail", "weekly", "planned_loads"}
+_PLANNED_KEYS = {"name", "power_w", "end", "energy_kwh", "solar_surplus"}
 _SETTINGS_KEYS = {
     "max_price_threshold", "min_arbitrage_margin", "round_trip_efficiency",
     "peak_shaving", "contracted_power_w",
@@ -119,6 +122,8 @@ class Scenario:
     weekly: dict | None = None
     # ``"solar": null``: no panels and no forecast sensor (#1038).
     no_solar: bool = False
+    # Excluded devices with a planned window or slots (README).
+    planned_loads: tuple[dict, ...] = ()
 
     @property
     def horizon_end(self) -> datetime:
@@ -214,6 +219,10 @@ def load_scenario(path: Path) -> Scenario:
         _keys("settings.peak_shaving", peak, {"limit_w", "soc_threshold"})
     for battery in raw["fleet"]:
         _keys("fleet[]", battery, _BATTERY_KEYS)
+    for load in raw.get("planned_loads", ()):
+        _keys("planned_loads[]", load, _PLANNED_KEYS, {"solar_surplus"})
+    if raw.get("planned_loads") and raw["level"] != "engine":
+        raise ScenarioError("planned loads need the engine level")
     zone = ZoneInfo(raw["time_zone"])
     periods = []
     for period in solar["periods"]:
@@ -241,6 +250,7 @@ def load_scenario(path: Path) -> Scenario:
         expected=raw["expected"],
         weekly=raw.get("weekly"),
         no_solar=raw["solar"] is None,
+        planned_loads=tuple(raw.get("planned_loads", ())),
     )
 
 
@@ -421,6 +431,42 @@ class _Tracker:
         )
 
 
+class _PlannedLoads:
+    """``ExternalLoads`` for the file's planned loads: the real resolver on
+    the file's values and the prices the engine passes, framed as
+    ``planned_loads`` frames them (naive local). No solar claim is modelled."""
+
+    def __init__(self, scenario: Scenario) -> None:
+        self._specs = scenario.planned_loads
+        self._zone = ZoneInfo(scenario.time_zone)
+        self.calls: list[list] = []  # what each control build got
+
+    def claimable_solar_demand_kwh(self):
+        return None
+
+    def planned_loads(self, *, now, horizon_end, price_slots, surplus=()):
+        loads = []
+        for spec in self._specs:
+            load = resolve_planned_load(
+                spec["name"],
+                end=datetime.fromisoformat(spec["end"]),
+                energy_kwh=spec["energy_kwh"],
+                power_w=float(spec["power_w"]),
+                present=True,
+                solar_surplus=spec.get("solar_surplus", False),
+                now=now.replace(tzinfo=self._zone),
+                horizon_end=horizon_end,
+                price_slots=price_slots,
+                surplus=surplus,
+            )
+            loads.append(dataclasses.replace(load, pieces=tuple(
+                dataclasses.replace(p, start=p.start.replace(tzinfo=None), end=p.end.replace(tzinfo=None))
+                for p in load.pieces
+            )))
+        self.calls.append(loads)
+        return loads
+
+
 def _pin_clock(monkeypatch, manager: PricingManager, scenario: Scenario) -> None:
     """Pin every clock the evaluation reads to the scenario's ``now``.
 
@@ -504,7 +550,7 @@ def _controller(scenario: Scenario) -> SimpleNamespace:
         price_sensor="sensor.scenario_prices",
         price_integration_type=PRICE_INTEGRATION_NORDPOOL,
         _solar_t_start=None,
-        _external_loads=None,
+        _external_loads=_PlannedLoads(scenario) if scenario.planned_loads else None,
         _daily_consumption_history=[],
         # Runtime state the evaluation reads and writes.
         _dynamic_pricing_schedule=None,
@@ -564,7 +610,7 @@ def _wire_weekly(controller, weekly: dict) -> None:
 def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> Outcome:
     controller = _controller(scenario)
     hass = SimpleNamespace(
-        config=SimpleNamespace(time_zone=scenario.time_zone),
+        config=SimpleNamespace(time_zone=scenario.time_zone, currency="EUR"),
         states=SimpleNamespace(get=lambda _entity_id: None),
     )
     if executor:  # Home Assistant's: a worker thread, the loop stays free
@@ -587,7 +633,8 @@ def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> O
     )
     # The only replaced collaborators are the ones that would do I/O: the
     # price feed, the forecast sensor, the service refresh and the notification.
-    manager._raw_price_slots = lambda *, quiet=False: (list(scenario.slots), "no_slots")
+    if controller.price_sensor:  # a tariff typed by hand is its own feed
+        manager._raw_price_slots = lambda *, quiet=False: (list(scenario.slots), "no_slots")
     if not scenario.no_solar:  # without a forecast sensor the real reader runs
         manager._read_remaining_solar_input = lambda **_kwargs: solar_input
     manager._maybe_refresh_service_prices = _no_io
@@ -629,6 +676,11 @@ def _run_engine(scenario: Scenario, monkeypatch, *, executor: bool = False) -> O
         raise ScenarioError("no chronological request reached the allocator")
     request = requests[0]
     _check_wiring(scenario, request, decision)
+    if scenario.planned_loads:
+        calls = controller._external_loads.calls
+        assert calls, "no control build asked for the planned loads"
+        _check_reservation(request, calls[0])
+        assert controller._dp_planned_loads == tuple(calls[-1]), "the control plan's loads are not kept"
 
     schedule = controller._dynamic_pricing_schedule
     booked: dict[PriceSlot, float] = {}
@@ -681,6 +733,48 @@ def _check_wiring(scenario: Scenario, request, decision: dict) -> None:
         wrong["effective_power_kw"] = (request.effective_power_kw, "> 0")
     if wrong:
         raise ScenarioError(f"harness wiring (got, wanted): {wrong}")
+
+
+def _check_reservation(request, loads) -> None:
+    """The plan's quarters carry the loads' grid part: without it R2 would
+    hold vacuously. A solar-surplus load reserves only what the sun leaves."""
+    span = (request.now, request.horizon_end)
+    grid = planned_kwh([x for x in loads if not x.solar_surplus], *span)
+    sun = planned_kwh([x for x in loads if x.solar_surplus], *span)
+    reserved = sum(i.reserved_import_kwh for i in request.intervals)
+    assert grid - _EPS <= reserved <= grid + sun + _EPS, (
+        f"reserved {reserved:.3f} kWh, the loads plan {grid:.3f} on the grid + {sun:.3f} on the sun"
+    )
+
+
+def grid_ceiling_violations(outcome: Outcome) -> list[str]:
+    """R2: in no quarter do the plan's grid charge, the house import it sees
+    and the reservation pass the import ceiling; where house + reservation
+    already reach it, no grid charge. Per quarter from the optimizer's own
+    actions (the booked slots are per slot and SOC-rounded)."""
+    request, plan = outcome.request, outcome.plan
+    actions = getattr(plan, "quarter_actions", None)
+    if actions is None:
+        raise ScenarioError(f"R2 reads the optimizer's quarters; this plan is {outcome.planner}")
+    if request.grid_ceiling_kw is None:
+        return []
+    by_start = {i.start: i for i in request.intervals}
+    found = []
+    for begin, end, kind, _price, stored in actions:
+        if kind != "charge":
+            continue
+        i = by_start[begin]
+        room = request.grid_ceiling_kw * (end - begin).total_seconds() / 3600.0
+        house = max(0.0, i.grid_load_kwh - i.solar_kwh)
+        grid = stored / plan.charge_efficiency
+        if (house + i.reserved_import_kwh >= room - _EPS and stored > _EPS) or (
+            grid + house + i.reserved_import_kwh > room + _EPS
+        ):
+            found.append(
+                f"{begin:%d %H:%M}: charge {grid:.3f} + house {house:.3f}"
+                f" + reserved {i.reserved_import_kwh:.3f} kWh, ceiling {room:.3f}"
+            )
+    return found
 
 
 # ----------------------------------------------------------------------
@@ -832,7 +926,60 @@ def _params():
 @pytest.mark.parametrize("path", list(_params()))
 def test_scenario(path, monkeypatch):
     scenario = load_scenario(path)
-    check_expected(scenario, run_scenario(scenario, monkeypatch))
+    outcome = run_scenario(scenario, monkeypatch)
+    if scenario.planned_loads:  # R2 is a rule, not an expectation: never under xfail
+        assert grid_ceiling_violations(outcome) == [], outcome.describe()
+    check_expected(scenario, outcome)
+
+
+def _sales(scenario: Scenario, monkeypatch, export) -> tuple[Outcome, tuple]:
+    """The file's night with High-Price Sale on ("surplus + arbitrage") and the
+    battery's export price ``export(slot)``: (outcome, planned loads kept)."""
+    box = {}
+    real = _controller
+
+    def controller(s):
+        c = box["c"] = real(s)
+        c.export_price_sensor = "sensor.scenario_export"
+        c.high_price_discharge_enabled = True
+        c.high_price_discharge_max_power_w = 2500.0
+        c._high_price_discharge_mgr = SimpleNamespace(feature_enabled=lambda: True)
+        return c
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", controller)
+    monkeypatch.setattr(
+        PricingManager, "get_future_export_price_slots",
+        lambda self, horizon_end=None, **_kw: [
+            PriceSlot(s.start, s.end, export(s)) for s in self._raw_price_slots(quiet=True)[0]
+        ],
+    )
+    outcome = _run_engine(scenario, monkeypatch)
+    return outcome, box["c"]._dp_planned_loads
+
+
+PLANNED_FILES = sorted(
+    path for path in SCENARIO_DIR.glob("*.json")
+    if json.loads(path.read_text(encoding="utf-8")).get("planned_loads")
+)
+
+
+@pytest.mark.parametrize("path", PLANNED_FILES, ids=lambda p: p.stem)
+def test_r4_no_sale_in_a_reserved_quarter(path, monkeypatch):
+    """R4: High-Price Sale never sells where a planned load reserved import
+    (it would end in the car). The sale pays only inside the reservation, so
+    without the load the plan sells there; with it, nowhere it reserved."""
+    scenario = load_scenario(path)
+    _plain, loads = _sales(scenario, monkeypatch, lambda s: 0.0)
+
+    def reserved(slot):
+        return planned_kwh(loads, slot.start, slot.end) > _EPS
+
+    export = lambda s: 0.9 if reserved(s) else 0.0  # noqa: E731
+    free, _ = _sales(dataclasses.replace(scenario, planned_loads=()), monkeypatch, export)
+    assert any(reserved(slot) for slot in free.sales or ()), "the sale is not tested here"
+    loaded, _ = _sales(scenario, monkeypatch, export)
+    assert loaded.sales is not None
+    assert [slot for slot in loaded.sales if reserved(slot)] == []
 
 
 def test_the_bank_has_scenarios_at_both_levels():
@@ -977,6 +1124,52 @@ def test_pre_slot_gate_keeps_the_optimizer_charge(monkeypatch):
     assert sent == []  # no balance was taken: nothing to announce
 
 
+def _on_a_day_night_tariff(monkeypatch, *, night_price: float) -> Outcome:
+    """#1038's house (no panels, 5.12 kWh at its minimum, a Thursday at 17:21)
+    on a day/night tariff typed by hand: 0.25 by day, ``night_price`` from
+    23:00 to 07:00. The provider is the price feed; no slot is stubbed."""
+    scenario = load_scenario(SCENARIO_DIR / "1038-no-solar-horizon-stops-at-noon.json")
+    scenario = dataclasses.replace(
+        scenario, settings={**scenario.settings, "max_price_threshold": None}
+    )
+    make = _controller
+
+    def _with_the_fixed_tariff(s):
+        controller = make(s)
+        controller.price_sensor = None
+        controller.price_integration_type = "fixed_tariff"
+        controller.fixed_tariff_bands = [{
+            "start_time": "23:00:00", "end_time": "07:00:00", "price": night_price,
+            "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        }]
+        controller.fixed_tariff_base_price = 0.25
+        controller._td20_workdays = {}
+        return controller
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", _with_the_fixed_tariff)
+    return _run_engine(scenario, monkeypatch)
+
+
+def test_fixed_tariff_plans_to_the_end_of_tomorrow_and_charges_in_the_cheap_band(monkeypatch):
+    outcome = _on_a_day_night_tariff(monkeypatch, night_price=0.08)
+    assert outcome.planner == "optimizer"
+    assert outcome.request.horizon_end == datetime(2026, 12, 5, 0, 0)
+    assert sum(kwh for _slot, kwh in outcome.booked) > 1.0
+    assert {slot.price for slot, _kwh in outcome.booked} == {0.08}
+    night = (datetime(2026, 12, 3, 23, 0), datetime(2026, 12, 4, 7, 0))
+    late = datetime(2026, 12, 4, 23, 0)
+    assert all(
+        night[0] <= slot.start < night[1] or slot.start >= late
+        for slot, _kwh in outcome.booked
+    )
+
+
+def test_fixed_tariff_with_one_price_all_day_does_not_charge(monkeypatch):
+    outcome = _on_a_day_night_tariff(monkeypatch, night_price=0.25)
+    assert outcome.request.horizon_end == datetime(2026, 12, 5, 0, 0)
+    assert outcome.booked == ()
+
+
 def _entsoe_sensor(slots) -> SimpleNamespace:
     """The price sensor as ENTSO-e writes it: a new state object per change."""
     midnight = slots[0].start.replace(hour=0, minute=0) + timedelta(days=1)
@@ -1059,3 +1252,37 @@ def test_re_evaluate_button_plans_tomorrow_once_its_prices_arrive(monkeypatch):
     assert running._controller._dp_planning_end == reloaded._controller._dp_planning_end
     assert len(running.sent) == 2  # a new plan is announced
     assert running.sent[-1] == reloaded.sent[-1]
+
+
+@pytest.mark.parametrize(
+    "no_solar, end",
+    [(True, "2026-12-05T00:00"), (False, "2026-12-04T12:14")],
+    ids=["whole-day", "noon"],
+)
+def test_price_discharge_judges_tomorrow_by_its_own_average(monkeypatch, no_solar, end):
+    """PR #1091: after an expensive day, a cheaper tomorrow still discharges in
+    its own dear hours, so the plan charges for them."""
+    today, hour = datetime(2026, 12, 3), timedelta(hours=1)
+    prices = [0.33] * 24 + [0.14] * 7 + [0.31] * 2 + [0.20] * 8 + [0.31] * 4 + [0.20] * 3
+    scenario = load_scenario(SCENARIO_DIR / "1038-no-solar-horizon-stops-at-noon.json")
+    scenario = dataclasses.replace(
+        scenario,
+        no_solar=no_solar,
+        now=today + 16 * hour,
+        slots=tuple(
+            PriceSlot(today + i * hour, today + (i + 1) * hour, price)
+            for i, price in enumerate(prices)
+        ),
+        settings=dict(scenario.settings, max_price_threshold=None),
+    )
+    make = _controller
+
+    def controller(s):
+        c = make(s)
+        c.dp_price_discharge_control = True
+        return c
+
+    monkeypatch.setattr(sys.modules[__name__], "_controller", controller)
+    outcome = _run_engine(scenario, monkeypatch)
+    assert outcome.request.horizon_end == datetime.fromisoformat(end)
+    assert sum(kwh for _slot, kwh in outcome.booked) > 0.5

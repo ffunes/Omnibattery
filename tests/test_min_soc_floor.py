@@ -700,6 +700,38 @@ def test_peak_shaving_hold_does_not_project_an_overnight_floor_charge():
     assert decision["should_charge"] is False
 
 
+def _afternoon_shaving_plan(held):
+    # #1067: 27% below a 31% threshold at 15:32, after today's sunrise.
+    manager = _floor_manager(27.0, floor=0.0)
+    controller = manager._controller
+    controller.capacity_protection_enabled = True
+    controller.capacity_protection_soc_threshold = 31
+    controller._is_capacity_protection_soc_limited = lambda: held
+    controller._planning_floor_soc = (
+        lambda c: ChargeDischargeController._planning_floor_soc(controller, c)
+    )
+    now = datetime(2026, 9, 11, 15, 32, tzinfo=_FLOOR_TZ)
+    return manager.build_extended_chronological_projection(
+        now=now,
+        slots=(),
+        base_decision_data={"avg_consumption_kwh": _FLOOR_BASE_KW * 24},
+        price_ceiling=None,
+        horizon_end=now.replace(hour=0, minute=0) + timedelta(days=1, hours=12),
+    ).plan
+
+
+def test_peak_shaving_hold_after_sunrise_keeps_the_band_for_peaks():
+    # The hold trims load only up to sunrise; after it, normal load must
+    # still stop at the threshold, not run the band down to min_soc.
+    held = _afternoon_shaving_plan(True)
+    unheld = _afternoon_shaving_plan(False)
+
+    assert held.minimum_projected_energy_kwh == pytest.approx(
+        unheld.minimum_projected_energy_kwh
+    )
+    assert held.earliest_depletion_at == unheld.earliest_depletion_at
+
+
 def test_peak_shaving_hold_still_counts_load_above_the_limit():
     # 362 W load against a 50 W cap: the battery still shaves 312 W all
     # night, which drains 45% past the 20% floor before sunrise. The cap is

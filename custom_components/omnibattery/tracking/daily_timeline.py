@@ -21,7 +21,7 @@ import logging
 import math
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from datetime import date, datetime, time, timedelta, timezone
 from time import monotonic
@@ -32,6 +32,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from ..const import DOMAIN
+from ..pricing.planned_load import planned_kwh
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,6 +93,8 @@ CONTEXT_REALTIME_PRICE = 16
 CONTEXT_HOURLY_BALANCE = 32
 # The integration blocks discharge to keep stored energy for later.
 CONTEXT_BATTERY_HOLD = 64
+# The battery exports on purpose: High-Price Sale or Smart Pre-Discharge.
+CONTEXT_BATTERY_SALE = 128
 CONTEXT_MASK_ALL = (
     CONTEXT_SETPOINT
     | CONTEXT_CHARGE_DELAY
@@ -100,6 +103,7 @@ CONTEXT_MASK_ALL = (
     | CONTEXT_REALTIME_PRICE
     | CONTEXT_HOURLY_BALANCE
     | CONTEXT_BATTERY_HOLD
+    | CONTEXT_BATTERY_SALE
 )
 
 GRID_CHARGE_NOT_APPLICABLE = "not_applicable"
@@ -177,6 +181,7 @@ _CONTEXT_NAME_TO_MASK = {
     "hourly_net_balance": CONTEXT_HOURLY_BALANCE,
     "net_balance": CONTEXT_HOURLY_BALANCE,
     "battery_hold": CONTEXT_BATTERY_HOLD,
+    "battery_sale": CONTEXT_BATTERY_SALE,
 }
 CONTEXT_NAMES = {
     CONTEXT_SETPOINT: "setpoint",
@@ -186,6 +191,7 @@ CONTEXT_NAMES = {
     CONTEXT_REALTIME_PRICE: "realtime_price",
     CONTEXT_HOURLY_BALANCE: "hourly_balance",
     CONTEXT_BATTERY_HOLD: "battery_hold",
+    CONTEXT_BATTERY_SALE: "battery_sale",
 }
 
 
@@ -726,6 +732,7 @@ class _TimelineCell:
     actual_charge_to_battery_kwh: float | None = None
     actual_discharge_from_battery_kwh: float | None = None
     actual_soc_pct: float | None = None
+    actual_ev_kwh: float | None = None  # managed EV charger, measured
     planned_solar_to_battery_kwh: float | None = None
     planned_grid_to_battery_kwh: float | None = None
     planned_battery_to_home_kwh: float | None = None
@@ -783,6 +790,7 @@ class _TimelineCell:
             "actual_charge_to_battery_kwh": self.actual_charge_to_battery_kwh,
             "actual_discharge_from_battery_kwh": self.actual_discharge_from_battery_kwh,
             "actual_soc_pct": self.actual_soc_pct,
+            "actual_ev_kwh": self.actual_ev_kwh,
             "planned_solar_to_battery_kwh": self.planned_solar_to_battery_kwh,
             "planned_grid_to_battery_kwh": self.planned_grid_to_battery_kwh,
             "planned_battery_to_home_kwh": self.planned_battery_to_home_kwh,
@@ -1264,6 +1272,39 @@ class DailyOperationTimelineManager:
                 return _normalize_mode(entry_data[name])
         return "unknown"
 
+    def record_ev_energy(self, at: datetime, kwh: float) -> None:
+        """Energy a managed EV charger drew in this quarter (the car's series)."""
+        if not kwh or kwh <= 0:
+            return
+        when = self._as_local_datetime(at)
+        if when.date() != self._local_date:
+            return
+        cell = self._cells[self._index_for_datetime(when)]
+        cell.actual_ev_kwh = min(1_000_000.0, (cell.actual_ev_kwh or 0.0) + kwh)
+        self._mark_public_change("activity")
+        self.request_save()  # debounced: the series survives a restart
+
+    def ev_plan_changed(self) -> None:
+        """The car's booked quarters moved: republish its planned series."""
+        self._mark_public_change("plan")
+
+    def _planned_ev_kwh(self, grid: list[dict]) -> list[float | None]:
+        manager = getattr(self._controller, "_ev_charging_mgr", None)
+        quarters = [q for plan in getattr(manager, "plans", {}).values() for q in plan.quarters]
+        out: list[float | None] = []
+        for item in grid:
+            start, end = _parse_datetime(item["start"]), _parse_datetime(item["end"])
+            if start is None or end is None or not quarters:
+                out.append(None)
+                continue
+            kwh = sum(
+                q.power_w / 1000.0
+                * max(0.0, (min(q.end, end) - max(q.start, start)).total_seconds()) / 3600
+                for q in quarters
+            )
+            out.append(round(kwh, 4) if kwh > 0 else None)
+        return out
+
     def _index_for_datetime(self, value: datetime) -> int:
         return min(INTERVAL_COUNT - 1, (value.hour * 60 + value.minute) // INTERVAL_MINUTES)
 
@@ -1295,6 +1336,8 @@ class DailyOperationTimelineManager:
         self._planned_stored_energy_end_kwh = [None] * INTERVAL_COUNT
         self._price_per_kwh = [None] * INTERVAL_COUNT
         self._extended_price_per_kwh = [None] * EXTENDED_MAX_INTERVAL_COUNT
+        self._planned_load = [None] * INTERVAL_COUNT
+        self._extended_planned_load = [None] * EXTENDED_MAX_INTERVAL_COUNT
         self._extended_projection = []
         self._extended_interval_count = EXTENDED_INTERVAL_COUNT
         self._current_index = 0
@@ -1363,6 +1406,55 @@ class DailyOperationTimelineManager:
         self._price_per_kwh = today
         self._extended_price_per_kwh = extended
         self._mark_public_change("prices")
+        self._notify_listeners()
+        return True
+
+    def update_planned_load(self, loads: Any) -> bool:
+        """Store what the plan keeps free on the grid for each planned load
+        (evcc), as ``{name, kwh, exact}`` per device and interval, today and
+        the extended horizon.
+
+        ``loads`` are the plan's ``PlannedLoad``. Display only, like the
+        prices; an interval already over shows none. Returns whether anything
+        changed.
+        """
+        tz = self._timezone()
+
+        def wall(value: datetime) -> datetime:
+            return value.astimezone(tz).replace(tzinfo=None) if value.tzinfo else value
+
+        loads = [
+            replace(load, pieces=tuple(
+                replace(piece, start=wall(piece.start), end=wall(piece.end))
+                for piece in load.pieces
+            ))
+            for load in loads or ()
+            if load.pieces
+        ]
+        now = wall(self._now())
+
+        def loads_for(day: date, count: int) -> list[list[dict[str, Any]] | None]:
+            values: list[list[dict[str, Any]] | None] = []
+            for index in range(count):
+                hour, quarter = divmod(index, 4)
+                start = datetime.combine(day, time(hour, quarter * INTERVAL_MINUTES))
+                end = start + timedelta(minutes=INTERVAL_MINUTES)
+                values.append([
+                    {"name": load.name, "kwh": kwh}
+                    for load in loads
+                    if end > now and (kwh := round(planned_kwh([load], start, end), 4)) > 0
+                ] or None)
+            return values
+
+        today = loads_for(self._local_date, INTERVAL_COUNT)
+        extended = loads_for(
+            self._local_date + timedelta(days=1), EXTENDED_MAX_INTERVAL_COUNT
+        )
+        if today == self._planned_load and extended == self._extended_planned_load:
+            return False
+        self._planned_load = today
+        self._extended_planned_load = extended
+        self._mark_public_change("plan")
         self._notify_listeners()
         return True
 
@@ -2738,6 +2830,7 @@ class DailyOperationTimelineManager:
             "actual_charge_to_battery_kwh",
             "actual_discharge_from_battery_kwh",
             "actual_soc_pct",
+            "actual_ev_kwh",
         ):
             parsed = _finite_non_negative(raw.get(name))
             setattr(cell, name, parsed)
@@ -3221,6 +3314,9 @@ class DailyOperationTimelineManager:
             "dst_repeated": [item["dst_repeated"] for item in extended_grid],
             "price_per_kwh": list(self._extended_price_per_kwh[:extended_count]),
         }
+        # Only with a planned load: no payload change otherwise.
+        if any(self._extended_planned_load[:extended_count]):
+            extended_horizon["planned_load"] = self._extended_planned_load[:extended_count]
         actual_samples = [
             {
                 "solar_kwh": self._actual_solar_kwh[index],
@@ -3365,6 +3461,7 @@ class DailyOperationTimelineManager:
                 ],
                 "actual_samples": actual_samples,
                 "price_per_kwh": list(self._price_per_kwh),
+                **({"planned_load": list(self._planned_load)} if any(self._planned_load) else {}),
             },
             "operations": {
                 "actual_action_mask": actual_masks,
@@ -3413,6 +3510,15 @@ class DailyOperationTimelineManager:
                 "actual_slot": [cell.actual_slot for cell in self._cells],
                 "planned_slot": [cell.planned_slot for cell in self._cells],
                 "closed": list(self._closed),
+                **(
+                    {
+                        "actual_ev_kwh": [cell.actual_ev_kwh for cell in self._cells],
+                        "planned_ev_kwh": self._planned_ev_kwh(grid),
+                    }
+                    # Only with a managed charger: no payload change otherwise.
+                    if getattr(self._controller, "_ev_charging_mgr", None) is not None
+                    else {}
+                ),
             },
             "sources": dict(self._sources),
             "restoration": {
@@ -3458,6 +3564,7 @@ __all__ = [
     "CONTEXT_DYNAMIC_PRICE",
     "CONTEXT_HOURLY_BALANCE",
     "CONTEXT_BATTERY_HOLD",
+    "CONTEXT_BATTERY_SALE",
     "CONTEXT_MASK_ALL",
     "CONTEXT_NAMES",
     "CONTEXT_NONE",

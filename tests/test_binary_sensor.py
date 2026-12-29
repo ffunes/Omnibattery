@@ -1,7 +1,7 @@
 """Tests for system-level binary sensor diagnostics."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 from custom_components.omnibattery.binary_sensor import (
@@ -246,3 +246,62 @@ def test_without_the_optimizer_the_old_reason_and_deadlines_stay():
 
     assert attrs["decision_reason"] == "Energy deficit: 3.00 kWh"
     assert attrs["deadline_required_kwh"] == 3.0
+
+
+def test_the_plan_s_planned_loads_are_listed_with_their_total():
+    from datetime import datetime
+
+    from custom_components.omnibattery.pricing.planned_load import (
+        STATUS_NO_PLAN,
+        STATUS_VALID,
+        PlannedLoad,
+        PlannedPiece,
+    )
+
+    controller = _predictive_controller(decision={}, chronological={})
+    controller._dp_planned_loads = (
+        PlannedLoad("Wallbox", STATUS_VALID, pieces=(
+            PlannedPiece(datetime(2026, 12, 12, 1, 0), datetime(2026, 12, 12, 2, 0), 3600.0),
+            PlannedPiece(datetime(2026, 12, 12, 4, 0), datetime(2026, 12, 12, 4, 30), 3600.0),
+        )),
+        PlannedLoad("Heater", STATUS_VALID, source="evcc", pieces=(
+            PlannedPiece(datetime(2026, 12, 12, 3, 0), datetime(2026, 12, 12, 3, 15), 2000.0),
+        )),
+        PlannedLoad("Dryer", STATUS_NO_PLAN),  # nothing reserved: not listed
+    )
+
+    attrs = PredictiveChargingStatusSensor(None, None, controller).extra_state_attributes
+
+    assert attrs["planned_loads"] == [
+        {"device": "Wallbox", "start": "2026-12-12T01:00:00", "end": "2026-12-12T04:30:00",
+         "kwh": 5.4, "source": "estimate"},
+        {"device": "Heater", "start": "2026-12-12T03:00:00", "end": "2026-12-12T03:15:00",
+         "kwh": 0.5, "source": "evcc"},
+    ]
+    assert attrs["planned_loads_kwh"] == 5.9
+
+
+def test_without_planned_loads_the_plan_sensor_has_no_such_attributes():
+    controller = _predictive_controller(decision={}, chronological={})
+
+    attrs = PredictiveChargingStatusSensor(None, None, controller).extra_state_attributes
+
+    assert "planned_loads" not in attrs and "planned_loads_kwh" not in attrs
+
+
+def test_planned_loads_are_not_recorded():
+    unrecorded = PredictiveChargingStatusSensor._unrecorded_attributes
+
+    assert {"planned_loads", "planned_loads_kwh"} <= unrecorded
+
+
+def test_the_evaluation_time_is_there_without_a_schedule():
+    """D#1105: a plan with no charge has no schedule, but it was checked."""
+    controller = _predictive_controller(decision={}, chronological={})
+    controller.predictive_charging_mode = "dynamic_pricing"
+    controller.max_price_threshold = None
+    controller._dp_last_eval_at = datetime(2026, 12, 25, 16, 59, tzinfo=timezone.utc)
+
+    attrs = PredictiveChargingStatusSensor(None, None, controller).extra_state_attributes
+
+    assert attrs["evaluation_time"] == "2026-12-25T16:59:00+00:00"

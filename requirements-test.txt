@@ -8,9 +8,17 @@
 # pytest, and pytest-asyncio, so the Home Assistant core is mocked in-process
 # and no real battery or Modbus connection is needed.
 pytest-homeassistant-custom-component
+# The plugin's fixtures patch habluetooth.util.recover_adapter, gone in
+# habluetooth 10: every `hass` test errored at setup. Drop the cap once the
+# plugin pins a Home Assistant that asks for habluetooth 10 itself.
+habluetooth<10
 
 # Runtime requirement from manifest.json. The integration's package __init__
 # imports pymodbus at module load, so it must be present to import any submodule.
+# Left open on purpose: Home Assistant pins its own version (3.13.1 in 2026.12), and
+# the newest one here shows a breaking pymodbus release before Home Assistant takes it.
 pymodbus>=3.5.0
+# EV chargers: the built-in OCPP 1.6J server (chargers/ocpp16.py).
+ocpp>=2.1.0
 pyserial
 voluptuous-serialize

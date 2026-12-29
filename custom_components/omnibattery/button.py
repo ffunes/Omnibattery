@@ -6,14 +6,17 @@ import logging
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_component import async_update_entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_ENABLE_PREDICTIVE_CHARGING,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
     PREDICTIVE_MODE_TIME_SLOT,
 )
+from .drivers.base import can_take_setpoint, is_read_only
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import english_entity_id, system_entity_id, SYSTEM_UNIQUE_ID_PREFIX
 from .pricing.engine import DynamicPricingEvaluationHorizon
@@ -33,8 +36,14 @@ async def async_setup_entry(
 
     # Add regular battery buttons
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.button_definitions:
             entities.append(MarstekVenusButton(coordinator, definition))
+        # Only a battery the controller commands can be flagged non-responsive.
+        if controller and can_take_setpoint(coordinator):
+            entities.append(ResetNonResponsiveButton(controller, coordinator))
 
     # System-level button: re-run the predictive charge evaluation on demand.
     # Real-time price is deliberately excluded: it re-decides every cycle while
@@ -49,7 +58,9 @@ async def async_setup_entry(
     ):
         entities.append(ReevaluateDynamicPricingButton(controller))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusButton(ButtonEntity):
@@ -82,6 +93,41 @@ class MarstekVenusButton(ButtonEntity):
         return self.coordinator.battery_device_info
 
 
+class ResetNonResponsiveButton(ButtonEntity):
+    """Per-battery button: retry now a battery flagged non-responsive."""
+
+    def __init__(self, controller, coordinator) -> None:
+        """Initialize the reset button."""
+        self.controller = controller
+        self.coordinator = coordinator
+
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "reset_non_responsive"
+        self._attr_unique_id = f"{coordinator.device_key}_reset_non_responsive"
+        self.entity_id = english_entity_id("button", coordinator.name, "reset_non_responsive")
+        self._attr_icon = "mdi:battery-sync-outline"
+        self._attr_should_poll = False
+
+    async def async_press(self) -> None:
+        """Put the battery back in the pool without waiting for the cooldown."""
+        # Under the control lock, so a cycle never sees the exclusion lift halfway.
+        async with self.controller._control_lock:
+            # delivering=False: a retry proves nothing, so the 30 min Repair for
+            # a battery that really is dead keeps counting (#452).
+            self.controller._non_responsive.clear(
+                self.coordinator, delivering=False, cause="Manual retry"
+            )
+        # The diagnostic sensor is polled; refresh it so the panel chip clears now.
+        await async_update_entity(
+            self.hass, system_entity_id("sensor", "non_responsive_batteries")
+        )
+
+    @property
+    def device_info(self):
+        """Return device information."""
+        return self.coordinator.battery_device_info
+
+
 class ReevaluateDynamicPricingButton(ButtonEntity):
     """System button to re-run the dynamic-pricing predictive charge evaluation on demand."""
 
@@ -107,10 +153,16 @@ class ReevaluateDynamicPricingButton(ButtonEntity):
             return
         # The button is commonly pressed after a price/forecast adjustment.  It
         # must not reuse the full-day 00:05 balance after energy has elapsed.
-        await self.controller._pricing_mgr.evaluate_dynamic_pricing_now(
+        pricing = self.controller._pricing_mgr
+        before = pricing.plan_times()
+        await pricing.evaluate_dynamic_pricing_now(
             horizon=DynamicPricingEvaluationHorizon.REMAINING,
             extended_horizon=True,
+            reason="re-evaluate button pressed",
         )
+        # The panel reads it when the press ends, to say that nothing changed.
+        self._attr_extra_state_attributes = {"plan_changed": pricing.plan_times() != before}
+        self.async_write_ha_state()
 
     @property
     def device_info(self):

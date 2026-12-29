@@ -139,9 +139,9 @@ class _MetricCtrl:
         self._pd_quality_prev_target = 0.0
         self._pd_quality_warmup_start = None
 
-    def update(self, error, *, blocked):
+    def update(self, error, *, blocked, sign_changed=False):
         ChargeDischargeController._update_pd_quality_metrics(
-            self, error, False, 0.0, blocked
+            self, error, sign_changed, 0.0, blocked
         )
 
     @property
@@ -211,7 +211,7 @@ def test_sensor_reports_blocked_over_a_tuning_verdict():
 
 def test_sensor_still_reports_sluggish_when_free_to_act():
     sensor = _sensor(_quality_ctrl())
-    assert sensor.native_value == "sluggish"
+    assert sensor._live_state() == "sluggish"
 
 
 def test_blocked_outranks_battery_limited():

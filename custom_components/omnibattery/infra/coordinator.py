@@ -1,6 +1,7 @@
 """Data update coordinator for the Marstek Venus Energy Manager integration."""
 import asyncio
 import logging
+import math
 import time
 from collections import deque
 from datetime import timedelta, datetime
@@ -13,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     CONF_BATTERY_MANUAL_MODE_ENABLED,
+    CONF_BATTERY_READ_ONLY,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
     CONF_SLAVE_ID,
@@ -38,11 +40,17 @@ from ..drivers.base import (
     OperatingModeResult,
     can_take_setpoint,
     canonical_key,
+    is_read_only,
     stored_battery_value,
 )
 from ..drivers.registry import DEFAULT_BRAND, driver_class, traits_for_brand
 from ..backup_discharge_store import BackupDischargeEnergyStore
-from ..energy import BackupDischargeAccumulator
+from ..energy import (
+    BACKUP_CHARGING_ENERGY_KEY,
+    BACKUP_DAILY_CHARGING_ENERGY_KEY,
+    EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY,
+    BackupDischargeAccumulator,
+)
 from .alarm_notifier import AlarmNotifier
 from .mac_tracking import device_key_for, normalise_mac
 
@@ -243,20 +251,141 @@ def group_scan_interval_s(
     return nominal_interval_s
 
 
+# Sanity ceilings for total_increasing counters (kWh for energy counters;
+# also safely above all non-energy integer counters such as cycle counts).
+# Guards against corrupted 32-bit reads (e.g. 0xFFFFFFFF -> 42,949,672.95 kWh
+# or signed -0.01 kWh, or a +655.36 kWh high-word rollover glitch on
+# 0.01 kWh uint32 counters) poisoning HA statistics.
+MAX_PLAUSIBLE_ENERGY_KWH = 1_000_000.0
+MAX_PLAUSIBLE_ENERGY_JUMP_KWH = 500.0
+
+
+def _is_structurally_invalid_energy(value) -> bool:
+    """True for values that cannot be valid regardless of baseline."""
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and (not math.isfinite(value) or value < 0 or value > MAX_PLAUSIBLE_ENERGY_KWH)
+    )
+
+
+# Consecutive consistent readings required before adopting a new baseline after
+# a jump/drop rejection (recovers from a bad partial first read on startup or a
+# genuine battery replacement / counter reset, without accepting a 1-poll spike).
+# Structurally invalid values (NaN/<0/>ceiling) and mid-day zeros are never adopted.
+_ENERGY_BASELINE_CONFIRM_POLLS = 3
+_ENERGY_CANDIDATE_TOLERANCE_KWH = 5.0
+
+
+def _resolve_untrusted_energy(
+    rejection_state: dict[str, tuple[object, int]],
+    coordinator_name: str,
+    key: str,
+    value,
+    prev,
+) -> tuple[bool, bool]:
+    """Handle a rejected total_increasing reading.
+
+    Returns ``(accept_as_new_baseline, advance_poll_clock)``.
+    - Structurally invalid readings (NaN/inf/<0/>ceiling): never accepted,
+      poll clock advances so error registers stay on their 30 s schedule,
+      logs WARNING once at ``_ENERGY_BASELINE_CONFIRM_POLLS``.
+    - Unexpected mid-day zeros: never accepted (would double-count HA
+      lifetime statistics), retries quickly then backs off to the normal
+      schedule with one WARNING at ``_ENERGY_BASELINE_CONFIRM_POLLS``.
+    - Positive jump/drop readings: after ``_ENERGY_BASELINE_CONFIRM_POLLS``
+      consecutive readings within ``_ENERGY_CANDIDATE_TOLERANCE_KWH``, accept
+      as the new baseline with a WARNING (unblocking a bad first read or
+      counter reset).
+    """
+    prev_cand, prev_count = rejection_state.get(key, (None, 0))
+
+    if _is_structurally_invalid_energy(value):
+        count = prev_count + 1 if prev_cand == "invalid" else 1
+        rejection_state[key] = ("invalid", count)
+        if count == _ENERGY_BASELINE_CONFIRM_POLLS:
+            _LOGGER.warning(
+                "[%s] Repeatedly discarding invalid total_increasing reading "
+                "for '%s': %s -> %s (%d consecutive polls).",
+                coordinator_name, key, prev, value, count,
+            )
+        else:
+            _LOGGER.debug(
+                "[%s] Discarding implausible total_increasing reading for '%s': "
+                "%s -> %s. Likely firmware noise.",
+                coordinator_name, key, prev, value,
+            )
+        return False, True
+
+    if value == 0:
+        count = prev_count + 1 if prev_cand == 0 else 1
+        rejection_state[key] = (0, count)
+        if count == _ENERGY_BASELINE_CONFIRM_POLLS:
+            _LOGGER.warning(
+                "[%s] Repeatedly discarding unexpected zero on total_increasing "
+                "'%s' (holding %s; %d consecutive polls).",
+                coordinator_name, key, prev, count,
+            )
+        else:
+            _LOGGER.debug(
+                "[%s] Discarding implausible total_increasing reading for '%s': "
+                "%s -> %s. Likely firmware noise.",
+                coordinator_name, key, prev, value,
+            )
+        return False, count >= _ENERGY_BASELINE_CONFIRM_POLLS
+
+    consistent = (
+        not isinstance(prev_cand, bool)
+        and isinstance(prev_cand, (int, float))
+        and prev_cand > 0
+        and abs(value - prev_cand) <= _ENERGY_CANDIDATE_TOLERANCE_KWH
+    )
+    count = prev_count + 1 if consistent else 1
+    if count >= _ENERGY_BASELINE_CONFIRM_POLLS:
+        rejection_state.pop(key, None)
+        _LOGGER.warning(
+            "[%s] Accepting new total_increasing baseline for '%s' after %d "
+            "consistent readings: %s -> %s.",
+            coordinator_name, key, count, prev, value,
+        )
+        return True, True
+
+    rejection_state[key] = (value, count)
+    _LOGGER.debug(
+        "[%s] Discarding implausible total_increasing reading for '%s': "
+        "%s -> %s (%d/%d before adopting new baseline).",
+        coordinator_name, key, prev, value, count, _ENERGY_BASELINE_CONFIRM_POLLS,
+    )
+    return False, False
+
+
 def is_untrusted_energy_reading(key: str, value, prev) -> bool:
     """True if a total_increasing energy reading must be discarded as noise.
 
-    The battery occasionally returns a partial 32-bit read mid-update, yielding
-    a value far below the real counter (e.g. 50 kWh instead of 491 kWh) or a
-    garbled exact 0. A non-zero value below 90% of the last known value is
-    physically impossible and must be discarded. A drop to exactly 0 is only
-    trusted for "daily" counters within a few minutes of local midnight (their
-    real reset window) - anywhere else it's comm noise, not a reset, and HA's
-    total_increasing statistics would double-count the energy once the real
-    reading reappears.
+    Rejects:
+    - non-finite, negative (e.g. signed int32 0xFFFFFFFF -> -0.01), or
+      implausibly huge readings above ``MAX_PLAUSIBLE_ENERGY_KWH`` (e.g.
+      uint32 0xFFFFFFFF -> 42,949,672.95 kWh), even when no previous value
+      exists yet;
+    - single-poll upward jumps exceeding ``MAX_PLAUSIBLE_ENERGY_JUMP_KWH``
+      once a positive baseline exists (e.g. +655.36 kWh high-word spikes);
+    - backward jumps below 90% of the previous reading (partial 32-bit read);
+    - drops to exactly 0 outside a daily counter's local-midnight reset
+      window (00:00-00:04).
     """
-    if not isinstance(value, (int, float)) or not isinstance(prev, (int, float)) or prev <= 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
+    if _is_structurally_invalid_energy(value):
+        return True
+    if (
+        isinstance(prev, bool)
+        or not isinstance(prev, (int, float))
+        or not math.isfinite(prev)
+        or prev <= 0
+    ):
+        return False
+    if value - prev > MAX_PLAUSIBLE_ENERGY_JUMP_KWH:
+        return True
     if 0 < value < prev * 0.9:
         return True
     if value == 0:
@@ -348,6 +477,9 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         self.ems_version = None
         self.consumption_sensor = consumption_sensor
         self.brand = battery_config.get("brand", DEFAULT_BRAND)
+        # The user's choice to only read this battery: nothing is written to it
+        # (see ``_refuses_write``) and shared code treats it as observed.
+        self.read_only = battery_config.get(CONF_BATTERY_READ_ONLY) is True
         driver_cls = driver_class(self.brand)
         self.traits = traits_for_brand(self.brand, battery_config)
         full_charge_voltage_taper_enabled = battery_config.get(
@@ -365,7 +497,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
 
         self._backup_discharge_store = backup_discharge_store
         self._backup_discharge_store_key = backup_discharge_store_key
+        self._backup_charge_store_key = (
+            f"{backup_discharge_store_key}:charge" if backup_discharge_store_key else None
+        )
         self._backup_discharge_accumulator = None
+        self._backup_charge_accumulator = None
 
         # Installation topology is distinct from the model's hardware MPPT
         # capability. Only Venus A/D expose those inputs; existing callers keep
@@ -501,6 +637,7 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 stored=lambda key: stored_battery_value(self, key),
             ),
         )
+        self.driver.read_only = self.read_only
         for attribute, value in self.driver.coordinator_attributes().items():
             setattr(self, attribute, value)
 
@@ -509,20 +646,28 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         # The coordinator only runs the shared accumulator and persistence layer.
         if self.driver.supplemental_discharge_dependency_keys:
             today = dt_util.now().date().isoformat()
-            restored = (
-                backup_discharge_store.get(backup_discharge_store_key, today)
-                if backup_discharge_store is not None
-                and backup_discharge_store_key is not None
-                else {
-                    "total_kwh": 0.0,
-                    "daily_kwh": 0.0,
-                    "reset_date": today,
-                }
-            )
+
+            def restored(store_key):
+                if backup_discharge_store is None or store_key is None:
+                    return {"total_kwh": 0.0, "daily_kwh": 0.0, "reset_date": today}
+                return backup_discharge_store.get(store_key, today)
+
+            discharge = restored(backup_discharge_store_key)
             self._backup_discharge_accumulator = BackupDischargeAccumulator(
-                kwh=restored["total_kwh"],
-                daily_kwh=restored["daily_kwh"],
-                reset_date=restored["reset_date"],
+                kwh=discharge["total_kwh"],
+                daily_kwh=discharge["daily_kwh"],
+                reset_date=discharge["reset_date"],
+            )
+            # The charge leg shares the store under its own key (same telemetry).
+            charge = restored(self._backup_charge_store_key)
+            self._backup_charge_accumulator = BackupDischargeAccumulator(
+                kwh=charge["total_kwh"],
+                daily_kwh=charge["daily_kwh"],
+                reset_date=charge["reset_date"],
+                raw_key="total_charging_energy",
+                backup_key=BACKUP_CHARGING_ENERGY_KEY,
+                backup_daily_key=BACKUP_DAILY_CHARGING_ENERGY_KEY,
+                effective_key=EFFECTIVE_TOTAL_CHARGING_ENERGY_KEY,
             )
 
         # Driver capabilities are the fallback physical envelope. Config-flow
@@ -836,7 +981,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
             "identifiers": {(DOMAIN, f"{self.device_key}")},
             "name": self.name,
             "manufacturer": self.driver.MANUFACTURER,
-            "model": self.driver.model_label or self.driver.DEFAULT_MODEL,
+            "model": (self.driver.model_label or self.driver.DEFAULT_MODEL)
+            + (" (read-only)" if is_read_only(self) else ""),
         }
         # The registry shows this on the device page, and the panel prefers it
         # over the sensor. Drivers that cannot read one report None.
@@ -951,6 +1097,7 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 if (
                     self.capabilities.has_rs485_control
                     and not self.rs485_user_disabled
+                    and not is_read_only(self)
                 ):
                     if await self.driver.set_rs485_control(True):
                         self._last_rs485_reenable_success = True
@@ -1309,9 +1456,24 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
             # that way even when the battery read nothing at all (#934).
             if any(value is not None for value in snapshot.values()):
                 sensors_succeeded += 1
+            untrusted_keys = getattr(self.driver, "untrusted_telemetry_keys", None)
+            driver_discarded = (
+                untrusted_keys(snapshot) if untrusted_keys is not None else frozenset()
+            )
             stored = 0
+            persistent_discard = False
+            rejection_state = getattr(self, "_energy_rejection_state", None)
+            if rejection_state is None:
+                rejection_state = {}
+                self._energy_rejection_state = rejection_state
             for key, value in snapshot.items():
                 sensor = self._def_by_key.get(key, {})
+                if key in driver_discarded:
+                    _LOGGER.debug(
+                        "[%s] Discarding driver-flagged telemetry placeholder for '%s': %s",
+                        self.name, key, value,
+                    )
+                    continue
                 # A driver may emit None to signal "currently unknown" (e.g. an
                 # idle sentinel mapped to None); store as-is rather than trying to
                 # scale/round NoneType.
@@ -1329,22 +1491,26 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
                 if sensor.get("state_class") == "total_increasing":
                     prev = self.data.get(key) if self.data else None
                     if is_untrusted_energy_reading(key, value, prev):
-                        _LOGGER.debug(
-                            "[%s] Discarding implausible backward jump for '%s': "
-                            "%.2f -> %.2f. Likely firmware noise.",
-                            self.name, key, prev, value,
+                        accept, advance_clock = _resolve_untrusted_energy(
+                            rejection_state, self.name, key, value, prev,
                         )
-                        continue
+                        if advance_clock:
+                            persistent_discard = True
+                        if not accept:
+                            continue
+                    else:
+                        rejection_state.pop(key, None)
 
                 updated_data[key] = value
                 stored += 1
                 if DEBUG_POLL_SENSOR_VALUES and group.scan_interval == "high":
                     _LOGGER.debug("[%s] Updated %s: %s", self.name, key, value)
 
-            # Only advance the group's poll clock when something was actually
-            # stored, so a value rejected by the backward-jump guard is retried on
-            # the next cycle rather than waiting out the interval.
-            if stored:
+            # Advance the poll clock when values were stored, intentionally ignored as
+            # driver placeholders, or structurally invalid (NaN/negative/over-ceiling,
+            # which could otherwise hammer a 30 s register every 1.5 s); transient
+            # backward/upward partial-read spikes still retry on the next cycle.
+            if stored or driver_discarded or persistent_discard:
                 self._last_update_times[group.keys] = now
 
         # Aggregate connection health considers any successful group sufficient.
@@ -1496,35 +1662,42 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         return self.data
 
     def _update_backup_discharge_energy(self, updated_data: dict) -> None:
-        """Integrate driver-declared discharge omitted by a hardware counter."""
-        accumulator = self._backup_discharge_accumulator
-        if accumulator is None:
-            return
-
-        changed = False
-        power_w = self.driver.supplemental_discharge_power_w(
-            self.data,
-            frozenset(updated_data),
-        )
-        if power_w is not None:
-            changed = accumulator.observe(
-                now_monotonic=time.monotonic(),
-                power_w=power_w,
-                local_date=dt_util.now().date().isoformat(),
-            )
-        accumulator.publish(self.data)
-
-        if (
-            changed
-            and self._backup_discharge_store is not None
-            and self._backup_discharge_store_key is not None
-        ):
-            self._backup_discharge_store.set(
+        """Integrate driver-declared discharge and charge omitted by hardware counters."""
+        for accumulator, sample, store_key in (
+            (
+                self._backup_discharge_accumulator,
+                "supplemental_discharge_power_w",
                 self._backup_discharge_store_key,
-                total_kwh=accumulator.kwh,
-                daily_kwh=accumulator.daily_kwh,
-                reset_date=accumulator.reset_date,
-            )
+            ),
+            (
+                getattr(self, "_backup_charge_accumulator", None),
+                "supplemental_charge_power_w",
+                getattr(self, "_backup_charge_store_key", None),
+            ),
+        ):
+            if accumulator is None:
+                continue
+            changed = False
+            power_w = getattr(self.driver, sample)(self.data, frozenset(updated_data))
+            if power_w is not None:
+                changed = accumulator.observe(
+                    now_monotonic=time.monotonic(),
+                    power_w=power_w,
+                    local_date=dt_util.now().date().isoformat(),
+                )
+            accumulator.publish(self.data)
+
+            if (
+                changed
+                and self._backup_discharge_store is not None
+                and store_key is not None
+            ):
+                self._backup_discharge_store.set(
+                    store_key,
+                    total_kwh=accumulator.kwh,
+                    daily_kwh=accumulator.daily_kwh,
+                    reset_date=accumulator.reset_date,
+                )
 
     def _get_entity_type(self, sensor_definition: dict, fallback_key: str | None = None) -> str:
         """Determine entity type based on sensor definition.
@@ -1576,6 +1749,17 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         if await self.write_control(key, value, do_refresh=False):
             _LOGGER.warning("[%s] Restored %s to %d W", self.name, key, value)
 
+    def _refuses_write(self, what: str) -> bool:
+        """True for a read-only battery: the caller writes nothing and reports it.
+
+        The one rule every write entry point below shares. ``apply_power`` has
+        its own refusal (``can_take_setpoint``), which read-only also answers.
+        """
+        if not is_read_only(self):
+            return False
+        _LOGGER.debug("[%s] Read-only battery: %s not written", self.name, what)
+        return True
+
     async def write_control(self, key: str, value: int, do_refresh: bool = True):
         """Command a single logical control to a wire value via the driver.
 
@@ -1585,6 +1769,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         interleave), health bookkeeping and the optional immediate refresh — that
         the former register-level ``write_register`` carried.
         """
+        if self._refuses_write(f"control {key}"):
+            return False
         # Keep direct writes to the manual setpoint entities below the live
         # configured ceiling as well as below the driver's static capability.
         # The number entity exposes the same limit in its slider metadata, but
@@ -1723,6 +1909,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         (the reconnect re-assert) must call self.driver.set_rs485_control directly
         to avoid a deadlock.
         """
+        if self._refuses_write("RS485 control"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.set_rs485_control(enable)
@@ -1766,6 +1954,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         scaling; this wrapper only adds the per-coordinator infra (lock + health
         bookkeeping), matching write_control / set_rs485_control. No refresh.
         """
+        if self._refuses_write("battery config"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.apply_config(
@@ -1796,6 +1986,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         / apply_config. No refresh. Callers gate the v3 (no-register) case on
         capabilities.hardware_soc_cutoff, so a False here means the write failed.
         """
+        if self._refuses_write("charge cutoff"):
+            return False
         async with self.lock:
             try:
                 ok = await self.driver.set_charge_cutoff(soc_pct)
@@ -1817,6 +2009,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
 
         The autonomous mode manager confirms it on later cycles.
         """
+        if self._refuses_write("operating mode"):
+            return OperatingModeResult(
+                ok=False, confirmed=False, requested_mode=mode,
+                failure_reason="read_only",
+            )
         async with self.lock:
             try:
                 return await self.driver.apply_operating_mode(mode, read_back=False)
@@ -1836,6 +2033,8 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         stray poll cannot interleave. No health bookkeeping (the connection is
         about to close) and no refresh.
         """
+        if self._refuses_write("standby"):
+            return False
         async with self.lock:
             try:
                 return await self.driver.standby()

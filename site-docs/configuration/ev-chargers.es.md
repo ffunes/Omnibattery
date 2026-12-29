@@ -1,0 +1,107 @@
+# Cargador VE gestionado (beta)
+
+Omnibattery puede gobernar un wallbox junto con las baterías: fija la corriente de carga según el excedente solar, las horas baratas o un horario, e impide que la batería alimente al coche. Es distinto de un [dispositivo excluido](excluded-devices.md), que Omnibattery solo observa.
+
+!!! warning "Beta: el control viene apagado"
+    Tras la configuración el cargador queda en **modo monitor**: el panel muestra la corriente que Omnibattery *aplicaría*, pero no envía órdenes. Activa **Control Omnibattery** solo después de observarlo un tiempo con tu cargador.
+
+## ¿Lo necesito?
+
+**Úsalo si** quieres que el coche cargue con el excedente solar, en las horas más baratas antes de una salida o con un horario semanal, sin que la batería se vacíe en el coche.
+
+**No lo necesitas si** otro sistema (evcc, la app del wallbox) ya controla la corriente. En ese caso añade el wallbox como [dispositivo excluido](excluded-devices.md); con evcc, consulta [evcc](evcc.md). Nunca configures los dos para el mismo wallbox: Omnibattery crea un aviso en Reparaciones e ignora el excluido.
+
+## Sin baterías {#without-batteries}
+
+Omnibattery también funciona sin ninguna batería, para gestionar el cargador solo con el sensor de red. En el asistente de configuración pon **Número de baterías** a **0**: el asistente solo pregunta entonces si quieres configurar un origen de precios, y termina. Añade después el cargador en **Configurar → Cargadores VE**. Para añadir una batería más adelante, elige **Configurar → Baterías → Añadir una batería**.
+
+| Qué funciona | Cómo |
+|---|---|
+| **Solar** y **Solar + mínimo** | Con la exportación que ve el sensor de red: no hace falta sensor solar ni previsión. Sin paneles, Solar espera y Solar + mínimo carga al mínimo |
+| **Horas baratas** y **Garantizar salida** | Necesitan un origen de precios: marca **Configurar un origen de precios** en el asistente, o abre **Configurar → Precios**. Sirve cualquier proveedor de Precios Dinámicos, incluida la tarifa fija por franjas |
+| **Rápido** y **Programado** | Igual que con baterías |
+| Importación máxima de red y límites por fase | El coche se recorta para no superarlos, igual que con baterías |
+| Consumo de casa y energía del día | Con el sensor de red más el sensor de producción solar. Con paneles ese sensor hace falta: sin él, el consumo de la casa no se puede saber mientras el medidor exporta. El coste del día necesita un origen de precios |
+
+Lo que no hay:
+
+- No hay entidades de batería, ni pestaña Baterías, ni batería en el panel; tampoco franjas horarias, carga predictiva, carga completa semanal ni el resto de funciones de batería. El cargador no tiene **Prioridad del excedente**, **La batería puede alimentar al coche** ni **SOC de reserva para la casa**.
+- Los precios salen solo de Precios Dinámicos. Time Slot y Precio en tiempo real son formas de cargar una batería y no dan al coche un precio por hora. Sin origen de precios, Horas baratas no reserva nada.
+- Poner el número de baterías a 0 en una instalación que las tenía elimina las baterías, sus dispositivos y sus entidades, y apaga las funciones de batería que seguirían actuando: modo manual, carga completa semanal, retraso de carga, el techo de precio de carga y la carga predictiva en modo Time Slot o Precio en tiempo real.
+
+## Antes de empezar
+
+Elige cómo habla Omnibattery con el cargador:
+
+- **Entidades de otra integración** (go-e, Easee, Wallbox, Zaptec, la integración OCPP de HACS…): ten a mano la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
+- **OCPP 1.6J (servidor propio)**: Omnibattery pasa a ser el servidor del cargador. En la configuración del cargador, pon como servidor OCPP `ws://<IP de Home Assistant>:9000/<ID del punto de carga>`. Un cargador apunta a un único servidor, así que esto sustituye a cualquier otro.
+
+Anota también las fases del cargador, su corriente mínima y máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
+
+## Cómo activarlo
+
+1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Cargadores VE**.
+2. Elige la conexión. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic). Cada campo lleva su ayuda debajo.
+3. Pon las fases y la corriente mínima y máxima. Si has elegido el dispositivo del cargador, la máxima sale con lo que admite el cargador; si no, empieza en 16 A. Compruébala: no debe superar lo que aguantan el cable y el magnetotérmico, y el **Máximo de importación de red** no los protege. Con la [protección trifásica](three-phase.md) configurada, el formulario pide también la fase de un cargador monofásico. Si configuras la protección más tarde, vuelve aquí y ponla: hasta entonces el coche no respeta ningún límite de fase.
+4. **El cargador está fuera de la pinza de red**: márcalo si el sensor de red con el que regula Omnibattery no ve el consumo del cargador (por ejemplo, un cargador conectado antes de la pinza). Omnibattery suma entonces el coche a la lectura para el límite de importación y los modos solares, y deja de restarlo de los datos de la casa. El diagrama de flujos, la gráfica *Potencias* y la importación y exportación de red del día muestran como red la lectura más el coche.
+5. Pantalla siguiente: la hora habitual de salida por día de la semana (vacío = ninguna). Al guardarla se añade el cargador.
+6. Abre la pestaña **Coche** del panel y elige el **modo de carga**. *Horas baratas* necesita además un objetivo.
+7. Cuando la corriente que muestra tenga sentido, activa **Control Omnibattery**. Con el modo en *Apagado*, activarlo pausa el coche.
+8. Opcional: abre **Cargadores VE → Coches** y añade tus coches, para objetivos en % en vez de kWh (ver [Coches](#coches)).
+9. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
+
+### Ajustes avanzados
+
+**Cargadores VE → Ajustes avanzados** tiene los valores que casi nadie necesita cambiar:
+
+| Ajuste | Por defecto | Qué es |
+|---|---|---|
+| **Corriente segura** | 6 A | La que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene. Con un límite de importación puesto, es también lo máximo que recibe el coche mientras el sensor de red no da lecturas. Siempre entre la mínima y la máxima |
+| **Tensión nominal** | 230 V | Por fase, para convertir entre vatios y amperios |
+| **Latencia orden→potencia** | 10 s | Cuánto tarda el coche en seguir una corriente nueva. Los wallbox en la nube son más lentos |
+| **Conector OCPP** | 1 | Solo OCPP: cámbialo si el cargador tiene más de una toma |
+| **Puerto del servidor OCPP** | 9000 | Solo OCPP: cámbialo también en el cargador |
+
+## Qué verás
+
+Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y un dispositivo por cargador. Cada opción de la tarjeta se explica sola e indica su valor por defecto: pasa el ratón por su nombre, o tócalo en el móvil. Mientras el coche carga, la tarjeta dice cuánto falta para su objetivo a la potencia actual. El dispositivo tiene:
+
+| Entidad | Para qué |
+|---|---|
+| **Modo de carga** | Apagado, Rápido, Solar, Solar + mínimo, Horas baratas, Programado |
+| **Coche en el cargador** | El coche detectado; cambia solo. Elige otro si la detección falla: la elección dura hasta que se desenchufa. Solo se muestra con un coche enchufado |
+| **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
+| **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |
+| **Límite de corriente** | Un tope que puedes mover mientras el coche carga; una bajada se aplica al momento. En el máximo del cargador no limita nada |
+| **Energía a añadir** / **SOC objetivo: _coche_** (uno por coche) | La carga se detiene al alcanzarlo, en todos los modos; cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
+| **Próxima salida** | Sustituye una vez a la salida semanal. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00 |
+| **Garantizar salida** | En modos solares, reserva las horas baratas que falten para llegar al objetivo |
+| **La batería puede alimentar al coche** + **SOC de reserva para la casa** | Deja que la batería cargue el coche por encima de la reserva |
+| **Estado del control** | Por qué la corriente es la que es (esperando excedente, límite de importación, hora planificada…); sus atributos llevan el plan |
+
+## Coches
+
+**Cargadores VE → Coches** guarda hasta 3 coches que usan el cargador. Las pantallas van una detrás de otra: primero cada coche guardado, para cambiarlo o marcar **Eliminar este coche**, y después **Añadir otro coche** para uno nuevo. Desmárcalo para guardar.
+
+Cada coche tiene un **nombre**, su **sensor de SOC**, la **capacidad de su batería** y un **sensor de 'conectado'**: el sensor del propio coche que indica que está enchufado, de la integración del coche. Con un cargador trifásico, también puedes configurar las **Fases** del coche (1 o 3); esta opción no se muestra con un cargador monofásico. Cada coche tiene su propio deslizador de **SOC objetivo** en la tarjeta del coche (80 % hasta que lo muevas). Los cálculos de potencia usan el menor número de fases entre el cargador y el coche.
+
+Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene un coche enchufado **y** el sensor de ese coche dice que está conectado:
+
+- **Lo dice exactamente un coche**: ese es el coche que está en el cargador. La tarjeta muestra su nombre y su SOC.
+- **No lo dice ninguno** (el coche de una visita, o la nube del coche va con retraso) **o lo dice más de uno** (otro está enchufado en otro sitio): la tarjeta muestra **Coche no identificado**. No se usa el SOC de ningún coche, porque el equivocado podría cortar la carga antes de tiempo. El cargador sigue cargando según su modo, con **Energía a añadir** como único objetivo; con 0 kWh, Horas baratas no reserva nada.
+
+El plan de carga se rehace cuando el coche se identifica o cambia. Con un solo coche cuya integración no tenga ese sensor, elige el sensor **Coche enchufado** del propio cargador. Un coche configurado antes de existir esta pantalla sigue funcionando igual y aparece como coche 1: ponle nombre y sensor de 'conectado' la primera vez que abras la pantalla.
+
+## Cómo se comporta
+
+- **Solar** carga solo con excedente real: una batería descargando nunca cuenta como sol. Arranca tras un minuto de excedente por encima de la corriente mínima y para tras dos minutos por debajo. **Solar + mínimo** carga siempre al menos al mínimo.
+- **Coche primero** da el excedente al coche y la batería toma lo que sobra; **Batería primero** carga antes la batería; **Batería hasta X %** cambia en X % (histéresis del 2 %). El día de la carga completa semanal fuerza Batería primero; una salida en riesgo fuerza Coche primero.
+- **Horas baratas** junta la carga en los menos tramos posibles: una diferencia de precio de décimas de céntimo no compensa otro arranque.
+- El coche es lo primero que se recorta al llegar al **Máximo de importación de red** y a los límites de fase.
+- La energía del coche no entra en el consumo aprendido de la casa, y sus horas reservadas dejan menos margen de importación a la carga de red de la batería.
+
+## Límites
+
+- Un solo cargador. Sin cambio 1↔3 fases: un coche trifásico necesita unos 4,1 kW de excedente para arrancar en modo Solar.
+- Con la conexión por entidades, lo que hace el cargador cuando falta Omnibattery depende de su integración.
+- Sigue en beta. Se ha desarrollado con un V2C Trydan por OCPP; hay usuarios que lo usan también con cargadores SmartEVSE, Zaptec y Alfen a través de sus integraciones. Cuenta tu modelo de cargador y los resultados en la discusión de Feature Ideas.

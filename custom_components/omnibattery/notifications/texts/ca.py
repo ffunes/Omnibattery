@@ -53,6 +53,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "El consum per sobre de la potència màxima de descàrrega ve de la xarxa: {carried:.2f} kWh, exclòs de la càrrega"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Càrrega prevista ({name}): {spans} · {kwh:.1f} kWh de xarxa "
+        "reservats per al dispositiu, no per a la bateria"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ La casa i la càrrega prevista superen el Màxim d'importació de xarxa entre les {start} i les {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Càrrega predictiva: mode segur",
     "plan.safe.no_forecast": "⚠️ Sense previsió solar disponible — mode conservador",
@@ -138,6 +146,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(sostre {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Pla calculat a les {time}",
     "plan.savings": (
         "💰 Estalvi estimat del pla: ~{saving:.2f} {cost_unit} (respecte a fer servir la bateria sense pla)"
     ),
@@ -350,4 +359,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Ràpida (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Conservadora (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "Càrrega del cotxe: pla de {name}",
+    "ev.plan.headline": "🚗 Càrrega de xarxa planificada: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ No cal carregar de la xarxa.",
+    "ev.plan.short": "⚠️ No s'assoleix abans de la sortida: falten {kwh:.2f} kWh",
+    "ev.plan.reason.max_price": "💶 Les altres hores costen més que el sostre de preu de càrrega.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ No hi ha prou temps abans de la sortida amb la potència disponible."
+    ),
+    "ev.plan.provisional": "⏳ Provisional: els preus de demà encara no s'han publicat.",
 }

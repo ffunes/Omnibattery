@@ -337,7 +337,7 @@ def test_a_slot_charged_to_its_end_takes_only_the_charging_battery_to_100():
     targets = ChargeDischargeController._compute_predictive_target_soc(ctrl, log=False)
 
     assert targets[b] == 100.0
-    assert targets[a] <= 41.0  # its reading plus the "to the end" step
+    assert targets[a] == 40.0  # nothing left for it: no "to the end" step either
 
 
 def test_a_slot_s_quota_fills_the_charging_battery_first():
@@ -509,6 +509,35 @@ def test_the_optimizer_plans_a_run_with_a_skipped_battery(monkeypatch, kwargs):
     ):
         # The window's end is inside the prices and the gap fits: it is met.
         assert full_at is not None
+
+
+@pytest.mark.parametrize("now", ["00:05", "10:00", "19:00", "+02:00"])
+def test_the_last_percent_buys_nothing_for_the_skipped_battery(monkeypatch, now):
+    """28 Dec 2026: Venus 1 was 0.05 kWh short and the plan published 0.27, the
+    reading step it plans short plus a charge past the weekly top. The
+    controller handed the rest to a battery that was not to be filled."""
+    outcome, c = _plan(monkeypatch, now=now, socs=(92.0, 99.0))
+
+    gap = 0.01 * CAPACITY
+    bought = [kwh for _slot, kwh in outcome.booked]
+    assert sum(bought) == pytest.approx(gap, abs=0.001)
+    assert c._dp_weekly_full_at is not None
+
+
+def test_a_full_reading_still_books_its_slot_and_nothing_more(monkeypatch):
+    """100 % read but not complete: the slot stays (the batteries have to say
+    so), without energy for the skipped one."""
+    outcome, _c = _plan(monkeypatch, socs=(40.0, 100.0))
+
+    assert outcome.booked
+    assert 0.0 < sum(kwh for _slot, kwh in outcome.booked) < 0.01
+
+
+def test_what_pays_for_the_skipped_battery_is_still_bought(monkeypatch):
+    """The cheap night also buys what the skipped battery needs for the day."""
+    outcome, _c = _plan(monkeypatch, flat=False, socs=(20.0, 90.0))
+
+    assert sum(kwh for _slot, kwh in outcome.booked) > 0.10 * CAPACITY + 1.0
 
 
 def test_the_plan_still_stores_in_the_skipped_battery(monkeypatch):

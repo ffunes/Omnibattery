@@ -53,6 +53,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "Belasting boven het maximale ontlaadvermogen komt van het net: {carried:.2f} kWh, niet meegerekend in het laden"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Geplande belasting ({name}): {spans} · {kwh:.1f} kWh netafname "
+        "vrijgehouden voor het apparaat, niet voor de batterij"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ Huis en geplande belasting overschrijden de maximale netafname tussen {start} en {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Voorspellend laden: veilige modus",
     "plan.safe.no_forecast": "⚠️ Geen zonneprognose beschikbaar — voorzichtige modus",
@@ -138,6 +146,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(grens {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Plan berekend om {time}",
     "plan.savings": (
         "💰 Geschatte besparing van het plan: ~{saving:.2f} {cost_unit} (ten opzichte van de batterij zonder plan)"
     ),
@@ -346,4 +355,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Snel (2s)",
     "battery_control.speed_normal": "Normaal (3s)",
     "battery_control.speed_conservative": "Conservatief (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "Auto laden: plan voor {name}",
+    "ev.plan.headline": "🚗 Netladen gepland: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ Laden van het net is niet nodig.",
+    "ev.plan.short": "⚠️ Niet haalbaar vóór vertrek: {kwh:.2f} kWh tekort",
+    "ev.plan.reason.max_price": "💶 De overige uren kosten meer dan het laadprijsplafond.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ Niet genoeg tijd vóór vertrek met het beschikbare vermogen."
+    ),
+    "ev.plan.provisional": "⏳ Voorlopig: de prijzen van morgen zijn nog niet gepubliceerd.",
 }

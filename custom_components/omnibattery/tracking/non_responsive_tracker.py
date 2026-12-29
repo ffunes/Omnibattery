@@ -221,11 +221,15 @@ class NonResponsiveTracker:
         if info:
             info["wake_attempted"] = value
 
-    def clear(self, coordinator, *, delivering: bool = True) -> None:
+    def clear(
+        self, coordinator, *, delivering: bool = True,
+        cause: str = "Commanded direction changed",
+    ) -> None:
         """Reset a battery's exclusion state.
 
         ``delivering=False`` resets the episode bookkeeping without claiming the
-        battery is healthy - used on a commanded direction flip, which starts a
+        battery is healthy - used on a commanded direction flip (or the user's
+        retry button, named by ``cause`` in the log), which starts a
         fresh engage grace but proves nothing about delivery. Only a real
         delivery ends the spell the Repair below is timed from, so a fault that
         survives every flip is still surfaced. The spell keeps its reason too:
@@ -254,8 +258,8 @@ class NonResponsiveTracker:
                 )
             elif was_excluded:
                 _LOGGER.info(
-                    "[%s] Commanded direction changed - retrying battery",
-                    coordinator.name,
+                    "[%s] %s - retrying battery",
+                    coordinator.name, cause,
                 )
 
     @staticmethod

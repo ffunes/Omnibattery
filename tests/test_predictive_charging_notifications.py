@@ -37,10 +37,15 @@ from custom_components.omnibattery.const import (
     PREDICTIVE_MODE_TIME_SLOT,
 )
 from custom_components.omnibattery.notifications import (
+    EV_PLAN,
     EXECUTION,
     MODES,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    PREDICTIVE_OFF,
+    SLOT_CONFIRMED,
+    WEEKLY_CHARGE,
     async_notify,
     load_categories,
 )
@@ -254,6 +259,24 @@ def test_changed_plan_notifies_again(monkeypatch, second):
     assert len(_creates(calls)) == 2
 
 
+def test_a_later_check_with_the_same_plan_keeps_the_time_sent(monkeypatch):
+    """D#1105: the time in the card must not turn every check into a notice."""
+    manager, calls = _dedupe_manager(monkeypatch)
+    monkeypatch.setattr(
+        engine_module.notifications,
+        "format_dynamic_pricing_notification",
+        lambda *a, **k: ("needed", f"at {k['calculated_at']:%H:%M}", PLAN_CHARGE),
+    )
+
+    async def _run():
+        for hour in (11, 13):
+            manager._controller._dp_last_eval_at = datetime(2026, 12, 26, hour, 0)
+            await manager._send_dynamic_pricing_notification({}, _plan(((1, 2), 3.0)))
+
+    asyncio.run(_run())
+    assert [c[2]["message"] for c in _creates(calls)] == ["at 11:00"]
+
+
 def test_changed_title_notifies_again(monkeypatch):
     titles = iter(["needed", "not needed"])
     manager, calls = _dedupe_manager(monkeypatch, title=lambda: next(titles))
@@ -310,7 +333,7 @@ def test_turn_off_persists_mutes_and_dismisses_shown_notifications():
     for category, nid in (
         (PLAN_CHARGE, EVAL_ID),
         (PLAN_CHARGE, EVENING_ID),
-        (MODES, f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"),
+        (PREDICTIVE_OFF, f"{NOTIFICATION_ID_PREFIX}predictive_charging_override"),
     ):
         asyncio.run(async_notify(sw.hass, category, nid, "T", "M"))
     calls.clear()
@@ -397,8 +420,13 @@ def test_switch_absent_when_predictive_charging_never_configured():
     [
         (PLAN_CHARGE, "predictive_charging_notifications"),
         (PLAN_INFO, "notify_plan_info"),
+        (PLAN_WARNING, "notify_plan_warning"),
         (EXECUTION, "notify_execution"),
+        (SLOT_CONFIRMED, "notify_slot_confirmed"),
         (MODES, "notify_modes"),
+        (PREDICTIVE_OFF, "notify_predictive_off"),
+        (WEEKLY_CHARGE, "notify_weekly_charge"),
+        (EV_PLAN, "notify_ev_plan"),
     ],
 )
 def test_category_switch_identity(category, key):
@@ -421,17 +449,34 @@ def _setup(data):
     return added
 
 
-def test_setup_adds_four_switches_with_predictive_configured():
+def test_mode_notices_go_through_their_own_switch():
+    """Predictive off and manual mode no longer share one category."""
+    src = Path("custom_components/omnibattery/switch.py").read_text(encoding="utf-8")
+    for category, notice in (("PREDICTIVE_OFF", "predictive_charging_override"),
+                             ("MODES", "manual_mode_active")):
+        sent = r'async_notify\(\s*self\.hass,\s*' + category + r',\s*f"\{NOTIFICATION_ID_PREFIX\}' + notice
+        assert re.search(sent, src), notice
+
+
+_PREDICTIVE_ONLY = (PLAN_CHARGE, PLAN_INFO, PLAN_WARNING, EXECUTION, SLOT_CONFIRMED, PREDICTIVE_OFF)
+
+
+def test_setup_adds_the_switches_with_predictive_configured():
     added = _setup({CONF_ENABLE_PREDICTIVE_CHARGING: False})
-    for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION, MODES):
+    for category in (*_PREDICTIVE_ONLY, MODES, WEEKLY_CHARGE):
         assert _count(added, category) == 1
+    assert _count(added, EV_PLAN) == 0
 
 
-def test_setup_adds_only_modes_without_predictive():
+def test_setup_adds_only_manual_and_weekly_without_predictive():
     added = _setup({})
-    assert _count(added, MODES) == 1
-    for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION):
+    assert _count(added, MODES) == _count(added, WEEKLY_CHARGE) == 1
+    for category in (*_PREDICTIVE_ONLY, EV_PLAN):
         assert _count(added, category) == 0
+
+
+def test_setup_adds_the_ev_plan_switch_with_a_charger():
+    assert _count(_setup({"chargers": [{"charger_key": "k"}]}), EV_PLAN) == 1
 
 
 def test_turning_off_execution_persists_all_keys_with_others_unchanged():
@@ -495,6 +540,72 @@ def test_changed_room_orders_notify_again(monkeypatch):
 
     asyncio.run(_run())
     assert len(_creates(calls)) == 2
+
+
+def _car(start_h, end_h, *, second=0):
+    from custom_components.omnibattery.pricing.planned_load import (
+        STATUS_NO_PLAN,
+        STATUS_VALID,
+        PlannedLoad,
+        PlannedPiece,
+    )
+
+    piece = PlannedPiece(datetime(2999, 1, 2, start_h, 0, second), datetime(2999, 1, 2, end_h, 0), 3600.0)
+    return (PlannedLoad("Wallbox", STATUS_VALID, pieces=(piece,)), PlannedLoad("Dryer", STATUS_NO_PLAN))
+
+
+def test_engine_hands_the_planned_loads_and_the_cap_notice_to_the_formatter(monkeypatch):
+    manager, controller, _calls = _muted_manager(monkeypatch)
+    seen = {}
+
+    def _capture(*a, **k):
+        seen.update(k)
+        return ("title", "message", PLAN_CHARGE)
+
+    monkeypatch.setattr(engine_module.notifications, "format_dynamic_pricing_notification", _capture)
+    over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
+    from dataclasses import replace
+
+    from custom_components.omnibattery.pricing.planned_load import PlannedPiece
+
+    wallbox, dryer = _car(1, 4)
+    sun = PlannedPiece(datetime(2999, 1, 1, 12, 0), datetime(2999, 1, 1, 13, 0), 2000.0, sun=True)
+    controller._dp_planned_loads = (replace(wallbox, pieces=(sun, *wallbox.pieces)), dryer)
+    controller._dp_planned_overruns = over
+
+    asyncio.run(manager._send_dynamic_pricing_notification({}, None))
+
+    # Only a load with pieces: its grid stretches and the energy reserved
+    # there, not what it takes from the sun.
+    assert seen["planned_loads"] == (
+        ("Wallbox", ((datetime(2999, 1, 2, 1, 0), datetime(2999, 1, 2, 4, 0)),), pytest.approx(10.8)),
+    )
+    assert seen["planned_overruns"] == over
+
+
+def test_a_planned_load_that_only_moves_does_not_notify_again(monkeypatch):
+    """A planned load that moves and leaves what the battery buys and sells as
+    it was is no new plan. A new cap notice is (there the battery ends up
+    covering part of the device), and so is a load that appears or goes."""
+    manager, calls = _dedupe_manager(monkeypatch)
+    controller = manager._controller
+    over = ((datetime(2999, 1, 2, 2, 0), datetime(2999, 1, 2, 3, 0)),)
+
+    async def _run():
+        for loads, overruns in (
+            (_car(1, 4), ()),
+            (_car(1, 4, second=20), ()),
+            (_car(2, 4), ()),  # an hour into its charge
+            (_car(2, 5), ()),  # moved to end an hour later
+            (_car(2, 5), over),
+            ((), over),  # the device dropped its plan
+        ):
+            controller._dp_planned_loads = loads
+            controller._dp_planned_overruns = overruns
+            await manager._send_dynamic_pricing_notification({}, None)
+
+    asyncio.run(_run())
+    assert len(_creates(calls)) == 3
 
 
 def test_engine_hands_the_published_plan_saving_to_the_formatter(monkeypatch):

@@ -238,6 +238,65 @@ def test_a_held_slot_blocks_the_discharge_through_the_reserve_blocker():
     assert blocks == {}
 
 
+def test_a_slot_charged_to_its_end_holds_once_it_is_done_early(clock):
+    """#1075: the house drew less than forecast, so a slot planned to charge
+    until it ends reached its target early and the battery covered the house
+    until the next slot charged at the same price. Through the real stop: done
+    early, the rest of the slot is held; the next slot is entered and charges."""
+    from types import SimpleNamespace
+
+    battery = _Battery(20.0)
+    a, b, c = _slots(_at(9, 30), [0.116, 0.116, 0.116])
+    ctrl = _controller(
+        battery,
+        _decision(2.5),
+        _schedule(
+            dict.fromkeys((a, b, c), SLOT_PURPOSE_DEFICIT),
+            slot_energy_targets_kwh={a: 1.0, b: 1.5, c: 1.0},
+            slot_charge_to_end=frozenset({a, b, c}),
+            chronological_planning_active=True,
+        ),
+    )
+    blocks = {}
+    ctrl._dp_plan_holds = frozenset()
+    ctrl._discharge_reserve_mgr = SimpleNamespace(dynamic_pricing_active=lambda: True)
+    ctrl.set_discharge_block = lambda source, reason, details=None, coordinator=None: (
+        blocks.__setitem__(source, coordinator.name)
+    )
+    ctrl.remove_discharge_block = lambda source, coordinator=None: blocks.pop(source, None)
+    manager = _manager(ctrl, _balance(battery, 4.5))
+
+    def cycle():
+        ChargeDischargeController._refresh_price_reserve_blocks(ctrl)
+        _run(manager)
+
+    cycle()
+    assert ctrl.grid_charging_active is True and blocks == {}  # charging: not held
+    battery.soc = 31.0  # the quota and its step, ten minutes in
+    clock.value = a.start + timedelta(minutes=10)
+    cycle()
+    assert ctrl._current_price_slot_active is False
+    cycle()
+    assert blocks == {"price_reserve": "b1"}
+    assert ctrl._plan_hold_status["held_until"] == a.end.isoformat()
+    # The previous allocator planned (no holds published): nothing is held.
+    ctrl._dp_plan_holds = None
+    cycle()
+    assert blocks == {}
+    ctrl._dp_plan_holds = frozenset()
+    clock.value = b.start
+    cycle()
+    assert ctrl._active_dynamic_price_slot == b and ctrl.grid_charging_active is True
+    assert blocks == {}
+    # A slot with nothing left to buy when it starts (the battery is full) is
+    # held whole: the plan never discharged there either.
+    battery.soc = 95.0
+    clock.value = c.start
+    cycle()
+    cycle()
+    assert ctrl._current_price_slot_active is False and blocks == {"price_reserve": "b1"}
+
+
 def _hold_controller(holds, now, *, guard=None, discharging=(), dynamic_pricing=True):
     from types import SimpleNamespace
 
@@ -1427,3 +1486,21 @@ def test_the_paid_hold_start_check_takes_an_aware_now(monkeypatch):
     )
     assert projection.plan is not None
     assert manager._planner_fallback_logged is False
+
+
+def test_room_prices_use_each_days_own_reference(monkeypatch):
+    """PR #1091: Smart Pre-Discharge sells tomorrow above tomorrow's average, not today's."""
+    from custom_components.omnibattery.pricing.engine import PricingManager
+    from tests import test_predictive_sweep as sw
+
+    tomorrow = (sw.DAY + timedelta(days=1)).date()
+    monkeypatch.setattr(PricingManager, "_dp_price_discharge_threshold", lambda self: 0.15)
+    monkeypatch.setattr(
+        PricingManager, "_dp_price_discharge_references",
+        lambda self, now, fallback: lambda day: 0.25 if day == tomorrow else fallback,
+    )
+    outcome, _c = _room_engine(
+        monkeypatch, case=("1x10k-800", 15, "flat0.4", "neg-noon", True, "sunny", "09:00"))
+    prices = {s.start: s.price for s in outcome.request.price_slots}
+    room = [t for t in outcome.request.room_export_prices if t.date() == tomorrow]
+    assert room and all(prices[t] > 0.25 for t in room)

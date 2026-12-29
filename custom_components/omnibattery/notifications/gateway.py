@@ -8,26 +8,44 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from ..const import (
+    CONF_NOTIFY_EV_PLAN_ENABLED,
     CONF_NOTIFY_EXECUTION_ENABLED,
     CONF_NOTIFY_MODES_ENABLED,
     CONF_NOTIFY_PLAN_INFO_ENABLED,
+    CONF_NOTIFY_PLAN_WARNING_ENABLED,
+    CONF_NOTIFY_PREDICTIVE_OFF_ENABLED,
+    CONF_NOTIFY_SLOT_CONFIRMED_ENABLED,
+    CONF_NOTIFY_WEEKLY_CHARGE_ENABLED,
     CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED,
     DOMAIN,
 )
 
 PLAN_CHARGE = "plan_charge"
-PLAN_INFO = "plan_info"
-EXECUTION = "execution"
-MODES = "modes"
+PLAN_INFO = "plan_info"  # no charge needed, cheapest hours, cheaper to import
+PLAN_WARNING = "plan_warning"  # waiting for prices, no slots, safe mode, postponed
+EXECUTION = "execution"  # charging started
+SLOT_CONFIRMED = "slot_confirmed"
+MODES = "modes"  # manual mode; the name is the stored key and the entity id
+PREDICTIVE_OFF = "predictive_off"
+WEEKLY_CHARGE = "weekly_charge"
+EV_PLAN = "ev_plan"
 HEALTH = "health"
 
-# HEALTH is absent on purpose: alarms and failures cannot be muted.
-CATEGORY_KEYS = {
-    PLAN_CHARGE: CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED,
-    PLAN_INFO: CONF_NOTIFY_PLAN_INFO_ENABLED,
-    EXECUTION: CONF_NOTIFY_EXECUTION_ENABLED,
-    MODES: CONF_NOTIFY_MODES_ENABLED,
+# category: (entry key, the category it follows while its own key is missing).
+# A category comes after the one it follows. HEALTH is absent on purpose:
+# alarms and failures cannot be muted.
+_CATEGORIES = {
+    PLAN_CHARGE: (CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED, None),
+    PLAN_INFO: (CONF_NOTIFY_PLAN_INFO_ENABLED, PLAN_CHARGE),
+    PLAN_WARNING: (CONF_NOTIFY_PLAN_WARNING_ENABLED, PLAN_INFO),
+    EXECUTION: (CONF_NOTIFY_EXECUTION_ENABLED, PLAN_CHARGE),
+    SLOT_CONFIRMED: (CONF_NOTIFY_SLOT_CONFIRMED_ENABLED, EXECUTION),
+    MODES: (CONF_NOTIFY_MODES_ENABLED, None),
+    PREDICTIVE_OFF: (CONF_NOTIFY_PREDICTIVE_OFF_ENABLED, MODES),
+    WEEKLY_CHARGE: (CONF_NOTIFY_WEEKLY_CHARGE_ENABLED, MODES),
+    EV_PLAN: (CONF_NOTIFY_EV_PLAN_ENABLED, PLAN_CHARGE),
 }
+CATEGORY_KEYS = {category: key for category, (key, _follows) in _CATEGORIES.items()}
 
 
 def _store(hass: HomeAssistant) -> dict | None:
@@ -39,20 +57,18 @@ def _store(hass: HomeAssistant) -> dict | None:
 
 
 def _resolve(data: Mapping) -> dict:
-    plan_charge = bool(data.get(CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED, True))
-    return {
-        PLAN_CHARGE: plan_charge,
-        PLAN_INFO: bool(data.get(CONF_NOTIFY_PLAN_INFO_ENABLED, plan_charge)),
-        EXECUTION: bool(data.get(CONF_NOTIFY_EXECUTION_ENABLED, plan_charge)),
-        MODES: bool(data.get(CONF_NOTIFY_MODES_ENABLED, True)),
-    }
+    resolved: dict = {}
+    for category, (key, follows) in _CATEGORIES.items():
+        resolved[category] = bool(data.get(key, resolved[follows] if follows else True))
+    return resolved
 
 
 def load_categories(hass: HomeAssistant, data: Mapping) -> None:
     """Read the category switches from the entry data into hass.data.
 
-    A missing plan-info or execution key follows the plan-charge key, so
-    installs that muted notifications before keep them muted; modes default on.
+    A missing key follows the category it was split from (``_CATEGORIES``), so
+    installs that muted notifications before keep them muted; plan-charge and
+    modes default on.
     """
     store = _store(hass)
     if store is None:
@@ -111,7 +127,7 @@ async def async_dismiss(hass: HomeAssistant, notification_id: str) -> None:
 async def async_set_category_enabled(
     hass: HomeAssistant, entry: ConfigEntry, category: str, enabled: bool
 ) -> None:
-    """Switch a category on or off, persist all four keys (ends the inheritance), clear its notices."""
+    """Switch a category on or off, persist every key (ends the inheritance), clear its notices."""
     if category not in CATEGORY_KEYS:
         raise ValueError(f"Category {category!r} cannot be switched")
     store = _store(hass)
@@ -119,7 +135,7 @@ async def async_set_category_enabled(
         load_categories(hass, entry.data)
     if store is not None:
         store["notification_categories"][category] = enabled
-    # All four keys: the load-time inheritance must only seed missing keys.
+    # Every key: the load-time inheritance must only seed missing keys.
     if store is not None:
         current = dict(store["notification_categories"])
     else:

@@ -10,6 +10,7 @@ phases move out of the coordinator and control loop:
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -112,7 +113,7 @@ def test_capability_envelope_uses_hardware_ceiling_not_user_limit():
     assert drv.capabilities.max_discharge_power_w == 2500
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_no_hardware_power_floor(version):
     """min_*_power_w must come from the setpoint registers (min 0), not from
     max_charge_power's min (800 W on v2/v3). The latter is only the lowest
@@ -186,7 +187,7 @@ def test_alarm_registers_capability_derived_from_definitions():
     assert with_alarm.has_alarm_registers is True
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_rs485_control_capability(version):
     assert _driver(version).capabilities.has_rs485_control is True
 
@@ -278,7 +279,7 @@ def test_capabilities_use_version_loaded_definitions():
     assert v2.has_alarm_registers is True
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 def test_marstek_daily_energy_is_derived_from_lifetime_counters(version):
     """Every Marstek model uses the same software-derived daily counters."""
     drv = MarstekModbusDriver("1.2.3.4", 502, version, client=_fake_client())
@@ -438,6 +439,313 @@ async def test_read_telemetry_timeout_omits_block_members_without_fallback():
     client.async_read_block.assert_awaited_once()
     assert client.async_read_register.await_count == 0  # no per-register retry
     assert snap == {}  # failed block -> members omitted, not None
+
+
+# ----------------------------------------------------------------------
+# BMS CAN-silence zero-placeholder guard (Venus E v3 firmware 151)
+# ----------------------------------------------------------------------
+async def test_v3_bms_silence_flags_zero_placeholders_and_recovers(caplog):
+    """v3 flags zero BMS placeholders, survives partial silence, and recovers."""
+    import logging
+
+    drv = _driver("v3")
+
+    with caplog.at_level(logging.INFO):
+        # 1. Live 37007/37008 establish healthy SOC before silence hits.
+        assert (
+            drv.untrusted_telemetry_keys(
+                {"max_cell_voltage": 3320, "min_cell_voltage": 3315, "battery_soc": 65}
+            )
+            == frozenset()
+        )
+
+        # 2. Zeroed 37007/37008 arm silence and log WARNING once.
+        silent_snap = {
+            "battery_total_energy": 0,
+            "battery_voltage": 0,
+            "max_cell_voltage": 0,
+            "min_cell_voltage": 0,
+            "battery_power": 0,
+            **{f"cell_{n}_voltage": 0 for n in range(1, 17)},
+        }
+        flagged = drv.untrusted_telemetry_keys(silent_snap)
+        assert flagged == {
+            "battery_total_energy",
+            "battery_voltage",
+            "max_cell_voltage",
+            "min_cell_voltage",
+            *(f"cell_{n}_voltage" for n in range(1, 17)),
+        }
+        assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == {"battery_soc"}
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+
+        # 3. Partial silence: non-zero 30100 / 32105 must NOT oscillate the silence flag.
+        assert (
+            drv.untrusted_telemetry_keys(
+                {"battery_voltage": 5120, "battery_total_energy": 5120}
+            )
+            == frozenset()
+        )
+        assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == {"battery_soc"}
+        assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
+        assert len([r for r in caplog.records if r.levelno == logging.INFO]) == 0
+
+        # 4. Recovery via live extrema clears silence and logs INFO once.
+        assert (
+            drv.untrusted_telemetry_keys(
+                {"max_cell_voltage": 3320, "min_cell_voltage": 3315}
+            )
+            == frozenset()
+        )
+        infos = [r for r in caplog.records if r.levelno == logging.INFO]
+        assert len(infos) == 1
+
+    # Normal low-SOC drain (5% -> 0%) is accepted cleanly.
+    assert drv.untrusted_telemetry_keys({"battery_soc": 5}) == frozenset()
+    assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == frozenset()
+
+    # Sudden 65% -> 0% drop while 37007/37008 stays live provisionally holds one
+    # zero poll (covering the 5s/2s group timing gap), then accepts a second zero.
+    assert drv.untrusted_telemetry_keys({"battery_soc": 65}) == frozenset()
+    assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == {"battery_soc"}
+    assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == frozenset()
+
+    # Mixed live+zero liveness flags only the zero without arming silence.
+    assert drv.untrusted_telemetry_keys(
+        {"max_cell_voltage": 3350, "min_cell_voltage": 0}
+    ) == {"min_cell_voltage"}
+    assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == frozenset()
+
+    # Out-of-range SOC is always flagged; connect() resets silence & SOC state.
+    for bad_soc in (-1, 101, 65535):
+        assert drv.untrusted_telemetry_keys({"battery_soc": bad_soc}) == {"battery_soc"}
+    drv.untrusted_telemetry_keys({"max_cell_voltage": 0, "min_cell_voltage": 0})
+    drv._client.async_connect = AsyncMock(return_value=True)
+    assert await drv.connect() is True
+    assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == frozenset()
+
+
+def test_v3_bms_silence_hold_and_recovery_grace_windows(monkeypatch, caplog):
+    """Hold stops after 300 s (keeping capacity safe); SOC 0 stays guarded 30 s post-recovery."""
+    import logging
+    from custom_components.omnibattery.drivers.marstek import (
+        _BMS_RECOVERY_SOC_GRACE_S,
+        _MAX_BMS_SILENCE_HOLD_S,
+    )
+
+    now = {"t": 1000.0}
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.marstek.time.monotonic",
+        lambda: now["t"],
+    )
+    drv = _driver("v3")
+
+    with caplog.at_level(logging.INFO):
+        assert drv.untrusted_telemetry_keys(
+            {"max_cell_voltage": 0, "min_cell_voltage": 0}
+        ) == {"max_cell_voltage", "min_cell_voltage"}
+
+        now["t"] = 1000.0 + _MAX_BMS_SILENCE_HOLD_S - 1.0
+        assert drv.untrusted_telemetry_keys(
+            {
+                "battery_soc": 0,
+                "battery_voltage": 0,
+                "battery_total_energy": 0,
+                "max_cell_voltage": 0,
+                "min_cell_voltage": 0,
+                "cell_1_voltage": 0,
+            }
+        ) == {
+            "battery_soc",
+            "battery_voltage",
+            "battery_total_energy",
+            "max_cell_voltage",
+            "min_cell_voltage",
+            "cell_1_voltage",
+        }
+
+        # Once hold expires, live BMS telemetry surfaces so a lasting fault is visible,
+        # while static nominal capacity (battery_total_energy) and out-of-range SOC stay guarded.
+        now["t"] = 1000.0 + _MAX_BMS_SILENCE_HOLD_S
+        assert drv.untrusted_telemetry_keys(
+            {
+                "battery_soc": 0,
+                "battery_voltage": 0,
+                "battery_total_energy": 0,
+                "max_cell_voltage": 0,
+                "min_cell_voltage": 0,
+                "cell_1_voltage": 0,
+            }
+        ) == {"battery_total_energy"}
+        assert drv.untrusted_telemetry_keys({"battery_soc": 101}) == {"battery_soc"}
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert len(warnings) == 2
+
+        # After 37007/37008 recover, SOC = 0 remains suppressed throughout the staged
+        # recovery grace window (well beyond a single 5 s poll), then opens at expiry.
+        now["t"] = 1400.0
+        assert (
+            drv.untrusted_telemetry_keys(
+                {"max_cell_voltage": 3320, "min_cell_voltage": 3315}
+            )
+            == frozenset()
+        )
+        for dt_s in (2.0, 8.0, 15.0, _BMS_RECOVERY_SOC_GRACE_S - 0.5):
+            now["t"] = 1400.0 + dt_s
+            assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == {"battery_soc"}
+
+        now["t"] = 1400.0 + _BMS_RECOVERY_SOC_GRACE_S
+        assert drv.untrusted_telemetry_keys({"battery_soc": 0}) == frozenset()
+
+        # Holding also works normally on a subsequent silence episode.
+        assert drv.untrusted_telemetry_keys(
+            {"max_cell_voltage": 0, "min_cell_voltage": 0, "battery_soc": 0}
+        ) == {"max_cell_voltage", "min_cell_voltage", "battery_soc"}
+
+
+@pytest.mark.parametrize("version", ["v2", "vA", "vD"])
+def test_non_v3_marstek_models_do_not_flag_bms_placeholders(version):
+    drv = _driver(version)
+    assert (
+        drv.untrusted_telemetry_keys(
+            {
+                "max_cell_voltage": 0,
+                "min_cell_voltage": 0,
+                "battery_total_energy": 0,
+                "battery_soc": 0,
+            }
+        )
+        == frozenset()
+    )
+
+
+async def test_coordinator_holds_v3_bms_values_without_reconnect_storm_during_can_silence(
+    monkeypatch,
+):
+    """Staggered 2 s/5 s/30 s schedules across onset and staged recovery without reconnects.
+
+    Simulates 1.8 s between poll starts (coordinator's 1.5 s ``update_interval``
+    plus ~0.3 s of v3 Modbus frames) so 37007/37008 (2 s) and battery_soc (5 s)
+    slip out of phase both when silence begins and when registers recover.
+    """
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.omnibattery.infra.coordinator import (
+        MarstekVenusDataUpdateCoordinator,
+    )
+
+    clock = {"t": 0.0}
+    base_utc = datetime(2026, 7, 1, 12, 0, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(
+        "homeassistant.util.dt.utcnow",
+        lambda: base_utc + timedelta(seconds=clock["t"]),
+    )
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.marstek.time.monotonic",
+        lambda: 1000.0 + clock["t"],
+    )
+
+    # Start healthy so live readings seed prior SOC and coordinator.data.
+    reads = {
+        37007: 3320,  # max_cell_voltage (high = 2 s)
+        37008: 3315,  # min_cell_voltage (high = 2 s)
+        37005: 65,    # battery_soc (medium = 5 s, critical)
+        32105: 5120,  # battery_total_energy (low = 30 s)
+        30001: 120,   # battery_power (high = 2 s)
+    }
+    register_calls: list[int] = []
+    client = _fake_client()
+
+    async def _read_block(start: int, count: int, **_k):
+        addrs = range(start, start + count)
+        if all(addr in reads for addr in addrs):
+            return [reads[addr] & 0xFFFF for addr in addrs]
+        return None
+
+    async def _read_register(register, *_a, **_k):
+        register_calls.append(register)
+        return reads.get(register)
+
+    client.async_read_block = AsyncMock(side_effect=_read_block)
+    client.async_read_register = AsyncMock(side_effect=_read_register)
+    drv = MarstekModbusDriver("1.2.3.4", 502, "v3", client=client)
+
+    kept_groups = {
+        ("max_cell_voltage", "min_cell_voltage"),
+        ("battery_soc",),
+        ("battery_total_energy",),
+        ("battery_power",),
+    }
+    drv._read_groups = [g for g in drv.read_groups if g.keys in kept_groups]
+
+    registry = SimpleNamespace(async_get_entity_id=lambda *args: None, entities={})
+    coordinator = SimpleNamespace(
+        name="Battery",
+        host="192.0.2.10",
+        device_key="192.0.2.10_1",
+        driver=drv,
+        _def_by_key={d["key"]: d for d in drv.all_definitions},
+        _get_entity_type=lambda definition, fallback_key=None: "sensor",
+        _entity_registry=registry,
+        _is_shutting_down=False,
+        _suspension_reset_time=None,
+        _last_update_times={},
+        _critical_group_failures={},
+        boost_fast_poll_until=0.0,
+        lock=asyncio.Lock(),
+        _consecutive_failures=0,
+        _max_failures_before_reconnect=3,
+        _max_failures_before_suspend=10,
+        _is_connected=True,
+        data={},
+        async_reconnect_fresh=AsyncMock(return_value=True),
+        capabilities=drv.capabilities,
+        battery_capacity_kwh=5.12,
+        _alarm_notifier=SimpleNamespace(check=AsyncMock()),
+        reload_entry_when_reachable=False,
+    )
+
+    # Ticks 0.0, 1.8, 3.6 s: all healthy; at 3.6 s block_37007 runs and battery_soc waits.
+    for t in (0.0, 1.8, 3.6):
+        clock["t"] = t
+        await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    # CAN silence starts between 3.6 s and 5.4 s: at t = 5.4 s, block_37007 is skipped
+    # (1.8 < 2 s) so battery_soc = 0 arrives alone before block_37007 notices.
+    reads.update({37007: 0, 37008: 0, 37005: 0, 32105: 0, 30001: 0})
+    for t in (5.4, 7.2, 9.0, 10.8, 12.6, 14.4, 16.2):
+        clock["t"] = t
+        await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+        assert coordinator.data["battery_soc"] == 65
+
+    assert coordinator.data["max_cell_voltage"] == 3.32
+    assert coordinator.data["min_cell_voltage"] == 3.315
+    assert coordinator.data["battery_total_energy"] == 5.12
+    assert coordinator.data["battery_power"] == 0
+    assert coordinator._critical_group_failures == {}
+    coordinator.async_reconnect_fresh.assert_not_awaited()
+    # Low-interval capacity register (32105, 30 s) was only queried at t = 0.0 s.
+    assert register_calls.count(32105) == 1
+
+    # Staged recovery: 37007/37008 and 32105 recover at t = 40.0 while 37005 lags by
+    # > 6 s (still reading 0 at 40.0 and 45.4 s) before refilling to 64 at 52.0 s.
+    reads.update({37007: 3340, 37008: 3330, 32105: 5250})
+    for t in (40.0, 45.4):
+        clock["t"] = t
+        await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+        assert coordinator.data["battery_soc"] == 65
+
+    assert coordinator.data["max_cell_voltage"] == 3.34
+    assert coordinator.data["min_cell_voltage"] == 3.33
+    assert coordinator.data["battery_total_energy"] == 5.25
+
+    reads[37005] = 64
+    clock["t"] = 52.0
+    await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+    assert coordinator.data["battery_soc"] == 64
+    assert register_calls.count(32105) == 2
 
 
 # ----------------------------------------------------------------------
@@ -625,7 +933,7 @@ async def test_write_control_resolves_key_to_register():
     client.async_write_register.assert_awaited_once_with(reg, 2)
 
 
-@pytest.mark.parametrize("version", ["v2", "v3", "vA", "vD"])
+@pytest.mark.parametrize("version", ["v2", "v3", "vEMax", "vA", "vD"])
 async def test_write_control_writes_user_work_mode(version):
     """User work mode is a writable register on every supported model."""
     client = _fake_client()
@@ -1277,7 +1585,7 @@ def test_per_attempt_timeout_reaches_the_client(monkeypatch):
         _fake_client_factory,
     )
 
-    for version in ("v2", "v3", "vA", "vD"):
+    for version in ("v2", "v3", "vEMax", "vA", "vD"):
         MarstekModbusDriver("1.2.3.4", 502, version)
         assert captured["timeout"] == READ_TIMEOUT_S[version], version
 
@@ -1336,3 +1644,111 @@ async def test_apply_config_writes_a_setting_it_cannot_read():
     )
 
     assert client.async_write_register.await_count == 2
+
+
+def test_v3_driver_counts_backup_port_inflow_as_charge():
+    """A grid former charging from its island: port negative, state Charge or Backup."""
+    driver = _driver("v3")
+    fresh = frozenset({"ac_offgrid_power"})
+
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -1656, "inverter_state": 2}, fresh) == 1656.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -900, "inverter_state": 4}, fresh) == 900.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": 300, "inverter_state": 4}, fresh) == 0.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -500, "inverter_state": 6}, fresh) == 0.0
+    assert driver.supplemental_charge_power_w({"ac_offgrid_power": -500, "inverter_state": 2}, frozenset()) is None
+
+
+@pytest.mark.parametrize("version", ["v2", "vA", "vD"])
+def test_other_marstek_models_do_not_supplement_charge(version):
+    assert _driver(version).supplemental_charge_power_w(
+        {"ac_offgrid_power": -1000, "inverter_state": 2},
+        frozenset({"ac_offgrid_power"}),
+    ) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("version", ["v2", "v3"])
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes(version):
+    """Connect, polling, reconcile, RS485 readback and close never write."""
+    client = _fake_client()
+    client.async_read_block = AsyncMock(side_effect=lambda start, count, **_: [0] * count)
+    driver = MarstekModbusDriver("1.2.3.4", 502, version, client=client)
+    driver.read_only = True
+
+    await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            data = await driver.read_telemetry(list(group.keys))
+            for reason in ("init", "connect", "read_group", "poll"):
+                driver.reconcile(data, reason=reason)
+    await driver.get_rs485_control()  # reads 0: RS485 control mode is not enabled
+    await driver.close()
+
+    client.async_write_register.assert_not_called()
+
+
+# ----------------------------------------------------------------------
+# Venus E Max: a v3 with 3600 W, an 800/3600 W selector and 10 cells (D#1076)
+# ----------------------------------------------------------------------
+def test_venus_e_max_is_a_v3_with_its_own_power_and_cells():
+    v3 = MarstekModbusDriver("1.2.3.4", 502, "v3", client=_fake_client())
+    emax = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=_fake_client())
+
+    assert emax.model_label == "Venus E Max"
+    assert REGISTER_MAP["vEMax"] == REGISTER_MAP["v3"]
+    assert emax.capabilities == replace(
+        v3.capabilities, max_charge_power_w=3600, max_discharge_power_w=3600
+    )
+    assert MarstekModbusDriver.traits_for(
+        {"battery_version": "vEMax"}
+    ) == MarstekModbusDriver.traits_for({"battery_version": "v3"})
+    assert emax.supplemental_discharge_dependency_keys
+
+    # Cells 11-16 always read 0 on this pack: they must not be polled at all.
+    missing = {d["key"] for d in v3.all_definitions} - {
+        d["key"] for d in emax.all_definitions
+    }
+    assert missing == {f"cell_{n}_voltage" for n in range(11, 17)}
+
+    assert {d["key"]: d["max"] for d in emax.number_definitions} == dict.fromkeys(
+        ("set_charge_power", "set_discharge_power", "max_charge_power", "max_discharge_power"),
+        3600,
+    )
+    assert {d["max"] for d in v3.number_definitions} == {2500}  # the v3 table is untouched
+
+
+@pytest.mark.parametrize("key", ["max_charge_power", "max_discharge_power"])
+@pytest.mark.parametrize(("requested", "expected"), [(500, 800), (800, 800), (2500, 3600), (3600, 3600)])
+async def test_venus_e_max_power_cap_is_800_or_3600(key, requested, expected):
+    client = _fake_client()
+    drv = _driver("vEMax", client=client)
+
+    assert await drv.write_control(key, requested) is True
+    client.async_write_register.assert_awaited_once_with(REGISTER_MAP["vEMax"][key], expected)
+
+
+@pytest.mark.parametrize(("net", "key"), [(5000, "set_charge_power"), (-5000, "set_discharge_power")])
+async def test_venus_e_max_setpoint_reaches_3600_w(net, key):
+    client = _fake_client()
+    drv = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=client)
+
+    await drv.apply_setpoint(net, read_back=False)
+
+    writes = dict(call.args for call in client.async_write_register.await_args_list)
+    assert writes[REGISTER_MAP["vEMax"][key]] == 3600
+
+
+def test_venus_e_max_holds_bms_values_during_can_silence_like_a_v3():
+    drv = MarstekModbusDriver("1.2.3.4", 502, "vEMax", client=_fake_client())
+
+    assert drv.untrusted_telemetry_keys(
+        {"max_cell_voltage": 0, "min_cell_voltage": 0, "battery_soc": 0}
+    ) == {"max_cell_voltage", "min_cell_voltage", "battery_soc"}
+
+
+def test_the_setup_form_offers_every_supported_version():
+    from custom_components.omnibattery.const import SUPPORTED_VERSIONS
+    from custom_components.omnibattery.drivers.marstek_flow import _model_selector
+
+    offered = [option["value"] for option in _model_selector().config["options"]]
+    assert offered == SUPPORTED_VERSIONS

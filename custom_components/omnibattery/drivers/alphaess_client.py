@@ -26,6 +26,8 @@ _LOGGER = logging.getLogger(__name__)
 class AlphaEssModbusClient(AnkerModbusClient):
     """Thin async Modbus TCP transport for AlphaESS devices."""
 
+    _brand = "AlphaESS"
+
     async def async_write_registers(self, address: int, values: list[int]) -> bool:
         """FC16: write consecutive uint16 holding registers in one request."""
         if self._client is None or not self.connected:

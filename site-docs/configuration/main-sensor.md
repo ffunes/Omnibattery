@@ -29,7 +29,19 @@ Omnibattery uses your grid-power sensor to decide how much the batteries should 
 
 The dashboard energy-flow diagram uses the grid sensor and available battery and solar data. Omnibattery also creates **Home Consumption** by combining those sources; you do not select a separate household-consumption sensor.
 
-Configuring a backup-circuit meter creates **Off-grid Meter Mode**. Turn it on to use that meter for control and grid statistics, and turn it off to return to the main meter. This software switch does not enable the battery's physical backup output (EPS).
+Configuring a backup-circuit meter creates **Off-grid Meter Mode**. Turn it on when the house runs without the grid: control uses that meter, no grid import or export is counted, **Predictive Charging** and **Net Balance** pause and each battery's backup-port power counts as battery power. Turn it off to return to the main meter; with dynamic pricing the plan is rebuilt then. This software switch does not enable the battery's physical backup output (EPS).
+
+**Grid-forming battery (optional)**, in **Options → Sensors**, names the battery whose backup port the off-grid meter measures. While **Off-grid Meter Mode** is on, that battery charges first: the others take only the surplus it leaves and discharge only while it is carrying the house, and the PD grid power target is not used. The rule follows its SOC, counted down from its own maximum SOC (the figures are for a maximum of 100 %; with 80 % they are 70, 65 and 77 %):
+
+| Grid-forming battery SOC | The other batteries |
+|---|---|
+| Below 90 % | Charge only once it charges at its share (88 % of its maximum charge power, less 100 W); discharge while it carries the house |
+| From 90 %, until it drops below 85 % | Take everything above a 300 W trickle to it; do not discharge |
+| From 97 %, until it drops below 90 % | Do not charge; discharge only once it gives more than 300 W |
+
+The grid import limit, its reserve, excluded devices and manual time slots do not apply in island. If the meter or that battery stops reporting, the other batteries stop.
+
+Omnibattery does not limit solar production. **Off-grid Solar Ceiling** gives, in the meter's sign, the power the grid-forming battery's port should not go below: copy it to the target of your solar limiter (for example the dynamic power limiter of OpenDTU-OnBattery), and write nothing while the sensor is unavailable. Without a limiter the battery can receive more than it accepts.
 
 A remaining-today solar forecast becomes available to predictive charging and solar charge delay. External solar production adds the Solar node to the energy-flow diagram when the panels are connected to a separate inverter.
 

@@ -14,9 +14,6 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.omnibattery.const import (
-    CONF_NOTIFY_EXECUTION_ENABLED,
-    CONF_NOTIFY_MODES_ENABLED,
-    CONF_NOTIFY_PLAN_INFO_ENABLED,
     CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED as CONF_PLAN_CHARGE,
     NOTIFICATION_ID_PREFIX,
 )
@@ -26,11 +23,13 @@ from custom_components.omnibattery.drivers.indevolt_notify import IndevoltNotifi
 from custom_components.omnibattery.drivers.marstek_alarms import decode_alarms
 from custom_components.omnibattery.infra.alarm_notifier import AlarmNotifier
 from custom_components.omnibattery.notifications import (
+    CATEGORY_KEYS as CATEGORY_KEY,
     EXECUTION,
     HEALTH,
-    MODES,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    WEEKLY_CHARGE,
     async_set_category_enabled,
     load_categories,
 )
@@ -40,12 +39,6 @@ from custom_components.omnibattery.pricing.engine import PricingManager
 EVAL_ID = f"{NOTIFICATION_ID_PREFIX}predictive_charging_evaluation"
 ALARM_ID = f"{NOTIFICATION_ID_PREFIX}battery_alarm_Battery 1"
 OUTLOOK_ID = wfc._OUTLOOK_NOTIFICATION_ID
-CATEGORY_KEY = {
-    PLAN_CHARGE: CONF_PLAN_CHARGE,
-    PLAN_INFO: CONF_NOTIFY_PLAN_INFO_ENABLED,
-    EXECUTION: CONF_NOTIFY_EXECUTION_ENABLED,
-    MODES: CONF_NOTIFY_MODES_ENABLED,
-}
 ALL_OFF = {key: False for key in CATEGORY_KEY.values()}
 GATEWAY_PN = "custom_components.omnibattery.notifications.gateway.persistent_notification"
 
@@ -115,7 +108,7 @@ def _engine_emitter(formatter, category, send):
     return emit
 
 
-def _modes_emitter(fake):
+def _weekly_emitter(fake):
     """Weekly full charge warns that the sun will not reach 100% (sync callback)."""
     ctrl = SimpleNamespace(
         hass=fake,
@@ -151,8 +144,9 @@ def _send_slot_start(manager):
 EMITTERS = {
     PLAN_CHARGE: (_engine_emitter("format_dynamic_pricing_notification", PLAN_CHARGE, _send_plan), EVAL_ID),
     PLAN_INFO: (_engine_emitter("format_dynamic_pricing_notification", PLAN_INFO, _send_plan), EVAL_ID),
+    PLAN_WARNING: (_engine_emitter("format_dynamic_pricing_notification", PLAN_WARNING, _send_plan), EVAL_ID),
     EXECUTION: (_engine_emitter("format_slot_start_notification", EXECUTION, _send_slot_start), EVAL_ID),
-    MODES: (_modes_emitter, OUTLOOK_ID),
+    WEEKLY_CHARGE: (_weekly_emitter, OUTLOOK_ID),
 }
 
 
@@ -191,10 +185,10 @@ def test_switching_off_clears_that_category_only(fake, category):
     assert entry.data[CATEGORY_KEY[category]] is False
 
 
-def test_switching_off_plan_charge_keeps_a_visible_modes_notice(fake):
+def test_switching_off_plan_charge_keeps_a_visible_weekly_notice(fake):
     load_categories(fake, {})
     EMITTERS[PLAN_CHARGE][0](fake)
-    _modes_emitter(fake)
+    _weekly_emitter(fake)
     asyncio.run(async_set_category_enabled(fake, _entry(), PLAN_CHARGE, False))
     assert visible(fake) == {OUTLOOK_ID}
 
@@ -212,10 +206,10 @@ def test_health_cannot_be_muted(fake):
     assert f"{NOTIFICATION_ID_PREFIX}battery_alarm_Battery 2" in visible(fake)
 
 
-def test_old_key_alone_mutes_execution_but_not_modes(fake):
-    """Only the legacy flag in the entry: execution inherits it, modes stay on."""
+def test_old_key_alone_mutes_execution_but_not_the_weekly_notice(fake):
+    """Only the legacy flag in the entry: execution inherits it, the weekly notice stays on."""
     load_categories(fake, {CONF_PLAN_CHARGE: False})
     EMITTERS[EXECUTION][0](fake)
     assert fake.calls == []
-    _modes_emitter(fake)
+    _weekly_emitter(fake)
     assert visible(fake) == {OUTLOOK_ID}

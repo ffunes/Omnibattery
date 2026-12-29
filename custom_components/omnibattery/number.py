@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .pricing.calculations import solar_forecast_shortfalls
+from .no_battery import entities_for
 from .const import (
     CONFIG_NUMBER_DEFINITIONS,
     DYNAMIC_BOUNDS_SYSTEM_POWER,
@@ -62,6 +63,7 @@ from .drivers.base import (
     KEY_SET_DISCHARGE_POWER,
     can_take_setpoint,
     canonical_key,
+    is_read_only,
     is_observed,
 )
 from .control.pack_soc import effective_min_soc
@@ -106,11 +108,17 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the number platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "number"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     entities = []
 
     # Add Modbus register numbers (per battery)
     for coordinator in coordinators:
+        # A read-only battery gets no control at all, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.number_definitions:
             entities.append(MarstekVenusNumber(coordinator, definition))
 
@@ -210,7 +218,9 @@ async def async_setup_entry(
             continue
         entities.append(ExcludedDeviceExclusionPctNumber(hass, entry, index))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusNumber(CoordinatorEntity, NumberEntity):

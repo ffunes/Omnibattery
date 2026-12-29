@@ -27,9 +27,10 @@
   "issue_tracker": "https://github.com/ffunes/omnibattery/issues",
   "requirements": [
     "numpy>=1.26.0",
+    "ocpp>=2.1.0",
     "pymodbus>=3.8.0"
   ],
-  "version": "2.0.1",
+  "version": "2.1.0",
   "zeroconf": [
     "_modbus._tcp.local."
   ]

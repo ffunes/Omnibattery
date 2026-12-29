@@ -99,12 +99,23 @@ FLOOR_PENALTY_EUR = 100.0
 # above any price; decides, never reported.
 FULL_PENALTY_EUR = FLOOR_PENALTY_EUR
 _FULL_TOL = 1e-6  # "full": within this of the top
+WEEKLY_TOP_ASK = -1.0  # a charge up to the weekly top, no further (not a quota)
 _TOL = 1e-9
 
 
 def _holds(option) -> bool:
     """A hold, or a charge that holds once its target is reached."""
     return option == HOLD or (isinstance(option, tuple) and len(option) > 2)
+
+
+def _solar_power_kw(request, power: float) -> float:
+    """The fleet's power for storing solar surplus: the configured power
+    when the slots charge at a lower, learned one (#1021), never below the
+    slots' own."""
+    solar = request.solar_charge_power_kw
+    if solar is None or not math.isfinite(float(solar)):
+        return power
+    return max(power, float(solar))
 
 
 def _bands(request, cap) -> tuple:
@@ -127,7 +138,17 @@ def _run_margin(request, model, e0, cap) -> timedelta:
     power = request.full_by_power_kw
     if power is None:
         power = request.effective_power_kw
-    hours = model.charge_hours(e0, cap, max(0.0, float(power or 0.0)))
+    power = max(0.0, float(power or 0.0))
+    # A planned load (evcc) up to the window's end takes its mean share of the
+    # import cap. shortcut: a load that takes it all keeps the full-power margin.
+    window = [i for i in request.intervals if request.now <= i.start < request.full_by]
+    reserved = sum(i.reserved_import_kwh for i in window)
+    hours = sum((i.end - i.start).total_seconds() for i in window) / 3600.0
+    if reserved > _TOL and request.grid_ceiling_kw is not None:
+        left = float(request.grid_ceiling_kw) - reserved / hours
+        if left > _TOL:
+            power = min(power, left)
+    hours = model.charge_hours(e0, cap, power)
     if not math.isfinite(hours):
         hours = 0.0
     return timedelta(hours=max(WEEKLY_CHARGE_MARGIN_MIN_H, hours * WEEKLY_CHARGE_MARGIN_RATIO))
@@ -187,8 +208,12 @@ def optimize_charge(
             bands=(),
         )
         power = max(0.0, float(request.effective_power_kw))
+        store = _solar_power_kw(request, power)
         done_quarters = [
-            [dataclasses.replace(q, charge_kwh=power * q.hours) for q in quarters]
+            [dataclasses.replace(
+                q, charge_kwh=store * q.hours,
+                slot_charge_kwh=power * q.hours if store > power else None,
+            ) for q in quarters]
             for _s, quarters, _e in groups
         ]
     layer_model = {False: done_model, True: model}
@@ -252,6 +277,10 @@ def optimize_charge(
     delay = _solar_delay(request, groups, model, fleet)
     risk, room_levels, charge_caps, risk_reserve = _room(request, groups, model, soc_step)
     room_prices = request.room_export_prices or {}
+    # No sale where a planned load (evcc) reserved import: it would end in the
+    # car. Room is still made there: without it the sun spilled more (phase 3).
+    booked = [i.start for i in request.intervals if i.reserved_import_kwh > _TOL]
+    reserved = {s.start for s, _q, _e in groups if any(s.start <= t < s.end for t in booked)}
 
     def menu(slot, quarters, slot_end, pending=False):
         # Inside a risk the grid is held at 0 W: only normal behaviour (and a
@@ -277,7 +306,8 @@ def optimize_charge(
         # Never at a battery price <= 0: paid exports are Smart Pre-Discharge's
         # (its own switch and reserve SOC, design §3), not High-Price Sale's.
         if (not in_risk and not pending and request.sell_allowed and request.sell_power_kw > 0
-                and slot.start in sell_prices and sell_prices[slot.start] > 0):
+                and slot.start in sell_prices and sell_prices[slot.start] > 0
+                and slot.start not in reserved):
             options += [(SELL, request.sell_power_kw), (SELL, request.sell_power_kw / 2)]
         # Make room: the very last, so on a tie nothing is discharged.
         room = (
@@ -293,6 +323,10 @@ def optimize_charge(
         step = max(QUOTA_STEP_KWH, most / (PENDING_MAX_ASKS if pending else MAX_ASKS))
         asks = [(a, False) for a in list(np.arange(step, most, step)) + [most]]
         asks.append((most + max(soc_step, QUOTA_STEP_KWH), True))
+        if pending and weekly_top < cap - _FULL_TOL:
+            # The quotas round up past the weekly top, into the batteries the
+            # run skips: what they get has to pay for itself.
+            asks.insert(0, (WEEKLY_TOP_ASK, True))
         if pending and not reachable and not in_risk:
             # An unreachable top pays no shortfall, so nothing would value
             # its charge: it charges as far as it may (scenario 905). Not in
@@ -334,7 +368,8 @@ def optimize_charge(
         while a weekly charge is pending), then raised to the floor while the
         guaranteed floor is active."""
         model = layer_model[pending]
-        target = model.slot_target(e, ask)
+        target = np.where(np.equal(ask, WEEKLY_TOP_ASK), np.maximum(weekly_top, e),
+                          model.slot_target(e, ask))
         if slot_start in charge_caps and not pending:
             target = np.minimum(target, charge_caps[slot_start])
         return np.maximum(target, floor) if floor > 0 else target
@@ -399,7 +434,7 @@ def optimize_charge(
                 # Making room runs only while the battery is at or above the
                 # slot's level: below it the battery is normal (it stores the
                 # sun surplus up to the level, it covers the house).
-                h_q = q.charge_kwh / max(request.effective_power_kw, _TOL)
+                h_q = q.slot_kwh / max(request.effective_power_kw, _TOL)
                 net = q.house_kwh - q.solar_kwh
                 fill = 0.0
                 if room:
@@ -709,11 +744,17 @@ def optimize_charge(
         ):
             exports.append(slot)
         if option not in (None, HOLD, EXPORT) and not selling and stored > _TOL:
+            quota = _published_quota(
+                model, soc_step, e,
+                None if open_ else float(target_of(e, option[0], slot.start, weekly)), stored)
+            if layer and hit and weekly_top < cap - _FULL_TOL:
+                # Without the step the run was planned short (``e0``): the
+                # controller would give it to the batteries the run skips.
+                # Never 0, which reads as a slot that does not charge.
+                quota = max(quota - (min(usable, cap) - e0), 1e-3)
             allocations.append(SlotAllocation(
                 slot,
-                _published_quota(model, soc_step, e,
-                                 None if open_ else float(target_of(e, option[0], slot.start, weekly)),
-                                 stored),
+                quota,
                 None, "flexible",
                 # Charged to the slot's end or to the top: executing
                 # ``stored`` as a plain quota would stop it early.
@@ -1079,6 +1120,7 @@ def _slot_groups(request: ChronologicalEvaluationRequest):
     power = max(0.0, float(request.effective_power_kw))
     if request.full_by is not None and request.full_by_power_kw is not None:
         power = max(0.0, float(request.full_by_power_kw))
+    store = _solar_power_kw(request, power)
     groups: list = []
     for i in sorted(request.intervals, key=lambda x: x.start):
         if i.start < request.now:
@@ -1100,9 +1142,14 @@ def _slot_groups(request: ChronologicalEvaluationRequest):
             import_price=s.price,
             export_price=float(exports.get(s.start, 0.0) or 0.0),
             grid_charge_allowed=allowed,
-            charge_kwh=power * h,
+            charge_kwh=store * h,
+            slot_charge_kwh=power * h if store > power else None,
             discharge_kwh=BIG if discharge is None else max(0.0, float(discharge)) * h,
-            ceiling_kwh=BIG if ceiling is None or not math.isfinite(float(ceiling)) else max(0.0, float(ceiling)) * h,
+            ceiling_kwh=(
+                BIG if ceiling is None or not math.isfinite(float(ceiling))
+                # A car's booked import narrows the ceiling, never the house.
+                else max(0.0, float(ceiling) * h - i.reserved_import_kwh)
+            ),
             hours=h,
         )
         if groups and groups[-1][0] is s:

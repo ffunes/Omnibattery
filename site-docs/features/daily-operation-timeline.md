@@ -32,9 +32,14 @@ The first local day is divided into quarter-hour cells. Solid curves are measure
 | Green | Solar charged the battery, or the future plan allocates solar to it | Confirmed past flow or planned future flow |
 | Purple | Grid-charge decision | A planned or observed grid charge |
 | Blue | Battery discharge | Energy supplied from the battery |
+| Orange | Grid sale | Battery energy exported on purpose, planned or observed: High-Price Sale or Smart Pre-Discharge. It wins over the other colors, also when part of the energy covers the house |
 | Grey | Grid charging was considered but not needed | An explicit no-charge decision, not missing data |
 | Soft yellow | Solar surplus could charge the battery | An opportunity; it remains yellow until charging is observed |
 | Clock marker | Solar Charge Delay is active | The tooltip includes the estimated release time |
+
+With an excluded device's [planned load](../configuration/excluded-devices.md#planned-load), the dashed **Planned load** curve shows the kWh the plan keeps free on the grid for it in each quarter hour, today and in the next-morning extension.
+
+With a [managed EV charger](../configuration/ev-chargers.md), the **Car** curve shows its energy apart from the home consumption: solid once measured, dashed for the charge planned today.
 
 Closed intervals show observed data. The open interval combines energy measured so far with a projected remainder, while future cells are informational projections from the active consumption and solar profiles, battery state, and selected plan. With Dynamic Pricing they are the published plan's own quarters, up to its last known price. The tooltip labels observed and projected values and shows energy that entered or left the battery.
 

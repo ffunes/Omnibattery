@@ -7,6 +7,7 @@ import functools
 import inspect
 import logging
 import math
+from types import SimpleNamespace
 from typing import Any
 
 import voluptuous as vol
@@ -69,6 +70,7 @@ from .const import (
     CONF_OFFGRID_POWER_SENSOR,
     CONF_OFFGRID_METER_INVERTED,
     CONF_OFFGRID_MODE_ENABLED,
+    CONF_OFFGRID_GRID_FORMER,
     CONF_THREE_PHASE_ENABLED,
     CONF_PHASE_1_CURRENT_SENSOR,
     CONF_PHASE_2_CURRENT_SENSOR,
@@ -77,6 +79,7 @@ from .const import (
     CONF_PHASE_2_FUSE_SIZE,
     CONF_PHASE_3_FUSE_SIZE,
     CONF_BATTERY_PHASE,
+    CONF_BATTERY_READ_ONLY,
     PHASE_L1,
     PHASE_L2,
     PHASE_L3,
@@ -91,6 +94,7 @@ from .const import (
     CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_DELAY_SOC_SETPOINT_ENABLED,
     CONF_BATTERY_VERSION,
+    CONF_DISCHARGE_LAST_BATTERY,
     CONF_PRIMARY_BATTERY,
     CONF_SLAVE_ID,
     DEFAULT_SLAVE_ID,
@@ -115,6 +119,7 @@ from .const import (
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_EPEX,
     PRICE_INTEGRATION_ENTSOE,
+    PRICE_INTEGRATION_ENERPRICE,
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_TIBBER,
@@ -124,6 +129,9 @@ from .const import (
     CONF_TD20_PRICE_VALLE,
     CONF_TD20_EXPORT_PRICE,
     CONF_TD20_WORKDAY_ENTITY,
+    PRICE_INTEGRATION_FIXED_TARIFF,
+    CONF_FIXED_TARIFF_BANDS,
+    CONF_FIXED_TARIFF_BASE_PRICE,
     PRICE_INTEGRATION_ZONNEPLAN,
     PRICE_INTEGRATION_FRANK_ENERGIE,
     CONF_METER_INVERTED,
@@ -142,7 +150,10 @@ from .const import (
     DEFAULT_SLOT_SOC_MAX_CEILING,
     MAX_TIME_SLOTS,
 )
+from .chargers.flow import ChargerOptionsFlowMixin
 from .drivers import registry
+from .no_battery import has_batteries, settings_without_batteries
+from .tracking.savings_tracker import has_price_source
 from .drivers.registry import DEFAULT_BRAND
 from .drivers.setup import (
     FlowKind,
@@ -179,12 +190,14 @@ def _price_integration_options() -> list[str]:
         PRICE_INTEGRATION_CKW,
         PRICE_INTEGRATION_EPEX,
         PRICE_INTEGRATION_ENTSOE,
+        PRICE_INTEGRATION_ENERPRICE,
         PRICE_INTEGRATION_ENERGYZERO,
         PRICE_INTEGRATION_TIBBER,
         PRICE_INTEGRATION_ZONNEPLAN,
         PRICE_INTEGRATION_FRANK_ENERGIE,
         PRICE_INTEGRATION_BE_ELECTRICITY,
         PRICE_INTEGRATION_TD20,
+        PRICE_INTEGRATION_FIXED_TARIFF,
     ]
 
 
@@ -193,12 +206,15 @@ def _price_integration_export_options() -> list[str]:
 
     Tibber is absent: it is service-based and its cache is keyed on the import
     sensor, so it cannot supply a second, independent curve. The 2.0TD tariff
-    has no sensor either; its surplus price is a number in its own step.
+    and the fixed tariff by time bands have no sensor either; their surplus
+    price is a number in their own step.
     """
     return [
         option
         for option in _price_integration_options()
-        if option not in (PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20)
+        if option not in (
+            PRICE_INTEGRATION_TIBBER, PRICE_INTEGRATION_TD20, PRICE_INTEGRATION_FIXED_TARIFF,
+        )
     ]
 
 
@@ -230,6 +246,47 @@ def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> 
             ),
         )] = BooleanSelector()
     return fields
+
+
+_PLANNED_LOAD_KEYS = ("planned_end_sensor", "planned_power_w")
+
+
+def _planned_load_fields(existing: dict[str, Any]) -> dict:
+    """The planned-load fields of an excluded device, pre-filled from ``existing``."""
+    return {
+        vol.Optional("planned_end_sensor", description=_suggested(existing, "planned_end_sensor")):
+            EntitySelector(EntitySelectorConfig(filter=[
+                {"domain": "sensor", "device_class": "timestamp"},
+                {"domain": "input_datetime"},
+                {"domain": "datetime"},
+            ])),
+        vol.Optional("planned_power_w", description=_suggested(existing, "planned_power_w")):
+            NumberSelector(NumberSelectorConfig(
+                min=0, step=1, unit_of_measurement="W", mode=NumberSelectorMode.BOX
+            )),
+    }
+
+
+def _planned_load_input(
+    hass,
+    user_input: dict[str, Any],
+    remaining_demand_sensor: str | None,
+    errors: dict[str, str],
+) -> dict[str, Any]:
+    """Read the planned-load fields, adding any form error to ``errors``.
+
+    An end that brings the plan's slots (ha-evcc, or a ``plan`` attribute)
+    needs neither the power nor the energy: both come with the slots.
+    """
+    from .infra.evcc_plan import carries_plan
+
+    planned = {key: user_input.get(key) or None for key in _PLANNED_LOAD_KEYS}
+    if planned["planned_end_sensor"] and not carries_plan(hass, planned["planned_end_sensor"]):
+        if not planned["planned_power_w"]:
+            errors["planned_power_w"] = "planned_window_needs_power"
+        if not remaining_demand_sensor:
+            errors["remaining_demand_sensor"] = "planned_window_needs_energy"
+    return planned
 
 
 def _td20_schema(existing: dict[str, Any], export_type: str | None = None) -> vol.Schema:
@@ -268,6 +325,41 @@ def _td20_config_from_input(user_input: dict[str, Any]) -> dict[str, Any]:
         key: user_input.get(key)
         for key in (*_TD20_PRICE_KEYS, CONF_TD20_EXPORT_PRICE, CONF_TD20_WORKDAY_ENTITY)
     }
+
+
+def _fixed_tariff_schema(
+    hass: HomeAssistant, existing: dict[str, Any], export_type: str | None = None
+) -> vol.Schema:
+    """Form of the fixed tariff by time bands: priced rows and the price of the rest.
+
+    Prices are typed in Home Assistant's currency and have no ceiling: 2 fits
+    euros, not zloty or crowns. The surplus price and the Workday entity are
+    the 2.0TD keys, asked the same way as in ``_td20_schema``.
+    """
+    price = NumberSelector(
+        NumberSelectorConfig(
+            min=0, step="any", mode=NumberSelectorMode.BOX,
+            unit_of_measurement=f"{hass.config.currency}/kWh".replace("EUR/", "€/"),
+        )
+    )
+    schema = _charging_window_schema_fields(
+        existing.get(CONF_FIXED_TARIFF_BANDS) or [], FIXED_TARIFF_BANDS, price
+    )
+    schema[vol.Required(
+        CONF_FIXED_TARIFF_BASE_PRICE,
+        description=_suggested(existing, CONF_FIXED_TARIFF_BASE_PRICE),
+    )] = price
+    if not export_type:
+        schema[vol.Optional(
+            CONF_TD20_EXPORT_PRICE, description=_suggested(existing, CONF_TD20_EXPORT_PRICE)
+        )] = price
+    schema[vol.Optional(
+        CONF_TD20_WORKDAY_ENTITY, description=_suggested(existing, CONF_TD20_WORKDAY_ENTITY)
+    )] = EntitySelector(
+        EntitySelectorConfig(domain="binary_sensor", integration="workday")
+    )
+    schema.update(_export_sensor_fields(existing, export_type))
+    return vol.Schema(schema)
 
 
 def _price_integration_type_selector(options: list[str] | None = None) -> SelectSelector:
@@ -314,7 +406,7 @@ def _validate_price_sensor(
         if not data or not isinstance(data, (list, tuple)):
             return "no_price_data"
         return None
-    if integration_type == PRICE_INTEGRATION_ENTSOE:
+    if integration_type in (PRICE_INTEGRATION_ENTSOE, PRICE_INTEGRATION_ENERPRICE):
         prices = attrs.get("prices_today")
         if not prices or not isinstance(prices, (list, tuple)):
             return "no_price_data"
@@ -352,6 +444,15 @@ def _export_sensor_errors(
         hass, export_sensor, export_type, allow_service_cache=False
     )
     return {CONF_EXPORT_PRICE_SENSOR: error} if error else {}
+
+
+def _battery_device_key(battery: dict) -> str:
+    """A configured battery's ``coordinator.device_key``."""
+    return device_key_for(
+        battery.get(CONF_HOST),
+        battery.get(CONF_PORT),
+        battery.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID),
+    )
 
 
 def _validate_offgrid_power_sensor(
@@ -598,6 +699,8 @@ _LOGGER = logging.getLogger(__name__)
 _ALL_WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 # How many predictive-charging windows the user may configure.
 MAX_CHARGING_WINDOWS = 3
+# Rows of the fixed tariff by time bands (the fourth is for Octopus Cosy).
+FIXED_TARIFF_BANDS = 4
 
 
 def _setup_brand(brand: str | None) -> str:
@@ -619,31 +722,44 @@ def _normalize_charging_windows(raw) -> list[dict]:
     return list(raw)
 
 
-def _parse_charging_windows(user_input: dict) -> tuple[list[dict], dict]:
-    """Build the windows list from up to MAX_CHARGING_WINDOWS form rows.
+def _parse_charging_windows(
+    user_input: dict, rows: int = MAX_CHARGING_WINDOWS, with_price: bool = False
+) -> tuple[list[dict], dict]:
+    """Build the windows list from up to ``rows`` form rows.
 
     Window 1 is required (enforced by the schema). Rows 2..N are optional: a row
     with neither start nor end is skipped; a row with only one of them is an error.
-    Returns (windows, errors).
+    ``with_price`` rows (the fixed tariff bands) also carry a price, and need all
+    three or none. Returns (windows, errors).
     """
     windows: list[dict] = []
     errors: dict = {}
-    for i in range(1, MAX_CHARGING_WINDOWS + 1):
+    for i in range(1, rows + 1):
         sfx = "" if i == 1 else f"_{i}"
         start = user_input.get(f"start_time{sfx}")
         end = user_input.get(f"end_time{sfx}")
         days = user_input.get(f"days{sfx}", _ALL_WEEKDAYS)
-        if not start and not end:
+        # Zero is a price, so only an absent one is missing.
+        price = user_input.get(f"price{sfx}") if with_price else None
+        if not start and not end and price is None:
             continue
-        if not start or not end:
-            errors[f"start_time{sfx}"] = "incomplete_window"
+        if not start or not end or (with_price and price is None):
+            errors[f"start_time{sfx}"] = "incomplete_band" if with_price else "incomplete_window"
             continue
-        windows.append({"start_time": start, "end_time": end, "days": days})
+        window = {"start_time": start, "end_time": end, "days": days}
+        if with_price:
+            window["price"] = price
+        windows.append(window)
     return windows, errors
 
 
-def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
-    """Schema fragment for the window rows (row 1 required, rows 2..N optional)."""
+def _charging_window_schema_fields(
+    existing_windows: list[dict], rows: int = MAX_CHARGING_WINDOWS, price_selector=None
+) -> dict:
+    """Schema fragment for the window rows (row 1 required, rows 2..N optional).
+
+    With ``price_selector`` every row ends in a price field.
+    """
     days_selector = SelectSelector(
         SelectSelectorConfig(
             options=_ALL_WEEKDAYS,
@@ -653,7 +769,7 @@ def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
         )
     )
     fields: dict = {}
-    for i in range(1, MAX_CHARGING_WINDOWS + 1):
+    for i in range(1, rows + 1):
         sfx = "" if i == 1 else f"_{i}"
         existing = existing_windows[i - 1] if i - 1 < len(existing_windows) else None
         req = vol.Required if i == 1 else vol.Optional
@@ -669,6 +785,10 @@ def _charging_window_schema_fields(existing_windows: list[dict]) -> dict:
             fields[req(f"start_time{sfx}")] = TimeSelector()
             fields[req(f"end_time{sfx}")] = TimeSelector()
             fields[vol.Optional(f"days{sfx}", default=_ALL_WEEKDAYS)] = days_selector
+        if price_selector is not None:
+            fields[req(f"price{sfx}", description=_suggested(existing or {}, "price"))] = (
+                price_selector
+            )
     return fields
 
 
@@ -720,12 +840,15 @@ def _battery_scope_options(battery_configs: list[dict]) -> list[dict]:
 
 
 def _battery_count_schema(default: int = 1) -> vol.Schema:
-    """Build the shared selector for the number of controllable batteries."""
+    """Build the shared selector for the number of controllable batteries.
+
+    0 = no batteries: the integration then only manages the car's charger.
+    """
     return vol.Schema(
         {
             vol.Required("num_batteries", default=default): NumberSelector(
                 NumberSelectorConfig(
-                    min=1, max=MAX_BATTERIES, mode=NumberSelectorMode.SLIDER
+                    min=0, max=MAX_BATTERIES, mode=NumberSelectorMode.SLIDER
                 )
             )
         }
@@ -1080,6 +1203,21 @@ def _apply_mac_tracking(user_input: dict, merged: dict) -> None:
     merged[CONF_MAC] = (normalise_mac(user_input.get(CONF_MAC)) or "") if enabled else ""
 
 
+def _read_only_schema(brand: str, default: bool) -> dict:
+    """The read-only tick, for a brand that takes orders (the rest are only read anyway)."""
+    if not registry.offers_read_only(brand):
+        return {}
+    return {vol.Optional(CONF_BATTERY_READ_ONLY, default=default): BooleanSelector()}
+
+
+def _apply_read_only(user_input: dict, merged: dict) -> None:
+    """Store the tick; without it the key is left out (absent = commanded)."""
+    if user_input.get(CONF_BATTERY_READ_ONLY):
+        merged[CONF_BATTERY_READ_ONLY] = True
+    else:
+        merged.pop(CONF_BATTERY_READ_ONLY, None)
+
+
 def _restore_submitted_values(data_schema: vol.Schema, user_input: dict[str, Any]) -> vol.Schema:
     """Return a form schema that prefills the values submitted with an error."""
     if not isinstance(data_schema.schema, dict):
@@ -1318,6 +1456,40 @@ class _DynamicPricingSteps:
     sources live here: thresholds and limits are dashboard entities.
     """
 
+    async def async_step_prices(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Without batteries: is there a price source? It is the car's only use of one."""
+        existing = self._pricing_existing()
+        if user_input is not None:
+            if user_input["configure_prices"]:
+                return await self.async_step_dynamic_pricing_config()
+            self.config_data.update({
+                "enable_predictive_charging": False,
+                CONF_PREDICTIVE_CHARGING_MODE: PREDICTIVE_MODE_TIME_SLOT,
+                "charging_time_slot": None,
+            })
+            # A source left in the entry would go on pricing the car's hours.
+            for key, empty in (
+                (CONF_PRICE_SENSOR, None),
+                (CONF_PRICE_INTEGRATION_TYPE, PRICE_INTEGRATION_NORDPOOL),
+            ):
+                if key in existing:
+                    self.config_data[key] = empty
+            return await self._pricing_finish()
+
+        # Ticked whenever the car gets prices, whatever mode a battery left behind.
+        has_prices = has_price_source(SimpleNamespace(
+            price_sensor=existing.get(CONF_PRICE_SENSOR),
+            price_integration_type=existing.get(CONF_PRICE_INTEGRATION_TYPE),
+        ))
+        return self.async_show_form(
+            step_id="prices",
+            data_schema=vol.Schema(
+                {vol.Required("configure_prices", default=has_prices): bool}
+            ),
+        )
+
     async def async_step_dynamic_pricing_config(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -1345,6 +1517,8 @@ class _DynamicPricingSteps:
                 })
                 if integration_type == PRICE_INTEGRATION_TD20:
                     return await self.async_step_td20_config()
+                if integration_type == PRICE_INTEGRATION_FIXED_TARIFF:
+                    return await self.async_step_fixed_tariff_config()
                 if integration_type == PRICE_INTEGRATION_TIBBER and not export_type:
                     # Service-based and no export curve: nothing left to ask.
                     self.config_data[CONF_PRICE_SENSOR] = None
@@ -1435,6 +1609,36 @@ class _DynamicPricingSteps:
         return self.async_show_form(
             step_id="td20_config",
             data_schema=_td20_schema(self._pricing_existing(), export_type),
+            errors=errors,
+        )
+
+    async def async_step_fixed_tariff_config(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Fixed tariff by time bands: priced rows, the rest of the day, surplus, Workday."""
+        export_type = self.config_data.get(CONF_EXPORT_PRICE_INTEGRATION_TYPE)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            bands, errors = _parse_charging_windows(
+                user_input, FIXED_TARIFF_BANDS, with_price=True
+            )
+            errors.update(_export_sensor_errors(self.hass, user_input, export_type))
+            if not errors:
+                self.config_data.update({
+                    CONF_FIXED_TARIFF_BANDS: bands,
+                    CONF_FIXED_TARIFF_BASE_PRICE: user_input[CONF_FIXED_TARIFF_BASE_PRICE],
+                    # A cleared optional field arrives absent and is stored None.
+                    CONF_TD20_EXPORT_PRICE: user_input.get(CONF_TD20_EXPORT_PRICE),
+                    CONF_TD20_WORKDAY_ENTITY: user_input.get(CONF_TD20_WORKDAY_ENTITY),
+                    CONF_PRICE_SENSOR: None,
+                })
+                self._store_export_sensor(user_input)
+                return await self._pricing_finish()
+        return self.async_show_form(
+            step_id="fixed_tariff_config",
+            data_schema=_fixed_tariff_schema(
+                self.hass, self._pricing_existing(), export_type
+            ),
             errors=errors,
         )
 
@@ -1641,6 +1845,12 @@ class MarstekVenusConfigFlow(
         """Step 2: Ask for the number of batteries."""
         if user_input is not None:
             self.config_data["num_batteries"] = int(user_input["num_batteries"])
+            if not self.config_data["num_batteries"]:
+                # Nothing to connect, to limit or to schedule: straight to the prices.
+                self.config_data["batteries"] = []
+                self.config_data["no_discharge_time_slots"] = []
+                self.config_data["excluded_devices"] = []
+                return await self.async_step_prices()
             return await self.async_step_battery_brand()
 
         return self.async_show_form(
@@ -1718,6 +1928,7 @@ class MarstekVenusConfigFlow(
                     )),
                 )
                 _apply_mac_tracking(user_input, merged)
+                _apply_read_only(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
 
@@ -1752,6 +1963,8 @@ class MarstekVenusConfigFlow(
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
         })
         _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
+        # First: it decides whether the limits below are ever sent.
+        _schema = {**_read_only_schema(brand, False), **_schema}
         if self.config_data.get(CONF_THREE_PHASE_ENABLED):
             # Keep the established L1 suggestion for a brand-new setup while
             # allowing the explicit Unassigned option when needed.
@@ -1947,6 +2160,7 @@ class MarstekVenusConfigFlow(
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
+            planned_load = _planned_load_input(self.hass, user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device
@@ -1961,6 +2175,7 @@ class MarstekVenusConfigFlow(
                 "cover_home_when_active": user_input.get("cover_home_when_active", False),
                 "ev_charger_no_telemetry": ev_no_telemetry,
                 "is_ev_charger": user_input.get("is_ev_charger", False),
+                **planned_load,
             }
             self.excluded_devices.append(excluded_device)
 
@@ -2000,6 +2215,7 @@ class MarstekVenusConfigFlow(
                                 domain=["binary_sensor", "sensor", "device_tracker"]
                             )
                         ),
+                    **_planned_load_fields({}),
                 }
             ),
             description_placeholders={
@@ -2223,6 +2439,8 @@ class MarstekVenusConfigFlow(
         return self.async_create_entry(
             title="Omnibattery",
             data=normalize_solar_forecast_config(self.config_data),
+            # Without batteries the next step is the charger, which lives in Configure.
+            description=None if has_batteries(self.config_data) else "no_batteries",
         )
 
     def _migrate_battery_registry_ids(
@@ -2270,6 +2488,8 @@ class MarstekVenusConfigFlow(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Handle reconfiguration — update battery connection settings (IP/port)."""
+        if not has_batteries(self._get_reconfigure_entry().data):
+            return self.async_abort(reason="no_batteries")
         self.battery_index = 0
         self._reconfigure_batteries: list[dict] = []
         return await self.async_step_reconfigure_battery()
@@ -2456,7 +2676,7 @@ class MarstekVenusConfigFlow(
 
 
 @_preserve_values_in_error_forms
-class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
+class OptionsFlowHandler(_DynamicPricingSteps, ChargerOptionsFlowMixin, OptionsFlow):
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize options flow."""
         # NOTE: Do NOT set self.config_entry - it's a read-only property from OptionsFlow base class
@@ -2487,6 +2707,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             new_data.pop(CONF_OFFGRID_POWER_SENSOR, None)
             new_data.pop(CONF_OFFGRID_METER_INVERTED, None)
             new_data.pop(CONF_OFFGRID_MODE_ENABLED, None)
+            new_data.pop(CONF_OFFGRID_GRID_FORMER, None)
+        if not new_data.get(CONF_OFFGRID_GRID_FORMER):
+            new_data.pop(CONF_OFFGRID_GRID_FORMER, None)
         new_data = normalize_solar_forecast_config(new_data)
         new_data[CONF_ENABLE_BALANCE_MONITOR] = True
         entry_id = self.config_entry.entry_id
@@ -2520,9 +2743,26 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             "batteries",
             "time_slots",
             "excluded_devices",
+            "chargers",
             "predictive_charging",
         ]
+        if not has_batteries(self.config_entry.data):
+            # No battery to schedule or to charge from the grid: only the prices.
+            menu_options = ["sensors", "batteries", "excluded_devices", "chargers", "prices"]
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def _remove_all_batteries(self) -> FlowResult:
+        """Save an entry with no batteries: the meter, the prices and the car stay."""
+        removed = self.config_entry.data.get("batteries", [])
+        self.config_data["batteries"] = []
+        self.config_data.update(settings_without_batteries(self.config_entry.data))
+        result = await self._save_and_finish()
+        dev_reg = dr.async_get(self.hass)
+        for battery in removed:
+            key = (DOMAIN, _battery_device_key(battery))
+            if device := get_entry_device(dev_reg, key, self.config_entry.entry_id):
+                dev_reg.async_remove_device(device.id)
+        return result
 
     async def async_step_remove_battery(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Remove one specific battery (the count flow can only drop the last one)."""
@@ -2530,8 +2770,11 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
         if user_input is not None:
             removed = batteries.pop(int(user_input["battery"]))
             self.config_data["batteries"] = batteries
-            if self.config_entry.data.get(CONF_PRIMARY_BATTERY) == removed.get(CONF_NAME):
-                self.config_data[CONF_PRIMARY_BATTERY] = ""
+            for key in (CONF_PRIMARY_BATTERY, CONF_DISCHARGE_LAST_BATTERY):
+                if self.config_entry.data.get(key) == removed.get(CONF_NAME):
+                    self.config_data[key] = ""
+            if self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER) == _battery_device_key(removed):
+                self.config_data[CONF_OFFGRID_GRID_FORMER] = None
             result = await self._save_and_finish()
             # Drop the now-orphaned device (and its entities); same key as coordinator.device_key.
             slave = removed.get(CONF_SLAVE_ID, DEFAULT_SLAVE_ID)
@@ -2601,6 +2844,9 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                     self.config_data[CONF_OFFGRID_METER_INVERTED] = user_input.get(
                         CONF_OFFGRID_METER_INVERTED, False
                     )
+                    self.config_data[CONF_OFFGRID_GRID_FORMER] = (
+                        user_input.get(CONF_OFFGRID_GRID_FORMER) or None
+                    )
                     if remaining_sensor:
                         self.config_data.pop(CONF_SOLAR_FORECAST_SENSOR, None)
                         self.config_data[CONF_SOLAR_FORECAST_REMAINING_SENSOR] = remaining_sensor
@@ -2632,6 +2878,13 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             current_offgrid_inverted = self.config_entry.data.get(
                 CONF_OFFGRID_METER_INVERTED, False
             )
+            former_options = [
+                {"value": _battery_device_key(b), "label": b.get(CONF_NAME, "")}
+                for b in self.config_entry.data.get("batteries", [])
+            ]
+            current_former = self.config_entry.data.get(CONF_OFFGRID_GRID_FORMER)
+            if current_former not in {o["value"] for o in former_options}:
+                current_former = None
             current_inverted = self.config_entry.data.get(CONF_METER_INVERTED, False)
             current_max_power = self.config_entry.data.get("max_contracted_power", 7000)
         except Exception as e:
@@ -2664,6 +2917,11 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                         CONF_OFFGRID_METER_INVERTED,
                         default=current_offgrid_inverted,
                     ): BooleanSelector(),
+                    vol.Optional(CONF_OFFGRID_GRID_FORMER, description={"suggested_value": current_former} if current_former else {}):
+                        SelectSelector(SelectSelectorConfig(
+                            options=former_options,
+                            mode=SelectSelectorMode.DROPDOWN,
+                        )),
                     vol.Required(
                         CONF_THREE_PHASE_ENABLED,
                         default=current_three_phase_enabled,
@@ -2763,21 +3021,33 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
         )
 
     async def async_step_batteries(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Batteries submenu: add/modify, or remove a specific one (needs 2+)."""
-        if len(self.config_entry.data.get("batteries", [])) < 2:
-            return await self.async_step_battery_count()
-        return self.async_show_menu(step_id="batteries", menu_options=["battery_count", "remove_battery"])
+        """Batteries submenu: add one, go through all of them, or remove a specific one (needs 2+)."""
+        count = len(self.config_entry.data.get("batteries", []))
+        menu_options = ["battery_count"]
+        if count < MAX_BATTERIES:
+            menu_options.insert(0, "add_battery")
+        if count > 1:
+            menu_options.append("remove_battery")
+        return self.async_show_menu(step_id="batteries", menu_options=menu_options)
+
+    async def async_step_add_battery(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Ask only for a new battery, placed after the configured ones."""
+        self.battery_index = len(self.config_entry.data.get("batteries", []))
+        self.config_data["num_batteries"] = self.battery_index + 1
+        return await self.async_step_battery_brand()
 
     async def async_step_battery_count(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Configure number of batteries."""
         try:
             if user_input is not None:
                 self.config_data["num_batteries"] = int(user_input["num_batteries"])
+                if not self.config_data["num_batteries"]:
+                    return await self._remove_all_batteries()
                 return await self.async_step_battery_brand()
 
             # Load current number of batteries with defensive handling
             batteries = self.config_entry.data.get("batteries", [])
-            current_batteries = len(batteries) if batteries else 1
+            current_batteries = len(batteries or [])
         except Exception as e:
             _LOGGER.error("Error in options flow batteries step: %s", e, exc_info=True)
             return self.async_abort(reason="unknown_error")
@@ -2886,12 +3156,15 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                     )),
                 )
                 _apply_mac_tracking(user_input, merged)
+                _apply_read_only(user_input, merged)
                 self.battery_configs.append(merged)
                 self.battery_index += 1
 
                 num_batteries = self.config_data.get("num_batteries", 1)
                 if self.battery_index >= num_batteries:
-                    self.config_data["batteries"] = self.battery_configs
+                    # The ones "Add a battery" skipped, as stored now: a slider may have moved meanwhile.
+                    skipped = current_batteries[:self.battery_index - len(self.battery_configs)]
+                    self.config_data["batteries"] = [*skipped, *self.battery_configs]
                     return await self._save_and_finish()
                 return await self.async_step_battery_brand()
 
@@ -2953,6 +3226,15 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                 NumberSelector(NumberSelectorConfig(min=MIN_CHARGE_HYSTERESIS_PERCENT, max=MAX_CHARGE_HYSTERESIS_PERCENT, step=1, mode=NumberSelectorMode.SLIDER)),
         })
         _schema = limits.limits_schema(self._current_battery_data, _schema, ctx)
+        stored = (
+            current_batteries[self.battery_index]
+            if self.battery_index < len(current_batteries) else {}
+        )
+        # First: it decides whether the limits below are ever sent.
+        _schema = {
+            **_read_only_schema(brand, stored.get(CONF_BATTERY_READ_ONLY) is True),
+            **_schema,
+        }
         if self.config_entry.data.get(
             CONF_THREE_PHASE_ENABLED,
             self.config_data.get(CONF_THREE_PHASE_ENABLED, DEFAULT_THREE_PHASE_ENABLED),
@@ -3164,6 +3446,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                 errors["power_sensor"] = "missing_power_sensor"
             if dynamic_power_control and not activity_sensor:
                 errors["activity_sensor"] = "missing_activity_sensor"
+            planned_load = _planned_load_input(self.hass, user_input, remaining_demand_sensor, errors)
 
         if user_input is not None and not errors:
             # Save the excluded device
@@ -3181,6 +3464,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                 "cover_home_when_active": user_input.get("cover_home_when_active", False),
                 "ev_charger_no_telemetry": ev_no_telemetry,
                 "is_ev_charger": user_input.get("is_ev_charger", False),
+                **planned_load,
             }
             # The Enabled switch and the Exclusion % slider write straight into
             # the stored record and have no field on this form. Lay the form
@@ -3241,6 +3525,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
             default_activity_sensor = ""
             default_remaining_demand = ""
             default_remaining_presence = ""
+            current_device = {}
 
         device_num += 1
         # Suggested, not default: the frontend drops a cleared field and a
@@ -3286,6 +3571,7 @@ class OptionsFlowHandler(_DynamicPricingSteps, OptionsFlow):
                                 domain=["binary_sensor", "sensor", "device_tracker"]
                             )
                         ),
+                    **_planned_load_fields(current_device),
                 }
             ),
             description_placeholders={

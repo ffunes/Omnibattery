@@ -906,3 +906,53 @@ def test_house_line_keeps_the_load_while_the_plan_idles_the_battery():
     assert tomorrow["stored_energy_end_kwh"] == pytest.approx(
         today["stored_energy_end_kwh"]
     )
+
+
+def test_held_battery_below_its_floor_stays_flat_until_the_sun():
+    """#1067: 27 % under a 31 % peak-shaving floor neither jumps to the floor
+    nor drains to min_soc; the sun lifts it and normal load stops at 31 %."""
+    now = datetime(2026, 12, 15, 15, 30, tzinfo=MADRID)
+    quarter = timedelta(minutes=15)
+    intervals = [
+        ProjectionIntervalInput(
+            now + quarter * index,
+            now + quarter * (index + 1),
+            consumption_kwh=0.1,
+            solar_kwh=1.1 if index == 2 else 0.0,
+        )
+        for index in range(8)
+    ]
+    controller = _controller_for_projection(
+        now,
+        intervals,
+        [],
+        [BatteryProjectionInput("a", 2.7, 10, 31, 100, 4000, 4000)],
+    )
+
+    result = ChargeDischargeController._daily_operation_build_projection(
+        controller, now
+    )
+
+    soc = [item["soc_end_pct"] for item in result["intervals"]]
+    assert soc[:2] == pytest.approx([27.0, 27.0])
+    assert soc[2] > 31.0
+    assert min(soc[2:]) == pytest.approx(31.0)
+
+
+def test_the_plan_time_is_the_last_evaluation_without_a_schedule():
+    """D#1105: with no charge planned it followed the clock."""
+    now = datetime(2026, 12, 25, 18, 0, tzinfo=MADRID)
+    checked = now - timedelta(hours=1)
+    controller = _controller_for_projection(
+        now,
+        [ProjectionIntervalInput(now, now + timedelta(minutes=15), consumption_kwh=0.1)],
+        [],
+        [BatteryProjectionInput("a", 7.0, 10.0, 0, 100, 4000, 4000)],
+        _daily_operation_mode=lambda: "dynamic_pricing",
+        _dynamic_pricing_schedule=None,
+        _dp_last_eval_at=checked,
+    )
+
+    result = ChargeDischargeController._daily_operation_build_projection(controller, now)
+
+    assert result["plan_evaluated_at"] == checked

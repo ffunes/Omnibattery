@@ -59,6 +59,8 @@ CONTEXT_REALTIME_PRICE = 16
 CONTEXT_HOURLY_BALANCE = 32
 # The integration blocks discharge to keep stored energy for later.
 CONTEXT_BATTERY_HOLD = 64
+# The battery exports on purpose: High-Price Sale or Smart Pre-Discharge.
+CONTEXT_BATTERY_SALE = 128
 CONTEXT_NONE = 0
 CONTEXT_MASK_ALL = (
     CONTEXT_SETPOINT
@@ -68,6 +70,7 @@ CONTEXT_MASK_ALL = (
     | CONTEXT_REALTIME_PRICE
     | CONTEXT_HOURLY_BALANCE
     | CONTEXT_BATTERY_HOLD
+    | CONTEXT_BATTERY_SALE
 )
 
 STATE_PAST = "past"
@@ -116,6 +119,7 @@ CONTEXT_NAMES = {
     CONTEXT_REALTIME_PRICE: "realtime_price",
     CONTEXT_HOURLY_BALANCE: "hourly_balance",
     CONTEXT_BATTERY_HOLD: "battery_hold",
+    CONTEXT_BATTERY_SALE: "battery_sale",
 }
 _CONTEXT_ALIASES = {
     "setpoint": CONTEXT_SETPOINT,
@@ -133,6 +137,7 @@ _CONTEXT_ALIASES = {
     "hourly_net_balance": CONTEXT_HOURLY_BALANCE,
     "net_balance": CONTEXT_HOURLY_BALANCE,
     "battery_hold": CONTEXT_BATTERY_HOLD,
+    "battery_sale": CONTEXT_BATTERY_SALE,
 }
 
 
@@ -1058,7 +1063,9 @@ def _battery_limits(
     maximum_soc = _bounded(battery.max_soc_pct, minimum_soc, 100.0, minimum_soc)
     minimum = capacity * minimum_soc / 100.0
     maximum = capacity * maximum_soc / 100.0
-    stored = min(maximum, max(minimum, _non_negative(battery.stored_kwh)))
+    # Below its floor (held under the peak-shaving threshold) the line starts
+    # at the real SOC instead of jumping up to the floor (#1067).
+    stored = min(maximum, _non_negative(battery.stored_kwh))
     charge_power = _non_negative(battery.charge_power_w)
     discharge_power = _non_negative(battery.discharge_power_w)
     return stored, minimum, maximum, charge_power, discharge_power, capacity
@@ -2392,6 +2399,7 @@ __all__ = [
     "CONTEXT_DYNAMIC_PRICE",
     "CONTEXT_HOURLY_BALANCE",
     "CONTEXT_BATTERY_HOLD",
+    "CONTEXT_BATTERY_SALE",
     "CONTEXT_MASK_ALL",
     "CONTEXT_NAMES",
     "CONTEXT_NONE",

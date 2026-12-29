@@ -6,12 +6,12 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 
 **Use it if** your provider publishes today’s and future interval prices and you want Omnibattery to choose when to charge.
 
-**You do not need it if** your tariff has fixed repeating cheap periods; use [Time Slot](time-slot.md), unless it is the Spanish **Tarifa 2.0TD**, which has its own three-period source here. If your source exposes only the price in effect now, use [Real-Time Price](real-time-price.md).
+**You do not need it if** your tariff has fixed repeating cheap periods and you only want to charge in them; use [Time Slot](time-slot.md). To let the plan weigh the prices of such a tariff, use the [Fixed tariff by time bands](#fixed-tariff-by-time-bands) source here, or **Tarifa 2.0TD** for the Spanish three-period contract. If your source exposes only the price in effect now, use [Real-Time Price](real-time-price.md).
 
 ## Before you start
 
-- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), or **Tarifa 2.0TD** (Spain, fixed-price three-period contract).
-- Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand.
+- Configure one supported source: **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices** (Belgium), **Tarifa 2.0TD** (Spain, fixed-price three-period contract), or **Fixed tariff by time bands** (any contract with fixed prices by time of day).
+- Select the provider’s current-price entity unless you use Tibber. EnergyZero uses the selected electricity entity to call `energyzero.get_energy_prices`; Tibber uses `tibber.get_prices` and needs no price sensor. Tarifa 2.0TD needs none either: its prices are typed by hand. The same goes for Fixed tariff by time bands.
 - **Tarifa 2.0TD (Spain) only:** install Home Assistant’s [Workday](https://www.home-assistant.io/integrations/workday/) integration and set it up with country **Spain** only, with no province, and add *Viernes Santo* to **Remove holidays**. Omnibattery uses it to treat national holidays as valle all day; without it only Saturdays and Sundays are.
 - A solar forecast is optional. A remaining-energy forecast improves daytime replanning and avoids counting solar already produced. **High-Price Sale** set to *Surplus only* or above needs the configured forecast integration to provide forecasts to Home Assistant’s Energy dashboard, such as Solcast or Forecast.Solar.
 - Decide whether you need an export-price source. It is optional. With it, the plan values every exported kWh at that curve, and **Surplus Price Hold** and **High-Price Sale** use it too. Without it, the plan values export at 0 and those two use the import price. With net metering, pick your import provider and sensor as the export source too; that is not possible with Tibber or the official Nord Pool integration.
@@ -21,6 +21,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 1. Open **Settings → Devices & services → Omnibattery → Configure** and choose **Dynamic Pricing** as the predictive charging mode.
 2. Select **Price integration type**, then choose **Electricity price sensor**. Leave the sensor empty for Tibber and for Tarifa 2.0TD.
    With **Tarifa 2.0TD** a second form follows: enter your contract’s **punta**, **llano** and **valle** prices (€/kWh, taxes included), the **surplus price** if you have compensation (optional), and pick the **Workday entity** (optional).
+   With **Fixed tariff by time bands** a second form follows too: enter your bands (start, end, days and price) and the **price of the rest of the day**; the **surplus price** and the **Workday entity** are optional. See [Fixed tariff by time bands](#fixed-tariff-by-time-bands).
 3. Select an optional solar forecast and, if required, an export/feed-in price sensor and its integration type.
 4. Finish the form, then confirm **Predictive Charging** is on in the Omnibattery **Control** tab.
 5. Leave the optional price controls off until the basic schedule behaves as expected; enable only the policy that matches your goal.
@@ -31,7 +32,30 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
     For **BE Electricity Prices** (Belgium), choose its **Current price** sensor. It lists every slot of today and tomorrow at the all-in price for any contract, including time-of-use ones such as ENGIE Empower Flextime, so Dynamic Pricing works without a template. For the export curve, choose its **Injection price** sensor with the same type.
     For Zonneplan, choose **Current quarter hourly electricity tariff** for a quarter-hour contract or **Current hourly electricity tariff** for an hourly contract. The older **Current electricity tariff** sensor is also supported. For Nord Pool, choose either an official-integration entity or the HACS sensor; Omnibattery detects the format.
 
-    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **ENTSO-e (Transparency Platform)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. The sensor supplies import prices, so select an export price sensor too if you are paid for export.
+    For **EnerPrice** (Netherlands, v2.7.9 or later), choose **EnerPrice (NL, all-in)** and the **All-in price for external integrations** sensor. No ENTSO-e account or token is needed. Prices already include the configured supplier fees and taxes in EUR/kWh; do not add VAT or convert to cents again. If you are paid for export, EnerPrice 2.7.10 or later also has an **Export price for external integrations** sensor: choose **EnerPrice (NL, all-in)** as the export provider and select it. Existing setups that selected ENTSO-e keep working; switching to EnerPrice is optional and uses the same price format.
+
+## Fixed tariff by time bands
+
+For a contract whose price depends only on the time of day: day/night, Economy 7, Octopus Go, heures creuses, dal/normaal and the like. You type the hours and the prices, Omnibattery builds today’s and tomorrow’s price curve from them, and the plan decides when charging from the grid pays off. Unlike [Time Slot](time-slot.md), a cheap band is not an order to charge: when the price difference does not cover the battery’s losses, the plan does not charge.
+
+- A band has a start time, an end time, its days and a price. Only band 1 is required; there are four.
+- **Price of the rest of the day** applies to every hour outside the bands.
+- Where two bands overlap, the one further down the form wins.
+- A band can cross midnight: 23:00 to 07:00 covers 00:00–07:00 and 23:00–24:00 of each selected day.
+- An end time of 00:00 is the end of the day. The same start and end time is the whole day.
+- Prices change on the quarter hour: a band that starts at 09:10 counts from 09:15.
+- Prices are typed in Home Assistant’s currency, taxes included. The **surplus price** is one number for the whole day.
+- With a **Workday entity**, a public holiday on a weekday is priced as a Sunday. Without it only the calendar counts.
+
+Three examples. The hours are illustrative: use the ones in your contract.
+
+| Tariff | Price of the rest of the day | Bands |
+|---|---|---|
+| Day/night (Economy 7, Octopus Go, heures creuses) | Day price | **1:** night price, every day, 00:30–07:30 |
+| Low rate at night and all weekend (dal/normaal, Belgian day/night) | Low price | **1:** normal price, Monday to Friday, 07:00–23:00 |
+| Three prices (Italy F1/F2/F3) | F3 price | **1:** F2 price, Monday to Saturday, 07:00–23:00<br>**2:** F1 price, Monday to Friday, 08:00–19:00 |
+
+Not covered: prices that change with the season (edit the bands when the season changes), a surplus price per band, and tariffs whose price is announced the day before, such as Tempo.
 
 ## What you will see
 
@@ -39,7 +63,7 @@ Dynamic Pricing reads a future price calendar and buys the calculated energy def
 
 A visible calendar can be informational. When stored energy and expected solar already cover demand, `selected_hours` may still show useful cheap periods while `charging_needed` remains false. Reaching a grid-charge target also leaves solar-surplus charging available; it does not lock the battery out of later solar.
 
-The plan is rebuilt when new information changes the remaining horizon: before selected periods, late in the solar day, after a material SOC drop, after a material solar-forecast revision, when tomorrow’s prices arrive, when a relevant setting changes, or when an excluded large load changes how much forecast solar remains for the battery. Press **Re-evaluate Predictive Charging** to rebuild it immediately.
+The plan is rebuilt when new information changes the remaining horizon: before selected periods, late in the solar day, after a material SOC drop, after a material solar-forecast revision, when tomorrow’s prices arrive, when a relevant setting changes, when an excluded large load changes how much forecast solar remains for the battery, or when an excluded device's [planned load](../excluded-devices.md#planned-load) moves. Press **Re-evaluate Predictive Charging** to rebuild it immediately.
 
 Optional controls in the **Control** tab solve different problems:
 
@@ -49,10 +73,10 @@ Optional controls in the **Control** tab solve different problems:
 | Keep battery energy while the current price is cheap | **Price-Based Discharge** | Blocks ordinary discharge until price exceeds its active threshold |
 | Avoid losing solar when export is penalized | **Smart Pre-discharge / Anti-curtailment** | Creates battery space before forecast solar-risk periods |
 | Export solar now and absorb it later when feed-in value is lower | **Surplus Price Hold** | Pauses surplus charging outside selected low export-price periods |
-| Save stored energy for dearer household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
+| Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
 | Sell solar-refillable energy during a qualifying price peak | **High-Price Sale** → *Surplus only* | Exports battery energy that tomorrow’s forecast solar can replace after covering the home until sunrise |
-| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when replacing the household demand it gives up later still saves money |
+| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when it pays after the round-trip losses and the margin. With export prices, the plan may also buy cheap energy to sell it later |
 
 ## If it does not work
 
@@ -71,18 +95,22 @@ Optional controls in the **Control** tab solve different problems:
 ??? "Advanced details"
     ### Price-source normalization
 
-    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, and **Tarifa 2.0TD**. Provider parsers normalize dated price periods into the same local schedule.
+    Omnibattery supports **Nordpool**, **PVPC**, **CKW**, **EPEX Spot**, **ENTSO-e**, **EnerPrice** (Netherlands, all-in), **EnergyZero**, **Zonneplan**, **Frank Energie**, **Tibber**, **BE Electricity Prices**, **Tarifa 2.0TD**, and **Fixed tariff by time bands**. Provider parsers normalize dated price periods into the same local schedule.
 
     Frank Energie needs the [Frank Energie HACS integration](https://github.com/HiDiHo01/home-assistant-frank_energie). It reads the chosen sensor’s `prices` attribute (`from`, `till`, `price`), including tomorrow when available. Prices are already tax-inclusive major currency/kWh and are not rescaled. Use the all-in price sensor for import, for example `sensor.frank_energie_electricity_prices_current_electricity_price_all_in`, and the including-tax-and-markup sensor for export, for example `sensor.frank_energie_electricity_prices_current_electricity_price_including_tax_and_markup`. Periods may be hourly or quarter-hourly.
     EnergyZero calls `energyzero.get_energy_prices` for today and tomorrow using the selected electricity sensor's integration entry, market/all-in price type, and hourly/quarter-hourly interval. Prices include VAT and are already in EUR/kWh; tomorrow is retained when published, while unavailable tomorrow data does not discard today's prices.
 
-    Zonneplan reads the chosen sensor’s `forecast` attribute, including tomorrow when available. Forecast amounts are divided by 10,000,000 into tax-inclusive major currency/kWh; the current sensor state is already major currency/kWh. Negative and zero prices are preserved. Modern entries keep explicit period boundaries; legacy entries use one-hour periods. For the export curve, bare EPEX is derived from `price_tax_excluded` (`(price_tax_excluded - 0.02) / 1.21`) starting 1 January 2027 (end of Dutch net metering). Daylight export (both solar and battery) receives the Zonneplan sun bonus (+10% over EPEX + €0.02 fee) when enabled, while night export receives bare EPEX. Slots before 2027 preserve the tax-inclusive net-metering base.
+    Zonneplan reads the chosen sensor’s `forecast` attribute, including tomorrow when available. Forecast amounts are divided by 10,000,000 into tax-inclusive major currency/kWh; the current sensor state is already major currency/kWh. Negative and zero prices are preserved. Modern entries keep explicit period boundaries; legacy entries use one-hour periods. For the export curve, bare EPEX is derived from `price_tax_excluded` (`(price_tax_excluded - 0.02) / 1.21`) starting 1 January 2027 (end of Dutch net metering). Daylight export (both solar and battery) receives the Zonneplan sun bonus when enabled: the purchase fee without VAT (€0.0165) plus 10% over EPEX and that fee, or only the fee when their sum is negative. Night export receives bare EPEX. Until 2030 export is worth at least 50% of EPEX plus the fee, the legal minimum, unless EPEX is negative. Slots before 2027 preserve the tax-inclusive net-metering base.
+
+    Two of [Zonneplan's bonus rules](https://www.zonneplan.nl/energie/zonnebonus) are not taken into account. Zonneplan pays the bonus on at most 7,500 kWh of export per calendar year, while Omnibattery applies it without a limit: if you export more, the prices after that point are too high. Zonneplan also pays no bonus on export from its own home battery; see [Zonneplan Nexus](../batteries/solis-nexus.md#zonneplan-export-bonus).
 
     A Nord Pool HACS entity is read from `raw_today` and `raw_tomorrow`. If `price_in_cents` is true, Omnibattery converts the calendar and live price to major currency/kWh. For an official Nord Pool entity, it resolves the market area, calls `nordpool.get_prices_for_date`, converts currency/MWh to currency/kWh, and refreshes the cache hourly.
 
     Tibber calls `tibber.get_prices`, caches today’s prices and tomorrow’s once published, and refreshes the cache hourly. The official Tibber integration must already be configured.
 
     Tarifa 2.0TD (Spain) reads no sensor: it builds today’s and tomorrow’s hourly periods from the clock and the three prices you typed. On working days, valle runs 00–08, punta 10–14 and 18–22, and llano the rest; Saturdays, Sundays and holidays are valle all day. Holidays are asked from the Workday integration once a day through `workday.check_date` for today and tomorrow (the Workday sensor only knows the current day). Set Workday up with country Spain and no province: with a province, regional and local holidays would wrongly count as valle. Workday also marks Good Friday (*Viernes Santo*), which is not valle under 2.0TD because its date moves: remove it in Workday’s **Remove holidays** or the plan treats that day as valle. If the Workday entity is missing or does not answer, only weekends count as valle. The hours are those of the peninsula, the Balearic and the Canary Islands; Ceuta and Melilla (one hour later) are not covered.
+
+    Fixed tariff by time bands reads no sensor either: it builds today’s and tomorrow’s quarter-hour periods from the clock, the bands and the price of the rest of the day, so the plan always has prices up to the end of tomorrow. Holidays are asked from the Workday integration the same way, for today and tomorrow; a holiday that falls on a Saturday stays a Saturday. If the Workday entity is missing or does not answer, only the calendar counts.
 
     The planner uses local wall-clock times. During the autumn daylight saving time (DST) transition, repeated local periods cannot be represented separately; a period whose local end precedes its start is skipped. Review the schedule on clock-change days.
 
@@ -111,6 +139,7 @@ Optional controls in the **Control** tab solve different problems:
     - **SOC drop:** the plan rebuilds when the fleet SOC falls three percentage points below what it projected for the end of the current quarter, which also catches a planned charge that did not happen. Without a projection, a chronological plan rebuilds after a five-point drop from the last evaluated fleet average, and a fallback non-chronological plan after 30 points. An SOC rise does not trigger it.
     - **Solar forecast revision:** a forecast with dated periods (Solcast, Forecast.Solar, Open-Meteo...) rebuilds the plan when the rest of today and tomorrow differ by at least 0.1 kWh, hour by hour, from the forecast the plan was built on, with a 30-minute cooldown. A forecast without dated periods needs a change of at least 1.5 kWh in either direction, after removing the solar measured since the saved reading. An unavailable sensor is not treated as a collapsed forecast.
     - **Excluded-device solar claim:** a material change in an excluded load, such as an electric vehicle session, rebuilds the plan because that device changes how much forecast solar is available to the battery.
+    - **Excluded-device planned load:** the plan rebuilds when a device's [planned load](../excluded-devices.md#planned-load) moves by 2 kWh or more, counted quarter hour by quarter hour over the quarters still to come, so a plan that shifts without changing its total also counts. After such a rebuild the next one waits 15 minutes, then 30, then an hour while they keep coming, and 15 again after a calm hour. A plan that only shrinks or disappears always waits just 15 minutes. While the device reports the same end and energy as when the plan was built, its reservation stays where the plan put it: a device that has not started when estimated does not rebuild the plan while it waits, only once it starts.
     - **Tomorrow’s prices:** newly published prices rebuild the remaining horizon once per day. If a selected charge period is running, this rebuild waits until it ends.
     - **Relevant settings:** changes to battery minimum/maximum SOC, **Solar Forecast Safety Margin**, or **Guaranteed Minimum SOC** rebuild the plan on the next control cycle.
 
@@ -158,7 +187,7 @@ Optional controls in the **Control** tab solve different problems:
 
     Missing prices, forecast, usable SOC/capacity, or finite inputs releases the hold. Charge delay, an active grid-charge period, negative-price charging, anti-curtailment, weekly full charge, peak shaving, electric-vehicle pause, manual control, operating-time ownership, and a battery on its SOC floor also release it.
 
-    **Export/feed-in price sensor** is optional. When absent, the import curve is reused. With Tarifa 2.0TD, the **surplus price** acts as a flat export curve with no sensor; leave it empty if you have no compensation. A configured export sensor takes precedence over that price. Tibber cannot supply the export curve because its service cache belongs to the import source. A failed export sensor does not raise the import-price repair issue.
+    **Export/feed-in price sensor** is optional. When absent, the import curve is reused. With Tarifa 2.0TD or Fixed tariff by time bands, the **surplus price** acts as a flat export curve with no sensor; leave it empty if you have no compensation. A configured export sensor takes precedence over that price. Tibber cannot supply the export curve because its service cache belongs to the import source. A failed export sensor does not raise the import-price repair issue.
 
     **Surplus Price Hold Status** reports state, reason, daily target, remaining absorption capacity, deadline, next release, selected periods and their prices, and the curve source. **Integration Status** reports `surplus_price_hold` while active.
 
@@ -178,9 +207,9 @@ Optional controls in the **Control** tab solve different problems:
 
     Leave the separate discharge threshold empty to use the maximum price threshold for both decisions. Solar-surplus charging remains available in the idle band. Operating time slots and price permission must both allow discharge; see [operating time slots](../time-slots.md).
 
-    ### Holding the battery for a dearer hour
+    ### Holding the battery for a more expensive hour
 
-    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a dearer period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
+    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a more expensive period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
 
     When the previous planner makes the plan (a fallback, see the planner's warning), nothing is held. Manual control, anti-curtailment, a manual slot and peak shaving release a hold; the grid import cap and emergency protection ignore it.
 
@@ -208,15 +237,23 @@ Optional controls in the **Control** tab solve different problems:
 
     - **Off**: nothing is sold.
     - **Surplus only**: sells energy the house will not need before sunrise and tomorrow’s solar can refill. It never makes you buy from the grid.
-    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper.
+    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper. With export prices, it may also buy from the grid only to sell later.
+
+    At no level is energy sold in a price period where an excluded device's [planned load](../excluded-devices.md#planned-load) reserves grid import: that energy would go to the device.
 
     #### Surplus + arbitrage
 
-    This level also sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. Energy without later household demand is not sold, and export never crosses a battery’s SOC floor.
+    How this level decides depends on whether Omnibattery knows your export prices. In both cases, export never crosses a battery’s SOC floor.
+
+    **With export prices** (an export price sensor, or the surplus price of Tarifa 2.0TD or Fixed tariff by time bands), the Dynamic Pricing plan decides the sales together with the grid charge and the holds. It looks for the lowest total cost over the prices it knows, with the round-trip losses counted. It may therefore charge from the grid in a cheap period and sell that energy in an expensive one, even when the house does not need it later. It never sells in a period with an export price of 0 or less.
+
+    For energy that is bought and then sold, **Minimum Arbitrage Margin** counts twice: once per kWh bought and once per kWh sold. For example, with a purchase at 0.10 €/kWh, a round-trip efficiency of 85 % and a margin of 0.05 €/kWh, selling at 0.21 €/kWh does not qualify, but selling at 0.26 €/kWh does. With an empty margin or 0, a small profit on top of the losses is enough. To never buy from the grid for a sale, choose *Surplus only*.
+
+    **Without export prices**, sales are valued at the import price and follow the rules below. This level then sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. It does not sell energy without later household demand; the *Surplus only* rules decide about that energy.
 
     When the forecast says the battery will run out before sunrise and the plan does not hold the battery (the previous planner made it), Omnibattery compares the export price with the last household-demand periods that would be bought back because of the sale. It starts with the latest period before sunrise and stops at the first sale that would not pay. For example, if the battery would last until 05:00, selling at 18:00 makes it run out a little earlier, around 04:00. What you buy back is the 04:00–05:00 demand, so the sale is compared with that price—not with the expensive 20:00 period the battery still covers.
 
-    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The dearest qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
+    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The highest-priced qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
 
     #### Surplus only
 
@@ -240,7 +277,7 @@ Optional controls in the **Control** tab solve different problems:
     | `selected_hours` | Selected periods and prices; can be informational when no charge is needed |
     | `average_price` | Average price over the evaluated profile |
     | `estimated_cost` | Estimated charging cost |
-    | `evaluation_timestamp` | Time of the last evaluation |
+    | `evaluation_time` | Time of the last completed evaluation, also when the plan did not change or has no charge period. The *Daily operation* card shows it too |
     | `price_data_status` | Price source result such as `ok (N slots)`, `sensor_unavailable`, `no_slots`, or `not_evaluated` |
     | `chronological_planning_active` | Whether deadline-aware planning produced the schedule |
     | `chronological_source` / `solar_timeline_source` | Household-demand and solar timing sources |
@@ -252,5 +289,8 @@ Optional controls in the **Control** tab solve different problems:
     | `energy_horizon_end` | Next-sunrise boundary, or midnight when sunrise cannot be calculated |
     | `planning_horizon_reason` | Why the plan did or did not extend past the next sunrise: `extended`, `no_price_slots`, `no_tomorrow_prices`, `solar_profile_off`, `no_tomorrow_solar_periods` (no dated forecast for tomorrow, from the sensor or the Energy dashboard), `no_consumption_profile`, or `daily_evaluation` |
     | `overnight_consumption_kwh` | Forecast household demand after midnight through the boundary |
+    | `learned_charge_power` | Per battery: the charge power periods are booked with (`planning_w`), the power it held over its recent grid charges (`learned_w`, empty until 3 count) and the number recorded (`runs`) |
 
-    Notifications use the same planning boundary and show overnight demand separately. The dated solar timeline prefers provider periods, then a mature local solar profile, then a sinusoidal daylight curve; an invalid source falls back atomically to the next one.
+    Each battery's periods are booked at the power it has held over its recent grid charges, when that is at least 10 % below its configured charge power: the median of the last 7, weighted by their length, once 3 from the last 30 days are recorded, and never below 20 % of the configured power. Without 3 such charges, after a month without grid charging for example, the configured power applies again. A charge counts only while the battery is asked for its full power, outside the last 5 % below its charge ceiling; time it is paced to a period's target does not, and neither does time in manual control. Day and night grid charges count alike; solar charging does not. The plan expects solar surplus to charge at the configured power: a varying surplus, mostly below full power, warms the packs less than hours of grid charge. A battery that heats into the Temperature Charge Limit during the night, or that its BMS slows in the cold, is planned with the power it really holds. Only the charges at the battery's present charge power count: changing it starts the record over, and changing it back brings the earlier charges back.
+
+    Notifications use the same planning boundary and show overnight demand separately. The plan notification ends with the time that plan was calculated; it is not sent again while later checks leave the plan as it was. The dated solar timeline prefers provider periods, then a mature local solar profile, then a sinusoidal daylight curve; an invalid source falls back atomically to the next one.

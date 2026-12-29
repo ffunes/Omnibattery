@@ -14,7 +14,7 @@ The [complete register table](registers.md) is an English-only technical referen
 | `a` | Venus A |
 | `d` | Venus D |
 | `e_v12` | Venus E v2 |
-| `e_v3` | Venus E v3 |
+| `e_v3` | Venus E v3 and Venus E Max (same registers, but only cells 1 to 10) |
 
 A blank cell means that Omnibattery does not define that key for the selected family. It does not prove that the physical address is unused by the firmware.
 

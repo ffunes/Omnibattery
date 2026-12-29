@@ -167,6 +167,7 @@ def _tracker(monkeypatch, *, forecast_date=YESTERDAY, forecast=24.4334, full=Tru
         _daily_solar_energy_kwh=15.55,
         _daily_solar_energy_date=YESTERDAY,
         _daily_home_energy_kwh=9.0,
+        _daily_ev_energy_kwh=0.0,
         _daily_home_energy_date=YESTERDAY,
         _daily_grid_import_energy_kwh=1.0,
         _daily_grid_export_energy_kwh=0.0,
