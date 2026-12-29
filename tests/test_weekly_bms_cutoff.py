@@ -449,3 +449,63 @@ async def test_weekly_completion_queues_post_cutoff_measurement_below_pause_volt
     assert ctrl._normal_balance_last_delta_v == {}
     # D-9 (weekly charge in the optimizer): completing re-plans at once.
     assert ctrl._dp_config_dirty is True and ctrl._dp_config_dirty_at == 0.0
+
+
+@pytest.mark.parametrize("taper_enabled", [True, False])
+@pytest.mark.parametrize(
+    ("battery_version", "vmax"),
+    [("vD", 3.361), ("vA", 3.361), ("v3", 3.58)],
+)
+async def test_weekly_completion_records_the_cell_delta_without_the_taper(
+    battery_version, vmax, taper_enabled
+):
+    """With the taper off nothing takes the settled measurement: read it now.
+
+    A Venus D that charged at full power to 100 % (Standby, -12 W, cells relaxed
+    to 3.361/3.341 V) got no cell delta, while the Venus E next to it did.
+    """
+    coord = _Coord(
+        "bat", soc=100, power=-12, commanded=2200, vmax=vmax,
+        battery_version=battery_version,
+    )
+    coord.data["min_cell_voltage"] = vmax - 0.020
+    coord.enable_charge_hysteresis = False
+    coord.full_charge_voltage_taper_enabled = taper_enabled
+    recorded = []
+
+    async def _record(_coordinator, vmax_v, vmin_v, soc, phase=None):
+        recorded.append((round((vmax_v - vmin_v) * 1000), soc, phase))
+
+    ctrl = SimpleNamespace(
+        coordinators=[coord],
+        _normal_balance_bms_cutoff_measurement={},
+        _normal_balance_voltage_tapered={},
+        _normal_balance_last_delta_v={},
+        _balance_monitor=SimpleNamespace(async_record_top_balance_measurement=_record),
+        _weekly_charge_status={},
+        weekly_full_charge_complete=False,
+        _weekly_charge_saved_max_soc={},
+        _weekly_charge_needs_restore=False,
+    )
+    weekly = WeeklyFullChargeManager.__new__(WeeklyFullChargeManager)
+    weekly._controller = ctrl
+    weekly._bms_cutoff_counts = {"bat": _BMS_CUTOFF_REQUIRED_CYCLES}
+    weekly._cutoff_applied_names = set()
+
+    async def _restore(_reason):
+        return True
+
+    async def _save_state():
+        return None
+
+    weekly._restore_hardware_cutoffs = _restore
+    weekly.save_state = _save_state
+
+    await weekly._complete_weekly_charge("all_batteries_full")
+
+    if taper_enabled:
+        assert ctrl._normal_balance_bms_cutoff_measurement == {coord: "pending"}
+        assert recorded == []
+    else:
+        assert ctrl._normal_balance_bms_cutoff_measurement == {}
+        assert recorded == [(20, 100, "top_charge_taper_complete")]

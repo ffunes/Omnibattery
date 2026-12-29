@@ -53,7 +53,7 @@ If orange or red persists across full charges, use the [Marstek active-balance b
 | Symptom | Likely cause | What to check |
 |---|---|---|
 | Balance entities are missing | The driver does not publish both cell-voltage extremes | Whether **Maximum Cell Voltage** and **Minimum Cell Voltage** exist for that battery |
-| **Balance - Status** stays `unknown` | No comparable full-charge measurement has completed | **100% Charge Voltage Taper**, the charge target, and **Balance - Last Reading** |
+| **Balance - Status** stays `unknown` | No comparable full-charge measurement has completed | **100% Charge Voltage Taper**, the charge target, and **Balance - Last Reading**. With the taper off, only a completed [Weekly full charge](weekly-full-charge.md) gives a reading |
 | The latest value looks much higher or lower than usual | The charge ended differently, or the measurement did not come from the same top-of-charge condition | Compare the timestamp and several completed full-charge readings |
 | A Venus A/D value seems inconsistent with the battery-level voltage | Battery-level registers can represent pack 1 while the diagnostic uses available per-pack data | `packs_mV` and `worst_pack` on **Balance - Cell Delta (at 100%)** |
 | Orange or red returns after another full charge | The imbalance may be persistent | **Balance - Trend**, recent history, and the active-balance blueprint |

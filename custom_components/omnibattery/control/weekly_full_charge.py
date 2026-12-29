@@ -27,6 +27,8 @@ from ..infra.clock import local_now
 from .charge_delay import _PROVISIONAL_ZERO_HOLD_HOUR, _energy_needed_kwh
 from .pack_soc import cell_voltage_profile, control_vmax, soc_vs_ceiling
 from ..const import (
+    CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
+    DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
     DISCHARGE_ENGAGE_GRACE_S,
     DOMAIN,
     NORMAL_BALANCE_RECAL_CUTOFF_CYCLES,
@@ -1118,7 +1120,9 @@ class WeeklyFullChargeManager:
         # Preserve the post-cutoff measurement request while clearing the
         # debounce counters used by the weekly completion detector. A Venus E
         # pack may be cut by its BMS below 3.60 V, so this is not exclusive to
-        # the coupled Venus A/D path.
+        # the coupled Venus A/D path. Only the taper flow takes that settled
+        # measurement: with the taper off the request would be dropped, so that
+        # battery gets the snapshot at completion below.
         measurement_state = getattr(
             ctrl, "_normal_balance_bms_cutoff_measurement", None
         )
@@ -1139,7 +1143,12 @@ class WeeklyFullChargeManager:
                     and vmax >= profile.taper_entry_v
                 )
                 if (
-                    self._bms_cutoff_counts.get(coordinator.name, 0)
+                    getattr(
+                        coordinator,
+                        CONF_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
+                        DEFAULT_FULL_CHARGE_VOLTAGE_TAPER_ENABLED,
+                    )
+                    and self._bms_cutoff_counts.get(coordinator.name, 0)
                     >= _BMS_CUTOFF_REQUIRED_CYCLES
                     and (
                         coordinator.traits.bms_owns_top_cutoff
