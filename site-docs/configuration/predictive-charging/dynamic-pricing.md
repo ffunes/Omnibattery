@@ -76,7 +76,7 @@ Optional controls in the **Control** tab solve different problems:
 | Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
 | Sell solar-refillable energy during a qualifying price peak | **High-Price Sale** → *Surplus only* | Exports battery energy that tomorrow’s forecast solar can replace after covering the home until sunrise |
-| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when replacing the household demand it gives up later still saves money |
+| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when it pays after the round-trip losses and the margin. With export prices, the plan may also buy cheap energy to sell it later |
 
 ## If it does not work
 
@@ -237,13 +237,19 @@ Optional controls in the **Control** tab solve different problems:
 
     - **Off**: nothing is sold.
     - **Surplus only**: sells energy the house will not need before sunrise and tomorrow’s solar can refill. It never makes you buy from the grid.
-    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper.
+    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper. With export prices, it may also buy from the grid only to sell later.
 
     At no level is energy sold in a price period where an excluded device's [planned load](../excluded-devices.md#planned-load) reserves grid import: that energy would go to the device.
 
     #### Surplus + arbitrage
 
-    This level also sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. Energy without later household demand is not sold, and export never crosses a battery’s SOC floor.
+    How this level decides depends on whether Omnibattery knows your export prices. In both cases, export never crosses a battery’s SOC floor.
+
+    **With export prices** (an export price sensor, or the surplus price of Tarifa 2.0TD or Fixed tariff by time bands), the Dynamic Pricing plan decides the sales together with the grid charge and the holds. It looks for the lowest total cost over the prices it knows, with the round-trip losses counted. It may therefore charge from the grid in a cheap period and sell that energy in an expensive one, even when the house does not need it later. It never sells in a period with an export price of 0 or less.
+
+    For energy that is bought and then sold, **Minimum Arbitrage Margin** counts twice: once per kWh bought and once per kWh sold. For example, with a purchase at 0.10 €/kWh, a round-trip efficiency of 85 % and a margin of 0.05 €/kWh, selling at 0.21 €/kWh does not qualify, but selling at 0.26 €/kWh does. With an empty margin or 0, a small profit on top of the losses is enough. To never buy from the grid for a sale, choose *Surplus only*.
+
+    **Without export prices**, sales are valued at the import price and follow the rules below. This level then sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. It does not sell energy without later household demand; the *Surplus only* rules decide about that energy.
 
     When the forecast says the battery will run out before sunrise and the plan does not hold the battery (the previous planner made it), Omnibattery compares the export price with the last household-demand periods that would be bought back because of the sale. It starts with the latest period before sunrise and stops at the first sale that would not pay. For example, if the battery would last until 05:00, selling at 18:00 makes it run out a little earlier, around 04:00. What you buy back is the 04:00–05:00 demand, so the sale is compared with that price—not with the expensive 20:00 period the battery still covers.
 

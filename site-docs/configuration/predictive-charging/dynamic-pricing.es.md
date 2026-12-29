@@ -76,7 +76,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 | Guardar energía almacenada para periodos de demanda doméstica más caros | El propio plan (sin ajuste) | Retiene la batería donde la red es más barata que el uso posterior de la batería |
 | Exigir un diferencial de compra/venta que merezca la pena | **Margen mínimo de arbitraje** | Rechaza operaciones de carga o exportación cuyo diferencial no cubra pérdidas y el margen seleccionado |
 | Vender energía que la solar de mañana puede reponer durante un pico de precio que cumpla la condición | **Venta a precio alto** → *Solo excedente* | Exporta energía de batería que la solar prevista de mañana puede reponer tras cubrir la vivienda hasta el amanecer |
-| Vender también energía que la vivienda necesitará después y recomprarla | **Venta a precio alto** → *Excedente + arbitraje* | Exporta energía solo cuando sigue ahorrando dinero al reponer después la demanda de la vivienda que deja de cubrir |
+| Vender también energía que la vivienda necesitará después y recomprarla | **Venta a precio alto** → *Excedente + arbitraje* | Exporta energía solo cuando compensa tras las pérdidas de ciclo completo y el margen. Con precios de exportación, el plan también puede comprar energía barata para venderla después |
 
 ## Si no funciona
 
@@ -237,13 +237,19 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 
     - **Desactivada**: no se vende nada.
     - **Solo excedente**: vende la energía que la vivienda no necesitará antes del amanecer y que la solar de mañana puede reponer. Nunca te hace comprar de la red.
-    - **Excedente + arbitraje**: vende también energía que la vivienda necesitará después y la recompra de la red cuando sale más barato.
+    - **Excedente + arbitraje**: vende también energía que la vivienda necesitará después y la recompra de la red cuando sale más barato. Con precios de exportación, también puede comprar de la red solo para vender después.
 
     En ningún nivel se vende energía en un periodo de precio en el que la [carga prevista](../excluded-devices.md#carga-prevista) de un dispositivo excluido reserva importación de red: esa energía iría al dispositivo.
 
     #### Excedente + arbitraje
 
-    Este nivel vende además energía almacenada en un periodo caro que cumple la condición solo cuando sigue ahorrando dinero tras comprar de la red la demanda de la vivienda que esa energía habría cubierto. La energía sin demanda doméstica posterior no se vende y la exportación nunca cruza el suelo de SOC de una batería.
+    La forma de decidir de este nivel depende de si Omnibattery conoce tus precios de exportación. En ambos casos, la exportación nunca cruza el suelo de SOC de una batería.
+
+    **Con precios de exportación** (un sensor de precio de exportación, o el precio del excedente de la Tarifa 2.0TD o de la Tarifa fija por franjas), el plan de Precio dinámico decide las ventas junto con la carga de red y las retenciones. Busca el menor coste total con los precios que conoce, contando las pérdidas de ciclo completo. Por eso puede cargar de la red en un periodo barato y vender esa energía en uno caro, aunque la vivienda no la necesite después. Nunca vende en un periodo con un precio de exportación de 0 o inferior.
+
+    Para la energía que se compra y luego se vende, el **Margen mínimo de arbitraje** cuenta dos veces: una por kWh comprado y otra por kWh vendido. Por ejemplo, con una compra a 0,10 €/kWh, una eficiencia de ciclo completo del 85 % y un margen de 0,05 €/kWh, vender a 0,21 €/kWh no cumple la condición, pero vender a 0,26 €/kWh sí. Con el margen vacío o a 0, basta una pequeña ganancia además de las pérdidas. Para no comprar nunca de la red para una venta, elige *Solo excedente*.
+
+    **Sin precios de exportación**, las ventas se valoran al precio de importación y siguen las reglas de abajo. Este nivel vende entonces energía almacenada en un periodo caro que cumple la condición solo cuando sigue ahorrando dinero tras comprar de la red la demanda de la vivienda que esa energía habría cubierto. No vende energía sin demanda doméstica posterior; sobre esa energía deciden las reglas de *Solo excedente*.
 
     Cuando la previsión indica que la batería se agotará antes del amanecer y el plan no retiene la batería (lo hizo el planificador anterior), Omnibattery compara el precio de exportación con los últimos periodos de demanda de la vivienda que se comprarían de la red por la venta. Empieza por el último periodo antes del amanecer y se detiene en la primera venta que no compensaría. Por ejemplo, si la batería iba a durar hasta las 05:00, vender a las 18:00 hace que se agote algo antes, hacia las 04:00. Lo que se vuelve a comprar es la demanda de 04:00 a 05:00, así que la venta se compara con ese precio, no con el periodo caro de las 20:00, que la batería sigue cubriendo.
 
