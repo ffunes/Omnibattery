@@ -8,6 +8,7 @@ EPEX price (from 2027).
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import math
 from datetime import datetime, timedelta
@@ -47,6 +48,13 @@ def _plan_request(path, *, net_metering):
     exports = prices if net_metering else [bare for _slot, bare in pairs]
     request = _request(prices, house=0.1, usable=0.0, room=8.5, discharge=2.5)
     return dataclasses.replace(_with_sale(request, exports), hold_allowed=True)
+
+
+@functools.lru_cache(maxsize=None)
+def _planned(path, net_metering):
+    """The request and its plan: both tests below read the same ones."""
+    request = _plan_request(path, net_metering=net_metering)
+    return request, optimize_charge(request).plan
 
 
 def _replay(request, plan=None):
@@ -102,8 +110,7 @@ def test_the_parser_keeps_every_slot(path):
 @pytest.mark.parametrize("net_metering", [True, False], ids=["net-metering", "bare-epex"])
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_the_plan_costs_what_it_promises_and_less_than_no_plan(path, net_metering):
-    request = _plan_request(path, net_metering=net_metering)
-    plan = optimize_charge(request).plan
+    request, plan = _planned(path, net_metering)
     cost = _replay(request, plan)
     assert cost == pytest.approx(plan.optimizer_cost, abs=1e-3)
     assert cost < _replay(request)
@@ -113,9 +120,7 @@ def test_the_plan_costs_what_it_promises_and_less_than_no_plan(path, net_meterin
 @pytest.mark.parametrize("path", FILES, ids=lambda p: p.stem)
 def test_less_is_sold_at_the_bare_price_than_with_net_metering(path):
     sold = {
-        net_metering: sum(
-            kw for _slot, kw in optimize_charge(_plan_request(path, net_metering=net_metering)).plan.sales
-        )
+        net_metering: sum(kw for _slot, kw in _planned(path, net_metering)[1].sales)
         for net_metering in (True, False)
     }
     assert sold[True] > 0
