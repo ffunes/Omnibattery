@@ -39,6 +39,12 @@ Zonneplan desconecta las entradas fotovoltaicas del inversor, así que nada más
 
 Algunos registros de carga contiguos no se muestran a propósito hasta confirmar su tamaño y su signo.
 
+## Bonificación de exportación de Zonneplan
+
+Zonneplan [no paga la bonificación solar (Zonnebonus)](https://www.zonneplan.nl/energie/zonnebonus) por la exportación desde su propia batería doméstica, porque esa batería ya obtiene ingresos de la red. Su página no aclara si esto sigue siendo así una vez retirado el dongle; pregúntaselo a Zonneplan si te afecta.
+
+Omnibattery no hace esta excepción. Con la opción de la bonificación de exportación de Zonneplan activada, la exportación diurna del Nexus se valora con la bonificación, igual que la solar, así que el plan puede vender desde la batería a un precio que no recibes. Si prefieres un plan prudente, deja la opción desactivada; la exportación solar se valorará entonces también sin bonificación.
+
 ## Si no funciona
 
 | Síntoma | Qué comprobar |

@@ -16,6 +16,7 @@
 - **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
 - **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
 - **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
+- **Limits of the Zonneplan export bonus** (#1120, PR#1121): the help text and the docs now say what is not counted: the 7,500 kWh a year limit, and that Zonneplan pays no bonus on export from its own battery (Nexus). Thanks to @JonavdBrink.
 
 ### Fixed
 
