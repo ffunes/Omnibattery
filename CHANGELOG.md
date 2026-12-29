@@ -14,9 +14,10 @@
 - **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
 - **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
 - **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
-- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
+- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding charge for more expensive hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
 - **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
 - **Limits of the Zonneplan export bonus** (#1120, PR#1121): the help text and the docs now say what is not counted: the 7,500 kWh a year limit, and that Zonneplan pays no bonus on export from its own battery (Nexus). Thanks to @JonavdBrink.
+- **Status texts in sentence case** (PR#1119): for example *Charging from grid* instead of *Charging from Grid*, in all six languages. The values automations use do not change. Thanks to @JonavdBrink.
 
 ### Fixed
 
@@ -30,7 +31,7 @@
 - **Zonneplan export price with the older sensor**: with *Current electricity tariff* as the export sensor, export is now valued at the bare EPEX price from 1 January 2027, and gets the export bonus if you turned it on, like with the newer sensors.
 - **Energy counted while a battery is out of reach**: the energy totals of batteries without their own counters (for example Zendure, Dyness or Zonneplan Nexus) kept growing with the last power read. They now stop until the battery answers again.
 - **SolarFlow 2400 Pro stuck at 25 W at min SOC** (#1087): with more sun available, the power passed to the house now goes up with it. A short 0 W panel reading no longer stops the output. Thanks to @MarcusHo93 for the measurements.
-- **Three-phase protection status jumping between *Limiting Batteries* and *Active*** (PR#1111): it now stays on *Limiting Batteries* while the reduced order is running. The protection itself always kept limiting. Thanks to @Arnoudd.
+- **Three-phase protection status jumping between *Limiting batteries* and *Active*** (PR#1111): it now stays on *Limiting batteries* while the reduced order is running. The protection itself always kept limiting. Thanks to @Arnoudd.
 - **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
 
 ## [2.1.0b7] - 2026-12-26
