@@ -19,7 +19,7 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 
 1. Abra **Configuración → Dispositivos y servicios → Omnibattery → Configurar → Sensores** y habilite **Protección de corriente trifásica**.
 2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada.
-3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
+3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida. Un [cargador VE gestionado](ev-chargers.md) monofásico tiene su propia fase en **Cargadores VE → Cargador**: sin ella, ningún límite de fase se aplica al coche.
 4. Finalice la configuración, luego active **Protección de corriente trifásica** desde el panel de Omnibattery o la página del dispositivo.
 5. Confirme que el **Estado de protección trifásica** informe **Activa** bajo carga normal.
 

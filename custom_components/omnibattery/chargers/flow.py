@@ -29,7 +29,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import slugify
 
-from ..const import CONF_THREE_PHASE_ENABLED, PHASE_VALUES
+from ..const import CONF_THREE_PHASE_ENABLED, PHASE_CONFIG, PHASE_VALUES
 from ..control.ev_charging import (
     MAX_VEHICLES,
     MODE_CHEAP,
@@ -58,8 +58,8 @@ LEGACY_VEHICLE_KEYS = ("soc_sensor", "vehicle_capacity_kwh", "target_soc")
 # in the code, hidden; their stored values survive an edit. False = full form.
 OCPP_ONLY = False
 OCPP_FIELDS = frozenset({
-    "name", "charge_point_id", "auth_secret", "ocpp_port", "phases", "phase",
-    "min_current_a", "max_current_a", "safe_current_a", "outside_grid_meter",
+    "name", "charge_point_id", "auth_secret", "phases", "phase",
+    "min_current_a", "max_current_a", "outside_grid_meter",
 })
 ENTITY_FIELDS = frozenset({
     "current_entity", "power_sensor", "switch_entity", "status_sensor", "current_sensor",
@@ -113,8 +113,10 @@ def detect_charger_entities(entries, states) -> dict[str, str | None]:
     return found
 
 
-def _shown(name: str, backend: str) -> bool:
-    """Whether a charger_edit field is on the form for this backend."""
+def _shown(name: str, backend: str, show_phase: bool) -> bool:
+    """Whether a charger_edit field is on the form for this installation."""
+    if name == "phase" and not show_phase:
+        return False  # only the three-phase protection reads it
     if OCPP_ONLY:
         return name in OCPP_FIELDS
     return name not in (OCPP_SERVER_FIELDS if backend == BACKEND_ENTITY else ENTITY_FIELDS)
@@ -151,7 +153,7 @@ def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]
     if data["backend"] == BACKEND_ENTITY:
         if not data.get("current_entity"):
             errors["current_entity"] = "charger_current_entity_required"
-        elif not data.get("switch_entity") and _number_min(hass, data["current_entity"]) > 0:
+        elif not data.get("switch_entity") and _number_limit(hass, data["current_entity"], "min", 0) > 0:
             # It cannot pause: 0 A is below the number's minimum and there is
             # no switch, so every pause would be rejected.
             errors["switch_entity"] = "charger_needs_switch"
@@ -161,19 +163,20 @@ def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]
         errors["charge_point_id"] = "charger_id_required"
     if data["min_current_a"] > data["max_current_a"]:
         errors["max_current_a"] = "charger_limits_invalid"
-    elif not data["min_current_a"] <= data["safe_current_a"] <= data["max_current_a"]:
-        errors["safe_current_a"] = "charger_limits_invalid"
     if three_phase and int(data["phases"]) == 1 and data.get("phase") not in PHASE_VALUES:
         errors["phase"] = "battery_phase_required"
     return errors
 
 
-def _number_min(hass, entity_id: str) -> float:
+def _number_limit(hass, entity_id: str | None, name: str, fallback: float) -> float:
+    """The ``min`` or ``max`` of a number entity; the fallback with none picked."""
+    if not entity_id:
+        return fallback  # OCPP, or no device chosen: states.get(None) raises
     state = getattr(getattr(hass, "states", None), "get", lambda _e: None)(entity_id)
     try:
-        return float(state.attributes.get("min", 0))
+        return float(state.attributes.get(name, fallback))
     except (AttributeError, TypeError, ValueError):
-        return 0.0
+        return fallback
 
 
 def _parse_slot_time(value: Any) -> tuple[int, int, str] | None:
@@ -302,7 +305,9 @@ class ChargerOptionsFlowMixin:
     async def async_step_chargers(self, user_input=None):
         if not self._chargers():
             return await self.async_step_charger_edit()
-        options = ["charger_edit", "charger_vehicles", "charger_slots", "charger_remove"]
+        options = [
+            "charger_edit", "charger_vehicles", "charger_slots", "charger_advanced", "charger_remove",
+        ]
         if OCPP_ONLY:
             options.remove("charger_slots")
         return self.async_show_menu(step_id="chargers", menu_options=options)
@@ -332,20 +337,25 @@ class ChargerOptionsFlowMixin:
         chargers = self._chargers()
         current = chargers[0] if chargers else {}
         three_phase = bool(self.config_entry.data.get(CONF_THREE_PHASE_ENABLED, False))
+        # Also with the protection set up but off: its switch turns it on
+        # without asking for the charger's phase.
+        show_phase = three_phase or any(
+            self.config_entry.data.get(sensor) for sensor, _fuse in PHASE_CONFIG.values()
+        )
         errors: dict[str, str] = {}
         if user_input is not None:
             data = {
                 **user_input,
                 "phases": int(user_input["phases"]),
-                "connector_id": int(
-                    user_input.get("connector_id") or current.get("connector_id") or 1
-                ),
                 "backend": backend,
+                "min_current_a": float(user_input["min_current_a"]),
+                "max_current_a": float(user_input["max_current_a"]),
             }
-            for key in ("min_current_a", "max_current_a", "safe_current_a",
-                        "nominal_voltage_v", "latency_s"):
-                if key in data:  # latency_s: older forms did not have it
-                    data[key] = float(data[key])
+            # Set on the advanced screen; it stays inside the limits typed here.
+            data["safe_current_a"] = min(
+                max(float(current.get("safe_current_a", 6)), data["min_current_a"]),
+                data["max_current_a"],
+            )
             errors = validate_charger(data, three_phase, self.hass)
             if not errors:
                 # charger_key is immutable: IDs, entities and history hang on it.
@@ -357,7 +367,8 @@ class ChargerOptionsFlowMixin:
                 # A cleared optional field is absent from user_input: store None.
                 # Hidden fields are not in the form, so they keep their value.
                 cleared = {
-                    name: data.get(name) for name in OPTIONAL_FIELDS if _shown(name, backend)
+                    name: data.get(name) for name in OPTIONAL_FIELDS
+                    if _shown(name, backend, show_phase)
                 }
                 self._pending_charger = {
                     **defaults, **current, **data, **cleared, "charger_key": key,
@@ -370,6 +381,13 @@ class ChargerOptionsFlowMixin:
         # A picked device overrides the stored entities, unmatched roles included.
         # After an error, only what was submitted: a field the user emptied stays empty.
         c = {**current, **getattr(self, "_charger_detected", {})} if user_input is None else user_input
+        number = c.get("current_entity")
+        min_a = max(6, _number_limit(self.hass, number, "min", 6))
+        max_a = _number_limit(self.hass, number, "max", 16)
+        # Not a charger's limits: Home Assistant reads 100 for a number whose
+        # integration gives no maximum, and the fields below reject the rest.
+        if min_a > 32 or not min_a <= max_a <= 80:
+            min_a, max_a = 6, 16
         schema = vol.Schema({
             vol.Required("name", default=c.get("name", "Wallbox")): str,
             _opt("current_entity", c): _entity("number"),
@@ -379,20 +397,35 @@ class ChargerOptionsFlowMixin:
             _opt("current_sensor", c): _entity("sensor"),
             _opt("session_energy_sensor", c): _entity("sensor"),
             _opt("charge_point_id", c): str,
-            vol.Optional("connector_id", default=int(c.get("connector_id", 1))): int,
             _opt("auth_secret", c): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
-            vol.Optional("ocpp_port", default=int(c.get("ocpp_port", 9000))): int,
             vol.Required("phases", default=str(c.get("phases", 1))): _select(["1", "3"], "charger_phases"),
             _opt("phase", c): _select(PHASE_VALUES, "battery_phase"),
-            vol.Required("min_current_a", default=c.get("min_current_a", 6)): _number(1, 32, 1, "A"),
-            vol.Required("max_current_a", default=c.get("max_current_a", 16)): _number(1, 80, 1, "A"),
-            vol.Required("safe_current_a", default=c.get("safe_current_a", 6)): _number(0, 80, 1, "A"),
-            vol.Required("nominal_voltage_v", default=c.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
-            vol.Required("latency_s", default=c.get("latency_s", 10)): _number(2, 120, 1, "s"),
+            vol.Required("min_current_a", default=c.get("min_current_a", min_a)): _number(1, 32, 1, "A"),
+            vol.Required("max_current_a", default=c.get("max_current_a", max_a)): _number(1, 80, 1, "A"),
             vol.Optional("outside_grid_meter", default=bool(c.get("outside_grid_meter", False))): bool,
         })
-        schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend)})
+        schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend, show_phase)})
         return self.async_show_form(step_id="charger_edit", data_schema=schema, errors=errors or None)
+
+    async def async_step_charger_advanced(self, user_input=None):
+        """Values whose defaults suit almost every charger."""
+        chargers = self._chargers()
+        charger = chargers[0]
+        if user_input is not None:
+            self.config_data["chargers"] = [{**charger, **user_input}, *chargers[1:]]
+            return await self._save_and_finish()
+        low, high = _charger_current_bounds(charger)
+        schema: dict[Any, Any] = {
+            vol.Required("safe_current_a", default=charger.get("safe_current_a", low)): _number(low, high, 1, "A"),
+            vol.Required("nominal_voltage_v", default=charger.get("nominal_voltage_v", 230)): _number(100, 400, 1, "V"),
+            vol.Required("latency_s", default=charger.get("latency_s", 10)): _number(2, 120, 1, "s"),
+        }
+        if charger.get("backend") == BACKEND_OCPP16:
+            schema[vol.Required("connector_id", default=int(charger.get("connector_id") or 1))] = (
+                vol.All(int, vol.Range(min=1)))
+            schema[vol.Required("ocpp_port", default=int(charger.get("ocpp_port") or 9000))] = (
+                vol.All(int, vol.Range(min=1, max=65535)))
+        return self.async_show_form(step_id="charger_advanced", data_schema=vol.Schema(schema))
 
     async def async_step_charger_departures(self, user_input=None):
         """D12: weekly departure calendar (the datetime entity overrides once)."""

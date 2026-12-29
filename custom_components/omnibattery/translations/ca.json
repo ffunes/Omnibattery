@@ -1136,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Protecció de corrent trifàsica",
-        "description": "Configura un sensor de corrent RMS amb signe i la mida del fusible en amperes per a cada fase que vulguis protegir. Deixa tots dos camps buits per a les fases no utilitzades. Els sensors han de ser entitats sensor diferents amb unitats A o mA; positiu significa importació i negatiu exportació.",
+        "description": "Configura un sensor de corrent RMS amb signe i la mida del fusible en amperes per a cada fase que vulguis protegir. Deixa tots dos camps buits per a les fases no utilitzades. Els sensors han de ser entitats sensor diferents amb unitats A o mA; positiu significa importació i negatiu exportació. Si tens un carregador VE monofàsic, posa'n després la fase a Carregadors VE → Carregador.",
         "data": {
           "phase_1_current_sensor": "Sensor de corrent de xarxa L1",
           "phase_2_current_sensor": "Sensor de corrent de xarxa L2",
@@ -1935,6 +1935,7 @@
           "charger_edit": "Carregador",
           "charger_vehicles": "Cotxes",
           "charger_slots": "Franges programades",
+          "charger_advanced": "Configuració avançada",
           "charger_remove": "Elimina el carregador"
         }
       },
@@ -1942,13 +1943,17 @@
         "title": "Carregador VE",
         "description": "Tria com parla Omnibattery amb el carregador. Amb «Entitats d'una altra integració», tria el dispositiu del carregador: Omnibattery n'omple les entitats a la pantalla següent perquè les revisis. Deixa el dispositiu buit per triar-les a mà.",
         "data": {
-          "backend": "Backend",
+          "backend": "Connexió",
           "device_id": "Dispositiu del carregador"
+        },
+        "data_description": {
+          "backend": "Entitats: el carregador ja és a Home Assistant amb la seva pròpia integració. OCPP: el carregador et deixa triar el seu servidor OCPP.",
+          "device_id": "Només per a la connexió per entitats."
         }
       },
       "charger_edit": {
         "title": "Carregador VE",
-        "description": "El backend «entitats» fa servir les entitats d'una integració de wallbox instal·lada; «OCPP 1.6J» fa d'Omnibattery el servidor del carregador (apunta'l a ws://IP_DE_HA:9000/ID). El control està apagat fins que activis l'interruptor «Control Omnibattery».",
+        "description": "Els camps marcats com a opcionals es poden deixar buits. El control està apagat fins que l'activis a la pestanya Cotxe.",
         "data": {
           "name": "Nom",
           "current_entity": "Corrent de càrrega (number)",
@@ -1958,22 +1963,51 @@
           "current_sensor": "Sensor de corrent (opcional)",
           "session_energy_sensor": "Sensor d'energia de sessió (opcional)",
           "charge_point_id": "ID del punt de càrrega OCPP",
-          "connector_id": "Connector OCPP",
           "phases": "Fases",
           "phase": "Fase (carregador monofàsic)",
           "min_current_a": "Corrent mínim",
           "max_current_a": "Corrent màxim",
+          "auth_secret": "Contrasenya OCPP (opcional)",
+          "outside_grid_meter": "El carregador és fora de la pinça de xarxa (el sensor de xarxa no en veu el consum)"
+        },
+        "data_description": {
+          "name": "El nom que veuràs al tauler.",
+          "current_entity": "L'entitat que fixa el corrent de càrrega, en A.",
+          "power_sensor": "La potència que està consumint el carregador, en W o kW.",
+          "switch_entity": "Encès ha de voler dir carregant: no triïs un interruptor de pausa. Cal si el corrent de càrrega no accepta 0 A.",
+          "status_sensor": "Diu si hi ha un cotxe endollat. Sense ell, Omnibattery suposa que sempre n'hi ha un.",
+          "current_sensor": "Els ampers que consumeix de debò el cotxe. Sense ell, es calculen a partir de la potència.",
+          "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, la càrrega no s'atura en arribar a «Energia a afegir».",
+          "charge_point_id": "Exactament com l'envia el carregador. Al carregador, posa com a servidor OCPP ws://IP_DE_HA:9000/ID.",
+          "auth_secret": "Només si també has posat una contrasenya al carregador.",
+          "phases": "Les del carregador. Les de cada cotxe es posen a Carregadors VE → Cotxes.",
+          "phase": "La fase a què està connectat, per a la protecció trifàsica. Deixa-la buida en un carregador trifàsic.",
+          "min_current_a": "El corrent més baix amb què pot carregar. En gairebé tots, 6 A.",
+          "max_current_a": "El més alt que permet la teva instal·lació: carregador, cable i magnetotèrmic. Pot sortir ja amb el que admet el carregador: abaixa'l si el teu cable o el teu magnetotèrmic aguanten menys.",
+          "outside_grid_meter": "Per exemple, un carregador connectat abans de la pinça."
+        }
+      },
+      "charger_advanced": {
+        "title": "Configuració avançada del carregador",
+        "description": "Els valors per defecte serveixen per a gairebé tots els carregadors.",
+        "data": {
           "safe_current_a": "Corrent segur si es perd Omnibattery",
           "nominal_voltage_v": "Tensió nominal",
-          "auth_secret": "Contrasenya OCPP (opcional)",
-          "ocpp_port": "Port del servidor OCPP",
           "latency_s": "Latència ordre→potència",
-          "outside_grid_meter": "El carregador és fora de la pinça de xarxa (el sensor de xarxa no en veu el consum)"
+          "connector_id": "Connector OCPP",
+          "ocpp_port": "Port del servidor OCPP"
+        },
+        "data_description": {
+          "safe_current_a": "El corrent en què es queda el carregador quan Omnibattery s'atura. Amb OCPP, també quan es perd la connexió.",
+          "nominal_voltage_v": "Per fase. Serveix per convertir entre watts i ampers.",
+          "latency_s": "El que triga el cotxe a seguir un corrent nou. Apuja-la si el teu carregador funciona a través del núvol.",
+          "connector_id": "1, llevat que el carregador tingui més d'una presa.",
+          "ocpp_port": "Si el canvies, canvia'l també al carregador."
         }
       },
       "charger_departures": {
         "title": "Hores de sortida",
-        "description": "Hora habitual de sortida per dia (buit = cap). L'entitat «Propera sortida» la substitueix una vegada.",
+        "description": "Hora habitual de sortida per dia (buit = cap). L'entitat «Propera sortida» la substitueix una vegada.\n\nEn desar, un carregador nou només s'observa. Perquè Omnibattery el controli, obre la pestanya Cotxe: tria el mode de càrrega, posa un objectiu si fas servir Hores barates i activa després Control Omnibattery. Amb el mode en Apagat, activar el control pausa el cotxe.",
         "data": {
           "mon": "Dilluns",
           "tue": "Dimarts",
@@ -1996,6 +2030,9 @@
           "connected_sensor": "Sensor de 'connectat'"
         },
         "data_description": {
+          "soc_sensor": "El nivell de bateria del cotxe en %, de la integració del cotxe.",
+          "capacity_kwh": "Converteix l'objectiu en % en l'energia que cal carregar.",
+          "vehicle_phases": "Les fases amb què carrega aquest cotxe. Molts híbrids endollables només en fan servir 1.",
           "connected_sensor": "El sensor del mateix cotxe que indica que està endollat (de la integració del cotxe). Amb un sol cotxe i sense aquest sensor, serveix el sensor de cotxe endollat del carregador."
         }
       },
@@ -2072,7 +2109,7 @@
       "planned_window_needs_energy": "Una càrrega prevista necessita el sensor de Demanda restant prevista: dona l'energia que falta per consumir.",
       "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
       "charger_id_required": "Escriu l'ID del punt de càrrega.",
-      "charger_limits_invalid": "Mínim ≤ segur ≤ màxim.",
+      "charger_limits_invalid": "El corrent mínim no pot ser més gran que el màxim.",
       "vehicle_incomplete": "Un cotxe necessita nom, sensor de SOC, capacitat de la bateria i sensor de 'connectat'.",
       "charger_too_many_slots": "Massa franges.",
       "charger_needs_switch": "Sense interruptor de càrrega, l'entitat de corrent ha d'acceptar 0 A; si no, el carregador no pot pausar.",
