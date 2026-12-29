@@ -503,7 +503,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
