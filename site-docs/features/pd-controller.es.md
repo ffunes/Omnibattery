@@ -75,11 +75,11 @@ Después de cambiar un ajuste, deja que la métrica de calidad refleje el nuevo 
 
     | Perfil | Kp | Kd | Cambio máx. | Comportamiento previsto |
     |---|---:|---:|---:|---|
-    | **Very Smooth** | `0.22` | `0.15` | `400 W` | Respuesta más tranquila para un medidor ruidoso |
+    | **Very smooth** | `0.22` | `0.15` | `400 W` | Respuesta más tranquila para un medidor ruidoso |
     | **Smooth** | `0.30` | `0.25` | `600 W` | Respuesta conservadora |
     | **Balanced** | `0.35` | `0.30` | `800 W` | Ganancias de fábrica y punto de partida normal |
     | **Aggressive** | `0.55` | `0.45` | `1,200 W` | Respuesta más rápida con mayor riesgo de sobreimpulso |
-    | **Very Aggressive** | `0.75` | `0.45` | `2,000 W` | El preajuste más rápido para baterías que pueden aprovechar todo el paso |
+    | **Very aggressive** | `0.75` | `0.45` | `2,000 W` | El preajuste más rápido para baterías que pueden aprovechar todo el paso |
     | **Custom** | — | — | — | Control manual de los tres valores del perfil |
 
     | Control | Predeterminado | Rango | Efecto |

@@ -42,6 +42,11 @@ from custom_components.omnibattery.config_flow import (
 )
 from custom_components.omnibattery.sensor import ThreePhaseProtectionSensor
 from tests.conftest import _FakeMarstekDriver
+from tests.test_control_sample_scheduling import (
+    _main_controller,
+    _predictive_controller,
+    _state as _grid_state,
+)
 
 
 class FakeStates:
@@ -253,6 +258,75 @@ def test_phase_safety_review_preserves_active_power_sign_convention(
     assert controller.previous_power == expected
     assert calls == [(battery, 1340, 0)]
     assert controller._phase_safety_pending is False
+
+
+def _capped_controller(controller):
+    """Give a cycle double the real limiter, with L1 leaving 1035 W to charge."""
+    [battery] = controller.coordinators
+    battery.phase = PHASE_L1
+    battery.max_charge_power = battery.max_discharge_power = 4000
+    battery.commanded_charge_power = battery.commanded_discharge_power = 0
+    limiter = _limiter({"sensor.l1": _state(20), "sensor.l2": _state(0),
+                        "sensor.l3": _state(0)}, [battery])
+    limiter.update_degraded_warning = lambda: None
+
+    async def _set_battery_power(coordinator, charge, discharge, **_kwargs):
+        coordinator.commanded_charge_power = charge
+        coordinator.commanded_discharge_power = discharge
+
+    controller._set_battery_power = _set_battery_power
+    controller._phase_power_limiter = limiter
+    controller._power_distribution._distribute_power_by_limits = (
+        lambda power, batteries, is_charging: limiter.limit_allocation(
+            {batteries[0]: power}, is_charging, batteries
+        )
+    )
+    return battery, limiter
+
+
+def test_status_stays_limiting_while_a_cycle_keeps_the_capped_order():
+    """PR #1111: the status went back to active on every cycle without a new grid sample."""
+    start = datetime.now(timezone.utc)
+    holder = {"state": _grid_state(-2000, start)}
+    controller = _main_controller(holder, [])
+    battery, limiter = _capped_controller(controller)
+    controller.grid_charging_active = False
+    for name in ("_apply_phase_safety_review", "_signed_power_from_allocations"):
+        setattr(controller, name,
+                getattr(ChargeDischargeController, name).__get__(controller))
+    controller._coordinator_delivered_power = limiter.controller._coordinator_delivered_power
+    controller._compute_pd_new_power = lambda *_args: 2000.0
+
+    def _cycle(seconds):
+        asyncio.run(controller._run_control_cycle(now=start + timedelta(seconds=seconds)))
+        return limiter.diagnostics()
+
+    assert _cycle(0)["state"] == "limiting"
+    capped = limiter.diagnostics()["limited_battery_details"]
+    # The next ticks see the same grid sample; one also has a new phase reading.
+    assert _cycle(2)["limited_battery_details"] == capped
+    controller._phase_safety_pending = True
+    assert _cycle(4)["limited_battery_details"] == capped
+    assert battery.commanded_charge_power == 1035
+
+    # A new sample that asks for less than the phase allows ends it at once.
+    holder["state"] = _grid_state(-600, start + timedelta(seconds=6))
+    controller._compute_pd_new_power = lambda *_args: 500.0
+    assert _cycle(6)["state"] == "active"
+    assert _cycle(8)["state"] == "active"
+
+
+def test_status_stays_limiting_while_a_grid_charge_keeps_the_capped_order():
+    start = datetime.now(timezone.utc)
+    controller = _predictive_controller({"state": _grid_state(100, start)}, [])
+    controller.max_contracted_power = 5000.0
+    controller.previous_power = -2000.0
+    _battery, limiter = _capped_controller(controller)
+
+    for _ in range(3):
+        limiter.begin_cycle()
+        asyncio.run(controller._handle_predictive_grid_charging())
+        assert limiter.diagnostics()["state"] == "limiting"
 
 
 def test_phase_budgets_never_exceed_configured_current_limit():

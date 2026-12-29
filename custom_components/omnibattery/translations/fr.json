@@ -503,7 +503,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -2528,32 +2528,32 @@
         "name": "État de l'Intégration",
         "state": {
           "initializing": "Initialisation",
-          "manual": "Mode Manuel",
-          "grid_charging": "Charge depuis le Réseau",
-          "weekly_full_charge": "Charge Complète Hebdomadaire",
-          "charge_delayed": "Charge Retardée",
-          "surplus_price_hold": "Export du Surplus (Créneau Moins Cher à Venir)",
-          "price_reserve_hold": "Charge Réservée pour les Heures Plus Chères",
-          "high_price_discharge": "Vente au Réseau à Prix Élevé",
-          "waiting_for_solar": "En Attente du Solaire",
-          "charging_to_setpoint": "Charge jusqu'au Seuil",
-          "capacity_protection": "Protection de Capacité",
-          "peak_shaving": "Écrêtement des Pics",
-          "capacity_conserving": "Préservation de Capacité",
-          "capacity_protection_charging": "Protection de Capacité - Charge",
-          "price_discharge_blocked": "Décharge Bloquée par le Prix",
-          "time_slot_floor_hold": "Énergie Réservée pour Après le Créneau Bon Marché",
-          "hourly_balance_import": "Solde Horaire - Import",
-          "hourly_balance_export": "Solde Horaire - Export",
-          "hourly_balance_capped": "Solde Horaire - Limité",
-          "hourly_balance_blocked": "Solde Horaire - Bloqué",
-          "cell_balance_hold": "Maintien Équilibrage Cellules",
-          "ev_charger_pause": "Pause Chargeur VE",
-          "ev_discharge_blocked": "Décharge VE Bloquée",
-          "backup_mode": "Mode Secours",
-          "time_slot_manual": "Plage Manuelle",
-          "no_discharge_slot": "Plage sans Décharge",
-          "no_charge_slot": "Plage sans Charge",
+          "manual": "Mode manuel",
+          "grid_charging": "Charge depuis le réseau",
+          "weekly_full_charge": "Charge complète hebdomadaire",
+          "charge_delayed": "Charge retardée",
+          "surplus_price_hold": "Export du surplus (créneau moins cher à venir)",
+          "price_reserve_hold": "Charge réservée pour les heures plus chères",
+          "high_price_discharge": "Vente au réseau à prix élevé",
+          "waiting_for_solar": "En attente du solaire",
+          "charging_to_setpoint": "Charge jusqu'au seuil",
+          "capacity_protection": "Protection de capacité",
+          "peak_shaving": "Écrêtement des pics",
+          "capacity_conserving": "Préservation de capacité",
+          "capacity_protection_charging": "Protection de capacité - charge",
+          "price_discharge_blocked": "Décharge bloquée par le prix",
+          "time_slot_floor_hold": "Énergie réservée pour après le créneau bon marché",
+          "hourly_balance_import": "Solde horaire - import",
+          "hourly_balance_export": "Solde horaire - export",
+          "hourly_balance_capped": "Solde horaire - limité",
+          "hourly_balance_blocked": "Solde horaire - bloqué",
+          "cell_balance_hold": "Maintien équilibrage cellules",
+          "ev_charger_pause": "Pause chargeur VE",
+          "ev_discharge_blocked": "Décharge VE bloquée",
+          "backup_mode": "Mode secours",
+          "time_slot_manual": "Plage manuelle",
+          "no_discharge_slot": "Plage sans décharge",
+          "no_charge_slot": "Plage sans charge",
           "charging": "Charge",
           "discharging": "Décharge",
           "balanced": "En veille"
@@ -2577,7 +2577,7 @@
           "waiting_for_solar": "En attente du solaire",
           "delayed": "Retardé",
           "charging_allowed": "Charge autorisée",
-          "skipped_full_charge_day": "Ignoré – Jour de charge complète",
+          "skipped_full_charge_day": "Ignoré – jour de charge complète",
           "charging_to_setpoint": "Charge jusqu'au seuil",
           "planned": "Planifié par l'optimiseur"
         }
@@ -3301,9 +3301,9 @@
           "idle": "Inactif",
           "out_of_slot": "Hors créneau",
           "capped": "Limité",
-          "compensating_import": "Compensation Import",
-          "compensating_export": "Compensation Export",
-          "compensation_stopped": "Compensation Arrêtée"
+          "compensating_import": "Compensation import",
+          "compensating_export": "Compensation export",
+          "compensation_stopped": "Compensation arrêtée"
         }
       },
       "remain_discharge_time": {

@@ -63,7 +63,6 @@ const I18N = {
     subtitle: "Control Panel", statusSurplusHold: "Surplus price hold status", statusDischargeReserve: "Discharge reserve status", statusPredischarge: "Smart pre-discharge status", statusPredictive: "Predictive charging status", statusWeekly: "Weekly full charge status", typeExcluded: "excluded", typeAdditional: "additional", statusTempLimit: "Temperature charge limit status",
     live: "Live",
     evCharger: "EV charger",
-    evChargerInHome: "EV charger (included in Home)",
     flowToggle: "Switch diagram",
     accentToggle: "Change accent color",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
@@ -165,7 +164,6 @@ const I18N = {
     subtitle: "Panel de Control", statusSurplusHold: "Estado de retención de excedente por precio", statusDischargeReserve: "Estado de reserva de descarga", statusPredischarge: "Estado de predescarga inteligente", statusPredictive: "Estado de la carga predictiva", statusWeekly: "Estado de la carga semanal completa", typeExcluded: "excluido", typeAdditional: "adicional", statusTempLimit: "Estado del límite de carga por temperatura",
     live: "En vivo",
     evCharger: "Cargador VE",
-    evChargerInHome: "Cargador VE (incluido en Casa)",
     flowToggle: "Cambiar diagrama",
     accentToggle: "Cambiar color de acento",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
@@ -266,11 +264,11 @@ const I18N = {
   ca: {
     subtitle: "Tauler de control", statusSurplusHold: "Estat de retenció d'excedent per preu", statusDischargeReserve: "Estat de reserva de descàrrega", statusPredischarge: "Estat de predescàrrega intel·ligent", statusPredictive: "Estat de la càrrega predictiva", statusWeekly: "Estat de la càrrega setmanal completa", typeExcluded: "exclòs", typeAdditional: "addicional", statusTempLimit: "Estat del límit de càrrega per temperatura",
     ctlLock: "Bloqueja els controls", ctlUnlock: "Desbloqueja els controls",
-    ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
+    ctlArrange: "Reordena", ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
+    ctlHide: "Amaga la targeta", ctlShow: "Mostra la targeta", ctlHidden: "Targetes amagades",
     live: "En directe",
     evCharger: "Carregador VE",
-    evChargerInHome: "Carregador VE (inclòs a Casa)",
     flowToggle: "Canviar diagrama",
     accentToggle: "Canviar color d'accent",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
@@ -366,11 +364,11 @@ const I18N = {
   de: {
     subtitle: "Bedienfeld", statusSurplusHold: "Status Preisbremse Solarüberschuss", statusDischargeReserve: "Status Entladereserve", statusPredischarge: "Status intelligente Vorentladung", statusPredictive: "Status prädiktives Laden", statusWeekly: "Status wöchentliche Vollladung", typeExcluded: "ausgeschlossen", typeAdditional: "zusätzlich", statusTempLimit: "Status temperaturbasierte Ladebegrenzung",
     ctlLock: "Steuerelemente sperren", ctlUnlock: "Steuerelemente entsperren",
-    ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
+    ctlArrange: "Anordnen", ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
+    ctlHide: "Karte ausblenden", ctlShow: "Karte einblenden", ctlHidden: "Ausgeblendete Karten",
     live: "Live",
     evCharger: "E-Auto-Lader",
-    evChargerInHome: "E-Auto-Lader (in Haus enthalten)",
     flowToggle: "Diagramm wechseln",
     accentToggle: "Akzentfarbe wechseln",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
@@ -466,11 +464,11 @@ const I18N = {
   fr: {
     subtitle: "Panneau de contrôle", statusSurplusHold: "État de la retenue de surplus", statusDischargeReserve: "État de la réserve de décharge", statusPredischarge: "État de la pré-décharge intelligente", statusPredictive: "État de la charge prédictive", statusWeekly: "État de la charge complète hebdomadaire", typeExcluded: "exclu", typeAdditional: "supplémentaire", statusTempLimit: "État de la limite de charge par température",
     ctlLock: "Verrouiller les commandes", ctlUnlock: "Déverrouiller les commandes",
-    ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
+    ctlArrange: "Réorganiser", ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
+    ctlHide: "Masquer la carte", ctlShow: "Afficher la carte", ctlHidden: "Cartes masquées",
     live: "En direct",
     evCharger: "Chargeur VE",
-    evChargerInHome: "Chargeur VE (inclus dans Maison)",
     flowToggle: "Changer de diagramme",
     accentToggle: "Changer la couleur d'accent",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
@@ -566,11 +564,11 @@ const I18N = {
   nl: {
     subtitle: "Bedieningspaneel", statusSurplusHold: "Status prijsrem zonne-overschot", statusDischargeReserve: "Status ontlaadreserve", statusPredischarge: "Status slim voorontladen", statusPredictive: "Status voorspellend laden", statusWeekly: "Status wekelijkse volledige lading", typeExcluded: "uitgesloten", typeAdditional: "extra", statusTempLimit: "Status temperatuurbegrenzing laden",
     ctlLock: "Bediening vergrendelen", ctlUnlock: "Bediening ontgrendelen",
-    ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
+    ctlArrange: "Herschikken", ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
+    ctlHide: "Kaart verbergen", ctlShow: "Kaart tonen", ctlHidden: "Verborgen kaarten",
     live: "Live",
     evCharger: "EV-lader",
-    evChargerInHome: "EV-lader (inbegrepen in Huis)",
     flowToggle: "Diagram wisselen",
     accentToggle: "Accentkleur wisselen",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
@@ -1467,13 +1465,23 @@ const CTL_COL = 170;
 const CTL_ROW = 40;
 const CTL_GAP = 18; // = --gap
 const CTL_CARD_COLS = 4;
-// Six or seven columns (a laptop) fit two cards of three, but only one of four.
-const ctlCardCols = (width) => {
-  const cols = Math.floor((width + CTL_GAP) / CTL_COL);
-  return cols === 6 || cols === 7 ? 3 : CTL_CARD_COLS;
-};
 const CTL_MIN_COLS = 2;
 const CTL_MIN_ROWS = 3;
+// Overview: ten equal columns whatever the width, so its cards always reach both
+// edges. Where each card sits until it is moved; `half`: two of them share a row
+// on a tablet, where every other card takes the whole width.
+const OVERVIEW_COLS = 10;
+const OVERVIEW_MIN_W = 290; // px every card needs (the status card's ring, mostly)
+const OVERVIEW_GEO = {
+  soc: { c: 0, w: 10 },
+  dailyOperation: { c: 0, w: 10 },
+  flow: { c: 0, w: 4 },
+  savings: { c: 0, w: 4 },
+  daily: { c: 4, w: 3, half: true },
+  weekly: { c: 7, w: 3, half: true },
+  socToday: { c: 7, w: 3, half: true }, // see _overviewPlace
+  power: { c: 4, w: 6 },
+};
 
 // Control-tab help text, sourced verbatim from the options-flow data_description
 // (strings.json / translations). Keyed by section tk or entity translation_key.
@@ -1527,13 +1535,13 @@ const SYS_HELP = {
     negative_price_charging: "Charges from the grid with dynamic pricing while the normalized import price is negative, even when the forecast has no energy deficit. Charging stops at each battery's configured maximum SOC. Default: off.",
     negative_injection_threshold: "Feed-in price at or below which a future slot is protected when forecast PV exceeds estimated household consumption. The comparison is inclusive (<=). Default: 0.00 {unit}.",
     predischarge_reserve_soc: "Lowest SOC pre-discharge may go down to, on top of each battery's own minimum and guaranteed SOC floors. 0 uses only those floors. Default: 20 %.",
-    high_price_sale: "Sells stored energy in the best-paid export slots. Surplus only: sells just what would still be in the battery at sunrise, when tomorrow's solar refills it and the price beats that refill (needs a solar forecast feeding HA's Energy dashboard, e.g. Solcast or Forecast.Solar). Surplus + arbitrage: also sells energy the home needs later, only when it can be bought back cheaper from the grid. Requires dynamic pricing. Lowering it stops any export in progress on the next control cycle. Default: off.",
+    high_price_sale: "Sells stored energy in the best-paid export slots. Surplus only: sells just what would still be in the battery at sunrise, when tomorrow's solar refills it and the price beats that refill (needs a solar forecast feeding HA's Energy dashboard, e.g. Solcast or Forecast.Solar). Surplus + arbitrage: also sells energy the home needs later, only when it can be bought back cheaper from the grid. If your export prices are known, it may also buy cheap energy from the grid just to sell it later. Requires dynamic pricing. Lowering it stops any export in progress on the next control cycle. Default: off.",
     surplus_price_hold: "Lets PV surplus export instead of charging while a materially cheaper feed-in window is still ahead, then absorbs the day's target in those cheap hours. Requires dynamic pricing. SOC floors, charge delay, cheap grid slots, negative-price charging, smart pre-discharge, weekly full charge and manual control all take precedence. Default: off.",
     surplus_hold_min_saving: "How much cheaper per kWh the best remaining slot must be before surplus is held back. A price gap per kWh, the same for any battery size: it is never multiplied by the stored kWh. Stops the hold toggling on negligible price differences. Default: 0.02 {unit}.",
     curtailment_status: "Live plan diagnostics: risk windows, current/required headroom, selected expensive slots, targets and any shortfall or fail-safe reason.",
     surplus_price_hold_status: "On while PV surplus is deliberately exported instead of stored, because a cheaper feed-in window is still ahead. Attributes show the day's absorption target, the selected cheap slots and the release reason.",
     high_price_discharge_status: "Active while stored energy is deliberately exported during a high export-price window, sized 1:1 to a later home deficit that can be repurchased cheaper. Attributes show the reason, the target power, the plan status, protected demand, usable energy, total allocated energy and the per-slot allocations.",
-    discharge_reserve_status: "On while the Dynamic Pricing plan holds the battery in this slot to use it later, at a dearer hour: the grid carries the house meanwhile. Attributes show the held slot, when the run of held slots ends and the reason a hold was released (manual control, pre-discharge, peak shaving).",
+    discharge_reserve_status: "On while the Dynamic Pricing plan holds the battery in this slot to use it later, at a more expensive hour: the grid carries the house meanwhile. Attributes show the held slot, when the run of held slots ends and the reason a hold was released (manual control, pre-discharge, peak shaving).",
     diagChargeDelay: "Delays battery charging until the solar energy balance indicates it's needed, exporting excess solar to grid in the meantime.",
     secHourly: "Tracks grid import/export per hour and automatically adjusts the battery setpoint to achieve a target net energy balance.\n\n⚠️ Only useful in Spain, under the hourly surplus-compensation scheme (RD 244/2019), where grid surplus is settled hour by hour. In feed-in-tariff or annual-net-metering markets it provides no benefit and may cause lost export revenue and unnecessary battery cycling.",
     diagPeak: "When enabled, if battery SOC drops below a threshold, the battery keeps its remaining charge for peaks: it stops covering ordinary consumption and only covers the load above the Maximum grid import.",
@@ -1570,7 +1578,7 @@ const SYS_HELP = {
     grid_import_window_15min: "On: the Maximum grid import limits the average import of each 15-minute quarter, as capacity tariffs bill it (Belgium). A short spike is let through when the quarter has budget left, and import is pulled down for the rest of the quarter after a spike the battery could not cover. Off: it limits every instant, as a breaker needs. Grid charging never goes above the Maximum grid import either way. Your grid sensor must be the billing meter. Default: off (on in Belgium).",
     predictive_safety_margin_pct: "Share of the forecast sun the plan does not count on. It is taken off the sun used to decide whether to charge, kept as extra room before negative-price hours (as far as the battery can charge it) and added to the surplus hold target. 0 turns it off. The room before negative-price hours uses 10 % while no value is set. Until you set a value, the margin follows the one learned from your last 7 days (how far the day's first forecast fell short of the real sun, 80th percentile, up to 50 %), tagged “measured”. To go back to it, tap the value and choose “Use measured”. Default: learned (10 % until there are 7 days).",
     min_soc_floor_enabled: "Master switch for the guaranteed minimum SOC. On: grid charging honours the minimum SOC set below. Off: the floor is ignored and charging follows the solar forecast alone. Default: off.",
-    predictive_min_soc_floor: "A floor on the current SOC, with a hysteresis band against re-triggering: if any battery drops below it, a grid charge brings the fleet back up, even when the energy balance shows no deficit. A safety net against forecast errors. With Dynamic Pricing the plan has the batteries at it by the next sun, within that band: it buys what is missing in the cheapest hours before then, and discharges below it only in hours dearer than buying that energy back (with a manual charge price ceiling, at the ceiling). Only applies while Guaranteed minimum SOC is on. Default: 20 %.",
+    predictive_min_soc_floor: "A floor on the current SOC, with a hysteresis band against re-triggering: if any battery drops below it, a grid charge brings the fleet back up, even when the energy balance shows no deficit. A safety net against forecast errors. With Dynamic Pricing the plan has the batteries at it by the next sun, within that band: it buys what is missing in the cheapest hours before then, and discharges below it only in hours more expensive than buying that energy back (with a manual charge price ceiling, at the ceiling). Only applies while Guaranteed minimum SOC is on. Default: 20 %.",
     delay_safety_margin_min: "Hours before sunset by which charging must be complete. Higher values unlock charging earlier. Default: 1 h.",
     charge_delay_balance_deadband_kwh: "Tolerance on the energy-balance check. The delay only unlocks when usable battery + solar forecast falls short of expected consumption by more than this. Higher values hold the delay longer on balanced days; 0 = unlock on any shortfall. Default: 0.5 kWh.",
     delay_soc_setpoint_enabled: "When on, the battery first charges to the delay target SOC before the solar charge delay holds off further charging. Default: off.",
@@ -1652,7 +1660,7 @@ const SYS_HELP = {
     negative_price_charging: "Carga de red con precios dinámicos mientras el precio normalizado de importación es negativo, aunque no exista déficit previsto. Se detiene en el SOC máximo configurado de cada batería. Por defecto: desactivado.",
     negative_injection_threshold: "Precio de inyección igual o inferior al cual una franja futura se protege cuando la producción solar prevista supera el consumo estimado del hogar. La comparación es inclusiva (<=). Por defecto: 0,00 {unit}.",
     predischarge_reserve_soc: "SOC más bajo hasta el que puede llegar la predescarga, además de los suelos de SOC mínimo y garantizado de cada batería. 0 usa solo esos suelos. Por defecto: 20 %.",
-    high_price_sale: "Vende energía almacenada en las franjas de exportación mejor pagadas. Solo excedente: vende solo lo que seguiría en la batería al amanecer, si la solar de mañana la vuelve a llenar y el precio supera el valor de esa recarga (requiere una previsión solar que alimente el panel de Energía de HA, p. ej. Solcast o Forecast.Solar). Excedente + arbitraje: vende también energía que la casa necesitará después, solo si se puede recomprar más barata a la red. Requiere precio dinámico. Al bajarla, cualquier exportación en curso se detiene en el siguiente ciclo. Por defecto: desactivada.",
+    high_price_sale: "Vende energía almacenada en las franjas de exportación mejor pagadas. Solo excedente: vende solo lo que seguiría en la batería al amanecer, si la solar de mañana la vuelve a llenar y el precio supera el valor de esa recarga (requiere una previsión solar que alimente el panel de Energía de HA, p. ej. Solcast o Forecast.Solar). Excedente + arbitraje: vende también energía que la casa necesitará después, solo si se puede recomprar más barata a la red. Si se conocen tus precios de exportación, también puede comprar energía barata de la red solo para venderla después. Requiere precio dinámico. Al bajarla, cualquier exportación en curso se detiene en el siguiente ciclo. Por defecto: desactivada.",
     surplus_price_hold: "Deja que el excedente solar se exporte en vez de cargar mientras siga por delante una ventana de inyección claramente más barata, y absorbe el objetivo del día en esas horas baratas. Requiere precios dinámicos. Los suelos de SOC, el retardo de carga, las franjas de red baratas, la carga con precio negativo, la predescarga inteligente, la carga completa semanal y el modo manual tienen prioridad. Por defecto: desactivado.",
     surplus_hold_min_saving: "Cuánto más barata por kWh debe ser la mejor franja restante antes de retener el excedente. Es una diferencia de precio por kWh, igual para cualquier tamaño de batería: nunca se multiplica por los kWh almacenados. Evita conmutar por diferencias de precio insignificantes. Por defecto: 0,02 {unit}.",
     curtailment_status: "Diagnóstico del plan en vivo: ventanas de riesgo, margen actual y necesario, franjas caras seleccionadas, objetivos y cualquier déficit o motivo de seguridad.",
@@ -1777,7 +1785,7 @@ const SYS_HELP = {
     negative_price_charging: "Càrrega de xarxa amb preus dinàmics mentre el preu normalitzat d'importació és negatiu, encara que no hi hagi dèficit previst. S'atura al SOC màxim configurat de cada bateria. Per defecte: desactivat.",
     negative_injection_threshold: "Preu d'injecció igual o inferior al qual una franja futura es protegeix quan la producció solar prevista supera el consum estimat de la llar. La comparació és inclusiva (<=). Per defecte: 0,00 {unit}.",
     predischarge_reserve_soc: "SOC més baix fins al qual pot arribar la predescàrrega, a més dels límits de SOC mínim i garantit de cada bateria. 0 fa servir només aquests límits. Per defecte: 20 %.",
-    high_price_sale: "Ven energia emmagatzemada a les franges d'exportació més ben pagades. Només excedent: ven només el que encara seria a la bateria a la sortida del sol, si la solar de demà la torna a omplir i el preu supera el valor d'aquesta recàrrega (cal una previsió solar que alimenti el tauler d'Energia de HA, p. ex. Solcast o Forecast.Solar). Excedent + arbitratge: ven també energia que la casa necessitarà després, només si es pot recomprar més barata a la xarxa. Requereix preu dinàmic. En baixar-la, qualsevol exportació en curs s'atura al cicle següent. Per defecte: desactivada.",
+    high_price_sale: "Ven energia emmagatzemada a les franges d'exportació més ben pagades. Només excedent: ven només el que encara seria a la bateria a la sortida del sol, si la solar de demà la torna a omplir i el preu supera el valor d'aquesta recàrrega (cal una previsió solar que alimenti el tauler d'Energia de HA, p. ex. Solcast o Forecast.Solar). Excedent + arbitratge: ven també energia que la casa necessitarà després, només si es pot recomprar més barata a la xarxa. Si es coneixen els teus preus d'exportació, també pot comprar energia barata de la xarxa només per vendre-la després. Requereix preu dinàmic. En baixar-la, qualsevol exportació en curs s'atura al cicle següent. Per defecte: desactivada.",
     surplus_price_hold: "Deixa que l'excedent solar s'exporti en lloc de carregar mentre encara quedi al davant una finestra d'injecció clarament més barata, i absorbeix l'objectiu del dia en aquelles hores barates. Requereix preus dinàmics. Els límits mínims de SOC, el retard de càrrega, les franges de xarxa barates, la càrrega amb preu negatiu, la predescàrrega intel·ligent, la càrrega completa setmanal i el mode manual tenen prioritat. Per defecte: desactivat.",
     surplus_hold_min_saving: "Quant més barata per kWh ha de ser la millor franja restant abans de retenir l'excedent. És una diferència de preu per kWh, igual per a qualsevol mida de bateria: mai es multiplica pels kWh emmagatzemats. Evita commutar per diferències de preu insignificants. Per defecte: 0,02 {unit}.",
     curtailment_status: "Diagnòstic del pla en directe: finestres de risc, marge actual i necessari, franges cares seleccionades, objectius i qualsevol dèficit o motiu de seguretat.",
@@ -1902,7 +1910,7 @@ const SYS_HELP = {
     negative_price_charging: "Lädt bei dynamischen Preisen aus dem Netz, solange der normalisierte Netzbezugspreis negativ ist, auch ohne prognostiziertes Energiedefizit. Das Laden endet beim konfigurierten maximalen SOC jeder Batterie. Standard: aus.",
     negative_injection_threshold: "Einspeisepreis, bei oder unter dem ein künftiges Zeitfenster geschützt wird, wenn die prognostizierte PV-Leistung den geschätzten Hausverbrauch übersteigt. Der Vergleich ist einschließlich (<=). Standard: 0,00 {unit}.",
     predischarge_reserve_soc: "Niedrigster SOC, bis zu dem die Vorentladung gehen darf, zusätzlich zu den eigenen Mindest- und garantierten SOC-Untergrenzen jeder Batterie. 0 verwendet nur diese Untergrenzen. Standard: 20 %.",
-    high_price_sale: "Verkauft gespeicherte Energie in den bestbezahlten Einspeisezeiten. Nur Überschuss: verkauft nur, was bei Sonnenaufgang noch im Akku wäre, wenn die Solarleistung von morgen ihn wieder füllt und der Preis den Wert dieser Nachladung übertrifft (benötigt eine Solarprognose im HA-Energie-Dashboard, z. B. Solcast oder Forecast.Solar). Überschuss + Arbitrage: verkauft auch Energie, die das Haus später braucht, nur wenn sie günstiger aus dem Netz zurückgekauft werden kann. Erfordert dynamische Preise. Beim Herabsetzen stoppt eine laufende Einspeisung im nächsten Regelzyklus. Standard: aus.",
+    high_price_sale: "Verkauft gespeicherte Energie in den bestbezahlten Einspeisezeiten. Nur Überschuss: verkauft nur, was bei Sonnenaufgang noch im Akku wäre, wenn die Solarleistung von morgen ihn wieder füllt und der Preis den Wert dieser Nachladung übertrifft (benötigt eine Solarprognose im HA-Energie-Dashboard, z. B. Solcast oder Forecast.Solar). Überschuss + Arbitrage: verkauft auch Energie, die das Haus später braucht, nur wenn sie günstiger aus dem Netz zurückgekauft werden kann. Sind die Einspeisepreise bekannt, kann auch günstige Energie aus dem Netz gekauft werden, nur um sie später zu verkaufen. Erfordert dynamische Preise. Beim Herabsetzen stoppt eine laufende Einspeisung im nächsten Regelzyklus. Standard: aus.",
     surplus_price_hold: "Lässt PV-Überschuss einspeisen statt zu laden, solange noch ein deutlich günstigeres Einspeisefenster bevorsteht, und holt das Tagesziel dann in diesen günstigen Stunden nach. Erfordert dynamische Preise. SOC-Untergrenzen, Ladeverzögerung, günstige Netzfenster, Laden bei negativen Preisen, intelligentes Vorentladen, wöchentliche Volladung und Handbetrieb haben Vorrang. Standard: aus.",
     surplus_hold_min_saving: "Wie viel günstiger pro kWh das beste verbleibende Zeitfenster sein muss, bevor Überschuss zurückgehalten wird. Ein Preisabstand pro kWh, gleich für jede Batteriegröße: er wird nie mit den gespeicherten kWh multipliziert. Verhindert Umschalten bei vernachlässigbaren Preisunterschieden. Standard: 0,02 {unit}.",
     curtailment_status: "Live-Diagnose des Plans: Risikofenster, aktuelle und erforderliche Ladereserve, ausgewählte teure Zeitfenster, Ziele sowie jede Unterdeckung oder Sicherheitsabschaltung.",
@@ -2027,7 +2035,7 @@ const SYS_HELP = {
     negative_price_charging: "Charge depuis le réseau en tarification dynamique tant que le prix d'achat normalisé est négatif, même sans déficit énergétique prévu. La charge s'arrête au SOC maximal configuré de chaque batterie. Par défaut : désactivé.",
     negative_injection_threshold: "Prix d'injection au niveau ou en dessous duquel un créneau futur est protégé lorsque la production solaire prévue dépasse la consommation estimée du foyer. La comparaison est inclusive (<=). Par défaut : 0,00 {unit}.",
     predischarge_reserve_soc: "SOC le plus bas jusqu'auquel la pré-décharge peut descendre, en plus des seuils de SOC minimal et garanti de chaque batterie. 0 utilise uniquement ces seuils. Par défaut : 20 %.",
-    high_price_sale: "Vend l'énergie stockée pendant les créneaux d'injection les mieux rémunérés. Surplus uniquement : vend seulement ce qui resterait dans la batterie au lever du soleil, si le solaire de demain la remplit et que le prix dépasse la valeur de cette recharge (nécessite une prévision solaire alimentant le tableau Énergie de HA, p. ex. Solcast ou Forecast.Solar). Surplus + arbitrage : vend aussi l'énergie dont la maison aura besoin plus tard, uniquement si elle peut être rachetée moins cher au réseau. Nécessite la tarification dynamique. En la baissant, toute injection en cours s'arrête au cycle suivant. Par défaut : désactivée.",
+    high_price_sale: "Vend l'énergie stockée pendant les créneaux d'injection les mieux rémunérés. Surplus uniquement : vend seulement ce qui resterait dans la batterie au lever du soleil, si le solaire de demain la remplit et que le prix dépasse la valeur de cette recharge (nécessite une prévision solaire alimentant le tableau Énergie de HA, p. ex. Solcast ou Forecast.Solar). Surplus + arbitrage : vend aussi l'énergie dont la maison aura besoin plus tard, uniquement si elle peut être rachetée moins cher au réseau. Si vos prix d'injection sont connus, elle peut aussi acheter de l'énergie bon marché au réseau uniquement pour la revendre plus tard. Nécessite la tarification dynamique. En la baissant, toute injection en cours s'arrête au cycle suivant. Par défaut : désactivée.",
     surplus_price_hold: "Laisse le surplus solaire partir en injection au lieu de charger tant qu'une fenêtre d'injection nettement plus avantageuse reste à venir, puis absorbe l'objectif du jour pendant ces heures bon marché. Nécessite la tarification dynamique. Les seuils de SOC, le report de charge, les créneaux réseau bon marché, la charge à prix négatif, la pré-décharge intelligente, la charge complète hebdomadaire et le mode manuel sont prioritaires. Par défaut : désactivé.",
     surplus_hold_min_saving: "De combien le meilleur créneau restant doit être moins cher par kWh avant de retenir le surplus. C'est un écart de prix par kWh, le même quelle que soit la taille de la batterie : il n'est jamais multiplié par les kWh stockés. Évite les bascules sur des écarts de prix négligeables. Par défaut : 0,02 {unit}.",
     curtailment_status: "Diagnostic du plan en direct : fenêtres à risque, marge actuelle et requise, créneaux chers sélectionnés, objectifs et tout déficit ou motif de sécurité.",
@@ -2152,7 +2160,7 @@ const SYS_HELP = {
     negative_price_charging: "Laadt bij dynamische prijzen van het net zolang de genormaliseerde inkoopprijs negatief is, ook zonder voorspeld energietekort. Het laden stopt bij de ingestelde maximale SOC van elke batterij. Standaard: uit.",
     negative_injection_threshold: "Terugleverprijs op of onder welke een toekomstig slot wordt beschermd wanneer de voorspelde PV-opbrengst het geschatte huishoudverbruik overschrijdt. De vergelijking is inclusief (<=). Standaard: 0,00 {unit}.",
     predischarge_reserve_soc: "Laagste SOC tot waar voorontladen mag gaan, bovenop de eigen minimale en gegarandeerde SOC-ondergrenzen van elke batterij. 0 gebruikt alleen die ondergrenzen. Standaard: 20 %.",
-    high_price_sale: "Verkoopt opgeslagen energie in de best betaalde terugleveruren. Alleen overschot: verkoopt alleen wat bij zonsopgang nog in de batterij zou zitten, als de zon van morgen hem weer vult en de prijs hoger is dan de waarde van die herlading (vereist een zonnevoorspelling in het HA Energie-dashboard, bijv. Solcast of Forecast.Solar). Overschot + arbitrage: verkoopt ook energie die het huis later nodig heeft, alleen als die goedkoper van het net kan worden teruggekocht. Vereist dynamische prijzen. Bij verlagen stopt lopende teruglevering in de volgende regelcyclus. Standaard: uit.",
+    high_price_sale: "Verkoopt opgeslagen energie in de best betaalde terugleveruren. Alleen overschot: verkoopt alleen wat bij zonsopgang nog in de batterij zou zitten, als de zon van morgen hem weer vult en de prijs hoger is dan de waarde van die herlading (vereist een zonnevoorspelling in het HA Energie-dashboard, bijv. Solcast of Forecast.Solar). Overschot + arbitrage: verkoopt ook energie die het huis later nodig heeft, alleen als die goedkoper van het net kan worden teruggekocht. Als je terugleverprijzen bekend zijn, kan er ook goedkope energie van het net worden gekocht, alleen om die later te verkopen. Vereist dynamische prijzen. Bij verlagen stopt lopende teruglevering in de volgende regelcyclus. Standaard: uit.",
     surplus_price_hold: "Laat PV-overschot terugleveren in plaats van laden zolang er nog een duidelijk gunstigere terugleverperiode in het vooruitzicht is, en absorbeert het dagdoel dan in die goedkope uren. Vereist dynamische prijzen. SOC-ondergrenzen, laaduitstel, goedkope netslots, laden bij negatieve prijzen, slim voorontladen, wekelijkse volledige lading en handbediening hebben voorrang. Standaard: uit.",
     surplus_hold_min_saving: "Hoeveel goedkoper per kWh het beste resterende slot moet zijn voordat overschot wordt vastgehouden. Een prijsverschil per kWh, gelijk voor elke batterijgrootte: het wordt nooit vermenigvuldigd met de opgeslagen kWh. Voorkomt schakelen op verwaarloosbare prijsverschillen. Standaard: 0,02 {unit}.",
     curtailment_status: "Live-diagnose van het plan: risicovensters, huidige en vereiste ruimte, geselecteerde dure slots, doelen en elk tekort of elke veiligheidsreden.",
@@ -2788,6 +2796,11 @@ class MarstekVenusPanel extends HTMLElement {
     // A charger wired before the grid meter: the real grid flow is the meter's
     // reading plus the car. Added after Home, which the reading alone derives.
     if (grid != null && excludedW != null) grid += excludedW.outside / 1000;
+    // What the house alone buys: Home leaves the car and the other excluded
+    // loads out, so the import they take is not the house's.
+    const homeImport = Math.max(
+      0, (grid || 0) - (excludedW ? (excludedW.included + excludedW.outside) / 1000 : 0)
+    );
 
     const netBalance = this._num(this._stateFor(byKey, K.netBalance));
 
@@ -2818,11 +2831,15 @@ class MarstekVenusPanel extends HTMLElement {
 
     // exact daily solar/home/grid energy (kWh) from the backend accumulator sensors
     const dailySolar = this._num(this._stateFor(byKey, K.sysDailySolar));
-    const dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
     const dailyEv = this._num(this._stateFor(byKey, K.sysDailyEv));
-    // A charger wired before the grid meter is not in Home: the row must not say so.
-    const evInHome = (this._panelConfig.excluded_devices || [])
-      .every((d) => d.is_ev_charger !== true || d.included_in_consumption !== false);
+    // The sensor counts the car; the row shows the house alone, like the energy
+    // flow. A charger wired before the grid meter was never in it.
+    // shortcut: one charger inside and one outside leaves the car in Home, the
+    // sensor adds both up; split it per charger if someone has that wiring.
+    const evInHome = (this._panelConfig.excluded_devices || []).every((d) =>
+      d.is_ev_charger !== true || d.included_in_consumption !== false || !this._excludedEnabled(d));
+    let dailyHome = this._num(this._stateFor(byKey, K.sysDailyHome));
+    if (dailyHome != null && evInHome) dailyHome = Math.max(0, dailyHome - (dailyEv || 0));
     const dailyGridImport = this._num(this._stateFor(byKey, K.sysDailyGridImport));
     const dailyGridExport = this._num(this._stateFor(byKey, K.sysDailyGridExport));
     const profileObj = this._stateFor(byKey, K.consumptionProfile);
@@ -2848,6 +2865,7 @@ class MarstekVenusPanel extends HTMLElement {
       solar,
       hasSolar,
       home,
+      homeImport,
       grid,
       battery,
       excluded,
@@ -2864,7 +2882,6 @@ class MarstekVenusPanel extends HTMLElement {
       dailySolar,
       dailyHome,
       dailyEv,
-      evInHome,
       dailyGridImport,
       dailyGridExport,
       forecastInitial,
@@ -3605,6 +3622,9 @@ class MarstekVenusPanel extends HTMLElement {
 
     bar.appendChild(brand);
     bar.appendChild(tabs);
+    this._barSlot = document.createElement("div"); // the tab's padlock and Arrange
+    this._barSlot.className = "bar-slot";
+    bar.appendChild(this._barSlot);
     bar.appendChild(this._accentButton());
     bar.appendChild(this._kofi("kofi-top"));
     return bar;
@@ -3652,8 +3672,10 @@ class MarstekVenusPanel extends HTMLElement {
     if (!this._main) return;
     this._detachDailyOperationGlobalListeners();
     this._main.innerHTML = "";
+    if (this._barSlot) this._barSlot.innerHTML = "";
     if (view === "resumen") {
       this._main.appendChild(this._renderResumen());
+      this._layoutCanvas(); // widths first: the plan's timeline centres on "now" once
       this._patch(this._model());
     } else if (view === "baterias") {
       this._main.appendChild(this._renderBaterias());
@@ -3688,25 +3710,17 @@ class MarstekVenusPanel extends HTMLElement {
     this._edgeSig = {};
     this._buildCards();
     const c = this._cards;
-    const wrap = (cls, children) => {
-      const d = document.createElement("div");
-      d.className = cls;
-      children.forEach((ch) => d.appendChild(ch));
-      return d;
-    };
-    // hero (SOC + power + diagnostics) on top, then the plan; below, Flujo and
-    // the cost card on the left and the charts on the right (top row auto-fits
-    // Energía hoy, Potencias fills the bottom)
-    return wrap("res-stack", [
-      c.soc,
-      c.dailyOperation,
-      wrap("resumen-lower", [
-        // SOC today only stands in for the cost card while there is no price
-        // source (the daily operation chart draws the SOC).
-        wrap("flow-col", [c.flow, c.savings, c.mini]),
-        wrap("charts-2x2", [c.daily, c.weekly, c.power]),
-      ]),
-    ]);
+    const stack = document.createElement("div");
+    stack.className = "res-stack";
+    // Default order; OVERVIEW_GEO says where each one goes: status and plan on
+    // top, then the flow and the cost on the left and the charts on the right.
+    const cards = [
+      ["soc", c.soc], ["dailyOperation", c.dailyOperation],
+      ["flow", c.flow], ["savings", c.savings],
+      ["daily", c.daily], ["weekly", c.weekly], ["socToday", c.mini], ["power", c.power],
+    ];
+    for (const [tk, card] of cards) stack.appendChild(card).dataset.tk = tk;
+    return this._canvasView(stack);
   }
 
   _card(title, icon) {
@@ -3740,7 +3754,7 @@ class MarstekVenusPanel extends HTMLElement {
    */
   _buildDailyOperationTimelineCard() {
     const { card, head } = this._card(this._t("dailyOperationTitle"), "mdi:chart-timeline-variant");
-    card.classList.add("daily-operation-card");
+    card.classList.add("daily-operation-card", "chart-card");
     card.hidden = true;
     this._dailyOpPinnedIndex = null;
 
@@ -3823,7 +3837,9 @@ class MarstekVenusPanel extends HTMLElement {
 
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.classList.add("daily-op-svg");
-    svg.setAttribute("viewBox", `0 0 ${DAILY_OPERATION_TOTAL_INTERVALS * 10} 190`);
+    // y 24–170 of the 190 px stage: the hour labels above and the gap below keep
+    // their size when the card is made taller, only the plot stretches.
+    svg.setAttribute("viewBox", `0 24 ${DAILY_OPERATION_TOTAL_INTERVALS * 10} 146`);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
     svg.innerHTML =
@@ -4990,7 +5006,7 @@ class MarstekVenusPanel extends HTMLElement {
       ref.stage.style.setProperty("--daily-op-hours", String(hours));
     }
     if (ref.svg) {
-      ref.svg.setAttribute("viewBox", `0 0 ${total * 10} 190`);
+      ref.svg.setAttribute("viewBox", `0 24 ${total * 10} 146`);
       // The SVG draws with overflow visible: lines past the span would widen
       // the scroll area.
       const gridLines = ref.svg.querySelector(".daily-op-grid-lines");
@@ -5012,6 +5028,8 @@ class MarstekVenusPanel extends HTMLElement {
     const max = Math.max(0, ref.viewport.scrollWidth - ref.viewport.clientWidth);
     ref.previous.disabled = ref.viewport.scrollLeft <= 2;
     ref.next.disabled = ref.viewport.scrollLeft >= max - 2;
+    // The axes end where the plot does, above the scroll bar.
+    ref.card.style.setProperty("--daily-op-bar", `${ref.viewport.offsetHeight - ref.viewport.clientHeight}px`);
   }
 
   _dailyOperationPlotValues(values, coverage, snapshot, future) {
@@ -5276,10 +5294,11 @@ class MarstekVenusPanel extends HTMLElement {
     if (ref.priceScale) {
       ref.priceScale.hidden = !priceD;
       if (priceD) {
-        // Same y as _dailyOperationPricePath: high at 40, low at 156, flat at the middle.
+        // Same y as _dailyOperationPricePath, as % of the plot (24–170): high at 40,
+        // low at 156, flat at the middle.
         const flat = priceHigh === priceLow;
         ref.priceHigh.textContent = this._nf(priceHigh, 3);
-        ref.priceHigh.style.top = flat ? "98px" : "40px";
+        ref.priceHigh.style.top = flat ? "50.68%" : "10.96%";
         ref.priceLow.textContent = this._nf(priceLow, 3);
         ref.priceLow.hidden = flat;
       }
@@ -5442,7 +5461,10 @@ class MarstekVenusPanel extends HTMLElement {
     toggle.addEventListener("click", () => {
       try { localStorage.setItem("omnibattery-flow-v2", v2 ? "0" : "1"); } catch (e) { /* storage blocked */ }
       const fresh = this._buildFlowCard();
+      fresh.dataset.tk = card.dataset.tk;
       card.replaceWith(fresh);
+      fresh.querySelector(".card-head").append(card.querySelector(".ctl-hide-btn"));
+      this._watchCanvasCard(fresh);
       this._cards.flow = fresh;
       this._patch(this._model());
     });
@@ -5766,7 +5788,8 @@ class MarstekVenusPanel extends HTMLElement {
   _buildSavingsCard() {
     const { card } = this._card(this._t("cardSavings"), "mdi:piggy-bank-outline");
     card.classList.add("savings-card");
-    card.hidden = true;
+    // right from the start: the place of SOC today depends on it
+    card.hidden = this._num(this._stateFor(this._index().byKey, K.sysDailySavings)) == null;
     const body = document.createElement("div");
     body.className = "sav-body";
     const fig = (cls) => `
@@ -5812,7 +5835,6 @@ class MarstekVenusPanel extends HTMLElement {
     const day = this._stateFor(byKey, K.sysDailySavings);
     const saving = this._num(day);
     card.hidden = saving == null;
-    if (this._cards && this._cards.mini) this._cards.mini.hidden = saving != null || this._noBatteries();
     if (saving == null) return;
     const body = this._r.savBody;
     const symbol = this._dailyOperationPriceUnit().replace("/kWh", "");
@@ -5957,7 +5979,6 @@ class MarstekVenusPanel extends HTMLElement {
     this._r.dHomeV = body.querySelector(".daily-home-v");
     this._r.dHomeBar = body.querySelector(".daily-home-bar");
     this._r.dEvRow = rows[4];
-    this._r.dEvLabel = body.querySelector(".daily-row-ev .muted");
     this._r.dEvV = body.querySelector(".daily-ev-v");
     this._r.dEvBar = body.querySelector(".daily-ev-bar");
     this._r.dImpRow = rows[5];
@@ -6014,6 +6035,7 @@ class MarstekVenusPanel extends HTMLElement {
     card.appendChild(sparkWrap);
     card.appendChild(axis);
     card.appendChild(this._buildZoomBar(sparkWrap, "soc"));
+    this._r.miniCard = card;
     this._r.miniPct = pct;
     this._r.miniSpark = sparkWrap;
     this._r.miniAxis = axis;
@@ -6580,13 +6602,13 @@ class MarstekVenusPanel extends HTMLElement {
   _buildDiagBody() {
     const wrap = document.createElement("div");
     wrap.className = "soc-diag";
-    // What the system is doing, one row per battery, and what the plan does next.
+    // What the system is doing, what the plan does next, and one row per battery.
     const now = document.createElement("div");
     now.className = "soc-now";
     now.innerHTML =
       `<div class="now-head"><i class="now-dot"></i><span>—</span></div>` +
-      `<div class="now-bats diag-grid"></div><div class="now-next muted" hidden></div>`;
-    const [head, bats, next] = now.children;
+      `<div class="now-next muted" hidden></div><div class="now-bats diag-grid"></div>`;
+    const [head, next, bats] = now.children;
     this._linkMoreInfo(head, this._sysEntityId(K.integration));
     this._r.now = { dot: head.firstChild, text: head.lastChild, bats, next, chips: [] };
 
@@ -6846,6 +6868,7 @@ class MarstekVenusPanel extends HTMLElement {
     const r = this._r;
     if (!r.flowSvg) return; // not on Resumen
     if (!m.hasBattery) this._hideBatteryParts(r);
+    r.miniCard.hidden = !m.hasBattery;
     const p = (kw) => {
       const f = this._fmtPower(Math.abs(kw * 1000));
       return f.v + (f.u ? " " + f.u : "");
@@ -6973,7 +6996,7 @@ class MarstekVenusPanel extends HTMLElement {
     this._patchEdge("batt", "mv-e-batt", "var(--battery)", Math.abs(battery) > 0.05, battery > 0, battery);
 
     // hub self-sufficiency: share of the house consumption not bought from the grid
-    const self = home > 0.03 ? this._clamp(100 * (1 - Math.max(0, grid || 0) / home), 0, 100) : 100;
+    const self = home > 0.03 ? this._clamp(100 * (1 - m.homeImport / home), 0, 100) : 100;
     r.hubSelf.textContent = Math.round(self);
 
     if (r.car) this._patchSocCar(r.car);
@@ -7056,7 +7079,6 @@ class MarstekVenusPanel extends HTMLElement {
     }
     if (r.dEvRow) r.dEvRow.style.display = ev == null ? "none" : "";
     if (ev != null) {
-      r.dEvLabel.textContent = this._t(m.evInHome ? "evChargerInHome" : "evCharger");
       r.dEvV.innerHTML = `${this._nf(ev, 2)}${u}`;
       r.dEvBar.style.width = (ev / max) * 100 + "%";
     }
@@ -7706,6 +7728,7 @@ class MarstekVenusPanel extends HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "bat-grid";
     if (!list.length) {
+      if (this._barSlot) this._barSlot.innerHTML = ""; // nothing to arrange
       const e = document.createElement("div");
       e.className = "placeholder";
       e.innerHTML =
@@ -7718,21 +7741,24 @@ class MarstekVenusPanel extends HTMLElement {
     return this._canvasView(wrap);
   }
 
-  /** Batteries and Car tabs: their cards on the Control tab's canvas, with its
-   *  arrange bar (move, resize, lock), saved per browser under the tab's own
-   *  keys (see _ctlScope). Cards are keyed by device id. */
+  /** Overview, Batteries and Car tabs: their cards on the Control tab's canvas,
+   *  with its arrange bar (move, resize, lock; hide in Overview), saved per
+   *  browser under the tab's own keys (see _ctlScope). Cards are keyed by device
+   *  id, or by name in Overview. */
   _canvasView(grid) {
     const order = this._loadCtlOrder() || [];
     const rank = (c) => (order.indexOf(c.dataset.tk) + 1) || order.length + 1;
     // saved order first; a new card keeps its place after them (stable sort)
     [...grid.children].sort((a, b) => rank(a) - rank(b)).forEach((c) => grid.appendChild(c));
     if (this._ctlRO) this._ctlRO.disconnect(); // the previous canvas is gone
+    const hidden = this._ctlScope() === "overview" && this._parkHiddenCards(grid);
     this._initCanvas(grid);
     const root = document.createElement("div");
     root.className = "ctl-root";
     this._ctlRoot = root;
     root.appendChild(this._buildArrangeBar(grid));
     root.appendChild(grid);
+    if (hidden) root.appendChild(hidden);
     return root;
   }
 
@@ -8454,9 +8480,25 @@ class MarstekVenusPanel extends HTMLElement {
     });
     this._ctlSig = sig;
     // Only offer drag-to-arrange when there are real cards (not the empty state).
-    if (!wrap.querySelector(".card")) return wrap;
-    // Hidden cards move to their own stack BEFORE layout so the canvas only
-    // places the visible ones. Each card gets its eye toggle (arrange mode only).
+    if (!wrap.querySelector(".card")) {
+      if (this._barSlot) this._barSlot.innerHTML = "";
+      return wrap;
+    }
+    const hidden = this._parkHiddenCards(wrap);
+    this._initCanvas(wrap);
+    const root = document.createElement("div");
+    root.className = "ctl-root";
+    this._ctlRoot = root; // _applyArrangeMode toggles .arranging here too
+    root.appendChild(this._buildArrangeBar(wrap));
+    root.appendChild(wrap);
+    if (hidden) root.appendChild(hidden);
+    return root;
+  }
+
+  /** Hidden cards move to their own stack BEFORE layout so the canvas only
+   *  places the visible ones. Each card gets its eye toggle (arrange mode only).
+   *  Returns the "Hidden cards" section, or null when there are none. */
+  _parkHiddenCards(wrap) {
     const hiddenSet = new Set(this._loadCtlHidden());
     const hiddenStack = document.createElement("div");
     hiddenStack.className = "sys-stack ctl-hidden-stack";
@@ -8465,22 +8507,14 @@ class MarstekVenusPanel extends HTMLElement {
       this._addHideBtn(card, isHidden);
       if (isHidden) hiddenStack.appendChild(card);
     }
-    this._initCanvas(wrap);
-    const root = document.createElement("div");
-    root.className = "ctl-root";
-    this._ctlRoot = root; // _applyArrangeMode toggles .arranging here too
-    root.appendChild(this._buildArrangeBar(wrap));
-    root.appendChild(wrap);
-    if (hiddenStack.childElementCount) {
-      const sec = document.createElement("div");
-      sec.className = "ctl-hidden";
-      sec.innerHTML =
-        `<div class="ctl-hidden-title"><ha-icon icon="mdi:eye-off-outline"></ha-icon>` +
-        `<span>${this._t("ctlHidden")}</span></div>`;
-      sec.appendChild(hiddenStack);
-      root.appendChild(sec);
-    }
-    return root;
+    if (!hiddenStack.childElementCount) return null;
+    const sec = document.createElement("div");
+    sec.className = "ctl-hidden";
+    sec.innerHTML =
+      `<div class="ctl-hidden-title"><ha-icon icon="mdi:eye-off-outline"></ha-icon>` +
+      `<span>${this._t("ctlHidden")}</span></div>`;
+    sec.appendChild(hiddenStack);
+    return sec;
   }
 
   /** Eye toggle in the card header: hides the card into the "Hidden cards"
@@ -8496,30 +8530,27 @@ class MarstekVenusPanel extends HTMLElement {
       if (isHidden) set.delete(card.dataset.tk);
       else set.add(card.dataset.tk);
       this._saveCtlHidden([...set]);
-      this._rebuildControl();
+      // Rebuilt: the card changes between the canvas and the hidden stack. Laid
+      // out before scrolling back, as the canvas has no height until then.
+      const { scrollTop } = this._main;
+      this._setView(this._view);
+      this._layoutCanvas();
+      this._main.scrollTop = scrollTop;
     });
     card.querySelector(".card-head").appendChild(btn);
   }
 
-  /** Rebuild the whole Control view in place (used when a card is hidden or
-   *  shown, which moves it between the canvas and the hidden stack). */
-  _rebuildControl() {
-    if (this._view !== "control" || !this._main) return;
-    this._main.innerHTML = "";
-    this._main.appendChild(this._renderControl());
-    this._main.appendChild(this._kofi());
-  }
-
-  /** Toolbar above the Control grid: the arrange-mode toggle. While ON, cards
-   *  are draggable and their inner controls are locked (so a drag never grabs a
-   *  slider); OFF restores normal interaction. State is sticky across rebuilds. */
+  /** The arrange-mode toggle, in the app bar: there it takes no room from the
+   *  cards and stays reachable while scrolling. While ON, cards are draggable and
+   *  their inner controls are locked (so a drag never grabs a slider); OFF
+   *  restores normal interaction. State is sticky across rebuilds. Returns the
+   *  bar above the cards with the hint, only seen while ON. */
   _buildArrangeBar(stack) {
     const bar = document.createElement("div");
     bar.className = "ctl-bar";
     const hint = document.createElement("span");
     hint.className = "ctl-hint";
     bar.appendChild(hint);
-    bar.appendChild(this._buildLockBtn());
     const btn = document.createElement("button");
     btn.className = "ctl-arrange-btn";
     btn.innerHTML = `<ha-icon icon="mdi:drag-variant"></ha-icon><span>${this._t("ctlArrange")}</span>`;
@@ -8527,7 +8558,9 @@ class MarstekVenusPanel extends HTMLElement {
       this._arrangeMode = !this._arrangeMode;
       this._applyArrangeMode(stack, btn, hint);
     });
-    bar.appendChild(btn);
+    btn.title = this._t("ctlArrange"); // a phone shows only the icon
+    // Overview has nothing to lock. A view rebuilt in place drops its old buttons.
+    this._barSlot.replaceChildren(...(this._ctlScope() === "overview" ? [] : [this._buildLockBtn()]), btn);
     this._applyArrangeMode(stack, btn, hint); // restore sticky state on rebuild
     return bar;
   }
@@ -8559,6 +8592,7 @@ class MarstekVenusPanel extends HTMLElement {
     btn.classList.toggle("active", on);
     hint.textContent = on ? this._t("ctlArrangeHint") : "";
     for (const card of stack.querySelectorAll(".card")) card.draggable = on;
+    this._layoutCanvas(); // Overview goes by whole rows from now on
   }
   _patchControl() {
     this._patchSysView(SYS_SECTIONS, "_ctlStore", "_ctlSig", "control", () => this._renderControl());
@@ -8809,12 +8843,14 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // --- Control-tab canvas (cards on a grid of columns and rows; per browser) --
-  /** Whose canvas this is: Control, Batteries and Car each keep their own layout. */
-  _ctlScope() { return this._view === "baterias" ? "batteries" : this._view === "coche" ? "car" : "control"; }
+  /** Whose canvas this is: Overview, Control, Batteries and Car each keep their own layout. */
+  _ctlScope() {
+    return { resumen: "overview", baterias: "batteries", coche: "car" }[this._view] || "control";
+  }
   _ctlGeoKey() { return `omnibattery:${this._ctlScope()}-grid`; }
   /** Saved place and size per card: { [tk]: { c, w, h } } in columns and rows.
    *  No `w` = the default 4 columns, no `h` = as many rows as its controls need,
-   *  no `c` = the default column whose cards end highest. The vertical place is
+   *  no `c` = the default column whose cards end highest (Overview: OVERVIEW_GEO). The vertical place is
    *  never saved: it follows from the order (control-order) and the heights.
    *  A layout saved in px by the first canvas version is converted once. */
   _loadCtlGeo() {
@@ -8839,21 +8875,66 @@ class MarstekVenusPanel extends HTMLElement {
     try { localStorage.setItem(this._ctlGeoKey(), JSON.stringify(this._ctlGeo)); } catch { /* private mode */ }
   }
 
+  /** The columns of a canvas `width` px wide: how many, the step from one to the
+   *  next, how many a card takes by default and at least, and if the cards are
+   *  `folded` (too narrow for columns of the user's choice; only their order and
+   *  height count). */
+  _ctlGrid(width) {
+    if (this._ctlScope() === "overview") {
+      const folded = window.innerWidth <= 1080;
+      const col = (width + CTL_GAP) / OVERVIEW_COLS;
+      const min = 2 * col - CTL_GAP >= OVERVIEW_MIN_W ? 2 : 3;
+      return { cols: OVERVIEW_COLS, col, card: 5, min, folded };
+    }
+    const cols = Math.floor((width + CTL_GAP) / CTL_COL);
+    // Six or seven columns (a laptop) fit two cards of three, but only one of four.
+    const card = cols === 6 || cols === 7 ? 3 : CTL_CARD_COLS;
+    return { cols, col: CTL_COL, card, min: CTL_MIN_COLS, folded: cols < CTL_CARD_COLS };
+  }
+
+  /** The place of an Overview card until it is moved, `c` being its saved column.
+   *  SOC today goes under the weekly chart; without the cost card, under the flow
+   *  in its place. In that column it is as wide as they are. */
+  _overviewPlace(tk, c) {
+    const place = OVERVIEW_GEO[tk];
+    if (tk !== "socToday") return place;
+    const { savings } = this._cards;
+    const free = savings.hidden || savings.parentNode !== this._ctlCanvas;
+    return (c ?? (free ? 0 : place.c)) === 0 ? { ...place, c: 0, w: OVERVIEW_GEO.savings.w } : place;
+  }
+
+  /** Overview goes by whole rows, like the other tabs, while it is being arranged
+   *  and once it has been: two cards of the same size in rows are equally tall. */
+  _overviewArranged() {
+    return this._arrangeMode || Object.keys(this._ctlGeo).length > 0 || !!this._loadCtlOrder();
+  }
+
   /** A card's box in px on a panel `width` px wide, from its saved place and
    *  size `g` (see _loadCtlGeo) and the height its controls need. Sizes are
    *  whole columns and rows. A saved height is kept even when the controls need
    *  more (they scroll) or less. A panel narrower than one default card shows
-   *  every card full width in one column (`folded`). */
+   *  every card full width in one column (`folded`). Overview cards never scroll:
+   *  a saved height too short for one is not used. Until Overview is arranged
+   *  they are not rounded up to whole rows either. */
   _gridBox(g, naturalH, width) {
     const int = (v, min) => (Number.isInteger(v) && v >= min ? v : null);
+    const overview = this._ctlScope() === "overview";
+    const { cols, col, card, min, folded } = this._ctlGrid(width);
     const fixed = int(g.h, CTL_MIN_ROWS);
-    const rows = fixed || Math.max(CTL_MIN_ROWS, Math.ceil((naturalH + CTL_GAP) / CTL_ROW));
+    const need = Math.max(CTL_MIN_ROWS, Math.ceil((naturalH + CTL_GAP) / CTL_ROW));
+    const rows = overview ? Math.max(fixed || 0, need) : fixed || need;
     const box = { h: rows * CTL_ROW - CTL_GAP, rows, fixed: !!fixed };
-    const cols = Math.floor((width + CTL_GAP) / CTL_COL);
-    if (cols < CTL_CARD_COLS) return { ...box, x: 0, w: width, folded: true };
-    const w = Math.min(int(g.w, CTL_MIN_COLS) || ctlCardCols(width), cols);
+    if (overview && !this._overviewArranged()) box.h = naturalH;
+    const at = (c) => Math.round(c * col); // whole px, so neighbours meet exactly
+    if (folded) {
+      const half = overview && g.half && window.innerWidth > 720;
+      return { ...box, x: half ? null : 0, w: half ? at(card) - CTL_GAP : width, folded };
+    }
+    // at least `min`: a width saved on a wider window may be too narrow here
+    const w = Math.min(Math.max(int(g.w, CTL_MIN_COLS) || card, min), cols);
     const c = int(g.c, 0);
-    return { ...box, x: c == null ? null : Math.min(c, cols - w) * CTL_COL, w: w * CTL_COL - CTL_GAP, folded: false };
+    const x = c == null ? null : Math.min(c, cols - w);
+    return { ...box, x: x == null ? null : at(x), w: at((x || 0) + w) - at(x || 0) - CTL_GAP, folded };
   }
 
   /** Place cards in order. Each item is { x, w, h } in px (x null = no saved
@@ -8864,7 +8945,8 @@ class MarstekVenusPanel extends HTMLElement {
    *  takes the default column whose cards end highest. Returns [{ x, y, w, h }]. */
   _packCanvas(items, width) {
     const placed = [];
-    const step = ctlCardCols(width) * CTL_COL;
+    const grid = this._ctlGrid(width);
+    const step = Math.round(grid.card * grid.col);
     const cols = Math.max(1, Math.floor((width + CTL_GAP) / step));
     const floor = (x, w) => placed.reduce((y, p) =>
       (x < p.x + p.w + CTL_GAP && p.x < x + w + CTL_GAP ? Math.max(y, p.y + p.h + CTL_GAP) : y), 0);
@@ -8883,8 +8965,22 @@ class MarstekVenusPanel extends HTMLElement {
     return placed;
   }
 
+  /** Overview: heights that close the holes. A card grows down to the first card
+   *  under it, or to where the last one ends, if that takes at most `grow[i]`
+   *  px. Nothing moves: only cards with room under them grow. */
+  _fillCanvas(placed, grow) {
+    const end = Math.max(0, ...placed.map((p) => p.y + p.h));
+    return placed.map((p, i) => {
+      const bottom = placed.reduce((y, q) =>
+        (q.y > p.y && q.x < p.x + p.w && p.x < q.x + q.w ? Math.min(y, q.y - CTL_GAP) : y), end);
+      const room = bottom - p.y - p.h;
+      return room <= grow[i] ? p.h + room : p.h;
+    });
+  }
+
   /** The part of a canvas card under its header, which scrolls when the card
-   *  is shorter: a Control card's controls, a battery or car card's body. */
+   *  is shorter: a Control card's controls, a battery or car card's body. Null
+   *  in Overview, whose cards are never shorter than what they show. */
   _canvasBody(card) {
     return card.querySelector(":scope > .card-body") || card.querySelector(".bat-ctl-grid");
   }
@@ -8892,6 +8988,13 @@ class MarstekVenusPanel extends HTMLElement {
   /** Height the card needs to show all its controls, whatever height it has. */
   _cardNaturalH(card) {
     const grid = this._canvasBody(card);
+    if (!grid) { // Overview: the card without the height _layoutCanvas gives it
+      const { minHeight } = card.style;
+      card.style.minHeight = "";
+      const h = card.offsetHeight;
+      card.style.minHeight = minHeight;
+      return h;
+    }
     const pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
     return grid.offsetTop + grid.scrollHeight + pad + card.offsetHeight - card.clientHeight;
   }
@@ -8910,22 +9013,30 @@ class MarstekVenusPanel extends HTMLElement {
     // height they need (the card itself has a set height, so it can't tell).
     this._ctlRO = new ResizeObserver(() => this._layoutCanvas());
     if (this._main) this._ctlRO.observe(this._main);
-    for (const card of cv.querySelectorAll(":scope > .card")) {
-      this._ctlRO.observe(this._canvasBody(card));
-      this._wireCanvasCard(card);
-    }
+    for (const card of cv.querySelectorAll(":scope > .card")) this._watchCanvasCard(card);
     cv.addEventListener("dragover", (e) => {
       const d = this._ctlDrag;
       if (!d) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
       const r = cv.getBoundingClientRect();
-      d.c = Math.max(0, Math.round((e.clientX - r.left - d.dx) / CTL_COL));
-      d.x = d.c * CTL_COL;
+      const { col } = this._ctlGrid(cv.clientWidth);
+      d.c = Math.max(0, Math.round((e.clientX - r.left - d.dx) / col));
+      d.x = d.c * col;
       d.y = e.clientY - r.top - d.dy;
       this._layoutCanvas();
     });
     cv.addEventListener("drop", (e) => e.preventDefault());
+  }
+
+  /** Follow a card's size and let it be moved: every card of the canvas, and one
+   *  that takes another's place later. */
+  _watchCanvasCard(card) {
+    const body = this._canvasBody(card);
+    // An Overview card keeps the height it was given when what it shows gets
+    // shorter, so its content is followed too.
+    for (const el of body ? [body] : [card, ...card.children]) this._ctlRO.observe(el);
+    this._wireCanvasCard(card);
   }
 
   /** Size and place every visible card: width and height from _gridBox,
@@ -8938,22 +9049,63 @@ class MarstekVenusPanel extends HTMLElement {
     const width = cv && cv.isConnected ? cv.clientWidth : 0;
     if (!width) return; // view left, or not attached yet
     const d = this._ctlDrag;
+    const overview = this._ctlScope() === "overview";
     const geo = (c) => {
-      const g = this._ctlGeo[c.dataset.tk] || {};
-      return d && c === d.card ? { ...g, c: d.c } : g;
+      const g = { ...this._ctlGeo[c.dataset.tk] };
+      if (d && c === d.card) g.c = d.c;
+      return overview ? { ...this._overviewPlace(c.dataset.tk, g.c), ...g } : g;
     };
     let cards = [...cv.children].filter((c) => c.classList.contains("card"));
     // widths first: the height the controls need depends on them
-    for (const c of cards) c.style.width = `${this._gridBox(geo(c), 0, width).w}px`;
+    for (const c of cards) {
+      const { w } = this._gridBox(geo(c), 0, width);
+      c.style.width = `${w}px`;
+      if (!overview) continue;
+      c.style.minHeight = "";
+      // The status card stacks on a phone, and wherever it is made that narrow.
+      c.classList.toggle("narrow", window.innerWidth <= 860 || (w < width && w < 790));
+    }
+    cards = cards.filter((c) => !c.hidden);
     const natural = new Map(cards.map((c) => [c, this._cardNaturalH(c)]));
+    const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), natural.get(c), width)]));
+    if (!overview) this._sizeControlCards(boxes, natural);
+    if (d) {
+      const pos = (c) => this._ctlPos.get(c) || { x: 0, y: Infinity };
+      const before = (a, b) => a.y - b.y || a.x - b.x;
+      const others = cards.filter((c) => c !== d.card).sort((a, b) => before(pos(a), pos(b)));
+      const at = others.findIndex((c) => before(pos(c), d) > 0);
+      others.splice(at < 0 ? others.length : at, 0, d.card);
+      cards = d.order = others;
+    }
+    const placed = this._packCanvas(cards.map((c) => boxes.get(c)), width);
+    if (overview) {
+      // Cards line up with their neighbours. With more room than that, a chart
+      // would be a tower and the rest an empty box: they keep their own height.
+      const grow = cards.map((c) => {
+        const { fixed, w } = boxes.get(c);
+        return fixed ? 0 : c.classList.contains("chart-card") ? Math.max(400, w / 2) : 120;
+      });
+      this._fillCanvas(placed, grow).forEach((h, i) => {
+        cards[i].style.minHeight = `${h}px`;
+      });
+    }
+    this._ctlPos = new Map(cards.map((c, i) => [c, placed[i]]));
+    cards.forEach((c, i) => {
+      c.style.left = `${placed[i].x}px`;
+      c.style.top = `${placed[i].y}px`;
+    });
+    cv.style.height = `${Math.max(0, ...placed.map((p) => p.y + p.h))}px`;
+  }
+
+  /** Height of the canvas cards that scroll their controls (all but Overview's). */
+  _sizeControlCards(boxes, natural) {
     // space between the title and the controls, and under the controls when
     // the card is exactly as tall as they need (its bottom padding)
-    const room = new Map(cards.map((c) => {
+    const room = new Map([...boxes.keys()].map((c) => {
       const head = c.querySelector(".card-head, .bat-head");
       const above = this._canvasBody(c).offsetTop - head.offsetTop - head.offsetHeight;
       return [c, { above, below: parseFloat(getComputedStyle(c).paddingBottom) || 0 }];
     }));
-    const boxes = new Map(cards.map((c) => [c, this._gridBox(geo(c), natural.get(c), width)]));
     for (const [c, b] of boxes) {
       c.style.height = `${b.h}px`;
       c.classList.toggle("fixed-h", b.fixed);
@@ -8966,31 +9118,17 @@ class MarstekVenusPanel extends HTMLElement {
       this._canvasBody(c).style.translate =
         spare >= 0 ? `0 ${Math.floor((spare + below - above) / 2)}px` : "";
     }
-    if (d) {
-      const pos = (c) => this._ctlPos.get(c) || { x: 0, y: Infinity };
-      const before = (a, b) => a.y - b.y || a.x - b.x;
-      const others = cards.filter((c) => c !== d.card).sort((a, b) => before(pos(a), pos(b)));
-      const at = others.findIndex((c) => before(pos(c), d) > 0);
-      others.splice(at < 0 ? others.length : at, 0, d.card);
-      cards = d.order = others;
-    }
-    const placed = this._packCanvas(cards.map((c) => boxes.get(c)), width);
-    this._ctlPos = new Map(cards.map((c, i) => [c, placed[i]]));
-    cards.forEach((c, i) => {
-      c.style.left = `${placed[i].x}px`;
-      c.style.top = `${placed[i].y}px`;
-    });
-    cv.style.height = `${Math.max(0, ...placed.map((p) => p.y + p.h))}px`;
   }
 
   /** Pin every card's current column before a drag or resize, so a card with
    *  no saved place doesn't hop to another column mid-gesture. Not while the
    *  panel shows one column: that would pin every card to column 0. */
   _pinCanvasCols() {
-    if (this._gridBox({}, 0, this._ctlCanvas.clientWidth).folded) return;
+    const { col, folded } = this._ctlGrid(this._ctlCanvas.clientWidth);
+    if (folded) return;
     for (const [c, p] of this._ctlPos) {
       const g = (this._ctlGeo[c.dataset.tk] ||= {});
-      if (!Number.isInteger(g.c)) g.c = Math.round(p.x / CTL_COL);
+      if (!Number.isInteger(g.c)) g.c = Math.round(p.x / col);
     }
   }
 
@@ -8998,14 +9136,14 @@ class MarstekVenusPanel extends HTMLElement {
    *  card, both only in arrange mode, in whole columns and rows. Saved when the
    *  gesture ends. */
   _wireCanvasCard(card) {
-    const folded = () => this._gridBox({}, 0, this._ctlCanvas.clientWidth).folded;
+    const grid = () => this._ctlGrid(this._ctlCanvas.clientWidth);
     card.addEventListener("dragstart", (e) => {
       if (!this._arrangeMode) { e.preventDefault(); return; }
       this._pinCanvasCols();
       const r = card.getBoundingClientRect();
       const p = this._ctlPos.get(card) || { x: 0, y: 0 };
       this._ctlDrag = { card, dx: e.clientX - r.left, dy: e.clientY - r.top,
-        c: Math.round(p.x / CTL_COL), x: p.x, y: p.y };
+        c: Math.round(p.x / grid().col), x: p.x, y: p.y };
       card.classList.add("dragging");
       e.dataTransfer.effectAllowed = "move";
       try { e.dataTransfer.setData("text/plain", card.dataset.tk || ""); } catch { /* old browsers */ }
@@ -9015,9 +9153,19 @@ class MarstekVenusPanel extends HTMLElement {
       this._ctlDrag = null;
       card.classList.remove("dragging");
       if (!d || d.card !== card) return; // the view was rebuilt mid-drag
-      if (!folded()) (this._ctlGeo[card.dataset.tk] ||= {}).c = Math.round(this._ctlPos.get(card).x / CTL_COL);
-      // DOM order = packing order (and keyboard order), saved as control-order
-      if (d.order) for (const c of d.order) this._ctlCanvas.appendChild(c);
+      const { col, folded } = grid();
+      if (!folded) (this._ctlGeo[card.dataset.tk] ||= {}).c = Math.round(this._ctlPos.get(card).x / col);
+      // DOM order = packing order (and keyboard order), saved as control-order.
+      // A card hidden for now keeps its turn.
+      if (d.order) {
+        const next = d.order.values();
+        const all = [...this._ctlCanvas.children].map((c) => (c.hidden ? c : next.next().value));
+        // the plan's timeline goes back to its start when its card is moved
+        const { viewport } = this._r.dailyOperation || {};
+        const left = viewport && viewport.scrollLeft;
+        for (const c of all) this._ctlCanvas.appendChild(c);
+        if (viewport) viewport.scrollLeft = left;
+      }
       this._saveCtlOrder(this._ctlCanvas);
       this._saveCtlGeo();
       this._layoutCanvas();
@@ -9043,29 +9191,31 @@ class MarstekVenusPanel extends HTMLElement {
       const size = document.createElement("span");
       size.className = "ctl-size";
       const show = () => {
-        size.textContent = `${Math.round((card.offsetWidth + CTL_GAP) / CTL_COL)} × ` +
+        size.textContent = `${Math.round((card.offsetWidth + CTL_GAP) / grid().col)} × ` +
           `${Math.round((card.offsetHeight + CTL_GAP) / CTL_ROW) - CTL_MIN_ROWS + 1}`;
       };
       card.appendChild(size);
       show();
       const move = (ev) => {
         const width = this._ctlCanvas.clientWidth;
-        if (!folded()) {
-          const free = Math.floor((width + CTL_GAP) / CTL_COL) - Math.round(this._ctlPos.get(card).x / CTL_COL);
-          const cols = Math.round((sw + ev.clientX - sx + CTL_GAP) / CTL_COL);
-          g.w = Math.max(CTL_MIN_COLS, Math.min(cols, free));
+        const { cols: total, col, min, folded } = grid();
+        if (!folded) {
+          const free = total - Math.round(this._ctlPos.get(card).x / col);
+          const cols = Math.round((sw + ev.clientX - sx + CTL_GAP) / col);
+          g.w = Math.max(min, Math.min(cols, free));
         }
         // The height changes only once the pointer has moved a whole row:
         // narrowing a card must not pin its height (its controls may then
         // stack and need more). Asking for exactly what the controls need
-        // stores nothing, so the card keeps following them.
+        // stores nothing, so the card keeps following them. Overview stores it:
+        // without a set height the card would grow back to fill the hole.
         const dRows = Math.round((ev.clientY - sy) / CTL_ROW);
         if (!dRows) g.h = startH;
         else {
           card.style.width = `${this._gridBox(g, 0, width).w}px`;
           const need = this._gridBox({ ...g, h: undefined }, this._cardNaturalH(card), width).rows;
           const rows = Math.max(CTL_MIN_ROWS, startRows + dRows);
-          g.h = rows === need ? undefined : rows;
+          g.h = rows === need && this._ctlScope() !== "overview" ? undefined : rows;
         }
         this._layoutCanvas();
         show();
@@ -9099,8 +9249,8 @@ class MarstekVenusPanel extends HTMLElement {
     const order = [...stack.querySelectorAll(".card")].map((c) => c.dataset.tk).filter(Boolean);
     try { localStorage.setItem(this._ctlOrderKey(), JSON.stringify(order)); } catch { /* private mode */ }
   }
-  // --- Control-tab hidden cards (eye toggle in arrange mode, persisted) -------
-  _ctlHiddenKey() { return "omnibattery:control-hidden"; }
+  // --- Hidden cards of Control and Overview (eye toggle in arrange mode, persisted) --
+  _ctlHiddenKey() { return `omnibattery:${this._ctlScope()}-hidden`; }
   _loadCtlHidden() {
     try {
       const v = JSON.parse(localStorage.getItem(this._ctlHiddenKey()));
@@ -9787,7 +9937,11 @@ class MarstekVenusPanel extends HTMLElement {
         border-bottom: 1px solid var(--line);
         background: color-mix(in oklab, var(--bg-1) 80%, transparent);
         backdrop-filter: blur(10px);
+        container-type: inline-size;
       }
+      /* room for the tabs first (by its own width: Home Assistant's sidebar takes some) */
+      @container (max-width: 1040px) { .bar-slot .ctl-arrange-btn span { display: none; } }
+      @container (max-width: 920px) { .brand .btext { display: none; } }
       .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
       .brand .logo {
         width: 36px; height: 36px; border-radius: 11px; cursor: pointer;
@@ -9800,7 +9954,8 @@ class MarstekVenusPanel extends HTMLElement {
       .tabs::-webkit-scrollbar { display: none; }
       .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
       .kofi:hover { color: var(--ink-mid); }
-      .accent-btn { display: flex; flex-shrink: 0; margin-left: auto; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent-text); --mdc-icon-size: 18px; }
+      .bar-slot { display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; }
+      .accent-btn { display: flex; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent-text); --mdc-icon-size: 18px; }
       .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
         display: flex; align-items: center; gap: 9px; padding: 0 17px; height: 100%;
@@ -9811,6 +9966,7 @@ class MarstekVenusPanel extends HTMLElement {
       }
       .tab:hover { color: var(--ink); }
       .tab.active { color: var(--accent-text); border-bottom-color: var(--accent); }
+      @container (max-width: 800px) { .tab { padding: 0 10px; } }
 
 
       /* min-height:0 lets .main shrink to the viewport and be the real scroller
@@ -9831,28 +9987,9 @@ class MarstekVenusPanel extends HTMLElement {
       .card-head h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-mid); }
       .card-head .ic { color: var(--ink-dim); display: grid; place-items: center; }
 
-      .res-stack { display: flex; flex-direction: column; gap: var(--gap); }
-      /* lower row: Flujo (left) + 2×2 chart grid (right), equal height */
-      .resumen-lower { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.6fr); gap: var(--gap); align-items: stretch; }
-      /* top row = "Energía hoy" content height (min-content): Energía semanal
-         stretches to match it (its own chart min-content is shorter, so it never
-         inflates the track), the bottom row fills the rest. The right column thus
-         drives the block height and Flujo follows/crops to it (see .scene-stage). */
-      .charts-2x2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: min-content minmax(0, 1fr); gap: var(--gap); min-width: 0; }
-      .charts-2x2 > .card { min-width: 0; }
-      .charts-2x2 > .card:nth-child(3) { grid-column: 1 / -1; }
-      .flow-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-      .flow-col > .card { flex: 1 1 auto; }
-      .flow-col > .flow-card:has(~ .card:not([hidden])) { flex: none; }
-      /* Energía hoy is a fixed list of rows — keep it at content height instead of
-         stretching to the (taller) Flujo column, which left empty space below it. */
-      .charts-2x2 > .daily-card { align-self: start; }
-      @media (max-width: 1080px) { .resumen-lower { grid-template-columns: 1fr; } }
-      @media (max-width: 720px) { .charts-2x2 { grid-template-columns: 1fr; grid-template-rows: none; } }
-
       /* chart cards (Potencias / Energía semanal / SOC hoy) */
       .chart-card { display: flex; flex-direction: column; min-height: 0; }
-      .chart-plot { flex: 1 1 auto; min-height: 96px; position: relative; }
+      .chart-plot { display: grid; flex: 1 1 auto; min-height: 96px; position: relative; }
       .chart-canvas { display: flex; height: 100%; min-height: 0; }
       .chart-yaxis { display: flex; flex: 0 0 48px; flex-direction: column; align-items: flex-end; justify-content: space-between; padding: 1px 8px 1px 0; color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
       .chart-yaxis small { margin-left: 2px; color: var(--ink-dim); font-size: 9px; }
@@ -9891,6 +10028,9 @@ class MarstekVenusPanel extends HTMLElement {
         pointer-events: none; z-index: 5; }
 
       /* ===== Daily operation timeline ===== */
+      /* no room for both: the title breaks first, then the badge goes under it */
+      .daily-operation-card .card-head { flex-wrap: wrap; }
+      .daily-operation-card .card-head h2 { flex: 1 1 0; min-width: min-content; }
       .daily-operation-card { position: relative; min-width: 0; overflow: visible; --daily-op-confirmed-shade-opacity: 50%; --daily-op-future-shade-opacity: 25%; --daily-op-shade-opacity: var(--daily-op-confirmed-shade-opacity); }
       .daily-operation-card[hidden], .daily-operation-card [hidden] { display: none !important; }
       .daily-op-toolbar { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 9px; }
@@ -9923,20 +10063,20 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-badge-stale { color: var(--warn-text); border-color: oklch(0.82 0.14 75 / .4); background: oklch(0.82 0.14 75 / .1); }
       .daily-op-plan-checked { margin-top: 8px; color: var(--ink-mid); font-size: 11px; text-align: right; }
       .daily-op-notice { margin: 0 0 9px; padding: 7px 10px; border: 1px solid oklch(0.82 0.14 75 / .35); border-radius: 9px; color: var(--warn-text); background: oklch(0.82 0.14 75 / .08); font-size: 11px; line-height: 1.4; }
-      .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; min-width: 0; }
-      .daily-op-price-scale { position: absolute; top: 0; right: 42px; height: 190px; z-index: 4; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }
+      .daily-op-layout { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 42px; gap: 0; flex: 1 1 auto; min-width: 0; }
+      .daily-op-price-scale { position: absolute; top: 24px; right: 42px; bottom: calc(20px + var(--daily-op-bar, 0px)); z-index: 4; pointer-events: none; color: var(--daily-op-price); font-size: 9px; line-height: 1; }
       .daily-op-price-scale span { position: absolute; right: 2px; transform: translateY(-50%); padding: 1px 3px; border-radius: 4px; background: var(--bg-1); white-space: nowrap; }
-      .daily-op-price-low { top: 156px; }
-      .daily-op-yaxis { position: relative; height: 190px; color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
+      .daily-op-price-low { top: 90.41%; }
+      .daily-op-yaxis { position: relative; margin-bottom: var(--daily-op-bar, 0px); color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
       .daily-op-yaxis small { position: absolute; top: 7px; right: 8px; font-size: 9px; writing-mode: horizontal-tb; transform: none; }
-      .daily-op-yaxis-ticks { position: absolute; top: 32px; right: 8px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
-      .daily-op-soc-axis { position: relative; height: 190px; color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
+      .daily-op-yaxis-ticks { position: absolute; top: calc(24px + (100% - 44px) * 8 / 146); right: 8px; bottom: calc(20px + (100% - 44px) * 6 / 146); display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+      .daily-op-soc-axis { position: relative; margin-bottom: var(--daily-op-bar, 0px); color: var(--ink-dim); font-size: 10px; line-height: 1; white-space: nowrap; }
       .daily-op-soc-axis small { position: absolute; top: 7px; left: 8px; font-size: 9px; }
-      .daily-op-soc-axis-ticks { position: absolute; top: 32px; left: 8px; bottom: 26px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+      .daily-op-soc-axis-ticks { position: absolute; top: calc(24px + (100% - 44px) * 8 / 146); left: 8px; bottom: calc(20px + (100% - 44px) * 6 / 146); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; }
       .daily-op-viewport { position: relative; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain; outline: none; }
       .daily-op-viewport:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); border-radius: 8px; }
-      .daily-op-stage { position: relative; width: calc(150% * var(--daily-op-hours, 36) / 36); min-width: calc(40px * var(--daily-op-hours, 36)); height: 190px; }
-      .daily-op-svg { position: absolute; inset: 0; z-index: 3; display: block; width: 100%; height: 190px; overflow: visible; pointer-events: none; }
+      .daily-op-stage { position: relative; width: calc(150% * var(--daily-op-hours, 36) / 36); min-width: calc(40px * var(--daily-op-hours, 36)); height: 100%; min-height: 190px; }
+      .daily-op-svg { position: absolute; top: 24px; left: 0; z-index: 3; display: block; width: 100%; height: calc(100% - 44px); overflow: visible; pointer-events: none; }
       .daily-op-grid-lines line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
       .daily-op-grid-lines .daily-op-hour-line { stroke: var(--line-strong); }
       .daily-op-path { stroke-width: 2.2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
@@ -9953,7 +10093,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-path-soc-forecast { stroke: var(--daily-op-soc); stroke-dasharray: 5 4; opacity: .82; }
       .daily-op-path-soc-margin { stroke: var(--daily-op-soc); stroke-width: 1.4; stroke-dasharray: 1 5; opacity: .7; }
       .daily-op-path-price { stroke: var(--daily-op-price); stroke-width: 1.5; stroke-linecap: butt; stroke-linejoin: miter; opacity: .85; }
-      .daily-op-grid { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: 24px 146px 20px; pointer-events: none; }
+      .daily-op-grid { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: 24px minmax(0, 1fr) 20px; pointer-events: none; }
       .daily-op-now-marker { position: absolute; z-index: 5; top: 3px; bottom: 20px; width: 0; pointer-events: none; }
       .daily-op-now-marker::before { content: ""; position: absolute; top: 21px; bottom: 0; left: 0; border-left: 1.5px solid var(--accent); }
       .daily-op-now-marker::after { content: ""; position: absolute; top: 18px; left: -3px; width: 7px; height: 7px; border: 1px solid var(--bg-1); border-radius: 50%; background: var(--accent); }
@@ -9962,7 +10102,7 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-op-hour[hidden], .daily-op-hour-label[hidden] { display: none; }
       .daily-op-hour-label { padding-left: 4px; color: var(--ink-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
       .daily-op-hour { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; scroll-snap-align: start; border-right: 1px solid var(--line-strong); }
-      .daily-op-cell { position: relative; display: block; min-width: 0; height: 146px; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background-color: transparent; background-repeat: repeat; background-size: 8px 8px; cursor: pointer; pointer-events: auto; transition: filter .12s, opacity .12s; }
+      .daily-op-cell { position: relative; display: block; min-width: 0; padding: 0; border: 0; border-left: 1px solid var(--line); border-radius: 0; background-color: transparent; background-repeat: repeat; background-size: 8px 8px; cursor: pointer; pointer-events: auto; transition: filter .12s, opacity .12s; }
       .daily-op-cell:hover, .daily-op-cell:focus-visible { z-index: 4; filter: brightness(1.18); outline: 2px solid var(--accent); outline-offset: -2px; }
       .daily-op-cell.daily-op-current { box-shadow: inset 0 0 0 1px var(--accent); }
       .daily-op-cell.daily-op-forecast { border-bottom: 1px dashed var(--line-strong); --daily-op-shade-opacity: var(--daily-op-future-shade-opacity); }
@@ -10007,6 +10147,8 @@ class MarstekVenusPanel extends HTMLElement {
          letterboxed). It anchors the block height; the 2×2 column matches it. */
       .flow-card { position: relative; overflow: hidden; }
       .flow-wrap { display: grid; place-items: center; }
+      /* a card taller than what it shows: centred under the title, as in Control */
+      .flow-wrap, .soc-inner, .daily-body, .sav-body { margin-block: auto; }
       .scene-stage { position: relative; width: 100%; max-width: 540px; aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
       .scene-stage.wide { max-width: none; aspect-ratio: 1672 / 941; }
       .scene-stage.wide .scene-self { left: 3%; transform: none; }
@@ -10075,7 +10217,7 @@ class MarstekVenusPanel extends HTMLElement {
       /* On a narrow phone a long name is cut, never the charge level. */
       .now-bats .diag-cell-label { display: flex; gap: 8px; }
       .now-bats b { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
-      .now-next { padding-top: 4px; font-size: 13px; }
+      .now-next { padding: 0 0 4px 21px; font-size: 13px; } /* under the headline's text, not its dot */
       .now-bats[hidden], .now-next[hidden] { display: none; }
       .diag-all > summary { display: flex; align-items: center; gap: 10px; padding: 9px 0; cursor: pointer; font-size: 13px; color: var(--ink-mid); list-style: none; }
       .diag-all > summary::-webkit-details-marker { display: none; }
@@ -10090,18 +10232,18 @@ class MarstekVenusPanel extends HTMLElement {
       .chip-scroll { flex-shrink: 0; animation: mv-chip-scroll 5s ease-in-out infinite alternate; }
       @keyframes mv-chip-scroll { 0%, 20% { transform: none; } 80%, 100% { transform: translateX(min(0px, 58cqw - 22px - 100%)); } }
       @media (prefers-reduced-motion: reduce) { .chip-scroll { animation: none; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
-      @media (max-width: 860px) {
-        .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
-        /* The headline goes over the rings, the status rows stay under them. */
-        .soc-diag { display: contents; }
-        .soc-diag > * { align-self: stretch; }
-        .soc-now { order: -1; }
-        .diag-top { margin-bottom: -20px; } /* no double gap while it is empty */
-        /* No car: on a stacked layout its title says it all. */
-        .soc-left.unplugged > .ring, .soc-left.unplugged > .soc-power { display: none; }
-        .soc-left.unplugged > .soc-diag-title { margin-bottom: 0; }
-      }
-      @media (max-width: 560px) { .diag-grid:not(.now-bats) { grid-template-columns: 1fr; } }
+      /* narrow: a phone, or a card made that narrow (see _layoutCanvas) */
+      .narrow .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
+      /* The headline goes over the rings, the status rows stay under them. */
+      .narrow .soc-diag { display: contents; }
+      .narrow .soc-diag > * { align-self: stretch; }
+      .narrow .soc-now { order: -1; }
+      .narrow .diag-top { margin-bottom: -20px; } /* no double gap while it is empty */
+      /* No car: on a stacked layout its title says it all. */
+      .narrow .soc-left.unplugged > .ring, .narrow .soc-left.unplugged > .soc-power { display: none; }
+      .narrow .soc-left.unplugged > .soc-diag-title { margin-bottom: 0; }
+      /* two columns while each one gets 225 px */
+      .narrow .diag-grid:not(.now-bats) { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(225px, 50% - 15px)), 1fr)); }
       .ring { position: relative; }
       /* let the SOC-color glow (drop-shadow) paint outside the svg box instead of being clipped */
       .ring svg { overflow: visible; }
@@ -10318,7 +10460,6 @@ class MarstekVenusPanel extends HTMLElement {
          height, placed by _layoutCanvas (each card falls until it rests on the
          one above it). Moved and resized in arrange mode; saved in localStorage. */
       .ctl-root { display: flex; flex-direction: column; gap: var(--gap); }
-      /* sticky so the padlock stays reachable while scrolling: lock → scroll → unlock → adjust. */
       .ctl-bar { display: flex; align-items: center; gap: 10px;
         position: sticky; z-index: 5;
         /* sticky stops at .main's padding edge, leaving a see-through strip under the
@@ -10329,6 +10470,7 @@ class MarstekVenusPanel extends HTMLElement {
         /* same glow as .app, mapped to app coordinates (the bar's top always sits
            at the appbar's bottom) so the bar blends into the page background. */
         background: var(--app-glow) 0 calc(-1 * var(--appbar-h)) / 100% 100dvh no-repeat, var(--bg-0); }
+      .ctl-root:not(.arranging) > .ctl-bar { display: none; }
       .ctl-hint { margin-right: auto; color: var(--ink-dim); font-size: 12px; }
       .ctl-arrange-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
         border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-1);
@@ -10349,15 +10491,16 @@ class MarstekVenusPanel extends HTMLElement {
       .sys-stack .card-head { margin-bottom: 0; }
       /* arrange mode: cards become grabbable, inner controls are locked so a drag
          never grabs a slider; the card being dragged dims */
-      :is(.sys-stack, .bat-grid).arranging .card { cursor: grab; border-style: dashed; }
-      :is(.sys-stack, .bat-grid).arranging .card:active { cursor: grabbing; }
-      .sys-stack.arranging .card .bat-ctl-grid, .bat-grid.arranging .card-body { pointer-events: none; }
-      :is(.sys-stack, .bat-grid) .card.dragging { opacity: 0.4; }
+      :is(.sys-stack, .bat-grid, .res-stack).arranging .card { cursor: grab; border-style: dashed; }
+      :is(.sys-stack, .bat-grid, .res-stack).arranging .card:active { cursor: grabbing; }
+      .sys-stack.arranging .card .bat-ctl-grid, .bat-grid.arranging .card-body,
+      .res-stack.arranging .card > :not(.ctl-resize) { pointer-events: none; }
+      :is(.sys-stack, .bat-grid, .res-stack) .card.dragging { opacity: 0.4; }
       /* the canvas: _layoutCanvas sets each card's width, height, left and top,
          and the canvas height. A card given a height shorter than its controls
          scrolls them under its header. While a card is dragged, the dimmed card
          itself shows where it will land and the others make room. */
-      :is(.sys-stack, .bat-grid).ctl-canvas { display: block; position: relative; }
+      :is(.sys-stack, .bat-grid, .res-stack).ctl-canvas { display: block; position: relative; }
       .ctl-canvas > .card { position: absolute; display: flex; flex-direction: column;
         transition: left 0.18s ease, top 0.18s ease; }
       /* every card's controls reserve the scrollbar's room, so they wrap the
@@ -10377,6 +10520,7 @@ class MarstekVenusPanel extends HTMLElement {
       @media (prefers-reduced-motion: reduce) { .ctl-canvas > .card { transition: none; } }
       /* hide/show eye toggle: only shown while arranging */
       .ctl-hide-btn { display: none; margin-left: auto; padding: 0; border: 0; background: none;
+        pointer-events: auto; /* Overview locks the whole card while arranging */
         cursor: pointer; color: var(--ink-dim); place-items: center; --mdc-icon-size: 16px; }
       .ctl-hide-btn:hover { color: var(--ink); }
       /* per-card advanced-settings toggle (always visible on cards that own
@@ -10390,7 +10534,7 @@ class MarstekVenusPanel extends HTMLElement {
       .card .sub-off { display: none; }
       .card-head .ctl-adv-btn + .card-info, .card-head .ctl-adv-btn + .ctl-hide-btn { margin-left: 8px; }
       .ctl-root.arranging .ctl-hide-btn { display: grid; }
-      .card-head .card-info + .ctl-hide-btn, .card-head .ctl-hide-btn + .card-info { margin-left: 8px; }
+      .card-head > :not(h2) + .ctl-hide-btn, .card-head .ctl-hide-btn + .card-info { margin-left: 8px; }
       /* hidden-cards section: only visible while arranging; cards are parked
          (dimmed, controls locked) until the eye toggle restores them */
       .ctl-hidden { display: none; }
@@ -10398,7 +10542,8 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-hidden-title { display: inline-flex; align-items: center; gap: 6px;
         color: var(--ink-dim); font-size: 12px; --mdc-icon-size: 16px; }
       .ctl-hidden-stack .card { border-style: dashed; opacity: 0.7; }
-      .ctl-hidden-stack .card .bat-ctl-grid { pointer-events: none; }
+      .ctl-hidden-stack > .card > :not(.card-head) { pointer-events: none; }
+      .ctl-hidden-stack > .card > .card-head + :not(.bat-ctl-grid) { margin-top: 16px; }
       /* options-flow help affordance pinned to the right of a section header */
       .card-info { margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer;
         color: var(--ink-dim); display: grid; place-items: center; --mdc-icon-size: 16px; }
@@ -10434,8 +10579,9 @@ class MarstekVenusPanel extends HTMLElement {
         .app { --appbar-h: 60px; }
         .appbar { padding: 0 14px; gap: 14px; }
         .brand .btext { display: none; }
-        .tab { padding: 0 12px; }
+        .tab { width: 42px; min-width: 28px; padding: 0; justify-content: center; }
         .tab .tab-label { display: none; }
+        .bar-slot .ctl-arrange-btn { padding: 6px; }
         .kofi-top { display: none; }
         .kofi-bottom { display: flex; }
         .main { --main-pt: 18px; --main-px: 14px; padding: var(--main-pt) var(--main-px) 32px; }

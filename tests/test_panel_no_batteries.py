@@ -104,7 +104,7 @@ def test_the_summary_hides_the_battery_on_every_refresh():
     # nor a headline: the integration status is one of them
     assert 'if (this._noBatteries()) now.style.display = "none";' in source
     assert 'if (!rows.length) wrap.style.display = "none";' in source
-    assert "this._cards.mini.hidden = saving != null || this._noBatteries();" in source
+    assert "r.miniCard.hidden = !m.hasBattery;" in patch
 
 
 def test_the_backend_tells_the_panel_from_the_configured_list():

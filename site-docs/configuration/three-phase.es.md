@@ -21,7 +21,7 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 2. Para cada fase protegida, seleccione su **sensor de corriente de red L1/L2/L3** e ingrese el **tamaño de fusible L1/L2/L3 (A)** correspondiente. Deje ambos campos vacíos para una fase no utilizada. Configure ambos valores juntos: introducir solo el sensor o solo el tamaño del fusible es una configuración no válida y activa el modo seguro.
 3. En la configuración de cada batería, establezca **Fase física de la batería** en su conductor real. Elija **Trifásica (L1 + L2 + L3)** para una batería trifásica equilibrada. Elija **Sin asignar** solo cuando la batería esté fuera del diseño de fase protegida.
 4. Finalice la configuración, luego active **Protección de corriente trifásica** desde el panel de Omnibattery o la página del dispositivo.
-5. Confirme que el **Estado de protección trifásica** informe **Activo** bajo carga normal.
+5. Confirme que el **Estado de protección trifásica** informe **Activa** bajo carga normal.
 
 ## lo que veras
 
@@ -29,11 +29,11 @@ La protección de corriente trifásica limita los comandos automáticos de la ba
 
 | Estado | Significado |
 |---|---|
-| **Desactivado** | El interruptor de protección de tiempo de ejecución está apagado |
+| **Desactivada** | El interruptor de protección de tiempo de ejecución está apagado |
 | **Sin configurar** | El interruptor está encendido pero no se protege nada: ninguna fase tiene a la vez sensor de corriente y tamaño de fusible, o ninguna batería está asignada a una que los tenga y no hay [cargador de coche gestionado](ev-chargers.md) |
-| **Activo** | Los sensores de fase configurados están en buen estado y no se está reduciendo ningún comando de batería |
-| **Limitación de baterías** | Se está limitando al menos un comando automático de batería |
-| **Degradado / A prueba de fallos** | Una fase configurada no puede proporcionar una lectura actual válida |
+| **Activa** | Los sensores de fase configurados están en buen estado y no se está reduciendo ningún comando de batería |
+| **Limitando baterías** | Se está limitando al menos un comando automático de batería |
+| **Degradada / modo seguro** | Una fase configurada no puede proporcionar una lectura actual válida |
 
 Cuando el interruptor de protección está activado, el selector **Fase de batería física** de cada batería está disponible para corregir el tiempo de ejecución. Una asignación modificada persiste y se aplica en el siguiente ciclo de control automático. El sensor de energía de la red global sigue siendo la señal de control; Los sensores de fase sólo limitan el resultado.
 
@@ -41,7 +41,7 @@ Cuando el interruptor de protección está activado, el selector **Fase de bater
 
 | Síntoma | Causa probable | Qué comprobar |
 |---|---|---|
-| El estado es **Degradado/A prueba de fallos** | Falta un sensor de corriente configurado, está obsoleto, no está disponible, no es numérico o está en la unidad incorrecta | Compruebe que la entidad informe un valor numérico nuevo en `A` o `mA` |
+| El estado es **Degradada / modo seguro** | Falta un sensor de corriente configurado, está obsoleto, no está disponible, no es numérico o está en la unidad incorrecta | Compruebe que la entidad informe un valor numérico nuevo en `A` o `mA` |
 | La carga de la batería en una fase permanece en cero | Su fase protegida no tiene lectura actual válida | Verifique el sensor, el límite y la asignación física de esa fase |
 | Una batería nunca está limitada | Está **Sin asignar** o su fase no tiene un par completo de sensor y límite | Establecer la fase física y configurar ambos campos para esa fase |
 | Los límites a las importaciones y exportaciones actúan en la dirección equivocada | El signo de fase-corriente está invertido | Compare una importación de red conocida con el sensor y revise **Señal de medidor invertida** |

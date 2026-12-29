@@ -57,15 +57,16 @@ The panels are credited with selling their whole surplus. When the battery store
 
 Every control cycle Omnibattery reads the grid meter and the batteries' power at their AC port. Meter plus battery power is what the meter would have read with no battery. Both are priced at the buy and sell price of the moment.
 
-- **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back. Losses, and the power a battery draws while idle, make the energy inside dearer.
+- **Losses are included.** The battery is measured at its AC port, so it takes more than it gives back. Losses, and the power a battery draws while idle, make the energy inside more expensive.
 - **Panels wired to a battery count as part of it.** "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.
 - **Devices the grid sensor does not see count too.** The power of an excluded device with *Consumption is included in home consumption sensor* unticked is added to the meter reading, also while its *Enabled* switch is off; so is a [managed EV charger](../configuration/ev-chargers.md) marked as outside the grid meter. What the battery or the panels give it is a purchase avoided, not a sale.
 - **Sell price.** With no export price configured, export is valued at the buy price. The card says so.
 - **Hourly net balance.** With [Hourly net balance](hourly-net-balance.md) on, import and export inside the same civil hour cancel out and only the hour's net is bought or sold, as your meter is settled. Every figure is then worked out on each hour's net energy, so the figures of the hour in progress can go down as well as up. Turn it on if your contract is settled that way, as in Spain; otherwise every instant is priced on its own and the cost comes out too high.
 - **Charging books nothing; using the energy does.** What a charge costs (the import at the buy price, the sun at the sale given up) goes into the battery. Each discharge takes out its share, the kWh it delivers over the energy stored (SOC × capacity of the batteries Omnibattery controls), and books the energy's value minus that share. So a day that only charges shows *Paid* above *Without battery* and a saving of 0: on a single day the battery's saving is *Without battery* minus *Paid*, plus the money that went into the battery that day less what came out. The money still inside is the `in_battery` attribute of **Total Battery Savings**.
+- **Energy that moves while nothing is counted.** A charge or discharge with no price, no meter reading or Home Assistant stopped is not booked, but the battery's SOC still changes. The money inside then follows the new SOC, at the cost per kWh of what was there, so the next discharge does not come out too high.
 - **What was inside when the count began costs nothing.** It was paid for before the count, or counted already, so the first discharges come out slightly in favour, once.
 - **Batteries with their own panels.** Their sun goes in at no cost: its production already counts as the battery's saving.
-- **Holding the battery has no line of its own.** An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a dearer hour, and is inside the total.
+- **Holding the battery has no line of its own.** An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a more expensive hour, and is inside the total.
 
 ## If it does not work
 

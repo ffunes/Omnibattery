@@ -2128,8 +2128,10 @@ def test_manual_button_uses_remaining_horizon_at_midday():
         def plan_times(self):
             return self.plan
 
-        async def evaluate_dynamic_pricing_now(self, *, horizon, extended_horizon=False):
-            calls.append((horizon, extended_horizon))
+        async def evaluate_dynamic_pricing_now(
+            self, *, horizon, extended_horizon=False, reason=None
+        ):
+            calls.append((horizon, extended_horizon, reason))
             self.plan = "new"
 
     button = ReevaluateDynamicPricingButton(
@@ -2141,7 +2143,9 @@ def test_manual_button_uses_remaining_horizon_at_midday():
     button.async_write_ha_state = lambda: None
     asyncio.run(button.async_press())
 
-    assert calls == [(DynamicPricingEvaluationHorizon.REMAINING, True)]
+    assert calls == [
+        (DynamicPricingEvaluationHorizon.REMAINING, True, "re-evaluate button pressed")
+    ]
     assert button.extra_state_attributes == {"plan_changed": True}
     asyncio.run(button.async_press())
     assert button.extra_state_attributes == {"plan_changed": False}

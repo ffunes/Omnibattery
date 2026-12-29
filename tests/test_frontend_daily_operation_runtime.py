@@ -58,6 +58,7 @@ const ref = Object.fromEntries(
   'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
     .split(' ').map(key => [key, node()])
 );
+ref.card.style.setProperty = () => {};
 ref.viewport.clientWidth = 480;
 ref.viewport.scrollWidth = ref.stage.scrollWidth = 1440;
 ref.viewport.scrollLeft = 0;
@@ -349,7 +350,7 @@ def test_grid_price_shows_in_the_cell_and_as_a_stepped_line():
     assert "L80," in result["paths"]["price"]
     # High/low labels give the axis-less line its scale.
     assert result["priceScale"]["hidden"] is False
-    assert result["priceScale"]["highTop"] == "40px"
+    assert result["priceScale"]["highTop"] == "10.96%"
     assert result["priceScale"]["lowHidden"] is False
     assert result["priceScale"]["high"] and result["priceScale"]["low"]
 
@@ -363,7 +364,7 @@ def test_no_price_data_draws_no_price_line():
 
 def test_flat_price_shows_one_label_at_the_line():
     result = _run({"price_per_kwh": _series(**{"7": 0.2, "8": 0.2, "9": 0.2})})
-    assert result["priceScale"]["highTop"] == "98px"
+    assert result["priceScale"]["highTop"] == "50.68%"
     assert result["priceScale"]["lowHidden"] is True
 
 

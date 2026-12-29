@@ -1069,7 +1069,8 @@ class SyntheticEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity):
                 self._kwh = 0.0
                 self._reset_date = today
 
-        if not data:
+        # An unreachable battery keeps its last power: it would count for ever.
+        if not data or not self.coordinator.is_available:
             return
         battery = data.get("battery_power")  # signed: + charge / - discharge
         if battery is None or last is None:

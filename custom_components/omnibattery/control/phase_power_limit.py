@@ -220,6 +220,7 @@ class PhasePowerLimiter:
         self._degraded_warning_cleared: set[str] = set()
         self._planned: dict[Any, tuple[bool, int]] = {}
         self._limited_batteries: dict[Any, dict[str, Any]] = {}
+        self._previous_limited: dict[Any, dict[str, Any]] = {}
         self._last_log_signature: dict[str, tuple[Any, ...]] = {}
         self._manual_warning_created = False
         self.refresh_config()
@@ -266,7 +267,12 @@ class PhasePowerLimiter:
     def begin_cycle(self) -> None:
         """Forget distribution plans from the previous control cycle."""
         self._planned.clear()
-        self._limited_batteries.clear()
+        self._previous_limited = self._limited_batteries
+        self._limited_batteries = {}
+
+    def keep_last_orders(self) -> None:
+        """Keep reporting the previous cycle's caps: its orders are still running."""
+        self._limited_batteries = {**self._previous_limited, **self._limited_batteries}
 
     def _battery_phase(self, coordinator: Any) -> str | None:
         phase = getattr(coordinator, "phase", None)

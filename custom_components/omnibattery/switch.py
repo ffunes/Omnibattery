@@ -760,12 +760,15 @@ class PredictiveChargingSwitch(SwitchEntity):
         self.async_write_ha_state()
         self.controller.schedule_control_cycle()
 
-    async def _async_rebuild_dynamic_schedule(self) -> None:
+    async def _async_rebuild_dynamic_schedule(
+        self, reason: str = "predictive charging turned on"
+    ) -> None:
         """Rebuild the remaining calendar after a live master-switch enable."""
         try:
             await self.controller._pricing_mgr.evaluate_dynamic_pricing_now(
                 horizon=DynamicPricingEvaluationHorizon.REMAINING,
                 extended_horizon=True,
+                reason=reason,
             )
         except Exception as err:  # keep the runtime toggle fail-safe
             _LOGGER.warning(
@@ -1978,7 +1981,9 @@ class OffgridModeSwitch(SwitchEntity):
             and self.controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
         ):
             self.controller._create_entry_background_task(
-                PredictiveChargingSwitch._async_rebuild_dynamic_schedule(self),
+                PredictiveChargingSwitch._async_rebuild_dynamic_schedule(
+                    self, "off-grid meter mode turned off"
+                ),
                 "omnibattery_dynamic_pricing_rebuild",
             )
         _LOGGER.info(

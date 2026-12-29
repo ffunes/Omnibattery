@@ -143,6 +143,8 @@ _FLOOR_THROTTLED_RATIO = 0.9
 # Lowest setpoint the unit holds at the floor: at 20 W or less it cut its output
 # and read 0 W of panels within 7 s, 25 W ran for a minute (#1087).
 _FLOOR_PASSTHROUGH_MIN_W = 25
+# How long a 0 W panel reading, or the pack helping, is taken as passing (#1087).
+_FLOOR_DOUBT_HOLD_S = 120
 # AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
 # unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
 # 800's DC PV: into the pack first, the rest out of the AC port.
@@ -599,6 +601,8 @@ class ZendureLocalDriver(BatteryDriver):
         self._pv_in = False
         # Monotonic start of the current held-idle stretch (#633), None if not idle.
         self._idle_since: float | None = None
+        # Monotonic start of the doubtful panel readings at min SOC (#1087).
+        self._floor_doubt_since: float | None = None
         # Monotonic time of the last status-LED refresh, None until the first poll.
         self._lamp_refreshed_at: float | None = None
         self._sn: Optional[str] = None  # populated from first GET response
@@ -1216,6 +1220,20 @@ class ZendureLocalDriver(BatteryDriver):
         output = -(self.net_power_from_data(data) or 0)
         battery = data.get("battery_power")
         pack_idle = battery is not None and battery >= 0
+        soc, own_floor = data.get("battery_soc"), data.get("min_soc")
+        if output > 0 and soc is not None and own_floor is not None and soc <= own_floor:
+            # At its own min SOC the unit gives what its panels give and leaves the
+            # pack alone, so ask for more than the sun: asking for less throttles
+            # the panels, and the reading then hides the sun that is lost (#1087).
+            if solar > 0 and pack_idle:
+                self._floor_doubt_since = None
+            elif self._floor_doubt_since is None:
+                self._floor_doubt_since = time.monotonic()
+            doubt = self._floor_doubt_since
+            if doubt is None or time.monotonic() - doubt < _FLOOR_DOUBT_HOLD_S:
+                return max(0, int(solar)) + _FLOOR_PASSTHROUGH_MIN_W
+        else:
+            self._floor_doubt_since = None
         if output > 0 and pack_idle and solar >= _FLOOR_THROTTLED_RATIO * output:
             passthrough = max(passthrough, output)
         # While running, a dip in the sun lowers the output no further than the unit
@@ -1234,9 +1252,11 @@ class ZendureLocalDriver(BatteryDriver):
         # control dependencies they would never be polled, net_power_from_data
         # would always return None, the skip would never fire, and the device
         # would be rewritten every PD cycle for nothing.
-        # solar_power and battery_power feed floor_passthrough_w even if disabled.
+        # solar_power, battery_power and min_soc feed floor_passthrough_w even if
+        # disabled.
         return frozenset({
             "ac_mode", "input_limit", "output_limit", "solar_power", "battery_power",
+            "min_soc",
         })
 
     # --- concrete methods (not on BatteryDriver ABC) ------------------------

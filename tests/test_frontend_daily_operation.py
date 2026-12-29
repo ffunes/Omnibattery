@@ -37,6 +37,19 @@ def test_lines_are_drawn_over_the_action_blocks_and_under_the_price_labels():
     assert layer("daily-op-grid") < layer("daily-op-svg") < layer("daily-op-price-scale")
 
 
+def test_plot_stretches_with_the_card():
+    # 190 px is only the least the stage takes; a fixed height anywhere in the
+    # stack leaves a taller card with the same small chart.
+    panel = PANEL.read_text(encoding="utf-8")
+
+    def rule(cls):
+        return re.search(rf"\n      \.{cls} {{([^}}]*)}}", panel).group(1)
+
+    assert "height: 100%; min-height: 190px;" in rule("daily-op-stage")
+    for cls in ("daily-op-svg", "daily-op-grid", "daily-op-cell", "daily-op-yaxis", "daily-op-soc-axis", "daily-op-price-scale"):
+        assert not re.search(r"height: \d+px", rule(cls)), cls
+
+
 def test_disabled_charge_delay_suppresses_stale_clock_markers():
     panel = PANEL.read_text(encoding="utf-8")
 
@@ -231,9 +244,9 @@ def test_a_battery_held_in_reserve_has_its_own_cell_legend_and_label():
 
 def test_the_plan_comes_right_after_the_status_card():
     panel = PANEL.read_text(encoding="utf-8")
-    layout = panel[panel.index('return wrap("res-stack", ['):]
+    layout = panel[panel.index("  _renderResumen() {"):]
     layout = layout[: layout.index("\n  }\n")]
     order = [layout.index(card) for card in (
-        "c.soc,", "c.dailyOperation,", "c.flow,", "c.savings,", "c.mini]", "c.daily,", "c.weekly,", "c.power]",
+        "c.soc]", "c.dailyOperation]", "c.flow]", "c.savings]", "c.daily]", "c.weekly]", "c.mini]", "c.power]",
     )]
     assert order == sorted(order)

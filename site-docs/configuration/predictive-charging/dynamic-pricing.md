@@ -73,10 +73,10 @@ Optional controls in the **Control** tab solve different problems:
 | Keep battery energy while the current price is cheap | **Price-Based Discharge** | Blocks ordinary discharge until price exceeds its active threshold |
 | Avoid losing solar when export is penalized | **Smart Pre-discharge / Anti-curtailment** | Creates battery space before forecast solar-risk periods |
 | Export solar now and absorb it later when feed-in value is lower | **Surplus Price Hold** | Pauses surplus charging outside selected low export-price periods |
-| Save stored energy for dearer household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
+| Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
 | Sell solar-refillable energy during a qualifying price peak | **High-Price Sale** → *Surplus only* | Exports battery energy that tomorrow’s forecast solar can replace after covering the home until sunrise |
-| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when replacing the household demand it gives up later still saves money |
+| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when it pays after the round-trip losses and the margin. With export prices, the plan may also buy cheap energy to sell it later |
 
 ## If it does not work
 
@@ -101,6 +101,8 @@ Optional controls in the **Control** tab solve different problems:
     EnergyZero calls `energyzero.get_energy_prices` for today and tomorrow using the selected electricity sensor's integration entry, market/all-in price type, and hourly/quarter-hourly interval. Prices include VAT and are already in EUR/kWh; tomorrow is retained when published, while unavailable tomorrow data does not discard today's prices.
 
     Zonneplan reads the chosen sensor’s `forecast` attribute, including tomorrow when available. Forecast amounts are divided by 10,000,000 into tax-inclusive major currency/kWh; the current sensor state is already major currency/kWh. Negative and zero prices are preserved. Modern entries keep explicit period boundaries; legacy entries use one-hour periods. For the export curve, bare EPEX is derived from `price_tax_excluded` (`(price_tax_excluded - 0.02) / 1.21`) starting 1 January 2027 (end of Dutch net metering). Daylight export (both solar and battery) receives the Zonneplan sun bonus (+10% over EPEX + €0.02 fee) when enabled, while night export receives bare EPEX. Slots before 2027 preserve the tax-inclusive net-metering base.
+
+    Two of [Zonneplan's bonus rules](https://www.zonneplan.nl/energie/zonnebonus) are not taken into account. Zonneplan pays the bonus on at most 7,500 kWh of export per calendar year, while Omnibattery applies it without a limit: if you export more, the prices after that point are too high. Zonneplan also pays no bonus on export from its own home battery; see [Zonneplan Nexus](../batteries/solis-nexus.md#zonneplan-export-bonus).
 
     A Nord Pool HACS entity is read from `raw_today` and `raw_tomorrow`. If `price_in_cents` is true, Omnibattery converts the calendar and live price to major currency/kWh. For an official Nord Pool entity, it resolves the market area, calls `nordpool.get_prices_for_date`, converts currency/MWh to currency/kWh, and refreshes the cache hourly.
 
@@ -205,9 +207,9 @@ Optional controls in the **Control** tab solve different problems:
 
     Leave the separate discharge threshold empty to use the maximum price threshold for both decisions. Solar-surplus charging remains available in the idle band. Operating time slots and price permission must both allow discharge; see [operating time slots](../time-slots.md).
 
-    ### Holding the battery for a dearer hour
+    ### Holding the battery for a more expensive hour
 
-    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a dearer period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
+    The plan can hold the battery in a period: the grid carries the house there and the stored energy is kept for a more expensive period later. It does so whenever the whole plan costs less, with the round-trip losses counted, and never on a tie; there is no switch and no minimum saving (#888). A held period can follow a charge in the same period, so energy bought there is not spent at the price it was bought at. Each new hold costs the planner 1 cent (never shown in the cost), so it does not alternate between holding and covering on small price differences.
 
     When the previous planner makes the plan (a fallback, see the planner's warning), nothing is held. Manual control, anti-curtailment, a manual slot and peak shaving release a hold; the grid import cap and emergency protection ignore it.
 
@@ -235,17 +237,23 @@ Optional controls in the **Control** tab solve different problems:
 
     - **Off**: nothing is sold.
     - **Surplus only**: sells energy the house will not need before sunrise and tomorrow’s solar can refill. It never makes you buy from the grid.
-    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper.
+    - **Surplus + arbitrage**: also sells energy the house needs later, and buys it back from the grid when that is cheaper. With export prices, it may also buy from the grid only to sell later.
 
     At no level is energy sold in a price period where an excluded device's [planned load](../excluded-devices.md#planned-load) reserves grid import: that energy would go to the device.
 
     #### Surplus + arbitrage
 
-    This level also sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. Energy without later household demand is not sold, and export never crosses a battery’s SOC floor.
+    How this level decides depends on whether Omnibattery knows your export prices. In both cases, export never crosses a battery’s SOC floor.
+
+    **With export prices** (an export price sensor, or the surplus price of Tarifa 2.0TD or Fixed tariff by time bands), the Dynamic Pricing plan decides the sales together with the grid charge and the holds. It looks for the lowest total cost over the prices it knows, with the round-trip losses counted. It may therefore charge from the grid in a cheap period and sell that energy in an expensive one, even when the house does not need it later. It never sells in a period with an export price of 0 or less.
+
+    For energy that is bought and then sold, **Minimum Arbitrage Margin** counts twice: once per kWh bought and once per kWh sold. For example, with a purchase at 0.10 €/kWh, a round-trip efficiency of 85 % and a margin of 0.05 €/kWh, selling at 0.21 €/kWh does not qualify, but selling at 0.26 €/kWh does. With an empty margin or 0, a small profit on top of the losses is enough. To never buy from the grid for a sale, choose *Surplus only*.
+
+    **Without export prices**, sales are valued at the import price and follow the rules below. This level then sells stored energy in a qualifying expensive period only when doing so still saves money after the household demand that energy would otherwise have covered is bought from the grid. It does not sell energy without later household demand; the *Surplus only* rules decide about that energy.
 
     When the forecast says the battery will run out before sunrise and the plan does not hold the battery (the previous planner made it), Omnibattery compares the export price with the last household-demand periods that would be bought back because of the sale. It starts with the latest period before sunrise and stops at the first sale that would not pay. For example, if the battery would last until 05:00, selling at 18:00 makes it run out a little earlier, around 04:00. What you buy back is the 04:00–05:00 demand, so the sale is compared with that price—not with the expensive 20:00 period the battery still covers.
 
-    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The dearest qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
+    If the battery is forecast to last until sunrise, or the plan may hold it, the conservative rule remains: the export price must beat the highest later import price, plus **Minimum Arbitrage Margin**. The highest-priced qualifying export period receives energy first. Deliberate net-grid export uses the fleet’s effective discharge limit; there is no separate high-price export-cap control.
 
     #### Surplus only
 

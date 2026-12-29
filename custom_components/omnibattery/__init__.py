@@ -7101,6 +7101,9 @@ class ChargeDischargeController:
             # A slot planned to charge until it ends asks each battery one SOC
             # step more, so its whole-percent target is not reached early.
             step = 1.0 if to_slot_end else 0.0
+            if weekly and c not in weekly and share_kwh < 0.01:
+                # The weekly charge skips it and the slot leaves it nothing.
+                share_kwh = step = 0.0
             target = min(ceiling, current_soc + (share_kwh / capacity) * 100.0 + step)
             if floor_soc:
                 target = min(ceiling, max(target, floor_soc))
@@ -8004,6 +8007,8 @@ class ChargeDischargeController:
                     "value; maintaining last command %.1fW",
                     self.previous_power,
                 )
+                if self._phase_power_limiter.enabled:
+                    self._phase_power_limiter.keep_last_orders()
                 return
             _LOGGER.debug(
                 "Predictive charging: fresh unchanged overload publication; "
@@ -11718,6 +11723,8 @@ class ChargeDischargeController:
                     self._last_control_sample_value = None
                     self._last_sensor_report_time = previous_report_time
                 self._cycle_kept_last_command = True
+                if self._phase_power_limiter.enabled:
+                    self._phase_power_limiter.keep_last_orders()
                 return
             # A paced tick that a safety condition needs reviewed runs a normal
             # cycle on its fresh sample: protections never wait for pacing.

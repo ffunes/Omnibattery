@@ -503,7 +503,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -2528,32 +2528,32 @@
         "name": "Integratiestatus",
         "state": {
           "initializing": "Initialiseren",
-          "manual": "Handmatige Modus",
-          "grid_charging": "Laden vanuit Net",
-          "weekly_full_charge": "Wekelijkse Volledige Lading",
-          "charge_delayed": "Lading Vertraagd",
-          "surplus_price_hold": "Overschot Terugleveren (Goedkoper Moment Verwacht)",
-          "price_reserve_hold": "Lading Vasthouden voor Duurdere Uren",
-          "high_price_discharge": "Verkopen aan Net bij Hoge Prijs",
-          "waiting_for_solar": "Wachten op Zon",
-          "charging_to_setpoint": "Laden naar Instelpunt",
+          "manual": "Handmatige modus",
+          "grid_charging": "Laden vanuit net",
+          "weekly_full_charge": "Wekelijkse volledige lading",
+          "charge_delayed": "Lading vertraagd",
+          "surplus_price_hold": "Overschot terugleveren (goedkoper moment verwacht)",
+          "price_reserve_hold": "Lading vasthouden voor duurdere uren",
+          "high_price_discharge": "Verkopen aan net bij hoge prijs",
+          "waiting_for_solar": "Wachten op zon",
+          "charging_to_setpoint": "Laden naar instelpunt",
           "capacity_protection": "Capaciteitsbescherming",
           "peak_shaving": "Piekafvlakking",
-          "capacity_conserving": "Capaciteit Behouden",
-          "capacity_protection_charging": "Capaciteitsbescherming - Laden",
-          "price_discharge_blocked": "Ontladen Geblokkeerd door Prijs",
-          "time_slot_floor_hold": "Energie Vasthouden voor na het Goedkope Tijdslot",
-          "hourly_balance_import": "Uurbalans - Importeren",
-          "hourly_balance_export": "Uurbalans - Exporteren",
-          "hourly_balance_capped": "Uurbalans - Begrensd",
-          "hourly_balance_blocked": "Uurbalans - Geblokkeerd",
-          "cell_balance_hold": "Celbalans Hold",
-          "ev_charger_pause": "EV-lader Pauze",
-          "ev_discharge_blocked": "EV Ontladen Geblokkeerd",
+          "capacity_conserving": "Capaciteit behouden",
+          "capacity_protection_charging": "Capaciteitsbescherming - laden",
+          "price_discharge_blocked": "Ontladen geblokkeerd door prijs",
+          "time_slot_floor_hold": "Energie vasthouden voor na het goedkope tijdslot",
+          "hourly_balance_import": "Uurbalans - importeren",
+          "hourly_balance_export": "Uurbalans - exporteren",
+          "hourly_balance_capped": "Uurbalans - begrensd",
+          "hourly_balance_blocked": "Uurbalans - geblokkeerd",
+          "cell_balance_hold": "Celbalans hold",
+          "ev_charger_pause": "EV-lader pauze",
+          "ev_discharge_blocked": "EV ontladen geblokkeerd",
           "backup_mode": "Backupmodus",
-          "time_slot_manual": "Handmatig Tijdvenster",
-          "no_discharge_slot": "Ontlaad-Blokkeervenster",
-          "no_charge_slot": "Laad-Blokkeervenster",
+          "time_slot_manual": "Handmatig tijdvenster",
+          "no_discharge_slot": "Ontlaad-blokkeervenster",
+          "no_charge_slot": "Laad-blokkeervenster",
           "charging": "Laden",
           "discharging": "Ontladen",
           "balanced": "Standby"
@@ -2577,7 +2577,7 @@
           "waiting_for_solar": "Wachten op zon",
           "delayed": "Vertraagd",
           "charging_allowed": "Laden toegestaan",
-          "skipped_full_charge_day": "Overgeslagen – Vollaaddag",
+          "skipped_full_charge_day": "Overgeslagen – vollaaddag",
           "charging_to_setpoint": "Laden tot setpoint",
           "planned": "Gepland door de optimalisatie"
         }
@@ -3303,7 +3303,7 @@
           "capped": "Begrensd",
           "compensating_import": "Import compenseren",
           "compensating_export": "Export compenseren",
-          "compensation_stopped": "Compensatie Gestopt"
+          "compensation_stopped": "Compensatie gestopt"
         }
       },
       "remain_discharge_time": {

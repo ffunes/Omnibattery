@@ -11,13 +11,37 @@
 ### Added
 
 - **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
+- **Arrange *Overview*** (D#1114): the *Arrange* button is in the top bar. Move and resize the cards like in *Control*; for example, drag *Daily operation* to the end to have *Energy flow* back near the top. Each browser keeps its own layout, and nothing changes until you move a card. Thanks to @reacherke-ai.
+- **Hide cards in *Overview***: while arranging, the eye of each card hides it, like in *Control*. Hidden cards wait at the end of the page to be shown again.
+
+### Changed
+
+- **The *SOC · today* chart is always there**: it used to give way to *Savings today*; now it goes under *Weekly energy*. If you do not want it, hide it.
+- **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
+- **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
+- **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
+- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding charge for more expensive hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
+- **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
+- **Limits of the Zonneplan export bonus** (#1120, PR#1121): the help text and the docs now say what is not counted: the 7,500 kWh a year limit, and that Zonneplan pays no bonus on export from its own battery (Nexus). Thanks to @JonavdBrink.
+- **Status texts in sentence case** (PR#1119): for example *Charging from grid* instead of *Charging from Grid*, in all six languages. The values automations use do not change. Thanks to @JonavdBrink.
 
 ### Fixed
 
+- **Battery saving too high after a pause** (PR#1128): energy charged with no price, no meter reading or Home Assistant stopped now carries its cost. Thanks to @JonavdBrink.
+- **Battery saving jumping when a battery briefly had no SOC** (PR#1128): the last known charge is used instead. Thanks to @JonavdBrink.
+- **Savings at the old price for up to 15 minutes** (PR#1128): a price sensor that changes just after the quarter hour is now read again. Thanks to @JonavdBrink.
+- **Savings on the daylight-saving days** (PR#1128): *hours without data* is right, and with Hourly Net Balance the repeated October hour is settled on its own. Thanks to @JonavdBrink.
 - **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
+- **Marstek charge still jumping between 200 W and full power near 100%** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.38 V). The last few percent can take longer.
+- **Weekly Full Charge buying for a battery it skips**: with only one battery left to fill, the last purchase also charged another one that was full a few days ago. It now buys only what the pending battery needs, plus what pays for itself.
 - **AlphaESS Modbus errors** (#1110, PR#1112): the log now names AlphaESS instead of Anker. Thanks to @mvanhorn, and to @stefanduiker88 for the report.
 - **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
 - **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
+- ***% self-sufficient* with the car charging**: in *Energy flow*, the energy the car or another excluded device takes from the grid no longer counts against the home, so it does not drop to 0 % when the battery is carrying the home.
+- **Zonneplan export price with the older sensor**: with *Current electricity tariff* as the export sensor, export is now valued at the bare EPEX price from 1 January 2027, and gets the export bonus if you turned it on, like with the newer sensors.
+- **Energy counted while a battery is out of reach**: the energy totals of batteries without their own counters (for example Zendure, Dyness or Zonneplan Nexus) kept growing with the last power read. They now stop until the battery answers again.
+- **SolarFlow 2400 Pro stuck at 25 W at min SOC** (#1087): with more sun available, the power passed to the house now goes up with it. A short 0 W panel reading no longer stops the output. Thanks to @MarcusHo93 for the measurements.
+- **Three-phase protection status jumping between *Limiting batteries* and *Active*** (PR#1111): it now stays on *Limiting batteries* while the reduced order is running. The protection itself always kept limiting. Thanks to @Arnoudd.
 - **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
 
 ## [2.1.0b7] - 2026-12-26

@@ -34,11 +34,12 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from time import monotonic
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from ..const import (
     DOMAIN,
@@ -72,6 +73,52 @@ _SAVE_EVERY_S = 300.0
 # Two samples further apart than this are a gap (restart, dead meter), not an
 # interval: nothing is known about the power in between.
 _MAX_INTERVAL_S = 60.0
+# The prices are read again on every sample this long after a quarter begins.
+_PRICE_SETTLE_S = 120.0
+
+
+def _utc_offset(local: datetime) -> timedelta:
+    """The UTC offset of a naive Home Assistant local time.
+
+    ``fold`` tells the repeated hour of the autumn change apart, as
+    ``local_now()`` keeps it from the aware time it came from.
+    """
+    offset = local.replace(tzinfo=dt_util.get_default_time_zone()).utcoffset()
+    return offset if offset is not None else timedelta(0)
+
+
+def _real_seconds(start: datetime, end: datetime) -> float:
+    """Seconds between two naive local times, across a daylight-saving change.
+
+    Plain subtraction of naive times counts the wall clock: 1 h too many on
+    the spring day, 1 h too few on the autumn day.
+    """
+    return (
+        end.replace(tzinfo=timezone.utc) - _utc_offset(end)
+        - (start.replace(tzinfo=timezone.utc) - _utc_offset(start))
+    ).total_seconds()
+
+
+class _Charge(NamedTuple):
+    """What one battery holds, as it reports it."""
+
+    soc: float
+    capacity_kwh: float
+
+    @property
+    def kwh(self) -> float:
+        return self.capacity_kwh * self.soc / 100.0
+
+
+def _positive(value: Any, *, or_zero: bool = False) -> float | None:
+    """``value`` as a finite number above 0 (or 0 itself), else None."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0 or (number == 0 and not or_zero):
+        return None
+    return number
 
 
 def has_price_source(controller: Any) -> bool:
@@ -326,6 +373,9 @@ class _NetHour:
     """
 
     start: datetime
+    # The hour's UTC offset: the autumn change repeats 02:00 with another one,
+    # and that second hour is settled on its own.
+    offset: timedelta = timedelta(0)
     # What the batteries held when the hour began: money and kWh.
     in_battery: float = 0.0
     stored_kwh: float | None = None
@@ -389,6 +439,12 @@ class SavingsTracker:
         # take their share out. 0 when first counted: what was inside then was
         # paid for in the old cash count, or before any count.
         self.in_battery = 0.0
+        # Each battery's charge at the last counted sample, by device key. After
+        # a pause it tells what moved while nothing was counted, and it stands
+        # in for a reading that is missing for a moment.
+        self._charges: dict[str, _Charge] = {}
+        # Nothing was counted since those charges (restart, no price, no meter).
+        self._after_pause = True
         # Calendar months, "YYYY-MM" -> Tally, kept for good: the month by
         # month figures are what a payback sum is made of.
         self.months: dict[str, Tally] = {}
@@ -400,8 +456,8 @@ class SavingsTracker:
         self.covered_s = 0.0
         # Counted with a battery left out because it was unreachable.
         self.partial_s = 0.0
-        # monotonic, grid W, battery W, solar W, stored kWh
-        self._last: tuple[float, float, float, float, float | None] | None = None
+        # monotonic, grid W, battery W, solar W, charge per battery
+        self._last: tuple[float, float, float, float, dict[str, _Charge]] | None = None
         self._prices: TradePrices | None = None
         self._prices_quarter: datetime | None = None
         self._last_save_mono = monotonic()
@@ -424,6 +480,13 @@ class SavingsTracker:
             self.in_battery = float(data.get("in_battery") or 0.0)
         except (TypeError, ValueError):
             self.in_battery = 0.0
+        charges = data.get("charges")
+        if isinstance(charges, dict):
+            for key, value in charges.items():
+                try:
+                    self._charges[str(key)] = _Charge(float(value[0]), float(value[1]))
+                except (IndexError, KeyError, TypeError, ValueError):
+                    pass
         self.since = data.get("since")
         months = data.get("months")
         if isinstance(months, dict):
@@ -448,6 +511,7 @@ class SavingsTracker:
             "total": asdict(self.total),
             # Written with the total: the two move together.
             "in_battery": self.in_battery,
+            "charges": {key: list(charge) for key, charge in self._charges.items()},
             "months": {key: asdict(tally) for key, tally in self.months.items()},
             "today_date": self.today_date,
             "today_started": self.today_started.isoformat() if self.today_started else None,
@@ -464,9 +528,18 @@ class SavingsTracker:
     # ------------------------------------------------------------------
 
     def _current_prices(self, now: datetime) -> TradePrices | None:
-        """Prices of the moment, read once per quarter hour (no price changes faster)."""
+        """Prices of the moment, read once per quarter hour (no price changes faster).
+
+        Read on every sample in the first minutes of a quarter too: a price
+        sensor's state can turn a little after the quarter begins, and the
+        first read would otherwise keep the old price for the whole quarter.
+        """
         quarter = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
-        if quarter != self._prices_quarter or self._prices is None:
+        if (
+            quarter != self._prices_quarter
+            or self._prices is None
+            or (now - quarter).total_seconds() < _PRICE_SETTLE_S
+        ):
             self._prices_quarter = quarter
             try:
                 prices = self._controller._pricing_mgr.current_trade_prices()
@@ -487,25 +560,66 @@ class SavingsTracker:
         """
         return _sum_battery_ac_power_w(self._controller, only_fleet=True)
 
-    def _stored_kwh(self) -> float | None:
-        """Energy in the batteries the saving counts (SOC x capacity); None if unknown.
+    def _read_charges(self) -> dict[str, _Charge]:
+        """Charge of the batteries the saving counts, by device key.
 
         The same batteries as the power. Not the System Stored Energy sensor:
         that one counts observed batteries too. An unreachable battery keeps its
         last reading (its data is never cleared): what it held is still paid for.
+        A SOC or capacity missing for a moment is the last counted one; a
+        battery that never reported them is left out.
         """
-        total = None
+        charges = {}
         for coordinator in getattr(self._controller, "coordinators", ()):
             if not _counts_towards_fleet_energy(self._controller, coordinator):
                 continue
+            key = str(getattr(coordinator, "device_key", None) or id(coordinator))
             data = coordinator.data or {}
-            capacity = getattr(coordinator, "battery_capacity_kwh", 0) or data.get(
-                "battery_total_energy"
+            capacity = _positive(
+                getattr(coordinator, "battery_capacity_kwh", 0) or data.get("battery_total_energy")
             )
-            soc = data.get("battery_soc")
-            if capacity and soc is not None:
-                total = (total or 0.0) + float(capacity) * float(soc) / 100.0
-        return total
+            soc = _positive(data.get("battery_soc"), or_zero=True)
+            known = self._charges.get(key)
+            if known is not None:
+                soc = known.soc if soc is None else soc
+                capacity = capacity or known.capacity_kwh
+            if soc is not None and capacity:
+                charges[key] = _Charge(soc, capacity)
+        return charges
+
+    def _follow_uncounted_energy(self, charges: dict[str, _Charge]) -> None:
+        """Move the battery's money with energy that moved during a pause.
+
+        A charge while nothing was counted (no price, no meter, Home Assistant
+        stopped) is never booked, yet the battery holds it: the next discharge
+        would spread the old money over more kWh and book too much saving. The
+        uncounted energy takes the cost per kWh of what was inside; a discharge
+        takes its share out the same way.
+
+        Only a change of SOC is energy: a corrected capacity counts on both
+        sides. A SOC of 0 where there was charge is as likely a battery still
+        starting up as an empty one, so ``charges`` keeps the last one there:
+        an empty battery's money goes out with its next discharge.
+        """
+        before = after = 0.0
+        for key, charge in charges.items():
+            known = self._charges.get(key)
+            if known is not None and charge.soc <= 0 < known.soc:
+                charge = charges[key] = charge._replace(soc=known.soc)
+            after += charge.kwh
+            # A battery seen for the first time: nothing is known to have moved.
+            before += charge.kwh if known is None else charge._replace(soc=known.soc).kwh
+        if before <= 0 or after == before:
+            return
+        moved = self.in_battery * (after / before - 1.0)
+        self.in_battery += moved
+        hour = self._net_hour
+        if hour is not None:
+            # The hour in progress is settled from its start every time, so the
+            # start moves: what the hour has netted so far stays.
+            hour.in_battery += moved
+            if hour.stored_kwh is not None:
+                hour.stored_kwh = max(0.0, hour.stored_kwh + after - before)
 
     @property
     def has_solar(self) -> bool:
@@ -548,6 +662,10 @@ class SavingsTracker:
         prices = self._current_prices(now)
         if grid_w is None or prices is None:
             self._last = None
+            self._after_pause = True
+            if getattr(ctrl, "offgrid_mode_enabled", False):
+                # No grid: what goes in is own sun, with no sale given up.
+                self._charges = self._read_charges()
             return
         battery_w, partial = self._battery_power_w()
         solar_w = self._solar_w()
@@ -557,16 +675,28 @@ class SavingsTracker:
             solar_w = 0.0
             partial = True
         mono = monotonic()
-        last, self._last = self._last, (mono, grid_w, battery_w, solar_w, self._stored_kwh())
+        last, self._last = self._last, (mono, grid_w, battery_w, solar_w, self._read_charges())
         if last is None:
             return
         seconds = mono - last[0]
         if not 0 < seconds <= _MAX_INTERVAL_S:
+            self._after_pause = True
             return
+        charges = last[4]
+        if self._after_pause:
+            self._follow_uncounted_energy(charges)
+            self._after_pause = False
+        self._charges = self._last[4]
+        stored_kwh = sum(charge.kwh for charge in charges.values()) if charges else None
         if self.net_balance:
             hour = now.replace(minute=0, second=0, microsecond=0)
-            if self._net_hour is None or self._net_hour.start != hour:
-                self._net_hour = _NetHour(hour, self.in_battery, last[4])
+            offset = _utc_offset(now)
+            if (
+                self._net_hour is None
+                or self._net_hour.start != hour
+                or self._net_hour.offset != offset
+            ):
+                self._net_hour = _NetHour(hour, offset, self.in_battery, stored_kwh)
             tally, self.in_battery = self._net_hour.add(
                 (last[1] + grid_w) / 2.0,
                 (last[2] + battery_w) / 2.0,
@@ -578,7 +708,7 @@ class SavingsTracker:
             self._net_hour = None
             tally, self.in_battery = interval_tally(
                 last[1], grid_w, last[2], battery_w, seconds / 3600.0, prices, last[3], solar_w,
-                self.in_battery, last[4],
+                self.in_battery, stored_kwh,
             )
         self.today.add(tally)
         self.total.add(tally)
@@ -598,7 +728,7 @@ class SavingsTracker:
         """Hours of today that could not be counted (no price, no meter, restart)."""
         if self.today_started is None:
             return 0.0
-        elapsed = ((now or local_now()) - self.today_started).total_seconds()
+        elapsed = _real_seconds(self.today_started, now or local_now())
         return max(0.0, elapsed - self.covered_s) / 3600.0
 
 

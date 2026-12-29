@@ -154,6 +154,28 @@ def test_synthetic_sensor_ignores_callbacks_until_restore_finishes():
     sensor._publish_total.assert_not_called()
 
 
+def test_synthetic_sensor_stops_counting_while_the_battery_is_unreachable(monkeypatch):
+    """#954: the coordinator keeps the last power of a battery that dropped out."""
+    clock = [0.0]
+    monkeypatch.setattr(
+        "custom_components.omnibattery.sensors.calculated_sensors.time.monotonic", lambda: clock[0]
+    )
+    sensor = SyntheticEnergySensor.__new__(SyntheticEnergySensor)
+    sensor.coordinator = SimpleNamespace(data={"battery_power": -1000}, is_available=True)
+    sensor._direction, sensor._daily, sensor._kwh, sensor._last_mono = "discharge", False, 0.0, 0.0
+
+    def minutes(count, available):
+        sensor.coordinator.is_available = available
+        for _ in range(count):
+            clock[0] += 60.0
+            sensor._accumulate()
+        return sensor._kwh
+
+    assert minutes(6, True) == pytest.approx(0.1)
+    assert minutes(86, False) == pytest.approx(0.1)
+    assert minutes(6, True) == pytest.approx(0.2)  # back: the outage is not made up
+
+
 def test_daily_sources_publish_value_and_reset_date_metadata():
     cumulative = CumulativeDailyEnergySensor.__new__(CumulativeDailyEnergySensor)
     cumulative.coordinator = SimpleNamespace(data={})
