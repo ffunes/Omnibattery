@@ -17,28 +17,35 @@ Differences from the dongle that matter here:
 * ``total_power_range_start``/``_end`` give the live envelope (for example
   -6000..0 W with a nearly empty battery).
 
-Setpoint: a plain ``{"setpoint": N}`` lets the firmware choose the inverters,
-and it does not always use all three. Three-phase current protection counts a
-third of a three-phase battery's power on every phase, so a non-zero command is
-sent as ``{"distributed": [{"inverter_index", "setpoint"}]}`` with an equal
-share per inverter.
+Setpoint: a plain ``{"setpoint": N}`` lets the firmware choose the inverters. It
+does not always use all three, which loses less energy at low power. Three-phase
+current protection counts a third of a three-phase battery's power on every
+phase, so for a battery with that phase setting a non-zero command is sent as
+``{"distributed": [{"inverter_index", "setpoint"}]}`` with an equal share per
+inverter.
 
 Energy: newer firmware serves ``/api/v2/energy/status`` with lifetime
 ``import_wh`` (charge) and ``export_wh`` (discharge) per inverter and the PV
-energy per phase. When the driver finds it on connect it reports
-``has_energy_counters`` and reads those totals. Older firmware answers HTTP 404
-and Omnibattery integrates battery power instead. Any other failure fails the
-connection: starting on integrated totals would make them jump later.
+energy per phase. The driver assumes these counters exist. Only HTTP 404, the
+answer of older firmware, removes them, and Omnibattery then integrates battery
+power instead. After any other failure the counters stay unavailable until they
+answer: starting on integrated totals would make the totals jump later.
+
+SOC: around a short HTTP 500 the battery sometimes reports 0 % once.
+``untrusted_telemetry_keys`` ignores such a sudden 0 for a limited time.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import logging
-from typing import Any, Optional
+import time
+from typing import Any, Callable, Optional
 
+from ..const import CONF_BATTERY_PHASE, PHASE_THREE_PHASE
 from .base import (
     DriverCapabilities,
+    DriverContext,
     ReadGroup,
     SetpointResult,
     TelemetrySnapshot,
@@ -53,6 +60,11 @@ _INVERTER_COUNT = 3
 # The live range the battery reports (-6000..6000 W).
 _MAX_CHARGE_POWER_W = 6000
 _MAX_DISCHARGE_POWER_W = 6000
+
+# A 0 % SOC right after a reading above the first value is ignored for the
+# second. The false zeros seen so far lasted up to 32 s.
+_SUDDEN_ZERO_MIN_PRIOR_SOC = 5
+_SUDDEN_ZERO_SOC_HOLD_S = 60.0
 
 # operating_state flag -> Omnibattery key
 _OPERATING_FLAGS = {
@@ -107,7 +119,7 @@ _DEVICE_INFO_KEYS = frozenset({"wifi_signal_strength", "software_version"})
 
 _ENERGY_SENSOR = {"unit": "kWh", "device_class": "energy", "state_class": "total_increasing",
                   "scale": 0.001, "precision": 3, "scan_interval": "low"}
-# Only defined once the firmware is found to serve /api/v2/energy/status.
+# Left out when the firmware does not serve /api/v2/energy/status (HTTP 404).
 ENERGY_SENSOR_DEFINITIONS = [
     {"key": "total_charging_energy", "name": "Total Charging Energy", **_ENERGY_SENSOR, "enabled_by_default": True},
     {"key": "total_discharging_energy", "name": "Total Discharging Energy", **_ENERGY_SENSOR, "enabled_by_default": True},
@@ -250,6 +262,7 @@ class SessyPlusDriver(SessyLocalDriver):
         *,
         max_charge_power_w: int = _MAX_CHARGE_POWER_W,
         max_discharge_power_w: int = _MAX_DISCHARGE_POWER_W,
+        battery_phase: Optional[Callable[[], Any]] = None,
         **kwargs,
     ) -> None:
         super().__init__(host, **kwargs)
@@ -257,65 +270,92 @@ class SessyPlusDriver(SessyLocalDriver):
         max_discharge_power_w = max(0, min(int(max_discharge_power_w), _MAX_DISCHARGE_POWER_W))
         self._capabilities = DriverCapabilities(False, False, False, max_charge_power_w,
             max_discharge_power_w, False, False, False,
-            # Until connect() finds the V2 energy counters, the integration
-            # integrates battery power into charge/discharge totals.
-            has_energy_counters=False,
+            # Until a 404 says the firmware has none (see connect()).
+            has_energy_counters=True,
             has_daily_energy_counters=False,
             has_nominal_capacity=False,
             cycles_from_discharge_only=True,
             # Unlike the original Sessy, the Plus needs no minute to leave
             # standby: power follows within about 10 s of the command.
-            actuator_latency_s=1.5,
+            actuator_latency_s=3.0,
             readback_latency_s=15.0,
             engage_grace_s=15.0)
-        # None until the battery has answered whether it has energy counters.
-        self._energy_counters: Optional[bool] = None
+        # The user can change the phase while running, so it is read per command.
+        self._battery_phase = battery_phase or (lambda: None)
+        # Whether the battery has said if it has energy counters.
+        self._energy_answered = False
+        self._last_soc: Optional[float] = None
+        self._zero_soc_since: Optional[float] = None
         self._read_groups = [
             ReadGroup("high", tuple(sorted(_POWER_KEYS))),
             ReadGroup("low", tuple(sorted(_DEVICE_INFO_KEYS))),
+            ReadGroup("low", tuple(sorted(_ENERGY_KEYS))),
         ]
+
+    @classmethod
+    def from_config(cls, battery_config, context: DriverContext) -> "SessyPlusDriver":
+        driver = super().from_config(battery_config, context)
+        driver._battery_phase = lambda: context.stored(CONF_BATTERY_PHASE)
+        return driver
 
     @property
     def model_label(self) -> Optional[str]: return "Sessy Plus"
     @property
     def sensor_definitions(self) -> list[dict]:
-        return SENSOR_DEFINITIONS + (ENERGY_SENSOR_DEFINITIONS if self._energy_counters else [])
+        return SENSOR_DEFINITIONS + (ENERGY_SENSOR_DEFINITIONS if self._capabilities.has_energy_counters else [])
     @property
     def binary_sensor_definitions(self) -> list[dict]: return BINARY_SENSOR_DEFINITIONS
     @property
     def all_definitions(self) -> list[dict]: return self.sensor_definitions + BINARY_SENSOR_DEFINITIONS
 
     async def connect(self) -> bool:
-        if await super().connect() and self._energy_counters is None:
-            self._connected = await self._detect_energy_counters()
-        return self._connected
+        connected = await super().connect()
+        if connected and not self._energy_answered:
+            await self._detect_energy_counters()
+        return connected
 
-    async def _detect_energy_counters(self) -> bool:
-        """Find out whether the firmware has energy counters; False without an answer.
+    async def _detect_energy_counters(self) -> None:
+        """Drop the energy counters when the firmware does not have them (HTTP 404).
 
-        Asked once: the sensor platform creates its energy entities once, so a
-        later reconnect must not change the answer.
+        Any other failure says nothing about the firmware, so the counters stay.
         """
-        status, body = await self._probe_json(_ENERGY_PATH)
-        if status == 404:
-            self._energy_counters = False
-            return True
-        if not body or not parse_energy_status(body).keys() >= {
-            "total_charging_energy", "total_discharging_energy"
-        }:
-            _LOGGER.warning("Sessy Plus at %s: no usable answer from %s (HTTP status %s)",
-                            self._base_url, _ENERGY_PATH, status)
-            return False
-        self._energy_counters = True
-        self._capabilities = dataclasses.replace(self._capabilities, has_energy_counters=True)
-        self._read_groups = [*self._read_groups, ReadGroup("low", tuple(sorted(_ENERGY_KEYS)))]
-        _LOGGER.info("Sessy Plus at %s reports energy counters; using them", self._base_url)
-        return True
+        status, _ = await self._probe_json(_ENERGY_PATH)
+        self._energy_answered = status in (200, 404)
+        if status != 404:
+            if status != 200:
+                _LOGGER.warning("Sessy Plus at %s: no answer from %s (HTTP status %s); its energy "
+                                "totals stay unavailable until it answers",
+                                self._base_url, _ENERGY_PATH, status)
+            return
+        self._capabilities = dataclasses.replace(self._capabilities, has_energy_counters=False)
+        self._read_groups = [g for g in self._read_groups if _ENERGY_KEYS.isdisjoint(g.keys)]
+        _LOGGER.info("Sessy Plus at %s has no energy counters; calculating the totals", self._base_url)
+
+    def untrusted_telemetry_keys(self, snapshot: TelemetrySnapshot) -> frozenset[str]:
+        """Ignore a sudden 0 % SOC, but not for longer than ``_SUDDEN_ZERO_SOC_HOLD_S``.
+
+        One false reading would stop the discharge. A battery that drains to 0 %
+        passes through the low values first and is believed at once.
+        """
+        soc = snapshot.get("battery_soc")
+        if soc is None:
+            return frozenset()
+        if soc == 0 and (self._last_soc or 0) > _SUDDEN_ZERO_MIN_PRIOR_SOC:
+            now = time.monotonic()
+            if self._zero_soc_since is None:
+                self._zero_soc_since = now
+                _LOGGER.warning("Sessy Plus at %s: SOC went from %s %% to 0 %%; ignoring it for up to %d s",
+                                self._base_url, self._last_soc, _SUDDEN_ZERO_SOC_HOLD_S)
+            if now - self._zero_soc_since < _SUDDEN_ZERO_SOC_HOLD_S:
+                return frozenset({"battery_soc"})
+        self._last_soc = soc
+        self._zero_soc_since = None
+        return frozenset()
 
     async def _get_status(self) -> Optional[dict]: return await self._get_json(_STATUS_PATH)
 
     async def read_telemetry(self, keys: Optional[list[str]] = None) -> TelemetrySnapshot:
-        requested = set(keys) if keys is not None else set(_POWER_KEYS | _DEVICE_INFO_KEYS | (_ENERGY_KEYS if self._energy_counters else set()))
+        requested = set(keys) if keys is not None else set(_POWER_KEYS | _DEVICE_INFO_KEYS | (_ENERGY_KEYS if self._capabilities.has_energy_counters else set()))
         snapshot: dict[str, Any] = {}
 
         if requested & _POWER_KEYS:
@@ -323,7 +363,7 @@ class SessyPlusDriver(SessyLocalDriver):
             if status:
                 snapshot.update(parse_power_status(status))
 
-        if self._energy_counters and requested & _ENERGY_KEYS:
+        if self._capabilities.has_energy_counters and requested & _ENERGY_KEYS:
             energy = await self._get_json(_ENERGY_PATH)
             if energy:
                 snapshot.update(parse_energy_status(energy))
@@ -347,8 +387,8 @@ class SessyPlusDriver(SessyLocalDriver):
         applied = max(-self._capabilities.max_discharge_power_w,
                       min(self._capabilities.max_charge_power_w, int(net_power_w)))
         # Sessy positive = generation (discharge); Omnibattery positive = charge.
-        body: dict[str, Any] = {"setpoint": 0}
-        if applied:
+        body: dict[str, Any] = {"setpoint": -applied}
+        if applied and self._battery_phase() == PHASE_THREE_PHASE:
             body = {"distributed": [
                 {"inverter_index": index, "setpoint": share}
                 for index, share in enumerate(_even_split(-applied, _INVERTER_COUNT))

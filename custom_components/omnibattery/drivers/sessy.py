@@ -34,6 +34,7 @@ _API_STRATEGY = "POWER_STRATEGY_API"
 _API_AUTH_CHECK = "/api/v1/power/active_strategy"
 _SYSTEM_INFO_PATH = "/api/v1/system/info"
 _PLUS_SERIAL_PREFIX = "S"
+_UNKNOWN_SERIAL = "UNKNOWN"
 _MAX_CHARGE_POWER_W = 2200
 _MAX_DISCHARGE_POWER_W = 1700
 
@@ -77,7 +78,7 @@ class SessyLocalDriver(BatteryDriver):
         if cls is SessyLocalDriver and battery_config.get(CONF_SESSY_MODEL) == SESSY_MODEL_PLUS:
             from .sessy_plus import SessyPlusDriver  # local: sessy_plus.py imports this module
 
-            cls = SessyPlusDriver
+            return SessyPlusDriver.from_config(battery_config, context)
         return cls(
             battery_config["host"],
             port=battery_config["port"],
@@ -99,6 +100,7 @@ class SessyLocalDriver(BatteryDriver):
         session: Optional[aiohttp.ClientSession] = None,
     ) -> None:
         self._base_url = f"http://{host}" + (f":{port}" if port != 80 else "")
+        self._username = username
         self._headers = (
             {"Authorization": aiohttp.BasicAuth(username, password).encode()}
             if username or password
@@ -347,7 +349,8 @@ class SessyLocalDriver(BatteryDriver):
         """Whether the serial number is a Sessy Plus one (``S...``); None without an answer.
 
         A failed request must not count as "no": the battery would then be set
-        up as the original Sessy.
+        up as the original Sessy. The username is the serial number too, so it
+        is used when the battery does not report one (as ``sessypy`` does).
         """
         status, info = await self._probe_json(_SYSTEM_INFO_PATH)
         if status == 404:
@@ -355,6 +358,8 @@ class SessyLocalDriver(BatteryDriver):
         if info is None:
             return None
         serial = str(info.get("self_serial") or "").strip().upper()
+        if not serial or serial == _UNKNOWN_SERIAL:
+            serial = self._username.strip().upper()
         return serial.startswith(_PLUS_SERIAL_PREFIX)
 
     async def _get_status(self) -> Optional[dict]: return await self._get_json("/api/v1/power/status")

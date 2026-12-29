@@ -116,9 +116,10 @@ def test_parse_prefers_total_setpoint_and_tolerates_missing_fields():
 
 
 @pytest.mark.asyncio
-async def test_telemetry_reads_v2_status_and_skips_energy_endpoint():
+async def test_telemetry_reads_v2_status():
     session = _session(
         (200, V2_STATUS),
+        (200, V2_ENERGY),
         (200, {"wifi_sta": {"rssi": -58}}),
         (200, {"self": {"installed_firmware": {"version": "1.2.3"}}}),
     )
@@ -127,21 +128,22 @@ async def test_telemetry_reads_v2_status_and_skips_energy_endpoint():
     urls = [call.args[0] for call in session.get.call_args_list]
     assert urls == [
         "http://plus.local/api/v2/power/status",
+        "http://plus.local/api/v2/energy/status",
         "http://plus.local/api/v1/network/status",
         "http://plus.local/api/v1/ota/status",
     ]
-    assert not any("energy" in url for url in urls)
     assert snapshot["battery_soc"] == 4
     assert snapshot["battery_power"] == 3013
     assert snapshot["plus_battery_empty"] is False
     assert snapshot["wifi_signal_strength"] == -58
     assert snapshot["software_version"] == "1.2.3"
-    assert "total_charging_energy" not in snapshot
+    assert snapshot["total_charging_energy"] == 40121
 
 
-def test_capabilities_use_synthetic_energy_and_plus_envelope():
+def test_capabilities_use_the_counters_and_the_plus_envelope():
     caps = SessyPlusDriver("plus.local").capabilities
-    assert caps.has_energy_counters is False
+    assert caps.has_energy_counters is True
+    assert caps.actuator_latency_s == 3.0
     assert caps.has_daily_energy_counters is False
     assert caps.has_nominal_capacity is False
     assert caps.cycles_from_discharge_only is True
@@ -163,10 +165,14 @@ def test_dongle_driver_is_unchanged():
 @pytest.mark.asyncio
 async def test_setpoint_selects_api_strategy_and_inverts_sign_above_dongle_limit():
     session = _session()
-    result = await SessyPlusDriver("plus.local", session=session).apply_setpoint(4500, read_back=False)
+    result = await _three_phase_driver(session).apply_setpoint(4500, read_back=False)
     assert result.ok and result.net_power_w == 4500
     assert session.post.call_args_list[0].kwargs["json"] == {"strategy": "POWER_STRATEGY_API"}
     assert _sent(session) == [-1500, -1500, -1500]
+
+
+def _three_phase_driver(session):
+    return SessyPlusDriver("plus.local", session=session, battery_phase=lambda: "three_phase")
 
 
 def _sent(session):
@@ -184,15 +190,30 @@ def _sent(session):
 ])
 async def test_setpoint_is_split_evenly_over_the_inverters(net_w, sent):
     session = _session()
-    result = await SessyPlusDriver("plus.local", session=session).apply_setpoint(net_w, read_back=False)
+    result = await _three_phase_driver(session).apply_setpoint(net_w, read_back=False)
     assert result.ok and result.net_power_w == -sum(sent)
     assert _sent(session) == sent
 
 
 @pytest.mark.asyncio
+async def test_only_a_three_phase_battery_gets_an_even_split():
+    """Otherwise the firmware chooses; the phase can change while running."""
+    stored = {}
+    driver = _from_config(PLUS_CONFIG, stored=stored.get)
+    driver._session = session = _session()
+    for phase in (None, "unassigned", "l1"):
+        stored["battery_phase"] = phase
+        assert (await driver.apply_setpoint(-740, read_back=False)).ok
+        assert session.post.call_args.kwargs["json"] == {"setpoint": 740}
+    stored["battery_phase"] = "three_phase"
+    assert (await driver.apply_setpoint(-740, read_back=False)).ok
+    assert _sent(session) == [247, 247, 246]
+
+
+@pytest.mark.asyncio
 async def test_idle_is_sent_as_a_plain_total():
     session = _session()
-    assert await SessyPlusDriver("plus.local", session=session).standby() is True
+    assert await _three_phase_driver(session).standby() is True
     assert session.post.call_args.kwargs["json"] == {"setpoint": 0}
 
 
@@ -236,8 +257,8 @@ STRATEGY = (200, {"strategy": "POWER_STRATEGY_API"})
 V1_STATUS = (200, {"sessy": {"state_of_charge": 0.5, "power": 0}})
 
 
-async def _probe():
-    return await SessyLocalDriver.probe("sessy.local", 80, "user", "pw")
+async def _probe(username="user"):
+    return await SessyLocalDriver.probe("sessy.local", 80, username, "pw")
 
 
 @pytest.mark.asyncio
@@ -247,6 +268,16 @@ async def test_probe_detects_a_plus_by_its_serial(monkeypatch, serial):
     assert await _probe() == "sessy_plus"
     urls = [call.args[0] for call in session.get.call_args_list]
     assert not any(url.endswith("/api/v1/power/status") for url in urls)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("info", [{}, {"self_serial": None}, {"self_serial": "unknown"}])
+async def test_probe_uses_the_username_without_a_serial(monkeypatch, info):
+    _probing(monkeypatch, (200, info), STRATEGY, (200, V2_STATUS), (404, None))
+    assert await _probe("s0123456") == "sessy_plus"
+
+    _probing(monkeypatch, (200, info), STRATEGY, V1_STATUS)
+    assert await _probe("A0123456") == "sessy"
 
 
 @pytest.mark.asyncio
@@ -283,10 +314,10 @@ PLUS_CONFIG = {
 }
 
 
-def _from_config(config):
+def _from_config(config, stored=None):
     return SessyLocalDriver.from_config(
         config, DriverContext(
-            hass=None, name="Sessy", device_key="key", persist=None, stored=None,
+            hass=None, name="Sessy", device_key="key", persist=None, stored=stored,
             max_charge_power_w=6000, max_discharge_power_w=6000))
 
 
@@ -426,18 +457,23 @@ def _connecting_driver(energy_response):
     return SessyPlusDriver("plus.local", session=session, username="u", password="p"), session
 
 
+def _uses_counters(driver):
+    keys = {d["key"] for d in driver.sensor_definitions}
+    groups = [group for group in driver.read_groups if "total_charging_energy" in group.keys]
+    used = driver.capabilities.has_energy_counters
+    assert used is bool(groups) is ("total_charging_energy" in keys)
+    assert used is ("inverter_1_charging_energy" in keys)
+    return used
+
+
 @pytest.mark.asyncio
-async def test_connect_switches_to_firmware_energy_counters():
+async def test_the_counters_are_there_before_and_after_connecting():
+    """A battery that is offline at startup must not publish calculated totals."""
     driver, session = _connecting_driver((200, V2_ENERGY))
-    assert driver.capabilities.has_energy_counters is False
+    assert _uses_counters(driver)
 
     assert await driver.connect() is True
-
-    assert driver.capabilities.has_energy_counters is True
-    assert driver.capabilities.max_charge_power_w == 6000  # the rest is kept
-    keys = {d["key"] for d in driver.sensor_definitions}
-    assert {"total_charging_energy", "inverter_1_charging_energy", "pv_energy_l3"} <= keys
-    assert any("total_charging_energy" in group.keys for group in driver.read_groups)
+    assert _uses_counters(driver)
 
     session.get.side_effect = [_Context(_Response(200, V2_ENERGY))]
     snapshot = await driver.read_telemetry(["total_charging_energy", "total_discharging_energy"])
@@ -445,44 +481,88 @@ async def test_connect_switches_to_firmware_energy_counters():
 
 
 @pytest.mark.asyncio
-async def test_older_firmware_keeps_integrating_power():
+async def test_only_a_404_removes_the_counters():
     driver, _ = _connecting_driver((404, None))
-
     assert await driver.connect() is True
-
-    assert driver.capabilities.has_energy_counters is False
-    assert "total_charging_energy" not in {d["key"] for d in driver.sensor_definitions}
+    assert not _uses_counters(driver)
+    assert driver.capabilities.max_charge_power_w == 6000  # the rest is kept
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("answer", [(500, None), (200, {}), (200, {"sessy_energy": {}})])
-async def test_an_unclear_energy_answer_fails_the_connection(answer):
-    """Only a 404 means "no counters": falling back would make the totals jump."""
-    driver, session = _connecting_driver(answer)
-    assert await driver.connect() is False
-    assert driver.connected is False
-
-    session.get.side_effect = [
-        _Context(_Response(*response)) for response in (STRATEGY, (200, V2_STATUS), (200, V2_ENERGY))
-    ]
-    assert await driver.connect() is True
-    assert driver.capabilities.has_energy_counters is True
-
-
-@pytest.mark.asyncio
-async def test_an_energy_timeout_fails_the_connection():
+@pytest.mark.parametrize("answers", [
+    [(500, None)],
+    [(200, {})],
+    [asyncio.TimeoutError(), asyncio.TimeoutError()],
+])
+async def test_another_energy_failure_keeps_the_connection_and_the_counters(answers):
     driver, session = _connecting_driver((200, V2_ENERGY))
     session.get.side_effect = [
-        _Context(_Response(*STRATEGY)), _Context(_Response(200, V2_STATUS)),
-        asyncio.TimeoutError(), asyncio.TimeoutError(),
+        answer if isinstance(answer, Exception) else _Context(_Response(*answer))
+        for answer in (STRATEGY, (200, V2_STATUS), *answers)
     ]
-    assert await driver.connect() is False
+    assert await driver.connect() is True
+    assert driver.connected is True
+    assert _uses_counters(driver)
 
 
 @pytest.mark.asyncio
-async def test_a_reconnect_does_not_ask_for_the_counters_again():
-    driver, session = _connecting_driver((404, None))
+async def test_a_reconnect_asks_for_the_counters_until_they_answered():
+    driver, session = _connecting_driver((500, None))
     assert await driver.connect() is True
+    session.get.side_effect = [
+        _Context(_Response(*response)) for response in (STRATEGY, (200, V2_STATUS), (404, None))
+    ]
+    assert await driver.connect() is True
+    assert not _uses_counters(driver)
     session.get.side_effect = [_Context(_Response(*STRATEGY)), _Context(_Response(200, V2_STATUS))]
     assert await driver.connect() is True
-    assert driver.capabilities.has_energy_counters is False
+    assert not _uses_counters(driver)
+
+
+# --------------------------------------------------------------------------- #
+# A sudden 0 % SOC
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = {"t": 1000.0}
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.sessy_plus.time.monotonic", lambda: now["t"])
+    return now
+
+
+def _ignored(driver, soc):
+    return driver.untrusted_telemetry_keys({"battery_soc": soc, "battery_power": 0}) == {"battery_soc"}
+
+
+def test_a_sudden_zero_soc_is_ignored_for_a_limited_time(clock):
+    driver = SessyPlusDriver("plus.local")
+    assert not _ignored(driver, 84)
+    assert _ignored(driver, 0)
+    clock["t"] += 59
+    assert _ignored(driver, 0)
+    # A read without the SOC does not end the wait.
+    assert driver.untrusted_telemetry_keys({"software_version": "1"}) == frozenset()
+    clock["t"] += 1
+    assert not _ignored(driver, 0)  # it stays 0: a real one
+    assert not _ignored(driver, 0)
+
+
+def test_the_wait_starts_again_after_a_normal_soc(clock):
+    driver = SessyPlusDriver("plus.local")
+    assert not _ignored(driver, 27)
+    assert _ignored(driver, 0)
+    clock["t"] += 30
+    assert not _ignored(driver, 27)
+    clock["t"] += 3600
+    assert _ignored(driver, 0)
+
+
+@pytest.mark.parametrize("previous", [None, 1, 5])
+def test_an_expected_zero_soc_is_believed_at_once(clock, previous):
+    """After a start without an earlier reading, or a battery that drains to 0 %."""
+    driver = SessyPlusDriver("plus.local")
+    if previous is not None:
+        assert not _ignored(driver, previous)
+    assert not _ignored(driver, 0)
