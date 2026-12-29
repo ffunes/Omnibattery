@@ -76,7 +76,7 @@ Optional controls in the **Control** tab solve different problems:
 | Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
 | Sell solar-refillable energy during a qualifying price peak | **High-Price Sale** → *Surplus only* | Exports battery energy that tomorrow’s forecast solar can replace after covering the home until sunrise |
-| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when it pays after the round-trip losses and the margin. With an export price sensor, the plan may also buy cheap energy to sell it later |
+| Also sell energy the home needs later, and buy it back | **High-Price Sale** → *Surplus + arbitrage* | Exports energy only when it pays after the round-trip losses and the margin. With export prices, the plan may also buy cheap energy to sell it later |
 
 ## If it does not work
 
@@ -243,7 +243,7 @@ Optional controls in the **Control** tab solve different problems:
 
     How this level decides depends on whether Omnibattery knows your export prices. In both cases, export never crosses a battery’s SOC floor.
 
-    **With export prices** (an export price sensor, or the surplus price of Tarifa 2.0TD), the Dynamic Pricing plan decides the sales together with the grid charge and the holds. It looks for the lowest total cost over the prices it knows, with the round-trip losses counted. It may therefore charge from the grid in a cheap period and sell that energy in an expensive one, even when the house does not need it later. It never sells in a period with an export price of 0 or less.
+    **With export prices** (an export price sensor, or the surplus price of Tarifa 2.0TD or Fixed tariff by time bands), the Dynamic Pricing plan decides the sales together with the grid charge and the holds. It looks for the lowest total cost over the prices it knows, with the round-trip losses counted. It may therefore charge from the grid in a cheap period and sell that energy in an expensive one, even when the house does not need it later. It never sells in a period with an export price of 0 or less.
 
     For energy that is bought and then sold, **Minimum Arbitrage Margin** counts twice: once per kWh bought and once per kWh sold. For example, with a purchase at 0.10 €/kWh, a round-trip efficiency of 85 % and a margin of 0.05 €/kWh, selling at 0.21 €/kWh does not qualify, but selling at 0.26 €/kWh does. With an empty margin or 0, a small profit on top of the losses is enough. To never buy from the grid for a sale, choose *Surplus only*.
 

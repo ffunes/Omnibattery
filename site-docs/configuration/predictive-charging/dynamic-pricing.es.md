@@ -76,7 +76,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 | Guardar energía almacenada para periodos de demanda doméstica más caros | El propio plan (sin ajuste) | Retiene la batería donde la red es más barata que el uso posterior de la batería |
 | Exigir un diferencial de compra/venta que merezca la pena | **Margen mínimo de arbitraje** | Rechaza operaciones de carga o exportación cuyo diferencial no cubra pérdidas y el margen seleccionado |
 | Vender energía que la solar de mañana puede reponer durante un pico de precio que cumpla la condición | **Venta a precio alto** → *Solo excedente* | Exporta energía de batería que la solar prevista de mañana puede reponer tras cubrir la vivienda hasta el amanecer |
-| Vender también energía que la vivienda necesitará después y recomprarla | **Venta a precio alto** → *Excedente + arbitraje* | Exporta energía solo cuando compensa tras las pérdidas de ciclo completo y el margen. Con un sensor de precio de exportación, el plan también puede comprar energía barata para venderla después |
+| Vender también energía que la vivienda necesitará después y recomprarla | **Venta a precio alto** → *Excedente + arbitraje* | Exporta energía solo cuando compensa tras las pérdidas de ciclo completo y el margen. Con precios de exportación, el plan también puede comprar energía barata para venderla después |
 
 ## Si no funciona
 
@@ -243,7 +243,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 
     La forma de decidir de este nivel depende de si Omnibattery conoce tus precios de exportación. En ambos casos, la exportación nunca cruza el suelo de SOC de una batería.
 
-    **Con precios de exportación** (un sensor de precio de exportación, o el precio de excedentes de la Tarifa 2.0TD), el plan de Precio dinámico decide las ventas junto con la carga de red y las retenciones. Busca el menor coste total con los precios que conoce, contando las pérdidas de ciclo completo. Por eso puede cargar de la red en un periodo barato y vender esa energía en uno caro, aunque la vivienda no la necesite después. Nunca vende en un periodo con un precio de exportación de 0 o inferior.
+    **Con precios de exportación** (un sensor de precio de exportación, o el precio del excedente de la Tarifa 2.0TD o de la Tarifa fija por franjas), el plan de Precio dinámico decide las ventas junto con la carga de red y las retenciones. Busca el menor coste total con los precios que conoce, contando las pérdidas de ciclo completo. Por eso puede cargar de la red en un periodo barato y vender esa energía en uno caro, aunque la vivienda no la necesite después. Nunca vende en un periodo con un precio de exportación de 0 o inferior.
 
     Para la energía que se compra y luego se vende, el **Margen mínimo de arbitraje** cuenta dos veces: una por kWh comprado y otra por kWh vendido. Por ejemplo, con una compra a 0,10 €/kWh, una eficiencia de ciclo completo del 85 % y un margen de 0,05 €/kWh, vender a 0,21 €/kWh no cumple la condición, pero vender a 0,26 €/kWh sí. Con el margen vacío o a 0, basta una pequeña ganancia además de las pérdidas. Para no comprar nunca de la red para una venta, elige *Solo excedente*.
 
