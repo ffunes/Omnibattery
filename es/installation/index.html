@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1169,6 +1169,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1547,6 +1575,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3183,7 +3267,7 @@
 <p>Necesitas:</p>
 <ul>
 <li>Home Assistant <strong>2024.4.1</strong> o posterior</li>
-<li>una <a href="../configuration/batteries/">batería compatible</a> accesible desde Home Assistant</li>
+<li>una <a href="../configuration/batteries/">batería compatible</a> accesible desde Home Assistant, o ninguna si solo quieres gestionar un <a href="../configuration/ev-chargers/#without-batteries">cargador VE</a></li>
 <li>un sensor de potencia de Home Assistant que mida la importación y exportación total de red en vatios o kilovatios</li>
 </ul>
 <p>La batería o su puente deben ser accesibles mediante la conexión local correspondiente. El sensor de red es obligatorio porque Omnibattery lo usa para decidir cuánto deben cargar o descargar las baterías.</p>
@@ -3279,7 +3363,7 @@
 <li>Abre <strong>Ajustes → Dispositivos y servicios</strong>.</li>
 <li>Selecciona <strong>Añadir integración</strong> y busca <strong>Omnibattery</strong>.</li>
 <li>Elige el sensor de red e introduce los ajustes eléctricos de tu instalación.</li>
-<li>Añade cada batería y, después, termina o configura las secciones opcionales de franjas horarias, dispositivos excluidos y carga predictiva.</li>
+<li>Añade cada batería y, después, termina o configura las secciones opcionales de franjas horarias, dispositivos excluidos y carga predictiva. Con <strong>0</strong> baterías el asistente solo pregunta si quieres configurar un origen de precios, y termina.</li>
 </ol>
 <p><img alt="Añadir Omnibattery desde el diálogo de integración de Home Assistant" src="../../assets/screenshots/installation/add-integration.png" style="display: block; margin: 0 auto;" width="600" /></p>
 <p>La <a href="../configuration/">guía de configuración</a> explica cada página del asistente de configuración.</p>
@@ -3290,6 +3374,7 @@
 <li>abre <strong>Baterías</strong> y confirma que cada batería informa de su estado de carga (SOC) y potencia</li>
 <li>abre <strong>Control</strong> para activar solo las funciones opcionales que quieras</li>
 </ul>
+<p>Sin baterías el panel no tiene nodo Batería ni pestaña Baterías: confirma <strong>Red</strong> y <strong>Casa</strong>, y añade el cargador en <strong>Configurar → Cargadores VE</strong>.</p>
 <p>Si la batería no está disponible o sus valores tienen el signo equivocado, utiliza la <a href="../configuration/batteries/">guía de configuración de batería</a> correspondiente y <a href="../troubleshooting/">Solución de problemas</a> antes de activar el control automático.</p>
 <h2 id="blueprint-installation">Instalación de blueprints<a class="headerlink" href="#blueprint-installation" title="Permanent link">&para;</a></h2>
 <p>Los blueprints son opcionales y se instalan por separado de la integración. Omnibattery funciona sin ellos. Cuando la integración básica funcione correctamente, consulta <a href="../automations/blueprints/">Blueprints</a> para los pasos de instalación manual y desde Home Assistant.</p>

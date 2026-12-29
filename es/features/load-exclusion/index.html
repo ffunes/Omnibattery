@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://ffunes.github.io/Omnibattery/es/features/load-exclusion/">
       
       
-        <link rel="prev" href="../../configuration/excluded-devices/">
+        <link rel="prev" href="../../configuration/evcc/">
       
       
         <link rel="next" href="../../configuration/predictive-charging/">
@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1426,6 +1454,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3163,11 +3247,15 @@
 </tr>
 <tr>
 <td>Gestionar un cargador que informa del estado de carga pero no de vatios</td>
-<td><strong>EV charger without power telemetry</strong></td>
+<td><strong>Cargador VE sin telemetría de potencia</strong></td>
 </tr>
 <tr>
 <td>Evitar que la carga predictiva prometa el mismo sol a la batería y al VE</td>
-<td><strong>Expected remaining demand</strong> y, cuando sea necesario, su entidad de presencia</td>
+<td><strong>Demanda restante prevista (kWh)</strong> y, cuando sea necesario, su entidad de presencia</td>
+</tr>
+<tr>
+<td>Dejar libre importación de red para un dispositivo que planifica cuándo funciona, como un plan de carga de evcc</td>
+<td><strong><a href="../../configuration/excluded-devices/#carga-prevista">Carga prevista</a></strong></td>
 </tr>
 </tbody>
 </table>
@@ -3194,7 +3282,7 @@
 <li><strong>Device – Solar Surplus</strong> da al dispositivo activo prioridad sobre la carga de batería cuando hay sol disponible. La batería sigue sin descargar para la parte excluida.</li>
 <li><strong>Device – Cover Home</strong> permite que la batería continúe cubriendo la demanda doméstica real mientras solo queda excluida la parte de red del dispositivo.</li>
 <li><strong>Device – Dynamic Power Control</strong> da a una wallbox flexible tiempo para detectar y reclamar la exportación cambiante antes de que la batería cargue con el resto.</li>
-<li><strong>Device – Status</strong> («Dispositivo – Estado» con Home Assistant en español) muestra qué hace Omnibattery con el dispositivo ahora mismo:</li>
+<li><strong>Dispositivo – Estado</strong> muestra qué hace Omnibattery con el dispositivo ahora mismo:</li>
 </ul>
 <table>
 <thead>
@@ -3238,6 +3326,7 @@
 <p>En la tarjeta <strong>Dispositivos excluidos</strong> cada dispositivo tiene su propio bloque, ordenado por nombre y separado por una línea: Enabled, Solar Surplus, Dynamic Power Control, Cover Home, Exclusion %, Status. Una etiqueta muestra el tipo de dispositivo, <em>excluido</em> (incluido en el contador principal) o <em>adicional</em>. Las opciones aparecen solo donde aplican: todas solo mientras el dispositivo está activado, <strong>Dynamic Power Control</strong> y <strong>Cover Home</strong> solo mientras <strong>Solar Surplus</strong> está activado, y <strong>Exclusion %</strong> solo para dispositivos excluidos. La ayuda de cada una termina con su valor por defecto (Enabled activado; Solar Surplus, Dynamic Power Control y Cover Home desactivados; Exclusion % 100%).</p>
 <p>Un cargador de VE solo con estado pausa la carga y descarga de batería cuando aparece la carga. Tras la pausa, la batería puede cargar con excedente solar, pero permanece bloqueada para descargar hacia el VE hasta que termine la carga.</p>
 <p>Si el dispositivo tiene configurada demanda restante prevista, la carga predictiva resta esa demanda del sol disponible para la batería. Una entidad de presencia libera la reserva cuando el VE o dispositivo está ausente. La <a href="../../configuration/excluded-devices/">página de configuración</a> contiene las unidades aceptadas y las reglas de presencia.</p>
+<p>Si el dispositivo tiene una <a href="../../configuration/excluded-devices/#carga-prevista">carga prevista</a>, la carga predictiva deja libre su parte del <strong>Máximo de importación de red</strong> en esos cuartos de hora y carga la batería antes o después. La entidad de presencia libera también esta reserva: con el dispositivo ausente no se deja libre nada. <strong>Dispositivo – Estado</strong> muestra en sus atributos el fin que ha leído.</p>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3251,7 +3340,7 @@
 <tr>
 <td>La batería sigue cubriendo todo el dispositivo</td>
 <td>La exclusión está desactivada o su porcentaje es cero</td>
-<td>Comprueba <strong>Device – Enabled</strong>, <strong>Device – Exclusion %</strong> y <strong>Device – Status</strong></td>
+<td>Comprueba <strong>Device – Enabled</strong>, <strong>Device – Exclusion %</strong> y <strong>Dispositivo – Estado</strong></td>
 </tr>
 <tr>
 <td>La batería ignora demasiada demanda de casa</td>
@@ -3271,12 +3360,12 @@
 <tr>
 <td>Un cargador solo con estado no pausa la batería</td>
 <td>Su entidad de actividad no informa de un estado activo reconocido</td>
-<td>Comprueba <strong>Device active / EV charging sensor</strong> en la configuración del dispositivo</td>
+<td>Comprueba <strong>Sensor de dispositivo activo / carga del VE</strong> en la configuración del dispositivo</td>
 </tr>
 <tr>
 <td>La carga predictiva omite energía barata y la batería queda baja</td>
 <td>El sol prometido al dispositivo no está reservado</td>
-<td>Configura <strong>Expected remaining demand (kWh)</strong> y una entidad de presencia si la demanda persiste tras desconectar</td>
+<td>Configura <strong>Demanda restante prevista (kWh)</strong> y una entidad de presencia si la demanda persiste tras desconectar</td>
 </tr>
 </tbody>
 </table>
@@ -3331,7 +3420,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Pie" >
         
           
-          <a href="../../configuration/excluded-devices/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Dispositivos excluidos">
+          <a href="../../configuration/evcc/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: evcc">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3341,7 +3430,7 @@
                 Anterior
               </span>
               <div class="md-ellipsis">
-                Dispositivos excluidos
+                evcc
               </div>
             </div>
           </a>

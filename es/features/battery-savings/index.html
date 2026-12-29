@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3168,13 +3252,13 @@
 
 
 <h1 id="cuanto-me-estan-ahorrando-la-bateria-y-las-placas">¿Cuánto me están ahorrando la batería y las placas?<a class="headerlink" href="#cuanto-me-estan-ahorrando-la-bateria-y-las-placas" title="Permanent link">&para;</a></h1>
-<p>La tarjeta <strong>Ahorro de hoy</strong> muestra lo que te han ahorrado hoy la batería y las placas. Sale de comparar lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.</p>
+<p>La tarjeta <strong>Ahorro de hoy</strong> muestra lo que te han ahorrado hoy la batería y las placas. Los costes comparan lo que ha costado la electricidad de hoy con lo que habría costado el mismo día sin batería y, si tienes sensor de producción solar, también sin placas. El ahorro de la batería se apunta cuando usa su energía: lo que valió esa energía menos lo que costó guardarla. Los acumulados desde que empezó la cuenta son las cifras que puedes comparar con lo que te costó la instalación.</p>
 <h2 id="lo-necesito">¿Lo necesito?<a class="headerlink" href="#lo-necesito" title="Permanent link">&para;</a></h2>
 <p><strong>Úsalo si</strong> tienes una fuente de precios configurada y quieres saber cuánto valen en dinero la batería y las decisiones de Omnibattery.</p>
 <p><strong>No lo necesitas</strong> para operar Omnibattery. Las cifras son informativas; el control no las lee.</p>
 <h2 id="antes-de-empezar">Antes de empezar<a class="headerlink" href="#antes-de-empezar" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Hace falta una fuente de precios (un sensor de precio, Tibber o la tarifa 2.0TD). Sin ella, la tarjeta y sus entidades no existen.</li>
+<li>Hace falta una fuente de precios (un sensor de precio, Tibber, la tarifa 2.0TD o una tarifa fija por franjas). Sin ella, la tarjeta y sus entidades no existen.</li>
 <li>No es tu factura. Deja fuera el término fijo, los impuestos que tu fuente de precios no incluya y lo que el peak shaving ahorra en potencia contratada.</li>
 </ul>
 <h2 id="como-activarlo">Cómo activarlo<a class="headerlink" href="#como-activarlo" title="Permanent link">&para;</a></h2>
@@ -3191,29 +3275,29 @@
 </thead>
 <tbody>
 <tr>
-<td>Pagado</td>
+<td>Has pagado / ganado</td>
 <td><strong>Coste de Hoy</strong></td>
 <td>Importación de red al precio de compra, menos exportación al precio de venta.</td>
 </tr>
 <tr>
-<td>Sin batería</td>
+<td>Sin batería habrías pagado / ganado</td>
 <td><strong>Coste de Hoy sin Batería</strong></td>
 <td>La misma cuenta devolviendo al contador la potencia de la batería.</td>
 </tr>
 <tr>
-<td>Sin placas ni batería</td>
+<td>Sin placas ni batería habrías pagado / ganado</td>
 <td><strong>Coste de Hoy sin Placas ni Batería</strong></td>
 <td>Todo el consumo de la casa comprado a la red.</td>
 </tr>
 <tr>
 <td>Ahorro de la batería</td>
 <td><strong>Ahorro de la Batería Hoy</strong></td>
-<td><em>Sin batería</em> menos <em>Pagado</em>.</td>
+<td>Lo que valieron las descargas de la batería, menos lo que costó guardar esa energía.</td>
 </tr>
 <tr>
 <td>Ahorro de las placas</td>
 <td><strong>Ahorro de las Placas Hoy</strong></td>
-<td><em>Sin placas ni batería</em> menos <em>Sin batería</em>.</td>
+<td>El coste sin placas ni batería menos el coste sin batería.</td>
 </tr>
 <tr>
 <td>Desde el…</td>
@@ -3227,8 +3311,9 @@
 </tr>
 </tbody>
 </table>
+<p>Un coste negativo es dinero que has ganado: la tarjeta dice <em>Has ganado</em> y muestra la cifra sin signo menos.</p>
 <p>Abre <strong>Por meses</strong> en la tarjeta para ver el ahorro de cada mes natural y lo que costó el mes.</p>
-<p>Cuatro líneas suman exactamente el ahorro de la batería:</p>
+<p>Dos líneas suman exactamente el ahorro de la batería:</p>
 <table>
 <thead>
 <tr>
@@ -3241,25 +3326,16 @@
 <tr>
 <td>Cubrir la casa con la batería</td>
 <td>La batería descarga y la casa habría importado</td>
-<td>+ kWh × precio de compra</td>
+<td>kWh × precio de compra − lo que costó esa energía</td>
 </tr>
 <tr>
 <td>Venta a red desde la batería</td>
 <td>La batería descarga hacia una exportación</td>
-<td>+ kWh × precio de venta</td>
-</tr>
-<tr>
-<td>Carga de red</td>
-<td>La batería carga y el contador importa</td>
-<td>− kWh × precio de compra</td>
-</tr>
-<tr>
-<td>Sol guardado (venta a la que se renuncia)</td>
-<td>La batería carga con potencia que se habría exportado</td>
-<td>− kWh × precio de venta</td>
+<td>kWh × precio de venta − lo que costó esa energía</td>
 </tr>
 </tbody>
 </table>
+<p>Vender por debajo de lo que costó la energía deja la segunda línea en negativo.</p>
 <p>Dos líneas suman el ahorro de las placas:</p>
 <table>
 <thead>
@@ -3282,16 +3358,19 @@
 </tr>
 </tbody>
 </table>
-<p>A las placas se les apunta la venta de todo su excedente. Cuando la batería guarda una parte, la venta a la que se renuncia es la línea <em>Sol guardado</em> de la batería, así que los dos ahorros se pueden sumar sin contar nada dos veces.</p>
+<p>A las placas se les apunta la venta de todo su excedente. Cuando la batería guarda una parte, la venta a la que se renuncia es lo que cuesta esa energía al entrar en la batería, así que los dos ahorros se pueden sumar sin contar nada dos veces.</p>
 <h3 id="como-se-calcula">Cómo se calcula<a class="headerlink" href="#como-se-calcula" title="Permanent link">&para;</a></h3>
 <p>En cada ciclo de control, Omnibattery lee el contador de red y la potencia de las baterías en su puerto AC. Contador más potencia de batería es lo que habría marcado el contador sin batería. Las dos lecturas se valoran al precio de compra y de venta del momento.</p>
 <ul>
-<li><strong>Las pérdidas van incluidas.</strong> La batería se mide en su puerto AC, así que toma más de lo que devuelve.</li>
+<li><strong>Las pérdidas van incluidas.</strong> La batería se mide en su puerto AC, así que toma más de lo que devuelve. Las pérdidas, y lo que una batería consume en reposo, encarecen la energía que tiene dentro.</li>
 <li><strong>Las placas conectadas a una batería cuentan como parte de ella.</strong> "Sin batería" es también sin esas placas, y su producción cuenta como ahorro de la batería, no de las placas.</li>
-<li><strong>Los dispositivos que el sensor de red no ve también cuentan.</strong> La potencia de un dispositivo excluido con <em>El consumo está incluido en el sensor de consumo del hogar</em> desmarcado se suma a la lectura del contador, también con su interruptor <em>Activo</em> apagado. Lo que la batería o las placas le dan es compra evitada, no una venta.</li>
+<li><strong>Los dispositivos que el sensor de red no ve también cuentan.</strong> La potencia de un dispositivo excluido con <em>El consumo está incluido en el sensor de consumo del hogar</em> desmarcado se suma a la lectura del contador, también con su interruptor <em>Activo</em> apagado; igual que un <a href="../../configuration/ev-chargers/">cargador VE gestionado</a> marcado como fuera de la pinza de red. Lo que la batería o las placas le dan es compra evitada, no una venta.</li>
 <li><strong>Precio de venta.</strong> Sin precio de exportación configurado, la exportación se valora al precio de compra. La tarjeta lo indica.</li>
 <li><strong>Balance neto horario.</strong> Con el <a href="../hourly-net-balance/">balance neto horario</a> activado, lo importado y lo exportado dentro de la misma hora se compensan y solo se compra o se vende el neto de la hora, como liquida tu contador. Todas las cifras se calculan entonces sobre la energía neta de cada hora, así que las de la hora en curso pueden bajar además de subir. Actívalo si tu contrato se liquida así, como en España; si no, cada instante se valora por separado y el coste sale más alto de la cuenta.</li>
-<li><strong>Un día suelto puede engañar.</strong> La energía comprada hoy y usada mañana es gasto hoy y ahorro mañana. La cifra fiable es el acumulado.</li>
+<li><strong>Cargar no apunta nada; usar la energía, sí.</strong> Lo que cuesta una carga (la importación al precio de compra, el sol a la venta a la que se renuncia) entra en la batería. Cada descarga saca su parte, los kWh que entrega entre la energía guardada (SOC × capacidad de las baterías que controla Omnibattery), y apunta lo que vale la energía menos esa parte. Así, un día que solo carga muestra <em>Pagado</em> por encima de <em>Sin batería</em> y un ahorro de 0: en un día suelto, el ahorro de la batería es <em>Sin batería</em> menos <em>Pagado</em>, más el dinero que entró en la batería ese día menos el que salió. El dinero que queda dentro es el atributo <code>in_battery</code> de <strong>Ahorro Acumulado de la Batería</strong>.</li>
+<li><strong>Energía que se mueve mientras no se cuenta.</strong> Una carga o descarga sin precio, sin lectura del contador o con Home Assistant parado no se apunta, pero el SOC de la batería cambia igualmente. El dinero de dentro se ajusta entonces al nuevo SOC, al coste por kWh de lo que había, para que la siguiente descarga no salga demasiado alta.</li>
+<li><strong>Lo que había dentro al empezar la cuenta no cuesta nada.</strong> Se pagó antes de contar, o ya estaba contado, así que las primeras descargas salen algo favorecidas, una vez.</li>
+<li><strong>Baterías con placas propias.</strong> Su sol entra sin coste: su producción ya cuenta como ahorro de la batería.</li>
 <li><strong>Retener la batería no tiene línea propia.</strong> Una batería parada no mueve el contador en ese momento; el efecto llega después, cuando la descarga cae en una hora más cara, y está dentro del total.</li>
 </ul>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>

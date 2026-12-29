@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1097,6 +1097,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1475,6 +1503,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3073,6 +3157,13 @@
 <td><a href="../configuration/batteries/apsystems-ezhi/">APsystems EZHI</a></td>
 </tr>
 <tr>
+<td><strong>Dyness AquaVolt</strong></td>
+<td>An RS485 to Modbus TCP gateway (Elfin EW11 or similar) on the battery's EMS port.</td>
+<td>Automatic control; no solar telemetry; software SOC limits.</td>
+<td>Not yet verified on hardware. Omnibattery must be the only one writing to the battery.</td>
+<td><a href="../configuration/batteries/dyness/">Dyness AquaVolt</a></td>
+</tr>
+<tr>
 <td><strong>Hoymiles MS-A2 or HiBattery 1920 AC</strong></td>
 <td><strong>MQTT Service</strong> enabled in S-Miles Home, plus a local MQTT broker configured in Home Assistant and the complete device ID.</td>
 <td>Automatic control; no solar telemetry; software SOC limits.</td>
@@ -3122,6 +3213,13 @@
 <td><a href="../configuration/batteries/marstek/">Marstek Venus</a></td>
 </tr>
 <tr>
+<td><strong>Marstek Venus E Max</strong></td>
+<td>A reachable Ethernet address.</td>
+<td>Automatic control; no solar readings; software SOC limits.</td>
+<td>Up to 3,600 W. The LilyGo route does not support this model.</td>
+<td><a href="../configuration/batteries/marstek/">Marstek Venus</a></td>
+</tr>
+<tr>
 <td><strong>Marstek Venus A</strong></td>
 <td>A reachable Ethernet address. Tell the wizard whether DC solar is connected.</td>
 <td>Automatic control; solar readings when the selected map supplies them; software SOC limits.</td>
@@ -3139,7 +3237,7 @@
 <td><strong>Marstek Venus E with the v2 register map, via ESPHome / LilyGo</strong></td>
 <td>A LilyGo RS-485 board running the supported ESPHome firmware, already added to Home Assistant with its stock entity names.</td>
 <td>Automatic control; no MPPT solar telemetry; hardware SOC limits.</td>
-<td>This route is not for Venus A, Venus D, or Venus E v3.</td>
+<td>This route is not for Venus A, Venus D, Venus E v3, or Venus E Max.</td>
 <td><a href="../configuration/batteries/esphome-lilygo/">ESPHome / LilyGo RS485</a></td>
 </tr>
 <tr>

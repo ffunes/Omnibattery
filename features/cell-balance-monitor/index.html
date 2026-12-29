@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3324,7 +3408,7 @@
 <p>With <strong>100% Charge Voltage Taper</strong> enabled, the control path enters the taper zone at 3.48 V and limits that battery to 200 W. A Venus E battery normally stops at 3.60 V, or earlier when a commanded charge is rejected by the BMS. Charging then remains off for 60 seconds before Omnibattery records:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>cell_delta_mV = (maximum_cell_voltage - minimum_cell_voltage) × 1000
 </code></pre></div>
-<p>The taper latch releases after the control cell drops below 3.44 V. Starting and releasing at different voltages prevents repeated transitions while the cell relaxes.</p>
+<p>The taper latch releases after the control cell drops below 3.34 V, which in practice only happens when the battery discharges. While it keeps charging, the power does not go back up.</p>
 <p>Venus A/D batteries can contain coupled packs, and their battery-level maximum/minimum registers describe pack 1 rather than every pack. Reaching 3.60 V therefore does not stop charging or start the measurement by itself. Omnibattery continues the 200 W command until a BMS cutoff is confirmed, waits 60 seconds, and then records the worst internal spread among the packs that provide valid data. Cross-pack voltage differences are excluded because each pack has its own BMS.</p>
 <p>A BMS cutoff requires a real charge request, delivered power at or below 10 W, and Standby for five consecutive control cycles. This avoids classifying an idle battery as full. The same cutoff can trigger a settled reading below 3.60 V when the battery remains in the taper zone.</p>
 <p><strong>Why these voltage thresholds</strong></p>
@@ -3348,9 +3432,9 @@
 <td>A small margin above the knee confirms the pack is genuinely entering the balance window, not just bouncing on a load step, before power is reduced</td>
 </tr>
 <tr>
-<td>3.44 V</td>
+<td>3.34 V</td>
 <td>Taper release point (<code>NORMAL_BALANCE_TAPER_EXIT_CELL_VOLTAGE</code>)</td>
-<td>Starting and releasing the taper at different voltages avoids repeated transitions while the cell relaxes</td>
+<td>A nearly full cell that charges at 200 W or has just stopped stays above it, and a discharge takes it below, so the power does not jump between the two levels</td>
 </tr>
 <tr>
 <td>3.60 V</td>

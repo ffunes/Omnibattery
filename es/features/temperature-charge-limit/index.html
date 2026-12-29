@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3188,6 +3272,8 @@
 <p>Por debajo del límite configurado, esta función no cambia el techo de potencia de la batería. A medida que la batería se calienta a través de la banda de rampa, la potencia permitida baja suavemente; al enfriarse, vuelve a subir suavemente.</p>
 <p>Con los valores predeterminados, la reducción empieza por encima de 40 °C y alcanza el suelo del 40% a 50 °C. Otros límites de batería activos aún pueden producir un techo inferior.</p>
 <p><strong>Estado del límite de carga por temperatura</strong> está activado mientras alguna batería está lo bastante caliente como para reducir su potencia; la tarjeta lo muestra como fila de estado del grupo. Sus atributos indican, por batería, la potencia que puede tomar como porcentaje de la normal (<code>derate_pct</code>) y su temperatura, además de la batería más caliente, el límite, la banda y el suelo configurados, y si también se limita la descarga. <strong>Estado de la integración</strong> sigue incluyendo los mismos detalles <code>temperature_charge_limit</code>.</p>
+<p>Mientras el límite está frenando de verdad a una batería que carga, o que descarga si también limitas la descarga, el estado que encabeza el <strong>Resumen</strong> del panel lo dice, por ejemplo <em>Cargando - Limitado por temperatura</em>. Una batería caliente que está en reposo, o que necesita menos potencia que su techo reducido, no lo añade. En los detalles <code>temperature_charge_limit</code>, esa batería tiene <code>limiting: true</code>; <code>derating: true</code> solo indica que su techo es más bajo.</p>
+<p>La carga predictiva reserva los periodos de carga desde la red con la potencia que cada batería mantuvo en sus últimas cargas desde la red, así que una batería que se calienta hasta el límite durante la noche se planifica con su potencia reducida una vez registradas 3 cargas (ver <code>learned_charge_power</code> en <a href="../../configuration/predictive-charging/dynamic-pricing/">Precios dinámicos</a>).</p>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hoymiles/" class="md-nav__link">
         
   
@@ -1345,6 +1373,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#zonneplan-export-bonus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zonneplan export bonus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1539,6 +1578,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3107,6 +3202,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#zonneplan-export-bonus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zonneplan export bonus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#troubleshooting" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3175,13 +3281,16 @@
 </ol>
 <p>The driver probes input register <code>33139</code> (battery SOC) to verify connectivity. It does not need Zonneplan cloud credentials.</p>
 <h2 id="control-ownership">Control ownership<a class="headerlink" href="#control-ownership" title="Permanent link">&para;</a></h2>
-<p>Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.</p>
+<p>Omnibattery sends signed power targets directly over local Modbus TCP using the Solis RC force registers. Positive targets mean charge; negative targets mean discharge. Non-zero commands set the force mode, charge/discharge wattage and a one-minute RC timeout. Some firmware has no RC timeout register: the driver then logs a warning once and works without it, so a force command does not expire on its own if Omnibattery stops sending commands. The driver refreshes the active command periodically so an unchanged target does not expire while Omnibattery is running. Commands are sent only by Omnibattery; the Zonneplan dongle is not part of this control path.</p>
 <p><strong>Zero/idle behaviour:</strong> a zero-watt target writes force mode <code>0</code> (None) and leaves the charge- and discharge-wattage registers unchanged. On Nexus units with the dongle removed, the battery then stays at 0 W: in testing it held its SOC for hours while the house imported from the grid. The Zonneplan dongle must remain physically removed.</p>
 <h2 id="telemetry">Telemetry<a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
 <p>The driver exposes battery SOC and power, battery voltage/current, BMS voltage/current and charge/discharge current limits, SOH, grid and inverter active power, and the integration's <code>internal_temperature</code> metric.</p>
 <p>The BMS current limits are used as live charge/discharge ceilings. Battery power is signed using the inverter's current-direction register. The current-direction register is an internal dependency, not a separate entity.</p>
 <p>Zonneplan disconnects the inverter's PV inputs, so nothing else feeds the battery: the power it charges or discharges is what crosses the inverter's AC port.</p>
 <p>Several adjacent load registers are intentionally not exposed until their actual widths and signedness are confirmed.</p>
+<h2 id="zonneplan-export-bonus">Zonneplan export bonus<a class="headerlink" href="#zonneplan-export-bonus" title="Permanent link">&para;</a></h2>
+<p>Zonneplan pays <a href="https://www.zonneplan.nl/energie/zonnebonus">no sun bonus (Zonnebonus)</a> on export from its own home battery, because that battery already earns grid revenue. Its page does not say whether this still holds once the dongle is removed; ask Zonneplan if it matters to you.</p>
+<p>Omnibattery does not make this exception. With <strong>Apply Zonneplan export bonus</strong> on, daylight export from the Nexus is valued with the bonus, just like solar export, so the plan may sell from the battery at a price you do not get. If you want the plan to be cautious, leave the option off; solar export is then valued without the bonus too.</p>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

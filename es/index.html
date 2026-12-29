@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -57,7 +57,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1158,6 +1158,34 @@
   
   
     <li class="md-nav__item">
+      <a href="configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1536,6 +1564,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3165,6 +3249,7 @@
 <p><strong>Úsalo si</strong> ya tienes una batería compatible y un sensor de Home Assistant que mide la potencia importada de la red o exportada a ella. Es especialmente útil si quieres un único lugar para coordinar baterías, previsiones solares, precios de electricidad y cargas domésticas.</p>
 <p><strong>No lo necesitas si</strong> el control del propio fabricante ya cubre tus necesidades, o si solo quieres ver datos de la batería sin que Home Assistant ajuste su potencia.</p>
 <p>Comprueba <a href="compatibility/">si tu batería exacta es compatible</a> antes de instalar.</p>
+<p><strong>¿Sin batería?</strong> Omnibattery también funciona solo con el sensor de red, para cargar un coche eléctrico con el excedente solar o en las horas más baratas: consulta <a href="configuration/ev-chargers/#without-batteries">Cargador VE sin baterías</a>.</p>
 <h2 id="marcas-compatibles-de-un-vistazo">Marcas compatibles de un vistazo<a class="headerlink" href="#marcas-compatibles-de-un-vistazo" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3189,6 +3274,11 @@
 <td><strong>APsystems EZHI</strong></td>
 <td>API HTTP local</td>
 <td><a href="configuration/batteries/apsystems-ezhi/">Configuración de APsystems EZHI</a></td>
+</tr>
+<tr>
+<td><strong>Dyness AquaVolt</strong></td>
+<td>Modbus TCP a través de una pasarela RS485</td>
+<td><a href="configuration/batteries/dyness/">Configuración de Dyness AquaVolt</a></td>
 </tr>
 <tr>
 <td><strong>Hoymiles MS-A2 y HiBattery</strong></td>
@@ -3263,7 +3353,7 @@
 <summary>Detalles avanzados</summary>
 <p>El controlador proporcional–derivativo (PD) de Omnibattery reacciona cuando el sensor de red publica un valor nuevo y ajusta la potencia de la batería hacia el objetivo de red configurado, incluida la importación o el vertido cero. Los perfiles de ajuste, de <strong>Muy suave</strong> a <strong>Muy agresivo</strong>, y el sensor <strong>PD Control Quality</strong> ayudan a identificar una respuesta estable, oscilante o lenta. Un modo opcional de seguimiento directo sigue la lectura de red 1:1 en un ciclo de control, sin comportamiento integral, derivativo, de suavizado ni de limitación de rampa.</p>
 <p>La integración puede coordinar hasta diez baterías. Usa prioridades de estado de carga, histéresis de energía y reparto que considera la eficiencia, a la vez que aplica límites de potencia por batería y del sistema. Consulta <a href="features/multi-battery/">Gestión de varias baterías</a>.</p>
-<p>La pestaña <strong>Resumen</strong> del panel incluye un anillo animado de estado de carga, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos, gráficos de historial y una cronología diaria medida/proyectada. <strong>Baterías</strong> muestra la potencia, estado de carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.</p>
+<p>La pestaña <strong>Resumen</strong> del panel empieza por lo que está haciendo el sistema, lo que hace cada batería y lo siguiente del plan. También incluye un anillo animado de estado de carga, una cronología diaria medida/proyectada, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos y gráficos de historial. <strong>Baterías</strong> muestra la potencia, estado de carga, tiempo restante estimado mientras carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.</p>
 <p>Las funciones energéticas opcionales incluyen:</p>
 <ul>
 <li><a href="configuration/predictive-charging/">Carga predictiva</a> mediante franjas horarias, precios dinámicos o precios en tiempo real, incluido Tibber; su estimación de demanda utiliza un historial móvil de siete días del consumo doméstico</li>

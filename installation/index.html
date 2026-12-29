@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1169,6 +1169,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1547,6 +1575,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3183,7 +3267,7 @@
 <p>You need:</p>
 <ul>
 <li>Home Assistant <strong>2024.4.1</strong> or later</li>
-<li>a <a href="../configuration/batteries/">supported battery</a> reachable from Home Assistant</li>
+<li>a <a href="../configuration/batteries/">supported battery</a> reachable from Home Assistant, or none if you only want to manage an <a href="../configuration/ev-chargers/#without-batteries">EV charger</a></li>
 <li>a Home Assistant power sensor that measures total grid import and export in watts or kilowatts</li>
 </ul>
 <p>The battery or its bridge must be reachable over the relevant local connection. A grid sensor is required because Omnibattery uses it to decide how much the batteries should charge or discharge.</p>
@@ -3279,7 +3363,7 @@
 <li>Open <strong>Settings → Devices &amp; services</strong>.</li>
 <li>Select <strong>Add integration</strong> and search for <strong>Omnibattery</strong>.</li>
 <li>Choose your grid sensor and enter your installation's electrical settings.</li>
-<li>Add each battery, then finish or configure the optional time slots, excluded devices and predictive charging sections.</li>
+<li>Add each battery, then finish or configure the optional time slots, excluded devices and predictive charging sections. With <strong>0</strong> batteries the wizard only asks whether to configure a price source, and ends.</li>
 </ol>
 <p><img alt="Add Omnibattery from Home Assistant's integration dialog" src="../assets/screenshots/installation/add-integration.png" style="display: block; margin: 0 auto;" width="600" /></p>
 <p>The <a href="../configuration/">configuration guide</a> explains each page of the setup wizard.</p>
@@ -3290,6 +3374,7 @@
 <li>open <strong>Batteries</strong> and confirm that each battery reports its state of charge (SOC) and power</li>
 <li>open <strong>Control</strong> to enable only the optional features you want</li>
 </ul>
+<p>Without batteries the panel has no Battery node and no Batteries tab: confirm <strong>Grid</strong> and <strong>Home</strong>, then add the charger in <strong>Configure → EV chargers</strong>.</p>
 <p>If the battery is unavailable or its values have the wrong sign, use the relevant <a href="../configuration/batteries/">battery setup guide</a> and <a href="../troubleshooting/">Troubleshooting</a> before enabling automatic control.</p>
 <h2 id="blueprint-installation">Blueprint installation<a class="headerlink" href="#blueprint-installation" title="Permanent link">&para;</a></h2>
 <p>Blueprints are optional and are installed separately from the integration. Omnibattery works without them. When the basic integration is operating correctly, see <a href="../automations/blueprints/">Blueprints</a> for Home Assistant and manual installation steps.</p>

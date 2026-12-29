@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hoymiles/" class="md-nav__link">
         
   
@@ -1384,6 +1412,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-charges-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who charges first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#if-it-does-not-work" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1539,6 +1578,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3118,6 +3213,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#who-charges-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who charges first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#if-it-does-not-work" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3158,7 +3264,7 @@
 <p>Use this for a vendor inverter with its own Home Assistant integration — a BYD stack behind a Kostal Plenticore, for example — where the battery runs its own self-consumption logic.</p>
 <h2 id="do-i-need-it">Do I need it?<a class="headerlink" href="#do-i-need-it" title="Permanent link">&para;</a></h2>
 <p><strong>Use it if</strong> a second battery shares your grid meter and Omnibattery cannot command it. Without this, that battery's charging is billed to your household consumption and its discharging is subtracted from it, so the learned consumption profile and everything predicted from it drift away from reality.</p>
-<p><strong>You do not need it if</strong> the battery is already supported as a controllable brand. Check <a href="../../../compatibility/">Is my battery compatible?</a> first — a controllable battery is always the better connection.</p>
+<p><strong>You do not need it if</strong> the battery is already supported as a controllable brand. Check <a href="../../../compatibility/">Is my battery compatible?</a> first — a controllable battery is always the better connection. To only watch a supported battery that its own app runs, add it under its brand and tick <a href="../#read-only-battery">Read-only</a>.</p>
 <p><strong>It will not make the battery controllable.</strong> Omnibattery never sends it a charge, discharge or idle command, it is never part of load sharing or the proportional–derivative (PD) controller, and its stored energy does not enter predictive grid charging.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
@@ -3169,7 +3275,7 @@
 </ul>
 <h2 id="how-to-add-it">How to add it<a class="headerlink" href="#how-to-add-it" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Open <strong>Settings → Devices &amp; services → Omnibattery → Configure → Batteries</strong> and raise the battery count by one.</li>
+<li>Open <strong>Settings → Devices &amp; services → Omnibattery → Configure → Batteries → Add a battery</strong>.</li>
 <li>Choose <strong>Other battery via Home Assistant entities</strong> as the brand.</li>
 <li>Fill in the form:</li>
 </ol>
@@ -3290,6 +3396,47 @@
 <p class="admonition-title">Check your solar production sensor on a hybrid inverter</p>
 <p>Omnibattery derives household load as <code>grid + battery power + solar production</code>. On a hybrid inverter, pick the sensor that measures <strong>DC</strong> production (the sum of the string inputs). The inverter's AC output already has battery charging subtracted from it, so using that instead subtracts the battery twice once this battery is configured.</p>
 </div>
+<h2 id="who-charges-first">Who charges first<a class="headerlink" href="#who-charges-first" title="Permanent link">&para;</a></h2>
+<p>With a battery of this kind and at least one that Omnibattery controls, the <strong>Charge priority with observed batteries</strong> select appears in the <em>Priority between batteries</em> card of the panel. It decides where the solar surplus goes when there is not enough for all of them:</p>
+<table>
+<thead>
+<tr>
+<th>Position</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>No priority</strong> (default)</td>
+<td>The surplus goes to whichever reacts first, and the one that has it keeps it</td>
+</tr>
+<tr>
+<td><strong>Observed battery first</strong></td>
+<td>The controlled batteries hand their charge over and take only what it leaves</td>
+</tr>
+<tr>
+<td><strong>Controlled batteries first</strong></td>
+<td>They take the surplus and the observed battery gets the rest</td>
+</tr>
+<tr>
+<td><strong>Lowest state of charge first</strong></td>
+<td>The side with the lower state of charge leads, until it is 5 points above the other</td>
+</tr>
+</tbody>
+</table>
+<p>Omnibattery cannot command this battery. It leaves about 100 W on the meter for it to react to: an export so that it charges more, an import so that it lets go. That is why the hand-over goes in steps and can take a couple of minutes with a slow battery. If nobody answers within 30 seconds it withdraws the offer and makes it again after 5 minutes, then later each time, down to once an hour. The <code>leading</code> and <code>offer_w</code> attributes of the select show who leads and the offer in course.</p>
+<p>It decides charging only, not who discharges first. It does not act in <strong>Off-grid Meter Mode</strong>, with the grid target more than 100 W away from zero, while <strong>Maximum Grid Import</strong> asks for cover, or with the battery in Manual.</p>
+<div class="admonition warning">
+<p class="admonition-title">Limits of the priority</p>
+<ul>
+<li><strong>A battery that does not follow the meter</strong> (run by its operator, or charging from the grid on its own schedule) neither gives way nor takes. Each try costs about 100 W for half a minute, exported or imported, and the tries move apart to one an hour. While it charges from the grid, <em>Controlled batteries first</em> does not try.</li>
+<li><strong>A battery that charges from its own DC panels</strong>: that charge never reaches the meter, so <em>Controlled batteries first</em> cannot take it and tries in vain.</li>
+<li><strong>With a minimum charge power</strong>, the step of <em>Controlled batteries first</em> is that minimum, and a failed try can start and stop the controlled batteries once.</li>
+<li><strong>After a failed try</strong> of <em>Controlled batteries first</em>, a few watts of grid charging can remain, inside the deadband, until the meter moves.</li>
+<li><strong>If the battery is slow and also reports its power less often than every 30 seconds</strong>, the hand-over breaks off and advances in pieces.</li>
+<li><strong>The predictive charging plan does not take this priority into account.</strong> With <em>Observed battery first</em>, the controlled batteries may get less sun than the plan expected.</li>
+</ul>
+</div>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3339,6 +3486,11 @@
 <td>NOM never comes back and the cause is an excluded device</td>
 <td>Its sensor cannot be read, or it draws more than 10 W on standby</td>
 <td>The entity named in <code>suspension_causes</code></td>
+</tr>
+<tr>
+<td>The charge priority select changes nothing</td>
+<td>The other battery does not follow the meter, is full or at its power limit</td>
+<td><code>offer_w</code> of the select: if it goes back to 0 after 30 seconds, nobody answered. See <a href="#who-charges-first">Who charges first</a></td>
 </tr>
 <tr>
 <td>Repair "could not be stopped"</td>

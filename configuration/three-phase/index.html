@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1147,6 +1147,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1528,6 +1556,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3147,7 +3231,7 @@
 <ol>
 <li>Open <strong>Settings → Devices &amp; services → Omnibattery → Configure → Sensors</strong> and enable <strong>Three-phase current protection</strong>.</li>
 <li>For each protected phase, select its <strong>L1/L2/L3 grid current sensor</strong> and enter the matching <strong>L1/L2/L3 fuse size (A)</strong>. Leave both fields empty for an unused phase.</li>
-<li>In each battery's setup, set <strong>Physical battery phase</strong> to its actual conductor. Choose <strong>Unassigned</strong> only when the battery is outside the protected phase layout.</li>
+<li>In each battery's setup, set <strong>Physical battery phase</strong> to its actual conductor. Choose <strong>Unassigned</strong> only when the battery is outside the protected phase layout. A single-phase <a href="../ev-chargers/">managed EV charger</a> has its own phase in <strong>EV chargers → Charger</strong>: without it, no phase limit applies to the car.</li>
 <li>Finish setup, then turn on <strong>Three-Phase Current Protection</strong> from the Omnibattery dashboard or device page.</li>
 <li>Confirm that <strong>Three-Phase Protection Status</strong> reports <strong>Active</strong> under normal load.</li>
 </ol>
@@ -3166,15 +3250,19 @@
 <td>The runtime protection switch is off</td>
 </tr>
 <tr>
+<td><strong>Not configured</strong></td>
+<td>The switch is on but nothing is protected: no phase has both a current sensor and a fuse size, or no battery is assigned to one that does and there is no <a href="../ev-chargers/">managed EV charger</a></td>
+</tr>
+<tr>
 <td><strong>Active</strong></td>
 <td>Configured phase sensors are healthy and no battery command is being reduced</td>
 </tr>
 <tr>
-<td><strong>Limiting Batteries</strong></td>
+<td><strong>Limiting batteries</strong></td>
 <td>At least one automatic battery command is being capped</td>
 </tr>
 <tr>
-<td><strong>Degraded / Failsafe</strong></td>
+<td><strong>Degraded / failsafe</strong></td>
 <td>A configured phase cannot provide a valid current reading</td>
 </tr>
 </tbody>
@@ -3191,7 +3279,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Status is <strong>Degraded / Failsafe</strong></td>
+<td>Status is <strong>Degraded / failsafe</strong></td>
 <td>A configured current sensor is missing, stale, unavailable, non-numeric, or in the wrong unit</td>
 <td>Check that the entity reports a fresh numeric value in <code>A</code> or <code>mA</code></td>
 </tr>

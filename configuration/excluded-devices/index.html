@@ -18,7 +18,7 @@
         <link rel="prev" href="../time-slots/">
       
       
-        <link rel="next" href="../../features/load-exclusion/">
+        <link rel="next" href="../ev-chargers/">
       
       
         
@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1511,6 +1539,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#planned-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Planned load
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Planned load">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#evcc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        evcc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recipe-any-load-that-picks-its-cheapest-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recipe: any load that picks its cheapest hours
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-you-will-see" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1536,6 +1603,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3085,6 +3208,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#planned-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Planned load
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Planned load">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#evcc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        evcc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recipe-any-load-that-picks-its-cheapest-hours" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recipe: any load that picks its cheapest hours
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-you-will-see" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3143,6 +3305,7 @@
 <li>For an EV charger without power telemetry, prepare that activity sensor instead of a watt sensor.</li>
 <li>Decide whether your main home/grid sensor already includes this device's consumption.</li>
 <li>Optional: prepare an energy sensor for demand still expected today and a presence entity when predictive charging should reserve solar for the device.</li>
+<li>Optional: prepare a date and time entity with the moment the device plans to be done when predictive charging should keep grid import free for it. See <a href="#planned-load">Planned load</a>.</li>
 </ul>
 <h2 id="how-to-enable-it">How to enable it<a class="headerlink" href="#how-to-enable-it" title="Permanent link">&para;</a></h2>
 <ol>
@@ -3150,7 +3313,7 @@
 <li>Select <strong>Device power sensor</strong>. For a state-only charger, leave it empty, select <strong>Device active / EV charging sensor</strong>, and enable <strong>EV charger without power telemetry</strong>.</li>
 <li>Set <strong>Consumption is included in home consumption sensor</strong> using the test below.</li>
 <li>Select the behavior you need: <strong>Allow to use solar surplus (do not charge battery)</strong>, <strong>Device has dynamic power control</strong>, or <strong>Cover home while device is active</strong>. Use the <a href="../../features/load-exclusion/">behavior guide</a> before combining them.</li>
-<li>Optional: add <strong>Expected remaining demand (kWh)</strong> and its presence entity, then save the device.</li>
+<li>Optional: add <strong>Expected remaining demand (kWh)</strong> and its presence entity, and the <a href="#planned-load">planned load</a> fields, then save the device.</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Main sensor measures the whole home, including this device
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>→ Enable "Consumption is included in home consumption sensor"
@@ -3159,6 +3322,95 @@
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>→ Leave it disabled
 </code></pre></div>
 <p><img alt="Configure an excluded device" src="../../assets/screenshots/configuration/excluded-device-form.png" style="display: block; margin: 0 auto;" width="650" /></p>
+<h2 id="planned-load">Planned load<a class="headerlink" href="#planned-load" title="Permanent link">&para;</a></h2>
+<p>Some devices pick their own hours: evcc, for example, charges a car in the cheapest hours before a set time. Tell Omnibattery when the device plans to be done, and predictive charging works out when it will draw from the grid, keeps that share of the <strong>Maximum grid import</strong> free in those quarter hours and charges the battery before or after them, by price. The battery plan never discharges the battery for the device and never buys energy for it.</p>
+<div class="admonition important">
+<p class="admonition-title">Only devices in the main meter</p>
+<p>Only a device with <strong>Consumption is included in home consumption sensor</strong> enabled reserves grid import. A device outside the main meter, or one marked <strong>EV charger without power telemetry</strong>, ignores these fields.</p>
+</div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What to enter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>End of the planned load (optional)</strong></td>
+<td>The moment the device plans to have finished: a timestamp sensor, a date-and-time helper or a <code>datetime</code> entity. A time without a time zone is read as Home Assistant's local time.</td>
+</tr>
+<tr>
+<td><strong>Maximum charging power (W)</strong></td>
+<td>The highest power the device draws while it charges, for example <code>11000</code> for a three-phase 16 A wallbox. Omnibattery does not control the device's power: the figure only tells the plan how many hours the charge takes. Required with an end, unless the end brings its own slots (<a href="../evcc/">evcc</a>).</td>
+</tr>
+<tr>
+<td><strong>Expected remaining demand (kWh)</strong></td>
+<td>The energy the device still has to draw. Required with an end, unless the end brings its own slots (<a href="../evcc/">evcc</a>).</td>
+</tr>
+</tbody>
+</table>
+<p>How the reservation is placed:</p>
+<ul>
+<li><strong>The device's own slots, when the end brings them.</strong> With an end from <a href="../evcc/">evcc</a>, or an end entity with a <code>plan</code> list among its attributes, those slots are reserved as they are and nothing below about the estimate applies.</li>
+<li>Otherwise the hours are <strong>estimated</strong>. Omnibattery divides the energy by the power and takes that many of the cheapest quarter hours between now and the end, by the prices it plans with, the later ones on a tie, and quarter hours after the last published price first. If the energy does not fit before the end, everything from now to the end is reserved. With Time Slots there are no prices, so the estimate is one block against the end. The device may plan differently, for example with another tariff, so the estimate can differ from what it really does. If the device is already drawing in a quarter hour the estimate left out, Omnibattery assumes it carries on from now until it has its energy, and plans again once.</li>
+<li>A device on a fixed timetable, such as a timer from 14:00 to 16:00, is not placed at its own hours: the estimate puts it in the cheapest hours before the end.</li>
+<li><strong>No energy figure, no reservation:</strong> with an end but no readable energy, nothing is reserved.</li>
+<li>The reservation is the device's full power: <strong>Device – Exclusion %</strong> does not scale it.</li>
+<li>With <strong>Device – Solar Surplus</strong> on, the sun goes to the device first: it takes the forecast solar surplus, up to its maximum power, while it still has grid hours ahead, and only the rest of the energy is placed in the cheapest hours and reserved from the grid. In those grid hours it also takes each quarter hour's surplus first. That surplus no longer counts for the battery. Sun after its last grid hour does not count: by then it is done. If the device does not use the forecast sun, the grid reservation grows back and the plan is rebuilt. While sun is forecast, a draw below the <strong>Maximum charging power</strong> outside its grid hours is taken as sun; at maximum power, as its own plan. With the switch off, all the energy is assumed to come from the grid.</li>
+<li>Real-Time Price has no plan, so it reserves nothing.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The end reads <code>unknown</code> (no plan)</td>
+<td>Nothing is reserved</td>
+</tr>
+<tr>
+<td>The end is unavailable</td>
+<td>The last end read keeps counting until it passes, or for 60 minutes after that reading if sooner; then nothing is reserved</td>
+</tr>
+<tr>
+<td>The end has passed</td>
+<td>Nothing is reserved</td>
+</tr>
+<tr>
+<td>The end is more than 7 days away</td>
+<td>Nothing is reserved, and the log shows one warning</td>
+</tr>
+<tr>
+<td>The energy is <code>0</code>, <strong>Device – Enabled</strong> is off, or <strong>Presence entity for the remaining demand (optional)</strong> reports the device absent</td>
+<td>Nothing is reserved</td>
+</tr>
+<tr>
+<td>The end is past the end of the plan</td>
+<td>Only the part inside the plan is reserved</td>
+</tr>
+</tbody>
+</table>
+<h3 id="evcc">evcc<a class="headerlink" href="#evcc" title="Permanent link">&para;</a></h3>
+<p>With evcc, Omnibattery copies evcc's own slots instead of estimating them: see <a href="../evcc/">evcc</a>.</p>
+<h3 id="recipe-any-load-that-picks-its-cheapest-hours">Recipe: any load that picks its cheapest hours<a class="headerlink" href="#recipe-any-load-that-picks-its-cheapest-hours" title="Permanent link">&para;</a></h3>
+<p>For a load you let run in the cheapest hours before a set time:</p>
+<ol>
+<li>In <strong>Settings → Devices &amp; services → Helpers</strong>, create a <strong>Date and/or time</strong> helper with date and time, for the end.</li>
+<li>
+<p>Create a <strong>Template</strong> sensor helper for the energy, with unit of measurement <code>kWh</code>; without a unit it is ignored. It must read <code>0</code> when nothing is scheduled: the same sensor also reserves today's solar forecast for the device. For a fixed amount until the end passes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="cp">{{</span> <span class="m">2.5</span> <span class="k">if</span> <span class="nv">state_attr</span><span class="o">(</span><span class="s1">'input_datetime.YOUR_END_HELPER'</span><span class="o">,</span> <span class="s1">'timestamp'</span><span class="o">)</span> <span class="o">&gt;</span> <span class="nv">as_timestamp</span><span class="o">(</span><span class="nv">now</span><span class="o">())</span> <span class="k">else</span> <span class="m">0</span> <span class="cp">}}</span>
+</code></pre></div>
+</li>
+<li>
+<p>In the excluded device, select the helper as the end and the sensor as <strong>Expected remaining demand (kWh)</strong>, and enter the device's power.</p>
+</li>
+<li>Set the helper each time you schedule the load, from the dashboard or from the automation that starts it.</li>
+</ol>
+<p>A fixed figure does not go down while the load runs, so that whole amount stays reserved in the time left before the end. Once the end has passed no grid import is reserved, and the template above reads <code>0</code>, so no solar is reserved either.</p>
 <h2 id="what-you-will-see">What you will see<a class="headerlink" href="#what-you-will-see" title="Permanent link">&para;</a></h2>
 <p>Each saved device exposes live controls on the Omnibattery system device:</p>
 <table>
@@ -3196,6 +3448,7 @@
 </tbody>
 </table>
 <p>These entities let you pause or change the saved behavior without reopening setup. See <a href="../../features/load-exclusion/#what-you-will-see">Load exclusion</a> for the effect of each control.</p>
+<p>With a planned load, <strong>Device – Status</strong> also shows the end read and its state as attributes: <code>planned_window_end</code>, <code>planned_window_status</code> (<code>valid</code>, <code>no_plan</code>, <code>past</code>, <code>invalid</code>, <code>no_energy</code> or <code>no_slots</code>: the end brings no readable slots and there is no <strong>Maximum charging power</strong> to estimate with) and <code>planned_window_source</code> (<code>evcc</code> or <code>attributes</code> when the device's own slots are copied, <code>estimate</code> otherwise). <code>valid</code> means the end was read, not that something is reserved: a device that is off or absent, or an energy of <code>0</code>, also shows <code>valid</code>. The <a href="../../features/daily-operation-timeline/">daily operation timeline</a> draws as <strong>Planned load</strong> the kWh kept free in each quarter hour and, with <strong>Device – Solar Surplus</strong> on, those the device plans to take from the sun.</p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3222,6 +3475,11 @@
 <td>Check whether switching the device changes the main sensor reading</td>
 </tr>
 <tr>
+<td>The battery charges or discharges briefly each time the device switches on or off</td>
+<td>The device's power sensor updates later than the main meter, so for a moment the old device power is subtracted from the new meter reading</td>
+<td>Use a power sensor that updates at least as often as the main meter. A delay of a fraction of a second, such as a template sensor, is absorbed; a plug polled every few seconds is not</td>
+</tr>
+<tr>
 <td><strong>Cover Home</strong> has no useful effect</td>
 <td>Solar Surplus or external solar-production data is missing</td>
 <td>Enable Solar Surplus and configure the solar production sensor under <strong>Sensors</strong></td>
@@ -3236,6 +3494,26 @@
 <td>The device definition does not enable that behavior, or its entity is disabled</td>
 <td>Reopen the device configuration and check the Omnibattery device's disabled entities</td>
 </tr>
+<tr>
+<td>The planned load cannot be saved</td>
+<td>The power or the energy sensor is missing, and the end brings no slots</td>
+<td>Enter <strong>Maximum charging power (W)</strong> and select <strong>Expected remaining demand (kWh)</strong></td>
+</tr>
+<tr>
+<td>Nothing is reserved for the planned load</td>
+<td>No plan, no readable energy, the end has passed, or the device is outside the main meter</td>
+<td><code>planned_window_status</code> on <strong>Device – Status</strong> (missing for a device outside the main meter or a state-only charger)</td>
+</tr>
+<tr>
+<td>The reserved quarter hours differ from the device's own plan</td>
+<td>Only the end is known, so the hours are estimated</td>
+<td><code>planned_window_source</code> on <strong>Device – Status</strong>; with evcc, see <a href="../evcc/#if-it-does-not-work">evcc</a></td>
+</tr>
+<tr>
+<td>More energy is reserved than the device needs</td>
+<td>The energy sensor counts more than the plan, as evcc's remaining energy does up to the vehicle's charge limit</td>
+<td>A remaining-demand sensor with what the plan needs</td>
+</tr>
 </tbody>
 </table>
 <details>
@@ -3246,12 +3524,17 @@
 <p><strong>Expected remaining demand</strong></p>
 <p>The optional sensor must report convertible energy such as <code>Wh</code>, <code>kWh</code>, or <code>MJ</code>. Omnibattery uses it only when <strong>Consumption is included in home consumption sensor</strong> is enabled. State-only EV devices are skipped because their demand is already represented by the consumption forecast. The runtime exclusion percentage scales the reserved amount as well as the load correction.</p>
 <p>The reservation cannot exceed solar remaining after the predictive safety margin:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>claim = min(expected remaining demand, remaining solar after safety margin)
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>solar available to the battery = remaining solar after safety margin - claim
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>claim = min(expected remaining demand, remaining solar after safety margin)
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>solar available to the battery = remaining solar after safety margin - claim
 </code></pre></div>
 <p>If the demand value is unavailable, unknown, non-numeric, or not an energy unit, no claim is made. The optional presence entity avoids reserving solar when an upstream integration keeps reporting demand for a disconnected device. Whole-state values <code>on</code>, <code>true</code>, <code>home</code>, <code>present</code>, <code>connected</code>/<code>plugged</code>/<code>plugged in</code> (EN), <code>verbunden</code> (DE), <code>aangesloten</code>/<code>aanwezig</code> (NL), <code>connesso</code> (IT), <code>connecté</code>/<code>branché</code> (FR), <code>conectado</code> (ES/PT), <code>connectat</code> (CA), and <code>charging</code>/<code>cargando</code>/<code>laden</code> count as present. The match is on the whole state, never a fragment, because a negative phrasing contains its own positive one — <code>disconnected</code> contains <code>connected</code>. Unknown, unavailable, missing, and unmatched compound states (<code>Connected, not charging</code>) count as absent; use a binary sensor if a text state is ambiguous. Leaving the field empty always counts a valid demand sensor.</p>
 <p>evcc users can select <code>sensor.evcc_&lt;loadpoint&gt;_charge_remaining_energy</code> and pair it with <code>binary_sensor.evcc_&lt;loadpoint&gt;_connected</code>.</p>
-<p>The reservation is spread in proportion to the energy in today's remaining solar intervals; it does not predict when the device will consume. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, with at least 15 minutes between those evaluations and no more than 4 claim-driven evaluations per day. Diagnostics publish the current value as <code>excluded_demand_claim_kwh</code> alongside <code>solar_surplus_kwh</code> and <code>solar_available_to_battery_kwh</code> on <strong>Predictive Charging Active</strong>.</p>
+<p>The reservation is spread in proportion to the energy in today's remaining solar intervals. A <a href="#planned-load">planned load</a> tells Omnibattery when the device will consume; the energy it places is not claimed from the sun again. Tomorrow's forecast is not reduced in a cross-midnight projection. Predictive charging may re-plan when the claim changes by at least 2 kWh, waiting 15 minutes after such a re-plan, then 30, then an hour while they keep coming, and 15 again after a calm hour; a claim that shrinks always waits just 15 minutes. Diagnostics publish the current value as <code>excluded_demand_claim_kwh</code> alongside <code>solar_surplus_kwh</code> and <code>solar_available_to_battery_kwh</code> on <strong>Predictive Charging Active</strong>.</p>
+<p><strong>Planned load</strong></p>
+<p>The planned load narrows the grid-charge ceiling of each quarter hour; it is never added to household consumption:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>grid charge ≤ Maximum grid import − planned load − household net load
+</code></pre></div>
+<p>When the planned load alone reaches the Maximum grid import, the plan does not grid-charge the battery in that quarter hour and looks for others. In quarter hours with a planned load, Dynamic Pricing plans no high-price sale, because that energy would go to the device. A pre-discharge to make room for solar is still planned there: without it more solar was lost. A change in the device's plan can rebuild the plan; see <a href="../predictive-charging/dynamic-pricing/#automatic-re-evaluation">Dynamic Pricing</a>.</p>
 </details>
 
 
@@ -3307,13 +3590,13 @@
         
         
           
-          <a href="../../features/load-exclusion/" class="md-footer__link md-footer__link--next" aria-label="Next: Load exclusion">
+          <a href="../ev-chargers/" class="md-footer__link md-footer__link--next" aria-label="Next: Managed EV charger">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Load exclusion
+                Managed EV charger
               </div>
             </div>
             <div class="md-footer__button md-icon">

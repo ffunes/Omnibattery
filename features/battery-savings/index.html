@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3168,13 +3252,13 @@
 
 
 <h1 id="how-much-are-the-battery-and-the-panels-saving-me">How much are the battery and the panels saving me?<a class="headerlink" href="#how-much-are-the-battery-and-the-panels-saving-me" title="Permanent link">&para;</a></h1>
-<p>The <strong>Savings today</strong> card shows what the battery and the panels saved you today. It comes from comparing what today's electricity cost with what the same day would have cost with no battery and, when you have a solar production sensor, with no panels either. The running totals since the count began are the figures to set against what the installation cost you.</p>
+<p>The <strong>Savings today</strong> card shows what the battery and the panels saved you today. The costs compare what today's electricity cost with what the same day would have cost with no battery and, when you have a solar production sensor, with no panels either. The battery's saving is booked when it uses its energy: what that energy was worth minus what it cost to store. The running totals since the count began are the figures to set against what the installation cost you.</p>
 <h2 id="do-i-need-it">Do I need it?<a class="headerlink" href="#do-i-need-it" title="Permanent link">&para;</a></h2>
 <p><strong>Use it if</strong> you have a price source configured and want to know what the battery and Omnibattery's decisions are worth in money.</p>
 <p><strong>You do not need it</strong> to operate Omnibattery. The figures are informative; nothing in the control reads them.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A price source must be configured (a price sensor, Tibber, or the 2.0TD tariff). Without one the card and its entities do not exist.</li>
+<li>A price source must be configured (a price sensor, Tibber, the 2.0TD tariff, or a fixed tariff by time bands). Without one the card and its entities do not exist.</li>
 <li>This is not your bill. It leaves out the fixed term, any tax your price source does not include, and what peak shaving saves on contracted power.</li>
 </ul>
 <h2 id="how-to-enable-it">How to enable it<a class="headerlink" href="#how-to-enable-it" title="Permanent link">&para;</a></h2>
@@ -3191,29 +3275,29 @@
 </thead>
 <tbody>
 <tr>
-<td>Paid</td>
+<td>You have paid / earned</td>
 <td><strong>Cost Today</strong></td>
 <td>Grid import at the buy price, minus export at the sell price.</td>
 </tr>
 <tr>
-<td>Without battery</td>
+<td>Without battery you would have paid / earned</td>
 <td><strong>Cost Today Without Battery</strong></td>
 <td>The same sum with the battery's power added back to the meter.</td>
 </tr>
 <tr>
-<td>Without panels or battery</td>
+<td>Without panels or battery you would have paid / earned</td>
 <td><strong>Cost Today Without Solar or Battery</strong></td>
 <td>The house's whole consumption bought from the grid.</td>
 </tr>
 <tr>
 <td>Battery saving</td>
 <td><strong>Battery Savings Today</strong></td>
-<td><em>Without battery</em> minus <em>Paid</em>.</td>
+<td>What the battery's discharges were worth, minus what that energy cost to store.</td>
 </tr>
 <tr>
 <td>Panels saving</td>
 <td><strong>Solar Savings Today</strong></td>
-<td><em>Without panels or battery</em> minus <em>Without battery</em>.</td>
+<td>The cost without panels or battery minus the cost without battery.</td>
 </tr>
 <tr>
 <td>Since…</td>
@@ -3227,8 +3311,9 @@
 </tr>
 </tbody>
 </table>
+<p>A negative cost means you earned money: the card says <em>You have earned</em> and shows the amount without a minus sign.</p>
 <p>Open <strong>By month</strong> in the card to see each calendar month's saving and what the month cost.</p>
-<p>Four lines add up exactly to the battery's saving:</p>
+<p>Two lines add up exactly to the battery's saving:</p>
 <table>
 <thead>
 <tr>
@@ -3241,25 +3326,16 @@
 <tr>
 <td>Battery covering the house</td>
 <td>The battery discharges and the house would have imported</td>
-<td>+ kWh × buy price</td>
+<td>kWh × buy price − what that energy cost</td>
 </tr>
 <tr>
 <td>Battery sold to the grid</td>
 <td>The battery discharges into an export</td>
-<td>+ kWh × sell price</td>
-</tr>
-<tr>
-<td>Grid charging</td>
-<td>The battery charges and the meter imports</td>
-<td>− kWh × buy price</td>
-</tr>
-<tr>
-<td>Sun stored (sale given up)</td>
-<td>The battery charges with power that would have been exported</td>
-<td>− kWh × sell price</td>
+<td>kWh × sell price − what that energy cost</td>
 </tr>
 </tbody>
 </table>
+<p>Selling below what the energy cost makes the second line negative.</p>
 <p>Two lines add up to the panels' saving:</p>
 <table>
 <thead>
@@ -3282,17 +3358,20 @@
 </tr>
 </tbody>
 </table>
-<p>The panels are credited with selling their whole surplus. When the battery stores part of it, the sale given up is the battery's <em>Sun stored</em> line, so the two savings can be added without counting anything twice.</p>
+<p>The panels are credited with selling their whole surplus. When the battery stores part of it, the sale given up is what that energy costs when it goes into the battery, so the two savings can be added without counting anything twice.</p>
 <h3 id="how-it-is-calculated">How it is calculated<a class="headerlink" href="#how-it-is-calculated" title="Permanent link">&para;</a></h3>
 <p>Every control cycle Omnibattery reads the grid meter and the batteries' power at their AC port. Meter plus battery power is what the meter would have read with no battery. Both are priced at the buy and sell price of the moment.</p>
 <ul>
-<li><strong>Losses are included.</strong> The battery is measured at its AC port, so it takes more than it gives back.</li>
+<li><strong>Losses are included.</strong> The battery is measured at its AC port, so it takes more than it gives back. Losses, and the power a battery draws while idle, make the energy inside more expensive.</li>
 <li><strong>Panels wired to a battery count as part of it.</strong> "Without battery" is also without those panels, and their production counts as the battery's saving, not the panels'.</li>
-<li><strong>Devices the grid sensor does not see count too.</strong> The power of an excluded device with <em>Consumption is included in home consumption sensor</em> unticked is added to the meter reading, also while its <em>Enabled</em> switch is off. What the battery or the panels give it is a purchase avoided, not a sale.</li>
+<li><strong>Devices the grid sensor does not see count too.</strong> The power of an excluded device with <em>Consumption is included in home consumption sensor</em> unticked is added to the meter reading, also while its <em>Enabled</em> switch is off; so is a <a href="../../configuration/ev-chargers/">managed EV charger</a> marked as outside the grid meter. What the battery or the panels give it is a purchase avoided, not a sale.</li>
 <li><strong>Sell price.</strong> With no export price configured, export is valued at the buy price. The card says so.</li>
 <li><strong>Hourly net balance.</strong> With <a href="../hourly-net-balance/">Hourly net balance</a> on, import and export inside the same civil hour cancel out and only the hour's net is bought or sold, as your meter is settled. Every figure is then worked out on each hour's net energy, so the figures of the hour in progress can go down as well as up. Turn it on if your contract is settled that way, as in Spain; otherwise every instant is priced on its own and the cost comes out too high.</li>
-<li><strong>A single day can mislead.</strong> Energy bought today and used tomorrow is a cost today and a saving tomorrow. The running total is the figure to trust.</li>
-<li><strong>Holding the battery has no line of its own.</strong> An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a dearer hour, and is inside the total.</li>
+<li><strong>Charging books nothing; using the energy does.</strong> What a charge costs (the import at the buy price, the sun at the sale given up) goes into the battery. Each discharge takes out its share, the kWh it delivers over the energy stored (SOC × capacity of the batteries Omnibattery controls), and books the energy's value minus that share. So a day that only charges shows <em>Paid</em> above <em>Without battery</em> and a saving of 0: on a single day the battery's saving is <em>Without battery</em> minus <em>Paid</em>, plus the money that went into the battery that day less what came out. The money still inside is the <code>in_battery</code> attribute of <strong>Total Battery Savings</strong>.</li>
+<li><strong>Energy that moves while nothing is counted.</strong> A charge or discharge with no price, no meter reading or Home Assistant stopped is not booked, but the battery's SOC still changes. The money inside then follows the new SOC, at the cost per kWh of what was there, so the next discharge does not come out too high.</li>
+<li><strong>What was inside when the count began costs nothing.</strong> It was paid for before the count, or counted already, so the first discharges come out slightly in favour, once.</li>
+<li><strong>Batteries with their own panels.</strong> Their sun goes in at no cost: its production already counts as the battery's saving.</li>
+<li><strong>Holding the battery has no line of its own.</strong> An idle battery does not move the meter at that moment; the effect shows later, when the discharge lands in a more expensive hour, and is inside the total.</li>
 </ul>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <ul>

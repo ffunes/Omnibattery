@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1036,6 +1036,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1414,6 +1442,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -2752,6 +2836,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#panel-de-energia-de-home-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Panel de Energía de Home Assistant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dispositivos-de-bateria" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3109,6 +3204,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#panel-de-energia-de-home-assistant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Panel de Energía de Home Assistant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#dispositivos-de-bateria" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3266,12 +3372,24 @@
 <td>Medidor de red y controlador disponibles</td>
 </tr>
 <tr>
+<td><code>system_daily_ev_charger_energy</code></td>
+<td>Un cargador de VE gestionado, o un dispositivo excluido con sensor de potencia marcado como cargador de VE</td>
+</tr>
+<tr>
 <td><code>system_daily_charging_energy</code>, <code>system_daily_discharging_energy</code></td>
 <td>Energía agregada básica</td>
 </tr>
 <tr>
+<td><code>grid_to_battery_energy</code>, <code>solar_to_battery_energy</code>, <code>battery_to_home_energy</code>, <code>battery_to_grid_energy</code>, <code>grid_to_battery_power</code>, <code>solar_to_battery_power</code>, <code>battery_to_home_power</code>, <code>battery_to_grid_power</code></td>
+<td>Flujos direccionales de batería del sistema para el panel de Energía de Home Assistant</td>
+</tr>
+<tr>
 <td><code>system_solar_power</code>, <code>system_daily_solar_energy</code></td>
 <td>Telemetría solar de batería admitida o fuente solar configurada, según corresponda</td>
+</tr>
+<tr>
+<td><code>offgrid_solar_ceiling</code></td>
+<td>Hay una batería que forma la red elegida para el modo de medidor off-grid</td>
 </tr>
 <tr>
 <td><code>expected_home_consumption_profile</code>, <code>consumption_profile_capture</code></td>
@@ -3352,8 +3470,8 @@
 <details>
 <summary>Interruptores del sistema</summary>
 <ul>
-<li>Opciones de controlador siempre disponibles: <code>manual_mode</code>, <code>no_pd_mode</code>, <code>three_phase_protection</code>, <code>weekly_full_charge_enabled</code>, <code>vacation_mode</code>, <code>notify_modes</code>, <code>grid_import_window_15min</code> (Ventana de 15 min de Importación de Red, ver <a href="../../features/peak-shaving/#ventana-de-15-minutos">Peak shaving</a>)</li>
-<li>Funciones condicionales: <code>offgrid_mode</code>, <code>primary_feedforward</code>, <code>system_power_limits</code>, <code>predictive_charging</code>, <code>predictive_charging_notifications</code>, <code>notify_plan_info</code>, <code>notify_execution</code>, <code>min_soc_floor_enabled</code>, <code>charge_delay</code>, <code>delay_soc_setpoint_enabled</code>, <code>weekly_full_charge_delay</code>, <code>temp_charge_limit</code>, <code>temp_charge_limit_discharge</code>, <code>capacity_protection</code>, <code>hourly_balance</code></li>
+<li>Opciones de controlador siempre disponibles: <code>manual_mode</code>, <code>no_pd_mode</code>, <code>three_phase_protection</code>, <code>weekly_full_charge_enabled</code>, <code>vacation_mode</code>, <code>notify_modes</code>, <code>notify_weekly_charge</code>, <code>grid_import_window_15min</code> (Ventana de 15 min de Importación de Red, ver <a href="../../features/peak-shaving/#ventana-de-15-minutos">Peak shaving</a>)</li>
+<li>Funciones condicionales: <code>offgrid_mode</code>, <code>primary_feedforward</code>, <code>system_power_limits</code>, <code>predictive_charging</code>, <code>predictive_charging_notifications</code>, <code>notify_plan_info</code>, <code>notify_plan_warning</code>, <code>notify_execution</code>, <code>notify_slot_confirmed</code>, <code>notify_predictive_off</code>, <code>notify_ev_plan</code>, <code>min_soc_floor_enabled</code>, <code>charge_delay</code>, <code>delay_soc_setpoint_enabled</code>, <code>weekly_full_charge_delay</code>, <code>temp_charge_limit</code>, <code>temp_charge_limit_discharge</code>, <code>capacity_protection</code>, <code>hourly_balance</code></li>
 <li>Controles de precios: <code>price_discharge_control</code>, <code>smart_predischarge</code>, <code>negative_price_charging</code>, <code>surplus_price_hold</code></li>
 <li>Controles generados: <code>time_slot</code> para cada franja horaria configurada; <code>excluded_device_enabled</code>, <code>excluded_device_solar_surplus</code>, <code>excluded_device_dynamic_power_control</code> y <code>excluded_device_cover_home</code> para cada dispositivo excluido aplicable</li>
 <li>Compatibilidad con automatización externa: <code>automation_charging_active</code></li>
@@ -3382,8 +3500,12 @@
 <td>Por batería, para asignación de fase</td>
 </tr>
 <tr>
-<td><code>primary_battery</code>, <code>charge_priority</code></td>
+<td><code>primary_battery</code>, <code>discharge_last_battery</code>, <code>charge_priority</code></td>
 <td>Hay más de una batería configurada</td>
+</tr>
+<tr>
+<td><code>observed_charge_priority</code></td>
+<td>Hay una batería no controlada y al menos una controlada</td>
 </tr>
 <tr>
 <td><code>high_price_sale</code></td>
@@ -3396,6 +3518,44 @@
 </tbody>
 </table>
 </details>
+<h2 id="panel-de-energia-de-home-assistant">Panel de Energía de Home Assistant<a class="headerlink" href="#panel-de-energia-de-home-assistant" title="Permanent link">&para;</a></h2>
+<p>En Home Assistant 2026.12 y posteriores, elige <strong>Por separado para red, solar y hogar</strong> en la configuración de batería del panel de Energía y asigna cada dirección a su entidad del sistema:</p>
+<table>
+<thead>
+<tr>
+<th>Dirección</th>
+<th>Energía acumulada (<code>kWh</code>)</th>
+<th>Potencia en vivo (<code>W</code>, opcional)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Red → Batería</td>
+<td><code>sensor.omnibattery_grid_to_battery_energy</code></td>
+<td><code>sensor.omnibattery_grid_to_battery_power</code></td>
+</tr>
+<tr>
+<td>Solar → Batería</td>
+<td><code>sensor.omnibattery_solar_to_battery_energy</code></td>
+<td><code>sensor.omnibattery_solar_to_battery_power</code></td>
+</tr>
+<tr>
+<td>Batería → Casa</td>
+<td><code>sensor.omnibattery_battery_to_home_energy</code></td>
+<td><code>sensor.omnibattery_battery_to_home_power</code></td>
+</tr>
+<tr>
+<td>Batería → Red</td>
+<td><code>sensor.omnibattery_battery_to_grid_energy</code></td>
+<td><code>sensor.omnibattery_battery_to_grid_power</code></td>
+</tr>
+</tbody>
+</table>
+<p>Límites:</p>
+<ul>
+<li><strong>Solo a nivel de sistema</strong>: estos sensores agregan todas las baterías configuradas (incluidas las observadas/de solo lectura); no hay entidades direccionales por batería.</li>
+<li><strong>Placas acopladas en DC</strong>: los flujos se miden en el puerto AC de las baterías, así que la carga solar que entra directamente por las entradas MPPT en DC no cruza el puerto AC y <strong>Energía Solar a Batería</strong> marcará por debajo en esa parte.</li>
+</ul>
 <h2 id="dispositivos-de-bateria">Dispositivos de batería<a class="headerlink" href="#dispositivos-de-bateria" title="Permanent link">&para;</a></h2>
 <p>Las entidades de batería dependen del controlador. Una entidad ausente normalmente significa que el controlador no puede suministrar o controlar con seguridad ese campo; no significa que la configuración haya fallado.</p>
 <details>
@@ -3438,7 +3598,7 @@
 <ul>
 <li>Carga de paquetes: <code>battery_soc_pack_1</code> hasta <code>battery_soc_pack_7</code></li>
 <li>Extremos de tensión de paquete: <code>max_cell_voltage_pack_1</code> hasta <code>max_cell_voltage_pack_7</code>, y <code>min_cell_voltage_pack_1</code> hasta <code>min_cell_voltage_pack_7</code></li>
-<li>Tensiones de celda (Venus E v3, paquete 1, desactivadas por defecto): <code>cell_1_voltage</code> hasta <code>cell_16_voltage</code>. Actívalas las 16 juntas: así se leen en una sola petición.</li>
+<li>Tensiones de celda (Venus E v3, paquete 1, desactivadas por defecto): <code>cell_1_voltage</code> hasta <code>cell_16_voltage</code>. Actívalas las 16 juntas: así se leen en una sola petición. Venus E Max tiene 10.</li>
 <li>Metadatos de paquetes: <code>pack_count</code>, <code>pack1_firmware_version</code>, <code>pack2_firmware_version</code>, <code>pack3_firmware_version</code>, <code>pack1_serial_number</code>, <code>pack2_serial_number</code>, <code>pack3_serial_number</code></li>
 <li>Entrada solar: <code>solar_power</code>, <code>mppt1_power</code> hasta <code>mppt4_power</code>, y <code>pv1_voltage</code> hasta <code>pv4_voltage</code></li>
 </ul>
@@ -3516,6 +3676,11 @@
 <td>Botón</td>
 <td><code>reset_device</code></td>
 <td>El controlador expone la orden</td>
+</tr>
+<tr>
+<td>Botón</td>
+<td><code>reset_non_responsive</code></td>
+<td>Cada batería controlada. Reintenta ya una batería que aparece en <code>non_responsive_batteries</code>, sin esperar a que acabe su pausa</td>
 </tr>
 </tbody>
 </table>
@@ -3616,7 +3781,7 @@
 </details>
 <details>
 <summary>Otros atributos de diagnóstico</summary>
-<p><strong>PD Control Quality</strong> usa <code>stable</code>, <code>oscillating</code>, <code>sluggish</code>, <code>battery_limited</code>, <code>blocked</code> o <code>collecting_data</code>. Sus atributos exponen el error de seguimiento, la tasa de oscilación, la antigüedad de la métrica, los ajustes activos de control proporcional–derivativo (PD) y el perfil.</p>
+<p><strong>PD Control Quality</strong> usa <code>stable</code>, <code>oscillating</code>, <code>sluggish</code>, <code>battery_limited</code>, <code>blocked</code> o <code>collecting_data</code>. <code>oscillating</code> y <code>sluggish</code> solo aparecen tras 3 minutos seguidos, y <code>oscillating</code> necesita un error medio de al menos 100 W. Sus atributos exponen el error de seguimiento, la tasa de oscilación, la antigüedad de la métrica, los ajustes activos de control proporcional–derivativo (PD) y el perfil.</p>
 <p><strong>Daily Operation Timeline</strong> expone datos de día local acotado en <code>series</code>, <code>operations</code> y <code>sources</code>. Consulta la <a href="../../features/daily-operation-timeline/">cronología diaria</a>.</p>
 <p><strong>Expected Home Consumption Profile</strong> expone fuente, madurez, cobertura, recuentos de muestras y datos de previsión. <strong>Vacation Mode</strong> expone su línea base y periodos de aprendizaje excluidos.</p>
 </details>

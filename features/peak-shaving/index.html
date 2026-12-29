@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3220,6 +3304,7 @@
 <li>It wins over price and schedule: above the cap the battery discharges even when Price-Based Discharge Control, a hold of the Dynamic Pricing plan, a no-discharge time slot, a weekly charge hold or an EV charger pause would keep it idle. It never overrides minimum SOC, temperature, an offline battery, phase limits, the battery's own <strong>Allow Discharge</strong> switch or the Smart Pre-Discharge reserve.</li>
 </ul>
 <p>This is best effort, not a guarantee. If the house draws 8 kW, the cap is 5.75 kW and the battery delivers 2.5 kW, the meter still goes over. When that happens, <strong>Peak Shaving Active</strong> shows it in its attributes (<code>grid_import_cap_active</code>, <code>cap_requested_w</code>: what the battery had to deliver, <code>cap_delivered_w</code>: what it delivered) and the log gets one warning per episode once the meter stays above the cap for 30 seconds.</p>
+<p>An excluded device with a <a href="../../configuration/excluded-devices/#planned-load">planned load</a> takes its share of this limit in the predictive charging plan: those quarter hours keep that import free, and the battery is grid-charged around them. In real time the limit still counts the device. If the house and the device together go over it, the battery covers the excess, so it ends up covering part of the device's load. If the limit is not above the device's power, for example the <code>7,000 W</code> default with an 11 kW wallbox, the plan does not grid-charge the battery while the device runs.</p>
 <h2 id="15-minute-window">15-minute window<a class="headerlink" href="#15-minute-window" title="Permanent link">&para;</a></h2>
 <p>Some capacity tariffs bill the average import of each quarter hour, not every instant. The switch <strong>Grid Import 15-min Window</strong> (<code>switch.&lt;prefix&gt;_grid_import_window_15min</code>, always present) makes the Maximum grid import work that way.</p>
 <ul>

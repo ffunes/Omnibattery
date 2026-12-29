@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hoymiles/" class="md-nav__link">
         
   
@@ -1528,6 +1556,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3154,6 +3238,11 @@
 <td style="text-align: right;">2,500 W</td>
 </tr>
 <tr>
+<td>Venus E Max</td>
+<td><strong>E Max</strong></td>
+<td style="text-align: right;">3,600 W</td>
+</tr>
+<tr>
 <td>Venus A</td>
 <td><strong>A</strong></td>
 <td style="text-align: right;">1,500 W</td>
@@ -3169,7 +3258,7 @@
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
 <li>For Venus E v2, prepare an RS-485-to-TCP gateway or a USB-to-RS-485 adapter. For an Elfin EW11, use the <a href="../../../hardware/elfin-ew11/">tested gateway settings</a>.</li>
-<li>For Venus E v3, Venus A, or Venus D, confirm that Home Assistant can reach the battery's Ethernet address.</li>
+<li>For Venus E v3, Venus E Max, Venus A, or Venus D, confirm that Home Assistant can reach the battery's Ethernet address.</li>
 <li>Know the Modbus slave ID and the exact Venus version.</li>
 <li>If several batteries share one gateway, give each unit its own slave ID.</li>
 </ul>
@@ -3178,13 +3267,13 @@
 <li>In the Omnibattery setup flow, choose <strong>Marstek Venus</strong>.</li>
 <li>Enter a battery name and either <strong>Host IP</strong> or <strong>Serial port</strong>. Leave <strong>Serial port</strong> empty for a network connection.</li>
 <li>Keep <strong>Modbus port</strong> at <code>502</code> unless the battery or gateway uses another port.</li>
-<li>Enter the <strong>Modbus slave ID</strong> and select <strong>Ev2</strong>, <strong>Ev3</strong>, <strong>A</strong>, or <strong>D</strong>.</li>
+<li>Enter the <strong>Modbus slave ID</strong> and select <strong>Ev2</strong>, <strong>Ev3</strong>, <strong>E Max</strong>, <strong>A</strong>, or <strong>D</strong>.</li>
 <li>Continue to the limits form and choose values no higher than the model limit above.</li>
 </ol>
 <p><img alt="Marstek connection form" src="../../../assets/screenshots/configuration/battery-connection-form.png" style="display: block; margin: 0 auto;" width="650" /></p>
 <h2 id="what-you-will-see">What you will see<a class="headerlink" href="#what-you-will-see" title="Permanent link">&para;</a></h2>
 <p>Marstek exposes automatic and manual charge/discharge control, state of charge (SOC), power and energy readings, and the sensors available in the selected register map. Solar and alarm readings appear only on models whose map provides them.</p>
-<p>Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC limits in software for Venus E v3, Venus A, and Venus D. Venus A and Venus D also ask whether direct-current solar is connected so power-flow calculations can use the correct source.</p>
+<p>Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC limits in software for Venus E v3, Venus E Max, Venus A, and Venus D. Venus A and Venus D also ask whether direct-current solar is connected so power-flow calculations can use the correct source.</p>
 <p><img alt="Marstek configuration form" src="../../../assets/screenshots/configuration/battery-config-form.png" style="display: block; margin: 0 auto;" width="650" /></p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
@@ -3231,7 +3320,7 @@
 <details>
 <summary>Advanced details</summary>
 <p>Marstek uses native force mode and separate charge/discharge setpoints. The available registers depend on the selected version; Omnibattery derives force mode, solar, alarms, hardware SOC cutoffs, and RS-485 control capability from that map.</p>
-<p>On Venus E v2 and v3, the battery's maximum charge and discharge power registers are the same two-value selector the Marstek app shows: <code>800 W</code> or <code>2,500 W</code>. Omnibattery writes <code>800 W</code> when your <strong>Max Charge Power</strong> or <strong>Max Discharge Power</strong> is <code>800 W</code> or less, and <code>2,500 W</code> otherwise, then enforces your exact limit in software. Reading those registers directly therefore shows <code>800</code> or <code>2500</code>, not your setting.</p>
+<p>On Venus E v2 and v3, the battery's maximum charge and discharge power registers are the same two-value selector the Marstek app shows: <code>800 W</code> or <code>2,500 W</code>. Omnibattery writes <code>800 W</code> when your <strong>Max Charge Power</strong> or <strong>Max Discharge Power</strong> is <code>800 W</code> or less, and <code>2,500 W</code> otherwise, then enforces your exact limit in software. Reading those registers directly therefore shows <code>800</code> or <code>2500</code>, not your setting. Venus E Max works the same way with <code>800 W</code> or <code>3,600 W</code>.</p>
 <p>The optional <strong>100% Charge Voltage Taper</strong> is Marstek-specific. At a 100% target, it limits charging to <code>200 W</code> when the highest measured cell reaches <code>3.48 V</code>. Venus E pauses at <code>3.60 V</code> and waits <code>60 s</code> before evaluating cell imbalance. Coupled-pack Venus A and D systems continue at the taper power until the battery management system (BMS) ends charging. See <a href="../../../features/cell-balance-monitor/">Cell balance monitor</a>.</p>
 <p>A Modbus TCP connection normally uses port <code>502</code>; the slave ID accepts the Modbus unit range <code>1–247</code>. A serial path such as <code>/dev/ttyUSB0</code> or <code>COM3</code> selects Modbus RTU instead of the host address.</p>
 <p>For shared state-of-charge controls, system caps, and backup behavior, see <a href="../">Choose your battery connection</a>.</p>

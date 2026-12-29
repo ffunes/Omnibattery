@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3179,6 +3263,11 @@
 <td>Energy supplied from the battery</td>
 </tr>
 <tr>
+<td>Orange</td>
+<td>Grid sale</td>
+<td>Battery energy exported on purpose, planned or observed: High-Price Sale or Smart Pre-Discharge. It wins over the other colors, also when part of the energy covers the house</td>
+</tr>
+<tr>
 <td>Grey</td>
 <td>Grid charging was considered but not needed</td>
 <td>An explicit no-charge decision, not missing data</td>
@@ -3195,6 +3284,8 @@
 </tr>
 </tbody>
 </table>
+<p>With an excluded device's <a href="../../configuration/excluded-devices/#planned-load">planned load</a>, the dashed <strong>Planned load</strong> curve shows the kWh the plan keeps free on the grid for it in each quarter hour, today and in the next-morning extension.</p>
+<p>With a <a href="../../configuration/ev-chargers/">managed EV charger</a>, the <strong>Car</strong> curve shows its energy apart from the home consumption: solid once measured, dashed for the charge planned today.</p>
 <p>Closed intervals show observed data. The open interval combines energy measured so far with a projected remainder, while future cells are informational projections from the active consumption and solar profiles, battery state, and selected plan. With Dynamic Pricing they are the published plan's own quarters, up to its last known price. The tooltip labels observed and projected values and shows energy that entered or left the battery.</p>
 <p>On narrow screens, scroll horizontally by hour. The initial view stays on the current local day; use the right arrow to reveal the additional <code>12 hours</code> through the next local noon. Keyboard arrows, touch, and mouse expose the same interval details.</p>
 <p>The timeline depends on the <a href="../consumption-estimate/">consumption estimate</a>, <a href="../solar-charge-delay/">Solar Charge Delay</a>, <a href="../../configuration/predictive-charging/dynamic-pricing/">Dynamic Pricing</a>, <a href="../../configuration/predictive-charging/time-slot/">Time Slot</a>, and <a href="../../configuration/predictive-charging/real-time-price/">Real-Time Price</a>.</p>

@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1026,6 +1026,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bateria-de-solo-lectura" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batería de solo lectura
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#histeresis-de-carga" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1127,6 +1138,34 @@
     
   
     APsystems EZHI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
   
 
     
@@ -1528,6 +1567,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3085,6 +3180,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bateria-de-solo-lectura" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Batería de solo lectura
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#histeresis-de-carga" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3163,6 +3269,12 @@
 <td><a href="apsystems-ezhi/">APsystems EZHI</a></td>
 </tr>
 <tr>
+<td>Dyness AquaVolt</td>
+<td>Una pasarela RS485 a Modbus TCP en el puerto EMS de la batería</td>
+<td><strong>Dyness AquaVolt</strong></td>
+<td><a href="dyness/">Dyness AquaVolt</a></td>
+</tr>
+<tr>
 <td>Hoymiles MS-A2 o HiBattery compatible</td>
 <td>MQTT configurado en Home Assistant y el ID completo del dispositivo</td>
 <td><strong>Hoymiles MQTT</strong></td>
@@ -3223,11 +3335,12 @@
 <h2 id="anade-cada-bateria">Añade cada batería<a class="headerlink" href="#anade-cada-bateria" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Abre <strong>Ajustes → Dispositivos y servicios → Añadir integración</strong> y selecciona <strong>Omnibattery</strong>. En una instalación existente, abre Omnibattery y elige <strong>Configurar</strong>.</li>
-<li>Elige el número de unidades de batería de la instalación.</li>
+<li>Elige el número de unidades de batería de la instalación. <strong>0</strong> significa sin baterías: Omnibattery gestiona entonces solo un <a href="../ev-chargers/#without-batteries">cargador VE</a>. En una instalación existente, 0 elimina todas las baterías, sus dispositivos y sus entidades.</li>
 <li>Selecciona la marca o vía de conexión de la primera batería.</li>
 <li>Sigue su guía de configuración y repite los pasos de marca y conexión para cada unidad restante.</li>
 <li>Completa los límites comunes de potencia y estado de carga.</li>
 </ol>
+<p>Para añadir una batería a una instalación existente, elige <strong>Configurar → Baterías → Añadir una batería</strong>. Solo se pregunta por la nueva, y las ya configuradas se quedan como están.</p>
 <p><img alt="Deslizador de número de baterías" src="../../../assets/screenshots/configuration/battery-slider.png" style="display: block; margin: 0 auto;" width="650" /></p>
 <p><img alt="Formulario de configuración de batería" src="../../../assets/screenshots/configuration/battery-config-form.png" style="display: block; margin: 0 auto;" width="650" /></p>
 <h2 id="ajustes-comunes">Ajustes comunes<a class="headerlink" href="#ajustes-comunes" title="Permanent link">&para;</a></h2>
@@ -3242,6 +3355,10 @@
 <tr>
 <td><strong>Name</strong></td>
 <td>Identifica la batería en Home Assistant y en el panel de Omnibattery.</td>
+</tr>
+<tr>
+<td><strong>Read-only (monitor only)</strong></td>
+<td>Omnibattery lee la batería y nunca le envía órdenes. Consulta <a href="#bateria-de-solo-lectura">batería de solo lectura</a>.</td>
 </tr>
 <tr>
 <td><strong>Max charge power</strong> / <strong>Max discharge power</strong></td>
@@ -3262,6 +3379,20 @@
 </tbody>
 </table>
 <p>La integración crea controles en tiempo de ejecución para los límites de estado de carga y potencia, así que puedes ajustarlos sin volver a ejecutar el asistente de configuración. <strong>Battery Manual Control</strong> reserva una batería para tus propias órdenes de carga, descarga o reposo; consulta el <a href="../../features/multi-battery/#control-manual-por-bateria">control manual en una instalación con varias baterías</a>.</p>
+<h2 id="bateria-de-solo-lectura">Batería de solo lectura<a class="headerlink" href="#bateria-de-solo-lectura" title="Permanent link">&para;</a></h2>
+<p>Activa <strong>Solo lectura</strong> cuando a la batería la controla su propia aplicación u otra integración y solo quieres verla en Omnibattery. Hay dos sitios: el interruptor <strong>Solo lectura</strong> al final de <strong>Controles</strong> en la tarjeta de la batería, que pregunta antes de cambiar nada, y la casilla <strong>Read-only (monitor only)</strong> del formulario de configuración. Todas las marcas de la tabla de arriba tienen los dos; <strong>Other battery via Home Assistant entities</strong> siempre es de solo lectura.</p>
+<p>Una batería de solo lectura:</p>
+<ul>
+<li>conserva sus sensores y su tarjeta en el panel, que muestra la etiqueta <em>Solo lectura</em>, y cuenta en el consumo de la casa;</li>
+<li>no recibe ninguna orden: ni de potencia, ni cambios de control o de modo, ni límites al arrancar o parar Home Assistant;</li>
+<li>de sus entidades de número, selector, interruptor y botón conserva solo el interruptor <strong>Solo lectura</strong>, y el modelo de su dispositivo termina en <em>(read-only)</em>;</li>
+<li>queda fuera del reparto de potencia, de los planes y del ahorro, como cualquier <a href="generic-ha/">batería que Omnibattery no puede controlar</a>.</li>
+</ul>
+<p>En los dos casos la integración se recarga, lo que tarda unos segundos. Si Omnibattery estaba controlando la batería, le envía una última parada (0 W) antes de aplicar el cambio; después vuelve a poner la batería en su propio modo desde su aplicación (la estrategia en una Sessy, por ejemplo). Una Anker queda en <em>Self Consumption</em>, porque su app no puede salir de <em>Third-Party Control</em>; elige otro modo en la app si lo prefieres.</p>
+<div class="admonition note">
+<p class="admonition-title">Una sola conexión a la vez</p>
+<p>Algunas baterías aceptan una única conexión local: una Marstek Venus v3 o una AlphaESS, por ejemplo. Mientras Omnibattery lee una de ellas, otra integración no puede leerla por esa misma conexión. La aplicación del fabricante sigue funcionando.</p>
+</div>
 <h2 id="histeresis-de-carga">Histéresis de carga<a class="headerlink" href="#histeresis-de-carga" title="Permanent link">&para;</a></h2>
 <p>Cuando una batería llega a su límite superior, Omnibattery anota el SOC de ese momento y deja de cargarla. La carga solo se reanuda cuando el SOC baja <strong>por debajo</strong> de ese valor menos la histéresis. Con un SOC máximo del 90% y el 2% predeterminado, la batería vuelve a cargar solo cuando su SOC está por debajo del 88%.</p>
 <p>El mínimo del 2% es deliberado y no se puede reducir. Cerca del tope, el SOC que comunica la batería oscila y suele cambiar a saltos de un punto entero. Con un margen menor, ese ruido bastaría para reanudar la carga una y otra vez en el límite superior. Cada reanudación activa y desactiva el relé de la batería; evitar esos ciclos continuos reduce su desgaste y preserva la vida útil de la batería.</p>

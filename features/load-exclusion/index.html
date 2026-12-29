@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://ffunes.github.io/Omnibattery/features/load-exclusion/">
       
       
-        <link rel="prev" href="../../configuration/excluded-devices/">
+        <link rel="prev" href="../../configuration/evcc/">
       
       
         <link rel="next" href="../../configuration/predictive-charging/">
@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1426,6 +1454,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3169,6 +3253,10 @@
 <td>Keep predictive charging from promising the same solar to both battery and EV</td>
 <td><strong>Expected remaining demand</strong> and, when needed, its presence entity</td>
 </tr>
+<tr>
+<td>Keep grid import free for a device that plans when it runs, such as an evcc charge plan</td>
+<td><strong><a href="../../configuration/excluded-devices/#planned-load">Planned load</a></strong></td>
+</tr>
 </tbody>
 </table>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
@@ -3238,6 +3326,7 @@
 <p>On the <strong>Excluded devices</strong> card each device has its own block, sorted by name and separated by a line: Enabled, Solar Surplus, Dynamic Power Control, Cover Home, Exclusion %, Status. A tag shows the device type, <em>excluded</em> (included in the main meter) or <em>additional</em>. Options show only where they apply: all of them only while the device is enabled, <strong>Dynamic Power Control</strong> and <strong>Cover Home</strong> only while <strong>Solar Surplus</strong> is on, and <strong>Exclusion %</strong> only for excluded devices. Each tooltip ends with its default (Enabled on, Solar Surplus, Dynamic Power Control and Cover Home off, Exclusion % 100%).</p>
 <p>A state-only EV charger pauses battery charge and discharge when charging first appears. After the pause, the battery may charge from solar surplus but remains blocked from discharging for the EV until charging ends.</p>
 <p>If the device has expected remaining demand configured, predictive charging subtracts that claim from the solar available to the battery. A presence entity releases the claim when the EV or device is absent. The <a href="../../configuration/excluded-devices/">configuration page</a> contains the accepted units and presence rules.</p>
+<p>If the device has a <a href="../../configuration/excluded-devices/#planned-load">planned load</a>, predictive charging keeps the device's share of the <strong>Maximum grid import</strong> free in those quarter hours and charges the battery before or after them. The presence entity releases this reservation too: nothing is kept free while the device is absent. <strong>Device – Status</strong> shows the end it read in its attributes.</p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3331,7 +3420,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../configuration/excluded-devices/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Excluded devices">
+          <a href="../../configuration/evcc/" class="md-footer__link md-footer__link--prev" aria-label="Previous: evcc">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3341,7 +3430,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Excluded devices
+                evcc
               </div>
             </div>
           </a>

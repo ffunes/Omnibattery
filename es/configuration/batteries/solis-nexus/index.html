@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hoymiles/" class="md-nav__link">
         
   
@@ -1345,6 +1373,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bonificacion-de-exportacion-de-zonneplan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bonificación de exportación de Zonneplan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#si-no-funciona" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1539,6 +1578,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3107,6 +3202,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bonificacion-de-exportacion-de-zonneplan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bonificación de exportación de Zonneplan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#si-no-funciona" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3175,13 +3281,16 @@
 </ol>
 <p>Para comprobar la conexión, el controlador lee el registro de entrada <code>33139</code> (SOC de la batería). No necesita credenciales de la nube de Zonneplan.</p>
 <h2 id="quien-controla-la-bateria">Quién controla la batería<a class="headerlink" href="#quien-controla-la-bateria" title="Permanent link">&para;</a></h2>
-<p>Omnibattery envía objetivos de potencia con signo directamente por Modbus TCP local, con los registros de forzado RC del Solis. Un objetivo positivo es carga y uno negativo, descarga. Los comandos distintos de cero escriben el modo forzado, la potencia de carga o descarga y un tiempo de espera RC de un minuto. El controlador renueva el comando activo periódicamente, así que un objetivo que no cambia no caduca mientras Omnibattery está en marcha. Solo Omnibattery envía comandos; el dongle de Zonneplan no forma parte de este control.</p>
+<p>Omnibattery envía objetivos de potencia con signo directamente por Modbus TCP local, con los registros de forzado RC del Solis. Un objetivo positivo es carga y uno negativo, descarga. Los comandos distintos de cero escriben el modo forzado, la potencia de carga o descarga y un tiempo de espera RC de un minuto. Algunos firmwares no tienen el registro de tiempo de espera RC: el controlador lo avisa una vez en el registro y funciona sin él, así que un comando forzado no caduca solo si Omnibattery deja de enviar comandos. El controlador renueva el comando activo periódicamente, así que un objetivo que no cambia no caduca mientras Omnibattery está en marcha. Solo Omnibattery envía comandos; el dongle de Zonneplan no forma parte de este control.</p>
 <p><strong>Reposo a 0 W:</strong> un objetivo de cero vatios escribe el modo forzado <code>0</code> (ninguno) y deja sin cambiar los registros de potencia de carga y descarga. En unidades Nexus sin el dongle, la batería se queda entonces en 0 W: en las pruebas mantuvo su SOC durante horas mientras la casa importaba de la red. El dongle de Zonneplan debe seguir retirado físicamente.</p>
 <h2 id="que-veras">Qué verás<a class="headerlink" href="#que-veras" title="Permanent link">&para;</a></h2>
 <p>El controlador muestra el SOC y la potencia de la batería, la tensión y corriente de la batería, la tensión y corriente del BMS y sus límites de corriente de carga y descarga, el SoH, la potencia activa de red y del inversor, y la métrica <code>internal_temperature</code> de la integración.</p>
 <p>Los límites de corriente del BMS se usan como techos de carga y descarga en vivo. El signo de la potencia de la batería sale del registro de sentido de corriente del inversor, que se usa internamente y no aparece como entidad.</p>
 <p>Zonneplan desconecta las entradas fotovoltaicas del inversor, así que nada más alimenta la batería: la potencia que carga o descarga es la que pasa por el puerto de CA del inversor.</p>
 <p>Algunos registros de carga contiguos no se muestran a propósito hasta confirmar su tamaño y su signo.</p>
+<h2 id="bonificacion-de-exportacion-de-zonneplan">Bonificación de exportación de Zonneplan<a class="headerlink" href="#bonificacion-de-exportacion-de-zonneplan" title="Permanent link">&para;</a></h2>
+<p>Zonneplan <a href="https://www.zonneplan.nl/energie/zonnebonus">no paga la bonificación solar (Zonnebonus)</a> por la exportación desde su propia batería doméstica, porque esa batería ya obtiene ingresos de la red. Su página no aclara si esto sigue siendo así una vez retirado el dongle; pregúntaselo a Zonneplan si te afecta.</p>
+<p>Omnibattery no hace esta excepción. Con la opción de la bonificación de exportación de Zonneplan activada, la exportación diurna del Nexus se valora con la bonificación, igual que la solar, así que el plan puede vender desde la batería a un precio que no recibes. Si prefieres un plan prudente, deja la opción desactivada; la exportación solar se valorará entonces también sin bonificación.</p>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

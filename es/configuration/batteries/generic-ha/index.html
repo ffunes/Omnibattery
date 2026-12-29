@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hoymiles/" class="md-nav__link">
         
   
@@ -1384,6 +1412,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#quien-carga-primero" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quién carga primero
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#si-no-funciona" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1539,6 +1578,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3118,6 +3213,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#quien-carga-primero" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quién carga primero
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#si-no-funciona" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3158,7 +3264,7 @@
 <p>Úsalo para un inversor de otro fabricante con su propia integración de Home Assistant —por ejemplo una batería BYD detrás de un Kostal Plenticore— donde la batería aplica su propia lógica de autoconsumo.</p>
 <h2 id="lo-necesito">¿Lo necesito?<a class="headerlink" href="#lo-necesito" title="Permanent link">&para;</a></h2>
 <p><strong>Úsalo si</strong> una segunda batería comparte tu contador de red y Omnibattery no puede controlarla. Sin esto, la carga de esa batería se imputa a tu consumo doméstico y su descarga se resta de él, de modo que el perfil de consumo aprendido y todo lo que se predice a partir de él se alejan de la realidad.</p>
-<p><strong>No lo necesitas si</strong> la batería ya está soportada como marca controlable. Consulta antes <a href="../../../compatibility/">¿Es compatible mi batería?</a>: una batería controlable siempre es la mejor conexión.</p>
+<p><strong>No lo necesitas si</strong> la batería ya está soportada como marca controlable. Consulta antes <a href="../../../compatibility/">¿Es compatible mi batería?</a>: una batería controlable siempre es la mejor conexión. Para solo ver una batería soportada que controla su propia aplicación, añádela con su marca y marca <a href="../#bateria-de-solo-lectura">Solo lectura</a>.</p>
 <p><strong>No hará que la batería sea controlable.</strong> Omnibattery nunca le envía una orden de carga, descarga o reposo, nunca forma parte del reparto de carga ni del controlador proporcional-derivativo (PD), y su energía almacenada no entra en la carga predictiva desde la red.</p>
 <h2 id="antes-de-empezar">Antes de empezar<a class="headerlink" href="#antes-de-empezar" title="Permanent link">&para;</a></h2>
 <ul>
@@ -3169,7 +3275,7 @@
 </ul>
 <h2 id="como-anadirla">Cómo añadirla<a class="headerlink" href="#como-anadirla" title="Permanent link">&para;</a></h2>
 <ol>
-<li>Abre <strong>Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Baterías</strong> y aumenta en uno el número de baterías.</li>
+<li>Abre <strong>Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Baterías → Añadir una batería</strong>.</li>
 <li>Elige <strong>Other battery via Home Assistant entities</strong> como marca.</li>
 <li>Rellena el formulario:</li>
 </ol>
@@ -3290,6 +3396,47 @@
 <p class="admonition-title">Revisa tu sensor de producción solar en un inversor híbrido</p>
 <p>Omnibattery deriva la carga doméstica como <code>red + potencia de batería + producción solar</code>. En un inversor híbrido, elige el sensor que mide la producción de <strong>continua</strong> (la suma de las entradas de string). La salida de alterna del inversor ya lleva restada la carga de la batería, así que usarla restaría la batería dos veces en cuanto configures esta conexión.</p>
 </div>
+<h2 id="quien-carga-primero">Quién carga primero<a class="headerlink" href="#quien-carga-primero" title="Permanent link">&para;</a></h2>
+<p>Con una batería de este tipo y al menos una que Omnibattery controla aparece el selector <strong>Prioridad de carga con baterías no controladas</strong>, en la tarjeta <em>Prioridad entre baterías</em> del panel. Decide a quién va el excedente solar cuando no alcanza para todas:</p>
+<table>
+<thead>
+<tr>
+<th>Posición</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sin prioridad</strong> (por defecto)</td>
+<td>El excedente es de la que reaccione antes, y la que lo tiene se lo queda</td>
+</tr>
+<tr>
+<td><strong>Primero la no controlada</strong></td>
+<td>Las controladas le ceden su carga y toman solo lo que ella deja</td>
+</tr>
+<tr>
+<td><strong>Primero las controladas</strong></td>
+<td>Toman el excedente y la no controlada se queda con el resto</td>
+</tr>
+<tr>
+<td><strong>Primero la de menor carga</strong></td>
+<td>Lidera el lado con menos estado de carga, hasta que supera al otro en 5 puntos</td>
+</tr>
+</tbody>
+</table>
+<p>Omnibattery no puede dar órdenes a esta batería. Deja unos 100 W en el contador para que ella reaccione: exportación para que cargue más, importación para que suelte. Por eso el traspaso va por pasos y con una batería lenta puede tardar un par de minutos. Si nadie responde en 30 segundos retira la oferta y la repite a los 5 minutos, después cada vez más tarde, hasta una vez por hora. Los atributos <code>leading</code> y <code>offer_w</code> del selector muestran quién lidera y la oferta en curso.</p>
+<p>Solo decide la carga, no quién descarga primero. No actúa en <strong>Modo de medidor off-grid</strong>, con el objetivo de red a más de 100 W de cero, mientras el <strong>Máximo de Importación de Red</strong> pide cobertura, ni con la batería en Manual.</p>
+<div class="admonition warning">
+<p class="admonition-title">Límites de la prioridad</p>
+<ul>
+<li><strong>Una batería que no sigue el contador</strong> (la gobierna su operador, o carga de red por su propia programación) ni cede ni toma. Cada intento cuesta unos 100 W durante medio minuto, exportados o importados, y los intentos se espacian hasta uno por hora. Mientras carga de red, <em>Primero las controladas</em> no lo intenta.</li>
+<li><strong>Una batería que carga de sus propios paneles en continua</strong>: esa carga no pasa por el contador, así que <em>Primero las controladas</em> no puede quitársela y lo intenta en vano.</li>
+<li><strong>Con potencia mínima de carga</strong>, el paso de <em>Primero las controladas</em> es esa potencia mínima, y un intento fallido puede arrancar y parar las baterías controladas una vez.</li>
+<li><strong>Tras un intento fallido</strong> de <em>Primero las controladas</em> pueden quedar unos vatios de carga de red, dentro de la banda muerta, hasta que el contador se mueva.</li>
+<li><strong>Si la batería es lenta y además publica su potencia cada más de 30 segundos</strong>, el traspaso se interrumpe y avanza a trozos.</li>
+<li><strong>El plan de la carga predictiva no tiene en cuenta esta prioridad.</strong> Con <em>Primero la no controlada</em>, las baterías controladas pueden recibir menos sol del que el plan esperaba.</li>
+</ul>
+</div>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3339,6 +3486,11 @@
 <td>NOM no vuelve nunca y la causa es un dispositivo excluido</td>
 <td>Su sensor no se puede leer, o consume más de 10 W en reposo</td>
 <td>La entidad que aparece en <code>suspension_causes</code></td>
+</tr>
+<tr>
+<td>El selector de prioridad de carga no cambia nada</td>
+<td>La otra batería no sigue el contador, está llena o en su límite de potencia</td>
+<td><code>offer_w</code> del selector: si vuelve a 0 a los 30 segundos, nadie respondió. Consulta <a href="#quien-carga-primero">Quién carga primero</a></td>
 </tr>
 <tr>
 <td>Aviso «No se ha podido parar»</td>

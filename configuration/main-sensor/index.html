@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1147,6 +1147,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1528,6 +1556,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3154,7 +3238,32 @@
 <p><img alt="Select the main Omnibattery sensors" src="../../assets/screenshots/configuration/main-sensor.png" style="display: block; margin: 0 auto;" width="600" /></p>
 <h2 id="what-you-will-see">What you will see<a class="headerlink" href="#what-you-will-see" title="Permanent link">&para;</a></h2>
 <p>The dashboard energy-flow diagram uses the grid sensor and available battery and solar data. Omnibattery also creates <strong>Home Consumption</strong> by combining those sources; you do not select a separate household-consumption sensor.</p>
-<p>Configuring a backup-circuit meter creates <strong>Off-grid Meter Mode</strong>. Turn it on to use that meter for control and grid statistics, and turn it off to return to the main meter. This software switch does not enable the battery's physical backup output (EPS).</p>
+<p>Configuring a backup-circuit meter creates <strong>Off-grid Meter Mode</strong>. Turn it on when the house runs without the grid: control uses that meter, no grid import or export is counted, <strong>Predictive Charging</strong> and <strong>Net Balance</strong> pause and each battery's backup-port power counts as battery power. Turn it off to return to the main meter; with dynamic pricing the plan is rebuilt then. This software switch does not enable the battery's physical backup output (EPS).</p>
+<p><strong>Grid-forming battery (optional)</strong>, in <strong>Options → Sensors</strong>, names the battery whose backup port the off-grid meter measures. While <strong>Off-grid Meter Mode</strong> is on, that battery charges first: the others take only the surplus it leaves and discharge only while it is carrying the house, and the PD grid power target is not used. The rule follows its SOC, counted down from its own maximum SOC (the figures are for a maximum of 100 %; with 80 % they are 70, 65 and 77 %):</p>
+<table>
+<thead>
+<tr>
+<th>Grid-forming battery SOC</th>
+<th>The other batteries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Below 90 %</td>
+<td>Charge only once it charges at its share (88 % of its maximum charge power, less 100 W); discharge while it carries the house</td>
+</tr>
+<tr>
+<td>From 90 %, until it drops below 85 %</td>
+<td>Take everything above a 300 W trickle to it; do not discharge</td>
+</tr>
+<tr>
+<td>From 97 %, until it drops below 90 %</td>
+<td>Do not charge; discharge only once it gives more than 300 W</td>
+</tr>
+</tbody>
+</table>
+<p>The grid import limit, its reserve, excluded devices and manual time slots do not apply in island. If the meter or that battery stops reporting, the other batteries stop.</p>
+<p>Omnibattery does not limit solar production. <strong>Off-grid Solar Ceiling</strong> gives, in the meter's sign, the power the grid-forming battery's port should not go below: copy it to the target of your solar limiter (for example the dynamic power limiter of OpenDTU-OnBattery), and write nothing while the sensor is unavailable. Without a limiter the battery can receive more than it accepts.</p>
 <p>A remaining-today solar forecast becomes available to predictive charging and solar charge delay. External solar production adds the Solar node to the energy-flow diagram when the panels are connected to a separate inverter.</p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>

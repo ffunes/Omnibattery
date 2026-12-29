@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3179,6 +3263,11 @@
 <td>Energía suministrada desde la batería</td>
 </tr>
 <tr>
+<td>Naranja</td>
+<td>Venta a la red</td>
+<td>Energía de la batería exportada a propósito, planificada u observada: Venta a precio alto o Predescarga inteligente. Prevalece sobre los demás colores, también cuando parte de la energía cubre la casa</td>
+</tr>
+<tr>
 <td>Gris</td>
 <td>Se consideró la carga desde red, pero no era necesaria</td>
 <td>Una decisión explícita de no cargar, no datos ausentes</td>
@@ -3195,6 +3284,8 @@
 </tr>
 </tbody>
 </table>
+<p>Con la <a href="../../configuration/excluded-devices/#carga-prevista">carga prevista</a> de un dispositivo excluido, la curva discontinua <strong>Carga prevista</strong> muestra los kWh que el plan le deja libres en la red en cada cuarto de hora, hoy y en la ampliación de la mañana siguiente.</p>
+<p>Con un <a href="../../configuration/ev-chargers/">cargador de VE gestionado</a>, la curva <strong>Coche</strong> muestra su energía aparte del consumo de la casa: continua cuando ya está medida y discontinua para la carga planificada hoy.</p>
 <p>Los intervalos cerrados muestran datos observados. El intervalo abierto combina la energía medida hasta ahora con un resto proyectado, mientras que las celdas futuras son proyecciones informativas de los perfiles activos de consumo y solar, el estado de batería y el plan seleccionado. Con Precio dinámico son los propios cuartos del plan publicado, hasta su último precio conocido. La información emergente etiqueta los valores observados y proyectados y muestra la energía que entró o salió de la batería.</p>
 <p>En pantallas estrechas, desplázate horizontalmente por hora. La vista inicial se mantiene en el día local actual; usa la flecha derecha para revelar las <code>12 hours</code> adicionales hasta el mediodía local siguiente. Las flechas del teclado, el toque y el ratón muestran los mismos detalles de intervalo.</p>
 <p>La cronología depende de la <a href="../consumption-estimate/">estimación de consumo</a>, <a href="../solar-charge-delay/">Solar Charge Delay</a>, <a href="../../configuration/predictive-charging/dynamic-pricing/">Precio dinámico</a>, <a href="../../configuration/predictive-charging/time-slot/">Franja horaria</a> y <a href="../../configuration/predictive-charging/real-time-price/">Precio en tiempo real</a>.</p>

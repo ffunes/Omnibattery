@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1446,6 +1474,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../../features/load-exclusion/" class="md-nav__link">
         
   
@@ -1681,6 +1765,17 @@
     <span class="md-ellipsis">
       
         Cómo activarlo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tarifa-fija-por-franjas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tarifa fija por franjas
       
     </span>
   </a>
@@ -3240,6 +3335,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tarifa-fija-por-franjas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tarifa fija por franjas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#que-veras" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3445,11 +3551,11 @@
 <p>Precio dinámico lee un calendario de precios futuros y compra el déficit energético calculado en los periodos más baratos que aún pueden entregarlo a tiempo. También puede proteger la energía almacenada, gestionar la exportación solar y vender energía seleccionada durante periodos caros.</p>
 <h2 id="lo-necesito">¿Lo necesito?<a class="headerlink" href="#lo-necesito" title="Permanent link">&para;</a></h2>
 <p><strong>Úsalo si…</strong> tu proveedor publica precios por intervalos para hoy y el futuro y quieres que Omnibattery elija cuándo cargar.</p>
-<p><strong>No lo necesitas si…</strong> tu tarifa tiene periodos baratos fijos que se repiten; usa <a href="../time-slot/">Franja horaria</a>, salvo que sea la <strong>Tarifa 2.0TD</strong> española, que tiene aquí su propia fuente con los tres tramos. Si tu fuente solo expone el precio vigente ahora, usa <a href="../real-time-price/">Precio en tiempo real</a>.</p>
+<p><strong>No lo necesitas si…</strong> tu tarifa tiene periodos baratos fijos que se repiten y solo quieres cargar en ellos; usa <a href="../time-slot/">Franja horaria</a>. Para que el plan tenga en cuenta los precios de una tarifa así, usa aquí la fuente <a href="#tarifa-fija-por-franjas">Tarifa fija por franjas</a>, o la <strong>Tarifa 2.0TD</strong> para el contrato español de tres tramos. Si tu fuente solo expone el precio vigente ahora, usa <a href="../real-time-price/">Precio en tiempo real</a>.</p>
 <h2 id="antes-de-empezar">Antes de empezar<a class="headerlink" href="#antes-de-empezar" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Configura una fuente compatible: <strong>Nordpool</strong>, <strong>PVPC</strong>, <strong>CKW</strong>, <strong>EPEX Spot</strong>, <strong>ENTSO-e</strong>, <strong>EnergyZero</strong>, <strong>Zonneplan</strong>, <strong>Frank Energie</strong>, <strong>Tibber</strong>, <strong>BE Electricity Prices</strong> (Bélgica) o <strong>Tarifa 2.0TD</strong> (España, contrato de precio fijo en tres tramos).</li>
-<li>Selecciona la entidad de precio actual del proveedor salvo que uses Tibber. Tibber usa el servicio <code>tibber.get_prices</code> de la integración oficial y no necesita sensor de precio. La Tarifa 2.0TD tampoco: sus precios se escriben a mano.</li>
+<li>Configura una fuente compatible: <strong>Nordpool</strong>, <strong>PVPC</strong>, <strong>CKW</strong>, <strong>EPEX Spot</strong>, <strong>ENTSO-e</strong>, <strong>EnerPrice</strong> (Países Bajos, todo incluido), <strong>EnergyZero</strong>, <strong>Zonneplan</strong>, <strong>Frank Energie</strong>, <strong>Tibber</strong>, <strong>BE Electricity Prices</strong> (Bélgica), <strong>Tarifa 2.0TD</strong> (España, contrato de precio fijo en tres tramos) o <strong>Tarifa fija por franjas</strong> (cualquier contrato con precios fijos por horas).</li>
+<li>Selecciona la entidad de precio actual del proveedor salvo que uses Tibber. Tibber usa el servicio <code>tibber.get_prices</code> de la integración oficial y no necesita sensor de precio. La Tarifa 2.0TD tampoco: sus precios se escriben a mano. Lo mismo vale para la Tarifa fija por franjas.</li>
 <li><strong>Solo Tarifa 2.0TD (España):</strong> instala la integración <a href="https://www.home-assistant.io/integrations/workday/">Workday</a> de Home Assistant y configúrala solo con el país <strong>España</strong>, sin provincia, y añade <em>Viernes Santo</em> en <strong>Quitar festivos</strong>. Omnibattery la usa para tratar los festivos nacionales como valle todo el día; sin ella solo lo son los sábados y domingos.</li>
 <li>La previsión solar es opcional. Una previsión de energía restante mejora la replanificación diurna y evita contar la solar ya producida. <strong>Venta a precio alto</strong> en <em>Solo excedente</em> o superior necesita que la integración de previsión configurada proporcione previsiones al panel de Energía de Home Assistant, como Solcast o Forecast.Solar.</li>
 <li>Decide si necesitas una fuente de precio de exportación. Es opcional. Con ella, el plan valora cada kWh exportado a esa curva, y <strong>Retención de excedente por precio</strong> y <strong>Venta a precio alto</strong> también la usan. Sin ella, el plan valora la exportación a 0 y esas dos usan el precio de importación. Con balance neto, elige también tu proveedor y tu sensor de importación como fuente de exportación; no es posible con Tibber ni con la integración oficial de Nord Pool.</li>
@@ -3458,7 +3564,8 @@
 <ol>
 <li>Abre <strong>Ajustes → Dispositivos y servicios → Omnibattery → Configurar</strong> y elige <strong>Precio dinámico</strong> como modo de carga predictiva.</li>
 <li>Selecciona <strong>Tipo de integración de precios</strong> y después <strong>Sensor de precio de electricidad</strong>. Deja el sensor vacío para Tibber y para Tarifa 2.0TD.
-   Con <strong>Tarifa 2.0TD</strong> aparece un segundo formulario: escribe el <strong>precio punta</strong>, <strong>llano</strong> y <strong>valle</strong> de tu contrato (€/kWh, con impuestos), el <strong>precio del excedente</strong> si tienes compensación (opcional) y elige la <strong>entidad Workday</strong> (opcional).</li>
+   Con <strong>Tarifa 2.0TD</strong> aparece un segundo formulario: escribe el <strong>precio punta</strong>, <strong>llano</strong> y <strong>valle</strong> de tu contrato (€/kWh, con impuestos), el <strong>precio del excedente</strong> si tienes compensación (opcional) y elige la <strong>entidad Workday</strong> (opcional).
+   Con <strong>Tarifa fija por franjas</strong> también aparece un segundo formulario: escribe tus franjas (inicio, fin, días y precio) y el <strong>precio del resto del día</strong>; el <strong>precio del excedente</strong> y la <strong>entidad Workday</strong> son opcionales. Consulta <a href="#tarifa-fija-por-franjas">Tarifa fija por franjas</a>.</li>
 <li>Selecciona una previsión solar opcional y, si hace falta, un sensor de precio de exportación/inyección y su tipo de integración.</li>
 <li>Termina el formulario y confirma que <strong>Carga predictiva</strong> está activada en la pestaña <strong>Control</strong> de Omnibattery.</li>
 <li>Deja desactivados los controles de precio opcionales hasta que el horario básico se comporte como esperas; activa solo la política que corresponda a tu objetivo.</li>
@@ -3468,12 +3575,52 @@
 <p class="admonition-title">Elección de sensor específica del proveedor</p>
 <p>Para <strong>BE Electricity Prices</strong> (Bélgica), elige su sensor <strong>Current price</strong>. Lista cada franja de hoy y mañana al precio todo incluido para cualquier contrato, también los de franjas horarias como ENGIE Empower Flextime, así que Dynamic Pricing funciona sin plantilla. Para la curva de exportación, elige su sensor <strong>Injection price</strong> con el mismo tipo.
 Para Zonneplan, elige <strong>Current quarter hourly electricity tariff</strong> para un contrato de cuarto de hora o <strong>Current hourly electricity tariff</strong> para un contrato horario. También se admite el antiguo <strong>Current electricity tariff</strong>. Para Nord Pool, elige una entidad de la integración oficial o el sensor de HACS; Omnibattery detecta el formato.</p>
-<p>Para <strong>EnerPrice</strong> (Países Bajos, v2.7.9 o posterior), elige <strong>ENTSO-e (Plataforma de Transparencia)</strong> y el sensor <strong>All-in price for external integrations</strong>. No hace falta cuenta ni token de ENTSO-e. El sensor da precios de importación, así que selecciona también un sensor de precio de exportación si te pagan la inyección.</p>
+<p>Para <strong>EnerPrice</strong> (Países Bajos, v2.7.9 o posterior), elige <strong>EnerPrice (NL, all-in)</strong> y el sensor <strong>All-in price for external integrations</strong>. No hace falta cuenta ni token de ENTSO-e. Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no añadas IVA ni conviertas a céntimos de nuevo. Si te pagan la inyección, EnerPrice 2.7.10 o posterior tiene también el sensor <strong>Export price for external integrations</strong>: elige <strong>EnerPrice (NL, all-in)</strong> como proveedor de exportación y selecciónalo. Las configuraciones existentes que seleccionaron ENTSO-e siguen funcionando; cambiar a EnerPrice es opcional y utiliza el mismo formato de precios.</p>
 </div>
+<h2 id="tarifa-fija-por-franjas">Tarifa fija por franjas<a class="headerlink" href="#tarifa-fija-por-franjas" title="Permanent link">&para;</a></h2>
+<p>Para un contrato cuyo precio solo depende de la hora: día/noche, discriminación horaria, Economy 7, Octopus Go, heures creuses, dal/normaal y similares. Escribes las horas y los precios, Omnibattery genera con ellos la curva de precios de hoy y de mañana, y el plan decide cuándo compensa cargar de la red. A diferencia de <a href="../time-slot/">Franja horaria</a>, una franja barata no es una orden de cargar: si la diferencia de precio no cubre las pérdidas de la batería, el plan no carga.</p>
+<ul>
+<li>Una franja tiene hora de inicio, hora de fin, sus días y un precio. Solo la franja 1 es obligatoria; hay cuatro.</li>
+<li><strong>Precio del resto del día</strong> se aplica a todas las horas que quedan fuera de las franjas.</li>
+<li>Si dos franjas se pisan, gana la que está más abajo en el formulario.</li>
+<li>Una franja puede cruzar la medianoche: de 23:00 a 07:00 cubre las 00:00–07:00 y las 23:00–24:00 de cada día marcado.</li>
+<li>Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.</li>
+<li>Los precios cambian en los cuartos de hora: una franja que empieza a las 09:10 cuenta desde las 09:15.</li>
+<li>Los precios se escriben en la moneda de Home Assistant, con impuestos. El <strong>precio del excedente</strong> es un solo número para todo el día.</li>
+<li>Con una <strong>entidad Workday</strong>, un festivo entre semana se cobra como un domingo. Sin ella solo cuenta el calendario.</li>
+</ul>
+<p>Tres ejemplos. Las horas son orientativas: usa las de tu contrato.</p>
+<table>
+<thead>
+<tr>
+<th>Tarifa</th>
+<th>Precio del resto del día</th>
+<th>Franjas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Día/noche (Economy 7, Octopus Go, heures creuses)</td>
+<td>Precio de día</td>
+<td><strong>1:</strong> precio de noche, todos los días, 00:30–07:30</td>
+</tr>
+<tr>
+<td>Tarifa baja de noche y todo el fin de semana (dal/normaal, día/noche belga)</td>
+<td>Precio bajo</td>
+<td><strong>1:</strong> precio normal, de lunes a viernes, 07:00–23:00</td>
+</tr>
+<tr>
+<td>Tres precios (Italia F1/F2/F3)</td>
+<td>Precio F3</td>
+<td><strong>1:</strong> precio F2, de lunes a sábado, 07:00–23:00<br><strong>2:</strong> precio F1, de lunes a viernes, 08:00–19:00</td>
+</tr>
+</tbody>
+</table>
+<p>No cubre: precios que cambian con la estación (edita las franjas al cambiar de estación), un precio de excedente por franja ni las tarifas cuyo precio se anuncia la víspera, como Tempo.</p>
 <h2 id="que-veras">Qué verás<a class="headerlink" href="#que-veras" title="Permanent link">&para;</a></h2>
 <p><strong>Carga predictiva activa</strong> muestra si se necesita carga, los periodos seleccionados, sus cuotas de energía y cualquier déficit no cubierto. Omnibattery elige el periodo elegible más barato que ocurre antes de cada necesidad proyectada, por lo que puede omitir el periodo más barato absoluto si llega demasiado tarde.</p>
 <p>Un calendario visible puede ser informativo. Cuando la energía almacenada y la solar prevista ya cubren la demanda, <code>selected_hours</code> puede seguir mostrando periodos baratos útiles mientras <code>charging_needed</code> permanece en falso. Alcanzar un objetivo de carga desde red también deja disponible la carga con excedente solar; no bloquea la batería frente a la solar posterior.</p>
-<p>El plan se reconstruye cuando nueva información cambia el horizonte restante: antes de periodos seleccionados, al final del día solar, tras una caída importante de SOC, tras una revisión importante de previsión solar, cuando llegan los precios de mañana, cuando cambia un ajuste relevante o cuando una carga grande excluida cambia cuánta solar prevista queda para la batería. Pulsa <strong>Reevaluar carga predictiva</strong> para reconstruirlo inmediatamente.</p>
+<p>El plan se reconstruye cuando nueva información cambia el horizonte restante: antes de periodos seleccionados, al final del día solar, tras una caída importante de SOC, tras una revisión importante de previsión solar, cuando llegan los precios de mañana, cuando cambia un ajuste relevante, cuando una carga grande excluida cambia cuánta solar prevista queda para la batería o cuando se mueve la <a href="../../excluded-devices/#carga-prevista">carga prevista</a> de un dispositivo excluido. Pulsa <strong>Reevaluar carga predictiva</strong> para reconstruirlo inmediatamente.</p>
 <p>Los controles opcionales de la pestaña <strong>Control</strong> resuelven problemas distintos:</p>
 <table>
 <thead>
@@ -3522,7 +3669,7 @@ Para Zonneplan, elige <strong>Current quarter hourly electricity tariff</strong>
 <tr>
 <td>Vender también energía que la vivienda necesitará después y recomprarla</td>
 <td><strong>Venta a precio alto</strong> → <em>Excedente + arbitraje</em></td>
-<td>Exporta energía solo cuando sigue ahorrando dinero al reponer después la demanda de la vivienda que deja de cubrir</td>
+<td>Exporta energía solo cuando compensa tras las pérdidas de ciclo completo y el margen. Con precios de exportación, el plan también puede comprar energía barata para venderla después</td>
 </tr>
 </tbody>
 </table>
@@ -3586,13 +3733,15 @@ Para Zonneplan, elige <strong>Current quarter hourly electricity tariff</strong>
 <details>
 <summary>Detalles avanzados</summary>
 <h3 id="normalizacion-de-fuentes-de-precio">Normalización de fuentes de precio<a class="headerlink" href="#normalizacion-de-fuentes-de-precio" title="Permanent link">&para;</a></h3>
-<p>Omnibattery admite <strong>Nordpool</strong>, <strong>PVPC</strong>, <strong>CKW</strong>, <strong>EPEX Spot</strong>, <strong>ENTSO-e</strong>, <strong>EnergyZero</strong>, <strong>Zonneplan</strong>, <strong>Frank Energie</strong>, <strong>Tibber</strong>, <strong>BE Electricity Prices</strong> y <strong>Tarifa 2.0TD</strong>. Los analizadores de proveedores normalizan los periodos de precios fechados al mismo horario local.</p>
+<p>Omnibattery admite <strong>Nordpool</strong>, <strong>PVPC</strong>, <strong>CKW</strong>, <strong>EPEX Spot</strong>, <strong>ENTSO-e</strong>, <strong>EnerPrice</strong> (Países Bajos, todo incluido), <strong>EnergyZero</strong>, <strong>Zonneplan</strong>, <strong>Frank Energie</strong>, <strong>Tibber</strong>, <strong>BE Electricity Prices</strong>, <strong>Tarifa 2.0TD</strong> y <strong>Tarifa fija por franjas</strong>. Los analizadores de proveedores normalizan los periodos de precios fechados al mismo horario local.</p>
 <p>Frank Energie necesita la <a href="https://github.com/HiDiHo01/home-assistant-frank_energie">integración HACS de Frank Energie</a>. Lee el atributo <code>prices</code> del sensor elegido (<code>from</code>, <code>till</code>, <code>price</code>), incluido mañana cuando está disponible. Los precios ya están en moneda principal/kWh con impuestos incluidos y no se reescalan. Usa el sensor de precio all-in para importación, por ejemplo <code>sensor.frank_energie_electricity_prices_current_electricity_price_all_in</code>, y el sensor con impuestos y margen para exportación, por ejemplo <code>sensor.frank_energie_electricity_prices_current_electricity_price_including_tax_and_markup</code>. Los periodos pueden ser horarios o cuartohorarios.
 EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana usando la entidad eléctrica seleccionada, su entrada de integración, el tipo de precio de mercado/todo incluido y el intervalo horario/cuarto horario. Los precios incluyen IVA y ya están en EUR/kWh. Si los precios de mañana aún no están disponibles, se conservan los de hoy.</p>
-<p>Zonneplan lee el atributo <code>forecast</code> del sensor elegido, incluido mañana cuando está disponible. Los importes de previsión se dividen por 10.000.000 para obtener moneda principal/kWh con impuestos incluidos; el estado actual del sensor ya está en moneda principal/kWh. Se conservan los precios negativos y cero. Las entradas modernas conservan límites de periodo explícitos; las entradas heredadas usan periodos de una hora. Para la curva de exportación, el precio EPEX puro se deriva de <code>price_tax_excluded</code> (<code>(price_tax_excluded - 0.02) / 1.21</code>) a partir del 1 de enero de 2027 (fin de la compensación neta holandesa / <em>salderingsregeling</em>). La exportación diurna (tanto solar como de batería) recibe la bonificación solar de Zonneplan (+10% sobre EPEX + tarifa de 0,02 €) cuando está activada, mientras que la exportación nocturna recibe el precio EPEX puro. Los periodos anteriores a 2027 conservan la base con impuestos incluidos del balance neto.</p>
+<p>Zonneplan lee el atributo <code>forecast</code> del sensor elegido, incluido mañana cuando está disponible. Los importes de previsión se dividen por 10.000.000 para obtener moneda principal/kWh con impuestos incluidos; el estado actual del sensor ya está en moneda principal/kWh. Se conservan los precios negativos y cero. Las entradas modernas conservan límites de periodo explícitos; las entradas heredadas usan periodos de una hora. Para la curva de exportación, el precio EPEX puro se deriva de <code>price_tax_excluded</code> (<code>(price_tax_excluded - 0.02) / 1.21</code>) a partir del 1 de enero de 2027 (fin de la compensación neta holandesa / <em>salderingsregeling</em>). La exportación diurna (tanto solar como de batería) recibe la bonificación solar de Zonneplan cuando está activada: la tarifa de compra sin IVA (0,0165 €) más un 10% sobre EPEX y esa tarifa, o solo la tarifa cuando la suma es negativa. La exportación nocturna recibe el precio EPEX puro. Hasta 2030 la exportación vale al menos el 50% de EPEX más la tarifa, el mínimo legal, salvo que EPEX sea negativo. Los periodos anteriores a 2027 conservan la base con impuestos incluidos del balance neto.</p>
+<p>Hay dos <a href="https://www.zonneplan.nl/energie/zonnebonus">reglas de la bonificación de Zonneplan</a> que no se tienen en cuenta. Zonneplan paga la bonificación por un máximo de 7.500 kWh exportados por año natural, mientras que Omnibattery la aplica sin límite: si exportas más, los precios a partir de ese punto son demasiado altos. Zonneplan tampoco paga la bonificación por la exportación desde su propia batería doméstica; consulta <a href="../../batteries/solis-nexus/#bonificacion-de-exportacion-de-zonneplan">Zonneplan Nexus</a>.</p>
 <p>Una entidad Nord Pool de HACS se lee desde <code>raw_today</code> y <code>raw_tomorrow</code>. Si <code>price_in_cents</code> es verdadero, Omnibattery convierte el calendario y el precio en vivo a moneda principal/kWh. Para una entidad oficial de Nord Pool, resuelve el área de mercado, llama a <code>nordpool.get_prices_for_date</code>, convierte moneda/MWh a moneda/kWh y actualiza la caché cada hora.</p>
 <p>Tibber llama a <code>tibber.get_prices</code>, almacena en caché los precios de hoy y los de mañana una vez publicados y actualiza la caché cada hora. La integración oficial de Tibber debe estar ya configurada.</p>
 <p>Tarifa 2.0TD (España) no lee ningún sensor: genera los tramos horarios de hoy y mañana a partir del reloj y de los tres precios que has escrito. En días laborables, valle de 00 a 08, punta de 10 a 14 y de 18 a 22, y llano el resto; sábados, domingos y festivos son valle todo el día. Los festivos se consultan cada día a la integración Workday con <code>workday.check_date</code> para hoy y mañana (el sensor de Workday solo conoce el día en curso). Configura Workday con el país España y sin provincia: con provincia, los festivos autonómicos y locales se tomarían por valle sin serlo. Workday también marca el Viernes Santo, que en la 2.0TD no es valle por no tener fecha fija: quítalo en <strong>Quitar festivos</strong> de Workday o ese día el plan lo tratará como valle. Si la entidad Workday falta o no responde, solo los fines de semana cuentan como valle. Las horas son las de península, Baleares y Canarias; Ceuta y Melilla (una hora más tarde) no están contempladas.</p>
+<p>La Tarifa fija por franjas tampoco lee ningún sensor: genera los tramos de cuarto de hora de hoy y mañana a partir del reloj, las franjas y el precio del resto del día, así que el plan siempre tiene precios hasta el final de mañana. Los festivos se consultan a la integración Workday de la misma forma, para hoy y mañana; un festivo que cae en sábado sigue siendo sábado. Si la entidad Workday falta o no responde, solo cuenta el calendario.</p>
 <p>El planificador usa horas locales de reloj. Durante la transición de horario de verano (DST) de otoño, los periodos locales repetidos no pueden representarse por separado; se omite un periodo cuyo final local precede al inicio. Revisa el horario los días de cambio de hora.</p>
 <h3 id="plan-cronologico-diario">Plan cronológico diario<a class="headerlink" href="#plan-cronologico-diario" title="Permanent link">&para;</a></h3>
 <p>A las 00:05 locales, Omnibattery:</p>
@@ -3614,6 +3763,7 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 <li><strong>Caída de SOC:</strong> el plan se reconstruye cuando el SOC de la flota cae tres puntos porcentuales por debajo de lo que proyectaba para el final del cuarto de hora en curso; así también detecta una carga planificada que no ocurrió. Sin proyección, un plan cronológico se reconstruye tras caer cinco puntos desde la última media de flota evaluada, y un plan alternativo no cronológico tras 30 puntos. Una subida de SOC no lo activa.</li>
 <li><strong>Revisión de previsión solar:</strong> una previsión con periodos fechados (Solcast, Forecast.Solar, Open-Meteo...) reconstruye el plan cuando el resto de hoy y mañana difieren al menos 0,1 kWh, hora a hora, de la previsión con la que se hizo el plan, con un periodo de espera de 30 minutos. Una previsión sin periodos fechados necesita un cambio de al menos 1,5 kWh en cualquier dirección, tras eliminar la solar medida desde la lectura guardada. Un sensor no disponible no se trata como una previsión desplomada.</li>
 <li><strong>Reclamación solar de dispositivo excluido:</strong> un cambio importante en una carga excluida, como una sesión de vehículo eléctrico, reconstruye el plan porque ese dispositivo cambia cuánta solar prevista queda para la batería.</li>
+<li><strong>Carga prevista de dispositivo excluido:</strong> el plan se reconstruye cuando la <a href="../../excluded-devices/#carga-prevista">carga prevista</a> de un dispositivo se mueve 2 kWh o más, contados cuarto de hora a cuarto de hora sobre los cuartos que quedan por venir, así que también cuenta un plan que se desplaza sin cambiar su total. Tras una de estas reconstrucciones la siguiente espera 15 minutos, luego 30 y luego una hora mientras se sigan encadenando, y vuelve a 15 tras una hora de calma. Un plan que solo se acorta o desaparece espera siempre solo 15 minutos. Mientras el dispositivo informa del mismo fin y la misma energía que cuando se hizo el plan, su reserva se queda donde el plan la puso: un dispositivo que no ha empezado cuando se estimaba no reconstruye el plan mientras espera, solo cuando empieza.</li>
 <li><strong>Precios de mañana:</strong> los precios recién publicados reconstruyen el horizonte restante una vez al día. Si hay un periodo de carga seleccionado en curso, la reconstrucción espera hasta que termine.</li>
 <li><strong>Ajustes relevantes:</strong> los cambios de SOC mínimo/máximo de batería, <strong>Margen de seguridad de previsión solar</strong> o <strong>SOC mínimo garantizado</strong> reconstruyen el plan en el siguiente ciclo de control.</li>
 </ul>
@@ -3639,7 +3789,7 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 <p>Fuera de los periodos seleccionados añade el bloqueo de carga <code>surplus_price_hold</code>. La carga de batería se limita a 0 W y el excedente se exporta, mientras que la descarga de batería para autoconsumo sigue disponible.</p>
 <p>La retención se libera en un periodo de absorción seleccionado, tras el plazo solar, una vez alcanzado el objetivo, cuando los periodos restantes no pueden cubrir el objetivo o cuando el mejor ahorro restante es inferior a <strong>Ahorro mínimo de retención de excedente</strong>. Ese control tiene por defecto 0,02 moneda/kWh. El objetivo sigue el SOC en vivo en cada ciclo, y el plan se reconstruye cada cinco minutos y durante las reconstrucciones normales de Precio dinámico.</p>
 <p>La falta de precios, previsión, SOC/capacidad utilizable o entradas finitas libera la retención. El retraso de carga, un periodo activo de carga desde red, carga con precio negativo, antilimitación de producción, carga completa semanal, protección de picos, pausa de vehículo eléctrico, control manual, control de franjas horarias y una batería en su suelo de SOC también la liberan.</p>
-<p><strong>Sensor de precio de exportación/inyección</strong> es opcional. Cuando falta, se reutiliza la curva de importación. Con Tarifa 2.0TD, el <strong>precio del excedente</strong> hace de curva de exportación plana sin necesidad de sensor; déjalo vacío si no tienes compensación. Un sensor de exportación configurado tiene prioridad sobre ese precio. Tibber no puede suministrar la curva de exportación porque su caché de servicio pertenece a la fuente de importación. Un sensor de exportación fallido no plantea el problema de reparación del precio de importación.</p>
+<p><strong>Sensor de precio de exportación/inyección</strong> es opcional. Cuando falta, se reutiliza la curva de importación. Con Tarifa 2.0TD o Tarifa fija por franjas, el <strong>precio del excedente</strong> hace de curva de exportación plana sin necesidad de sensor; déjalo vacío si no tienes compensación. Un sensor de exportación configurado tiene prioridad sobre ese precio. Tibber no puede suministrar la curva de exportación porque su caché de servicio pertenece a la fuente de importación. Un sensor de exportación fallido no plantea el problema de reparación del precio de importación.</p>
 <p><strong>Estado de retención de excedente por precio</strong> informa de estado, motivo, objetivo diario, capacidad de absorción restante, plazo, próxima liberación, periodos seleccionados y sus precios, y la fuente de curva. <strong>Estado de integración</strong> informa de <code>surplus_price_hold</code> mientras está activa.</p>
 <h3 id="descarga-basada-en-precio-y-umbral-de-descarga-separado">Descarga basada en precio y umbral de descarga separado<a class="headerlink" href="#descarga-basada-en-precio-y-umbral-de-descarga-separado" title="Permanent link">&para;</a></h3>
 <p><strong>Descarga basada en precio</strong> comprueba el precio actual en cada ciclo de control. Si está por encima de su umbral, se permite la descarga PD normal; en o por debajo del umbral, la descarga se bloquea y se congela el estado del controlador.</p>
@@ -3667,10 +3817,14 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 <ul>
 <li><strong>Desactivada</strong>: no se vende nada.</li>
 <li><strong>Solo excedente</strong>: vende la energía que la vivienda no necesitará antes del amanecer y que la solar de mañana puede reponer. Nunca te hace comprar de la red.</li>
-<li><strong>Excedente + arbitraje</strong>: vende también energía que la vivienda necesitará después y la recompra de la red cuando sale más barato.</li>
+<li><strong>Excedente + arbitraje</strong>: vende también energía que la vivienda necesitará después y la recompra de la red cuando sale más barato. Con precios de exportación, también puede comprar de la red solo para vender después.</li>
 </ul>
+<p>En ningún nivel se vende energía en un periodo de precio en el que la <a href="../../excluded-devices/#carga-prevista">carga prevista</a> de un dispositivo excluido reserva importación de red: esa energía iría al dispositivo.</p>
 <h4 id="excedente-arbitraje">Excedente + arbitraje<a class="headerlink" href="#excedente-arbitraje" title="Permanent link">&para;</a></h4>
-<p>Este nivel vende además energía almacenada en un periodo caro que cumple la condición solo cuando sigue ahorrando dinero tras comprar de la red la demanda de la vivienda que esa energía habría cubierto. La energía sin demanda doméstica posterior no se vende y la exportación nunca cruza el suelo de SOC de una batería.</p>
+<p>La forma de decidir de este nivel depende de si Omnibattery conoce tus precios de exportación. En ambos casos, la exportación nunca cruza el suelo de SOC de una batería.</p>
+<p><strong>Con precios de exportación</strong> (un sensor de precio de exportación, o el precio del excedente de la Tarifa 2.0TD o de la Tarifa fija por franjas), el plan de Precio dinámico decide las ventas junto con la carga de red y las retenciones. Busca el menor coste total con los precios que conoce, contando las pérdidas de ciclo completo. Por eso puede cargar de la red en un periodo barato y vender esa energía en uno caro, aunque la vivienda no la necesite después. Nunca vende en un periodo con un precio de exportación de 0 o inferior.</p>
+<p>Para la energía que se compra y luego se vende, el <strong>Margen mínimo de arbitraje</strong> cuenta dos veces: una por kWh comprado y otra por kWh vendido. Por ejemplo, con una compra a 0,10 €/kWh, una eficiencia de ciclo completo del 85 % y un margen de 0,05 €/kWh, vender a 0,21 €/kWh no cumple la condición, pero vender a 0,26 €/kWh sí. Con el margen vacío o a 0, basta una pequeña ganancia además de las pérdidas. Para no comprar nunca de la red para una venta, elige <em>Solo excedente</em>.</p>
+<p><strong>Sin precios de exportación</strong>, las ventas se valoran al precio de importación y siguen las reglas de abajo. Este nivel vende entonces energía almacenada en un periodo caro que cumple la condición solo cuando sigue ahorrando dinero tras comprar de la red la demanda de la vivienda que esa energía habría cubierto. No vende energía sin demanda doméstica posterior; sobre esa energía deciden las reglas de <em>Solo excedente</em>.</p>
 <p>Cuando la previsión indica que la batería se agotará antes del amanecer y el plan no retiene la batería (lo hizo el planificador anterior), Omnibattery compara el precio de exportación con los últimos periodos de demanda de la vivienda que se comprarían de la red por la venta. Empieza por el último periodo antes del amanecer y se detiene en la primera venta que no compensaría. Por ejemplo, si la batería iba a durar hasta las 05:00, vender a las 18:00 hace que se agote algo antes, hacia las 04:00. Lo que se vuelve a comprar es la demanda de 04:00 a 05:00, así que la venta se compara con ese precio, no con el periodo caro de las 20:00, que la batería sigue cubriendo.</p>
 <p>Si la previsión indica que la batería durará hasta el amanecer, o el plan puede retenerla, se mantiene la regla conservadora: el precio de exportación debe superar el precio de importación posterior más alto, más el <strong>Margen mínimo de arbitraje</strong>. El periodo de exportación que cumple la condición y tiene el precio más alto recibe primero energía. La exportación deliberada neta a red usa el límite efectivo de descarga de la flota; no existe un control separado de límite de exportación con precio alto.</p>
 <h4 id="solo-excedente">Solo excedente<a class="headerlink" href="#solo-excedente" title="Permanent link">&para;</a></h4>
@@ -3706,8 +3860,8 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 <td>Coste de carga estimado</td>
 </tr>
 <tr>
-<td><code>evaluation_timestamp</code></td>
-<td>Hora de la última evaluación</td>
+<td><code>evaluation_time</code></td>
+<td>Hora de la última evaluación completada, también si el plan no cambió o no tiene franjas de carga. La tarjeta <em>Operación diaria</em> también la muestra</td>
 </tr>
 <tr>
 <td><code>price_data_status</code></td>
@@ -3746,6 +3900,10 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 <td>Límite del próximo amanecer o medianoche si no puede calcularse</td>
 </tr>
 <tr>
+<td><code>learned_charge_power</code></td>
+<td>Por batería: la potencia de carga con la que se reservan los periodos (<code>planning_w</code>), la que mantuvo en sus últimas cargas desde la red (<code>learned_w</code>, vacía hasta que cuenten 3) y cuántas se registraron (<code>runs</code>)</td>
+</tr>
+<tr>
 <td><code>planning_horizon_reason</code></td>
 <td>Por qué el plan se extendió o no más allá del próximo amanecer: <code>extended</code>, <code>no_price_slots</code>, <code>no_tomorrow_prices</code>, <code>solar_profile_off</code>, <code>no_tomorrow_solar_periods</code> (sin previsión fechada para mañana, ni del sensor ni del panel de Energía), <code>no_consumption_profile</code> o <code>daily_evaluation</code></td>
 </tr>
@@ -3755,7 +3913,8 @@ EnergyZero llama a <code>energyzero.get_energy_prices</code> para hoy y mañana 
 </tr>
 </tbody>
 </table>
-<p>Las notificaciones usan el mismo límite de planificación y muestran la demanda nocturna por separado. La cronología solar fechada prefiere periodos del proveedor, después un perfil solar local maduro y después una curva de luz diurna sinusoidal; una fuente no válida pasa atómicamente a la siguiente.</p>
+<p>Los periodos de cada batería se reservan con la potencia que mantuvo en sus últimas cargas desde la red, cuando es al menos un 10 % menor que su potencia de carga configurada: la mediana de las últimas 7, ponderada por su duración, una vez registradas 3 de los últimos 30 días, y nunca por debajo del 20 % de la configurada. Sin 3 cargas así, por ejemplo tras un mes sin cargar desde la red, vuelve a aplicarse la potencia configurada. Una carga cuenta solo mientras se pide a la batería su potencia máxima, fuera del último 5 % por debajo de su techo de carga; el tiempo en que se dosifica hasta el objetivo de un periodo no cuenta, ni el tiempo en control manual. Las cargas desde la red de día y de noche cuentan igual; la carga solar no. El plan cuenta con que el excedente solar se cargue a la potencia configurada: un excedente variable, casi siempre por debajo de la potencia máxima, calienta menos las baterías que horas de carga desde la red. Una batería que se calienta hasta el límite de carga por temperatura durante la noche, o a la que su BMS frena con frío, se planifica con la potencia que realmente mantiene. Solo cuentan las cargas con la potencia de carga actual de la batería: cambiarla reinicia el registro, y volver al valor anterior recupera las cargas de antes.</p>
+<p>Las notificaciones usan el mismo límite de planificación y muestran la demanda nocturna por separado. La notificación del plan termina con la hora en que se calculó ese plan; no se vuelve a enviar mientras las revisiones posteriores lo dejen igual. La cronología solar fechada prefiere periodos del proveedor, después un perfil solar local maduro y después una curva de luz diurna sinusoidal; una fuente no válida pasa atómicamente a la siguiente.</p>
 </details>
 
 

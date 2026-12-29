@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1426,6 +1454,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3444,7 +3528,7 @@
 <p>Entre los atributos de decisión útiles están <code>solar_timeline_source</code>, <code>solar_remaining_raw_kwh</code>, <code>solar_remaining_effective_kwh</code>, <code>solar_timeline_fallback_reason</code>, <code>solar_profile_mature</code>, <code>solar_profile_coverage_ratio</code>, <code>chronological_planning_active</code>, <code>slot_energy_targets_kwh</code> y <code>total_shortfall_kwh</code>.</p>
 <h3 id="notificaciones">Notificaciones<a class="headerlink" href="#notificaciones" title="Permanent link">&para;</a></h3>
 <p>Franja horaria puede notificar una hora antes de un periodo configurado y cuando empieza a cargar. Precio dinámico también comprueba antes de futuros periodos seleccionados, durante la evaluación de final del día, tras una caída importante de SOC y cuando están disponibles los precios de mañana. Las páginas de cada modo describen el comportamiento exacto.</p>
-<p>Las notificaciones se agrupan en cinco categorías. Cuatro tienen su propio interruptor en la tarjeta <strong>Notificaciones</strong> de la pestaña <strong>Control</strong>; Salud (alarmas y fallos) no tiene ninguno, así que nunca se silencia.</p>
+<p>Las notificaciones se agrupan en diez categorías. Nueve tienen su propio interruptor en la tarjeta <strong>Notificaciones</strong> de la pestaña <strong>Control</strong>; Salud (alarmas y fallos) no tiene ninguno, así que nunca se silencia.</p>
 <table>
 <thead>
 <tr>
@@ -3462,17 +3546,42 @@
 <tr>
 <td>Plan informativo</td>
 <td><strong>Notificaciones: Plan Informativo</strong> (<code>switch.omnibattery_notify_plan_info</code>)</td>
-<td>No hace falta cargar, horas más baratas, esperando precios, más barato importar, sin slots, modo seguro, aplazado</td>
+<td>No hace falta cargar, horas más baratas, más barato importar</td>
 </tr>
 <tr>
-<td>Ejecución</td>
-<td><strong>Notificaciones: Ejecución</strong> (<code>switch.omnibattery_notify_execution</code>)</td>
-<td>Carga iniciada, slot confirmado</td>
+<td>Avisos del plan</td>
+<td><strong>Notificaciones: Avisos del Plan</strong> (<code>switch.omnibattery_notify_plan_warning</code>)</td>
+<td>Esperando precios, sin slots, modo seguro, aplazado</td>
 </tr>
 <tr>
-<td>Modos</td>
-<td><strong>Notificaciones: Modos</strong> (<code>switch.omnibattery_notify_modes</code>)</td>
-<td>Modo manual activo, carga predictiva desactivada, carga semanal sin sol suficiente</td>
+<td>Carga iniciada</td>
+<td><strong>Notificaciones: Carga Iniciada</strong> (<code>switch.omnibattery_notify_execution</code>)</td>
+<td>Carga iniciada</td>
+</tr>
+<tr>
+<td>Tramo confirmado</td>
+<td><strong>Notificaciones: Tramo Confirmado</strong> (<code>switch.omnibattery_notify_slot_confirmed</code>)</td>
+<td>La comprobación previa a un tramo de precio confirma que sigue haciendo falta</td>
+</tr>
+<tr>
+<td>Modo manual</td>
+<td><strong>Notificaciones: Modo Manual</strong> (<code>switch.omnibattery_notify_modes</code>)</td>
+<td>Modo manual activo</td>
+</tr>
+<tr>
+<td>Predictiva desactivada</td>
+<td><strong>Notificaciones: Predictiva Desactivada</strong> (<code>switch.omnibattery_notify_predictive_off</code>)</td>
+<td>Carga predictiva desactivada</td>
+</tr>
+<tr>
+<td>Carga completa semanal</td>
+<td><strong>Notificaciones: Carga Completa Semanal</strong> (<code>switch.omnibattery_notify_weekly_charge</code>)</td>
+<td>Carga semanal sin sol suficiente</td>
+</tr>
+<tr>
+<td>Plan del coche</td>
+<td><strong>Notificaciones: Plan del Coche</strong> (<code>switch.omnibattery_notify_ev_plan</code>)</td>
+<td>El plan de carga de red del coche (ver <a href="../ev-chargers/">Cargadores de coche</a>)</td>
 </tr>
 <tr>
 <td>Salud</td>
@@ -3481,7 +3590,7 @@
 </tr>
 </tbody>
 </table>
-<p>Apagar un interruptor omite esa categoría y descarta sus notificaciones visibles. Las evaluaciones, la planificación y los atributos de decisión siguen funcionando. Tras la actualización, Plan Informativo y Ejecución empiezan con el valor que tenía el interruptor de <strong>Plan con Carga</strong>; Modos empieza encendido. Los interruptores de Plan con Carga, Plan Informativo y Ejecución existen cuando hay carga predictiva configurada; Modos siempre está disponible. La reevaluación de tarde publica la notificación del plan, así que sigue la categoría del plan (Plan con carga o Plan informativo).</p>
+<p>Apagar un interruptor omite esa categoría y descarta sus notificaciones visibles. Las evaluaciones, la planificación y los atributos de decisión siguen funcionando. Tras la actualización, Plan Informativo, Carga Iniciada y Plan del Coche empiezan con el valor que tenía el interruptor de <strong>Plan con Carga</strong>, y Modo Manual empieza encendido. Un interruptor separado de otro empieza con el valor de ese: Avisos del Plan con el de Plan Informativo, Tramo Confirmado con el de Carga Iniciada, Predictiva Desactivada y Carga Completa Semanal con el de Modo Manual (que era <strong>Notificaciones: Modos</strong>). Los interruptores de Plan con Carga, Plan Informativo, Avisos del Plan, Carga Iniciada, Tramo Confirmado y Predictiva Desactivada existen cuando hay carga predictiva configurada; Plan del Coche cuando hay un cargador de coche configurado; Modo Manual y Carga Completa Semanal siempre están disponibles. La reevaluación de tarde publica la notificación del plan, así que sigue la categoría del plan (Plan con carga, Plan informativo o Avisos del plan).</p>
 <p>Las notificaciones salen en el idioma de Home Assistant (inglés, español, catalán, alemán, francés o neerlandés; inglés si no hay otro). Las notificaciones persistentes no son por usuario, así que todos los perfiles ven el idioma del servidor. Los tramos de otro día llevan la fecha, por ejemplo <code>mié 25 · 05:00–06:00</code>, y van en orden, y los tramos de carga del plan salen en una tabla (Tramo | Precio | Energía). La notificación del plan también muestra un ahorro estimado frente a comprar esa energía cuando se gasta; es una estimación sobre el plan, no una medida de lo que acabó pasando.</p>
 <p><img alt="Notificación de carga predictiva" src="../../../assets/screenshots/configuration/predictive-charging/notification-example.png" style="display: block; margin: 0 auto;" width="500" /></p>
 </details>

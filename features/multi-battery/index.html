@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -2294,6 +2378,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#priority-between-batteries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Priority between batteries
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Priority between batteries">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backup-battery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep a backup battery full
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3225,6 +3337,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#priority-between-batteries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Priority between batteries
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Priority between batteries">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#backup-battery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep a backup battery full
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#if-it-does-not-work" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3403,14 +3543,56 @@
 <li>Open <strong>Settings → Devices &amp; services → Omnibattery → Configure</strong>.</li>
 <li>Add or review each battery in the battery setup section.</li>
 <li>Finish the form and let the integration reload.</li>
-<li>Open the Omnibattery panel and review <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, <strong>Manual Battery Control</strong>, <strong>Primary Battery</strong>, and <strong>Charge Priority</strong>.</li>
+<li>Open the Omnibattery panel and review <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, <strong>Manual Battery Control</strong>, and, in the <em>Priority between batteries</em> card, <strong>Primary Battery</strong> and <strong>Charge Priority</strong>.</li>
 </ol>
 <p>This behavior is automatic when the config entry contains multiple batteries; there is no separate multi-battery switch.</p>
 <p><img alt="Multi-battery state in Home Assistant" src="../../assets/screenshots/features/multi-battery-entities.png" style="display: block; margin: 0 auto;" width="700" /></p>
 <h2 id="what-you-will-see">What you will see<a class="headerlink" href="#what-you-will-see" title="Permanent link">&para;</a></h2>
 <p><strong>Active Batteries</strong> identifies the batteries currently charging, discharging, idle, or manually owned. <strong>Non-Responsive Batteries</strong> identifies temporary exclusions. <strong>Integration Status</strong> exposes global and per-battery blockers.</p>
-<p>Each battery has <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, and <strong>Manual Battery Control</strong>. Multi-battery installations also expose <strong>Primary Battery</strong> and <strong>Charge Priority</strong>. Optional <strong>System Max Charge Power</strong> and <strong>System Max Discharge Power</strong> cap the combined request when system power limits are configured.</p>
-<p>Automatic selection normally prefers higher SOC for discharge and lower SOC for charge. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.</p>
+<p>Each battery has <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, and <strong>Manual Battery Control</strong>. Multi-battery installations also expose <strong>Primary Battery</strong>, <strong>Discharge Last</strong> and <strong>Charge Priority</strong>; the panel shows them, in the <em>Priority between batteries</em> card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional <strong>System Max Charge Power</strong> and <strong>System Max Discharge Power</strong> cap the combined request when system power limits are configured.</p>
+<p>Automatic selection normally prefers higher SOC for discharge and, for charge, the battery that needs the most hours to fill. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.</p>
+<h2 id="priority-between-batteries">Priority between batteries<a class="headerlink" href="#priority-between-batteries" title="Permanent link">&para;</a></h2>
+<p>The panel card of this name is for installations whose batteries differ in brand, model or power, or where one of them is only read. It appears in those cases, and whenever one of its settings is no longer on its default. Two identical batteries left on automatic do not see it; the entities still exist on the system device.</p>
+<p>Left on its defaults, nothing here needs touching: the automatic order already takes the differences between the batteries into account.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Automatic or off</th>
+<th>When to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Charge Priority</strong></td>
+<td>The battery needing the most hours to fill starts first, and a surplus large enough for several is shared by the room each has left, so they finish together; each gets at least 200 W, or its own limit if lower. On a day whose surplus fits in a DC-coupled battery, that one goes first</td>
+<td>You want one battery full before the others, for instance the one that powers a backup output. It decides who starts while the surplus is too small for all of them</td>
+</tr>
+<tr>
+<td><strong>Primary Battery</strong></td>
+<td>The fullest battery discharges first</td>
+<td>You want one battery to serve the house while a single one is enough. It cycles more than the others</td>
+</tr>
+<tr>
+<td><strong>Discharge Last</strong></td>
+<td>No battery is held back</td>
+<td>You want one battery, such as a backup one, to discharge after all the others. It is an order, not a reserve: it joins when the demand passes 95 % of what the others can give, not at the efficiency point the others follow (with 2500 W batteries, above about 2375 W with one ahead of it and 4750 W with two; it leaves below 85 %, after 2 minutes), then takes its share like the others. That share follows its power, so a large battery behind a smaller one carries most of the load once it joins. It also discharges when it is the only one above its minimum. Named <strong>Primary Battery</strong> as well, the primary wins</td>
+</tr>
+<tr>
+<td><strong>Feed the real demand forward</strong></td>
+<td>Off</td>
+<td>Another regulator shares the meter, typically a hybrid inverter on self-consumption, and takes the work before Omnibattery sees a deviation, so one battery never runs. Check <code>feedforward_w</code> on the switch before turning it on</td>
+</tr>
+<tr>
+<td><strong>Charge priority with observed batteries</strong></td>
+<td>No priority</td>
+<td>Only with a battery Omnibattery does not command. See <a href="../../configuration/batteries/generic-ha/#who-charges-first">Who charges first</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="backup-battery">Keep a backup battery full<a class="headerlink" href="#backup-battery" title="Permanent link">&para;</a></h3>
+<p>To have one battery as full as possible when the grid fails, name it in both <strong>Charge Priority</strong> and <strong>Discharge Last</strong>. It fills first from the surplus and is the last to serve the house. Leave <strong>Primary Battery</strong> on automatic or name another battery: naming the backup one there puts it first again.</p>
+<p>This keeps it fuller, it does not lock energy away. A large load, or the other batteries reaching their minimum, still discharges it.</p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3889,7 +4071,7 @@
 </table>
 <h2 id="selection-priorities">Selection priorities<a class="headerlink" href="#selection-priorities" title="Permanent link">&para;</a></h2>
 <h3 id="discharge">Discharge<a class="headerlink" href="#discharge" title="Permanent link">&para;</a></h3>
-<p><strong>Highest SOC first</strong>: the most charged battery discharges first to balance the state of charge across the system.</p>
+<p><strong>Highest SOC first</strong>: the most charged battery discharges first to balance the state of charge across the system. A <strong>Primary Battery</strong> goes ahead of that, and a <strong>Discharge Last</strong> battery behind it; the latter ignores the efficiency crossover and joins only above 95 % of the others' power.</p>
 <h3 id="charging">Charging<a class="headerlink" href="#charging" title="Permanent link">&para;</a></h3>
 <p><strong>Lowest SOC first</strong>: the least charged battery receives energy first.</p>
 <h2 id="hysteresis">Hysteresis<a class="headerlink" href="#hysteresis" title="Permanent link">&para;</a></h2>
@@ -3989,7 +4171,7 @@
 </ul>
 <h2 id="non-responsive-battery-exclusion">Non-responsive battery exclusion<a class="headerlink" href="#non-responsive-battery-exclusion" title="Permanent link">&para;</a></h2>
 <p>When a battery consistently fails to deliver the commanded power — for example due to a Modbus communication glitch or a firmware self-protection response — the integration detects this and temporarily removes it from the active pool.</p>
-<p>A battery is flagged as non-responsive when its measured output is below 5% of the commanded setpoint for <strong>3 consecutive control cycles</strong>. Once flagged, it enters a <strong>5-minute exclusion window</strong> during which it receives no new commands and the remaining batteries absorb its share of the load. After the window expires the fail counter resets and the battery becomes eligible again.</p>
+<p>A battery is flagged as non-responsive when its measured output is below 10% of the commanded setpoint for <strong>3 consecutive control cycles</strong>. Once flagged, it enters a <strong>5-minute exclusion window</strong> during which it receives no new commands and the remaining batteries absorb its share of the load. After the window expires the fail counter resets and the battery becomes eligible again.</p>
 <p>Discharge refusals at low SOC are exempt. At or below <strong>20% SOC</strong> (or just above the configured minimum SOC), the BMS can cut discharge on its own — for example a weak cell sagging under load — even though the reported SOC is still above the minimum. The battery then acknowledges the command but delivers 0 W; this is treated as an expected BMS cutoff rather than a fault, so it stays in the pool. This mirrors the high-SOC BMS-cutoff handling on the charge side.</p>
 <p>This mechanism prevents a single misbehaving battery from silently degrading system performance without raising alarms or requiring manual intervention.</p>
 </details>

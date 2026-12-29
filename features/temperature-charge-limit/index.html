@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3188,6 +3272,8 @@
 <p>Below the configured limit, this feature does not change the battery's power ceiling. As the battery heats through the ramp band, the permitted power falls smoothly; as it cools, power rises smoothly again.</p>
 <p>With the defaults, reduction starts above 40 °C and reaches the 40% floor at 50 °C. Other active battery limits can still produce a lower ceiling.</p>
 <p><strong>Temperature Charge Limit Status</strong> is on while any battery is hot enough for its power to be reduced; the card shows it as the group's status row. Its attributes list, per battery, the power it may take as a percentage of normal (<code>derate_pct</code>) and its temperature, plus the hottest battery, the configured limit, band and floor, and whether discharge is limited too. <strong>Integration Status</strong> still includes the same <code>temperature_charge_limit</code> details.</p>
+<p>While the limit is actually holding back a battery that is charging, or discharging if you limit that too, the status at the top of the dashboard's <strong>Overview</strong> says so, for example <em>Charging - Limited by temperature</em>. A hot battery that is idle, or that needs less power than its reduced ceiling, does not add it. In the <code>temperature_charge_limit</code> details that battery has <code>limiting: true</code>; <code>derating: true</code> only means that its ceiling is lower.</p>
+<p>Predictive charging books grid-charge periods at the power each battery has held over its recent grid charges, so a battery that heats into the limit during the night is planned at its reduced power once 3 charges are recorded (see <code>learned_charge_power</code> in <a href="../../configuration/predictive-charging/dynamic-pricing/">Dynamic Pricing</a>).</p>
 <h2 id="if-it-does-not-work">If it does not work<a class="headerlink" href="#if-it-does-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

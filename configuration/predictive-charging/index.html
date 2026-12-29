@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1045,6 +1045,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1426,6 +1454,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3429,7 +3513,7 @@
 <p>If the grid meter stops publishing, a protective command is not increased from an old value. Once telemetry exceeds the stale-data limit, automatically controlled batteries return to idle until fresh data settles.</p>
 <p>A suspended charge keeps its target and undelivered-energy record. Dynamic Pricing tries to move the quota to eligible future periods; Time Slot rebuilds the remaining-window plan from live SOC; Real-Time Price records the shortfall because it has no future price calendar.</p>
 <h3 id="guaranteed-minimum-soc">Guaranteed minimum SOC<a class="headerlink" href="#guaranteed-minimum-soc" title="Permanent link">&para;</a></h3>
-<p>The total energy balance can be positive while the battery is still projected to empty before solar starts. <strong>Guaranteed Minimum SOC</strong> adds enough energy to have the selected floor when effective solar production begins; before that the plan may use it in dearer hours and buy it back in cheaper ones. Dynamic Pricing chooses eligible cheap periods before that deadline; configured price limits and physical blockers still apply, so an impossible guarantee appears as an energy shortfall.</p>
+<p>The total energy balance can be positive while the battery is still projected to empty before solar starts. <strong>Guaranteed Minimum SOC</strong> adds enough energy to have the selected floor when effective solar production begins; before that the plan may use it in more expensive hours and buy it back in cheaper ones. Dynamic Pricing chooses eligible cheap periods before that deadline; configured price limits and physical blockers still apply, so an impossible guarantee appears as an energy shortfall.</p>
 <p>Charging stops at the floor when this reserve is the only reason to charge. It re-arms after SOC falls five percentage points below the floor, preventing repeated switching at the boundary.</p>
 <h3 id="consumption-and-solar-timelines">Consumption and solar timelines<a class="headerlink" href="#consumption-and-solar-timelines" title="Permanent link">&para;</a></h3>
 <p>Mature installations use the local 15-minute household-consumption profile. The legacy daily estimate remains a fallback. Dynamic Pricing and its daytime re-evaluations request the remaining local-time horizon through the next sunrise. Predictive charging periods are removed from derived household demand so battery charging is not learned as home consumption.</p>
@@ -3444,7 +3528,7 @@
 <p>Useful decision attributes include <code>solar_timeline_source</code>, <code>solar_remaining_raw_kwh</code>, <code>solar_remaining_effective_kwh</code>, <code>solar_timeline_fallback_reason</code>, <code>solar_profile_mature</code>, <code>solar_profile_coverage_ratio</code>, <code>chronological_planning_active</code>, <code>slot_energy_targets_kwh</code>, and <code>total_shortfall_kwh</code>.</p>
 <h3 id="notifications">Notifications<a class="headerlink" href="#notifications" title="Permanent link">&para;</a></h3>
 <p>Time Slot can notify one hour before a configured period and when charging starts. Dynamic Pricing also checks before future selected periods, during the late-day assessment, after a material SOC drop, and when tomorrow's prices become available. The active mode pages describe the exact behavior.</p>
-<p>Notifications are grouped in five categories. Four have their own switch on the <strong>Notifications</strong> card of the <strong>Control</strong> tab; Health (alarms and failures) has none, so it is never silenced.</p>
+<p>Notifications are grouped in ten categories. Nine have their own switch on the <strong>Notifications</strong> card of the <strong>Control</strong> tab; Health (alarms and failures) has none, so it is never silenced.</p>
 <table>
 <thead>
 <tr>
@@ -3462,17 +3546,42 @@
 <tr>
 <td>Plan info</td>
 <td><strong>Notifications: Plan Info</strong> (<code>switch.omnibattery_notify_plan_info</code>)</td>
-<td>No charge needed, cheapest hours, waiting for prices, cheaper to import, no slots, safe mode, postponed</td>
+<td>No charge needed, cheapest hours, cheaper to import</td>
 </tr>
 <tr>
-<td>Execution</td>
-<td><strong>Notifications: Execution</strong> (<code>switch.omnibattery_notify_execution</code>)</td>
-<td>Charge started, slot confirmed</td>
+<td>Plan warnings</td>
+<td><strong>Notifications: Plan Warnings</strong> (<code>switch.omnibattery_notify_plan_warning</code>)</td>
+<td>Waiting for prices, no slots, safe mode, postponed</td>
 </tr>
 <tr>
-<td>Modes</td>
-<td><strong>Notifications: Modes</strong> (<code>switch.omnibattery_notify_modes</code>)</td>
-<td>Manual mode active, predictive charging turned off, weekly charge without enough sun</td>
+<td>Charging started</td>
+<td><strong>Notifications: Charging Started</strong> (<code>switch.omnibattery_notify_execution</code>)</td>
+<td>Charge started</td>
+</tr>
+<tr>
+<td>Slot confirmed</td>
+<td><strong>Notifications: Slot Confirmed</strong> (<code>switch.omnibattery_notify_slot_confirmed</code>)</td>
+<td>The check before a price slot confirms it is still needed</td>
+</tr>
+<tr>
+<td>Manual mode</td>
+<td><strong>Notifications: Manual Mode</strong> (<code>switch.omnibattery_notify_modes</code>)</td>
+<td>Manual mode active</td>
+</tr>
+<tr>
+<td>Predictive charging off</td>
+<td><strong>Notifications: Predictive Charging Off</strong> (<code>switch.omnibattery_notify_predictive_off</code>)</td>
+<td>Predictive charging turned off</td>
+</tr>
+<tr>
+<td>Weekly full charge</td>
+<td><strong>Notifications: Weekly Full Charge</strong> (<code>switch.omnibattery_notify_weekly_charge</code>)</td>
+<td>Weekly charge without enough sun</td>
+</tr>
+<tr>
+<td>EV charging plan</td>
+<td><strong>Notifications: EV Charging Plan</strong> (<code>switch.omnibattery_notify_ev_plan</code>)</td>
+<td>The car's grid charging plan (see <a href="../ev-chargers/">EV chargers</a>)</td>
 </tr>
 <tr>
 <td>Health</td>
@@ -3481,7 +3590,7 @@
 </tr>
 </tbody>
 </table>
-<p>Turning a switch off skips that category and dismisses its notifications currently shown. Evaluations, the schedule and the decision attributes keep working. After the update, Plan Info and Execution start with the value the <strong>Charge Plan</strong> switch had; Modes starts on. The Charge Plan, Plan Info and Execution switches exist when predictive charging is configured; Modes is always available. The evening re-evaluation publishes the plan notification, so it follows the plan category (Charge plan or Plan info).</p>
+<p>Turning a switch off skips that category and dismisses its notifications currently shown. Evaluations, the schedule and the decision attributes keep working. After the update, Plan Info, Charging Started and EV Charging Plan start with the value the <strong>Charge Plan</strong> switch had, and Manual Mode starts on. A switch split from another starts with that one's value: Plan Warnings from Plan Info, Slot Confirmed from Charging Started, Predictive Charging Off and Weekly Full Charge from Manual Mode (which was <strong>Notifications: Modes</strong>). The Charge Plan, Plan Info, Plan Warnings, Charging Started, Slot Confirmed and Predictive Charging Off switches exist when predictive charging is configured; EV Charging Plan when an EV charger is configured; Manual Mode and Weekly Full Charge are always available. The evening re-evaluation publishes the plan notification, so it follows the plan category (Charge plan, Plan info or Plan warnings).</p>
 <p>Notifications use the language of Home Assistant (English, Spanish, Catalan, German, French or Dutch; English otherwise). Persistent notifications are not per user, so every profile sees the server language. Slots on another day show the date, for example <code>Wed 25 · 05:00–06:00</code>, in order, and the charge slots of the plan appear in a table (Slot | Price | Energy). The plan notification also shows an estimated saving compared with buying that energy when it is used; it is an estimate based on the plan, not a measure of what finally happened.</p>
 <p><img alt="Predictive charging notification" src="../../assets/screenshots/configuration/predictive-charging/notification-example.png" style="display: block; margin: 0 auto;" width="500" /></p>
 </details>

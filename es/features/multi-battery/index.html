@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -2294,6 +2378,34 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prioridad-entre-baterias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prioridad entre baterías
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prioridad entre baterías">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bateria-de-respaldo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mantener llena una batería de respaldo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3225,6 +3337,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#prioridad-entre-baterias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prioridad entre baterías
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Prioridad entre baterías">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#bateria-de-respaldo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mantener llena una batería de respaldo
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#si-no-funciona" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3403,14 +3543,56 @@
 <li>Abre <strong>Ajustes → Dispositivos y servicios → Omnibattery → Configurar</strong>.</li>
 <li>Añade o revisa cada batería en la sección de configuración de baterías.</li>
 <li>Termina el formulario y deja que la integración se recargue.</li>
-<li>Abre el panel de Omnibattery y revisa <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, <strong>Manual Battery Control</strong>, <strong>Primary Battery</strong> y <strong>Charge Priority</strong>.</li>
+<li>Abre el panel de Omnibattery y revisa <strong>Allow Charge</strong>, <strong>Allow Discharge</strong>, <strong>Manual Battery Control</strong> y, en la tarjeta <em>Prioridad entre baterías</em>, <strong>Primary Battery</strong> y <strong>Charge Priority</strong>.</li>
 </ol>
 <p>Este comportamiento es automático cuando la entrada de configuración contiene varias baterías; no hay un interruptor independiente para varias baterías.</p>
 <p><img alt="Estado de varias baterías en Home Assistant" src="../../../assets/screenshots/features/multi-battery-entities.png" style="display: block; margin: 0 auto;" width="700" /></p>
 <h2 id="que-veras">Qué verás<a class="headerlink" href="#que-veras" title="Permanent link">&para;</a></h2>
 <p><strong>Active Batteries</strong> identifica las baterías que están cargando, descargando, en reposo o bajo control manual. <strong>Non-Responsive Batteries</strong> identifica exclusiones temporales. <strong>Integration Status</strong> expone bloqueadores globales y por batería.</p>
-<p>Cada batería tiene <strong>Allow Charge</strong>, <strong>Allow Discharge</strong> y <strong>Manual Battery Control</strong>. Las instalaciones con varias baterías también muestran <strong>Primary Battery</strong> y <strong>Charge Priority</strong>. Los opcionales <strong>System Max Charge Power</strong> y <strong>System Max Discharge Power</strong> limitan la solicitud combinada cuando se configuran límites de potencia del sistema.</p>
-<p>La selección automática normalmente prefiere mayor SOC para descargar y menor SOC para cargar. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.</p>
+<p>Cada batería tiene <strong>Allow Charge</strong>, <strong>Allow Discharge</strong> y <strong>Manual Battery Control</strong>. Las instalaciones con varias baterías también tienen <strong>Primary Battery</strong>, <strong>Discharge Last</strong> y <strong>Charge Priority</strong>; el panel las muestra, en la tarjeta <em>Prioridad entre baterías</em>, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales <strong>System Max Charge Power</strong> y <strong>System Max Discharge Power</strong> limitan la solicitud combinada cuando se configuran límites de potencia del sistema.</p>
+<p>La selección automática normalmente prefiere mayor SOC para descargar y, para cargar, la batería que más horas necesita para llenarse. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.</p>
+<h2 id="prioridad-entre-baterias">Prioridad entre baterías<a class="headerlink" href="#prioridad-entre-baterias" title="Permanent link">&para;</a></h2>
+<p>La tarjeta del panel con este nombre es para instalaciones con baterías de distinta marca, modelo o potencia, o con alguna que solo se lee. Aparece en esos casos, y siempre que alguno de sus ajustes ya no esté en su valor por defecto. Dos baterías iguales en automático no la ven; las entidades siguen existiendo en el dispositivo del sistema.</p>
+<p>Con los valores por defecto no hace falta tocar nada: el orden automático ya tiene en cuenta las diferencias entre las baterías.</p>
+<table>
+<thead>
+<tr>
+<th>Ajuste</th>
+<th>En automático o apagado</th>
+<th>Cuándo cambiarlo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Prioridad de carga</strong> (Charge Priority)</td>
+<td>Empieza la batería que más horas necesita para llenarse, y un excedente que da para varias se reparte según el hueco de cada una, para que terminen a la vez; cada una recibe al menos 200 W, o su propio límite si es menor. En un día cuyo excedente cabe en una batería acoplada en continua, esa va primero</td>
+<td>Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Decide quién arranca mientras el excedente no da para todas</td>
+</tr>
+<tr>
+<td><strong>Batería principal</strong> (Primary Battery)</td>
+<td>Descarga primero la más llena</td>
+<td>Quieres que una batería atienda la casa mientras baste con una sola. Hace más ciclos que las demás</td>
+</tr>
+<tr>
+<td><strong>Descargar la última</strong> (Discharge Last)</td>
+<td>Ninguna batería se deja para el final</td>
+<td>Quieres que una batería, por ejemplo la de respaldo, descargue después de todas las demás. Es un orden, no una reserva: entra cuando la demanda pasa del 95 % de lo que dan las demás, no en el punto de eficiencia que siguen las otras (con baterías de 2500 W, por encima de unos 2375 W con una delante y de 4750 W con dos; sale por debajo del 85 %, pasados 2 minutos), y entonces toma su parte como las demás. Esa parte va según su potencia: una batería grande detrás de otra pequeña lleva la mayor parte de la carga en cuanto entra. También descarga cuando es la única por encima de su mínimo. Si también es la <strong>Batería principal</strong>, manda la principal</td>
+</tr>
+<tr>
+<td><strong>Anticipar la demanda real</strong> (Feed the real demand forward)</td>
+<td>Apagado</td>
+<td>Otro regulador comparte el contador, normalmente un inversor híbrido en autoconsumo, y hace el trabajo antes de que Omnibattery vea una desviación, de modo que una batería no llega a funcionar. Comprueba <code>feedforward_w</code> en el interruptor antes de activarlo</td>
+</tr>
+<tr>
+<td><strong>Prioridad de carga con baterías no controladas</strong></td>
+<td>Sin prioridad</td>
+<td>Solo con una batería a la que Omnibattery no da órdenes. Consulta <a href="../../configuration/batteries/generic-ha/#quien-carga-primero">Quién carga primero</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="bateria-de-respaldo">Mantener llena una batería de respaldo<a class="headerlink" href="#bateria-de-respaldo" title="Permanent link">&para;</a></h3>
+<p>Para tener una batería lo más llena posible cuando se va la red, elígela en <strong>Prioridad de carga</strong> y en <strong>Descargar la última</strong>. Se llena la primera con el excedente y es la última en atender la casa. Deja la <strong>Batería principal</strong> en automático o elige otra: elegir ahí la de respaldo la vuelve a poner la primera.</p>
+<p>Así llega más llena, pero no aparta energía. Un consumo grande, o que las demás lleguen a su mínimo, la sigue descargando.</p>
 <h2 id="si-no-funciona">Si no funciona<a class="headerlink" href="#si-no-funciona" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3889,7 +4071,7 @@
 </table>
 <h2 id="prioridades-de-seleccion">Prioridades de selección<a class="headerlink" href="#prioridades-de-seleccion" title="Permanent link">&para;</a></h2>
 <h3 id="descarga">Descarga<a class="headerlink" href="#descarga" title="Permanent link">&para;</a></h3>
-<p><strong>Mayor SOC primero</strong>: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema.</p>
+<p><strong>Mayor SOC primero</strong>: la batería más cargada descarga primero para equilibrar el estado de carga en el sistema. Una <strong>Batería principal</strong> va por delante, y una batería en <strong>Descargar la última</strong> va detrás; esta no sigue el punto de cruce de eficiencia y solo entra por encima del 95 % de la potencia de las demás.</p>
 <h3 id="carga">Carga<a class="headerlink" href="#carga" title="Permanent link">&para;</a></h3>
 <p><strong>Menor SOC primero</strong>: la batería menos cargada recibe energía primero.</p>
 <h2 id="histeresis">Histéresis<a class="headerlink" href="#histeresis" title="Permanent link">&para;</a></h2>
@@ -3989,7 +4171,7 @@
 </ul>
 <h2 id="exclusion-de-bateria-sin-respuesta">Exclusión de batería sin respuesta<a class="headerlink" href="#exclusion-de-bateria-sin-respuesta" title="Permanent link">&para;</a></h2>
 <p>Cuando una batería no entrega de forma constante la potencia ordenada —por ejemplo, por un fallo de comunicación Modbus o una respuesta de autoprotección del firmware— la integración la detecta y la retira temporalmente del grupo activo.</p>
-<p>Una batería se marca como sin respuesta cuando su salida medida es inferior al 5% de la consigna durante <strong>3 ciclos de control consecutivos</strong>. Una vez marcada, entra en una <strong>ventana de exclusión de 5 minutos</strong> en la que no recibe órdenes nuevas y las baterías restantes absorben su parte de carga. Cuando expira la ventana, el contador de fallos se reinicia y la batería vuelve a ser elegible.</p>
+<p>Una batería se marca como sin respuesta cuando su salida medida es inferior al 10% de la consigna durante <strong>3 ciclos de control consecutivos</strong>. Una vez marcada, entra en una <strong>ventana de exclusión de 5 minutos</strong> en la que no recibe órdenes nuevas y las baterías restantes absorben su parte de carga. Cuando expira la ventana, el contador de fallos se reinicia y la batería vuelve a ser elegible.</p>
 <p>Las negativas a descargar con SOC bajo están exentas. En o por debajo de <strong>20% SOC</strong> (o justo por encima del SOC mínimo configurado), el BMS puede cortar la descarga por sí mismo —por ejemplo, una celda débil que cae bajo carga— aunque el SOC informado siga por encima del mínimo. La batería confirma la orden pero entrega 0 W; se trata como un corte esperado del BMS y no como un fallo, así que sigue en el grupo. Esto refleja el manejo de corte del BMS a SOC alto en el lado de carga.</p>
 <p>Este mecanismo evita que una sola batería defectuosa degrade silenciosamente el rendimiento del sistema sin alarmas ni intervención manual.</p>
 </details>

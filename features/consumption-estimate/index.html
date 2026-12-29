@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1038,6 +1038,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../configuration/batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../configuration/batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1416,6 +1444,62 @@
     
   
     Excluded devices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed EV charger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration/evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3215,7 +3299,7 @@
 <p>Make the most of solar by letting Omnibattery learn how much energy your home uses and when it uses it. The estimate is automatic; it helps predictive charging and <a href="../solar-charge-delay/">Solar Charge Delay</a> decide whether stored energy and expected solar can cover demand.</p>
 <h2 id="do-i-need-it">Do I need it?<a class="headerlink" href="#do-i-need-it" title="Permanent link">&para;</a></h2>
 <p><strong>Use it if</strong> you use predictive charging or Solar Charge Delay and want those features to account for your household's normal routine.</p>
-<p><strong>You do not need to manage it</strong> when your recent consumption is representative. Intervene only for holidays, meter outages, or unusual days that should not influence future forecasts.</p>
+<p><strong>You do not need to manage it</strong> when your recent consumption is representative. Intervene only for holidays, meter outages, days with guests, or unusual days that should not influence future forecasts.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Configure a working grid sensor and battery. Omnibattery derives household demand from the same measurements used by the energy-flow diagram.</li>
@@ -3229,6 +3313,7 @@
 <li>Let the integration collect representative daily use. <strong>Expected Home Consumption Profile</strong> shows when the learned profile is ready.</li>
 <li>Turn on <strong>Vacation Mode</strong> on the Omnibattery System device while your normal routine is interrupted. Turn it off when the household returns to normal.</li>
 <li>To remove a past unusual day, open <strong>Developer tools → Actions</strong>, run <strong>Omnibattery: Exclude consumption days</strong>, and choose the first and last local date to ignore.</li>
+<li>When you know a day will use more than usual (guests, a big dinner), run <strong>Omnibattery: Set extra consumption</strong> with the date and the additional kWh, before the cheap hours end.</li>
 </ol>
 <p>Vacation Mode pauses only learning. Physical energy counters, the real-consumption chart, and battery control continue normally. Excluded periods are remembered, so Recorder backfill cannot add them again.</p>
 <p><img alt="Consumption learning attributes" src="../../assets/screenshots/features/consumption-estimate-attributes.png" style="display: block; margin: 0 auto;" width="700" /></p>
@@ -3295,7 +3380,7 @@
 <p>Charging windows do not pause learning. At <code>23:55</code> local time, Omnibattery stores the full-day accumulator if it is at least <code>1.5 kWh</code>, then the accumulator resets at midnight. It keeps the latest <code>7</code> daily entries and averages them:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>expected_consumption = Σ(daily_consumption) / number_of_days
 </code></pre></div>
-<p>Missing startup entries use <code>5.0 kWh</code> until Recorder backfill or a real capture replaces them. Backfill integrates <strong>Home Consumption</strong> over each missing local day, including excluded/additional-device adjustments. Histories from older versions that covered only charging windows are discarded and rebuilt so partial-day and full-day totals are never mixed.</p>
+<p>Until Recorder backfill or a real capture replaces them, missing startup days count as 80 % of the batteries' total capacity (5.0 kWh while the capacity is unknown); <code>daily_consumption_history</code> still lists them as <code>5.0</code>. Backfill integrates <strong>Home Consumption</strong> over each missing local day, including excluded/additional-device adjustments. Histories from older versions that covered only charging windows are discarded and rebuilt so partial-day and full-day totals are never mixed.</p>
 <p>Example:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Daily totals: 5.0, 5.1, 5.3, 4.8, 4.9, 6.3, 6.0 kWh
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Expected consumption = 37.4 / 7 = 5.34 kWh
@@ -3314,6 +3399,16 @@
 <a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">end_date</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-09-07"</span><span class="w">  </span><span class="c1"># optional; defaults to start_date</span>
 </code></pre></div>
 <p>Deleting a day manually from <code>.storage</code> does not exclude it: backfill treats it as missing and restores it.</p>
+<p><strong>Set extra consumption</strong> adds energy to the forecast of one day without touching what is learned. Give only the energy on top of the usual load:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">action</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">omnibattery.set_extra_consumption</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">data</span><span class="p">:</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">date</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-12-24"</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">energy_kwh</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">start_time</span><span class="p">:</span><span class="w"> </span><span class="s">"19:00:00"</span><span class="w">  </span><span class="c1"># optional; defaults to the start of the day, or to now if it is today</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">end_time</span><span class="p">:</span><span class="w"> </span><span class="s">"23:30:00"</span><span class="w">  </span><span class="c1"># optional; defaults to the end of the day</span>
+</code></pre></div>
+<p>The energy follows the usual shape of those hours, so give the hours when you know them: without them, part of it lands in the night. An end earlier than the start is taken as the next day. Each date holds one value: calling the action again replaces it, and <code>0</code> removes it. It survives restarts and expires on its own; the pending ones are in the <code>extra_consumption</code> attribute of <strong>Expected Home Consumption Profile</strong>.</p>
+<p>The plan is recalculated at once, but it only buys more from the grid when that pays: with the same price all day, storing energy only adds losses. The day itself is learned with its real consumption, so part of the extra shows up in the forecast of the same weekday for the next weeks; run <strong>Exclude consumption days</strong> afterwards to avoid it.</p>
 <p>An immature profile falls back to the legacy daily estimate or a current-rate estimate, depending on the requesting feature. Recorder backfill runs in the background with one query per configured source. Raw profile data is isolated in <code>omnibattery.&lt;entry_id&gt;.consumption_profile</code>. Changing a source or load adjustment breaks sample continuity and fills missing days again. A Home Assistant timezone change re-bins stored days; the two edge dates keep their partial hours and are fetched again. Only a stored timezone that no longer exists forces a fresh profile.</p>
 <p><code>sensor.omnibattery_expected_home_consumption_profile</code> exposes the interval and hourly forecast, source, maturity, coverage, and fallback metadata. <code>sensor.omnibattery_consumption_profile_capture</code> exposes today's raw capture through <code>hourly_capture_kwh</code>, <code>interval_capture_kwh</code>, and <code>interval_coverage_s</code>; it resets on the next local day. The integration diagnostics include a bounded day-level learning summary.</p>
 <p>This household profile is separate from the solar temporal profile. Household learning estimates absolute demand by local time; the solar profile learns a normalized daylight shape from direct solar power. Neither changes the forecast energy budget.</p>

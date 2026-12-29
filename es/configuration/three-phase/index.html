@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../../../assets/logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
       
     
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1147,6 +1147,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../batteries/dyness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dyness AquaVolt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../batteries/hoymiles/" class="md-nav__link">
         
   
@@ -1528,6 +1556,62 @@
     
   
     Dispositivos excluidos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ev-chargers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cargador VE gestionado
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evcc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    evcc
   
 
     
@@ -3147,9 +3231,9 @@
 <ol>
 <li>Abra <strong>Configuración → Dispositivos y servicios → Omnibattery → Configurar → Sensores</strong> y habilite <strong>Protección de corriente trifásica</strong>.</li>
 <li>Para cada fase protegida, seleccione su <strong>sensor de corriente de red L1/L2/L3</strong> e ingrese el <strong>tamaño de fusible L1/L2/L3 (A)</strong> correspondiente. Deje ambos campos vacíos para una fase no utilizada.</li>
-<li>En la configuración de cada batería, establezca <strong>Fase física de la batería</strong> en su conductor real. Elija <strong>Sin asignar</strong> solo cuando la batería esté fuera del diseño de fase protegida.</li>
+<li>En la configuración de cada batería, establezca <strong>Fase física de la batería</strong> en su conductor real. Elija <strong>Sin asignar</strong> solo cuando la batería esté fuera del diseño de fase protegida. Un <a href="../ev-chargers/">cargador VE gestionado</a> monofásico tiene su propia fase en <strong>Cargadores VE → Cargador</strong>: sin ella, ningún límite de fase se aplica al coche.</li>
 <li>Finalice la configuración, luego active <strong>Protección de corriente trifásica</strong> desde el panel de Omnibattery o la página del dispositivo.</li>
-<li>Confirme que el <strong>Estado de protección trifásica</strong> informe <strong>Activo</strong> bajo carga normal.</li>
+<li>Confirme que el <strong>Estado de protección trifásica</strong> informe <strong>Activa</strong> bajo carga normal.</li>
 </ol>
 <h2 id="lo-que-veras">lo que veras<a class="headerlink" href="#lo-que-veras" title="Permanent link">&para;</a></h2>
 <p><strong>Estado de protección trifásica</strong> muestra uno de estos estados:</p>
@@ -3162,19 +3246,23 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Desactivado</strong></td>
+<td><strong>Desactivada</strong></td>
 <td>El interruptor de protección de tiempo de ejecución está apagado</td>
 </tr>
 <tr>
-<td><strong>Activo</strong></td>
+<td><strong>Sin configurar</strong></td>
+<td>El interruptor está encendido pero no se protege nada: ninguna fase tiene a la vez sensor de corriente y tamaño de fusible, o ninguna batería está asignada a una que los tenga y no hay <a href="../ev-chargers/">cargador de coche gestionado</a></td>
+</tr>
+<tr>
+<td><strong>Activa</strong></td>
 <td>Los sensores de fase configurados están en buen estado y no se está reduciendo ningún comando de batería</td>
 </tr>
 <tr>
-<td><strong>Limitación de baterías</strong></td>
+<td><strong>Limitando baterías</strong></td>
 <td>Se está limitando al menos un comando automático de batería</td>
 </tr>
 <tr>
-<td><strong>Degradado / A prueba de fallos</strong></td>
+<td><strong>Degradada / modo seguro</strong></td>
 <td>Una fase configurada no puede proporcionar una lectura actual válida</td>
 </tr>
 </tbody>
@@ -3191,7 +3279,7 @@
 </thead>
 <tbody>
 <tr>
-<td>El estado es <strong>Degradado/A prueba de fallos</strong></td>
+<td>El estado es <strong>Degradada / modo seguro</strong></td>
 <td>Falta un sensor de corriente configurado, está obsoleto, no está disponible, no es numérico o está en la unidad incorrecta</td>
 <td>Compruebe que la entidad informe un valor numérico nuevo en <code>A</code> o <code>mA</code></td>
 </tr>
