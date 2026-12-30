@@ -94,8 +94,85 @@ _AVOID = (
 )
 
 
-def detect_charger_entities(entries, states) -> dict[str, str | None]:
-    """Best match per role among a device's registry entries; the user checks it next."""
+# Known integrations, read from their source in 2026-12: role -> (entity domain, the key the
+# integration gives the entity), so nothing is guessed. A role left out stays empty: the word
+# match is not used for them. "switch_inverted": its only switch pauses (on = paused).
+# Left out on purpose: Wallbox's status ("Ready" there is a charger with no car) and the
+# per-phase current sensors, which no single field can take.
+_KNOWN: dict[str, dict[str, Any]] = {
+    "v2c": {
+        "current_entity": ("number", "intensity"), "power_sensor": ("sensor", "charge_power"),
+        "switch_entity": ("switch", "paused"), "switch_inverted": True,
+        "status_sensor": ("binary_sensor", "connected"),
+        "session_energy_sensor": ("sensor", "charge_energy"),
+    },
+    "wallbox": {
+        "current_entity": ("number", "maximum_charging_current"),
+        "power_sensor": ("sensor", "charging_power"), "switch_entity": ("switch", "pause_resume"),
+        "session_energy_sensor": ("sensor", "added_energy"),
+    },
+    "peblar": {
+        "current_entity": ("number", "charge_current_limit"), "power_sensor": ("sensor", "power_total"),
+        "switch_entity": ("switch", "charge"), "status_sensor": ("sensor", "cp_state"),
+        "current_sensor": ("sensor", "current_total"),
+        "session_energy_sensor": ("sensor", "energy_session"),
+    },
+    # The charger's own maximum: "available_current" is the installation's, and writes to it fail.
+    "zaptec": {
+        "current_entity": ("number", "charger_max_current"),
+        "power_sensor": ("sensor", "total_charge_power"),
+        "switch_entity": ("switch", "charger_operation_mode"),
+        "status_sensor": ("sensor", "charger_operation_mode"),
+        "session_energy_sensor": ("sensor", "total_charge_power_session"),
+    },
+    "alfen_wallbox": {
+        "current_entity": ("number", "main_normal_max_current_socket_1"),
+        "power_sensor": ("sensor", "active_power_total_socket_1"),
+        "status_sensor": ("sensor", "status_socket_1"),
+        "session_energy_sensor": ("sensor", "session_energy"),
+    },
+}
+# Checked on a real charger through its integration: their setup does not show the entity
+# fields. None yet: until then the fields come filled in for the user to check.
+_VERIFIED: frozenset[str] = frozenset()
+
+
+def _known_entities(entries) -> dict[str, Any] | None:
+    """The roles of a known integration's device, each found by its key; None for any other."""
+    platform = next((p for p in (getattr(e, "platform", None) for e in entries) if p in _KNOWN), None)
+    if platform is None:
+        return None
+    table = _KNOWN[platform]
+    own = [
+        e for e in entries
+        if getattr(e, "platform", None) == platform and not getattr(e, "disabled_by", None)
+    ]
+    found: dict[str, Any] = dict.fromkeys(_ROLES)
+    for role in _ROLES:
+        if role not in table:
+            continue
+        domain, key = table[role]
+        same = [e for e in own if e.entity_id.split(".")[0] == domain]
+        # By translation key; the unique id carries the key where the integration sets none.
+        hits = [e for e in same if e.translation_key == key] or [
+            e for e in same
+            if str(e.unique_id or "").endswith((f"_{key}", f"-{key}"))
+            or str(e.unique_id or "").startswith(f"{key}-")
+        ]
+        if len(hits) == 1:
+            found[role] = hits[0].entity_id
+    found["switch_inverted"] = bool(table.get("switch_inverted") and found["switch_entity"])
+    found["integration"] = platform
+    return found
+
+
+def detect_charger_entities(entries, states) -> dict[str, Any]:
+    """The entity per role among a device's registry entries; the user checks it next.
+
+    A known integration gets them by key; any other, the best match by words."""
+    known = _known_entities(entries)
+    if known is not None:
+        return known
     found: dict[str, str | None] = dict.fromkeys(_ROLES)
     for role, (domains, kind, words, minimum) in _ROLES.items():
         scored = []
@@ -402,6 +479,12 @@ class ChargerOptionsFlowMixin:
             if self._charger_backend == BACKEND_ENTITY and device_id:
                 entries = er.async_entries_for_device(er.async_get(self.hass), device_id)
                 self._charger_detected = detect_charger_entities(entries, self.hass.states)
+            self._charger_hide_entities = bool(
+                self._charger_detected.get("integration") in _VERIFIED
+                and not current.get("charger_key")
+                and self._charger_detected.get("current_entity")
+                and self._charger_detected.get("power_sensor")
+            )
             if self._charger_backend == BACKEND_OCPP16 and not current.get("charge_point_id"):
                 return await self.async_step_charger_ocpp()
             return await self.async_step_charger_edit()
@@ -449,7 +532,11 @@ class ChargerOptionsFlowMixin:
             self.config_entry.data.get(sensor) for sensor, _fuse in PHASE_CONFIG.values()
         )
         errors: dict[str, str] = {}
+        detected = getattr(self, "_charger_detected", {})
+        hide = getattr(self, "_charger_hide_entities", False)
         if user_input is not None:
+            if hide:  # not on the form: the entities are the ones found by key
+                user_input = {**{k: detected[k] for k in ENTITY_FIELDS if detected.get(k)}, **user_input}
             data = {
                 **user_input,
                 "phases": int(user_input["phases"]),
@@ -464,8 +551,17 @@ class ChargerOptionsFlowMixin:
                 max(float(current.get("safe_current_a", 6)), data["min_current_a"]),
                 data["max_current_a"],
             )
+            if backend == BACKEND_ENTITY:
+                # A pause switch is known only from the table, or kept from the stored charger.
+                pause = {
+                    detected.get("switch_entity") if detected.get("switch_inverted") else None,
+                    current.get("switch_entity") if current.get("switch_inverted") else None,
+                }
+                data["switch_inverted"] = data.get("switch_entity") in pause - {None}
             errors = validate_charger(
                 data, three_phase, self.hass, new=not current.get("charger_key"))
+            if errors.keys() & ENTITY_FIELDS:
+                self._charger_hide_entities = hide = False  # the user has to see them to fix them
             if not errors:
                 # charger_key is immutable: IDs, entities and history hang on it.
                 key = current.get("charger_key") or slugify(data["name"]) or "charger"
@@ -488,7 +584,7 @@ class ChargerOptionsFlowMixin:
 
         # A picked device overrides the stored entities, unmatched roles included.
         # After an error, only what was submitted: a field the user emptied stays empty.
-        c = {**current, **getattr(self, "_charger_detected", {})} if user_input is None else user_input
+        c = {**current, **detected} if user_input is None else user_input
         seen = _seen_stations(self.hass, self.config_entry) if backend == BACKEND_OCPP16 else []
         if user_input is None and seen and not c.get("charge_point_id"):
             c = {**c, "charge_point_id": seen[0]}
@@ -511,7 +607,10 @@ class ChargerOptionsFlowMixin:
             vol.Required("max_current_a", default=c.get("max_current_a", max_a)): _number(1, 80, 1, "A"),
             vol.Optional("outside_grid_meter", default=bool(c.get("outside_grid_meter", False))): bool,
         })
-        schema = vol.Schema({k: v for k, v in schema.schema.items() if _shown(str(k), backend, show_phase)})
+        schema = vol.Schema({
+            k: v for k, v in schema.schema.items()
+            if _shown(str(k), backend, show_phase) and not (hide and str(k) in ENTITY_FIELDS)
+        })
         return self.async_show_form(step_id="charger_edit", data_schema=schema, errors=errors or None)
 
     async def async_step_charger_advanced(self, user_input=None):

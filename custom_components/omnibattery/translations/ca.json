@@ -1982,7 +1982,7 @@
           "name": "El nom que veuràs al tauler.",
           "current_entity": "L'entitat que fixa el corrent de càrrega, en A.",
           "power_sensor": "La potència que està consumint el carregador, en W o kW.",
-          "switch_entity": "Encès ha de voler dir carregant: no triïs un interruptor de pausa. Cal si el corrent de càrrega no accepta 0 A.",
+          "switch_entity": "Encès ha de voler dir carregant. Un interruptor de pausa només val si l'ha omplert Omnibattery: sap que aquest funciona al revés. Cal si el corrent de càrrega no accepta 0 A.",
           "status_sensor": "Diu si hi ha un cotxe endollat. Sense ell, Omnibattery suposa que sempre n'hi ha un.",
           "current_sensor": "Els ampers que consumeix de debò el cotxe. Sense ell, es calculen a partir de la potència.",
           "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, la càrrega no s'atura en arribar a «Energia a afegir».",

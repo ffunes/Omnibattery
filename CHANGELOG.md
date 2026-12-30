@@ -10,6 +10,7 @@
 
 - **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*. With OCPP, the setup shows the address to put in the charger and fills in its ID when it calls.
 - **EV charger setup checks what you picked**: an entity in the wrong unit is refused, and so is a new charger whose entities give no value. *EV chargers* shows the charger's state and power.
+- **EV charger entities found by the integration's own keys** (D#1136): for V2C, Wallbox, Peblar, Zaptec and Alfen, picking the charger's device fills in the right entities instead of guessing by name. The V2C pause switch now works.
 
 ## [2.1.0] - 2026-12-29
 

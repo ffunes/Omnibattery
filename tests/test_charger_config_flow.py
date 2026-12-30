@@ -503,8 +503,12 @@ TRYDAN = [
 ]
 
 
-def _device(rows):
-    entries = [SimpleNamespace(entity_id=e, translation_key=k, original_name=n) for e, k, n, _ in rows]
+def _device(rows, platform=None):
+    entries = [
+        SimpleNamespace(entity_id=e, translation_key=k, original_name=n, platform=platform,
+                        unique_id=None, disabled_by=None)
+        for e, k, n, _ in rows
+    ]
     states = {e: SimpleNamespace(state="16", attributes=a) for e, _, _, a in rows}
     return entries, states
 
@@ -519,6 +523,158 @@ def test_detects_the_trydan_entities():
         "current_sensor": None,
         "session_energy_sensor": "sensor.evse_energia_de_carga",
     }
+
+
+def _trydan_by_integration():
+    entries, states = _device(TRYDAN, "v2c")
+    next(e for e in entries if e.entity_id == "binary_sensor.evse_cloud").platform = "other"
+    return entries, states
+
+
+def test_a_known_integration_is_read_by_its_keys_not_by_words():
+    entries, states = _trydan_by_integration()
+    assert charger_flow.detect_charger_entities(entries, states) == {
+        "current_entity": "number.evse_intensidad",  # not its minimum or maximum
+        "power_sensor": "sensor.evse_potencia_de_carga",
+        "switch_entity": "switch.evse_pausar_sesion", "switch_inverted": True,  # on = paused
+        "status_sensor": "binary_sensor.evse_conectado",  # the cloud link is not V2C's
+        "current_sensor": None,
+        "session_energy_sensor": "sensor.evse_energia_de_carga",
+        "integration": "v2c",
+    }
+
+
+def _registry(platform, *rows):
+    """Registry entries ``(entity_id, translation_key, unique_id[, disabled_by])`` of one integration."""
+    return [
+        SimpleNamespace(entity_id=row[0], translation_key=row[1], unique_id=row[2], platform=platform,
+                        original_name=None, disabled_by=row[3] if len(row) > 3 else None)
+        for row in rows
+    ]
+
+
+@pytest.mark.parametrize("entries,expected", [
+    # Zaptec (D#1136): the charger's own maximum, never the installation's or the minimum.
+    (_registry(
+        "zaptec",
+        ("number.go_max_stroom", "charger_max_current", "abc-1_charger_max_current"),
+        ("number.go_min_stroom", "charger_min_current", "abc-1_charger_min_current"),
+        ("number.huis_beschikbare_stroom", "available_current", "inst-9_available_current"),
+        ("sensor.go_toegewezen_stroom", "allocated_charge_current", "abc-1_allocated_charge_current"),
+        ("sensor.go_vermogen", "total_charge_power", "abc-1_total_charge_power"),
+        ("sensor.go_sessie", "total_charge_power_session", "abc-1_total_charge_power_session"),
+        ("sensor.go_modus", "charger_operation_mode", "abc-1_charger_operation_mode"),
+        ("switch.go_laden", "charger_operation_mode", "abc-1_charger_operation_mode"),
+     ), {"current_entity": "number.go_max_stroom", "power_sensor": "sensor.go_vermogen",
+         "switch_entity": "switch.go_laden", "status_sensor": "sensor.go_modus", "current_sensor": None,
+         "session_energy_sensor": "sensor.go_sessie", "switch_inverted": False, "integration": "zaptec"}),
+    # Wallbox: its status is left out on purpose.
+    (_registry(
+        "wallbox",
+        ("number.wb_max", "maximum_charging_current", "max_charging_current-123"),
+        ("sensor.wb_power", "charging_power", "charging_power-123"),
+        ("sensor.wb_status", "status_description", "status_description-123"),
+        ("sensor.wb_added", "added_energy", "added_energy-123"),
+        ("switch.wb_pause", "pause_resume", "paused-123"),
+     ), {"current_entity": "number.wb_max", "power_sensor": "sensor.wb_power",
+         "switch_entity": "switch.wb_pause", "status_sensor": None, "current_sensor": None,
+         "session_energy_sensor": "sensor.wb_added", "switch_inverted": False, "integration": "wallbox"}),
+    # Peblar: the power has no translation key, and its current sensor is disabled.
+    (_registry(
+        "peblar",
+        ("number.p_limit", "charge_current_limit", "SN1_charge_current_limit"),
+        ("sensor.p_power", None, "SN1_power_total"),
+        ("sensor.p_power_l1", "power_phase_1", "SN1_power_phase_1"),
+        ("sensor.p_state", "cp_state", "SN1_cp_state"),
+        ("sensor.p_current", None, "SN1_current_total", "integration"),
+        ("sensor.p_session", "energy_session", "SN1_energy_session"),
+        ("sensor.p_lifetime", "energy_total", "SN1_energy_total"),
+        ("switch.p_charge", "charge", "SN1_charge"),
+     ), {"current_entity": "number.p_limit", "power_sensor": "sensor.p_power",
+         "switch_entity": "switch.p_charge", "status_sensor": "sensor.p_state", "current_sensor": None,
+         "session_energy_sensor": "sensor.p_session", "switch_inverted": False, "integration": "peblar"}),
+    # Alfen: no translation keys on the number and the power, and no switch (0 A pauses).
+    (_registry(
+        "alfen_wallbox",
+        ("number.a_socket", None, "ID7_main_normal_max_current_socket_1"),
+        ("number.a_station", None, "ID7_max_station_current"),
+        ("sensor.a_power", None, "ID7-active_power_total_socket_1"),
+        ("sensor.a_status", None, "ID7-status_socket_1"),
+        ("sensor.a_session", "session_energy", "ID7-session_energy"),
+     ), {"current_entity": "number.a_socket", "power_sensor": "sensor.a_power", "switch_entity": None,
+         "status_sensor": "sensor.a_status", "current_sensor": None,
+         "session_energy_sensor": "sensor.a_session", "switch_inverted": False,
+         "integration": "alfen_wallbox"}),
+], ids=["zaptec", "wallbox", "peblar", "alfen"])
+def test_each_known_integration_gets_the_entity_of_every_role(entries, expected):
+    assert charger_flow.detect_charger_entities(entries, {}) == expected
+
+
+def test_a_known_integration_with_the_wrong_device_guesses_nothing():
+    # Zaptec's installation device: the word match used to offer one of its settings.
+    entries = _registry(
+        "zaptec",
+        ("number.huis_beschikbare_stroom", "available_current", "inst-9_available_current"),
+        ("number.huis_3_naar_1_fase", "three_to_one_phase_switch_current", "inst-9_three_to_one_phase_switch_current"),
+    )
+    found = charger_flow.detect_charger_entities(entries, {})
+    assert found["current_entity"] is None and found["power_sensor"] is None
+
+
+async def _trydan_flow(monkeypatch, data=None):
+    entries, states = _trydan_by_integration()
+    monkeypatch.setattr(charger_flow.er, "async_get", lambda _hass: "registry")
+    monkeypatch.setattr(charger_flow.er, "async_entries_for_device", lambda _reg, _dev: entries)
+    flow, saved = _flow(data)
+    flow.hass.states = states
+    return flow, saved, await flow.async_step_charger_backend({"backend": "entity", "device_id": "trydan"})
+
+
+TRYDAN_FORM = {
+    "name": "Trydan", "phases": "1", "max_current_a": 16,
+    "current_entity": "number.evse_intensidad", "power_sensor": "sensor.evse_potencia_de_carga",
+    "switch_entity": "switch.evse_pausar_sesion",
+}
+
+
+async def test_the_pause_switch_of_a_known_integration_is_stored_as_one(monkeypatch):
+    flow, saved, form = await _trydan_flow(monkeypatch)
+    assert charger_flow.ENTITY_FIELDS <= _keys(form)  # not checked on a real charger: still shown
+    await flow.async_step_charger_edit(dict(TRYDAN_FORM))
+    assert saved[0]["chargers"][0]["switch_inverted"] is True
+    # Another switch is an ordinary one: on = charging.
+    flow, saved, _ = await _trydan_flow(monkeypatch)
+    await flow.async_step_charger_edit({**TRYDAN_FORM, "switch_entity": "switch.evse_bloquear_evse"})
+    assert saved[0]["chargers"][0]["switch_inverted"] is False
+    # A later edit with no device picked keeps what is known of the stored switch.
+    stored = {**TRYDAN_FORM, "phases": 1, "charger_key": "trydan", "switch_inverted": True, "backend": "entity"}
+    flow, saved = await _start({"chargers": [stored]})
+    await flow.async_step_charger_edit(dict(TRYDAN_FORM))
+    assert saved[0]["chargers"][0]["switch_inverted"] is True
+
+
+async def test_an_integration_checked_on_a_real_charger_skips_the_entity_fields(monkeypatch):
+    monkeypatch.setattr(charger_flow, "_VERIFIED", frozenset({"v2c"}))
+    flow, saved, form = await _trydan_flow(monkeypatch)
+    assert _keys(form) == {"name", "phases", "max_current_a", "outside_grid_meter"}
+    await flow.async_step_charger_edit({"name": "Trydan", "phases": "1", "max_current_a": 16})
+    charger = saved[0]["chargers"][0]
+    assert {k: charger[k] for k in TRYDAN_FORM if "_entity" in k or "_sensor" in k} == {
+        k: v for k, v in TRYDAN_FORM.items() if "_entity" in k or "_sensor" in k}
+    assert charger["status_sensor"] == "binary_sensor.evse_conectado" and charger["switch_inverted"] is True
+    # Editing it later shows them, as for any charger.
+    flow, _ = await _start({"chargers": [charger]})
+    assert charger_flow.ENTITY_FIELDS <= _keys(await flow.async_step_charger_edit())
+
+
+async def test_a_hidden_entity_that_fails_the_check_is_shown_to_be_fixed(monkeypatch):
+    monkeypatch.setattr(charger_flow, "_VERIFIED", frozenset({"v2c"}))
+    flow, saved, _ = await _trydan_flow(monkeypatch)
+    flow.hass.states["sensor.evse_potencia_de_carga"].state = "unavailable"
+    retry = await flow.async_step_charger_edit({"name": "Trydan", "phases": "1", "max_current_a": 16})
+    assert retry["errors"] == {"power_sensor": "charger_no_value"} and not saved
+    fields = {str(k): k for k in retry["data_schema"].schema}
+    assert fields["power_sensor"].description == {"suggested_value": "sensor.evse_potencia_de_carga"}
 
 
 def test_detection_leaves_a_tie_empty():

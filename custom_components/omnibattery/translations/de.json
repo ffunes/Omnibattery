@@ -1982,7 +1982,7 @@
           "name": "Der Name, den du im Dashboard siehst.",
           "current_entity": "Die Entität, die den Ladestrom in A festlegt.",
           "power_sensor": "Die Leistung, die das Ladegerät gerade aufnimmt, in W oder kW.",
-          "switch_entity": "Ein muss Laden bedeuten: Wähle keinen Pausenschalter. Er ist nötig, wenn der Ladestrom keine 0 A annimmt.",
+          "switch_entity": "Ein muss Laden bedeuten. Ein Pausenschalter passt nur, wenn Omnibattery ihn selbst eingetragen hat: Es weiß, dass dieser umgekehrt arbeitet. Er ist nötig, wenn der Ladestrom keine 0 A annimmt.",
           "status_sensor": "Meldet, ob ein Auto angeschlossen ist. Ohne ihn nimmt Omnibattery an, dass immer eines da ist.",
           "current_sensor": "Die Ampere, die das Auto wirklich zieht. Ohne ihn werden sie aus der Leistung berechnet.",
           "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn stoppt die Ladung nicht, wenn „Zu ladende Energie“ erreicht ist.",

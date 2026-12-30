@@ -1982,7 +1982,7 @@
           "name": "De naam die je op het dashboard ziet.",
           "current_entity": "De entiteit die de laadstroom instelt, in A.",
           "power_sensor": "Het vermogen dat de lader nu opneemt, in W of kW.",
-          "switch_entity": "Aan moet laden betekenen: kies geen pauzeschakelaar. Nodig als de laadstroom geen 0 A accepteert.",
+          "switch_entity": "Aan moet laden betekenen. Een pauzeschakelaar is alleen goed als Omnibattery die zelf heeft ingevuld: het weet dat die andersom werkt. Nodig als de laadstroom geen 0 A accepteert.",
           "status_sensor": "Meldt of er een auto is aangesloten. Zonder deze sensor gaat Omnibattery ervan uit dat er altijd een is.",
           "current_sensor": "De ampères die de auto echt opneemt. Zonder deze sensor worden ze uit het vermogen berekend.",
           "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor stopt het laden niet als 'Toe te voegen energie' is bereikt.",

@@ -1974,7 +1974,7 @@
           "name": "The name you will see on the dashboard.",
           "current_entity": "The entity that sets the charging current, in A.",
           "power_sensor": "The power the charger is drawing, in W or kW.",
-          "switch_entity": "On must mean charging: do not pick a pause switch. You need it if the charging current does not accept 0 A.",
+          "switch_entity": "On must mean charging. A pause switch is right only when Omnibattery filled it in itself: it knows that one works the other way round. You need it if the charging current does not accept 0 A.",
           "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
           "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
           "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",

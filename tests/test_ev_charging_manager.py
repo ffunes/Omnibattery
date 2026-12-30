@@ -511,6 +511,18 @@ async def test_a_switch_off_while_the_car_draws_still_gets_the_stop():
     assert calls == [("switch", "turn_off")]
 
 
+async def test_a_pause_switch_is_driven_the_other_way_round():
+    """V2C: its only switch is "Pause session", on while paused."""
+    driver, calls = _zaptec_like("off", "1500")
+    driver._cfg["switch_inverted"] = True
+    assert (await driver.pause()).accepted and (await driver.resume()).accepted
+    assert calls == [("switch", "turn_on"), ("switch", "turn_off")]
+    # Already paused and nothing drawn: no order, as with an ordinary switch that reads off.
+    driver, calls = _zaptec_like("on", "0")
+    driver._cfg["switch_inverted"] = True
+    assert (await driver.pause()).accepted and calls == []
+
+
 async def test_a_running_car_is_held_paused_before_it_resumes():
     """#1077: after a pause of a running order the car waits RESUME_HOLD
     before the next resume, in every mode; a pause is never delayed."""
@@ -1004,6 +1016,7 @@ def test_unknown_car_power_freezes_raises_and_blocks_battery_discharge():
 
 @pytest.mark.parametrize("raw,status,confirmed", [
     ("Disconnected", "idle", True), ("available", "idle", True), ("off", "idle", True),
+    ("no_ev_connected", "idle", True),  # Peblar
     ("Paused", "plugged", True), ("Waiting for car demand", "plugged", True),
     ("awaiting_start", "plugged", True), ("connected_finished", "plugged", True),
     ("SuspendedEV", "plugged", True), ("completed", "plugged", True),
