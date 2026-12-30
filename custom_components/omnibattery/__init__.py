@@ -4781,7 +4781,7 @@ class ChargeDischargeController:
 
     def _slot_charge_soc_max(self, coordinator) -> Optional[int]:
         """Return the active charge slot's SOC ceiling override, or None."""
-        slot = self._get_active_slot(coordinator, "charge")
+        slot = self._get_active_soc_slot(coordinator)
         if not slot or not slot.get("soc_override_enabled"):
             return None
         slot_max = self._slot_battery_limits(slot, coordinator).get("soc_max")
@@ -4833,7 +4833,7 @@ class ChargeDischargeController:
     def _effective_discharge_min_soc(self, coordinator) -> tuple[float, str]:
         """Return the current per-battery discharge floor and the source of that floor."""
         floor, source = coordinator.min_soc, "min_soc"
-        slot = self._get_active_slot(coordinator, "discharge")
+        slot = self._get_active_soc_slot(coordinator)
         if slot and slot.get("soc_override_enabled"):
             limits = self._slot_battery_limits(slot, coordinator)
             slot_min = limits.get("soc_min")
@@ -5409,6 +5409,36 @@ class ChargeDischargeController:
             if direction == "charge" and not slot.get("allow_charge", False):
                 continue
             if direction == "discharge" and not slot.get("allow_discharge", False):
+                continue
+            if current_day not in slot.get("days", []):
+                continue
+            if self._slot_time_matches(slot, current_time):
+                return slot
+        return None
+
+    def _get_active_soc_slot(self, coordinator) -> dict | None:
+        """Return the active slot whose SOC override applies to this battery.
+
+        Unlike :meth:`_get_active_slot`, this ignores ``allow_charge`` /
+        ``allow_discharge``: the SOC override is a ceiling/floor that applies
+        inside the slot's window on its own, separate from the charge/discharge
+        whitelist. A slot can therefore cap charging at X% without turning
+        charging into a whitelist that blocks solar surplus outside the window.
+        """
+        slots = self.config_entry.data.get("no_discharge_time_slots", [])
+        if not slots:
+            return None
+
+        now = local_now()
+        current_time = now.time()
+        current_day = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][now.weekday()]
+
+        for slot in slots:
+            if not slot.get("enabled", True):
+                continue
+            if coordinator is not None and not self._slot_applies_to_battery(slot, coordinator):
+                continue
+            if not slot.get("soc_override_enabled"):
                 continue
             if current_day not in slot.get("days", []):
                 continue

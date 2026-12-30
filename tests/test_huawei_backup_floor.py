@@ -101,6 +101,7 @@ def test_implausible_reserve_is_ignored(bad):
 def _ctrl(slot=None):
     return SimpleNamespace(
         _get_active_slot=lambda c, kind: slot,
+        _get_active_soc_slot=lambda c: slot,
         _slot_battery_limits=lambda s, c: s["limits"],
         capacity_protection_enabled=False,
     )

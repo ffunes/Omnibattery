@@ -345,7 +345,7 @@
       },
       "add_time_slot_details": {
         "title": "Détails de la plage {slot_num}",
-        "description": "Configurez les limites de SOC et/ou de puissance par batterie. Chaque batterie a ses propres curseurs. Correspondance: {battery_map}. SOC min: 12–30%. SOC max: 80–100%. Puissance: 100 W jusqu’au max matériel.",
+        "description": "Configurez les limites de SOC et/ou de puissance par batterie. Chaque batterie a ses propres curseurs. Correspondance: {battery_map}. SOC min: 12–30%. SOC max: 12–100%. Puissance: 100 W jusqu’au max matériel.",
         "data": {
           "battery_1__soc_min": "Batterie 1 — SOC min. (%)",
           "battery_1__soc_max": "Batterie 1 — SOC max. (%)",
@@ -1097,7 +1097,7 @@
       "incomplete_band": "Chaque plage du tarif nécessite une heure de début, une heure de fin et un prix. Remplissez les trois, ou laissez la ligne vide pour l'ignorer.",
       "overlapping_slots": "Ce créneau chevauche un autre créneau pour la même batterie. Ajustez les horaires, jours ou batterie cible.",
       "midnight_crossing": "L'heure de début doit être antérieure à l'heure de fin. Pour les périodes nocturnes, créez deux créneaux séparés (ex: 22:00-23:59 et 00:00-06:00).",
-      "slot_does_nothing": "Le créneau doit autoriser au moins une direction (charge ou décharge).",
+      "slot_does_nothing": "Le créneau doit faire quelque chose : autoriser la charge, autoriser la décharge ou activer une limite de SOC.",
       "manual_requires_power": "Le mode manuel nécessite l'activation du contrôle de puissance.",
       "manual_requires_single_direction": "Le mode manuel force une seule direction : cochez Autoriser la charge ou Autoriser la décharge, pas les deux.",
       "no_price_data": "Le capteur sélectionné n'est pas une source de prix compatible. Nord Pool : sélectionnez une entité de l'intégration officielle ou un capteur HACS avec `raw_today`. PVPC nécessite `price_00h` … `price_23h`, CKW une liste `prices`, EPEX une liste `data` et ENTSO-e une liste `prices_today`. Zonneplan : sélectionnez un capteur de tarif avec une liste `forecast`.",
@@ -1395,7 +1395,7 @@
       },
       "add_time_slot_details": {
         "title": "Détails de la plage {slot_num}",
-        "description": "Configurez les limites de SOC et/ou de puissance par batterie. Chaque batterie a ses propres curseurs. Correspondance: {battery_map}. SOC min: 12–30%. SOC max: 80–100%. Puissance: 100 W jusqu’au max matériel.",
+        "description": "Configurez les limites de SOC et/ou de puissance par batterie. Chaque batterie a ses propres curseurs. Correspondance: {battery_map}. SOC min: 12–30%. SOC max: 12–100%. Puissance: 100 W jusqu’au max matériel.",
         "data": {
           "battery_1__soc_min": "Batterie 1 — SOC min. (%)",
           "battery_1__soc_max": "Batterie 1 — SOC max. (%)",
@@ -2095,7 +2095,7 @@
       "incomplete_band": "Chaque plage du tarif nécessite une heure de début, une heure de fin et un prix. Remplissez les trois, ou laissez la ligne vide pour l'ignorer.",
       "overlapping_slots": "Ce créneau chevauche un autre créneau pour la même batterie. Ajustez les horaires, jours ou batterie cible.",
       "midnight_crossing": "L'heure de début doit être antérieure à l'heure de fin. Pour les périodes nocturnes, créez deux créneaux séparés (ex: 22:00-23:59 et 00:00-06:00).",
-      "slot_does_nothing": "Le créneau doit autoriser au moins une direction (charge ou décharge).",
+      "slot_does_nothing": "Le créneau doit faire quelque chose : autoriser la charge, autoriser la décharge ou activer une limite de SOC.",
       "manual_requires_power": "Le mode manuel nécessite l'activation du contrôle de puissance.",
       "manual_requires_single_direction": "Le mode manuel force une seule direction : cochez Autoriser la charge ou Autoriser la décharge, pas les deux.",
       "no_price_data": "Le capteur sélectionné n'est pas une source de prix compatible. Nord Pool : sélectionnez une entité de l'intégration officielle ou un capteur HACS avec `raw_today`. PVPC nécessite `price_00h` … `price_23h`, CKW une liste `prices`, EPEX une liste `data` et ENTSO-e une liste `prices_today`. Zonneplan : sélectionnez un capteur de tarif avec une liste `forecast`.",

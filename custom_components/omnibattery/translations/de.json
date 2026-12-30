@@ -345,7 +345,7 @@
       },
       "add_time_slot_details": {
         "title": "Details des Fensters {slot_num}",
-        "description": "SOC- und/oder Leistungslimits pro Batterie konfigurieren. Jede Batterie hat eigene Regler. Zuordnung: {battery_map}. SOC-Min: 12–30%. SOC-Max: 80–100%. Leistung: 100 W bis zum Hardware-Maximum.",
+        "description": "SOC- und/oder Leistungslimits pro Batterie konfigurieren. Jede Batterie hat eigene Regler. Zuordnung: {battery_map}. SOC-Min: 12–30%. SOC-Max: 12–100%. Leistung: 100 W bis zum Hardware-Maximum.",
         "data": {
           "battery_1__soc_min": "Batterie 1 — Min. SOC (%)",
           "battery_1__soc_max": "Batterie 1 — Max. SOC (%)",
@@ -1097,7 +1097,7 @@
       "incomplete_band": "Jedes Zeitfenster des Tarifs benötigt eine Startzeit, eine Endzeit und einen Preis. Füllen Sie alle drei aus oder lassen Sie die Zeile leer, um sie zu überspringen.",
       "overlapping_slots": "Dieses Zeitfenster überschneidet sich mit einem bestehenden für dieselbe Batterie. Passen Sie Zeiten, Tage oder die Batterie an.",
       "midnight_crossing": "Die Startzeit muss vor der Endzeit liegen. Für Nachtperioden erstellen Sie zwei separate Zeitfenster (z.B. 22:00-23:59 und 00:00-06:00).",
-      "slot_does_nothing": "Das Zeitfenster muss mindestens eine Richtung erlauben (Laden oder Entladen).",
+      "slot_does_nothing": "Das Zeitfenster muss etwas tun: Laden erlauben, Entladen erlauben oder eine SOC-Begrenzung aktivieren.",
       "manual_requires_power": "Manueller Modus benötigt aktivierte Leistungssteuerung.",
       "manual_requires_single_direction": "Der manuelle Modus erzwingt eine einzige Richtung: aktiviere entweder Laden erlauben oder Entladen erlauben, nicht beides.",
       "no_price_data": "Der ausgewählte Sensor ist keine unterstützte Preisquelle. Nord Pool: Wähle eine Entität der offiziellen Integration oder einen HACS-Sensor mit `raw_today`. PVPC benötigt `price_00h` … `price_23h`, CKW eine `prices`-Liste, EPEX eine `data`-Liste und ENTSO-e eine `prices_today`-Liste. Zonneplan: Wähle einen Tarifsensor mit einer `forecast`-Liste.",
@@ -1395,7 +1395,7 @@
       },
       "add_time_slot_details": {
         "title": "Details des Fensters {slot_num}",
-        "description": "SOC- und/oder Leistungslimits pro Batterie konfigurieren. Jede Batterie hat eigene Regler. Zuordnung: {battery_map}. SOC-Min: 12–30%. SOC-Max: 80–100%. Leistung: 100 W bis zum Hardware-Maximum.",
+        "description": "SOC- und/oder Leistungslimits pro Batterie konfigurieren. Jede Batterie hat eigene Regler. Zuordnung: {battery_map}. SOC-Min: 12–30%. SOC-Max: 12–100%. Leistung: 100 W bis zum Hardware-Maximum.",
         "data": {
           "battery_1__soc_min": "Batterie 1 — Min. SOC (%)",
           "battery_1__soc_max": "Batterie 1 — Max. SOC (%)",
@@ -2095,7 +2095,7 @@
       "incomplete_band": "Jedes Zeitfenster des Tarifs benötigt eine Startzeit, eine Endzeit und einen Preis. Füllen Sie alle drei aus oder lassen Sie die Zeile leer, um sie zu überspringen.",
       "overlapping_slots": "Dieses Zeitfenster überschneidet sich mit einem bestehenden für dieselbe Batterie. Passen Sie Zeiten, Tage oder die Batterie an.",
       "midnight_crossing": "Die Startzeit muss vor der Endzeit liegen. Für Nachtperioden erstellen Sie zwei separate Zeitfenster (z.B. 22:00-23:59 und 00:00-06:00).",
-      "slot_does_nothing": "Das Zeitfenster muss mindestens eine Richtung erlauben (Laden oder Entladen).",
+      "slot_does_nothing": "Das Zeitfenster muss etwas tun: Laden erlauben, Entladen erlauben oder eine SOC-Begrenzung aktivieren.",
       "manual_requires_power": "Manueller Modus benötigt aktivierte Leistungssteuerung.",
       "manual_requires_single_direction": "Der manuelle Modus erzwingt eine einzige Richtung: aktiviere entweder Laden erlauben oder Entladen erlauben, nicht beides.",
       "no_price_data": "Der ausgewählte Sensor ist keine unterstützte Preisquelle. Nord Pool: Wähle eine Entität der offiziellen Integration oder einen HACS-Sensor mit `raw_today`. PVPC benötigt `price_00h` … `price_23h`, CKW eine `prices`-Liste, EPEX eine `data`-Liste und ENTSO-e eine `prices_today`-Liste. Zonneplan: Wähle einen Tarifsensor mit einer `forecast`-Liste.",

@@ -31,12 +31,13 @@ def _ctrl(
     grid_charging=False,
     target=None,
     weekly_pending=False,
+    allow_charge=True,
 ):
     slot = None
     if slot_max is not None:
         slot = {
             "enabled": True,
-            "allow_charge": True,
+            "allow_charge": allow_charge,
             "soc_override_enabled": True,
             "battery_limits": {"battery_1": {"soc_max": slot_max}},
         }
@@ -45,7 +46,14 @@ def _ctrl(
         grid_charging_active=grid_charging,
         _predictive_charge_target_soc=({coord: target} if target is not None else None),
         _weekly_charge_mgr=SimpleNamespace(is_active=lambda: weekly_pending),
-        _get_active_slot=lambda c, direction="any": slot if direction == "charge" else None,
+        _get_active_slot=lambda c, direction="any": (
+            slot if direction == "charge" and slot and slot.get("allow_charge")
+            else slot if direction == "discharge" and slot and slot.get("allow_discharge")
+            else None
+        ),
+        # Decoupled lookup: keys off soc_override_enabled only, never the
+        # allow-ticks, so an override-only slot still caps charging.
+        _get_active_soc_slot=lambda c: slot if slot and slot.get("soc_override_enabled") else None,
         _slot_battery_limits=lambda s, c: s.get("battery_limits", {})["battery_1"],
     )
 
@@ -98,3 +106,14 @@ def test_solar_surplus_ceiling_ignores_only_the_predictive_target():
     assert ChargeDischargeController._effective_charge_max_soc(
         ctrl, c, False, ignore_predictive_target=True
     ) == (80, "slot_soc_override")
+
+
+def test_cap_applies_without_the_allow_charge_tick():
+    # Decoupling regression: the SOC cap keys off soc_override_enabled, not the
+    # allow-ticks. An override-only slot (allow_charge=False) must still cap
+    # charging inside its window. The stub's legacy _get_active_slot honours
+    # allow_charge and would return None here, so this only passes if the cap
+    # flows through the decoupled _get_active_soc_slot.
+    c = _coord()
+    ctrl = _ctrl(c, slot_max=20, allow_charge=False)
+    assert _ceiling(ctrl, c) == (20, "slot_soc_override")

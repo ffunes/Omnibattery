@@ -347,7 +347,7 @@
       },
       "add_time_slot_details": {
         "title": "Slot {slot_num} details",
-        "description": "Configure SOC and/or power limits per battery. Every battery has its own sliders. Mapping: {battery_map}. SOC min range: 12–30%. SOC max range: 80–100%. Power range: 100 W up to each battery’s hardware max.",
+        "description": "Configure SOC and/or power limits per battery. Every battery has its own sliders. Mapping: {battery_map}. SOC min range: 12–30%. SOC max range: 12–100%. Power range: 100 W up to each battery’s hardware max.",
         "data": {
           "battery_1__soc_min": "Battery 1 — Min SOC (%)",
           "battery_1__soc_max": "Battery 1 — Max SOC (%)",
@@ -1093,7 +1093,7 @@
       "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
-      "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
+      "slot_does_nothing": "The slot must do something: allow charging, allow discharging, or enable a SOC override.",
       "manual_requires_power": "Manual mode requires the power override tick to be enabled.",
       "manual_requires_single_direction": "Manual mode forces a single direction: tick either Allow charge or Allow discharge, not both.",
       "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list. Zonneplan: select a tariff sensor with a `forecast` list.",
@@ -1393,7 +1393,7 @@
       },
       "add_time_slot_details": {
         "title": "Slot {slot_num} details",
-        "description": "Configure SOC and/or power limits per battery. Every battery has its own sliders. Mapping: {battery_map}. SOC min range: 12–30%. SOC max range: 80–100%. Power range: 100 W up to each battery’s hardware max.",
+        "description": "Configure SOC and/or power limits per battery. Every battery has its own sliders. Mapping: {battery_map}. SOC min range: 12–30%. SOC max range: 12–100%. Power range: 100 W up to each battery’s hardware max.",
         "data": {
           "battery_1__soc_min": "Battery 1 — Min SOC (%)",
           "battery_1__soc_max": "Battery 1 — Max SOC (%)",
@@ -2087,7 +2087,7 @@
       "incomplete_band": "Each tariff band needs a start time, an end time and a price. Fill all three, or leave the row empty to skip it.",
       "overlapping_slots": "This time slot overlaps with an existing one for the same battery. Adjust the times, days, or battery scope.",
       "midnight_crossing": "Start time must be before end time. For overnight periods, create two separate slots (e.g., 22:00-23:59 and 00:00-06:00).",
-      "slot_does_nothing": "The slot must allow at least one direction (charge or discharge).",
+      "slot_does_nothing": "The slot must do something: allow charging, allow discharging, or enable a SOC override.",
       "manual_requires_power": "Manual mode requires the power override tick to be enabled.",
       "manual_requires_single_direction": "Manual mode forces a single direction: tick either Allow charge or Allow discharge, not both.",
       "no_price_data": "Selected sensor is not a supported price source. Nord Pool: select an entity from the official integration or a HACS sensor with `raw_today`. PVPC: needs `price_00h` … `price_23h`. CKW: needs a `prices` list. EPEX: needs a `data` list. ENTSO-e: needs a `prices_today` list. Zonneplan: select a tariff sensor with a `forecast` list.",

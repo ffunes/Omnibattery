@@ -345,7 +345,7 @@
       },
       "add_time_slot_details": {
         "title": "Detalles de la franja {slot_num}",
-        "description": "Configura los límites de SOC y/o potencia por batería. Cada batería tiene sus propios controles. Mapeo: {battery_map}. SOC mín: 12–30%. SOC máx: 80–100%. Potencia: 100 W hasta el máximo del hardware.",
+        "description": "Configura los límites de SOC y/o potencia por batería. Cada batería tiene sus propios controles. Mapeo: {battery_map}. SOC mín: 12–30%. SOC máx: 12–100%. Potencia: 100 W hasta el máximo del hardware.",
         "data": {
           "battery_1__soc_min": "Batería 1 — SOC mínimo (%)",
           "battery_1__soc_max": "Batería 1 — SOC máximo (%)",
@@ -1097,7 +1097,7 @@
       "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
-      "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
+      "slot_does_nothing": "La franja debe hacer algo: permitir carga, permitir descarga o activar una limitación de SOC.",
       "manual_requires_power": "El modo manual requiere activar el control de potencia.",
       "manual_requires_single_direction": "El modo manual fuerza una sola dirección: marca Permitir carga o Permitir descarga, no ambas.",
       "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`. Zonneplan: elige un sensor de tarifa con una lista `forecast`.",
@@ -1395,7 +1395,7 @@
       },
       "add_time_slot_details": {
         "title": "Detalles de la franja {slot_num}",
-        "description": "Configura los límites de SOC y/o potencia por batería. Cada batería tiene sus propios controles. Mapeo: {battery_map}. SOC mín: 12–30%. SOC máx: 80–100%. Potencia: 100 W hasta el máximo del hardware.",
+        "description": "Configura los límites de SOC y/o potencia por batería. Cada batería tiene sus propios controles. Mapeo: {battery_map}. SOC mín: 12–30%. SOC máx: 12–100%. Potencia: 100 W hasta el máximo del hardware.",
         "data": {
           "battery_1__soc_min": "Batería 1 — SOC mínimo (%)",
           "battery_1__soc_max": "Batería 1 — SOC máximo (%)",
@@ -2095,7 +2095,7 @@
       "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
-      "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
+      "slot_does_nothing": "La franja debe hacer algo: permitir carga, permitir descarga o activar una limitación de SOC.",
       "manual_requires_power": "El modo manual requiere activar el control de potencia.",
       "manual_requires_single_direction": "El modo manual fuerza una sola dirección: marca Permitir carga o Permitir descarga, no ambas.",
       "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`. Zonneplan: elige un sensor de tarifa con una lista `forecast`.",
