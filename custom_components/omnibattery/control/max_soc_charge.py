@@ -721,16 +721,19 @@ class MaxSocChargeManager:
                 measurement_state = {}
                 c._normal_balance_bms_cutoff_measurement = measurement_state
             measurement_status = measurement_state.get(coordinator)
+            taper_latched = getattr(
+                c, "_normal_balance_voltage_tapered", {}
+            ).get(coordinator, False)
             if (
                 measurement_status == self._BMS_CUTOFF_MEASUREMENT_DONE
                 and not in_zone
+                # The latch also arms the measurement below: dropping the state
+                # while it holds asks for the same reading again, every 60 s.
+                and not taper_latched
             ):
                 # The next top-charge session may take another measurement.
                 measurement_state.pop(coordinator, None)
                 measurement_status = None
-            taper_latched = getattr(
-                c, "_normal_balance_voltage_tapered", {}
-            ).get(coordinator, False)
             if (
                 self._bms_cutoff_confirmed(coordinator)
                 and measurement_status not in {
