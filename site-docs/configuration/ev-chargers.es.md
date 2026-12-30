@@ -31,21 +31,35 @@ Lo que no hay:
 
 ## Antes de empezar
 
-Elige cómo habla Omnibattery con el cargador:
+Omnibattery no habla el protocolo propio de cada marca de cargador. Llega al cargador por uno de estos dos caminos, y lo primero es saber cuál te sirve:
 
-- **Entidades de otra integración** (V2C, Wallbox, Peblar, Zaptec, Alfen, la integración OCPP de HACS…): ten a mano la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
-- **OCPP 1.6J (servidor propio)**: Omnibattery pasa a ser el servidor del cargador. El alta enseña la dirección que hay que poner en el cargador como servidor OCPP (`ws://<IP de Home Assistant>:9000/`) y reconoce al cargador cuando llama. Un cargador apunta a un único servidor, así que esto sustituye a cualquier otro.
+| | **OCPP 1.6J (servidor propio)** | **Entidades de otra integración** |
+|---|---|---|
+| Cuándo sirve | El cargador habla OCPP 1.6J | El cargador tiene una integración de Home Assistant que deja fijar la corriente de carga |
+| Qué instalas antes | Nada | Esa integración, con el cargador ya funcionando en ella |
+| Qué haces en el alta | Poner en el cargador la dirección que enseña el alta | Elegir el dispositivo del cargador y revisar las entidades que rellena Omnibattery |
+| Qué sustituye | Cualquier otro servidor OCPP: un cargador apunta a uno solo | Nada: la integración sigue funcionando |
+
+**Elige OCPP** si el cargador lo ofrece y ningún otro sistema lo usa: Omnibattery habla con él directamente, sin otra integración por medio. **Elige entidades** en los demás casos. Un cargador sin OCPP y sin una integración que fije la corriente no se puede gestionar: añádelo como [dispositivo excluido](excluded-devices.md).
+
+- **Con OCPP**, Omnibattery pasa a ser el servidor del cargador. El alta enseña la dirección que hay que poner en el cargador como servidor OCPP (`ws://<IP de Home Assistant>:9000/`) y reconoce al cargador cuando llama.
+- **Con entidades**, la integración debe dar la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
 
 Anota también las fases del cargador, su corriente máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
 
-### Integraciones que conoce
+### Qué integraciones sirven
 
-Elige el dispositivo del cargador en el alta y Omnibattery rellena sus entidades. Con **V2C**, **Wallbox**, **Peblar**, **Zaptec** y **Alfen** las encuentra por las claves de la propia integración, sin adivinar nada; con cualquier otra las propone por su nombre. En los dos casos el formulario las enseña: revísalas antes de guardar. Ninguna de las cinco se ha probado todavía en un cargador real a través de su integración, así que cuéntanos en la discusión de Feature Ideas cómo va la tuya.
+| Integración | ¿Sirve? | Por qué |
+|---|---|---|
+| **V2C**, **Wallbox**, **Peblar**, **Zaptec**, **Alfen** | Sí | Omnibattery rellena sus entidades por las claves de la propia integración, sin adivinar nada |
+| La integración OCPP de HACS y cualquier otra con una entidad de corriente y un sensor de potencia | Sí | Omnibattery propone las entidades por su nombre |
+| **go-e**, **OpenEVSE** | No | Arrancan y paran la carga con un selector, no con un interruptor, y su entidad de corriente no acepta 0 A |
+| **Easee**, **Ohme**, **KEBA**, **myenergi Zappi** | No | No tienen ninguna entidad para fijar la corriente de carga (diciembre de 2026). Usa OCPP si tu cargador lo ofrece |
+
+Cuando sirve, el formulario enseña las entidades ya rellenas: revísalas antes de guardar. Ninguna de las cinco integraciones de la primera fila se ha probado todavía en un cargador real, así que cuéntanos en la discusión de Feature Ideas cómo va la tuya.
 
 - **V2C**: su único interruptor pausa la sesión (encendido = en pausa). Omnibattery lo rellena y lo maneja al revés.
 - **Zaptec**: elige el dispositivo del *cargador*, no el de la instalación. La corriente que cambia Omnibattery es *Charger max current*; *Available current* es de la instalación.
-- **Easee, Ohme, KEBA y myenergi Zappi**: sus integraciones no tienen ninguna entidad para fijar la corriente de carga (diciembre de 2026), así que Omnibattery no puede controlarlos por entidades. Usa OCPP si tu cargador lo ofrece.
-- **go-e y OpenEVSE**: sus integraciones arrancan y paran la carga con un selector, no con un interruptor. Omnibattery necesita un interruptor en el que *encendido* signifique cargando, o una entidad de corriente que acepte 0 A.
 
 ## Cómo activarlo
 

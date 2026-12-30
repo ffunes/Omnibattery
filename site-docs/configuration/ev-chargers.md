@@ -31,21 +31,35 @@ What is not there:
 
 ## Before you start
 
-Choose how Omnibattery talks to the charger:
+Omnibattery does not speak each charger brand's own protocol. It reaches the charger in one of two ways, and the first thing to settle is which one fits yours:
 
-- **Entities of another integration** (V2C, Wallbox, Peblar, Zaptec, Alfen, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
-- **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. The setup shows the address to put in the charger's settings as its OCPP server (`ws://<Home Assistant IP>:9000/`) and recognises the charger when it calls. A charger points to one backend only, so this replaces any other OCPP server.
+| | **OCPP 1.6J (built-in server)** | **Entities of another integration** |
+|---|---|---|
+| When it fits | The charger speaks OCPP 1.6J | The charger has a Home Assistant integration that can set the charging current |
+| What to install first | Nothing | That integration, with the charger already working in it |
+| What you do in the setup | Put the address the setup shows into the charger | Pick the charger's device and check the entities Omnibattery fills in |
+| What it replaces | Any other OCPP server: a charger points to one only | Nothing: the integration keeps working |
+
+**Pick OCPP** if the charger offers it and no other system uses it: Omnibattery talks to the charger directly, with no other integration in between. **Pick entities** otherwise. A charger with neither OCPP nor an integration that sets the current cannot be managed: add it as an [excluded device](excluded-devices.md).
+
+- **With OCPP**, Omnibattery becomes the charger's backend. The setup shows the address to put in the charger's settings as its OCPP server (`ws://<Home Assistant IP>:9000/`) and recognises the charger when it calls.
+- **With entities**, the integration must give the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
 
 Also note the charger's phases, its maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
 
-### Integrations it knows
+### Which integrations work
 
-Pick the charger's device in the setup and Omnibattery fills in its entities. For **V2C**, **Wallbox**, **Peblar**, **Zaptec** and **Alfen** it finds them by the integration's own keys, so nothing is guessed; for any other integration it proposes them by their names. Either way the form shows them: check them before saving. None of the five has been checked yet on a real charger through its integration, so tell us in the Feature Ideas discussion how yours goes.
+| Integration | Works? | Why |
+|---|---|---|
+| **V2C**, **Wallbox**, **Peblar**, **Zaptec**, **Alfen** | Yes | Omnibattery fills in their entities by the integration's own keys, so nothing is guessed |
+| The OCPP integration from HACS and any other with a current entity and a power sensor | Yes | Omnibattery proposes the entities by their names |
+| **go-e**, **OpenEVSE** | No | They start and stop the charge with a selector, not a switch, and their current entity does not accept 0 A |
+| **Easee**, **Ohme**, **KEBA**, **myenergi Zappi** | No | They have no entity to set the charging current (December 2026). Use OCPP if your charger offers it |
+
+When it works, the form shows the entities already filled in: check them before saving. None of the five integrations in the first row has been checked yet on a real charger, so tell us in the Feature Ideas discussion how yours goes.
 
 - **V2C**: its only switch pauses the session (on = paused). Omnibattery fills it in and drives it the other way round.
 - **Zaptec**: pick the *charger* device, not the installation. The current Omnibattery changes is *Charger max current*; *Available current* belongs to the installation.
-- **Easee, Ohme, KEBA and myenergi Zappi**: their integrations have no entity to set the charging current (December 2026), so Omnibattery cannot control them through entities. Use OCPP if your charger offers it.
-- **go-e and OpenEVSE**: their integrations start and stop the charge with a selector, not a switch. Omnibattery needs a switch whose *on* means charging, or a current entity that accepts 0 A.
 
 ## How to enable it
 
