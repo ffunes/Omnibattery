@@ -184,7 +184,8 @@ def test_the_plan_keeps_the_overruns_for_the_notification(monkeypatch):
     assert c._dp_planned_overruns == ((datetime(2026, 11, 26, 21, 0), datetime(2026, 11, 26, 22, 0)),)
     # In a no-discharge window the plan's intervals keep only the load over
     # the cap (none): the notice reads the whole house load instead.
-    window = {"start_time": "21:00:00", "end_time": "22:00:00", "days": [], "battery_scope": "all"}
+    window = {"start_time": "22:00:00", "end_time": "21:00:00", "battery_scope": "all",
+              "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "allow_discharge": True}
     outcome, c = _engine(scenario, monkeypatch, config_entry=SimpleNamespace(
         data={"no_discharge_time_slots": [window]}, options={},
     ))

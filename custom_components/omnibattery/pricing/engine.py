@@ -2478,32 +2478,40 @@ class PricingManager:
         return [slot for slot in slots if slot.end > now and slot.start.date() == now.date()]
 
     @staticmethod
-    def _future_slot_matches_operation_block(slot: PriceSlot, operation_slot: dict) -> bool:
-        """Return whether a recurring user slot forbids discharge in ``slot``."""
-        if not operation_slot.get("enabled", True) or operation_slot.get("allow_discharge", False):
-            return False
-        days = operation_slot.get("days", [])
-        start_text = operation_slot.get("start_time")
-        end_text = operation_slot.get("end_time")
-        if not start_text or not end_text:
-            return False
-        try:
-            # HA's TimeSelector stores "HH:MM:SS"; fromisoformat takes both.
-            start = dt_time.fromisoformat(str(start_text))
-            end = dt_time.fromisoformat(str(end_text))
-        except (TypeError, ValueError):
+    def _future_slot_matches_operation_block(slot: PriceSlot, operation_slots: list[dict]) -> bool:
+        """Return whether the user's time slots forbid discharge in ``slot``."""
+        # The control's rule (_is_time_slot_allowed): discharge is restricted only
+        # once an enabled slot allows it, and then to the slots that do.
+        allowing = [
+            item for item in operation_slots
+            if item.get("enabled", True) and item.get("allow_discharge", False)
+        ]
+        # shortcut: only an "all" slot surely restricts every battery; a fleet
+        # restricted by per-battery slots alone is not projected.
+        if not any(item.get("battery_scope", "all") == "all" for item in allowing):
             return False
 
-        def matches(moment: datetime) -> bool:
-            day = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[moment.weekday()]
-            if days and day not in days:
+        def covers(operation_slot: dict) -> bool:
+            days = operation_slot.get("days", [])
+            try:
+                # HA's TimeSelector stores "HH:MM:SS"; fromisoformat takes both.
+                start = dt_time.fromisoformat(str(operation_slot.get("start_time")))
+                end = dt_time.fromisoformat(str(operation_slot.get("end_time")))
+            except ValueError:
                 return False
-            if start <= end:
-                return start <= moment.time() < end
-            return moment.time() >= start or moment.time() < end
 
-        # Checking both ends catches ordinary and cross-midnight recurring slots.
-        return matches(slot.start) or matches(slot.end - timedelta(seconds=1))
+            def matches(moment: datetime) -> bool:
+                day = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")[moment.weekday()]
+                if day not in days:
+                    return False
+                if start <= end:
+                    return start <= moment.time() < end
+                return moment.time() >= start or moment.time() < end
+
+            # Checking both ends catches ordinary and cross-midnight recurring slots.
+            return matches(slot.start) or matches(slot.end - timedelta(seconds=1))
+
+        return not any(covers(item) for item in allowing)
 
     def _curtailment_operation_blocked_slots(self, slots: list[PriceSlot]) -> list[PriceSlot]:
         configured = self._controller.config_entry.data.get("no_discharge_time_slots", [])
@@ -2514,7 +2522,7 @@ class PricingManager:
         return [
             slot
             for slot in slots
-            if any(self._future_slot_matches_operation_block(slot, item) for item in configured)
+            if self._future_slot_matches_operation_block(slot, configured)
         ]
 
     def _curtailment_battery_snapshots(self) -> list[BatterySnapshot]:
@@ -4646,17 +4654,11 @@ class PricingManager:
             ) / 1000.0
             # A no-discharge window idles the battery, but not for the load
             # above the grid import cap, which overrides it (#506).
-            # ponytail: fleet-wide ("all") windows only; a per-battery window
-            # leaves the rest of the fleet discharging, so it is not projected.
             configured = getattr(
                 getattr(self._controller, "config_entry", None), "data", {}
             ).get("no_discharge_time_slots", []) or []
             if isinstance(configured, dict):
                 configured = [configured]
-            fleet_blocks = [
-                item for item in configured
-                if item.get("battery_scope", "all") == "all"
-            ]
             # Price-based discharge control idles the battery whenever the
             # slot price is at or below its threshold (#594), so those
             # intervals drain nothing either. Prices come from the full
@@ -4673,7 +4675,8 @@ class PricingManager:
             idle_kwargs = dict(
                 held_until=held_until,
                 limit_kw=limit_kw,
-                fleet_blocks=fleet_blocks,
+                # One "block": the whole list, as the rule reads all slots at once.
+                fleet_blocks=[configured],
                 block_matches=self._future_slot_matches_operation_block,
                 blocked_price_slots=blocked_price_slots,
                 tz=now.tzinfo,

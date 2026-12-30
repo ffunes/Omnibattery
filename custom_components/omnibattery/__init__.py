@@ -3888,7 +3888,7 @@ class ChargeDischargeController:
                     bool(slot.get("allow_discharge", False)),
                 )
                 for slot in no_discharge_slots
-                if slot.get("battery_scope", "all") == "all"
+                if slot.get("battery_scope", "all") == "all" or slot.get("allow_discharge")
             ),
             tuple(
                 (

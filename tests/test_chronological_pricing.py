@@ -395,10 +395,51 @@ def test_no_discharge_window_parses_the_stored_hh_mm_ss_format():
     manager = PricingManager(SimpleNamespace(), SimpleNamespace())
     blocked = _slot(60, 120, 0.0)
     allowed = _slot(600, 660, 0.0)
-    window = {"start_time": "01:00:00", "end_time": "02:00:00", "days": ["tue"]}
+    window = {
+        "start_time": "01:00:00", "end_time": "02:00:00", "days": ["tue"],
+        "allow_discharge": True,
+    }
 
-    assert manager._future_slot_matches_operation_block(blocked, window) is True
-    assert manager._future_slot_matches_operation_block(allowed, window) is False
+    assert manager._future_slot_matches_operation_block(blocked, [window]) is False
+    assert manager._future_slot_matches_operation_block(allowed, [window]) is True
+
+
+def test_charge_only_slot_alone_does_not_block_discharge():
+    """The control restricts discharge only once a slot allows it."""
+    night = {
+        "start_time": "01:00:00", "end_time": "02:00:00", "days": ["tue"],
+        "allow_charge": True, "allow_discharge": False,
+    }
+    disabled = {**night, "allow_discharge": True, "enabled": False}
+    one_battery = {**night, "allow_discharge": True, "battery_scope": "b1"}
+    matches = PricingManager._future_slot_matches_operation_block
+
+    assert matches(_slot(60, 120, 0.0), [night]) is False
+    assert matches(_slot(600, 660, 0.0), [night, disabled]) is False
+    # A per-battery discharge slot leaves the rest of the fleet unrestricted.
+    assert matches(_slot(600, 660, 0.0), [night, one_battery]) is False
+
+
+def test_discharge_slots_block_every_period_they_do_not_cover():
+    evening = {
+        "start_time": "10:00:00", "end_time": "11:00:00", "days": ["tue"],
+        "allow_discharge": True,
+    }
+    night = {
+        "start_time": "01:00:00", "end_time": "02:00:00", "days": ["tue"],
+        "allow_charge": True, "allow_discharge": False,
+    }
+    morning = {**evening, "start_time": "03:00:00", "end_time": "04:00:00",
+               "battery_scope": "b1"}
+    matches = PricingManager._future_slot_matches_operation_block
+    slots = [night, evening, morning]
+
+    assert matches(_slot(60, 120, 0.0), slots) is True
+    assert matches(_slot(300, 360, 0.0), slots) is True
+    assert matches(_slot(600, 660, 0.0), slots) is False
+    assert matches(_slot(180, 240, 0.0), slots) is False
+    # Same hour on a day the slot does not list: the control blocks it too.
+    assert matches(_slot(600 + 1440, 660 + 1440, 0.0), slots) is True
 
 
 def test_time_slot_dashboard_preview_extends_known_windows_but_control_does_not():

@@ -233,6 +233,14 @@ def test_a_single_battery_no_discharge_slot_leaves_the_fingerprint():
     assert _fingerprint(ctrl) == before
 
 
+def test_a_single_battery_discharge_slot_moves_the_fingerprint():
+    # It opens a period that a fleet-wide discharge slot leaves closed.
+    ctrl = _ctrl_with_slots([_slot(battery_scope="battery_1", allow_discharge=True)])
+    before = _fingerprint(ctrl)
+    ctrl.config_entry.data["no_discharge_time_slots"] = []
+    assert _fingerprint(ctrl) != before
+
+
 @pytest.mark.parametrize("name", sorted(LIVE | OWN_PATH | RELOAD))
 def test_any_other_setting_leaves_the_fingerprint(name):
     ctrl = _ctrl(**{name: 0})
