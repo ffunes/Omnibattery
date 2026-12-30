@@ -158,6 +158,18 @@ def test_a_charge_after_four_hours_without_one_starts_a_new_turn(clock, hours, e
     assert _charge(controller, batteries) == expected
 
 
+def test_a_follower_that_is_charging_keeps_its_place(clock):
+    """Followers 1 point apart swapped every 1 %, 29 to 42 starts a day."""
+    controller, batteries = _fleet(20, 31, 30)
+    assert _charge(controller, batteries) == "ACB"  # nobody charging: plain SOC
+    controller._active_charge_batteries = batteries[:2]
+    assert _charge(controller, batteries) == "ABC"
+    batteries[1].data["battery_soc"] = 34
+    assert _charge(controller, batteries) == "ABC"
+    batteries[1].data["battery_soc"] = 36
+    assert _charge(controller, batteries) == "ACB"
+
+
 def test_asking_for_the_order_moves_no_turn(clock):
     """The selector entity asks for it at any time, about all the batteries."""
     controller, batteries = _fleet(20, 24)

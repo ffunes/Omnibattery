@@ -30,7 +30,8 @@ _SAVE_DELAY_S = 300.0
 # emptiest one (SOC points).
 TURN_YIELD_SOC = 10.0
 # Closer than this to the emptiest one is a tie: the one that has gone longest
-# without charging leads.
+# without charging leads. Behind the leader, one that is charging keeps its place
+# until another one is this much emptier.
 TURN_TIE_SOC = 5.0
 # With no battery charging for this long, the next charge starts a new turn.
 TURN_SESSION_GAP_S = 4 * 3600.0
@@ -150,4 +151,9 @@ def charge_order(controller, batteries) -> list:
     """
     named = _named(controller)
     holder = _turn_holder(controller, batteries)
-    return sorted(batteries, key=lambda c: (c.name != named, c is not holder, _soc(c)))
+    active = getattr(controller, "_active_charge_batteries", ())
+    return sorted(batteries, key=lambda c: (
+        c.name != named,
+        c is not holder,
+        _soc(c) - (TURN_TIE_SOC if c in active else 0),
+    ))
