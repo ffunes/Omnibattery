@@ -55,8 +55,30 @@ const DAILY_OPERATION_SUNSET_ZERO_INTERVALS = 4;
 // fallback; the integration ships de/en/es/fr/nl, mirrored here. `{var}`
 // placeholders are filled by _t(key, vars). Terminology matches the entity
 // names in translations/*.json so the panel reads consistently with HA.
-// Accent hues, in the order the app bar button cycles: green, turquoise, blue, purple, pink, orange.
-const ACCENT_HUES = ["155", "200", "245", "300", "345", "58"];
+// Ready-made accent colors of the Appearance card: hue and name. The first is the default.
+const ACCENT_PRESETS = [
+  ["155", "accentGreen"], ["200", "accentTurquoise"], ["245", "accentBlue"],
+  ["300", "accentPurple"], ["345", "accentPink"], ["58", "accentOrange"],
+];
+const ACCENT_CHROMA = 0.15; // of the presets, and the most a picked color gets
+
+/** Hue and chroma (OKLCH) of a "#rrggbb" color. Its lightness is not used: the
+ *  theme sets that, so any color stays readable in dark and light. */
+function hexToHueChroma(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return {
+    hue: (Math.atan2(bb, a) * 180 / Math.PI + 360) % 360,
+    chroma: Math.min(Math.hypot(a, bb), ACCENT_CHROMA),
+  };
+}
 
 const I18N = {
   en: {
@@ -64,7 +86,8 @@ const I18N = {
     live: "Live",
     evCharger: "EV charger",
     flowToggle: "Switch diagram",
-    accentToggle: "Change accent color",
+    secAppearance: "Appearance", accentColor: "Accent color", accentCustom: "Custom color",
+    accentGreen: "Green", accentTurquoise: "Turquoise", accentBlue: "Blue", accentPurple: "Purple", accentPink: "Pink", accentOrange: "Orange",
     evControlled: "Controlled", evMonitorOnly: "Monitor only", evOffline: "Offline", evCarUnknown: "Car not identified", evUnplugged: "Unplugged", tabCoche: "Car", evPlan: "Charging plan", evPlanEmpty: "No plan", evUncovered: "not covered", evCost: "est. cost", evProvisional: "provisional (tomorrow's prices missing)",
     evSlots: "Scheduled slots", evSlotsEmpty: "No scheduled slots. Outside slots the charger is off.", evSlotAdd: "Add slot", evSlotSave: "Save", evSlotCancel: "Cancel", evSlotEdit: "Edit slot", evSlotDelete: "Delete slot", evSlotActive: "Active", evSlotDays: "Days", evSlotStart: "Start", evSlotEnd: "End", evSlotMode: "Mode", evSlotLimit: "Current limit (optional)", evSlotLimitNone: "No limit", evSlotEnabled: "Enabled",
     evSlotModeOff: "Off", evSlotModeFast: "Fast", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + minimum", evSlotModeCheap: "Cheapest hours",
@@ -165,7 +188,8 @@ const I18N = {
     live: "En vivo",
     evCharger: "Cargador VE",
     flowToggle: "Cambiar diagrama",
-    accentToggle: "Cambiar color de acento",
+    secAppearance: "Apariencia", accentColor: "Color de acento", accentCustom: "Color personalizado",
+    accentGreen: "Verde", accentTurquoise: "Turquesa", accentBlue: "Azul", accentPurple: "Morado", accentPink: "Rosa", accentOrange: "Naranja",
     evControlled: "Controlado", evMonitorOnly: "Solo monitor", evOffline: "Desconectado", evCarUnknown: "Coche no identificado", evUnplugged: "Desconectado", tabCoche: "Coche", evPlan: "Plan de carga", evPlanEmpty: "Sin plan", evUncovered: "sin cubrir", evCost: "coste est.", evProvisional: "provisional (faltan precios de mañana)",
     evSlots: "Franjas programadas", evSlotsEmpty: "Sin franjas programadas. Fuera de las franjas el cargador está apagado.", evSlotAdd: "Añadir franja", evSlotSave: "Guardar", evSlotCancel: "Cancelar", evSlotEdit: "Editar franja", evSlotDelete: "Eliminar franja", evSlotActive: "Activa", evSlotDays: "Días", evSlotStart: "Inicio", evSlotEnd: "Fin", evSlotMode: "Modo", evSlotLimit: "Límite de corriente (opcional)", evSlotLimitNone: "Sin límite", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagado", evSlotModeFast: "Rápido", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínimo", evSlotModeCheap: "Horas baratas",
@@ -270,7 +294,8 @@ const I18N = {
     live: "En directe",
     evCharger: "Carregador VE",
     flowToggle: "Canviar diagrama",
-    accentToggle: "Canviar color d'accent",
+    secAppearance: "Aparença", accentColor: "Color d'accent", accentCustom: "Color personalitzat",
+    accentGreen: "Verd", accentTurquoise: "Turquesa", accentBlue: "Blau", accentPurple: "Porpra", accentPink: "Rosa", accentOrange: "Taronja",
     evControlled: "Controlat", evMonitorOnly: "Només monitor", evOffline: "Desconnectat", evCarUnknown: "Cotxe no identificat", evUnplugged: "Desconnectat", tabCoche: "Cotxe", evPlan: "Pla de càrrega", evPlanEmpty: "Sense pla", evUncovered: "sense cobrir", evCost: "cost est.", evProvisional: "provisional (falten preus de demà)",
     evSlots: "Franges programades", evSlotsEmpty: "Sense franges programades. Fora de les franges el carregador està apagat.", evSlotAdd: "Afegeix franja", evSlotSave: "Desa", evSlotCancel: "Cancel·la", evSlotEdit: "Edita franja", evSlotDelete: "Suprimeix franja", evSlotActive: "Activa", evSlotDays: "Dies", evSlotStart: "Inici", evSlotEnd: "Fi", evSlotMode: "Mode", evSlotLimit: "Límit de corrent (opcional)", evSlotLimitNone: "Sense límit", evSlotEnabled: "Activa",
     evSlotModeOff: "Apagat", evSlotModeFast: "Ràpid", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + mínim", evSlotModeCheap: "Hores barates",
@@ -370,7 +395,8 @@ const I18N = {
     live: "Live",
     evCharger: "E-Auto-Lader",
     flowToggle: "Diagramm wechseln",
-    accentToggle: "Akzentfarbe wechseln",
+    secAppearance: "Darstellung", accentColor: "Akzentfarbe", accentCustom: "Eigene Farbe",
+    accentGreen: "Grün", accentTurquoise: "Türkis", accentBlue: "Blau", accentPurple: "Violett", accentPink: "Rosa", accentOrange: "Orange",
     evControlled: "Gesteuert", evMonitorOnly: "Nur Überwachung", evOffline: "Offline", evCarUnknown: "Auto nicht erkannt", evUnplugged: "Nicht angeschlossen", tabCoche: "Auto", evPlan: "Ladeplan", evPlanEmpty: "Kein Plan", evUncovered: "nicht gedeckt", evCost: "gesch. Kosten", evProvisional: "vorläufig (Preise für morgen fehlen)",
     evSlots: "Zeitfenster", evSlotsEmpty: "Keine Zeitfenster konfiguriert. Außerhalb ist das Ladegerät aus.", evSlotAdd: "Zeitfenster hinzufügen", evSlotSave: "Speichern", evSlotCancel: "Abbrechen", evSlotEdit: "Zeitfenster bearbeiten", evSlotDelete: "Zeitfenster löschen", evSlotActive: "Aktiv", evSlotDays: "Tage", evSlotStart: "Beginn", evSlotEnd: "Ende", evSlotMode: "Modus", evSlotLimit: "Stromgrenze (optional)", evSlotLimitNone: "Kein Limit", evSlotEnabled: "Aktiviert",
     evSlotModeOff: "Aus", evSlotModeFast: "Schnell", evSlotModeSolar: "Solar", evSlotModeSolarMin: "Solar + Minimum", evSlotModeCheap: "Günstigste Stunden",
@@ -470,7 +496,8 @@ const I18N = {
     live: "En direct",
     evCharger: "Chargeur VE",
     flowToggle: "Changer de diagramme",
-    accentToggle: "Changer la couleur d'accent",
+    secAppearance: "Apparence", accentColor: "Couleur d'accent", accentCustom: "Couleur personnalisée",
+    accentGreen: "Vert", accentTurquoise: "Turquoise", accentBlue: "Bleu", accentPurple: "Violet", accentPink: "Rose", accentOrange: "Orange",
     evControlled: "Piloté", evMonitorOnly: "Surveillance seule", evOffline: "Hors ligne", evCarUnknown: "Voiture non identifiée", evUnplugged: "Débranchée", tabCoche: "Voiture", evPlan: "Plan de charge", evPlanEmpty: "Aucun plan", evUncovered: "non couvert", evCost: "coût est.", evProvisional: "provisoire (prix de demain manquants)",
     evSlots: "Plages programmées", evSlotsEmpty: "Aucune plage programmée. Hors plage, la borne est arrêtée.", evSlotAdd: "Ajouter une plage", evSlotSave: "Enregistrer", evSlotCancel: "Annuler", evSlotEdit: "Modifier la plage", evSlotDelete: "Supprimer la plage", evSlotActive: "Active", evSlotDays: "Jours", evSlotStart: "Début", evSlotEnd: "Fin", evSlotMode: "Mode", evSlotLimit: "Limite de courant (optionnel)", evSlotLimitNone: "Aucune limite", evSlotEnabled: "Activée",
     evSlotModeOff: "Arrêt", evSlotModeFast: "Rapide", evSlotModeSolar: "Solaire", evSlotModeSolarMin: "Solaire + minimum", evSlotModeCheap: "Heures les moins chères",
@@ -570,7 +597,8 @@ const I18N = {
     live: "Live",
     evCharger: "EV-lader",
     flowToggle: "Diagram wisselen",
-    accentToggle: "Accentkleur wisselen",
+    secAppearance: "Weergave", accentColor: "Accentkleur", accentCustom: "Eigen kleur",
+    accentGreen: "Groen", accentTurquoise: "Turquoise", accentBlue: "Blauw", accentPurple: "Paars", accentPink: "Roze", accentOrange: "Oranje",
     evControlled: "Aangestuurd", evMonitorOnly: "Alleen monitoren", evOffline: "Offline", evCarUnknown: "Auto niet herkend", evUnplugged: "Niet aangesloten", tabCoche: "Auto", evPlan: "Laadplan", evPlanEmpty: "Geen plan", evUncovered: "niet gedekt", evCost: "geschatte kosten", evProvisional: "voorlopig (prijzen van morgen ontbreken)",
     evSlots: "Geplande tijdvakken", evSlotsEmpty: "Geen geplande tijdvakken. Daarbuiten staat de lader uit.", evSlotAdd: "Tijdvak toevoegen", evSlotSave: "Opslaan", evSlotCancel: "Annuleren", evSlotEdit: "Tijdvak bewerken", evSlotDelete: "Tijdvak verwijderen", evSlotActive: "Actief", evSlotDays: "Dagen", evSlotStart: "Begin", evSlotEnd: "Einde", evSlotMode: "Modus", evSlotLimit: "Stroomlimiet (optioneel)", evSlotLimitNone: "Geen limiet", evSlotEnabled: "Ingeschakeld",
     evSlotModeOff: "Uit", evSlotModeFast: "Snel", evSlotModeSolar: "Zon", evSlotModeSolarMin: "Zon + minimum", evSlotModeCheap: "Goedkoopste uren",
@@ -1453,7 +1481,7 @@ const DEFAULT_SYS_ORDER = [
   "secSlots", "secExcluded", "secPrimary",
   "secHourly", "secSysLimits", "secTempLimit", "secNotifications",
   "secCommon", "secPd", "secNoPd",
-  "secPhaseProtection", "secOffgridMeter",
+  "secPhaseProtection", "secOffgridMeter", "secAppearance",
 ];
 
 // Control canvas grid (see _gridBox). A column step and a row step each include
@@ -1503,6 +1531,7 @@ const SYS_HELP = {
     secPhaseProtection: "Master switch for three-phase current protection. When OFF, phase limits are ignored and battery phase selectors are unavailable. When ON, a battery without a phase remains outside the envelope and continues normal automatic operation.",
     three_phase_protection: "Enable or disable the three-phase current protection envelope. Default: off.",
     battery_phase: "Select the physical AC phase for this battery. Choose Unassigned when it is not connected to a protected phase; it then remains outside the three-phase envelope and continues normal automatic operation.",
+    secAppearance: "The color of buttons, tabs and highlights on this dashboard. Pick one of the six, or any color with the last button. Omnibattery keeps its own brightness, so text stays readable in dark and light. Energy colors such as battery, solar and grid do not change. Saved in this browser only.",
     secManual: "When ON, automatic control (PD, predictive charging, time slots, peak shaving…) is paused and every battery is set to 0 W (idle). Turn it OFF to resume automatic control.",
     secOffgridMeter: "For installs with a separate meter on a backup circuit. Turn it on when that circuit is what the batteries should cover, for example while the house runs off the grid: control and the grid and consumption statistics then read that meter instead of the main one. Turn it off to go back to the main meter. It only changes which meter is read: it does not switch on any battery's backup (EPS) output, and a battery feeding its own backup output stays out of control.",
     vacation_mode: "When on, household-consumption learning and the legacy daily average are paused. Physical consumption meters, the daily-operation graph and battery control continue normally. Forecasts use a constant baseline calculated from 01:00–05:00: a night is valid after 3 hours of coverage, using the median of up to the last three valid nights. Turn it off to resume learning; vacation data remains excluded from Recorder backfill. Default: off.",
@@ -1628,6 +1657,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interruptor general de la protección de corriente trifásica. Al desactivarlo se ignoran los límites de fase y los selectores de fase de las baterías no están disponibles. Al activarlo, una batería sin fase queda fuera de la envolvente y sigue funcionando normalmente en automático.",
     three_phase_protection: "Activa o desactiva la envolvente de protección de corriente trifásica. Por defecto: desactivado.",
     battery_phase: "Selecciona la fase física de CA de esta batería. Elige Sin asignar si no está conectada a una fase protegida; quedará fuera de la envolvente trifásica y seguirá funcionando normalmente en automático.",
+    secAppearance: "El color de los botones, las pestañas y los elementos destacados de este panel. Elige uno de los seis o cualquier color con el último botón. Omnibattery mantiene su propio brillo, para que el texto se lea bien en modo oscuro y claro. Los colores de la energía, como batería, solar y red, no cambian. Se guarda solo en este navegador.",
     secManual: "Cuando está ACTIVADO, el control automático (PD, carga predictiva, franjas horarias, reducción de picos…) se pausa y todas las baterías se ponen a 0 W (en reposo). DESACTÍVALO para reanudar el control automático.",
     secOffgridMeter: "Para instalaciones con un medidor aparte en un circuito de respaldo. Actívalo cuando lo que deben cubrir las baterías es ese circuito, por ejemplo mientras la casa funciona sin red: el control y las estadísticas de red y consumo pasan a leer ese medidor en vez del principal. Desactívalo para volver al medidor principal. Solo cambia el medidor que se lee: no enciende la salida de respaldo (EPS) de ninguna batería, y una batería que alimenta su propia salida de respaldo sigue fuera del control.",
     vacation_mode: "Al activarlo se pausan el aprendizaje del consumo doméstico y la media diaria heredada. Los contadores físicos, el gráfico de operación diaria y el control de las baterías siguen funcionando normalmente. Las previsiones usan un baseline constante calculado entre las 01:00 y las 05:00: una noche es válida con 3 horas de cobertura y se usa la mediana de hasta las tres últimas noches válidas. Desactívalo para reanudar el aprendizaje; los datos vacacionales seguirán excluidos del backfill de Recorder. Por defecto: desactivado.",
@@ -1753,6 +1783,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interruptor general de la protecció de corrent trifàsica. Si es desactiva, s'ignoren els límits de fase i els selectors de fase de les bateries no estan disponibles. Si s'activa, una bateria sense fase queda fora de l'envolupant i continua funcionant normalment en automàtic.",
     three_phase_protection: "Activa o desactiva l'envolupant de protecció de corrent trifàsica. Per defecte: desactivat.",
     battery_phase: "Fase AC física (L1/L2/L3) on està cablejada aquesta bateria, o Sense assignar si queda fora de l'esquema de fases protegides. Una bateria sense fase queda fora de l'envolupant trifàsica i continua funcionant normalment en automàtic.",
+    secAppearance: "El color dels botons, les pestanyes i els elements destacats d'aquest panell. Tria'n un dels sis o qualsevol color amb l'últim botó. Omnibattery manté la seva pròpia brillantor, perquè el text es llegeixi bé en mode fosc i clar. Els colors de l'energia, com bateria, solar i xarxa, no canvien. Es desa només en aquest navegador.",
     secManual: "Quan està ACTIVAT, el control automàtic (PD, càrrega predictiva, franges horàries, reducció de pics…) es pausa i totes les bateries es posen a 0 W (en repòs). DESACTIVA'L per reprendre el control automàtic.",
     secOffgridMeter: "Per a instal·lacions amb un mesurador a part en un circuit de reserva. Activa'l quan el que han de cobrir les bateries és aquest circuit, per exemple mentre la casa funciona sense xarxa: el control i les estadístiques de xarxa i consum passen a llegir aquest mesurador en lloc del principal. Desactiva'l per tornar al mesurador principal. Només canvia el mesurador que es llegeix: no encén la sortida de reserva (EPS) de cap bateria, i una bateria que alimenta la seva pròpia sortida de reserva continua fora del control.",
     vacation_mode: "Quan està activat, es pausen l'aprenentatge del consum domèstic i la mitjana diària heretada. Els comptadors físics, el gràfic d'operació diària i el control de les bateries continuen funcionant normalment. Les previsions utilitzen un baseline constant calculat entre la 01:00 i les 05:00: una nit és vàlida amb 3 hores de cobertura i s'utilitza la mediana de fins a les tres últimes nits vàlides. Desactiva'l per reprendre l'aprenentatge; les dades de vacances continuaran excloses del backfill de Recorder. Per defecte: desactivat.",
@@ -1878,6 +1909,7 @@ const SYS_HELP = {
     secPhaseProtection: "Hauptschalter für den Dreiphasen-Stromschutz. Im AUS-Zustand werden Phasengrenzen ignoriert und die Phasenauswahl der Batterien ist nicht verfügbar. Im EIN-Zustand bleibt eine Batterie ohne Phase außerhalb der Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
     three_phase_protection: "Aktiviert oder deaktiviert die Dreiphasen-Stromschutzhülle. Standard: aus.",
     battery_phase: "Physische AC-Phase (L1/L2/L3), an die diese Batterie angeschlossen ist, oder Nicht zugewiesen außerhalb des geschützten Phasenschemas. Eine Batterie ohne Phase liegt außerhalb der Dreiphasen-Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
+    secAppearance: "Die Farbe von Schaltflächen, Tabs und Hervorhebungen in diesem Dashboard. Wähle eine der sechs oder mit der letzten Schaltfläche eine beliebige Farbe. Omnibattery behält seine eigene Helligkeit, damit Text im dunklen und hellen Modus lesbar bleibt. Energiefarben wie Batterie, Solar und Netz ändern sich nicht. Wird nur in diesem Browser gespeichert.",
     secManual: "Wenn EIN, wird die automatische Regelung (PD, prädiktives Laden, Zeitfenster, Lastspitzenkappung…) pausiert und jede Batterie auf 0 W (Leerlauf) gesetzt. Schalte AUS, um die automatische Regelung fortzusetzen.",
     secOffgridMeter: "Für Anlagen mit einem eigenen Zähler an einem Notstromkreis. Einschalten, wenn die Batterien diesen Kreis decken sollen, etwa solange das Haus ohne Netz läuft: Regelung sowie Netz- und Verbrauchsstatistiken lesen dann diesen Zähler statt des Hauptzählers. Ausschalten, um zum Hauptzähler zurückzukehren. Es wechselt nur den gelesenen Zähler: Es schaltet keinen Notstromausgang (EPS) einer Batterie ein, und eine Batterie, die ihren eigenen Notstromausgang versorgt, bleibt außerhalb der Regelung.",
     vacation_mode: "Wenn ein, werden das Lernen des Haushaltsverbrauchs und der bisherige Tagesmittelwert pausiert. Physische Verbrauchszähler, das Tagesbetriebsdiagramm und die Batteriesteuerung laufen normal weiter. Prognosen verwenden eine konstante Grundlast aus 01:00–05:00 Uhr: Eine Nacht gilt ab 3 Stunden Abdeckung; verwendet wird der Median der bis zu drei letzten gültigen Nächte. Schalte aus, um das Lernen fortzusetzen; Urlaubsdaten bleiben vom Recorder-Backfill ausgeschlossen. Standard: aus.",
@@ -2003,6 +2035,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interrupteur général de la protection de courant triphasé. Désactivé, les limites de phase sont ignorées et les sélecteurs de phase des batteries ne sont pas disponibles. Activé, une batterie sans phase reste hors de l'enveloppe et continue à fonctionner normalement en automatique.",
     three_phase_protection: "Active ou désactive l'enveloppe de protection de courant triphasé. Par défaut : désactivé.",
     battery_phase: "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
+    secAppearance: "La couleur des boutons, des onglets et des éléments mis en avant de ce tableau de bord. Choisis l'une des six ou n'importe quelle couleur avec le dernier bouton. Omnibattery garde sa propre luminosité, pour que le texte reste lisible en mode sombre et clair. Les couleurs de l'énergie, comme batterie, solaire et réseau, ne changent pas. Enregistré dans ce navigateur uniquement.",
     secManual: "Quand ACTIVÉ, le contrôle automatique (PD, charge prédictive, plages horaires, écrêtage des pics…) est mis en pause et chaque batterie est réglée à 0 W (repos). DÉSACTIVE-le pour reprendre le contrôle automatique.",
     secOffgridMeter: "Pour les installations avec un compteur séparé sur un circuit de secours. Activez-le quand c'est ce circuit que les batteries doivent couvrir, par exemple tant que la maison fonctionne sans réseau : la régulation et les statistiques de réseau et de consommation lisent alors ce compteur au lieu du principal. Désactivez-le pour revenir au compteur principal. Seul le compteur lu change : aucune sortie de secours (EPS) de batterie n'est activée, et une batterie qui alimente sa propre sortie de secours reste hors de la régulation.",
     vacation_mode: "Quand il est activé, l'apprentissage de la consommation du foyer et l'ancienne moyenne journalière sont suspendus. Les compteurs physiques, le graphique d'opération quotidienne et le contrôle des batteries continuent normalement. Les prévisions utilisent une charge de base constante calculée de 01:00 à 05:00 : une nuit est valide avec 3 heures de couverture et la médiane des trois dernières nuits valides au maximum est utilisée. Désactive-le pour reprendre l'apprentissage ; les données de vacances restent exclues du backfill Recorder. Par défaut : désactivé.",
@@ -2128,6 +2161,7 @@ const SYS_HELP = {
     secPhaseProtection: "Hoofdschakelaar voor de driefasen-stroombeveiliging. UIT: fasegrenzen worden genegeerd en de fasekeuze van de batterijen is niet beschikbaar. AAN: een batterij zonder fase blijft buiten de beveiliging en werkt normaal automatisch verder.",
     three_phase_protection: "Schakelt de driefasen-stroombeveiliging in of uit. Standaard: uit.",
     battery_phase: "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
+    secAppearance: "De kleur van knoppen, tabbladen en accenten in dit dashboard. Kies een van de zes, of elke andere kleur met de laatste knop. Omnibattery houdt zijn eigen helderheid aan, zodat tekst leesbaar blijft in donker en licht. Energiekleuren zoals batterij, zon en net veranderen niet. Wordt alleen in deze browser bewaard.",
     secManual: "Wanneer AAN, wordt de automatische regeling (PD, voorspellend laden, tijdvensters, piekafvlakking…) gepauzeerd en wordt elke batterij op 0 W (rust) gezet. Zet UIT om de automatische regeling te hervatten.",
     secOffgridMeter: "Voor installaties met een aparte meter op een noodstroomcircuit. Zet het aan wanneer de batterijen dat circuit moeten dekken, bijvoorbeeld zolang het huis zonder net draait: de regeling en de net- en verbruiksstatistieken lezen dan die meter in plaats van de hoofdmeter. Zet het uit om terug te gaan naar de hoofdmeter. Alleen de gelezen meter verandert: er wordt geen noodstroomuitgang (EPS) van een batterij ingeschakeld, en een batterij die haar eigen noodstroomuitgang voedt, blijft buiten de regeling.",
     vacation_mode: "Wanneer aan, worden het leren van het huishoudverbruik en het oude daggemiddelde gepauzeerd. Fysieke verbruiksmeters, de dagelijkse werkinggrafiek en de batterijregeling blijven normaal werken. Prognoses gebruiken een constante basislast uit 01:00–05:00: een nacht is geldig vanaf 3 uur dekking en de mediaan van maximaal de laatste drie geldige nachten wordt gebruikt. Zet uit om het leren te hervatten; vakantiegegevens blijven uitgesloten van Recorder-backfill. Standaard: uit.",
@@ -2243,9 +2277,11 @@ class MarstekVenusPanel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    let hue = null;
-    try { hue = localStorage.getItem("omnibattery:accent-hue"); } catch { /* storage blocked */ }
-    this._accentHue = ACCENT_HUES.includes(hue) ? hue : ACCENT_HUES[0];
+    let accent = null;
+    try { accent = localStorage.getItem("omnibattery:accent-hue"); } catch { /* storage blocked */ }
+    // A preset's hue, or "#rrggbb" for a color of the user's own.
+    this._accent = ACCENT_PRESETS.some(([hue]) => hue === accent) || /^#[0-9a-f]{6}$/i.test(accent || "")
+      ? accent : ACCENT_PRESETS[0][0];
     this._hass = null;
     this._panelConfig = {};
     this._built = false;
@@ -2415,7 +2451,10 @@ class MarstekVenusPanel extends HTMLElement {
   _applyTheme() {
     const dark = !this._hass || !this._hass.themes || this._hass.themes.darkMode !== false;
     this.setAttribute("data-theme", dark ? "dark" : "light");
-    this.style.setProperty("--accent-h", this._accentHue);
+    const { hue, chroma } = this._accent.startsWith("#")
+      ? hexToHueChroma(this._accent) : { hue: this._accent, chroma: ACCENT_CHROMA };
+    this.style.setProperty("--accent-h", String(hue));
+    this.style.setProperty("--accent-c", String(chroma));
   }
   /** The fonts come with the integration. They go in the page's head: a shadow
    *  root ignores @font-face. */
@@ -3625,25 +3664,8 @@ class MarstekVenusPanel extends HTMLElement {
     this._barSlot = document.createElement("div"); // the tab's padlock and Arrange
     this._barSlot.className = "bar-slot";
     bar.appendChild(this._barSlot);
-    bar.appendChild(this._accentButton());
     bar.appendChild(this._kofi("kofi-top"));
     return bar;
-  }
-
-  // Each click moves to the next accent color; saved per browser.
-  _accentButton() {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "accent-btn";
-    b.title = this._t("accentToggle");
-    b.setAttribute("aria-label", this._t("accentToggle"));
-    b.innerHTML = `<ha-icon icon="mdi:palette"></ha-icon>`;
-    b.addEventListener("click", () => {
-      this._accentHue = ACCENT_HUES[(ACCENT_HUES.indexOf(this._accentHue) + 1) % ACCENT_HUES.length];
-      try { localStorage.setItem("omnibattery:accent-hue", this._accentHue); } catch { /* storage blocked */ }
-      this._applyTheme();
-    });
-    return b;
   }
 
   // Ko-fi cup: top right on a computer, at the end of every view on a phone.
@@ -8480,7 +8502,7 @@ class MarstekVenusPanel extends HTMLElement {
     });
     this._ctlSig = sig;
     // Only offer drag-to-arrange when there are real cards (not the empty state).
-    if (!wrap.querySelector(".card")) {
+    if (wrap.querySelector(".placeholder")) {
       if (this._barSlot) this._barSlot.innerHTML = "";
       return wrap;
     }
@@ -8675,6 +8697,7 @@ class MarstekVenusPanel extends HTMLElement {
       e.innerHTML =
         `<ha-icon icon="${empty.icon}"></ha-icon><h3>${empty.title}</h3><p>${empty.msg}</p>`;
       wrap.appendChild(e);
+      wrap.appendChild(this._buildAppearanceCard());
       return { wrap, sig };
     }
     // Build one card per live section, keyed by tk. Each card is an independent
@@ -8813,6 +8836,7 @@ class MarstekVenusPanel extends HTMLElement {
       card.appendChild(grid);
       cardByTk[sec.tk] = card;
     }
+    cardByTk.secAppearance = this._buildAppearanceCard();
     // Place cards in the user's saved order (drag-and-drop persists it), seeded
     // by the default layout order, with any new/unknown sections appended.
     const seen = new Set();
@@ -8823,6 +8847,65 @@ class MarstekVenusPanel extends HTMLElement {
     for (const { sec } of sections) push(sec.tk);
     for (const tk of order) wrap.appendChild(cardByTk[tk]);
     return { wrap, sig };
+  }
+
+  /** The panel's own look. Not an entity: it is saved in this browser. */
+  _buildAppearanceCard() {
+    const { card, head } = this._card(this._t("secAppearance"), "mdi:palette-outline");
+    card.dataset.tk = "secAppearance";
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", this._t("secAppearance"));
+    this._attachHelp(head, this._help("secAppearance"));
+    const grid = document.createElement("div");
+    grid.className = "bat-ctl-grid sys-grid";
+    const label = document.createElement("span");
+    label.className = "ctl-k";
+    label.innerHTML = `<ha-icon icon="mdi:palette"></ha-icon><span>${this._t("accentColor")}</span>`;
+    grid.appendChild(label);
+    grid.appendChild(this._accentPicker());
+    card.appendChild(grid);
+    return card;
+  }
+
+  /** The six presets and the browser's own color picker. */
+  _accentPicker() {
+    const row = document.createElement("div");
+    row.className = "accent-row";
+    const presets = ACCENT_PRESETS.map(([hue, name]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "accent-dot";
+      b.style.setProperty("--dot-h", hue);
+      b.title = this._t(name);
+      b.setAttribute("aria-label", this._t(name));
+      b.addEventListener("click", () => pick(hue));
+      row.appendChild(b);
+      return [hue, b];
+    });
+    const custom = document.createElement("label");
+    custom.className = "accent-dot accent-custom";
+    custom.title = this._t("accentCustom");
+    custom.innerHTML = `<ha-icon icon="mdi:eyedropper-variant"></ha-icon>`;
+    const input = document.createElement("input");
+    input.type = "color";
+    input.setAttribute("aria-label", this._t("accentCustom"));
+    input.value = this._accent.startsWith("#") ? this._accent : "#5bd18b";
+    // "input" follows the picker while it is open, so the panel previews the color.
+    input.addEventListener("input", () => pick(input.value));
+    custom.appendChild(input);
+    row.appendChild(custom);
+    const mark = () => {
+      for (const [hue, b] of presets) b.setAttribute("aria-pressed", String(hue === this._accent));
+      custom.classList.toggle("on", this._accent.startsWith("#"));
+    };
+    const pick = (accent) => {
+      this._accent = accent;
+      try { localStorage.setItem("omnibattery:accent-hue", accent); } catch { /* storage blocked */ }
+      this._applyTheme();
+      mark();
+    };
+    mark();
+    return row;
   }
 
   /** Inline banner for the Hourly Balance card: the feature only applies under
@@ -9864,11 +9947,11 @@ class MarstekVenusPanel extends HTMLElement {
     const style = document.createElement("style");
     style.textContent = `
       :host {
-        --accent-h: 155;
-        --accent: oklch(0.78 0.15 var(--accent-h));
-        --accent-soft: oklch(0.78 0.15 var(--accent-h) / 0.14);
-        --accent-line: oklch(0.78 0.15 var(--accent-h) / 0.35);
-        --accent-ink: oklch(0.22 0.04 var(--accent-h));
+        --accent-h: 155; --accent-c: 0.15;
+        --accent: oklch(0.78 var(--accent-c) var(--accent-h));
+        --accent-soft: oklch(0.78 var(--accent-c) var(--accent-h) / 0.14);
+        --accent-line: oklch(0.78 var(--accent-c) var(--accent-h) / 0.35);
+        --accent-ink: oklch(0.22 calc(var(--accent-c) * 0.27) var(--accent-h));
         --solar: oklch(0.84 0.15 88);
         --grid: oklch(0.72 0.12 268);
         --home: oklch(0.82 0.07 220);
@@ -9912,7 +9995,7 @@ class MarstekVenusPanel extends HTMLElement {
         --bg-2: oklch(0.975 0.003 250); --bg-hover: oklch(0.93 0.005 250);
         --line: oklch(0 0 0 / 0.09); --line-strong: oklch(0 0 0 / 0.16);
         --ink: oklch(0.25 0.01 250); --ink-mid: oklch(0.45 0.01 250); --ink-dim: oklch(0.54 0.01 250);
-        --accent-text: oklch(0.50 0.13 var(--accent-h)); --battery-text: oklch(0.50 0.13 155); --grid-text: oklch(0.50 0.13 268);
+        --accent-text: oklch(0.50 calc(var(--accent-c) * 0.87) var(--accent-h)); --battery-text: oklch(0.50 0.13 155); --grid-text: oklch(0.50 0.13 268);
         --warn-text: oklch(0.50 0.10 75); --orange-text: oklch(0.52 0.13 50); --bad-text: oklch(0.52 0.19 25);
         --home: oklch(0.58 0.10 220);
         color-scheme: light;
@@ -9927,7 +10010,7 @@ class MarstekVenusPanel extends HTMLElement {
         /* cap at the viewport: when HA's panel wrapper gives no height, 100% is
            ignored and the whole app grew, so the page scrolled outside .main. */
         max-height: 100vh; max-height: 100dvh;
-        --app-glow: radial-gradient(120% 80% at 80% -10%, oklch(0.78 0.15 var(--accent-h) / 0.06), transparent 60%);
+        --app-glow: radial-gradient(120% 80% at 80% -10%, oklch(0.78 var(--accent-c) var(--accent-h) / 0.06), transparent 60%);
         --appbar-h: 66px;
         background: var(--app-glow), var(--bg-0);
         color: var(--ink);
@@ -9945,7 +10028,7 @@ class MarstekVenusPanel extends HTMLElement {
       .brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
       .brand .logo {
         width: 36px; height: 36px; border-radius: 11px; cursor: pointer;
-        box-shadow: 0 0 16px oklch(0.78 0.15 var(--accent-h) / 0.4);
+        box-shadow: 0 0 16px oklch(0.78 var(--accent-c) var(--accent-h) / 0.4);
       }
       .brand .bt-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; }
       .brand .bt-sub { font-size: 11px; color: var(--ink-dim); }
@@ -9955,7 +10038,6 @@ class MarstekVenusPanel extends HTMLElement {
       .kofi { display: flex; color: var(--ink-dim); --mdc-icon-size: 18px; }
       .kofi:hover { color: var(--ink-mid); }
       .bar-slot { display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; }
-      .accent-btn { display: flex; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer; color: var(--accent-text); --mdc-icon-size: 18px; }
       .kofi-bottom { display: none; width: fit-content; margin: 24px 0 0 auto; }
       .tab {
         display: flex; align-items: center; gap: 9px; padding: 0 17px; height: 100%;
@@ -10437,6 +10519,12 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-toggle.on { background: var(--accent-soft); border-color: var(--accent-line); }
       .ctl-toggle.on .ctl-knob { transform: translateX(18px); background: var(--accent); }
       .ctl-select { width: 100%; font-family: var(--font-ui); font-size: 13px; color: var(--ink); background: var(--bg-2); border: 1px solid var(--line-strong); border-radius: 9px; padding: 5px 8px; cursor: pointer; }
+      .accent-row { display: flex; flex-wrap: wrap; gap: 10px; }
+      .accent-dot { position: relative; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: oklch(0.78 0.15 var(--dot-h)) content-box; cursor: pointer; }
+      .accent-dot:is([aria-pressed="true"], .on) { border-color: var(--ink); padding: 2px; }
+      .accent-dot:focus-visible, .accent-dot:focus-within { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+      .accent-custom { background: conic-gradient(oklch(0.78 0.15 0), oklch(0.78 0.15 60), oklch(0.78 0.15 120), oklch(0.78 0.15 180), oklch(0.78 0.15 240), oklch(0.78 0.15 300), oklch(0.78 0.15 360)) content-box; color: oklch(0.22 0 0); --mdc-icon-size: 14px; }
+      .accent-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
       .ctl-num { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
       .ctl-num input[type="range"] { flex: 1 1 auto; accent-color: var(--accent); cursor: pointer; min-width: 0; }
       .ctl-num .ctl-val { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--ink); white-space: nowrap; min-width: 56px; text-align: right; }
@@ -10565,7 +10653,7 @@ class MarstekVenusPanel extends HTMLElement {
          viewport, sidebar and card size alike. */
       @container sys-control-card (max-width: 380px) {
         .sys-grid { grid-template-columns: minmax(0, max-content) auto; }
-        .sys-grid > :is(.ctl-num, .ctl-select, .ctl-sensor) { grid-column: 1 / -1; margin-top: -6px; }
+        .sys-grid > :is(.ctl-num, .ctl-select, .ctl-sensor, .accent-row) { grid-column: 1 / -1; margin-top: -6px; }
       }
       /* label with a tap/hover detail popover (e.g. time-slot details) */
       .ctl-k-info { cursor: pointer; }
