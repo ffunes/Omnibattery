@@ -1926,6 +1926,7 @@
         "menu_options": {
           "charger_edit": "Charger",
           "charger_vehicles": "Cars",
+          "charger_departures": "Departure times",
           "charger_slots": "Scheduled slots",
           "charger_advanced": "Advanced settings",
           "charger_remove": "Remove charger"
@@ -1945,7 +1946,7 @@
       },
       "charger_edit": {
         "title": "EV charger",
-        "description": "Fields marked optional can stay empty. Control stays off until you turn it on in the Car tab.",
+        "description": "Fields marked optional can stay empty.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
         "data": {
           "name": "Name",
           "current_entity": "Charging current (number)",
@@ -1957,7 +1958,6 @@
           "charge_point_id": "OCPP charge point ID",
           "phases": "Phases",
           "phase": "Phase (single-phase charger)",
-          "min_current_a": "Minimum current",
           "max_current_a": "Maximum current",
           "auth_secret": "OCPP password (optional)",
           "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
@@ -1974,7 +1974,6 @@
           "auth_secret": "Only if you also set a password in the charger.",
           "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
           "phase": "The phase it is connected to, for the three-phase protection. Leave it empty on a three-phase charger.",
-          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
           "max_current_a": "The highest current your installation allows: charger, cable and breaker. It may come filled in with what the charger accepts: lower it if your cable or breaker takes less.",
           "outside_grid_meter": "For example, a charger wired before the meter clamp."
         }
@@ -1983,6 +1982,7 @@
         "title": "Advanced charger settings",
         "description": "The default values suit almost every charger.",
         "data": {
+          "min_current_a": "Minimum current",
           "safe_current_a": "Safe current if Omnibattery is lost",
           "nominal_voltage_v": "Nominal voltage",
           "latency_s": "Order-to-power latency",
@@ -1990,6 +1990,7 @@
           "ocpp_port": "OCPP server port"
         },
         "data_description": {
+          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
           "safe_current_a": "The current the charger is left at when Omnibattery stops. With OCPP, also when the connection is lost.",
           "nominal_voltage_v": "Per phase. Used to convert between watts and amps.",
           "latency_s": "How long the car takes to follow a new current. Raise it if your charger works through the cloud.",
@@ -1999,7 +2000,7 @@
       },
       "charger_departures": {
         "title": "Departure times",
-        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
+        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.",
         "data": {
           "mon": "Monday",
           "tue": "Tuesday",

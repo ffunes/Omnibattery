@@ -1934,6 +1934,7 @@
         "menu_options": {
           "charger_edit": "Ladegerät",
           "charger_vehicles": "Fahrzeuge",
+          "charger_departures": "Abfahrtszeiten",
           "charger_slots": "Zeitfenster",
           "charger_advanced": "Erweiterte Einstellungen",
           "charger_remove": "Ladegerät entfernen"
@@ -1953,7 +1954,7 @@
       },
       "charger_edit": {
         "title": "E-Auto-Ladegerät",
-        "description": "Als optional markierte Felder können leer bleiben. Die Steuerung bleibt aus, bis du sie im Tab „Auto“ einschaltest.",
+        "description": "Als optional markierte Felder können leer bleiben.\n\nNach dem Speichern wird ein neues Ladegerät nur beobachtet. Damit Omnibattery es steuert, öffne den Tab „Auto“: Wähle den Lademodus, setze ein Ziel, wenn du „Günstigste Stunden“ nutzt, und schalte dann die Omnibattery-Steuerung ein. Steht der Modus auf Aus, pausiert das Einschalten der Steuerung das Auto.",
         "data": {
           "name": "Name",
           "current_entity": "Ladestrom (number)",
@@ -1965,7 +1966,6 @@
           "charge_point_id": "OCPP-Ladepunkt-ID",
           "phases": "Phasen",
           "phase": "Phase (einphasiges Ladegerät)",
-          "min_current_a": "Mindeststrom",
           "max_current_a": "Maximalstrom",
           "auth_secret": "OCPP-Passwort (optional)",
           "outside_grid_meter": "Die Wallbox liegt außerhalb des Netzzählers (der Netzsensor sieht ihre Leistung nicht)"
@@ -1982,7 +1982,6 @@
           "auth_secret": "Nur, wenn du auch im Ladegerät ein Passwort gesetzt hast.",
           "phases": "Die Phasen des Ladegeräts. Die jedes Fahrzeugs stellst du unter E-Auto-Ladegeräte → Fahrzeuge ein.",
           "phase": "Die Phase, an der es angeschlossen ist, für den Dreiphasenschutz. Bei einem dreiphasigen Ladegerät leer lassen.",
-          "min_current_a": "Der niedrigste Strom, mit dem es laden kann. Bei fast allen 6 A.",
           "max_current_a": "Der höchste Strom, den deine Installation erlaubt: Ladegerät, Kabel und Sicherung. Er kann schon mit dem Wert des Ladegeräts ausgefüllt sein: Senke ihn, wenn dein Kabel oder deine Sicherung weniger verträgt.",
           "outside_grid_meter": "Zum Beispiel ein Ladegerät, das vor dem Netzzähler angeschlossen ist."
         }
@@ -1991,6 +1990,7 @@
         "title": "Erweiterte Einstellungen des Ladegeräts",
         "description": "Die Standardwerte passen für fast alle Ladegeräte.",
         "data": {
+          "min_current_a": "Mindeststrom",
           "safe_current_a": "Sicherer Strom ohne Omnibattery",
           "nominal_voltage_v": "Nennspannung",
           "latency_s": "Latenz Befehl→Leistung",
@@ -1998,6 +1998,7 @@
           "ocpp_port": "OCPP-Server-Port"
         },
         "data_description": {
+          "min_current_a": "Der niedrigste Strom, mit dem es laden kann. Bei fast allen 6 A.",
           "safe_current_a": "Der Strom, auf dem das Ladegerät bleibt, wenn Omnibattery stoppt. Mit OCPP auch, wenn die Verbindung abbricht.",
           "nominal_voltage_v": "Pro Phase. Damit wird zwischen Watt und Ampere umgerechnet.",
           "latency_s": "Wie lange das Auto braucht, um einem neuen Strom zu folgen. Erhöhe sie, wenn dein Ladegerät über die Cloud arbeitet.",
@@ -2007,7 +2008,7 @@
       },
       "charger_departures": {
         "title": "Abfahrtszeiten",
-        "description": "Übliche Abfahrtszeit je Wochentag (leer = keine). Die Entität „Nächste Abfahrt“ überschreibt sie einmalig.\n\nNach dem Speichern wird ein neues Ladegerät nur beobachtet. Damit Omnibattery es steuert, öffne den Tab „Auto“: Wähle den Lademodus, setze ein Ziel, wenn du „Günstigste Stunden“ nutzt, und schalte dann die Omnibattery-Steuerung ein. Steht der Modus auf Aus, pausiert das Einschalten der Steuerung das Auto.",
+        "description": "Übliche Abfahrtszeit je Wochentag (leer = keine). Die Entität „Nächste Abfahrt“ überschreibt sie einmalig.",
         "data": {
           "mon": "Montag",
           "tue": "Dienstag",

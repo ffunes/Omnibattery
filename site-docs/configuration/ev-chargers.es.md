@@ -36,19 +36,20 @@ Elige cómo habla Omnibattery con el cargador:
 - **Entidades de otra integración** (go-e, Easee, Wallbox, Zaptec, la integración OCPP de HACS…): ten a mano la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
 - **OCPP 1.6J (servidor propio)**: Omnibattery pasa a ser el servidor del cargador. En la configuración del cargador, pon como servidor OCPP `ws://<IP de Home Assistant>:9000/<ID del punto de carga>`. Un cargador apunta a un único servidor, así que esto sustituye a cualquier otro.
 
-Anota también las fases del cargador, su corriente mínima y máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
+Anota también las fases del cargador, su corriente máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
 
 ## Cómo activarlo
 
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Cargadores VE**.
 2. Elige la conexión. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic). Cada campo lleva su ayuda debajo.
-3. Pon las fases y la corriente mínima y máxima. Si has elegido el dispositivo del cargador, la máxima sale con lo que admite el cargador; si no, empieza en 16 A. Compruébala: no debe superar lo que aguantan el cable y el magnetotérmico, y el **Máximo de importación de red** no los protege. Con la [protección trifásica](three-phase.md) configurada, el formulario pide también la fase de un cargador monofásico. Si configuras la protección más tarde, vuelve aquí y ponla: hasta entonces el coche no respeta ningún límite de fase.
+3. Pon las fases y la corriente máxima. Si has elegido el dispositivo del cargador, la máxima sale con lo que admite el cargador; si no, empieza en 16 A. Compruébala: no debe superar lo que aguantan el cable y el magnetotérmico, y el **Máximo de importación de red** no los protege. Con la [protección trifásica](three-phase.md) configurada, el formulario pide también la fase de un cargador monofásico. Si configuras la protección más tarde, vuelve aquí y ponla: hasta entonces el coche no respeta ningún límite de fase.
 4. **El cargador está fuera de la pinza de red**: márcalo si el sensor de red con el que regula Omnibattery no ve el consumo del cargador (por ejemplo, un cargador conectado antes de la pinza). Omnibattery suma entonces el coche a la lectura para el límite de importación y los modos solares, y deja de restarlo de los datos de la casa. El diagrama de flujos, la gráfica *Potencias* y la importación y exportación de red del día muestran como red la lectura más el coche.
-5. Pantalla siguiente: la hora habitual de salida por día de la semana (vacío = ninguna). Al guardarla se añade el cargador.
+5. Guarda: el cargador queda añadido, y Omnibattery solo lo observa hasta que actives su control.
 6. Abre la pestaña **Coche** del panel y elige el **modo de carga**. *Horas baratas* necesita además un objetivo.
 7. Cuando la corriente que muestra tenga sentido, activa **Control Omnibattery**. Con el modo en *Apagado*, activarlo pausa el coche.
 8. Opcional: abre **Cargadores VE → Coches** y añade tus coches, para objetivos en % en vez de kWh (ver [Coches](#coches)).
 9. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
+10. Opcional: abre **Cargadores VE → Horas de salida** y pon la hora habitual de salida de cada día de la semana (vacío = ninguna). *Horas baratas* planifica para esa hora.
 
 ### Ajustes avanzados
 
@@ -56,6 +57,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 
 | Ajuste | Por defecto | Qué es |
 |---|---|---|
+| **Corriente mínima** | 6 A | La más baja a la que puede cargar. Un cargador nuevo la toma de su entidad de corriente, si esta la indica |
 | **Corriente segura** | 6 A | La que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene. Con un límite de importación puesto, es también lo máximo que recibe el coche mientras el sensor de red no da lecturas. Siempre entre la mínima y la máxima |
 | **Tensión nominal** | 230 V | Por fase, para convertir entre vatios y amperios |
 | **Latencia orden→potencia** | 10 s | Cuánto tarda el coche en seguir una corriente nueva. Los wallbox en la nube son más lentos |

@@ -6,6 +6,10 @@
 
 - **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
 
+### Changed
+
+- **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

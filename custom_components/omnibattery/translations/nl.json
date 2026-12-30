@@ -1934,6 +1934,7 @@
         "menu_options": {
           "charger_edit": "Lader",
           "charger_vehicles": "Auto's",
+          "charger_departures": "Vertrektijden",
           "charger_slots": "Geplande tijdvakken",
           "charger_advanced": "Geavanceerde instellingen",
           "charger_remove": "Lader verwijderen"
@@ -1953,7 +1954,7 @@
       },
       "charger_edit": {
         "title": "EV-lader",
-        "description": "Velden waar 'optioneel' bij staat, mogen leeg blijven. De aansturing staat uit tot je die op het tabblad Auto aanzet.",
+        "description": "Velden waar 'optioneel' bij staat, mogen leeg blijven.\n\nNa het opslaan staat een nieuwe lader op alleen monitoren. Wil je dat Omnibattery hem aanstuurt, open dan het tabblad Auto: kies de laadmodus, stel een doel in als je Goedkoopste uren gebruikt, en zet daarna Omnibattery-aansturing aan. Staat de modus op Uit, dan pauzeert het aanzetten van de aansturing de auto.",
         "data": {
           "name": "Naam",
           "current_entity": "Laadstroom (number)",
@@ -1965,7 +1966,6 @@
           "charge_point_id": "OCPP-laadpunt-ID",
           "phases": "Fasen",
           "phase": "Fase (eenfasige lader)",
-          "min_current_a": "Minimale stroom",
           "max_current_a": "Maximale stroom",
           "auth_secret": "OCPP-wachtwoord (optioneel)",
           "outside_grid_meter": "De lader zit buiten de netmeter (de netsensor ziet zijn vermogen niet)"
@@ -1982,7 +1982,6 @@
           "auth_secret": "Alleen als je ook in de lader een wachtwoord hebt ingesteld.",
           "phases": "Die van de lader. Die van elke auto stel je in bij EV-laders → Auto's.",
           "phase": "De fase waarop hij is aangesloten, voor de driefasenbeveiliging. Laat leeg bij een driefasige lader.",
-          "min_current_a": "De laagste stroom waarmee hij kan laden. Bij bijna alle laders 6 A.",
           "max_current_a": "De hoogste stroom die je installatie toelaat: lader, kabel en zekering. Kan al ingevuld zijn met wat de lader aankan: verlaag de waarde als je kabel of zekering minder aankan.",
           "outside_grid_meter": "Bijvoorbeeld een lader die vóór de netmeter is aangesloten."
         }
@@ -1991,6 +1990,7 @@
         "title": "Geavanceerde instellingen van de lader",
         "description": "De standaardwaarden passen bij bijna elke lader.",
         "data": {
+          "min_current_a": "Minimale stroom",
           "safe_current_a": "Veilige stroom zonder Omnibattery",
           "nominal_voltage_v": "Nominale spanning",
           "latency_s": "Vertraging opdracht→vermogen",
@@ -1998,6 +1998,7 @@
           "ocpp_port": "Poort van de OCPP-server"
         },
         "data_description": {
+          "min_current_a": "De laagste stroom waarmee hij kan laden. Bij bijna alle laders 6 A.",
           "safe_current_a": "De stroom waarop de lader blijft staan als Omnibattery stopt. Met OCPP ook als de verbinding wegvalt.",
           "nominal_voltage_v": "Per fase. Hiermee wordt tussen watt en ampère omgerekend.",
           "latency_s": "Hoe lang de auto erover doet om een nieuwe stroom te volgen. Verhoog dit als je lader via de cloud werkt.",
@@ -2007,7 +2008,7 @@
       },
       "charger_departures": {
         "title": "Vertrektijden",
-        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.\n\nNa het opslaan staat een nieuwe lader op alleen monitoren. Wil je dat Omnibattery hem aanstuurt, open dan het tabblad Auto: kies de laadmodus, stel een doel in als je Goedkoopste uren gebruikt, en zet daarna Omnibattery-aansturing aan. Staat de modus op Uit, dan pauzeert het aanzetten van de aansturing de auto.",
+        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.",
         "data": {
           "mon": "Maandag",
           "tue": "Dinsdag",

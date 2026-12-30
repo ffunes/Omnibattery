@@ -1934,6 +1934,7 @@
         "menu_options": {
           "charger_edit": "Cargador",
           "charger_vehicles": "Coches",
+          "charger_departures": "Horas de salida",
           "charger_slots": "Franjas programadas",
           "charger_advanced": "Ajustes avanzados",
           "charger_remove": "Eliminar cargador"
@@ -1953,7 +1954,7 @@
       },
       "charger_edit": {
         "title": "Cargador VE",
-        "description": "Los campos marcados como opcionales pueden quedarse vacíos. El control está apagado hasta que lo actives en la pestaña Coche.",
+        "description": "Los campos marcados como opcionales pueden quedarse vacíos.\n\nAl guardar, un cargador nuevo solo se observa. Para que Omnibattery lo controle, abre la pestaña Coche: elige el modo de carga, pon un objetivo si usas Horas baratas y activa después Control Omnibattery. Con el modo en Apagado, activar el control pausa el coche.",
         "data": {
           "name": "Nombre",
           "current_entity": "Corriente de carga (number)",
@@ -1965,7 +1966,6 @@
           "charge_point_id": "ID del punto de carga OCPP",
           "phases": "Fases",
           "phase": "Fase (cargador monofásico)",
-          "min_current_a": "Corriente mínima",
           "max_current_a": "Corriente máxima",
           "auth_secret": "Contraseña OCPP (opcional)",
           "outside_grid_meter": "El cargador está fuera de la pinza de red (el sensor de red no ve su consumo)"
@@ -1982,7 +1982,6 @@
           "auth_secret": "Solo si también has puesto una contraseña en el cargador.",
           "phases": "Las del cargador. Las de cada coche se ponen en Cargadores VE → Coches.",
           "phase": "La fase a la que está conectado, para la protección trifásica. Déjala vacía en un cargador trifásico.",
-          "min_current_a": "La corriente más baja a la que puede cargar. En casi todos, 6 A.",
           "max_current_a": "La más alta que permite tu instalación: cargador, cable y magnetotérmico. Puede salir ya con lo que admite el cargador: bájala si tu cable o tu magnetotérmico aguantan menos.",
           "outside_grid_meter": "Por ejemplo, un cargador conectado antes de la pinza."
         }
@@ -1991,6 +1990,7 @@
         "title": "Ajustes avanzados del cargador",
         "description": "Los valores por defecto sirven para casi todos los cargadores.",
         "data": {
+          "min_current_a": "Corriente mínima",
           "safe_current_a": "Corriente segura si se pierde Omnibattery",
           "nominal_voltage_v": "Tensión nominal",
           "latency_s": "Latencia orden→potencia",
@@ -1998,6 +1998,7 @@
           "ocpp_port": "Puerto del servidor OCPP"
         },
         "data_description": {
+          "min_current_a": "La corriente más baja a la que puede cargar. En casi todos, 6 A.",
           "safe_current_a": "La corriente a la que se queda el cargador cuando Omnibattery se detiene. Con OCPP, también cuando se pierde la conexión.",
           "nominal_voltage_v": "Por fase. Sirve para convertir entre vatios y amperios.",
           "latency_s": "Lo que tarda el coche en seguir una corriente nueva. Súbela si tu cargador funciona a través de la nube.",
@@ -2007,7 +2008,7 @@
       },
       "charger_departures": {
         "title": "Horas de salida",
-        "description": "Hora habitual de salida por día (vacío = ninguna). La entidad «Próxima salida» la sustituye una vez.\n\nAl guardar, un cargador nuevo solo se observa. Para que Omnibattery lo controle, abre la pestaña Coche: elige el modo de carga, pon un objetivo si usas Horas baratas y activa después Control Omnibattery. Con el modo en Apagado, activar el control pausa el coche.",
+        "description": "Hora habitual de salida por día (vacío = ninguna). La entidad «Próxima salida» la sustituye una vez.",
         "data": {
           "mon": "Lunes",
           "tue": "Martes",
