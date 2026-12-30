@@ -24,6 +24,7 @@
 - **The plan reads time slots the way the control applies them**: with only charge slots it no longer counts their hours as "no discharge", and with slots that allow discharge it counts no discharge outside them. If you use discharge slots, your plan may change, usually to buy less.
 - **EV charger: a *Next departure* that has passed is no longer shown** (D#1140): the plan already ignored it, but the old date stayed visible as if it still counted.
 - **Smaller Home Assistant database** (#1144): *Lifetime Efficiency* (Anker, Venus A/D and other batteries with solar) writes far fewer states, because its kWh attributes now move in steps of 0.01 kWh, and it and four other sensors no longer store their fast-changing attributes in the history. Thanks to @jfhautenauven.
+- **Dashboard: *Arrange* moves cards on a touch screen** (D#1114): a finger could resize a card but not move it. Each card now has a handle to drag it by, in every tab.
 
 ## [2.1.1] - Unreleased
 

@@ -123,7 +123,7 @@ const I18N = {
     active: "Active", inactive: "Inactive",
     ctlEmpty: "No controls. If this battery has disabled ones, enable them on the device (Settings → disabled entities).",
     ctlAdvanced: "Advanced settings",
-    ctlArrange: "Arrange", ctlArrangeHint: "Drag a card to move it · drag its corner to resize · controls are locked",
+    ctlArrange: "Arrange", ctlArrangeHint: "Drag a card to move it (on a touch screen, by its handle) · drag its corner to resize · controls are locked",
     ctlResize: "Drag to resize · double-click for the default size",
     ctlHide: "Hide card", ctlShow: "Show card", ctlHidden: "Hidden cards",
     ctlLock: "Lock controls", ctlUnlock: "Unlock controls",
@@ -224,7 +224,7 @@ const I18N = {
     active: "Activa", inactive: "Inactiva",
     ctlEmpty: "Sin controles. Si esta batería tiene alguno deshabilitado, actívalo en el dispositivo (Ajustes → entidades deshabilitadas).",
     ctlAdvanced: "Ajustes avanzados",
-    ctlArrange: "Reordenar", ctlArrangeHint: "Arrastra una tarjeta para moverla · arrastra su esquina para cambiar el tamaño · controles bloqueados",
+    ctlArrange: "Reordenar", ctlArrangeHint: "Arrastra una tarjeta para moverla (en una pantalla táctil, por su asa) · arrastra su esquina para cambiar el tamaño · controles bloqueados",
     ctlResize: "Arrastra para cambiar el tamaño · doble clic para el tamaño por defecto",
     ctlHide: "Ocultar tarjeta", ctlShow: "Mostrar tarjeta", ctlHidden: "Tarjetas ocultas",
     ctlLock: "Bloquear controles", ctlUnlock: "Desbloquear controles",
@@ -264,7 +264,7 @@ const I18N = {
   ca: {
     subtitle: "Tauler de control", statusSurplusHold: "Estat de retenció d'excedent per preu", statusDischargeReserve: "Estat de reserva de descàrrega", statusPredischarge: "Estat de predescàrrega intel·ligent", statusPredictive: "Estat de la càrrega predictiva", statusWeekly: "Estat de la càrrega setmanal completa", typeExcluded: "exclòs", typeAdditional: "addicional", statusTempLimit: "Estat del límit de càrrega per temperatura",
     ctlLock: "Bloqueja els controls", ctlUnlock: "Desbloqueja els controls",
-    ctlArrange: "Reordena", ctlArrangeHint: "Arrossega una targeta per moure-la · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
+    ctlArrange: "Reordena", ctlArrangeHint: "Arrossega una targeta per moure-la (en una pantalla tàctil, per la seva nansa) · arrossega'n la cantonada per canviar-ne la mida · controls bloquejats",
     ctlResize: "Arrossega per canviar la mida · doble clic per a la mida per defecte",
     ctlHide: "Amaga la targeta", ctlShow: "Mostra la targeta", ctlHidden: "Targetes amagades",
     live: "En directe",
@@ -364,7 +364,7 @@ const I18N = {
   de: {
     subtitle: "Bedienfeld", statusSurplusHold: "Status Preisbremse Solarüberschuss", statusDischargeReserve: "Status Entladereserve", statusPredischarge: "Status intelligente Vorentladung", statusPredictive: "Status prädiktives Laden", statusWeekly: "Status wöchentliche Vollladung", typeExcluded: "ausgeschlossen", typeAdditional: "zusätzlich", statusTempLimit: "Status temperaturbasierte Ladebegrenzung",
     ctlLock: "Steuerelemente sperren", ctlUnlock: "Steuerelemente entsperren",
-    ctlArrange: "Anordnen", ctlArrangeHint: "Karte ziehen, um sie zu verschieben · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
+    ctlArrange: "Anordnen", ctlArrangeHint: "Karte ziehen, um sie zu verschieben (auf einem Touchscreen am Griff) · Ecke ziehen, um die Größe zu ändern · Steuerelemente gesperrt",
     ctlResize: "Ziehen, um die Größe zu ändern · Doppelklick für die Standardgröße",
     ctlHide: "Karte ausblenden", ctlShow: "Karte einblenden", ctlHidden: "Ausgeblendete Karten",
     live: "Live",
@@ -464,7 +464,7 @@ const I18N = {
   fr: {
     subtitle: "Panneau de contrôle", statusSurplusHold: "État de la retenue de surplus", statusDischargeReserve: "État de la réserve de décharge", statusPredischarge: "État de la pré-décharge intelligente", statusPredictive: "État de la charge prédictive", statusWeekly: "État de la charge complète hebdomadaire", typeExcluded: "exclu", typeAdditional: "supplémentaire", statusTempLimit: "État de la limite de charge par température",
     ctlLock: "Verrouiller les commandes", ctlUnlock: "Déverrouiller les commandes",
-    ctlArrange: "Réorganiser", ctlArrangeHint: "Faites glisser une carte pour la déplacer · faites glisser son coin pour la redimensionner · commandes verrouillées",
+    ctlArrange: "Réorganiser", ctlArrangeHint: "Faites glisser une carte pour la déplacer (sur un écran tactile, par sa poignée) · faites glisser son coin pour la redimensionner · commandes verrouillées",
     ctlResize: "Faites glisser pour redimensionner · double-clic pour la taille par défaut",
     ctlHide: "Masquer la carte", ctlShow: "Afficher la carte", ctlHidden: "Cartes masquées",
     live: "En direct",
@@ -564,7 +564,7 @@ const I18N = {
   nl: {
     subtitle: "Bedieningspaneel", statusSurplusHold: "Status prijsrem zonne-overschot", statusDischargeReserve: "Status ontlaadreserve", statusPredischarge: "Status slim voorontladen", statusPredictive: "Status voorspellend laden", statusWeekly: "Status wekelijkse volledige lading", typeExcluded: "uitgesloten", typeAdditional: "extra", statusTempLimit: "Status temperatuurbegrenzing laden",
     ctlLock: "Bediening vergrendelen", ctlUnlock: "Bediening ontgrendelen",
-    ctlArrange: "Herschikken", ctlArrangeHint: "Sleep een kaart om hem te verplaatsen · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
+    ctlArrange: "Herschikken", ctlArrangeHint: "Sleep een kaart om hem te verplaatsen (op een touchscreen aan de greep) · sleep de hoek om het formaat te wijzigen · bediening vergrendeld",
     ctlResize: "Sleep om het formaat te wijzigen · dubbelklik voor de standaardgrootte",
     ctlHide: "Kaart verbergen", ctlShow: "Kaart tonen", ctlHidden: "Verborgen kaarten",
     live: "Live",
@@ -1468,6 +1468,7 @@ const CTL_GAP = 18; // = --gap
 const CTL_CARD_COLS = 4;
 const CTL_MIN_COLS = 2;
 const CTL_MIN_ROWS = 3;
+const CTL_SCROLL_EDGE = 90; // px from the page's edge where a card moved with a finger scrolls it
 // Overview: ten equal columns whatever the width, so its cards always reach both
 // edges. Where each card sits until it is moved; `half`: two of them share a row
 // on a tablet, where every other card takes the whole width.
@@ -9010,18 +9011,29 @@ class MarstekVenusPanel extends HTMLElement {
     if (this._main) this._ctlRO.observe(this._main);
     for (const card of cv.querySelectorAll(":scope > .card")) this._watchCanvasCard(card);
     cv.addEventListener("dragover", (e) => {
-      const d = this._ctlDrag;
-      if (!d) return;
+      if (!this._ctlDrag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
-      const r = cv.getBoundingClientRect();
-      const { col } = this._ctlGrid(cv.clientWidth);
-      d.c = Math.max(0, Math.round((e.clientX - r.left - d.dx) / col));
-      d.x = d.c * col;
-      d.y = e.clientY - r.top - d.dy;
-      this._layoutCanvas();
+      this._dragCardTo(e);
     });
     cv.addEventListener("drop", (e) => e.preventDefault());
+  }
+
+  /** Take the card being moved to the pointer of a mouse or finger event. */
+  _dragCardTo({ clientX, clientY }) {
+    const d = this._ctlDrag;
+    const r = this._ctlCanvas.getBoundingClientRect();
+    const { col } = this._ctlGrid(this._ctlCanvas.clientWidth);
+    d.c = Math.max(0, Math.round((clientX - r.left - d.dx) / col));
+    d.x = d.c * col;
+    d.y = clientY - r.top - d.dy;
+    this._layoutCanvas();
+    if (!d.finger) return; // the browser draws the card under a mouse, but not under a finger
+    const p = this._ctlPos.get(d.card);
+    const inside = (v, room) => Math.max(0, Math.min(v, room)); // or the page would grow with it
+    const x = inside(clientX - r.left - d.dx, this._ctlCanvas.clientWidth - d.card.offsetWidth);
+    const y = inside(d.y, this._ctlCanvas.offsetHeight - d.card.offsetHeight);
+    d.card.style.translate = `${x - p.x}px ${y - p.y}px`;
   }
 
   /** Follow a card's size and let it be moved: every card of the canvas, and one
@@ -9127,26 +9139,24 @@ class MarstekVenusPanel extends HTMLElement {
     }
   }
 
-  /** Move (drag the card) and resize (drag the corner grip) for one canvas
-   *  card, both only in arrange mode, in whole columns and rows. Saved when the
-   *  gesture ends. */
+  /** Move (drag the card; on a touch screen, its handle) and resize (drag the
+   *  corner grip) for one canvas card, both only in arrange mode, in whole
+   *  columns and rows. Saved when the gesture ends. */
   _wireCanvasCard(card) {
     const grid = () => this._ctlGrid(this._ctlCanvas.clientWidth);
-    card.addEventListener("dragstart", (e) => {
-      if (!this._arrangeMode) { e.preventDefault(); return; }
+    const begin = (e) => {
       this._pinCanvasCols();
       const r = card.getBoundingClientRect();
       const p = this._ctlPos.get(card) || { x: 0, y: 0 };
       this._ctlDrag = { card, dx: e.clientX - r.left, dy: e.clientY - r.top,
         c: Math.round(p.x / grid().col), x: p.x, y: p.y };
       card.classList.add("dragging");
-      e.dataTransfer.effectAllowed = "move";
-      try { e.dataTransfer.setData("text/plain", card.dataset.tk || ""); } catch { /* old browsers */ }
-    });
-    card.addEventListener("dragend", () => {
+    };
+    const end = () => {
       const d = this._ctlDrag;
       this._ctlDrag = null;
-      card.classList.remove("dragging");
+      card.classList.remove("dragging", "carried");
+      card.style.translate = "";
       if (!d || d.card !== card) return; // the view was rebuilt mid-drag
       const { col, folded } = grid();
       if (!folded) (this._ctlGeo[card.dataset.tk] ||= {}).c = Math.round(this._ctlPos.get(card).x / col);
@@ -9164,7 +9174,50 @@ class MarstekVenusPanel extends HTMLElement {
       this._saveCtlOrder(this._ctlCanvas);
       this._saveCtlGeo();
       this._layoutCanvas();
+    };
+    card.addEventListener("dragstart", (e) => {
+      if (!this._arrangeMode) { e.preventDefault(); return; }
+      begin(e);
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", card.dataset.tk || ""); } catch { /* old browsers */ }
     });
+    card.addEventListener("dragend", end);
+    // A finger on a card scrolls the page and sends no drag events (#1114), so a
+    // touch screen moves the card by this handle, with pointer events like the grip.
+    const handle = document.createElement("div");
+    handle.className = "ctl-move";
+    handle.innerHTML = `<ha-icon icon="mdi:drag-variant"></ha-icon>`;
+    handle.addEventListener("pointerdown", (e) => {
+      if (!this._arrangeMode || e.pointerType === "mouse" || !e.isPrimary) return;
+      e.preventDefault();
+      card.draggable = false; // a long press must not start a native drag as well
+      handle.setPointerCapture(e.pointerId);
+      begin(e);
+      const drag = Object.assign(this._ctlDrag, { finger: true });
+      card.classList.add("carried");
+      let last = e;
+      const move = (ev) => { last = ev; this._dragCardTo(ev); };
+      // A mouse drag scrolls the page by itself at its edges; a finger needs this.
+      const scroll = () => {
+        if (this._ctlDrag !== drag) return; // the gesture ended, or the view was rebuilt
+        const { top, bottom } = this._main.getBoundingClientRect();
+        const by = Math.min(0, last.clientY - top - CTL_SCROLL_EDGE) + Math.max(0, last.clientY - bottom + CTL_SCROLL_EDGE);
+        // only towards the edge the finger moved to: a card may be picked up near one
+        if (by * (last.clientY - e.clientY) > 0) {
+          this._main.scrollTop += by / 6;
+          this._dragCardTo(last);
+        }
+        requestAnimationFrame(scroll);
+      };
+      requestAnimationFrame(scroll);
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("lostpointercapture", () => {
+        handle.removeEventListener("pointermove", move);
+        card.draggable = !!this._arrangeMode;
+        end();
+      }, { once: true });
+    });
+    card.querySelector(".card-head, .bat-head").prepend(handle);
     const grip = document.createElement("div");
     grip.className = "ctl-resize";
     grip.title = this._t("ctlResize");
@@ -10491,6 +10544,7 @@ class MarstekVenusPanel extends HTMLElement {
       .sys-stack.arranging .card .bat-ctl-grid, .bat-grid.arranging .card-body,
       .res-stack.arranging .card > :not(.ctl-resize) { pointer-events: none; }
       :is(.sys-stack, .bat-grid, .res-stack) .card.dragging { opacity: 0.4; }
+      .ctl-canvas > .card.carried { transition: none; z-index: 1; } /* follows the finger, over the others */
       /* the canvas: _layoutCanvas sets each card's width, height, left and top,
          and the canvas height. A card given a height shorter than its controls
          scrolls them under its header. While a card is dragged, the dimmed card
@@ -10504,6 +10558,11 @@ class MarstekVenusPanel extends HTMLElement {
       .ctl-canvas > .card > :is(.bat-ctl-grid, .card-body) { flex-shrink: 0; overflow-x: hidden; overflow-y: auto;
         scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
       .ctl-canvas > .card.fixed-h > :is(.bat-ctl-grid, .card-body) { flex-shrink: 1; min-height: 0; }
+      /* a finger moves a card by this handle; on the rest of the card it scrolls the page */
+      .ctl-move { display: none; place-items: center; flex-shrink: 0; width: 36px; height: 36px; margin: -10px -6px -10px -10px;
+        color: var(--ink-dim); touch-action: none; user-select: none; -webkit-user-select: none; --mdc-icon-size: 20px;
+        pointer-events: auto; /* Overview locks the whole card while arranging */ }
+      @media (any-pointer: coarse) { .ctl-root.arranging .ctl-canvas .ctl-move { display: grid; } }
       .ctl-size { position: absolute; right: 36px; bottom: 8px; padding: 2px 8px; border-radius: 999px;
         background: var(--bg-2); border: 1px solid var(--accent-line); color: var(--ink);
         font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }

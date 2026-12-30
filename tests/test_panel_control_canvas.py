@@ -366,3 +366,124 @@ def test_overview_cards_go_down_to_two_columns_where_they_fit():
         box = _call("_gridBox", {"c": 0, "w": 2}, 301, width, viewport=1440, arranged=True)
         assert box["w"] == round(cols * (width + GAP) / 10) - GAP
         assert box["w"] >= 290
+
+
+# --- Moving a card: the whole gesture, on three stacked Overview cards of a phone
+
+DRAG_HARNESS = r"""
+const fs = require("fs");
+const vm = require("vm");
+const el = (props = {}) => ({ style: {}, dataset: {}, on: {}, children: [], hidden: false, isConnected: true,
+  classList: { add() {}, remove() {}, toggle() {}, contains: (c) => c === "card" },
+  addEventListener(k, fn) { this.on[k] = fn; },
+  removeEventListener(k) { delete this.on[k]; },
+  setPointerCapture() {},
+  prepend(c) { this.children.unshift(c); },
+  appendChild(c) { this.children = [...this.children.filter((x) => x !== c), c]; return c; },
+  ...props });
+const saved = {};
+let frame = () => {};
+const ctx = vm.createContext({
+  HTMLElement: class {},
+  customElements: { get: () => null, define: () => {} },
+  document: { createElement: () => el() },
+  localStorage: { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } },
+  requestAnimationFrame: (fn) => { frame = fn; },
+  ResizeObserver: class { observe() {} },
+  window: { innerWidth: 390 }, console,
+});
+const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
+vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel;", ctx);
+
+const [gesture, arrange] = JSON.parse(process.argv[3]);
+let scrollTop = 200;
+const main = el({ getBoundingClientRect: () => ({ top: 60, bottom: 844 }) });
+Object.defineProperty(main, "scrollTop", { get: () => scrollTop, set: (v) => { scrollTop = Math.max(0, v); } });
+const cv = el({ clientWidth: 362, getBoundingClientRect: () => ({ left: 14, top: 100 - scrollTop }) });
+Object.defineProperty(cv, "offsetHeight", { get: () => parseFloat(cv.style.height) });
+cv.querySelectorAll = () => cv.children;
+for (const tk of ["soc", "dailyOperation", "flow"]) {
+  const head = el();
+  const card = el({ dataset: { tk }, head, offsetWidth: 362, offsetHeight: 302, draggable: arrange,
+    querySelector: (sel) => (sel.includes(".card-head") ? head : null),
+    getBoundingClientRect: () => ({ left: 14, top: 100 - scrollTop + parseFloat(card.style.top) }) });
+  cv.appendChild(card);
+}
+const panel = Object.assign(Object.create(ctx.__cls.prototype),
+  { _view: "resumen", _arrangeMode: arrange, _main: main, _r: {}, _t: (k) => k });
+panel._initCanvas(cv);
+panel._layoutCanvas();
+
+const flow = cv.children[2]; // 540 px down the screen, the other two above it
+const at = (clientY) => ({ clientX: 34, clientY, pointerId: 1, isPrimary: true, pointerType: gesture,
+  preventDefault() {}, dataTransfer: { setData() {} } });
+const order = () => JSON.parse(saved["omnibattery:overview-order"] || "null");
+const out = {};
+if (gesture === "drag") {
+  flow.on.dragstart(at(560));
+  cv.on.dragover(at(220));
+  flow.on.dragend();
+} else {
+  const handle = flow.head.children[0];
+  const carry = (...ys) => {
+    handle.on.pointerdown(at(ys.shift()));
+    out.nativeDrag = flow.draggable;
+    for (const y of ys) handle.on.pointermove?.(at(y));
+    out.followed ??= flow.style.translate;
+    for (let i = 0; i < 60; i++) frame();
+    handle.on.lostpointercapture?.();
+  };
+  carry(560, 220);
+  Object.assign(out, { near: order(), scroll: scrollTop, draggable: flow.draggable, dropped: flow.style.translate });
+  // from where it is now, up to the top edge of the page
+  if (out.near) carry(240, 70);
+  out.end = scrollTop;
+  scrollTop = 200;
+  frame(); // the gesture is over: the page stays
+  out.left = scrollTop;
+}
+console.log(JSON.stringify({ ...out, order: order() }));
+"""
+
+
+def _move_flow(tmp_path, gesture, arrange=True):
+    script = tmp_path / "harness.js"
+    script.write_text(DRAG_HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(script), str(PANEL), json.dumps([gesture, arrange])],
+        capture_output=True, text=True, check=False, encoding="utf-8", timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_a_mouse_moves_a_card_by_dragging_it(tmp_path):
+    assert _move_flow(tmp_path, "drag")["order"] == ["soc", "flow", "dailyOperation"]
+
+
+def test_a_finger_moves_a_card_by_its_handle(tmp_path):
+    # #1114: a finger on a card scrolls the page and sends none of the mouse's drag events
+    got = _move_flow(tmp_path, "touch")
+    assert (got["near"], got["scroll"]) == (["soc", "flow", "dailyOperation"], 200)
+    # it is drawn under the finger (300 px down), not in the place it would take (320)
+    assert (got["followed"], got["dropped"]) == ("0px -20px", "")
+    # at the edge the page follows the finger, up to a place that was out of sight
+    assert (got["order"], got["end"]) == (["flow", "soc", "dailyOperation"], 0)
+    assert got["left"] == 200
+    # no native drag starts on top of it, and a mouse can drag the card again after
+    assert (got["nativeDrag"], got["draggable"]) == (False, True)
+
+
+def test_the_handle_does_nothing_for_a_mouse_or_outside_arrange_mode(tmp_path):
+    for gesture, arrange in (("mouse", True), ("touch", False)):
+        got = _move_flow(tmp_path, gesture, arrange)
+        assert (got["order"], got["nativeDrag"]) == (None, arrange)
+
+
+def test_only_the_handle_and_the_grip_stop_a_finger_from_scrolling():
+    source = PANEL.read_text(encoding="utf-8")
+    css = source[source.index("/* ===== Control tab ===== */"):]
+    rules = dict(re.findall(r"\n      (\S+) \{([^}]*touch-action: none[^}]*)\}", css))
+    assert list(rules) == [".ctl-move", ".ctl-resize"]
+    # Overview locks what is inside its cards while arranging, but not the handle
+    assert "pointer-events: auto" in rules[".ctl-move"]
