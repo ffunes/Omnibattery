@@ -9,10 +9,11 @@ import pytest
 from custom_components.omnibattery import diagnostics
 from custom_components.omnibattery.const import PACK_DC_POWER_KEYS
 from custom_components.omnibattery.drivers.anker import AnkerModbusDriver
+from custom_components.omnibattery.drivers.hoymiles import HoymilesMqttDriver
 from custom_components.omnibattery.drivers.marstek import MarstekModbusDriver
 from custom_components.omnibattery.drivers.zendure import _pack_power_w
 from custom_components.omnibattery.tracking import power_profile
-from custom_components.omnibattery.tracking.power_profile import PowerProfile
+from custom_components.omnibattery.tracking.power_profile import PowerProfile, fixed_band
 
 
 class _Store:
@@ -267,3 +268,146 @@ def test_diagnostics_block(monkeypatch, clock):
     battery.capabilities.dc_power_measured = False
     assert diagnostics._power_profile_info(controller, battery) == {}
     assert diagnostics._power_profile_info(SimpleNamespace(), battery) == {}
+
+
+# Efficiency curves: (band, mean AC W, efficiency %), rounded from two real units.
+VENUS = [(500, 540, 91), (600, 700, 92.5), (1000, 1120, 94), (1500, 1550, 94), (1750, 1895, 94)]
+ZENDURE = [
+    (600, 695, 89.9), (800, 909, 94.5), (1000, 1095, 96.0), (1200, 1371, 96.4),
+    (1500, 1610, 95.7), (1750, 1848, 95.7), (2000, 2128, 94.9), (2300, 2384, 94.1),
+]
+DISCHARGE = [(500, 550, 90), (1000, 1100, 93), (1500, 1600, 93)]
+
+
+def _totals(way, rows, minutes=30):
+    """The stored totals of these bands."""
+    totals = {}
+    for band, watts, pct in rows:
+        ac = watts * minutes * 60 / 3_600_000
+        cells = ac * pct / 100 if way == "charge" else ac * 100 / pct
+        totals[str(band)] = [minutes * 60, ac, cells]
+    return totals
+
+
+def _measured(monkeypatch, charge=VENUS, discharge=DISCHARGE, *, limit=2500, returned=860):
+    """A profile with these curves, and its battery with an 86 % lifetime round trip."""
+    profile = _profile(monkeypatch)
+    profile._data["b1"] = {
+        "charge": _totals("charge", charge),
+        "discharge": _totals("discharge", discharge),
+    }
+    battery = _battery(
+        total_charging_energy=1000, total_discharging_energy=returned, battery_total_energy=5
+    )
+    battery.capabilities = SimpleNamespace(dc_power_measured=True)
+    battery.max_charge_power = battery.max_discharge_power = limit
+    return profile, battery
+
+
+@pytest.mark.parametrize("curve, band", [
+    # Half way from 92.5 % to 94 % is 93.25 %: one point under the best is just before.
+    (VENUS, (840, 2500)),
+    (ZENDURE, (1021, 1953)),  # it falls again at high power
+    ([(1000, 1050, 94), (1200, 1300, 94), (1500, 1600, 94)], (1050, 2500)),  # nothing below
+])
+def test_band_is_where_the_curve_loses_at_most_one_point(monkeypatch, curve, band):
+    profile, battery = _measured(monkeypatch, curve)
+    assert profile.unusable_reason(battery, True) is None
+    assert profile.efficient_band(battery, True) == pytest.approx(band, abs=1)
+
+
+def test_band_stays_under_a_limit_lowered_by_the_user(monkeypatch):
+    """The best is then what it can still reach: 92.9 % at 800 W."""
+    profile, battery = _measured(monkeypatch, limit=800)
+    start, end = profile.efficient_band(battery, True)
+    assert 540 < start < 700
+    assert end == 800
+
+
+@pytest.mark.parametrize("limit, is_charging, start", [
+    (2500, True, 875), (2500, False, 750), (800, True, 400), (800, False, 400),
+])
+def test_fixed_band_without_a_curve(monkeypatch, limit, is_charging, start):
+    profile, battery = _measured(monkeypatch, [], [], limit=limit)
+    assert fixed_band(limit, is_charging) == (start, limit)
+    assert profile.unusable_reason(battery, is_charging) == "few_bands"
+    assert profile.efficient_band(battery, is_charging) == (start, limit)
+    assert profile.efficiency_at(battery, is_charging, 1000) is None
+
+
+def test_band_with_few_minutes_is_ignored(monkeypatch):
+    profile, battery = _measured(monkeypatch)
+    before = profile.efficient_band(battery, True)
+    # Would be the best one, and is not even credible.
+    profile._data["b1"]["charge"] |= _totals("charge", [(2000, 2100, 99.5)], minutes=9)
+    assert profile.unusable_reason(battery, True) is None
+    assert profile.efficient_band(battery, True) == before
+
+
+@pytest.mark.parametrize("curve", [
+    VENUS[-2:],  # two bands
+    [(300, 350, 88), (400, 450, 90), (500, 550, 91), (600, 700, 92.5)],  # up to 700 W of 2500
+])
+def test_too_few_bands_to_find_the_best(monkeypatch, curve):
+    profile, battery = _measured(monkeypatch, curve)
+    assert profile.unusable_reason(battery, True) == "few_bands"
+    assert profile.efficient_band(battery, True) == (875, 2500)
+    assert profile.unusable_reason(battery, False) is None  # the other way has its own
+
+
+@pytest.mark.parametrize("pct", [99.5, 45])
+def test_one_band_that_cannot_be_true_discards_the_battery(monkeypatch, pct):
+    profile, battery = _measured(monkeypatch, [*VENUS, (2000, 2100, pct)])
+    for is_charging in (True, False):
+        assert profile.unusable_reason(battery, is_charging) == "not_credible"
+        assert profile.efficiency_at(battery, is_charging, 1000) is None
+    assert profile.efficient_band(battery, True) == (875, 2500)
+
+
+@pytest.mark.parametrize("returned, reason", [
+    (900, None), (840, None), (820, "off_reference"), (920, "off_reference"),
+    (500, "no_reference"),  # its own sensor is not trusted either
+])
+def test_curve_must_agree_with_the_lifetime_round_trip(monkeypatch, returned, reason):
+    """The curve gives 93.5 % x 92.5 % = 86.5 %, weighted by energy."""
+    profile, battery = _measured(monkeypatch, returned=returned)
+    assert profile.unusable_reason(battery, True) == reason
+    assert profile.unusable_reason(battery, False) == reason
+
+
+def test_curve_of_one_way_only_has_nothing_to_compare(monkeypatch):
+    profile, battery = _measured(monkeypatch, discharge=[])
+    assert profile.unusable_reason(battery, True) == "no_reference"
+
+
+def test_hoymiles_is_not_profiled(monkeypatch):
+    """Its cell reading is minutes old, so it is paired with another power."""
+    driver = HoymilesMqttDriver(None, "device")
+    assert driver.capabilities.dc_power_measured is False
+    # Totals saved by an earlier version do not count.
+    profile, battery = _measured(monkeypatch)
+    battery.capabilities = driver.capabilities
+    assert profile.unusable_reason(battery, True) == "not_measured"
+    assert profile.efficient_band(battery, True) == (875, 2500)
+
+
+@pytest.mark.parametrize("watts, efficiency", [
+    (100, 0.91), (540, 0.91), (620, 0.9175), (1120, 0.94), (2500, 0.94),
+])
+def test_efficiency_between_bands_and_beyond_them(monkeypatch, watts, efficiency):
+    profile, battery = _measured(monkeypatch)
+    assert profile.efficiency_at(battery, True, watts) == pytest.approx(efficiency)
+
+
+def test_diagnostics_show_the_curve_and_why_it_is_not_used(monkeypatch):
+    profile, battery = _measured(monkeypatch, VENUS[-2:])
+    battery.driver = SimpleNamespace(software_version=lambda data: "1")
+    block = diagnostics._power_profile_info(SimpleNamespace(_power_profile=profile), battery)
+    assert block["curve"] == {
+        "charge": {"usable": False, "reason": "few_bands", "band_w": [875, 2500]},
+        "discharge": {"usable": True, "reason": None, "band_w": [917, 2500]},
+        "round_trip_pct": 86.9,
+        "reference_pct": 86.0,
+    }
+    # The only band measured both ways: 94 % x 93 %.
+    assert block["round_trip"] == [{"from_w": 1500, "efficiency_pct": 87.4, "few_data": False}]

@@ -3,24 +3,32 @@
 Observation only: nothing in the control loop reads it. Each battery that
 measures its AC port and its cells separately (``dc_power_measured``) adds the
 energy of both sides to the band of its AC power. Shown in the diagnostics
-download.
+download, with the powers where each battery loses least.
 """
 from __future__ import annotations
 
 import copy
 import logging
 from bisect import bisect_right
+from itertools import pairwise
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from homeassistant.helpers.storage import Store
 
-from ..const import DOMAIN, PACK_DC_POWER_KEYS
+from ..const import (
+    DOMAIN,
+    MULTI_BATTERY_CHARGE_CROSSOVER_W,
+    MULTI_BATTERY_DISCHARGE_CROSSOVER_W,
+    PACK_DC_POWER_KEYS,
+)
 from ..drivers.base import (
     AC_PORT_POWER_KEY,
     BATTERY_DC_POWER_KEY,
     DELIVERED_AC_POWER_KEY,
 )
+from ..energy import measured_battery_efficiency
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -54,6 +62,11 @@ _MAX_PACK_SHARE = 1.4
 # Outside this the two readings are not the two sides of the conversion: one
 # copies the other (~100 %) or they do not cover the same battery.
 _CREDIBLE_PCT = (50.0, 99.0)
+
+_BAND_LOSS_PCT = 1.0  # the efficient band ends where it loses this against the best
+_MIN_BANDS = 3
+# Largest difference between the curve and the lifetime round trip (0-1).
+_MAX_OFF_REFERENCE = 0.04
 
 
 def _reads_packs(data: dict) -> bool:
@@ -90,6 +103,52 @@ def _packs_uneven(data: dict) -> bool:
 def _is_step(before: float, after: float) -> bool:
     """Whether the power changed too much to be one level (sign change included)."""
     return abs(after - before) > max(_FOREIGN_W, _MAX_STEP * max(abs(before), abs(after)))
+
+
+def _efficiency_pct(way: str, ac: float, dc: float) -> float:
+    """Return what comes out of what goes in, from the energy of both sides."""
+    return round(100.0 * (dc / ac if way == "charge" else ac / dc), 1)
+
+
+def _is_credible(efficiency_pct: float) -> bool:
+    return _CREDIBLE_PCT[0] <= efficiency_pct < _CREDIBLE_PCT[1]
+
+
+def _way(is_charging: bool) -> str:
+    return "charge" if is_charging else "discharge"
+
+
+def _limit_w(coordinator: Any, is_charging: bool) -> int:
+    """The user's limit within the device's; temperature and taper do not move it."""
+    return coordinator.max_charge_power if is_charging else coordinator.max_discharge_power
+
+
+def _pct_at(curve: list[tuple[float, float]], power_w: float) -> float:
+    """Efficiency at this power: linear between the bands, flat beyond them."""
+    return float(np.interp(power_w, *zip(*curve)))
+
+
+def _band_around_best(curve: list[tuple[float, float]]) -> tuple[float, float]:
+    """Return the powers around the best one that lose at most ``_BAND_LOSS_PCT``."""
+    best = max(range(len(curve)), key=lambda index: curve[index][1])
+    floor = curve[best][1] - _BAND_LOSS_PCT
+
+    def edge(points: list[tuple[float, float]]) -> float:
+        for (power, pct), (next_power, next_pct) in pairwise(points):
+            if next_pct < floor:
+                return power + (next_power - power) * (pct - floor) / (pct - next_pct)
+        return points[-1][0]
+
+    return edge(curve[best::-1]), edge(curve[best:])
+
+
+def fixed_band(limit_w: float, is_charging: bool) -> tuple[float, float]:
+    """Return the efficient band of a battery without a usable curve, in AC watts."""
+    crossover_w = (
+        MULTI_BATTERY_CHARGE_CROSSOVER_W if is_charging
+        else MULTI_BATTERY_DISCHARGE_CROSSOVER_W
+    )
+    return min(crossover_w, limit_w) / 2, limit_w
 
 
 class PowerProfile:
@@ -172,6 +231,87 @@ class PowerProfile:
             self._save_pending = True
             self._store.async_delay_save(self._to_save, _SAVE_DELAY_S)
 
+    def _curve(self, device_key: str, way: str) -> list[tuple[float, float]]:
+        """Return (mean AC W, efficiency %) of the bands with enough minutes."""
+        return [
+            (ac * 3_600_000.0 / seconds, _efficiency_pct(way, ac, dc))
+            for seconds, ac, dc in self._measured_bands(device_key, way)
+        ]
+
+    def _measured_bands(self, device_key: str, way: str) -> list[list[float]]:
+        bands = self._data.get(device_key, {}).get(way, {})
+        return [
+            total for _, total in sorted(bands.items(), key=lambda item: int(item[0]))
+            if total[0] >= _MIN_BAND_S
+        ]
+
+    def _mean_round_trip(self, device_key: str) -> float | None:
+        """Return the curve's round trip (0-1) weighted by energy."""
+        charge = self._measured_bands(device_key, "charge")
+        discharge = self._measured_bands(device_key, "discharge")
+        if not charge or not discharge:
+            return None
+        return (
+            sum(dc for _, _, dc in charge) / sum(ac for _, ac, _ in charge)
+            * sum(ac for _, ac, _ in discharge) / sum(dc for _, _, dc in discharge)
+        )
+
+    def unusable_reason(self, coordinator: Any, is_charging: bool) -> str | None:
+        """Return why this battery's curve cannot be used in this direction, or None."""
+        if not coordinator.capabilities.dc_power_measured:
+            return "not_measured"
+        key = coordinator.device_key
+        curves = {way: self._curve(key, way) for way in ("charge", "discharge")}
+        if not all(_is_credible(pct) for curve in curves.values() for _, pct in curve):
+            return "not_credible"
+        curve = curves[_way(is_charging)]
+        # Without the upper half, the best would be the top of a rising stretch.
+        if len(curve) < _MIN_BANDS or curve[-1][0] < _limit_w(coordinator, is_charging) / 2:
+            return "few_bands"
+        round_trip = self._mean_round_trip(key)
+        reference = measured_battery_efficiency(coordinator)
+        if round_trip is None or reference is None:
+            return "no_reference"
+        if abs(round_trip - reference) > _MAX_OFF_REFERENCE:
+            return "off_reference"
+        return None
+
+    def efficiency_at(
+        self, coordinator: Any, is_charging: bool, power_w: float
+    ) -> float | None:
+        """Return the efficiency (0-1) at this AC power, or None without a usable curve."""
+        if self.unusable_reason(coordinator, is_charging):
+            return None
+        curve = self._curve(coordinator.device_key, _way(is_charging))
+        return _pct_at(curve, power_w) / 100.0
+
+    def efficient_band(self, coordinator: Any, is_charging: bool) -> tuple[float, float]:
+        """Return the AC powers (W) where this battery is within a point of its best."""
+        limit = _limit_w(coordinator, is_charging)
+        if self.unusable_reason(coordinator, is_charging):
+            return fixed_band(limit, is_charging)
+        curve = self._curve(coordinator.device_key, _way(is_charging))
+        # Only up to the limit: what it cannot reach is not its best.
+        reachable = [point for point in curve if point[0] < limit]
+        return _band_around_best([*reachable, (limit, _pct_at(curve, limit))])
+
+    def curve_diagnostics(self, coordinator: Any) -> dict[str, Any]:
+        """Return whether the curve can be used, why not, and the band that results."""
+        result: dict[str, Any] = {}
+        for is_charging in (True, False):
+            reason = self.unusable_reason(coordinator, is_charging)
+            result[_way(is_charging)] = {
+                "usable": reason is None,
+                "reason": reason,
+                "band_w": [round(w) for w in self.efficient_band(coordinator, is_charging)],
+            }
+        for name, value in (
+            ("round_trip_pct", self._mean_round_trip(coordinator.device_key)),
+            ("reference_pct", measured_battery_efficiency(coordinator)),
+        ):
+            result[name] = None if value is None else round(100.0 * value, 1)
+        return result
+
     def diagnostics(self, device_key: str) -> dict[str, Any]:
         """Return one battery's bands with their efficiency and loss."""
         data = self._data.get(device_key, {})
@@ -182,7 +322,7 @@ class PowerProfile:
                 data.get(way, {}).items(), key=lambda item: int(item[0])
             ):
                 out, taken = (dc, ac) if way == "charge" else (ac, dc)
-                efficiency = round(100.0 * out / taken, 1)
+                efficiency = _efficiency_pct(way, ac, dc)
                 rows.append({
                     "from_w": int(band),
                     "minutes": round(seconds / 60.0, 1),
@@ -190,10 +330,21 @@ class PowerProfile:
                     "cells_w": round(dc * 3_600_000.0 / seconds),
                     "loss_w": round((taken - out) * 3_600_000.0 / seconds),
                     "efficiency_pct": efficiency,
-                    "credible": _CREDIBLE_PCT[0] <= efficiency < _CREDIBLE_PCT[1],
+                    "credible": _is_credible(efficiency),
                     "few_data": seconds < _MIN_BAND_S,
                 })
             result[way] = rows
+        result["round_trip"] = [
+            {
+                "from_w": charge["from_w"],
+                "efficiency_pct": round(
+                    charge["efficiency_pct"] * discharge["efficiency_pct"] / 100.0, 1
+                ),
+                "few_data": charge["few_data"] or discharge["few_data"],
+            }
+            for charge in result["charge"] for discharge in result["discharge"]
+            if charge["from_w"] == discharge["from_w"]
+        ]
         idle = data.get("idle")
         result["idle"] = None if idle is None else {
             "minutes": round(idle[0] / 60.0, 1),
