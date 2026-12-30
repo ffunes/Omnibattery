@@ -6611,6 +6611,7 @@ class MarstekVenusPanel extends HTMLElement {
       `<div class="now-next muted" hidden></div><div class="now-bats diag-grid"></div>`;
     const [head, next, bats] = now.children;
     this._linkMoreInfo(head, this._sysEntityId(K.integration));
+    this._linkMoreInfo(next, this._sysEntityId(K.plannedAction));
     this._r.now = { dot: head.firstChild, text: head.lastChild, bats, next, chips: [] };
 
     // Every status row in the fold; over it, only the ones with something to say.
