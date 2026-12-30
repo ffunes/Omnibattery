@@ -166,7 +166,7 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
     | **Energía de vida útil** | 2.5 kWh | Desempata el SOC usando energía acumulada de vida útil con ventaja para la batería activa |
     | **Potencia** | 10 pp | Umbral de activación derivado del cruce de eficiencia; desactivación = activación − 10 puntos porcentuales |
 
-    En la carga, el tramo eficiente de una batería que ya está cargando cuenta como si empezara un 10 % más abajo, y el de una que no carga, un 10 % más arriba.
+    En la carga, una batería sale cuando la potencia baja un 10 % del punto en el que entra.
 
     ## Reparto de potencia
 

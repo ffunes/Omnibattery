@@ -166,7 +166,7 @@ See [troubleshooting](../troubleshooting.md) for symptom-led checks.
     | **Lifetime energy** | 2.5 kWh | Breaks SOC ties using accumulated lifetime energy with an advantage for the active battery |
     | **Power** | 10 pp | Activation threshold derived from efficiency crossover; deactivation = activation − 10 percentage points |
 
-    On charge, the efficient range of a battery that is already charging counts as starting 10 % lower, and that of one that is not as starting 10 % higher.
+    On charge, a battery leaves when the power is 10 % below the point where it joins.
 
     ## Power distribution
 

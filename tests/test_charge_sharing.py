@@ -251,6 +251,8 @@ def test_without_curves_a_second_battery_joins_around_1750_w(
 
 @pytest.mark.parametrize("first, second, joins_at", [
     ("Venus", "Zendure", 1880),
+    ("Venus", "Venus 2", 1680),  # the efficiency decides, not the bands
+    ("Zendure", "Venus", 1950),  # where the Zendure alone leaves its band
 ])
 def test_a_surplus_wandering_around_the_join_point_does_not_flip_it(
     monkeypatch, clock, first, second, joins_at

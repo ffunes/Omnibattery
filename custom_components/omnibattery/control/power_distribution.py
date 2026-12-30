@@ -286,47 +286,46 @@ class PowerDistribution:
             stored += share * efficiency
         return stored / power
 
-    def _select_for_charge(self, power: float, batteries: list, previous_active: list) -> list:
-        """The most batteries that charge inside their efficient bands.
+    def _charge_count(self, power: float, batteries: list, bands: dict, limits: dict) -> int:
+        """How many of these, in order, should share this power.
 
-        They come in in charge order. A set that loses more than a point against
-        the best one is left out, when there are curves to tell. A battery that
-        is charging counts its band as starting lower, and one that is not as
-        starting higher, so a surplus near the edge does not move them in and
-        out. When the power fits in no bands, the fewest that can take it.
+        The most that charge inside their efficient bands. A set that loses more
+        than a point against the best one is left out, when there are curves to
+        tell. When the power fits in no bands, the fewest that can take it.
+        """
+        fitting = {}
+        for count in range(1, len(batteries) + 1):
+            option = batteries[:count]
+            if sum(bands[c][0] for c in option) <= power <= sum(bands[c][1] for c in option):
+                fitting[count] = self._fleet_charge_efficiency(power, option, bands, limits)
+        if fitting:
+            if None in fitting.values():
+                return max(fitting)
+            best = max(fitting.values())
+            return max(n for n, value in fitting.items() if value >= best - _MAX_FLEET_LOSS)
+        for count in range(1, len(batteries)):
+            if sum(limits[c] for c in batteries[:count]) >= power:
+                return count
+        return len(batteries)
+
+    def _select_for_charge(self, power: float, batteries: list, previous_active: list) -> list:
+        """The first ones in charge order, as many as :meth:`_charge_count` says.
+
+        One that is charging stays until the power is a tenth under what brings
+        it in, so a surplus near that point does not move it in and out.
         """
         limits = self._charge_limits(batteries)
         batteries = [c for c in batteries if limits[c] > 0]
         take_turn(self._controller, batteries)
         batteries = charge_order(self._controller, batteries)
         bands = self._charge_bands({c: limits[c] for c in batteries})
-        fitting = []
-        for count in range(1, len(batteries) + 1):
-            option = batteries[:count]
-            start = sum(
-                bands[c][0] * (
-                    1 - MULTI_BATTERY_HYSTERESIS_GAP if c in previous_active
-                    else 1 + MULTI_BATTERY_HYSTERESIS_GAP
-                )
-                for c in option
-            )
-            if start <= power <= sum(bands[c][1] for c in option):
-                fitting.append(option)
-        if fitting:
-            efficiencies = [
-                self._fleet_charge_efficiency(power, option, bands, limits)
-                for option in fitting
-            ]
-            if None in efficiencies:
-                return fitting[-1]
-            return [
-                option for option, efficiency in zip(fitting, efficiencies)
-                if efficiency >= max(efficiencies) - _MAX_FLEET_LOSS
-            ][-1]
-        for count in range(1, len(batteries)):
-            if sum(limits[c] for c in batteries[:count]) >= power:
-                return batteries[:count]
-        return batteries
+        count = self._charge_count(power, batteries, bands, limits)
+        staying = self._charge_count(
+            power / (1 - MULTI_BATTERY_HYSTERESIS_GAP), batteries, bands, limits
+        )
+        while staying > count and batteries[staying - 1] not in previous_active:
+            staying -= 1
+        return batteries[:max(count, staying)]
 
     def _raise_small_charge_shares(self, allocation: dict, limits: dict) -> dict:
         """Give every charging battery at least MULTI_BATTERY_MIN_CHARGE_SHARE_W.
