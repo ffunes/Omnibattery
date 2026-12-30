@@ -1999,7 +1999,7 @@
           "switch_entity": "Ein muss Laden bedeuten. Ein Pausenschalter passt nur, wenn Omnibattery ihn selbst eingetragen hat: Es weiß, dass dieser umgekehrt arbeitet. Er ist nötig, wenn der Ladestrom keine 0 A annimmt.",
           "status_sensor": "Meldet, ob ein Auto angeschlossen ist. Ohne ihn nimmt Omnibattery an, dass immer eines da ist.",
           "current_sensor": "Die Ampere, die das Auto wirklich zieht. Ohne ihn werden sie aus der Leistung berechnet.",
-          "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn stoppt die Ladung nicht, wenn „Zu ladende Energie“ erreicht ist.",
+          "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn zählt Omnibattery sie selbst aus der gemessenen Leistung, wenn es einen Statussensor gibt. Ohne gemessene Leistung wird nicht gezählt, und die Ladung stoppt nicht, wenn „Zu ladende Energie“ erreicht ist.",
           "charge_point_id": "Genau so, wie das Ladegerät sie sendet. Die Liste zeigt die Ladegeräte, die sich in den letzten 10 Minuten gemeldet haben und noch nicht eingerichtet sind; du kannst sie auch eintippen.",
           "auth_secret": "Nur, wenn du auch im Ladegerät ein Passwort gesetzt hast.",
           "phases": "Die Phasen des Ladegeräts. Die jedes Fahrzeugs stellst du unter E-Auto-Ladegeräte → Fahrzeuge ein.",

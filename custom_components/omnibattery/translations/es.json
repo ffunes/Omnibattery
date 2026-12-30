@@ -1999,7 +1999,7 @@
           "switch_entity": "Encendido debe significar cargando. Un interruptor de pausa solo vale si lo ha rellenado Omnibattery: sabe que ese funciona al revés. Hace falta si la corriente de carga no acepta 0 A.",
           "status_sensor": "Dice si hay un coche enchufado. Sin él, Omnibattery supone que siempre hay uno.",
           "current_sensor": "Los amperios que consume de verdad el coche. Sin él, se calculan a partir de la potencia.",
-          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, la carga no para al llegar a «Energía a añadir».",
+          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, Omnibattery los cuenta a partir de la potencia medida, si hay un sensor de estado. Sin potencia medida no hay cuenta, y la carga no para al llegar a «Energía a añadir».",
           "charge_point_id": "Exactamente como lo envía el cargador. La lista trae los cargadores que han llamado en los últimos 10 minutos y aún no están configurados; también puedes escribirlo.",
           "auth_secret": "Solo si también has puesto una contraseña en el cargador.",
           "phases": "Las del cargador. Las de cada coche se ponen en Cargadores VE → Coches.",

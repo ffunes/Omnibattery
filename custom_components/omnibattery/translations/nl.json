@@ -1999,7 +1999,7 @@
           "switch_entity": "Aan moet laden betekenen. Een pauzeschakelaar is alleen goed als Omnibattery die zelf heeft ingevuld: het weet dat die andersom werkt. Nodig als de laadstroom geen 0 A accepteert.",
           "status_sensor": "Meldt of er een auto is aangesloten. Zonder deze sensor gaat Omnibattery ervan uit dat er altijd een is.",
           "current_sensor": "De ampères die de auto echt opneemt. Zonder deze sensor worden ze uit het vermogen berekend.",
-          "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor stopt het laden niet als 'Toe te voegen energie' is bereikt.",
+          "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor telt Omnibattery ze zelf op basis van het gemeten vermogen, als er een statussensor is. Zonder gemeten vermogen wordt er niet geteld en stopt het laden niet als 'Toe te voegen energie' is bereikt.",
           "charge_point_id": "Precies zoals de lader die verstuurt. De lijst toont de laders die zich in de laatste 10 minuten hebben gemeld en nog niet zijn ingesteld; je kunt de ID ook zelf typen.",
           "auth_secret": "Alleen als je ook in de lader een wachtwoord hebt ingesteld.",
           "phases": "Die van de lader. Die van elke auto stel je in bij EV-laders → Auto's.",

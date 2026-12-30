@@ -1999,7 +1999,7 @@
           "switch_entity": "Encès ha de voler dir carregant. Un interruptor de pausa només val si l'ha omplert Omnibattery: sap que aquest funciona al revés. Cal si el corrent de càrrega no accepta 0 A.",
           "status_sensor": "Diu si hi ha un cotxe endollat. Sense ell, Omnibattery suposa que sempre n'hi ha un.",
           "current_sensor": "Els ampers que consumeix de debò el cotxe. Sense ell, es calculen a partir de la potència.",
-          "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, la càrrega no s'atura en arribar a «Energia a afegir».",
+          "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, Omnibattery els compta a partir de la potència mesurada, si hi ha un sensor d'estat. Sense potència mesurada no hi ha compte, i la càrrega no s'atura en arribar a «Energia a afegir».",
           "charge_point_id": "Exactament com l'envia el carregador. La llista porta els carregadors que han trucat en els últims 10 minuts i encara no estan configurats; també el pots escriure.",
           "auth_secret": "Només si també has posat una contrasenya al carregador.",
           "phases": "Les del carregador. Les de cada cotxe es posen a Carregadors VE → Cotxes.",

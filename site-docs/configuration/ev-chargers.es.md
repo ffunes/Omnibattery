@@ -43,7 +43,7 @@ Omnibattery no habla el protocolo propio de cada marca de cargador. Llega al car
 **Elige OCPP** si el cargador lo ofrece y ningún otro sistema lo usa: Omnibattery habla con él directamente, sin otra integración por medio. **Elige entidades** en los demás casos. Un cargador sin OCPP y sin una integración que fije la corriente no se puede gestionar: añádelo como [dispositivo excluido](excluded-devices.md).
 
 - **Con OCPP**, Omnibattery pasa a ser el servidor del cargador. El alta enseña la dirección que hay que poner en el cargador como servidor OCPP (`ws://<IP de Home Assistant>:9000/`) y reconoce al cargador cuando llama.
-- **Con entidades**, la integración debe dar la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
+- **Con entidades**, la integración debe dar la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión. Sin este último, Omnibattery cuenta la sesión a partir de la potencia medida, para parar en un objetivo en kWh; para eso necesita el sensor de estado (ver [Límites](#limites)). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
 
 Anota también las fases del cargador, su corriente máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
 
@@ -127,6 +127,7 @@ El plan de carga se rehace cuando el coche se identifica o cambia. Con un solo c
 
 ## Límites
 
+- Sin sensor de energía de la sesión, la cuenta propia de Omnibattery empieza cuando ha visto el cargador sin coche: la primera vez, un coche que ya estaba enchufado no se cuenta hasta que lo vuelvas a enchufar. Vuelve a 0 cuando el coche lleva un minuto desenchufado y se conserva al reiniciar Home Assistant, así que un coche cambiado por otro con Home Assistant apagado hereda la cuenta. Sin potencia medida no hay cuenta, y la carga no para al llegar a **Energía a añadir**.
 - Un solo cargador. Sin cambio 1↔3 fases: un coche trifásico necesita unos 4,1 kW de excedente para arrancar en modo Solar.
 - Con la conexión por entidades, lo que hace el cargador cuando falta Omnibattery depende de su integración.
 - Sigue en beta. Se ha desarrollado con un V2C Trydan por OCPP; hay usuarios que lo usan también con cargadores SmartEVSE, Zaptec y Alfen a través de sus integraciones. Cuenta tu modelo de cargador y los resultados en la discusión de Feature Ideas.

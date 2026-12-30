@@ -43,7 +43,7 @@ Omnibattery does not speak each charger brand's own protocol. It reaches the cha
 **Pick OCPP** if the charger offers it and no other system uses it: Omnibattery talks to the charger directly, with no other integration in between. **Pick entities** otherwise. A charger with neither OCPP nor an integration that sets the current cannot be managed: add it as an [excluded device](excluded-devices.md).
 
 - **With OCPP**, Omnibattery becomes the charger's backend. The setup shows the address to put in the charger's settings as its OCPP server (`ws://<Home Assistant IP>:9000/`) and recognises the charger when it calls.
-- **With entities**, the integration must give the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
+- **With entities**, the integration must give the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor. Without that last one, Omnibattery counts the session itself from the measured power, to stop at a target in kWh; this needs the status sensor (see [Limits](#limits)). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
 
 Also note the charger's phases, its maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
 
@@ -127,6 +127,7 @@ The charging plan is rebuilt when the car is identified or changes. With a singl
 
 ## Limits
 
+- Without a session-energy sensor, Omnibattery's own count starts once it has seen the charger with no car: the first time, a car that was already plugged in is not counted until you plug it in again. It goes back to 0 when the car has been unplugged for a minute and is kept when Home Assistant restarts, so a car changed for another while Home Assistant is off inherits the count. With no measured power there is no count, and the charge does not stop at **Energy to add**.
 - One charger. No 1↔3 phase switching: a three-phase car needs about 4.1 kW of surplus to start in Solar mode.
 - With the entities connection, what the charger does when Omnibattery is gone depends on its integration.
 - Still beta. Developed with a V2C Trydan over OCPP; users also run it with SmartEVSE, Zaptec and Alfen chargers through their integrations. Report your charger model and results in the Feature Ideas discussion.
