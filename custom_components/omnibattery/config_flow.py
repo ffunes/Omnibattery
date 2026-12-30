@@ -1009,9 +1009,9 @@ def _build_slot_step_b_schema(
             ))
             fields[vol.Required(
                 _slot_field_key(idx, "soc_max"),
-                default=_clamp(soc_max_def, 80, DEFAULT_SLOT_SOC_MAX_CEILING),
+                default=_clamp(soc_max_def, DEFAULT_SLOT_SOC_MIN_FLOOR, DEFAULT_SLOT_SOC_MAX_CEILING),
             )] = NumberSelector(NumberSelectorConfig(
-                min=80, max=DEFAULT_SLOT_SOC_MAX_CEILING,
+                min=DEFAULT_SLOT_SOC_MIN_FLOOR, max=DEFAULT_SLOT_SOC_MAX_CEILING,
                 step=1, mode=NumberSelectorMode.SLIDER,
             ))
         if needs_power:
@@ -1039,7 +1039,8 @@ def _validate_slot_step_a(user_input: dict) -> dict:
     errors: dict = {}
     allow_c = bool(user_input.get("allow_charge"))
     allow_d = bool(user_input.get("allow_discharge"))
-    if not (allow_c or allow_d):
+    soc_on = bool(user_input.get("soc_override_enabled"))
+    if not (allow_c or allow_d or soc_on):
         errors["base"] = "slot_does_nothing"
         return errors
     if user_input.get("mode") == SLOT_MODE_MANUAL and not user_input.get("power_override_enabled"):

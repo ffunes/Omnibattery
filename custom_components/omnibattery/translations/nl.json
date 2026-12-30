@@ -345,7 +345,7 @@
       },
       "add_time_slot_details": {
         "title": "Details van slot {slot_num}",
-        "description": "Stel SOC- en/of vermogenslimieten per batterij in. Elke batterij heeft eigen sliders. Koppeling: {battery_map}. SOC min: 12–30%. SOC max: 80–100%. Vermogen: 100 W tot het hardware-maximum.",
+        "description": "Stel SOC- en/of vermogenslimieten per batterij in. Elke batterij heeft eigen sliders. Koppeling: {battery_map}. SOC min: 12–30%. SOC max: 12–100%. Vermogen: 100 W tot het hardware-maximum.",
         "data": {
           "battery_1__soc_min": "Batterij 1 — Min. SOC (%)",
           "battery_1__soc_max": "Batterij 1 — Max. SOC (%)",
@@ -1097,7 +1097,7 @@
       "incomplete_band": "Elk tijdvak van het tarief heeft een starttijd, een eindtijd en een prijs nodig. Vul alle drie in, of laat de rij leeg om die over te slaan.",
       "overlapping_slots": "Dit tijdslot overlapt met een bestaand slot voor dezelfde batterij. Pas tijden, dagen of de batterij aan.",
       "midnight_crossing": "De starttijd moet vóór de eindtijd liggen. Maak voor nachtperiodes twee aparte tijdslots aan (bijv. 22:00-23:59 en 00:00-06:00).",
-      "slot_does_nothing": "Het slot moet ten minste één richting toestaan (laden of ontladen).",
+      "slot_does_nothing": "Het slot moet iets doen: laden toestaan, ontladen toestaan of een SOC-limiet inschakelen.",
       "manual_requires_power": "Handmatige modus vereist dat vermogenscontrole is ingeschakeld.",
       "manual_requires_single_direction": "Handmatige modus forceert één richting: vink Laden toestaan of Ontladen toestaan aan, niet beide.",
       "no_price_data": "De geselecteerde sensor is geen ondersteunde prijsbron. Nord Pool: selecteer een entiteit van de officiële integratie of een HACS-sensor met `raw_today`. PVPC vereist `price_00h` … `price_23h`, CKW een `prices`-lijst, EPEX een `data`-lijst en ENTSO-e een `prices_today`-lijst. Zonneplan: selecteer een tariefsensor met een `forecast`-lijst.",
@@ -1395,7 +1395,7 @@
       },
       "add_time_slot_details": {
         "title": "Details van slot {slot_num}",
-        "description": "Stel SOC- en/of vermogenslimieten per batterij in. Elke batterij heeft eigen sliders. Koppeling: {battery_map}. SOC min: 12–30%. SOC max: 80–100%. Vermogen: 100 W tot het hardware-maximum.",
+        "description": "Stel SOC- en/of vermogenslimieten per batterij in. Elke batterij heeft eigen sliders. Koppeling: {battery_map}. SOC min: 12–30%. SOC max: 12–100%. Vermogen: 100 W tot het hardware-maximum.",
         "data": {
           "battery_1__soc_min": "Batterij 1 — Min. SOC (%)",
           "battery_1__soc_max": "Batterij 1 — Max. SOC (%)",
@@ -2095,7 +2095,7 @@
       "incomplete_band": "Elk tijdvak van het tarief heeft een starttijd, een eindtijd en een prijs nodig. Vul alle drie in, of laat de rij leeg om die over te slaan.",
       "overlapping_slots": "Dit tijdslot overlapt met een bestaand slot voor dezelfde batterij. Pas tijden, dagen of de batterij aan.",
       "midnight_crossing": "De starttijd moet vóór de eindtijd liggen. Maak voor nachtperiodes twee aparte tijdslots aan (bijv. 22:00-23:59 en 00:00-06:00).",
-      "slot_does_nothing": "Het slot moet ten minste één richting toestaan (laden of ontladen).",
+      "slot_does_nothing": "Het slot moet iets doen: laden toestaan, ontladen toestaan of een SOC-limiet inschakelen.",
       "manual_requires_power": "Handmatige modus vereist dat vermogenscontrole is ingeschakeld.",
       "manual_requires_single_direction": "Handmatige modus forceert één richting: vink Laden toestaan of Ontladen toestaan aan, niet beide.",
       "no_price_data": "De geselecteerde sensor is geen ondersteunde prijsbron. Nord Pool: selecteer een entiteit van de officiële integratie of een HACS-sensor met `raw_today`. PVPC vereist `price_00h` … `price_23h`, CKW een `prices`-lijst, EPEX een `data`-lijst en ENTSO-e een `prices_today`-lijst. Zonneplan: selecteer een tariefsensor met een `forecast`-lijst.",

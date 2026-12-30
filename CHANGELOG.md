@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Time-slot SOC overrides no longer need a direction tick**: a slot with only *SOC override* enabled now caps charging or discharging at its SOC value without turning that direction into a whitelist. Previously, ticking *Allow charge* on a slot was the only way to get its SOC cap, and that also blocked solar surplus charging outside the slot. The maximum SOC slider now starts at 12 %, so a slot can hold the battery at a low ceiling (e.g. 20 %) for peak shaving.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

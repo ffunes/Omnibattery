@@ -56,6 +56,7 @@ def _controller(coords, *, min_discharge_power=0):
         _is_backup_function_active=lambda c: False,
         _is_manual_slot_owned=lambda c: False,
         _get_active_slot=lambda c, direction="any": None,
+        _get_active_soc_slot=lambda c: None,
         _temp_limit_mgr=SimpleNamespace(apply_discharge_limit=identity),
         _apply_slot_power_ceiling=lambda c, is_charging, limit: limit,
         enable_system_power_limits=False,

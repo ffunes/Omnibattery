@@ -50,7 +50,9 @@ During an active PD slot, the battery continues responding to grid and household
 
     **Overrides and limits**
 
-    Omnibattery accepts up to 8 slots. In the detail form, minimum SOC ranges from 12–30%, maximum SOC from 80–100%, and power starts at 100 W and ends at each battery's hardware maximum in 50 W steps. In PD mode, power values cap automatic control. In Manual mode, the selected value becomes the exact requested power.
+    Omnibattery accepts up to 8 slots. In the detail form, minimum SOC ranges from 12–30%, maximum SOC from 12–100%, and power starts at 100 W and ends at each battery's hardware maximum in 50 W steps. In PD mode, power values cap automatic control. In Manual mode, the selected value becomes the exact requested power.
+
+    A SOC override works on its own: a slot with only *SOC override* enabled caps charging or discharging at its SOC value without restricting when that direction may happen. Ticking *Allow charge* or *Allow discharge* is what turns a direction into a whitelist; the SOC override does not.
 
     A valid Manual slot needs power override enabled and exactly one direction selected. It directly commands the battery for that control cycle and removes it from PD allocation. Battery Manual Mode ownership, minimum and maximum SOC, and EV pause remain authoritative. Manual time-slot commands can bypass the [three-phase automatic envelope](three-phase.md).
 

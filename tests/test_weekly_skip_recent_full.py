@@ -298,6 +298,7 @@ def test_the_skipped_battery_keeps_its_own_ceiling_while_100_is_unlocked():
     ctrl = _pending_ctrl(
         a, b, grid_charging_active=False, _predictive_charge_target_soc=None,
         _get_active_slot=lambda _c, _kind: None,
+        _get_active_soc_slot=lambda _c: None,
     )
 
     assert ChargeDischargeController._effective_charge_max_soc(ctrl, a, True) == (90, "max_soc")
