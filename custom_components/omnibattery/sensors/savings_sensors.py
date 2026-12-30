@@ -100,10 +100,10 @@ def _lines(tally: Tally, names: tuple[str, ...] = _LINES) -> dict[str, float]:
 
 
 class SavingsSensor(SensorEntity):
-    """Money paid, money that would have been paid with no battery, or the difference.
+    """Money paid, money that would have been paid with no battery, or the saving.
 
-    ``total`` and not ``total_increasing``: a day of grid charging lowers the
-    saving, and that drop is not a meter reset.
+    ``total`` and not ``total_increasing``: energy used or sold below what it
+    cost lowers the saving, and that drop is not a meter reset.
     """
 
     _attr_has_entity_name = True
@@ -114,7 +114,7 @@ class SavingsSensor(SensorEntity):
     # statistics of a total sensor read last_reset from the recorded states.
     _unrecorded_attributes = frozenset({
         "home_cover", "grid_sale", "grid_charge", "stored_sun",
-        "solar_self", "solar_export",
+        "solar_self", "solar_export", "in_battery",
     })
     _attr_should_poll = True
 
@@ -162,6 +162,9 @@ class SavingsSensor(SensorEntity):
             return {
                 **_lines(tracker.total),
                 "since": tracker.since,
+                # Paid for what the batteries hold and not used yet: the
+                # total is "without battery" minus "paid" plus this.
+                "in_battery": round(tracker.in_battery, 2) + 0.0,
             }
         if self._kind == "daily_solar_savings":
             return _lines(tracker.today, _SOLAR_LINES)

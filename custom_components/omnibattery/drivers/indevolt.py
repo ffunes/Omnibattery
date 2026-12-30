@@ -655,6 +655,7 @@ class IndevoltDriver(BatteryDriver):
             actuator_latency_s=pace.write_s + RAMP_S,
             readback_latency_s=pace.write_s + pace.read_s + RAMP_S,
             telemetry_liveness_checked=True,
+            dc_power_measured=True,
             discharge_cutoff_range=(float(MIN_TARGET_SOC), 50.0),
         )
         self._read_groups = [
@@ -736,7 +737,7 @@ class IndevoltDriver(BatteryDriver):
             return "active"
         if self._state is ControlState.PAUSED and self._reason:
             return self._reason
-        if not self._control_enabled:
+        if not self._control_enabled or self.read_only:
             return "not_configured"
         return "starting"
 
@@ -1519,7 +1520,8 @@ class IndevoltDriver(BatteryDriver):
         if self._scheduler is None:
             return
         self._check_advisories()
-        if not self._control_enabled:
+        if not self._control_enabled or self.read_only:
+            # Read-only: never the STOP that takes the battery from its own mode.
             self._state, self._reason = ControlState.MONITORING, None
             return
         if self._model is None or self._model.generation != 2:

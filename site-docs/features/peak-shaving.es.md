@@ -27,6 +27,8 @@ Un único ajuste (`number.<prefijo>_max_contracted_power`, siempre presente; `50
 
 Es el mejor esfuerzo, no una garantía. Si la casa consume 8 kW, el tope es 5,75 kW y la batería entrega 2,5 kW, el contador se pasa igualmente. Cuando ocurre, **Reducción de Picos Activa** lo muestra en sus atributos (`grid_import_cap_active`, `cap_requested_w`: lo que la batería tenía que dar, `cap_delivered_w`: lo que dio) y el registro anota un aviso por episodio cuando el contador lleva 30 segundos por encima del techo.
 
+Un dispositivo excluido con [carga prevista](../configuration/excluded-devices.md#carga-prevista) ocupa su parte de este límite en el plan de carga predictiva: esos cuartos de hora dejan libre esa importación y la batería se carga desde la red antes o después. En tiempo real el límite sigue contando el dispositivo. Si la casa y el dispositivo juntos lo superan, la batería cubre el exceso, así que acaba cubriendo parte del consumo del dispositivo. Si el límite no supera la potencia del dispositivo, por ejemplo el valor predeterminado de `7.000 W` con un wallbox de 11 kW, el plan no carga la batería desde la red mientras el dispositivo funciona.
+
 ## Ventana de 15 minutos
 
 Algunas tarifas de capacidad facturan la importación media de cada cuarto de hora, no cada instante. El interruptor **Ventana de 15 min de Importación de Red** (`switch.<prefijo>_grid_import_window_15min`, siempre presente) hace que el Máximo de importación de red funcione así.

@@ -32,9 +32,14 @@ El primer día local se divide en celdas de quince minutos. Las curvas continuas
 | Verde | El sol cargó la batería, o el plan futuro se lo asigna | Flujo pasado confirmado o flujo futuro planificado |
 | Morado | Decisión de carga desde red | Una carga desde red planificada u observada |
 | Azul | Descarga de batería | Energía suministrada desde la batería |
+| Naranja | Venta a la red | Energía de la batería exportada a propósito, planificada u observada: Venta a precio alto o Predescarga inteligente. Prevalece sobre los demás colores, también cuando parte de la energía cubre la casa |
 | Gris | Se consideró la carga desde red, pero no era necesaria | Una decisión explícita de no cargar, no datos ausentes |
 | Amarillo suave | El excedente solar podría cargar la batería | Una oportunidad; permanece amarillo hasta que se observe la carga |
 | Marcador de reloj | Está activo Solar Charge Delay | La información emergente incluye la hora estimada de liberación |
+
+Con la [carga prevista](../configuration/excluded-devices.md#carga-prevista) de un dispositivo excluido, la curva discontinua **Carga prevista** muestra los kWh que el plan le deja libres en la red en cada cuarto de hora, hoy y en la ampliación de la mañana siguiente.
+
+Con un [cargador de VE gestionado](../configuration/ev-chargers.md), la curva **Coche** muestra su energía aparte del consumo de la casa: continua cuando ya está medida y discontinua para la carga planificada hoy.
 
 Los intervalos cerrados muestran datos observados. El intervalo abierto combina la energía medida hasta ahora con un resto proyectado, mientras que las celdas futuras son proyecciones informativas de los perfiles activos de consumo y solar, el estado de batería y el plan seleccionado. Con Precio dinámico son los propios cuartos del plan publicado, hasta su último precio conocido. La información emergente etiqueta los valores observados y proyectados y muestra la energía que entró o salió de la batería.
 

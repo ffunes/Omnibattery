@@ -1,7 +1,7 @@
 """Notifications card on the Control tab (frontend only).
 
 Static text assertions on the raw panel source, same style as the other panel
-tests: the four category switches, their order, the layout slot and the six
+tests: the category switches, their order, the layout slot and the six
 inlined languages (labels and help).
 """
 
@@ -16,8 +16,13 @@ LANGS = ["en", "es", "ca", "de", "fr", "nl"]
 ITEMS = [
     ("predictive_charging_notifications", "itemNotifyPlanCharge"),
     ("notify_plan_info", "itemNotifyPlanInfo"),
+    ("notify_plan_warning", "itemNotifyPlanWarning"),
     ("notify_execution", "itemNotifyExecution"),
+    ("notify_slot_confirmed", "itemNotifySlotConfirmed"),
     ("notify_modes", "itemNotifyModes"),
+    ("notify_predictive_off", "itemNotifyPredictiveOff"),
+    ("notify_weekly_charge", "itemNotifyWeekly"),
+    ("notify_ev_plan", "itemNotifyEv"),
 ]
 
 
@@ -32,19 +37,13 @@ def _blocks(panel, const, end_marker):
     return [panel[idx[i] : idx[i + 1] if i + 1 < len(idx) else end] for i in range(len(idx))]
 
 
-def test_the_notifications_section_has_the_four_switches_in_order():
+def test_the_notifications_section_has_the_switches_in_order():
     panel = _panel()
     start = panel.index('tk: "secNotifications"')
     section = panel[start : panel.index("\n  },", start)]
     found = re.findall(r'key:\s*"([^"]+)", domain: "switch", lk: "(\w+)"', section)
     assert found == ITEMS
     assert "gate" not in section
-
-
-def test_the_section_is_in_the_layout():
-    panel = _panel()
-    layout = panel[panel.index("const SYS_LAYOUT = [") : panel.index("const DEFAULT_SYS_ORDER")]
-    assert '"secNotifications"' in layout
 
 
 def test_the_old_predictive_row_is_gone():

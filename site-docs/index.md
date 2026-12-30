@@ -12,6 +12,8 @@ Omnibattery connects compatible home batteries to Home Assistant so they can fol
 
 Check [whether your exact battery is compatible](compatibility.md) before installing.
 
+**No battery?** Omnibattery also runs with only the grid sensor, to charge an electric car from solar surplus or in the cheapest hours: see [EV charger without batteries](configuration/ev-chargers.md#without-batteries).
+
 ## Supported brands at a glance
 
 | Brand | How Omnibattery connects | Start here |
@@ -19,6 +21,7 @@ Check [whether your exact battery is compatible](compatibility.md) before instal
 | **AlphaESS SMILE / Zinvolt** | Modbus TCP | [AlphaESS setup](configuration/batteries/alphaess.md) |
 | **Anker SOLIX Solarbank** | Modbus TCP | [Anker SOLIX setup](configuration/batteries/anker.md) |
 | **APsystems EZHI** | Local HTTP API | [APsystems EZHI setup](configuration/batteries/apsystems-ezhi.md) |
+| **Dyness AquaVolt** | Modbus TCP through an RS485 gateway | [Dyness AquaVolt setup](configuration/batteries/dyness.md) |
 | **Hoymiles MS-A2 and HiBattery** | MQTT through Home Assistant | [Hoymiles MQTT setup](configuration/batteries/hoymiles.md) |
 | **Huawei SUN2000 + LUNA2000** | Modbus TCP through the inverter | [Huawei setup](configuration/batteries/huawei.md) |
 | **Indevolt SolidFlex and PowerFlex** | Local HTTP API | [Indevolt setup](configuration/batteries/indevolt.md) |
@@ -70,7 +73,7 @@ The sidebar panel is installed with the integration; it does not require another
 
     The integration can coordinate up to ten batteries. It uses state-of-charge priorities, energy hysteresis and efficiency-aware sharing while applying per-battery and system power limits. See [Multi-battery management](features/multi-battery.md).
 
-    The dashboard's **Overview** tab includes an animated state-of-charge ring, a Grid↔Home↔Battery↔Solar flow diagram, diagnostics, history charts and a measured/projected daily timeline. **Batteries** shows each unit's power, state of charge, health, cells, daily energy, optional maximum power point tracking (MPPT) inputs, firmware and controls.
+    The dashboard's **Overview** tab starts with what the system is doing, what each battery is doing and what the plan does next. It also includes an animated state-of-charge ring, a measured/projected daily timeline, a Grid↔Home↔Battery↔Solar flow diagram, diagnostics and history charts. **Batteries** shows each unit's power, state of charge, estimated time left while it charges, health, cells, daily energy, optional maximum power point tracking (MPPT) inputs, firmware and controls.
 
     Optional energy features include:
 

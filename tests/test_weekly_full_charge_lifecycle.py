@@ -315,3 +315,69 @@ async def test_load_state_of_another_day_logs_no_error(caplog):
 
     assert "Failed to load" not in caplog.text
     assert controller._weekly_charge_needs_restore is False
+
+
+def _close_task(coroutine, _name):
+    coroutine.close()
+
+
+@pytest.mark.parametrize("state", ["Skipped", "Complete"])
+def test_reset_run_clears_a_verdict_of_the_old_day(state):
+    # Day changed from Monday to Thursday while Monday showed its verdict.
+    controller = _controller(
+        weekly_full_charge_complete=state == "Complete",
+        weekly_full_charge_registers_written=False,
+        _weekly_charge_status={
+            "state": state,
+            "completion_reason": "soc_100",
+            "batteries": {"Zendure": {"skipped_last_full": "2026-12-13"}},
+        },
+        _create_entry_background_task=MagicMock(side_effect=_close_task),
+    )
+    manager = _manager(controller)
+
+    manager.reset_run("day changed from MON to THU")
+
+    assert controller._weekly_charge_status == {"state": "Idle"}
+    assert controller.weekly_full_charge_complete is False
+    assert controller._weekly_charge_needs_restore is False
+    # Saved, so a restart later today does not bring the old verdict back.
+    controller._create_entry_background_task.assert_called_once()
+
+
+def test_reset_run_leaves_a_running_charge_to_the_hardware_restore():
+    controller = _controller(
+        _create_entry_background_task=MagicMock(side_effect=_close_task),
+    )
+    manager = _manager(controller)
+
+    manager.reset_run("feature disabled")
+
+    assert controller._weekly_charge_needs_restore is True
+    assert controller.weekly_full_charge_registers_written is False
+    # The restore resets the status once the cutoffs are back.
+    assert controller._weekly_charge_status == {"state": "Charging to 100%"}
+
+
+def test_a_skipped_day_moved_away_does_not_stay_skipped():
+    # Monday was skipped; the day moves to Thursday on the same Monday.
+    controller = _controller(
+        weekly_full_charge_registers_written=False,
+        _weekly_charge_status={"state": "Idle"},
+        _create_entry_background_task=MagicMock(side_effect=_close_task),
+    )
+    manager = _manager(controller)
+    manager.fleet_skips = MagicMock(return_value=True)
+    monday = datetime(2026, 12, 14, 18, 0)
+    with patch(
+        "custom_components.omnibattery.control.weekly_full_charge.local_now",
+        return_value=monday,
+    ):
+        assert manager.is_active() is False
+        assert controller._weekly_charge_status["state"] == "Skipped"
+
+        manager.reset_run("day changed from MON to THU")
+        controller.weekly_full_charge_day = "thu"
+        assert manager.is_active() is False
+
+    assert controller._weekly_charge_status["state"] == "Idle"

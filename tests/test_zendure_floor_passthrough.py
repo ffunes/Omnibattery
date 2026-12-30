@@ -18,6 +18,7 @@ import pytest
 
 from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.control.power_distribution import PowerDistribution
+from custom_components.omnibattery.drivers import zendure
 from custom_components.omnibattery.drivers.zendure import (
     ZENDURE_MODEL_2400AC_PRO,
     ZendureLocalDriver,
@@ -36,10 +37,12 @@ class _ProCoord(FakeCoordinator):
 
 
 def _pro(soc=10, solar=122):
-    return _ProCoord(
+    pro = _ProCoord(
         name="pro", max_discharge_power=2400, min_soc=10,
         data={"battery_soc": soc, "solar_power": solar, "battery_power": 0},
     )
+    pro._driver = ZendureLocalDriver("192.0.2.48", model=ZENDURE_MODEL_2400AC_PRO)
+    return pro
 
 
 def _controller(coords, *, min_discharge_power=0):
@@ -163,3 +166,173 @@ def test_passthrough_with_idle_cells_is_not_a_non_delivery():
     )
     asyncio.run(ctrl._check_non_delivery(pro, 100, 0, attempt=0))
     assert calls == ["clear"]
+
+
+def _step(ctrl, pro, sun_w, *, throttled=True):
+    """One cycle: command the unit, then report back as a 2400 Pro does (#1087).
+
+    With a new setpoint the panels only give the setpoint; the pack covers what
+    the sun cannot.
+    """
+    output = _discharge(ctrl, 650).get(pro, 0)
+    solar = min(sun_w, output) if output and throttled else sun_w
+    pro.data.update(
+        ac_mode=2, output_limit=output, solar_power=solar, battery_power=solar - output
+    )
+    return output
+
+
+def test_panels_throttled_to_the_setpoint_do_not_lower_the_cap():
+    """#1087: 70 W of sun gave 50 -> 30 -> 10 -> 0 W and a relay click each round."""
+    pro = _pro(solar=70)
+    ctrl = _controller([pro])
+    assert [_step(ctrl, pro, 70) for _ in range(6)] == [50] * 6
+
+
+def test_released_panels_raise_the_cap():
+    """The unit lets the panels go after about a minute: 196 W, 166 W into the pack."""
+    pro = _pro(solar=50)
+    ctrl = _controller([pro])
+    assert _step(ctrl, pro, 196) == 30
+    assert _step(ctrl, pro, 196, throttled=False) == 30
+    assert _step(ctrl, pro, 196) == 175
+
+
+def test_fading_sun_lowers_the_cap_before_the_pack_covers_it():
+    """The pack adding to the output is real missing sun, however small the gap."""
+    pro = _pro(solar=170)
+    ctrl = _controller([pro])
+    assert [_step(ctrl, pro, 170) for _ in range(2)] == [150, 150]
+    assert _step(ctrl, pro, 140) == 150  # the sun drops during this cycle
+    assert [_step(ctrl, pro, 140) for _ in range(3)] == [120] * 3
+    _step(ctrl, pro, 0)  # sunset
+    assert [_step(ctrl, pro, 0) for _ in range(3)] == [0] * 3
+
+
+def _reports(pro, *, output, solar, battery):
+    pro.data.update(
+        ac_mode=2, output_limit=output, solar_power=solar, battery_power=battery
+    )
+
+
+@pytest.mark.parametrize(
+    ("output", "solar", "battery"),
+    [
+        (50, 35, 0), (50, 36, 0), (30, 26, 0), (40, 35, 0), (40, 31, 0),
+        (40, 34, 0), (55, 40, 0), (50, 39, 0), (40, 26, 0), (35, 27, -7),
+    ],
+)
+def test_a_dip_in_the_sun_keeps_a_power_the_unit_can_hold(output, solar, battery):
+    """#1087: the readings before 10 of the 12 stops measured with 2.1.0b4.
+
+    Each one was answered with 5-20 W; the unit then read 0 W of panels and the
+    battery was stopped and started again.
+    """
+    pro = _pro()
+    _reports(pro, output=output, solar=solar, battery=battery)
+    assert _discharge(_controller([pro]), 450) == {pro: 25}
+
+
+@pytest.mark.parametrize(("solar", "expected"), [(39, None), (42, None), (45, 25)])
+def test_no_start_with_less_than_the_unit_can_hold(solar, expected):
+    """#1087: the other 2 stops followed a start at 20 W, with 39 and 42 W of sun."""
+    pro = _pro(solar=solar)
+    assert _discharge(_controller([pro]), 450).get(pro) == expected
+
+
+@pytest.mark.parametrize(
+    ("solar", "battery"), [(0, 0), (0, -25), (10, -15)], ids=["dark", "night", "dusk"]
+)
+def test_the_pack_does_not_replace_lost_sun(solar, battery):
+    pro = _pro()
+    _reports(pro, output=25, solar=25, battery=0)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 25}  # positive control
+    _reports(pro, output=25, solar=solar, battery=battery)
+    assert _discharge(ctrl, 450) == {}
+
+
+# --- at the unit's own min SOC: ask for more than the sun (#1087) ------------
+
+
+def _at_own_floor(*, output=0, solar=25, battery=0, soc=10):
+    """A running 2400 Pro whose own min SOC (10 %) keeps the pack out of it."""
+    pro = _pro(soc=soc)
+    pro.data["min_soc"] = 10
+    _reports(pro, output=output, solar=solar, battery=battery)
+    return pro
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(zendure.time, "monotonic", lambda: now[0])
+    return now
+
+
+def test_panels_limited_to_25_w_climb_back_to_the_sun():
+    """28 Dec: the output stayed at 25 W for minutes with about 200 W of sun."""
+    pro = _at_own_floor(output=25, solar=25)
+    ctrl = _controller([pro])
+    outputs = []
+    for _ in range(10):
+        output = _discharge(ctrl, 450)[pro]
+        outputs.append(output)
+        _reports(pro, output=output, solar=min(200, output), battery=0)
+    assert outputs == [50, 75, 100, 125, 150, 175, 200, 225, 225, 225]
+
+
+def test_the_house_demand_still_caps_the_panels():
+    pro = _at_own_floor(output=100, solar=200, battery=100)
+    assert _discharge(_controller([pro]), 100) == {pro: 100}
+
+
+@pytest.mark.parametrize(
+    ("solar", "battery"), [(0, 0), (0, -25)], ids=["false-zero", "pack-helps"]
+)
+def test_a_short_zero_reading_does_not_stop_the_output(clock, solar, battery):
+    """28 Dec 11:09:30 and 11:11:49: one 0 W reading at 25 W cost a relay cycle."""
+    pro = _at_own_floor(output=25, solar=25)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 50}
+    _reports(pro, output=25, solar=solar, battery=battery)
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 119
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 1
+    assert _discharge(ctrl, 450) == {}  # the sun is really gone
+
+
+def test_a_good_reading_starts_the_wait_again(clock):
+    pro = _at_own_floor(output=25, solar=0)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 25}
+    clock[0] += 100
+    _reports(pro, output=25, solar=30, battery=0)
+    assert _discharge(ctrl, 450) == {pro: 55}
+    clock[0] += 100
+    _reports(pro, output=55, solar=0, battery=0)
+    assert _discharge(ctrl, 450) == {pro: 25}
+
+
+def test_a_pack_that_keeps_helping_lowers_the_output(clock):
+    pro = _at_own_floor(output=125, solar=100, battery=-25)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 125}
+    clock[0] += 120
+    assert _discharge(ctrl, 450) == {pro: 80}
+
+
+def test_above_its_own_min_soc_the_unit_would_use_the_pack():
+    """At 11 % with min SOC 10 % it gave 925 W from the pack: stay under the sun."""
+    pro = _at_own_floor(output=100, solar=122)
+    ctrl = _controller([pro])
+    assert _discharge(ctrl, 450) == {pro: 145}  # positive control: at its min SOC
+    pro.data["battery_soc"] = 11
+    assert _discharge(ctrl, 450) == {pro: 100}
+
+
+@pytest.mark.parametrize(("solar", "expected"), [(39, None), (42, None), (45, 25)])
+def test_the_start_still_needs_45_w_of_sun(solar, expected):
+    pro = _at_own_floor(output=0, solar=solar)
+    assert _discharge(_controller([pro]), 450).get(pro) == expected

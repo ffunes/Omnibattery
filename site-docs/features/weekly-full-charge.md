@@ -43,7 +43,8 @@ The sensor's `batteries` attribute shows the live SOC and completion evidence fo
 
 | Symptom | Likely cause | What to check |
 |---|---|---|
-| The status stays `idle` | Today is not the selected day, or the feature is off | **Weekly Full Charge** and **Weekly Full Charge Day** |
+| The status stays `idle` | Today is not the selected day | **Weekly Full Charge Day** |
+| The status reads `disabled` | The feature is off | **Weekly Full Charge** |
 | The cycle is waiting instead of charging | The weekly cycle is respecting the solar delay | **Weekly Full Charge: Wait for Charge Delay** and **Charge Delay** |
 | One battery does not participate | Per-battery manual control owns it, or its data is unavailable | **Manual Battery Control** and the battery's availability |
 | The cycle remains `charging` near full | The battery management system (BMS) has not confirmed that every participating battery is full | The per-battery details in **Weekly Full Charge**; allow the top-of-charge process to finish |

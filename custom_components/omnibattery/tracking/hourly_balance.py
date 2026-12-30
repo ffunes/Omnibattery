@@ -61,6 +61,11 @@ class HourlyBalanceManager:
         # load bought during a plan hold. The hour's
         # target moves by it, or the balance undoes the purchase (#958).
         self._deliberate_wh: float = 0.0
+        # Wh of this hour that excluded devices took from the grid. The
+        # battery does not pay it back: it cancels import above the target
+        # and never asks for import.
+        self._excluded_wh: float = 0.0
+        self._last_excluded_monotonic: float | None = None
         self._last_grid_w: float | None = None
         self._last_sample_monotonic: float | None = None
         self._last_offset_w: float = 0.0
@@ -102,6 +107,7 @@ class HourlyBalanceManager:
                         self._imp_wh = stored.get("imp_wh", 0.0)
                         self._exp_wh = stored.get("exp_wh", 0.0)
                         self._deliberate_wh = stored.get("deliberate_wh", 0.0)
+                        self._excluded_wh = stored.get("excluded_wh", 0.0)
                         self._last_offset_w = stored.get("last_offset_w", 0.0)
                         self._current_hour = now_local.hour
                         self._hour_started_local = now_local.replace(
@@ -170,6 +176,7 @@ class HourlyBalanceManager:
         if reset_sampling:
             self._last_sample_monotonic = None
             self._last_grid_w = None
+            self._last_excluded_monotonic = None
         self._push_sensors()
 
     # ------------------------------------------------------------------
@@ -287,8 +294,11 @@ class HourlyBalanceManager:
             self.clear_offset()
             return
 
-        # Edge case: manual mode — clear offset and do nothing
-        if self._controller.manual_mode_enabled:
+        # Edge case: manual mode, or off-grid mode (no grid, no bill to balance)
+        # — clear offset and do nothing
+        if self._controller.manual_mode_enabled or getattr(
+            self._controller, "offgrid_mode_enabled", False
+        ):
             self.clear_offset()
             return
 
@@ -341,6 +351,7 @@ class HourlyBalanceManager:
             if grid_w is None:
                 self._last_sample_monotonic = None
                 self._last_grid_w = None
+                self._last_excluded_monotonic = None
                 self._push_sensors()
                 return
 
@@ -366,6 +377,8 @@ class HourlyBalanceManager:
             self._imp_wh = 0.0
             self._exp_wh = 0.0
             self._deliberate_wh = 0.0
+            self._excluded_wh = 0.0
+            self._last_excluded_monotonic = None
             self._last_sample_monotonic = None
             self._last_grid_w = None
             self._last_offset_w = 0.0
@@ -413,13 +426,21 @@ class HourlyBalanceManager:
             self._last_grid_w = grid_w
 
         delta_wh = (self._imp_wh - self._exp_wh) - net_before_wh
-        if grid_charge or self._deliberate_override_active():
+        # A plan hold buys the house's load on purpose. Import only (sun
+        # it exports is still owed), and never while the balance itself
+        # asks for import: that would raise its own target without end.
+        deliberate = grid_charge or self._deliberate_override_active() or (
+            delta_wh > 0 and self._last_offset_w <= 0 and self._held_for_later()
+        )
+        if deliberate:
             self._deliberate_wh += delta_wh
-        elif delta_wh > 0 and self._last_offset_w <= 0 and self._held_for_later():
-            # A plan hold buys the house's load on purpose. Import only (sun
-            # it exports is still owed), and never while the balance itself
-            # asks for import: that would raise its own target without end.
-            self._deliberate_wh += delta_wh
+        elif self._last_excluded_monotonic is not None:
+            # shortcut: banks the device's full excluded power, also when the
+            # sun feeds it with the battery full, so house import later in
+            # that hour is forgiven too; bank its grid share if that matters.
+            excluded_w = max(0.0, getattr(self._controller, "_excluded_included_adjustment", 0.0))
+            self._excluded_wh += excluded_w * (now_mono - self._last_excluded_monotonic) / 3600.0
+        self._last_excluded_monotonic = now_mono
         if grid_charge:
             await self._save_throttled()
             self._push_sensors()
@@ -428,6 +449,8 @@ class HourlyBalanceManager:
         # Calculate offset
         target_net_wh = self._target_net_wh() + self._deliberate_wh
         net_wh = self._imp_wh - self._exp_wh
+        # The excluded devices' import cancels import above the target only.
+        target_net_wh += min(self._excluded_wh, max(0.0, net_wh - target_net_wh))
         elapsed_min = (now_local - self._hour_started_local).total_seconds() / 60.0
         remaining_min = max(0.0, 60.0 - elapsed_min)
 
@@ -504,6 +527,7 @@ class HourlyBalanceManager:
             "imp_wh": self._imp_wh,
             "exp_wh": self._exp_wh,
             "deliberate_wh": self._deliberate_wh,
+            "excluded_wh": self._excluded_wh,
             "last_offset_w": self._last_offset_w,
         }
         await self._store.async_save(data)
@@ -603,6 +627,7 @@ class HourlyBalanceManager:
             "imp_wh": round(self._imp_wh, 1),
             "exp_wh": round(self._exp_wh, 1),
             "deliberate_wh": round(self._deliberate_wh, 1),
+            "excluded_wh": round(self._excluded_wh, 1),
             "elapsed_min": round(elapsed_min, 1),
             "remaining_min": round(remaining_min, 1),
             "target_net_wh": self._target_net_wh(),

@@ -14,7 +14,7 @@ La [tabla completa de registros](registers.md) es una referencia técnica **solo
 | `a` | Venus A |
 | `d` | Venus D |
 | `e_v12` | Venus E v2 |
-| `e_v3` | Venus E v3 |
+| `e_v3` | Venus E v3 y Venus E Max (los mismos registros, pero solo las celdas 1 a 10) |
 
 Una celda vacía significa que Omnibattery no define esa clave para la familia seleccionada. No demuestra que la dirección física no sea utilizada por el firmware.
 

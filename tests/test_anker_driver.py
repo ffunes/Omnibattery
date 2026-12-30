@@ -808,6 +808,37 @@ async def test_standby_writes_zero_setpoint():
 
 
 @pytest.mark.asyncio
+async def test_standby_hands_the_battery_back_after_the_zero():
+    """The Anker app cannot leave Third-Party Control itself (#1085)."""
+    client = _fake_client()
+    assert await _driver(client=client).standby() is True
+    writes = [c for c in client.mock_calls if c[0].startswith("async_write")]
+    assert writes == [
+        call.async_write_registers_int32(10071, 0),
+        call.async_write_register(10064, 0),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", [0, 6])
+async def test_standby_leaves_a_mode_that_is_not_ours(mode):
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=mode)
+    assert await _driver(client=client).standby() is True
+    client.async_write_register.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode, written", [(3, False), (None, True)])
+async def test_standby_says_when_the_hand_back_failed(caplog, mode, written):
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=mode)
+    client.async_write_register = AsyncMock(return_value=written)
+    assert await _driver(client=client).standby() is False
+    assert "Third-Party Control" in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_probe_reads_soc_and_power_caps(monkeypatch):
     created = {}
 
@@ -937,3 +968,25 @@ async def test_ac_coupled_sku_publishes_no_ac_port_signal():
 
     assert snap["battery_power"] == 800  # invert:True -> +charge convention
     assert "ac_delivered_power" not in snap
+
+
+@pytest.mark.asyncio
+async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
+    """Connect, polling, reconcile and close never write, not even Third-Party mode."""
+    client = _fake_client()
+    client.async_read_holding_register = AsyncMock(return_value=0)  # not Third-Party
+    client.async_read_input_block = AsyncMock(side_effect=lambda start, count: [0] * count)
+    client.async_read_holding_block = AsyncMock(side_effect=lambda start, count: [0] * count)
+    driver = _driver(client=client)
+    driver.read_only = True
+
+    await driver.connect()
+    for _ in range(3):
+        for group in driver.read_groups:
+            data = await driver.read_telemetry(list(group.keys))
+            for reason in ("init", "connect", "read_group", "poll"):
+                driver.reconcile(data, reason=reason)
+    await driver.close()
+
+    client.async_write_register.assert_not_called()
+    client.async_write_registers_int32.assert_not_called()

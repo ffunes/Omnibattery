@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .no_battery import entities_for
 from .const import (
     DOMAIN,
     CONF_CAPACITY_PROTECTION_ENABLED,
@@ -53,7 +54,8 @@ from .const import (
     CONF_THREE_PHASE_ENABLED,
     NOTIFICATION_ID_PREFIX,
 )
-from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint
+from .drivers import registry
+from .drivers.base import KEY_RS485_CONTROL_MODE, can_take_setpoint, is_read_only
 from .infra.coordinator import MarstekVenusDataUpdateCoordinator
 from .infra.entity_naming import (
     english_entity_id,
@@ -61,11 +63,17 @@ from .infra.entity_naming import (
     system_entity_id,
     SYSTEM_UNIQUE_ID_PREFIX,
 )
+from .infra.read_only import read_only_switch_unique_id, set_read_only
 from .notifications import (
+    EV_PLAN,
     EXECUTION,
     MODES,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    PREDICTIVE_OFF,
+    SLOT_CONFIRMED,
+    WEEKLY_CHARGE,
     async_dismiss,
     async_notify,
     async_set_category_enabled,
@@ -83,12 +91,20 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the switch platform."""
+    from .chargers.entities import charger_entities
+
+    async_add_entities(charger_entities(hass, entry, "switch"))
     coordinators: list[MarstekVenusDataUpdateCoordinator] = hass.data[DOMAIN][entry.entry_id]["coordinators"]
     controller = hass.data[DOMAIN][entry.entry_id].get("controller")
     entities = []
 
     # Add regular battery switches
     for coordinator in coordinators:
+        if registry.offers_read_only(coordinator.brand):
+            entities.append(BatteryReadOnlySwitch(hass, entry, coordinator))
+        # A read-only battery gets no other control, its driver's own included.
+        if is_read_only(coordinator):
+            continue
         for definition in coordinator.switch_definitions:
             entities.append(MarstekVenusSwitch(coordinator, definition))
         # Allow charge / allow discharge / manual ownership all decide what the
@@ -154,15 +170,21 @@ async def async_setup_entry(
     # leaving orphaned settings with no toggle (#68).
     if controller and CONF_ENABLE_PREDICTIVE_CHARGING in entry.data:
         entities.append(PredictiveChargingSwitch(hass, entry, controller))
-        # Mute toggles for the three predictive-charging notification
-        # categories (#141); next to the master switch so they exist on every
-        # install that can produce them.
-        for category in (PLAN_CHARGE, PLAN_INFO, EXECUTION):
+        # Mute toggles for the predictive-charging notification categories
+        # (#141); next to the master switch so they exist on every install
+        # that can produce them.
+        for category in (
+            PLAN_CHARGE, PLAN_INFO, PLAN_WARNING, EXECUTION, SLOT_CONFIRMED, PREDICTIVE_OFF,
+        ):
             entities.append(NotificationCategorySwitch(hass, entry, controller, category))
 
-    # The modes category (manual mode, predictive off, ...) exists without it.
+    # Manual mode and the weekly full charge exist without it.
     if controller:
-        entities.append(NotificationCategorySwitch(hass, entry, controller, MODES))
+        for category in (MODES, WEEKLY_CHARGE):
+            entities.append(NotificationCategorySwitch(hass, entry, controller, category))
+        # The car's plan only with a charger to plan for.
+        if entry.data.get("chargers"):
+            entities.append(NotificationCategorySwitch(hass, entry, controller, EV_PLAN))
 
     # Add capacity protection switch (system-level, when configured, regardless of enabled state)
     if controller and CONF_CAPACITY_PROTECTION_ENABLED in entry.data:
@@ -240,7 +262,9 @@ async def async_setup_entry(
             entities.append(ExcludedDeviceDynamicPowerControlSwitch(hass, entry, index))
         entities.append(ExcludedDeviceCoverHomeSwitch(hass, entry, index))
 
-    async_add_entities(entities)
+    # Without batteries only what talks about the grid, the house, the sun,
+    # the prices, the phases or the car (no_battery.py).
+    async_add_entities(entities_for(entry.data, entities))
 
 
 class MarstekVenusSwitch(CoordinatorEntity, SwitchEntity):
@@ -480,6 +504,42 @@ class BatteryManualModeSwitch(SwitchEntity):
         return self.coordinator.battery_device_info
 
 
+class BatteryReadOnlySwitch(SwitchEntity):
+    """Switch that hands one battery to its own app: read, never written."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, coordinator) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.coordinator = coordinator
+
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "battery_read_only"
+        self._attr_unique_id = read_only_switch_unique_id(coordinator)
+        self.entity_id = english_entity_id("switch", coordinator.name, "battery_read_only")
+        self._attr_icon = "mdi:eye-outline"
+        self._attr_should_poll = False
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether Omnibattery only reads this battery."""
+        return is_read_only(self.coordinator)
+
+    async def async_turn_on(self, **kwargs) -> None:
+        """Stop commanding the battery; the entry reloads to apply it."""
+        if not self.is_on:
+            set_read_only(self.hass, self.entry, self.coordinator, True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        """Command the battery again; the entry reloads to apply it."""
+        if self.is_on:
+            set_read_only(self.hass, self.entry, self.coordinator, False)
+
+    @property
+    def device_info(self):
+        """Return device information."""
+        return self.coordinator.battery_device_info
+
+
 class BatteryAllowChargeSwitch(BatteryAllowOperationSwitch):
     """Switch allowing a battery to charge under automatic control."""
 
@@ -640,9 +700,11 @@ class PredictiveChargingSwitch(SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return True when predictive charging is enabled and not paused."""
-        return (
-            self.controller.predictive_charging_enabled
-            and not self.controller.predictive_charging_overridden
+        # The user's own choice: an off-grid pause does not turn the switch off.
+        return self.controller.predictive_charging_enabled and not getattr(
+            self.controller,
+            "predictive_charging_user_overridden",
+            self.controller.predictive_charging_overridden,
         )
 
     async def async_turn_on(self, **kwargs) -> None:
@@ -675,6 +737,10 @@ class PredictiveChargingSwitch(SwitchEntity):
         self.controller.predictive_charging_enabled = False
         self.controller.predictive_charging_overridden = True
         self.controller._clear_predictive_runtime("user_disabled")
+        # The planned loads (evcc) belonged to the plan that is gone.
+        self.controller._dp_planned_loads = ()
+        self.controller._dp_planned_basis = None
+        self.controller._dp_planned_overruns = ()
         new_data = dict(self.entry.data)
         new_data[CONF_ENABLE_PREDICTIVE_CHARGING] = False
         new_data[CONF_PREDICTIVE_CHARGING_OVERRIDDEN] = True
@@ -685,7 +751,7 @@ class PredictiveChargingSwitch(SwitchEntity):
             message = text(self.hass, "switch.override.disabled")
         await async_notify(
             self.hass,
-            MODES,
+            PREDICTIVE_OFF,
             f"{NOTIFICATION_ID_PREFIX}predictive_charging_override",
             text(self.hass, "switch.override.title"),
             message,
@@ -694,12 +760,15 @@ class PredictiveChargingSwitch(SwitchEntity):
         self.async_write_ha_state()
         self.controller.schedule_control_cycle()
 
-    async def _async_rebuild_dynamic_schedule(self) -> None:
+    async def _async_rebuild_dynamic_schedule(
+        self, reason: str = "predictive charging turned on"
+    ) -> None:
         """Rebuild the remaining calendar after a live master-switch enable."""
         try:
             await self.controller._pricing_mgr.evaluate_dynamic_pricing_now(
                 horizon=DynamicPricingEvaluationHorizon.REMAINING,
                 extended_horizon=True,
+                reason=reason,
             )
         except Exception as err:  # keep the runtime toggle fail-safe
             _LOGGER.warning(
@@ -722,8 +791,13 @@ class PredictiveChargingSwitch(SwitchEntity):
 _NOTIFICATION_SWITCHES = {
     PLAN_CHARGE: ("predictive_charging_notifications", "mdi:bell-ring-outline"),
     PLAN_INFO: ("notify_plan_info", "mdi:information-outline"),
+    PLAN_WARNING: ("notify_plan_warning", "mdi:alert-circle-outline"),
     EXECUTION: ("notify_execution", "mdi:play-circle-outline"),
+    SLOT_CONFIRMED: ("notify_slot_confirmed", "mdi:check-circle-outline"),
     MODES: ("notify_modes", "mdi:bell-cog-outline"),
+    PREDICTIVE_OFF: ("notify_predictive_off", "mdi:power-plug-off-outline"),
+    WEEKLY_CHARGE: ("notify_weekly_charge", "mdi:calendar-week"),
+    EV_PLAN: ("notify_ev_plan", "mdi:car-electric"),
 }
 
 
@@ -1584,6 +1658,9 @@ class ManualModeSwitch(SwitchEntity):
                     coordinator.persist_battery_config("manual_force_mode", "None")
                 coordinator.commanded_charge_power = 0
                 coordinator.commanded_discharge_power = 0
+                # This stop bypasses _set_battery_power: without this, the next
+                # command in the same direction gets no engage grace.
+                self.controller._last_commanded_net_sign[coordinator] = None
                 await coordinator.apply_power(0, read_back=False)
                 await coordinator.async_request_refresh()
                 _LOGGER.info("Set %s to 0W (idle) for manual mode", coordinator.name)
@@ -1746,11 +1823,15 @@ class PrimaryFeedforwardSwitch(SwitchEntity):
             uncovered_load_w,
         )
 
+        from .select import battery_priority_applies
+
         primary = primary_coordinator(self.controller)
         grid_w = grid_reading_w(self.controller)
         uncovered = uncovered_load_w(self.controller, grid_w)
         demand = residual_demand_w(self.controller, grid_w)
         return {
+            # False: identical batteries, everything on automatic; no panel row.
+            "applies": battery_priority_applies(self.entry.data),
             "primary_battery": primary.name if primary else None,
             # What the meter would read if every battery stopped, and the same
             # figure measured against the target actually in force.
@@ -1885,10 +1966,26 @@ class OffgridModeSwitch(SwitchEntity):
         new_data[CONF_OFFGRID_MODE_ENABLED] = enabled
         self.hass.config_entries.async_update_entry(self.entry, data=new_data)
 
+        was_enabled = bool(self.controller.offgrid_mode_enabled)
         async with self.controller._control_lock:
             self.controller.set_offgrid_mode(enabled)
 
         self.controller.schedule_control_cycle()
+        # Off-grid paused predictive charging and skipped its re-plans: rebuild
+        # the price calendar from the current state, as enabling the feature does.
+        if (
+            was_enabled
+            and not enabled
+            and self.controller.predictive_charging_enabled
+            and not self.controller.predictive_charging_overridden
+            and self.controller.predictive_charging_mode == PREDICTIVE_MODE_DYNAMIC_PRICING
+        ):
+            self.controller._create_entry_background_task(
+                PredictiveChargingSwitch._async_rebuild_dynamic_schedule(
+                    self, "off-grid meter mode turned off"
+                ),
+                "omnibattery_dynamic_pricing_rebuild",
+            )
         _LOGGER.info(
             "Off-grid meter mode %s; active source is %s",
             "ENABLED" if enabled else "DISABLED",

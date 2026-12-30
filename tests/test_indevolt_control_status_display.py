@@ -28,7 +28,7 @@ def test_the_battery_card_shows_the_control_status_unless_active():
     panel = PANEL.read_text(encoding="utf-8")
     assert 'controlStatus: "control_status"' in panel
     assert '<span class="chip bat-control" style="display:none"></span>' in panel
-    start = panel.index("  _patchBatteryCard(r, b) {")
+    start = panel.index("  _patchBatteryCard(r, b, nr) {")
     body = panel[start:panel.index("    // SOC ring", start)]
     assert 'ctlState !== "active" && ctlState !== "starting"' in body
     assert "this._hass.formatEntityState(b.controlStatus)" in body

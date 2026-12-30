@@ -127,6 +127,7 @@ class ApsystemsEzhiDriver(BatteryDriver):
             # a conversion loss: the plane-based efficiency would read ~100 %.
             # Fall back to the cumulative charge/discharge counters instead.
             independent_power_planes=False,
+            dc_power_measured=True,  # the profile leaves out the time with PV
             has_nominal_capacity=False,  # capacity lives in the stored config
             has_solar_telemetry=True,  # pvP: independent aggregate PV input
             actuator_latency_s=2.0,

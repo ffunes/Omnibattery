@@ -651,7 +651,7 @@ def _claim_ctrl(reference, current, **overrides):
         _external_loads=loads,
         _last_decision_data={},
         _dp_excluded_demand_reeval_at=None,
-        _dp_excluded_demand_reeval_count=0,
+        _dp_excluded_demand_reeval_step=0,
     )
     base.update(overrides)
     return _controller(**base)
@@ -713,9 +713,34 @@ def test_excluded_demand_reeval_respects_cooldown():
     assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_respects_daily_cap():
-    ctrl = _claim_ctrl(0.0, 7.0, _dp_excluded_demand_reeval_count=4)
+def test_excluded_demand_reeval_growth_waits_its_step():
+    # The second growth in a row waits 30 minutes, not 15; nothing is capped.
+    ctrl = _claim_ctrl(
+        0.0, 7.0,
+        _dp_excluded_demand_reeval_step=1,
+        _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=20),
+    )
     assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is False
+
+    ctrl._dp_excluded_demand_reeval_at = _CLAIM_NOW - timedelta(minutes=30)
+    assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
+
+
+def test_the_wait_grows_with_each_re_plan_in_a_row_and_starts_over_after_a_calm_hour():
+    last = _CLAIM_NOW
+    assert pricing_engine._reeval_ready(None, 2, last) is True
+    assert [pricing_engine._reeval_wait(step) for step in range(4)] == [
+        timedelta(minutes=m) for m in (15, 30, 60, 60)
+    ]
+    assert pricing_engine._reeval_next_step(None, 0, last) == 0
+    # Fired as soon as its wait ended: one step more, up to the last.
+    assert pricing_engine._reeval_next_step(last, 0, last + timedelta(minutes=15)) == 1
+    assert pricing_engine._reeval_next_step(last, 1, last + timedelta(minutes=30)) == 2
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=60)) == 2
+    # The calm hour counts from the wait's end, or the hourly step reset itself.
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=119)) == 2
+    assert pricing_engine._reeval_next_step(last, 2, last + timedelta(minutes=120)) == 0
+    assert pricing_engine._reeval_next_step(last, 0, last + timedelta(minutes=75)) == 0
 
 
 def test_excluded_demand_reeval_false_without_remaining_solar():
@@ -749,35 +774,41 @@ def test_excluded_demand_reeval_fires_when_move_crosses_remaining_solar():
     assert manager._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_session_end_bypasses_daily_cap():
-    # Car full after the cap was spent overnight: the stale claim would keep
-    # the battery off the sun all day, so the release must still re-plan.
-    ctrl = _claim_ctrl(7.53, 0.0, _dp_excluded_demand_reeval_count=4)
+_LONG_WAIT = dict(
+    _dp_excluded_demand_reeval_step=2,
+    _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=20),
+)
+
+
+def test_excluded_demand_reeval_session_end_waits_only_the_first_step():
+    # Car full while growths wait an hour: the stale claim would keep the
+    # battery off the sun, so the release re-plans after 15 minutes.
+    ctrl = _claim_ctrl(7.53, 0.0, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_release_with_residual_bypasses_daily_cap():
+def test_excluded_demand_reeval_release_with_residual_waits_only_the_first_step():
     # evcc can keep a small remainder after the car stops at its own limit.
-    ctrl = _claim_ctrl(7.53, 0.3, _dp_excluded_demand_reeval_count=4)
+    ctrl = _claim_ctrl(7.53, 0.3, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
-def test_excluded_demand_reeval_increase_still_respects_daily_cap():
-    ctrl = _claim_ctrl(0.0, 5.0, _dp_excluded_demand_reeval_count=4)
+def test_excluded_demand_reeval_increase_waits_the_long_step():
+    ctrl = _claim_ctrl(0.0, 5.0, **_LONG_WAIT)
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is False
 
 
-def test_excluded_demand_reeval_release_still_respects_cooldown():
+def test_excluded_demand_reeval_release_still_waits_the_first_step():
     ctrl = _claim_ctrl(
         7.53, 0.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=5),
     )
     assert _claim_mgr(ctrl, remaining_solar=6.61)._is_excluded_demand_reeval(_CLAIM_NOW) is False
 
 
 def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
-    # A release is exempt from the cap, so a rebuild that fails before it
+    # A release waits only the first step, so a rebuild that fails before it
     # refreshes the reference must not leave the same move armed.
     class FixedDateTime(datetime):
         @classmethod
@@ -788,7 +819,7 @@ def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
     monkeypatch.setattr(pricing_engine, "local_now", FixedDateTime.now)
     ctrl = _claim_ctrl(
         7.53, 0.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dynamic_pricing_evaluated_date=_CLAIM_NOW.date(),
         _dp_eval_retry_count=0,
         _dp_config_dirty=False,
@@ -812,6 +843,43 @@ def test_excluded_demand_trigger_moves_reference_before_rebuilding(monkeypatch):
 
     assert ctrl._dp_last_eval_excluded_claim_kwh == 0.0
     assert manager._is_excluded_demand_reeval(_CLAIM_NOW + timedelta(minutes=20)) is False
+    # A release books its time and leaves the growths' wait as it was.
+    assert (ctrl._dp_excluded_demand_reeval_at, ctrl._dp_excluded_demand_reeval_step) == (_CLAIM_NOW, 2)
+
+
+def test_excluded_demand_growth_lengthens_the_next_wait(monkeypatch):
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return _CLAIM_NOW
+
+    monkeypatch.setattr(pricing_engine, "datetime", FixedDateTime)
+    monkeypatch.setattr(pricing_engine, "local_now", FixedDateTime.now)
+    ctrl = _claim_ctrl(
+        0.0, 7.0,
+        _dp_excluded_demand_reeval_at=_CLAIM_NOW - timedelta(minutes=15),
+        _dynamic_pricing_evaluated_date=_CLAIM_NOW.date(),
+        _dp_eval_retry_count=0,
+        _dp_config_dirty=False,
+    )
+    manager = _claim_mgr(ctrl)
+
+    async def noop(*_args, **_kwargs):
+        return None
+
+    async def stop(**_kwargs):
+        raise RuntimeError("stop after the trigger")
+
+    manager._maybe_refresh_service_prices = noop
+    manager._check_dp_pre_slot_reevaluation = noop
+    manager._is_evening_reevaluation_time = lambda: False
+    manager._is_dp_soc_drop_reeval = lambda: False
+    manager._evaluate_dynamic_pricing = stop
+
+    with pytest.raises(RuntimeError, match="stop after the trigger"):
+        asyncio.run(manager.handle_dynamic_pricing_predictive_charging())
+
+    assert (ctrl._dp_excluded_demand_reeval_at, ctrl._dp_excluded_demand_reeval_step) == (_CLAIM_NOW, 1)
 
 
 # ----------------------------------------------------------------------
@@ -2055,8 +2123,16 @@ def test_manual_button_uses_remaining_horizon_at_midday():
     calls = []
 
     class PricingStub:
-        async def evaluate_dynamic_pricing_now(self, *, horizon, extended_horizon=False):
-            calls.append((horizon, extended_horizon))
+        plan = "old"
+
+        def plan_times(self):
+            return self.plan
+
+        async def evaluate_dynamic_pricing_now(
+            self, *, horizon, extended_horizon=False, reason=None
+        ):
+            calls.append((horizon, extended_horizon, reason))
+            self.plan = "new"
 
     button = ReevaluateDynamicPricingButton(
         SimpleNamespace(
@@ -2064,9 +2140,52 @@ def test_manual_button_uses_remaining_horizon_at_midday():
             predictive_charging_mode=PREDICTIVE_MODE_DYNAMIC_PRICING,
         )
     )
+    button.async_write_ha_state = lambda: None
     asyncio.run(button.async_press())
 
-    assert calls == [(DynamicPricingEvaluationHorizon.REMAINING, True)]
+    assert calls == [
+        (DynamicPricingEvaluationHorizon.REMAINING, True, "re-evaluate button pressed")
+    ]
+    assert button.extra_state_attributes == {"plan_changed": True}
+    asyncio.run(button.async_press())
+    assert button.extra_state_attributes == {"plan_changed": False}
+
+
+def test_plan_times_change_with_the_hours_only():
+    """What the re-evaluate button calls a new plan: other hours, not another
+    kWh figure nor a quarter that is already over."""
+    now = datetime(2026, 8, 11, 12, 0)
+
+    def quarter(minutes, kind, kwh):
+        start = now + timedelta(minutes=minutes)
+        return (start, start + timedelta(minutes=15), kind, 0.1, kwh)
+
+    def slot(hours):
+        return PriceSlot(now + timedelta(hours=hours), now + timedelta(hours=hours + 1), 0.1)
+
+    def times(**plan):
+        manager = PricingManager(SimpleNamespace(), SimpleNamespace(**plan))
+        manager._now = lambda: now
+        return manager.plan_times()
+
+    base = times(
+        _dp_plan_quarters=(quarter(-15, "charge", 0.5), quarter(60, "charge", 0.5)),
+        _dp_plan_holds=frozenset({slot(-1), slot(3)}),
+    )
+    assert base == times(
+        _dp_plan_quarters=(quarter(60, "charge", 0.47),), _dp_plan_holds=frozenset({slot(3)})
+    )
+    assert base != times(
+        _dp_plan_quarters=(quarter(75, "charge", 0.5),), _dp_plan_holds=frozenset({slot(3)})
+    )
+    assert base != times(
+        _dp_plan_quarters=(quarter(60, "charge", 0.5),), _dp_plan_holds=frozenset({slot(4)})
+    )
+    # Without the optimizer the calendar decides, and only when it charges.
+    calendar = SimpleNamespace(charging_needed=True, selected_slots=[slot(2)])
+    assert times(_dynamic_pricing_schedule=calendar) != times()
+    calendar.charging_needed = False
+    assert times(_dynamic_pricing_schedule=calendar) == times()
 
 
 def test_manual_button_invalidates_the_plan_in_time_slot_mode():
@@ -4052,7 +4171,7 @@ def test_midnight_reset_retains_post_midnight_slots(monkeypatch):
         _dp_last_eval_soc=None,
         _dp_last_eval_excluded_claim_kwh=None,
         _dp_excluded_demand_reeval_at=None,
-        _dp_excluded_demand_reeval_count=0,
+        _dp_excluded_demand_reeval_step=0,
         _dp_last_eval_solar_remaining_kwh=None,
         _dp_last_eval_solar_produced_kwh=None,
         _dp_solar_forecast_reeval_at=None,
@@ -4390,23 +4509,21 @@ def test_charge_ceiling_is_the_contracted_power(overrides):
     assert manager._contracted_charge_ceiling() == 5000
 
 
-def test_excluded_demand_reeval_cap_rolls_over_at_midnight():
-    """P7: yesterday's spent cap must not block today's re-evaluations.
+def test_excluded_demand_reeval_yesterdays_long_wait_does_not_block_today():
+    """P7: yesterday's re-plans must not block today's.
 
-    The counter was only cleared in the Dynamic Pricing new-day block, which
-    is skipped while the evaluated date is unset or already tomorrow.
+    No daily count is kept: the longest wait is an hour, whichever day it
+    started on.
     """
     yesterday = _CLAIM_NOW - timedelta(days=1)
     ctrl = _claim_ctrl(
         0.0,
         7.0,
-        _dp_excluded_demand_reeval_count=4,
+        _dp_excluded_demand_reeval_step=2,
         _dp_excluded_demand_reeval_at=yesterday,
     )
-    manager = _claim_mgr(ctrl)
 
-    assert manager._excluded_demand_reeval_count_today(_CLAIM_NOW) == 0
-    assert manager._is_excluded_demand_reeval(_CLAIM_NOW) is True
+    assert _claim_mgr(ctrl)._is_excluded_demand_reeval(_CLAIM_NOW) is True
 
 
 # ----------------------------------------------------------------------
@@ -4514,3 +4631,126 @@ def test_planner_recovery_deletes_the_issue_once(monkeypatch):
 
     build()
     assert deleted == ["planner_fallback_abc123"]
+
+
+# ----------------------------------------------------------------------
+# per-day automatic discharge price references
+# ----------------------------------------------------------------------
+
+def test_automatic_discharge_reference_uses_each_days_published_average():
+    manager = _mgr(_controller())
+    now = datetime(2026, 12, 23, 16, 0)
+    tomorrow = now.date() + timedelta(days=1)
+    calls = []
+
+    def average(day_start):
+        calls.append(day_start)
+        return 0.12
+
+    manager._whole_day_average_price = average
+    reference = manager._dp_price_discharge_references(now, 0.24)
+
+    assert reference(now.date()) == pytest.approx(0.24)
+    assert reference(tomorrow) == pytest.approx(0.12)
+    assert reference(tomorrow) == pytest.approx(0.12)
+    assert calls == [datetime(2026, 12, 24)]
+
+
+def test_automatic_discharge_reference_falls_back_when_day_average_missing():
+    manager = _mgr(_controller())
+    now = datetime(2026, 12, 23, 16, 0)
+    manager._whole_day_average_price = lambda _day_start: None
+    reference = manager._dp_price_discharge_references(now, 0.24)
+
+    assert reference(now.date() + timedelta(days=1)) == pytest.approx(0.24)
+
+
+def test_fixed_discharge_threshold_is_used_for_every_day():
+    manager = _mgr(_controller(discharge_price_threshold=0.30))
+    now = datetime(2026, 12, 23, 16, 0)
+    manager._whole_day_average_price = lambda _day_start: 0.12
+    reference = manager._dp_price_discharge_references(now, 0.30)
+
+    assert reference(now.date() + timedelta(days=1)) == pytest.approx(0.30)
+
+
+def test_plan_price_blocks_use_published_daily_average_when_horizon_ends_at_noon():
+    manager = _mgr(_controller())
+    now = datetime(2026, 12, 23, 16, 0)
+    tomorrow = datetime(2026, 12, 24)
+    slots = [
+        PriceSlot(tomorrow + timedelta(hours=hour),
+                  tomorrow + timedelta(hours=hour + 1), price)
+        for hour, price in ((0, 0.10), (6, 0.20), (12, 0.25), (18, 0.05))
+    ]
+    manager._whole_day_average_price = lambda day_start: (
+        0.15 if day_start.date() == tomorrow.date() else 0.30
+    )
+    manager.get_future_price_slots = lambda horizon_end=None: [
+        slot for slot in slots if slot.start < horizon_end
+    ]
+
+    noon_blocks = manager._dp_blocked_price_slots(
+        now, tomorrow + timedelta(hours=12), 0.30
+    )
+    full_day_blocks = manager._dp_blocked_price_slots(
+        now, tomorrow + timedelta(days=1), 0.30
+    )
+
+    assert [slot.start for slot in noon_blocks] == [slots[0].start]
+    assert [slot.start for slot in full_day_blocks] == [
+        slots[0].start, slots[3].start
+    ]
+    # The same morning prices get the same discharge decision even when the
+    # plan horizon is shortened to noon.
+    assert [slot.start for slot in noon_blocks] == [
+        slot.start for slot in full_day_blocks if slot.start < tomorrow + timedelta(hours=12)
+    ]
+
+
+@pytest.mark.parametrize("prices_missing", [False, True])
+def test_the_last_evaluation_time_is_kept_without_a_charge_but_not_without_prices(prices_missing):
+    """D#1105: with no charge there is no schedule, so the time lives apart.
+    A run that needs prices and has none is retried: it checked nothing."""
+    from homeassistant.util import dt as dt_util
+
+    now = datetime(2026, 12, 25, 16, 59)
+
+    async def remaining_decision(*, now=None):
+        return {
+            "should_charge": prices_missing,
+            "avg_soc": 50.0,
+            "energy_deficit_kwh": 2.0 if prices_missing else 0.0,
+            "avg_consumption_kwh": 0.0,
+        }
+
+    async def no_op(*_args, **_kwargs):
+        return None
+
+    ctrl = _controller(
+        config_entry=SimpleNamespace(
+            data={CONF_SOLAR_FORECAST_REMAINING_SENSOR: "sensor.remaining"},
+            options={},
+        ),
+        solar_forecast_remaining_sensor=None,
+        solar_forecast_sensor=None,
+        _dp_eval_retry_count=0,
+        _dp_last_eval_at=None,
+    )
+    manager = _mgr(ctrl)
+    manager._now = lambda: now
+    manager._evaluate_remaining_grid_charging = remaining_decision
+    manager._maybe_refresh_service_prices = no_op
+    manager._parse_price_data = lambda horizon_end=None, **_kwargs: []
+    manager._build_curtailment_plan = lambda *_args, **_kwargs: CurtailmentPlan(
+        status="no_risk", reason="none"
+    )
+    manager._send_dynamic_pricing_notification = no_op
+    manager._build_chronological_plan = lambda **_kwargs: None
+
+    asyncio.run(
+        manager._evaluate_dynamic_pricing(horizon=DynamicPricingEvaluationHorizon.REMAINING)
+    )
+
+    # With a time zone: the panel's browser may be in another one.
+    assert ctrl._dp_last_eval_at == (None if prices_missing else dt_util.as_local(now))

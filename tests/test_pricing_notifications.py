@@ -17,6 +17,8 @@ from custom_components.omnibattery.notifications import (
     EXECUTION,
     PLAN_CHARGE,
     PLAN_INFO,
+    PLAN_WARNING,
+    SLOT_CONFIRMED,
 )
 from custom_components.omnibattery.notifications import plan as notifications
 from custom_components.omnibattery.pricing import PriceSlot
@@ -786,9 +788,9 @@ def _neg_schedule():
 
 _PREDICTIVE_CATEGORY_CASES = [
     (dict(decision=dict(solar_forecast_kwh=None, should_charge=True)),
-     "Predictive Charging: Safe mode", PLAN_INFO),
+     "Predictive Charging: Safe mode", PLAN_WARNING),
     (dict(decision=dict(should_charge=True, chronological_deferred=True, energy_deficit_kwh=2.0)),
-     "Predictive Charging: Deferred by timeline", PLAN_INFO),
+     "Predictive Charging: Deferred by timeline", PLAN_WARNING),
     (dict(decision=dict(should_charge=False)),
      "Predictive Charging: Not required", PLAN_INFO),
     (dict(decision=dict(should_charge=True, energy_deficit_kwh=2.0), daily=True),
@@ -815,15 +817,15 @@ _DYNAMIC_CATEGORY_CASES = [
     (_decision(should_charge=False), lambda: None,
      "Price Optimization - NOT needed", PLAN_INFO),
     (_decision(should_charge=True, energy_deficit_kwh=3.0, deferred_to_next_day=True), lambda: None,
-     "Price Optimization - nothing to charge yet", PLAN_INFO),
+     "Price Optimization - nothing to charge yet", PLAN_WARNING),
     (_decision(should_charge=True, energy_deficit_kwh=4.0,
                chronological_plan_reason="cheaper_to_import", cheaper_to_import_kwh=3.5), lambda: None,
      "Price Optimization - Grid import is cheaper", PLAN_INFO),
     (_decision(should_charge=True, energy_deficit_kwh=4.0,
                chronological_plan_reason="awaiting_prices", awaiting_prices_kwh=3.5), lambda: None,
-     "Price Optimization - Waiting for prices", PLAN_INFO),
+     "Price Optimization - Waiting for prices", PLAN_WARNING),
     (_decision(should_charge=True, energy_deficit_kwh=4.0), lambda: None,
-     "Price Optimization - No slots available", PLAN_INFO),
+     "Price Optimization - No slots available", PLAN_WARNING),
     (_decision(should_charge=True), _neg_schedule,
      "Negative-price charging: ", PLAN_CHARGE),
     (_decision(should_charge=False), lambda: _schedule([0.10, 0.12], charging_needed=False),
@@ -845,14 +847,14 @@ def test_dynamic_formatter_returns_branch_category(decision, schedule, title_par
     assert got_category == category
 
 
-def test_slot_start_and_pre_slot_formatters_are_execution():
+def test_slot_start_is_execution_and_pre_slot_is_slot_confirmed():
     schedule = _schedule([0.10, 0.12])
     assert notifications.format_slot_start_notification(
         schedule.selected_slots[0], schedule, unit="€/kWh", max_contracted_power=5000, now=_DAY
     )[2] == EXECUTION
     assert notifications.format_dp_pre_slot_reevaluation_notification(
         _slots([0.09])[0], _decision(energy_deficit_kwh=1.5), unit="€/kWh", now=_DAY
-    )[2] == EXECUTION
+    )[2] == SLOT_CONFIRMED
 
 
 # ----------------------------------------------------------------------
@@ -1100,6 +1102,27 @@ def test_optimizer_plan_ends_with_thresholds_and_power_after_a_blank_line():
     assert message.count("Price thresholds") == 1 and "\n\n\n" not in message
 
 
+@pytest.mark.parametrize("schedule", [None, "charge"])
+@pytest.mark.parametrize(
+    "day, lang, line",
+    [
+        (24, "en", "📝 Plan calculated at 21:05"),
+        (24, "es", "📝 Plan calculado a las 21:05"),
+        # Given back after a night charge (#955): the plan is yesterday's.
+        (25, "es", "📝 Plan calculado a las mar 24 · 21:05"),
+    ],
+)
+def test_plan_ends_with_the_time_it_was_calculated(schedule, day, lang, line):
+    # The controller's time has a zone and the engine's clock has none.
+    at = datetime(2026, 11, 24, 21, 5, tzinfo=ZoneInfo("Europe/Madrid"))
+    charge = schedule and _schedule([0.1] * 4, charging_needed=True)
+    _, message, _ = notifications.format_dynamic_pricing_notification(
+        _decision(should_charge=bool(charge)), charge or None, calculated_at=at,
+        **{**_DP_CFG, "now": datetime(2026, 11, day, 21, 6), "lang": lang},
+    )
+    assert message.endswith("\n\n" + line)
+
+
 def test_not_needed_ends_with_thresholds_after_a_blank_line():
     _, message, _ = notifications.format_dynamic_pricing_notification(
         _decision(should_charge=False), None, **_DP_CFG
@@ -1322,3 +1345,105 @@ def test_quarters_at_close_prices_join_into_one_row_with_their_price_range():
         "| 🔒 09:45–10:00 | 0.4300 €/kWh | 0.20 kWh | ~0.09 € |",
         "| **Total** | 0.4036 €/kWh | 0.80 kWh | ~0.32 € |",
     ]
+
+
+# ----------------------------------------------------------------------
+# An excluded device's planned load (evcc) and the import cap notice
+# ----------------------------------------------------------------------
+
+_NIGHT = datetime(2026, 11, 24, 22, 0)  # Tuesday, the plan's naive local clock
+
+
+def _planned_message(lang="en", schedule=None, **decision):
+    # Two stretches, as on a price curve: 03:00-04:00 and 05:00-07:00.
+    spans = (
+        (datetime(2026, 11, 25, 3, 0), datetime(2026, 11, 25, 4, 0)),
+        (datetime(2026, 11, 25, 5, 0), datetime(2026, 11, 25, 7, 0)),
+    )
+    overruns = ((datetime(2026, 11, 24, 23, 0), datetime(2026, 11, 25, 0, 30)),)
+    return notifications.format_dynamic_pricing_notification(
+        _decision(**decision), schedule, planned_loads=(("Wallbox", spans, 10.8),),
+        planned_overruns=overruns, **{**_DP_CFG, "now": _NIGHT, "lang": lang},
+    )[1]
+
+
+_PLANNED_EN = (
+    "📌 Planned load (Wallbox): Wed 25 · 03:00–04:00, Wed 25 · 05:00–07:00 · 10.8 kWh of grid import "
+    "kept free for the device, not for the battery\n"
+    "⚠️ House and planned load exceed Maximum grid import between 23:00 and Wed 25 · 00:30"
+)
+
+
+def test_the_planned_load_and_the_cap_notice_follow_the_plan_s_orders():
+    # With the orders, before the card's closing sentence; no longer in the
+    # closing block, where it read as a loose last line.
+    message = _planned_message()
+    assert f"\n{_PLANNED_EN}\nNo " in message
+    assert message.index("📌") < message.index("Price thresholds: ")
+
+
+def _negative(schedule):
+    schedule.schedule_type = "negative_price"
+    return schedule
+
+
+@pytest.mark.parametrize("schedule, decision", [
+    (None, {}),  # nothing to charge
+    (None, dict(should_charge=True, deferred_to_next_day=True)),
+    (None, dict(should_charge=True, planner="optimizer", chronological_plan_reason="cheaper_to_import")),
+    (None, dict(should_charge=True)),  # no slot found
+    (_negative(_schedule([-0.1] * 4)), {}),
+    (_schedule([0.1] * 4), {}),  # slots kept for information
+    (_schedule([0.1] * 4, charging_needed=True), dict(should_charge=True, energy_deficit_kwh=2.0)),
+    (_schedule([0.1] * 4, charging_needed=True),
+     dict(should_charge=True, planned_grid_charge_kwh=2.0, planner="optimizer")),
+])
+def test_every_card_names_the_planned_load_once(schedule, decision):
+    message = _planned_message(schedule=schedule, **decision)
+    assert message.count(_PLANNED_EN) == 1 and message.count("📌") == 1
+    # On its own line, and never right under a table row: markdown would
+    # take it for one more row.
+    above = message[:message.index("📌")]
+    assert above.endswith("\n") and not above.endswith("|\n")
+
+
+def test_a_planned_load_in_many_stretches_shows_the_first_three():
+    spans = tuple(
+        (datetime(2026, 11, 25, h, 0), datetime(2026, 11, 25, h, 15)) for h in range(1, 6)
+    )
+    message = notifications.format_dynamic_pricing_notification(
+        _decision(), None, planned_loads=(("Wallbox", spans, 4.5),), **{**_DP_CFG, "now": _NIGHT},
+    )[1]
+    assert (
+        "(Wallbox): Wed 25 · 01:00–01:15, Wed 25 · 02:00–02:15, Wed 25 · 03:00–03:15, … · 4.5 kWh"
+    ) in message
+
+
+def test_a_charge_plan_still_ends_with_its_power_limits():
+    message = _planned_message(
+        schedule=_schedule([0.1] * 4, charging_needed=True),
+        should_charge=True, energy_deficit_kwh=2.0,
+    )
+    assert "Planned load (Wallbox)" in message
+    assert message.endswith("| 🔌 Charge | 3000W (batteries) |")
+
+
+def test_the_planned_load_lines_in_spanish():
+    message = _planned_message("es")
+    assert (
+        "📌 Carga prevista (Wallbox): mié 25 · 03:00–04:00, mié 25 · 05:00–07:00 · 10.8 kWh de red "
+        "reservados para el dispositivo, no para la batería"
+    ) in message
+    assert (
+        "⚠️ La casa y la carga prevista superan el Máximo de importación de red "
+        "entre las 23:00 y las mié 25 · 00:30"
+    ) in message
+
+
+def test_without_a_planned_load_the_message_is_unchanged():
+    kwargs = {**_DP_CFG, "now": _NIGHT}
+    plain = notifications.format_dynamic_pricing_notification(_decision(), None, **kwargs)
+    empty = notifications.format_dynamic_pricing_notification(
+        _decision(), None, planned_loads=(), planned_overruns=(), **kwargs
+    )
+    assert empty == plain and "Planned load" not in plain[1]

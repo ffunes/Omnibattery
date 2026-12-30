@@ -24,6 +24,21 @@ harness, and each run is held to rules that must hold whatever the inputs:
   (``plan_saving``, what the notification reports), within HOLD_EPS. Not
   with a guaranteed floor or a weekly charge: those are paid for.
 
+A planned load of an excluded device (evcc, docs/plans/evcc-carga-planificada)
+is a dimension of its own, on a fixed sample (``PLANNED_CASES``): each case
+again with a load placed from its ``now`` (``PLANNED``), held to
+
+* R1 a reservation never makes the plan cheaper (I1's cost and tolerance);
+  not for a load that follows solar surplus, whose sun the battery loses.
+* R2 per quarter, grid charge + the house import the plan sees + the
+  reservation stay within the import ceiling, and no grid charge where house
+  and reservation already reach it (``grid_ceiling_violations``).
+* R3 a zero reservation plans the same quarters as no load.
+* R5 I5 with the reservation aged: re-evaluated an hour later, the same
+  end less what the plan had the load draw keeps the rest of the plan.
+
+and to I1, I4, I6, I7 and I8 on the reserved plans.
+
 A finding listed in ``tests/sweep_known.json`` (key ``"<rule> <case>"``, value
 the reason) is expected; a listed one that no longer shows fails too, so the
 list only shrinks by fixing. Not part of the normal run (``pytest.ini``
@@ -56,6 +71,7 @@ from custom_components.omnibattery.pricing.optimizer import (
     START_COST_EUR,
     optimize_charge,
 )
+from custom_components.omnibattery.pricing.planned_load import planned_kwh
 from custom_components.omnibattery.solar_forecast import SolarForecastPeriod
 from tests import test_predictive_scenarios as h
 
@@ -150,6 +166,28 @@ def scenario(case, *, scale=1.0, soc=None, now=None) -> h.Scenario:
     )
 
 
+# OMNI_SWEEP_EV_KW=<kW>: a plugged car whose own planner booked that much grid
+# power from 01:00 to 04:00 every night (docs/plans/ocpp-ev-charging, D7-a).
+# The battery plan must then see less import room, nothing else.
+EV_BOOKED_KW = float(os.environ.get("OMNI_SWEEP_EV_KW") or 0)
+
+
+class _SweepCar:
+    def __init__(self, kw):
+        self.kw = kw
+
+    def reserve_import(self, intervals):
+        from dataclasses import replace
+
+        out = []
+        for i in intervals:
+            if 1 <= i.start.hour < 4:
+                hours = (i.end - i.start).total_seconds() / 3600
+                i = replace(i, reserved_import_kwh=self.kw * hours)
+            out.append(i)
+        return out
+
+
 def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
     """One evaluation: the outcome, the decision data and the full plan."""
     box = {}
@@ -162,6 +200,8 @@ def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
         # leaves them on the controller.
         box["c"]._plan_hold_status = {"held_batteries": ["battery_1"] if holding else []}
         box["c"]._dp_plan_paid_holds = frozenset(paid_holds)
+        if EV_BOOKED_KW:
+            box["c"]._ev_charging_mgr = _SweepCar(EV_BOOKED_KW)
         if daily:
             # The scheduled 00:05 run reads the configured remaining-today
             # sensor; without it production takes the legacy path.
@@ -175,7 +215,8 @@ def run(sc: h.Scenario, *, daily=False, holding=False, paid_holds=()):
                 REMAINING=h.DynamicPricingEvaluationHorizon.DAILY))
         outcome = h._run_engine(sc, mp)
     plan = outcome.plan
-    return SimpleNamespace(o=outcome, d=box["c"]._last_decision_data or {}, plan=plan)
+    return SimpleNamespace(o=outcome, d=box["c"]._last_decision_data or {}, plan=plan,
+                           loads=getattr(box["c"], "_dp_planned_loads", ()))
 
 
 def total(r) -> float:
@@ -293,14 +334,19 @@ def evaluate_saving(r) -> list[tuple[str, str]]:
     return []
 
 
-def evaluate_pair(case, *, daily=False) -> list[tuple[str, str]]:
+def cost(r) -> float | None:
+    """I1's cost of a plan: the optimizer's, with its charge and hold starts."""
+    c = getattr(r.plan, "optimizer_cost", None)
+    return None if c is None else c + START_COST_EUR * r.plan.charge_starts + HOLD_START_EUR * r.plan.hold_starts
+
+
+def evaluate_pair(case, *, daily=False, low=None, prepare=lambda sc: sc) -> list[tuple[str, str]]:
     findings = []
-    runs = {1.0: base_run(case, daily), LOAD_SCALE: run(scenario(case, scale=LOAD_SCALE), daily=daily)}
+    runs = {1.0: low or base_run(case, daily),
+            LOAD_SCALE: run(prepare(scenario(case, scale=LOAD_SCALE)), daily=daily)}
     low, high = runs[1.0], runs[LOAD_SCALE]
-    costs = [getattr(r.plan, "optimizer_cost", None) for r in (low, high)]
+    costs = [cost(r) for r in (low, high)]
     if None not in costs:
-        costs = [c + START_COST_EUR * r.plan.charge_starts + HOLD_START_EUR * r.plan.hold_starts
-                 for c, r in zip(costs, (low, high))]
         q = low.o.request
         priced = [s.price for s in q.price_slots if s.end > q.now and s.start < q.horizon_end]
         if min(priced, default=0.0) >= 0 and costs[1] + COST_EPS < costs[0]:
@@ -317,15 +363,15 @@ def evaluate_pair(case, *, daily=False) -> list[tuple[str, str]]:
     return findings
 
 
-def evaluate_stability(case, *, daily=False) -> list[tuple[str, str]]:
+def evaluate_stability(case, *, daily=False, first=None, prepare=lambda sc: sc) -> list[tuple[str, str]]:
     sc = scenario(case)
-    a = base_run(case, daily)
+    a = first or base_run(case, daily)
     later = sc.now + timedelta(hours=1)
     later += timedelta(minutes=(-later.minute) % 15)
     if any(x.slot.start < later for x in a.plan.allocations):
         return []  # a charge before the re-evaluation: transition not modelled
     held = any(s.start <= later < s.end for s in getattr(a.plan, "holds", ()) or ())
-    b = run(scenario(case, soc=projected_soc(sc, a, later), now=later.strftime("%H:%M")),
+    b = run(prepare(scenario(case, soc=projected_soc(sc, a, later), now=later.strftime("%H:%M"))),
             holding=held, paid_holds=getattr(a.plan, "paid_holds", ()))
     rest = sum(x.planned_battery_kwh for x in a.plan.allocations if x.slot.start >= later)
     again = b.plan.allocated_kwh
@@ -356,3 +402,81 @@ def test_sweep_daily(case):
     findings = (evaluate_pair(case, daily=True) + evaluate_stability(case, daily=True)
                 + evaluate_hold(base_run(case, True)) + evaluate_saving(base_run(case, True)))
     check("daily " + case_id(case), findings)
+
+
+def _next(now, hour):
+    """The next ``hour`` o'clock that has not passed at ``now`` (today's or tomorrow's)."""
+    day = DAY if now < DAY + timedelta(hours=hour) else DAY + timedelta(days=1)
+    return day + timedelta(hours=hour)
+
+
+# variant -> (now, end of the published prices) -> (end, kW, kWh, follows solar
+# surplus). Against the 5.75 kW ceiling: "night" leaves room, "full" takes whole
+# the 8 cheapest hours before 08:00, "straddle" ends past the prices (those
+# quarters go first, the rest inside them), "sun" draws all the way to 15:00,
+# "sunfirst" has 3 hours to place before 20:00 and takes the sun before them.
+PLANNED = {
+    "zero": lambda now, _end: (_next(now, 4), 2.0, 0.0, False),
+    "night": lambda now, _end: (_next(now, 4), 2.0, 6.0, False),
+    "full": lambda now, _end: (_next(now, 8), 6.0, 48.0, False),
+    "straddle": lambda _now, end: (end + timedelta(hours=2), 3.0, 12.0, False),
+    "sun": lambda now, _end: (_next(now, 15), 2.0, 48.0, True),
+    "sunfirst": lambda now, _end: (_next(now, 20), 3.0, 9.0, True),
+}
+PLANNED_CASES = CASES[::5][::SAMPLE]
+
+
+def with_load(sc: h.Scenario, variant: str, *, placed_at=None, drawn=0.0) -> h.Scenario:
+    """The variant's load placed from ``placed_at`` (the scenario's now), less
+    the ``drawn`` kWh it has already charged."""
+    end, kw, kwh, sun = PLANNED[variant](placed_at or sc.now, sc.slots[-1].end)
+    return dataclasses.replace(sc, planned_loads=({
+        "name": variant, "power_w": kw * 1000.0, "end": end.isoformat(),
+        "energy_kwh": max(0.0, kwh - drawn), "solar_surplus": sun,
+    },))
+
+
+def _quarters(r):
+    return (r.o.booked, r.plan.trajectory, r.plan.holds, getattr(r.plan, "quarter_actions", None))
+
+
+def evaluate_planned(case) -> list[tuple[str, str]]:
+    sc, base = scenario(case), base_run(case, False)
+    findings = []
+    for variant in PLANNED:
+        prepare = functools.partial(with_load, variant=variant)
+        r = run(prepare(sc))
+        if variant == "zero":
+            if _quarters(r) != _quarters(base):
+                findings.append(("R3", f"a zero reservation booked {total(r):.2f}, no load {total(base):.2f}"))
+            continue
+        q = r.o.request
+        end, _kw, _kwh, sun = PLANNED[variant](sc.now, sc.slots[-1].end)
+        # Only "sun" draws from now on; the others may sit whole past the horizon.
+        if variant == "sun" and end > q.now and not any(x.pieces for x in r.loads):
+            findings.append((f"R2-{variant}", "the load draws from now but nothing was reserved"))
+        broken = h.grid_ceiling_violations(r.o)
+        if broken:
+            findings.append((f"R2-{variant}", f"{len(broken)} quarter(s) past the ceiling, first {broken[0]}"))
+        if not sun and None not in (cost(r), cost(base)) and cost(r) + COST_EPS < cost(base):
+            findings.append((f"R1-{variant}", f"reserved costs {cost(r):.4f}, no load {cost(base):.4f}"))
+        findings += [
+            (f"{rule}-{variant}", message)
+            for rule, message in evaluate_pair(case, low=r, prepare=prepare)
+            + evaluate_hold(r) + evaluate_saving(r)
+        ]
+
+        def aged(later, variant=variant, first=r):
+            # The same end an hour on, less what the plan had the load draw.
+            return with_load(later, variant, placed_at=sc.now,
+                             drawn=planned_kwh(first.loads, sc.now, later.now))
+
+        findings += [(f"R5-{variant}", message)
+                     for _rule, message in evaluate_stability(case, first=r, prepare=aged)]
+    return findings
+
+
+@pytest.mark.skipif(bool(EV_BOOKED_KW), reason="the managed car's reservation would mix with the planned load's")
+@pytest.mark.parametrize("case", PLANNED_CASES, ids=case_id)
+def test_sweep_planned_load(case):
+    check("planned " + case_id(case), evaluate_planned(case))

@@ -26,7 +26,34 @@ from .pricing import shown_slot_purpose
 # entries inside a batteries list are covered too.
 # Configured sensor entity ids are intentionally kept: they are often enough
 # to diagnose an issue and do not expose connection or authentication details.
-TO_REDACT = redact_keys()
+# Charger secrets and the charge point id (often the serial number).
+TO_REDACT = redact_keys() | {"auth_secret", "charge_point_id"}
+
+
+def _ev_chargers_info(controller) -> dict[str, Any]:
+    """Per managed charger: decision, policy to the PD, telemetry and plan."""
+    manager = getattr(controller, "_ev_charging_mgr", None)
+    if manager is None:
+        return {}
+    out = {}
+    for key in manager.drivers:
+        tel = manager.telemetry(key)
+        out[key] = _json_safe({
+            **manager.status(key),
+            "telemetry": None if tel is None else {
+                "status": tel.status, "power_w": tel.power_w, "current_a": tel.current_a,
+                "limit_a": tel.limit_a, "session_energy_kwh": tel.session_energy_kwh,
+                "sampled_at": tel.sampled_at,
+            },
+            "capabilities": vars(manager.drivers[key].capabilities()),
+            "plan": manager.plan_attributes(key),
+        })
+    server = next(
+        (d.server for d in manager.drivers.values() if hasattr(d, "server")), None
+    )
+    if server is not None:
+        out["_ocpp_server"] = async_redact_data(_json_safe(server.diagnostics()), TO_REDACT)
+    return out
 
 
 def _safe_number(value: object) -> float | None:
@@ -389,6 +416,14 @@ def _curtailment_info(controller) -> dict[str, object]:
     }
 
 
+def _telemetry_info(coordinator) -> dict[str, Any]:
+    """Last known readings, without the identifiers among them."""
+    data = _json_safe(coordinator.data or {})
+    # Per-pack serials have numbered keys (pack1_sn, pack1_serial_number).
+    serials = {key for key in data if key.endswith(("_sn", "_serial_number"))}
+    return async_redact_data(data, TO_REDACT | serials)
+
+
 def _driver_info(coordinator) -> dict[str, Any]:
     """Static driver traits (no host/serial, which are identifiers)."""
     driver = coordinator.driver
@@ -398,6 +433,35 @@ def _driver_info(coordinator) -> dict[str, Any]:
         "model_label": driver.model_label,
         "capabilities": asdict(caps) if is_dataclass(caps) else str(caps),
     }
+
+
+def _power_profile_info(controller, coordinator) -> dict[str, Any]:
+    """Measured efficiency per power level, with what is needed to compare units."""
+    profile = getattr(controller, "_power_profile", None)
+    if profile is None or not coordinator.capabilities.dc_power_measured:
+        return {}
+    data = coordinator.data or {}
+    return _json_safe({
+        "firmware": coordinator.driver.software_version(data) or data.get("ems_version"),
+        "max_charge_power_w": coordinator.max_charge_power,
+        "max_discharge_power_w": coordinator.max_discharge_power,
+        **profile.diagnostics(coordinator.device_key),
+    })
+
+
+def _power_timing_info(controller, coordinator) -> dict[str, Any]:
+    """Measured response times, next to the ones the driver declares."""
+    timing = getattr(controller, "_power_timing", None)
+    if timing is None or not can_take_setpoint(coordinator):
+        return {}
+    caps = coordinator.capabilities
+    return _json_safe({
+        "declared": {
+            key: getattr(caps, key)
+            for key in ("actuator_latency_s", "readback_latency_s", "engage_grace_s")
+        },
+        **timing.diagnostics(coordinator.device_key),
+    })
 
 
 def _tracker_info(controller, coordinator) -> dict[str, Any]:
@@ -861,8 +925,12 @@ async def async_get_config_entry_diagnostics(
     batteries = [
         {
             "health": coord.health_snapshot(),
+            # Last known values; health.last_update_times says how old they are.
+            "telemetry": _telemetry_info(coord),
             "driver": _driver_info(coord),
             "tracker": _tracker_info(controller, coord),
+            "power_profile": _power_profile_info(controller, coord),
+            "power_timing": _power_timing_info(controller, coord),
             "runtime": {
                 "battery_manual_mode_enabled": bool(
                     getattr(coord, "battery_manual_mode_enabled", False)
@@ -932,6 +1000,12 @@ async def async_get_config_entry_diagnostics(
             _json_safe(mode_manager.diagnostics()) if mode_manager is not None else {}
         ),
         "dynamic_pricing": _dynamic_pricing_info(controller),
+        "learned_charge_power": (
+            controller._charge_power_learner.summary(controller.coordinators)
+            if controller is not None
+            and getattr(controller, "_charge_power_learner", None) is not None
+            else None
+        ),
         "daily_operation_timeline": _daily_operation_timeline_summary(controller),
         "consumption_profile": consumption_profile,
         "recorder_backfill": recorder_backfill,
@@ -941,6 +1015,7 @@ async def async_get_config_entry_diagnostics(
         "surplus_price_hold": _surplus_hold_info(controller),
         "discharge_reserve": _discharge_reserve_info(controller),
         "high_price_discharge": _high_price_discharge_info(controller),
+        "ev_chargers": _ev_chargers_info(controller),
         "phase_protection": async_redact_data(
             controller._phase_power_limiter.diagnostics(), TO_REDACT
         )

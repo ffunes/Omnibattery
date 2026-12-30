@@ -830,6 +830,12 @@ def test_price_release_holds_for_cheaper_hour_ahead():
     assert mgr._price_optimal_release_h(11.0, 16.0) == 13.0
 
 
+def test_price_release_reads_the_fixed_tariff_without_a_sensor():
+    slots = [_slot(11, 0.21), _slot(12, 0.17), _slot(13, 0.14), _slot(14, 0.18)]
+    ctrl = _price_ctrl(slots, price_sensor=None, price_integration_type="fixed_tariff")
+    assert _make_mgr(ctrl)._price_optimal_release_h(11.0, 16.0) == 13.0
+
+
 def test_price_release_now_when_current_is_cheapest():
     slots = [_slot(11, 0.14), _slot(12, 0.17), _slot(13, 0.21)]
     mgr = _make_mgr(_price_ctrl(slots))

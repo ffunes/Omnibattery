@@ -12,6 +12,8 @@ Omnibattery conecta baterías domésticas compatibles a Home Assistant para que 
 
 Comprueba [si tu batería exacta es compatible](compatibility.md) antes de instalar.
 
+**¿Sin batería?** Omnibattery también funciona solo con el sensor de red, para cargar un coche eléctrico con el excedente solar o en las horas más baratas: consulta [Cargador VE sin baterías](configuration/ev-chargers.md#without-batteries).
+
 ## Marcas compatibles de un vistazo
 
 | Marca | Cómo se conecta Omnibattery | Empieza aquí |
@@ -19,6 +21,7 @@ Comprueba [si tu batería exacta es compatible](compatibility.md) antes de insta
 | **AlphaESS SMILE / Zinvolt** | Modbus TCP | [Configuración de AlphaESS](configuration/batteries/alphaess.md) |
 | **Anker SOLIX Solarbank** | Modbus TCP | [Configuración de Anker SOLIX](configuration/batteries/anker.md) |
 | **APsystems EZHI** | API HTTP local | [Configuración de APsystems EZHI](configuration/batteries/apsystems-ezhi.md) |
+| **Dyness AquaVolt** | Modbus TCP a través de una pasarela RS485 | [Configuración de Dyness AquaVolt](configuration/batteries/dyness.md) |
 | **Hoymiles MS-A2 y HiBattery** | MQTT a través de Home Assistant | [Configuración MQTT de Hoymiles](configuration/batteries/hoymiles.md) |
 | **Huawei SUN2000 + LUNA2000** | Modbus TCP a través del inversor | [Configuración de Huawei](configuration/batteries/huawei.md) |
 | **Indevolt SolidFlex y PowerFlex** | API HTTP local | [Configuración de Indevolt](configuration/batteries/indevolt.md) |
@@ -70,7 +73,7 @@ El panel lateral se instala con la integración; no requiere otra tarjeta de Hom
 
     La integración puede coordinar hasta diez baterías. Usa prioridades de estado de carga, histéresis de energía y reparto que considera la eficiencia, a la vez que aplica límites de potencia por batería y del sistema. Consulta [Gestión de varias baterías](features/multi-battery.md).
 
-    La pestaña **Resumen** del panel incluye un anillo animado de estado de carga, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos, gráficos de historial y una cronología diaria medida/proyectada. **Baterías** muestra la potencia, estado de carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.
+    La pestaña **Resumen** del panel empieza por lo que está haciendo el sistema, lo que hace cada batería y lo siguiente del plan. También incluye un anillo animado de estado de carga, una cronología diaria medida/proyectada, un diagrama de flujo Red↔Casa↔Batería↔Solar, diagnósticos y gráficos de historial. **Baterías** muestra la potencia, estado de carga, tiempo restante estimado mientras carga, salud, celdas, energía diaria, entradas opcionales de seguimiento del punto de máxima potencia (MPPT), firmware y controles de cada unidad.
 
     Las funciones energéticas opcionales incluyen:
 

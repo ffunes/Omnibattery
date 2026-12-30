@@ -59,6 +59,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "plan.power.carried": (
         "Load above the maximum discharge power comes from the grid: {carried:.2f} kWh, left out of the charge"
     ),
+    # --- plan.py: _footer, an excluded device's planned load (evcc) ---
+    "plan.planned_load.line": (
+        "📌 Planned load ({name}): {spans} · {kwh:.1f} kWh of grid import "
+        "kept free for the device, not for the battery"
+    ),
+    "plan.planned_load.over_cap": (
+        "⚠️ House and planned load exceed Maximum grid import between {start} and {end}"
+    ),
     # --- plan.py: format_predictive_notification_message ---
     "plan.safe.title": "Predictive Charging: Safe mode",
     "plan.safe.no_forecast": "⚠️ No solar forecast available — conservative mode",
@@ -143,6 +151,7 @@ TEXTS: dict[str, str | dict[str, str]] = {
         "(ceiling {ceiling:.4f} {unit}).\n{hint}"
     ),
     # --- plan.py: _plan_order_lines, its last line ---
+    "plan.calculated_at": "📝 Plan calculated at {time}",
     "plan.savings": (
         "💰 Estimated saving of the plan: ~{saving:.2f} {cost_unit} (against using the battery with no plan)"
     ),
@@ -351,4 +360,14 @@ TEXTS: dict[str, str | dict[str, str]] = {
     "battery_control.speed_fast": "Fast (2s)",
     "battery_control.speed_normal": "Normal (3s)",
     "battery_control.speed_conservative": "Conservative (5s)",
+    # --- plan.py: format_ev_plan_notification (the car's grid charging plan) ---
+    "ev.plan.title": "EV Charging: plan for {name}",
+    "ev.plan.headline": "🚗 Grid charging planned: {kwh:.2f} kWh",
+    "ev.plan.nothing": "✓ Nothing to charge from the grid.",
+    "ev.plan.short": "⚠️ Not reachable before departure: {kwh:.2f} kWh short",
+    "ev.plan.reason.max_price": "💶 The other hours cost more than the charge price ceiling.",
+    "ev.plan.reason.not_enough_time": (
+        "⏱️ Not enough time before departure at the power available."
+    ),
+    "ev.plan.provisional": "⏳ Provisional: tomorrow's prices are not published yet.",
 }

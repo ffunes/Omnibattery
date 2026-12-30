@@ -50,6 +50,7 @@ RC_POWER_STEP_W = 10
 RC_TIMEOUT_MINUTES = 1
 RC_KEEPALIVE_INTERVAL_S = 30.0
 RC_KEEPALIVE_RETRY_S = 5.0
+MODBUS_ILLEGAL_DATA_ADDRESS = 0x02
 
 
 def _decode(words: list[int], kind: str) -> int:
@@ -104,6 +105,7 @@ class SolisNexusDriver(BatteryDriver):
         self._keepalive_task = None
         self._keepalive_interval_s = RC_KEEPALIVE_INTERVAL_S
         self._keepalive_retry_s = RC_KEEPALIVE_RETRY_S
+        self._rc_timeout_supported = True
         self._max_charge_w = int(max_charge_power_w)
         self._max_discharge_w = int(max_discharge_power_w)
         self._unit_kwarg = self._detect_unit_kwarg()
@@ -253,9 +255,23 @@ class SolisNexusDriver(BatteryDriver):
         return list(regs[:count]) if regs and len(regs) >= count else None
 
     async def _write(self, address: int, value: int) -> bool:
+        rc_timeout = address == HOLDING_REGISTERS["rc_timeout"]
+        if rc_timeout and not self._rc_timeout_supported:
+            return True
         response = await self._client.write_register(
             address=address, value=int(value), **{self._unit_kwarg: self._slave_id}
         )
+        if rc_timeout and getattr(response, "exception_code", None) == MODBUS_ILLEGAL_DATA_ADDRESS:
+            # Some Nexus firmware has no RC timeout register (#1050): force
+            # commands still work, they just lose the inverter-side expiry.
+            self._rc_timeout_supported = False
+            _LOGGER.warning(
+                "Solis Nexus: this firmware has no RC timeout register (%s). A force "
+                "command will not expire on its own if Omnibattery stops sending "
+                "commands (Home Assistant restart or crash, lost connection)",
+                address,
+            )
+            return True
         return response is not None and not response.isError()
 
     async def read_telemetry(self, keys: Optional[list[str]] = None) -> dict:

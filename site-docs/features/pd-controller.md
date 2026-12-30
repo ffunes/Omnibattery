@@ -75,11 +75,11 @@ After changing a setting, allow the quality metric to reflect the new behavior b
 
     | Profile | Kp | Kd | Max change | Intended behavior |
     |---|---:|---:|---:|---|
-    | **Very Smooth** | `0.22` | `0.15` | `400 W` | Calmest response for a noisy meter |
+    | **Very smooth** | `0.22` | `0.15` | `400 W` | Calmest response for a noisy meter |
     | **Smooth** | `0.30` | `0.25` | `600 W` | Conservative response |
     | **Balanced** | `0.35` | `0.30` | `800 W` | Shipping gains and normal starting point |
     | **Aggressive** | `0.55` | `0.45` | `1,200 W` | Faster response with more overshoot risk |
-    | **Very Aggressive** | `0.75` | `0.45` | `2,000 W` | Fastest preset for batteries that can use the full step |
+    | **Very aggressive** | `0.75` | `0.45` | `2,000 W` | Fastest preset for batteries that can use the full step |
     | **Custom** | — | — | — | Manual control of the three profiled values |
 
     | Control | Default | Range | Effect |

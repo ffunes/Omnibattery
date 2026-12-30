@@ -70,8 +70,9 @@ def _closed_loop(controller, state_holder, writes, houses, *, telemetry=True):
 
 
 def test_charge_floor_is_dropped_while_the_grid_is_above_the_ceiling():
-    # House 100 W above the ceiling, no peak protection configured: the floor
-    # only adds import, so the command must reach 0 W and stay there.
+    # House 100 W above the ceiling, reserve switch off: the floor only adds
+    # import, so the command reaches 0 W. Stopping is not enough, so demand
+    # protection takes the slot instead of leaving the excess imported (#1075).
     controller, state_holder, writes = _slot(protection=False, contracted=CEILING_W)
 
     commands = _closed_loop(
@@ -80,13 +81,16 @@ def test_charge_floor_is_dropped_while_the_grid_is_above_the_ceiling():
 
     assert commands == [0, 0, 0, 0]
     assert controller.previous_power == 0
-    assert controller._predictive_charge_suspended_for_demand is False
+    assert controller._predictive_charge_suspended_for_demand is True
 
 
 def test_charge_floor_returns_once_it_fits_under_the_ceiling():
     controller, state_holder, writes = _slot(protection=False, contracted=CEILING_W)
-    _closed_loop(controller, state_holder, writes, [4500, 4501], telemetry=False)
+    # House under the ceiling, house + floor above it: the floor is dropped and
+    # nothing is left to protect.
+    _closed_loop(controller, state_holder, writes, [4380, 4381], telemetry=False)
     assert writes[-1][1:] == (0, 0)
+    assert controller._predictive_charge_suspended_for_demand is False
 
     commands = _closed_loop(
         controller, state_holder, writes, [4000, 4001], telemetry=False
@@ -146,8 +150,9 @@ def test_rate_limiter_still_governs_the_way_down_to_the_floor():
 
 def test_stale_pass_does_not_bring_the_floor_back():
     controller, state_holder, writes = _slot(protection=False, contracted=CEILING_W)
-    _closed_loop(controller, state_holder, writes, [4500, 4501], telemetry=False)
+    _closed_loop(controller, state_holder, writes, [4380, 4381], telemetry=False)
     assert controller.previous_power == 0
+    assert controller._predictive_charge_suspended_for_demand is False
 
     # Meter silent beyond the stale tolerance: the safety pass keeps the idle
     # command instead of re-deciding on an old sample.

@@ -46,7 +46,11 @@ from .consumption_profile import (
     ConsumptionProfileTracker,
     INTERVAL_COUNT,
     MAX_SAMPLE_GAP_SECONDS,
+    _as_timestamp,
+    _interval_index,
+    _local_segments,
 )
+from .savings_tracker import split_energy
 from .solar_profile import SolarProfileTracker
 
 if TYPE_CHECKING:
@@ -166,12 +170,20 @@ class ConsumptionTracker:
     # Class-level so instances built without ``__init__`` still have it.
     _vacation_baseline_running = False
 
+    # Extra load the user announced, by start date: (start, end, kWh). It feeds
+    # the forecast and never the learning. Replaced on every change, never
+    # mutated: the energy projection keeps it in its cache key.
+    _extra_consumption: dict[date, tuple[datetime, datetime, float]] = {}
+
     # Grid import of the current local quarter (#506). Not persisted: after a
     # restart the quarter is untrusted until the next boundary.
     window_quarter: datetime | None = None
     window_import_kwh: float = 0.0
     window_sample_at: datetime | None = None
     window_valid: bool = False
+
+    # Power the grid sensor missed (a car outside it) at the last grid sample.
+    _daily_grid_last_unseen_w: float = 0.0
 
     def __init__(
         self,
@@ -247,6 +259,8 @@ class ConsumptionTracker:
         self._daily_solar_last_power_kw: Optional[float] = None
         self._daily_home_last_power_kw: Optional[float] = None
         self._daily_grid_last_power_kw: Optional[float] = None
+        # Previous (time, kW) sample of each EV charger's power sensor
+        self._daily_ev_last: dict[str, tuple[float, float]] = {}
         self._last_valid_home_power_kw: Optional[float] = None
         self._last_valid_home_power_monotonic: Optional[float] = None
         self._last_valid_raw_home_power_kw: Optional[float] = None
@@ -473,6 +487,62 @@ class ConsumptionTracker:
             "Excluded %s to %s from consumption learning", start_date, end_date
         )
 
+    def pending_extra_consumption(self) -> dict[date, tuple[datetime, datetime, float]]:
+        """Announced extras whose hours are not over yet."""
+        now = dt_util.now()
+        return {
+            day: extra for day, extra in self._extra_consumption.items() if extra[1] > now
+        }
+
+    async def async_set_extra_consumption(
+        self, start: datetime, end: datetime, energy_kwh: float
+    ) -> None:
+        """Expect ``energy_kwh`` on top of the usual load; 0 removes the day's extra."""
+        extras = self.pending_extra_consumption()
+        extras.pop(start.date(), None)
+        if energy_kwh > 0:
+            extras[start.date()] = (start, end, energy_kwh)
+        self._extra_consumption = extras
+        # The delay only redoes its energy balance when the solar forecast moves.
+        self._controller._charge_delay_forecast_cache = None
+        await self.save_consumption_history()
+        _LOGGER.info("Extra consumption from %s to %s: %.2f kWh", start, end, energy_kwh)
+
+    def _add_extra_consumption(
+        self, forecast: ConsumptionForecast, start: datetime, end: datetime
+    ) -> None:
+        """Add the announced extras, each shaped like the usual load of its hours."""
+        tz = self._consumption_profile._timezone()
+        start_ts = _as_timestamp(start if start.tzinfo else start.replace(tzinfo=tz))
+        end_ts = _as_timestamp(end if end.tzinfo else end.replace(tzinfo=tz))
+        for extra_start, extra_end, energy_kwh in self._extra_consumption.values():
+            if extra_end.timestamp() <= start_ts or extra_start.timestamp() >= end_ts:
+                continue
+            extra_start = extra_start.astimezone(tz)
+            extra_end = extra_end.astimezone(tz)
+            usual = self._usual_consumption_between(extra_start, extra_end)
+            segments = [
+                (seg_start, seg_end, mid.date(), _interval_index(mid.time()))
+                for seg_start, seg_end, mid in _local_segments(extra_start, extra_end)
+            ]
+            weights = [
+                usual.intervals_by_date[day][index] * (seg_end - seg_start)
+                for seg_start, seg_end, day, index in segments
+            ]
+            if sum(weights) <= 0.0:
+                weights = [seg_end - seg_start for seg_start, seg_end, _, _ in segments]
+            total = sum(weights)
+            for (seg_start, seg_end, day, index), weight in zip(segments, weights):
+                share = energy_kwh * weight / total
+                if day in forecast.intervals_by_date:
+                    forecast.intervals_by_date[day][index] += share
+                inside = min(seg_end, end_ts) - max(seg_start, start_ts)
+                if inside > 0.0:
+                    share *= inside / (seg_end - seg_start)
+                    forecast.intervals_kwh[index] += share
+                    forecast.energy_kwh += share
+                    forecast.extra_kwh += share
+
     def _vacation_baseline_kw(self) -> tuple[float, str]:
         """Return median valid-night load, then prior profile, history, default."""
         valid = [item for item in self._vacation_nights
@@ -526,7 +596,14 @@ class ConsumptionTracker:
         }
 
     def forecast_consumption_between(self, start: datetime, end: datetime, *, fallback: str = "legacy_daily") -> ConsumptionForecast:
-        """Single forecast API: learned profile normally, constant baseline away."""
+        """Single forecast API: the usual load plus the extras the user announced."""
+        forecast = self._usual_consumption_between(start, end, fallback=fallback)
+        if self._extra_consumption:
+            self._add_extra_consumption(forecast, start, end)
+        return forecast
+
+    def _usual_consumption_between(self, start: datetime, end: datetime, *, fallback: str = "legacy_daily") -> ConsumptionForecast:
+        """Learned profile normally, constant baseline away."""
         if not self.is_vacation_active():
             return self._consumption_profile.forecast_energy_between(
                 start, end, fallback=fallback
@@ -536,7 +613,11 @@ class ConsumptionTracker:
         energy = baseline_kw * seconds / 3600.0
         intervals = [baseline_kw * 0.25] * INTERVAL_COUNT
         return ConsumptionForecast(energy, intervals, "vacation_baseline", False,
-            fallback_reason=source)
+            fallback_reason=source,
+            intervals_by_date={
+                start.date() + timedelta(days=offset): intervals
+                for offset in range((end.date() - start.date()).days + 1)
+            })
 
     def forecast_consumption_for_date(self, target_date: date, *, fallback: str = "legacy_daily") -> ConsumptionForecast:
         now = dt_util.now()
@@ -624,6 +705,10 @@ class ConsumptionTracker:
                     for d, c in self._controller._daily_consumption_history
                 ],
                 "grid_at_min_soc_kwh": self._controller._daily_grid_at_min_soc_kwh,
+                "extra_consumption": [
+                    (start.isoformat(), end.isoformat(), energy_kwh)
+                    for start, end, energy_kwh in self.pending_extra_consumption().values()
+                ],
             }
             await self._consumption_store.async_save(data)
         except Exception as e:
@@ -633,6 +718,11 @@ class ConsumptionTracker:
         """Load consumption history from HA Store. Returns True if data was loaded."""
         try:
             data = await self._consumption_store.async_load()
+            extras = [
+                (datetime.fromisoformat(start), datetime.fromisoformat(end), float(energy_kwh))
+                for start, end, energy_kwh in (data or {}).get("extra_consumption", [])
+            ]
+            self._extra_consumption = {extra[0].date(): extra for extra in extras}
             if data and "grid_at_min_soc_kwh" in data:
                 # This accumulator has its own measurement scope and remains
                 # valid when legacy windowed household history is invalidated.
@@ -869,6 +959,7 @@ class ConsumptionTracker:
                 "date": local_now().date().isoformat(),
                 "solar_kwh": round(ctrl._daily_solar_energy_kwh, 4),
                 "home_kwh": round(ctrl._daily_home_energy_kwh, 4),
+                "ev_kwh": round(ctrl._daily_ev_energy_kwh, 4),
                 "grid_import_kwh": round(ctrl._daily_grid_import_energy_kwh, 4),
                 "grid_export_kwh": round(ctrl._daily_grid_export_energy_kwh, 4),
                 "solar_forecast_initial_kwh": ctrl._daily_solar_forecast_initial_kwh,
@@ -912,6 +1003,7 @@ class ConsumptionTracker:
             ctrl._daily_solar_energy_kwh = float(data.get("solar_kwh", 0.0))
             ctrl._daily_solar_energy_date = today
             ctrl._daily_home_energy_kwh = float(data.get("home_kwh", 0.0))
+            ctrl._daily_ev_energy_kwh = float(data.get("ev_kwh", 0.0))
             ctrl._daily_home_energy_date = today
             ctrl._daily_grid_import_energy_kwh = float(data.get("grid_import_kwh", 0.0))
             ctrl._daily_grid_export_energy_kwh = float(data.get("grid_export_kwh", 0.0))
@@ -967,6 +1059,8 @@ class ConsumptionTracker:
             ctrl._daily_home_energy_kwh = 0.0
             self._daily_home_last_time = None
             self._daily_home_last_power_kw = None
+            ctrl._daily_ev_energy_kwh = 0.0
+            self._daily_ev_last = {}
             ctrl._daily_home_energy_date = today
         if ctrl._daily_grid_energy_date != today:
             if ctrl._daily_grid_energy_date is not None:
@@ -1330,13 +1424,34 @@ class ConsumptionTracker:
         self._daily_home_last_time = now
         self._daily_home_last_power_kw = power_kw
 
+    async def accumulate_daily_ev_energy(self) -> None:
+        """Integrate the EV chargers' power → exact daily kWh.
+
+        Display only: the home total already contains a charger behind the grid
+        meter. Each charger keeps its own previous sample, so one without a
+        reading adds nothing and does not stop the others.
+        """
+        ctrl = self._controller
+        previous, self._daily_ev_last = self._daily_ev_last, {}
+        now = monotonic()
+        for sensor in ctrl.ev_power_sensors():
+            power_kw = self._read_power_kw(sensor)
+            if power_kw is None:
+                continue
+            if sensor in previous:
+                last_time, last_kw = previous[sensor]
+                ctrl._daily_ev_energy_kwh += (last_kw + power_kw) / 2.0 * (now - last_time) / 3600.0
+            self._daily_ev_last[sensor] = (now, power_kw)
+
     async def accumulate_daily_grid_energy(self, now: datetime | None = None) -> None:
         """Integrate the net grid meter → exact daily import/export kWh.
 
         Sign convention of the consumption sensor: positive = importing from the
         grid, negative = exporting to it. Each half integrates separately so the
-        panel can show both totals. The import half also feeds the 15-min
-        window (``update_grid_window``); export never discounts it.
+        panel can show both totals. They include the loads the sensor does not
+        see (a car outside it), as the savings do. The 15-min window
+        (``update_grid_window``) takes the sensor's import alone, the reading
+        the control regulates on; export never discounts it.
         """
         ctrl = self._controller
         local_now = now or dt_util.now()
@@ -1349,45 +1464,30 @@ class ConsumptionTracker:
             self._daily_grid_last_power_kw = None
             self.update_grid_window(local_now, None, None)
             return
-        power_kw = grid_w / 1000.0
+        # Off-grid mode means no grid: the alternate meter is the island's
+        # source (the grid-forming battery), never an import or an export.
+        unseen_w = 0.0
+        loads = getattr(ctrl, "_external_loads", None)
+        if getattr(ctrl, "offgrid_mode_enabled", False):
+            grid_w = 0.0
+        elif loads is not None:
+            unseen_w = loads.unmetered_power_w()
         now = monotonic()
         imported_kwh = 0.0
         interval_s = None
-        # Trapezoidal rule with zero-crossing split: when the meter sign flips
-        # between samples (import↔export), the interval is split at the crossing so
-        # each half is booked to the correct side instead of misclassifying the
-        # whole interval by the start sample's sign.
         if self._daily_grid_last_time is not None and self._daily_grid_last_power_kw is not None:
-            dt_hours = (now - self._daily_grid_last_time) / 3600.0
-            interval_s = dt_hours * 3600.0
-            if dt_hours > 0:
-                prev_kw = self._daily_grid_last_power_kw
-                curr_kw = power_kw
-                if (prev_kw >= 0) == (curr_kw >= 0):
-                    kwh = (prev_kw + curr_kw) / 2.0 * dt_hours
-                    if kwh >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh
-                        imported_kwh += kwh
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh
-                else:
-                    frac = abs(prev_kw) / (abs(prev_kw) + abs(curr_kw))
-                    dt_first = dt_hours * frac
-                    dt_second = dt_hours - dt_first
-                    kwh_first = prev_kw / 2.0 * dt_first
-                    kwh_second = curr_kw / 2.0 * dt_second
-                    if kwh_first >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh_first
-                        imported_kwh += kwh_first
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh_first
-                    if kwh_second >= 0:
-                        ctrl._daily_grid_import_energy_kwh += kwh_second
-                        imported_kwh += kwh_second
-                    else:
-                        ctrl._daily_grid_export_energy_kwh += -kwh_second
+            interval_s = now - self._daily_grid_last_time
+            hours = interval_s / 3600.0
+            last_w = self._daily_grid_last_power_kw * 1000.0
+            imported_kwh, _ = split_energy(last_w, grid_w, hours)
+            total_import, total_export = split_energy(
+                last_w + self._daily_grid_last_unseen_w, grid_w + unseen_w, hours
+            )
+            ctrl._daily_grid_import_energy_kwh += total_import
+            ctrl._daily_grid_export_energy_kwh += total_export
         self._daily_grid_last_time = now
-        self._daily_grid_last_power_kw = power_kw
+        self._daily_grid_last_power_kw = grid_w / 1000.0
+        self._daily_grid_last_unseen_w = unseen_w
         self.update_grid_window(local_now, imported_kwh, interval_s)
 
     def update_grid_window(
@@ -1643,7 +1743,9 @@ class ConsumptionTracker:
         # Mirrors the real-time logic in _excluded_devices_consumption_delta_kw():
         #   included_in_consumption=True  → device is in home sensor but battery skips it → subtract
         #   included_in_consumption=False → device not in home sensor but battery covers it → add
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        from ..chargers.setup import history_load_devices
+
+        excluded_devices = history_load_devices(self._config_entry.data, self._hass)
         for device in excluded_devices:
             if not device.get("enabled", True):
                 continue

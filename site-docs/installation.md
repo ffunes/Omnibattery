@@ -11,7 +11,7 @@ Check [whether your exact battery is compatible](compatibility.md) before instal
 You need:
 
 - Home Assistant **2024.4.1** or later
-- a [supported battery](configuration/batteries/index.md) reachable from Home Assistant
+- a [supported battery](configuration/batteries/index.md) reachable from Home Assistant, or none if you only want to manage an [EV charger](configuration/ev-chargers.md#without-batteries)
 - a Home Assistant power sensor that measures total grid import and export in watts or kilowatts
 
 The battery or its bridge must be reachable over the relevant local connection. A grid sensor is required because Omnibattery uses it to decide how much the batteries should charge or discharge.
@@ -76,7 +76,7 @@ Home Assistant Community Store (HACS) is the recommended installation method.
 1. Open **Settings → Devices & services**.
 2. Select **Add integration** and search for **Omnibattery**.
 3. Choose your grid sensor and enter your installation's electrical settings.
-4. Add each battery, then finish or configure the optional time slots, excluded devices and predictive charging sections.
+4. Add each battery, then finish or configure the optional time slots, excluded devices and predictive charging sections. With **0** batteries the wizard only asks whether to configure a price source, and ends.
 
 ![Add Omnibattery from Home Assistant's integration dialog](assets/screenshots/installation/add-integration.png){ width="600" style="display: block; margin: 0 auto;" }
 
@@ -89,6 +89,8 @@ After the wizard finishes:
 - open the Omnibattery sidebar panel and confirm that **Grid**, **Home** and **Battery** show plausible power values
 - open **Batteries** and confirm that each battery reports its state of charge (SOC) and power
 - open **Control** to enable only the optional features you want
+
+Without batteries the panel has no Battery node and no Batteries tab: confirm **Grid** and **Home**, then add the charger in **Configure → EV chargers**.
 
 If the battery is unavailable or its values have the wrong sign, use the relevant [battery setup guide](configuration/batteries/index.md) and [Troubleshooting](troubleshooting.md) before enabling automatic control.
 

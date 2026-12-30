@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from ..chargers.setup import history_load_devices
 from ..const import DEFAULT_BASE_CONSUMPTION_KWH, DOMAIN
 from .backfill import BackfillToken, RecorderBackfillCoordinator, local_day_bounds
 
@@ -160,6 +161,8 @@ class ConsumptionForecast:
     intervals_by_date: dict[date, list[float]] = field(default_factory=dict)
     # The recent-level scale applied to the learned profile (1.0 when none).
     level_factor: float = 1.0
+    # Part of ``energy_kwh`` the user announced for these hours, not learned.
+    extra_kwh: float = 0.0
 
     def __post_init__(self) -> None:
         """Keep data safe for Home Assistant state attributes and arithmetic."""
@@ -784,7 +787,7 @@ class ConsumptionProfileTracker:
         """
         data = getattr(self._config_entry, "data", {}) or {}
         devices = []
-        for device in data.get("excluded_devices", []) or []:
+        for device in history_load_devices(data):
             if not isinstance(device, dict):
                 continue
             exclusion_pct = device.get("exclusion_pct")
@@ -1896,7 +1899,7 @@ class ConsumptionProfileTracker:
             config_data = getattr(self._config_entry, "data", {}) or {}
             devices = [
                 device
-                for device in config_data.get("excluded_devices", []) or []
+                for device in history_load_devices(config_data, self._hass)
                 if isinstance(device, dict)
                 and device.get("enabled", True)
                 and not device.get("ev_charger_no_telemetry", False)

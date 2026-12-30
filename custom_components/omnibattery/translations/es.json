@@ -20,7 +20,7 @@
     },
     "excluded_device_ev_type": {
       "title": "Marca tu cargador de VE entre los dispositivos excluidos",
-      "description": "El nuevo diagrama de flujos de energía (actívalo con el botón de la cabecera de la tarjeta de flujo) dibuja los cargadores de VE en su propio cable, junto al coche. Omnibattery no puede saber qué dispositivo excluido es el cargador, así que hasta que lo marques su potencia se muestra en el cable de los demás dispositivos excluidos (la unidad exterior) y el cable del VE queda vacío. Abre Opciones → Dispositivos excluidos y vuelve a guardar tus dispositivos, marcando \"Cargador de VE\" en el cargador (déjalo sin marcar en los demás). Solo afecta a cómo se dibuja el diagrama, no al control de la batería. El aviso desaparece al guardar los dispositivos."
+      "description": "El nuevo diagrama de flujos de energía (actívalo con el botón de la cabecera de la tarjeta de flujo) dibuja los cargadores de VE en su propio cable, junto al coche. Omnibattery no puede saber qué dispositivo excluido es el cargador, así que hasta que lo marques su potencia se muestra en el cable de los demás dispositivos excluidos (la unidad exterior) y el cable del VE queda vacío. Abre Opciones → Dispositivos excluidos y vuelve a guardar tus dispositivos, marcando \"Cargador de VE\" en el cargador (déjalo sin marcar en los demás). Solo afecta a lo que muestra el panel, no al control de la batería. El aviso desaparece al guardar los dispositivos."
     },
     "battery_not_delivering": {
       "title": "La batería {battery} no entrega potencia",
@@ -81,6 +81,25 @@
     "solar_forecast_remaining_recommended": {
       "title": "Usa una previsión solar restante",
       "description": "{sensor} es una previsión solar heredada para todo el día. Omnibattery la sigue admitiendo, pero los errores de previsión ya ocurridos pueden hacer imprecisas las decisiones intradía. Configura en las opciones de Omnibattery el sensor de previsión del proveedor para \"restante hoy\" para calcular con más precisión el sol restante."
+    },
+    "charger_commands_failing": {
+      "title": "El cargador {charger} rechaza las órdenes",
+      "description": "Omnibattery no ha podido aplicar su límite a {charger} varias veces seguidas. Mantiene el último límite aceptado y reintenta con espera creciente. Revisa el cargador y su integración."
+    },
+    "ocpp_port_unavailable": {
+      "title": "El servidor OCPP no puede arrancar",
+      "description": "El puerto {port} no está disponible ({error}). Las baterías siguen funcionando; los cargadores OCPP quedan desconectados hasta liberar el puerto y recargar la integración."
+    },
+    "charger_duplicate_excluded": {
+      "title": "{charger} es también un dispositivo excluido",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "{charger} es también un dispositivo excluido",
+            "description": "El cargador gestionado usa el mismo sensor de potencia ({sensor}) que un dispositivo excluido. Omnibattery ignora ese excluido para no contar el coche dos veces; quítalo en Opciones → Dispositivos excluidos.\n\nAl enviar se quita {sensor} de los dispositivos excluidos y se recarga Omnibattery; el cargador gestionado sigue contando el coche."
+          }
+        }
+      }
     }
   },
   "config": {
@@ -91,7 +110,7 @@
       },
       "user": {
         "title": "Configurar Omnibattery",
-        "description": "Selecciona el sensor que mide la importación/exportación de la red eléctrica. Opcionalmente, configura el sensor de predicción solar para funciones avanzadas.",
+        "description": "Selecciona el sensor que mide la importación/exportación de la red eléctrica. Opcionalmente, configura el sensor de predicción solar para funciones avanzadas. Sin baterías solo hace falta el sensor de red: el sensor off-grid y la previsión solar son para las baterías.",
         "data": {
           "consumption_sensor": "Sensor de consumo de la red",
           "offgrid_power_sensor": "Sensor de potencia off-grid (opcional)",
@@ -105,7 +124,7 @@
         },
         "data_description": {
           "consumption_sensor": "Sensor en tiempo real de potencia importada (+) o exportada (-) a la red. Se recomiendan actualizaciones cada 1-2 segundos. Se aceptan sensores más lentos, pero las lecturas retrasadas reducen la calidad de la regulación; la última lectura se sigue durante un máximo de 65 segundos.",
-          "offgrid_power_sensor": "Medidor W/kW independiente para el circuito respaldado. Debe ser distinto del sensor de red normal. Al configurarlo se expone un switch de software que selecciona esta fuente para el control y las estadísticas; no habilita el puerto off-grid/EPS físico de la batería.",
+          "offgrid_power_sensor": "Medidor W/kW independiente para el circuito respaldado. Debe ser distinto del sensor de red normal. Al configurarlo se expone un switch de software que selecciona esta fuente para el control. Mientras está activado no hay red: no se cuenta importación ni exportación y la Carga Predictiva se pausa. No habilita el puerto off-grid/EPS físico de la batería.",
           "offgrid_meter_inverted": "Actívalo cuando el sensor off-grid use el convenio opuesto: positivo = exportación y negativo = consumo. Solo se aplica mientras el modo de medidor off-grid está activo.",
           "solar_forecast_sensor": "Sensor legado con la previsión solar del día completo. Las instalaciones existentes pueden mantenerlo durante la transición; para configuraciones nuevas se recomienda Restante de hoy.",
           "solar_forecast_remaining_sensor": "Sensor con la producción solar que todavía se espera hoy en kWh. Al guardarlo sustituye el forecast legado y nunca se reduce con la producción ya medida.",
@@ -142,9 +161,19 @@
       },
       "batteries": {
         "title": "Número de baterías",
-        "description": "¿Cuántas baterías tienes instaladas?",
+        "description": "¿Cuántas baterías tienes instaladas? Pon 0 si no tienes ninguna: la integración funciona entonces con el medidor de red, los precios y un cargador de coche.",
         "data": {
           "num_batteries": "Número de baterías"
+        }
+      },
+      "prices": {
+        "title": "Precios",
+        "description": "Sin baterías, los precios son para el cargador del coche: Horas baratas reserva las horas más baratas antes de la salida del coche, y se calcula el coste del día. Puedes cambiarlo más adelante en Configurar → Precios.",
+        "data": {
+          "configure_prices": "Configurar un origen de precios"
+        },
+        "data_description": {
+          "configure_prices": "Una integración de precios (Nord Pool, Tibber, PVPC...) o una tarifa fija por franjas horarias. Sin él, Horas baratas no tiene precios entre los que elegir."
         }
       },
       "battery_brand": {
@@ -174,7 +203,7 @@
           "host": "Dirección IP de la batería en tu red local. Déjalo vacío si usas un puerto serie.",
           "port": "Puerto Modbus (normalmente 502)",
           "slave_id": "ID de esclavo/unidad Modbus (por defecto 1). Cámbialo solo si un proxy Modbus expone varias baterías en una misma IP:puerto con ids de esclavo distintos.",
-          "battery_version": "Selecciona la versión del modelo de tu batería. Ev2 para modelos antiguos, Ev3 para modelos nuevos con mapa de registros actualizado, A (Venus A) o D (Venus D) para modelos de inversor híbrido",
+          "battery_version": "Selecciona la versión del modelo de tu batería. Ev2 para modelos antiguos, Ev3 para modelos nuevos con mapa de registros actualizado, E Max para la Venus E Max de 3600 W, A (Venus A) o D (Venus D) para modelos de inversor híbrido",
           "serial_port": "Ruta del adaptador USB-RS485, p. ej. /dev/ttyUSB0 o COM3. Complétalo en lugar de la dirección IP para usar Modbus RTU por serie; déjalo vacío para TCP.",
           "rs485_gateway": "Actívalo si la conexión Modbus TCP llega a una pasarela RS485 (Elfin EW11, puente USB-RS485...) en lugar del puerto TCP de la propia batería. La espera entre mensajes solo existe en el servidor TCP de la batería, así que bajarla a 30 ms acelera el sondeo unas tres veces en una Venus Ev3/A/D. La espera se aplica por batería: si varias comparten pasarela, el bus recibe esa misma cantidad de tráfico multiplicada, así que desactívalo de nuevo si empiezan a fallar o a agotarse las lecturas. Déjalo desactivado si conectas directamente a la IP de la batería."
         }
@@ -263,7 +292,8 @@
           "battery_phase": "Fase física de la batería",
           "dc_pv_connected": "Hay paneles solares conectados directamente a esta batería",
           "track_mac": "Volver a encontrar esta batería por su dirección MAC si cambia su dirección IP",
-          "mac": "Dirección MAC"
+          "mac": "Dirección MAC",
+          "read_only": "Solo lectura (solo monitorizar)"
         },
         "data_description": {
           "max_charge_power": "Potencia máxima permitida para cargar la batería",
@@ -276,7 +306,8 @@
           "battery_phase": "Fase AC física (L1/L2/L3) donde está cableada esta batería, o Sin asignar si queda fuera del esquema de fases protegidas. Una batería sin fase queda fuera de la envolvente trifásica y sigue funcionando normalmente en automático.",
           "dc_pv_connected": "Solo Venus A/D. Actívalo cuando haya paneles conectados a las entradas MPPT de la batería. Desactívalo si esas entradas no se usan para que la potencia de batería siga basándose en la potencia AC sin añadir producción MPPT.",
           "track_mac": "La dirección MAC es la dirección física permanente de la batería: a diferencia de la dirección IP de arriba, no cambia nunca. Home Assistant la usa para volver a encontrar la batería y actualizar la dirección IP por sí solo. Detrás de un puente Wi-Fi a Ethernet o de un adaptador PLC, la dirección que ves es la del propio adaptador y la comparte todo lo que hay detrás, así que el seguimiento solo funciona si hay una única batería detrás de ese adaptador.",
-          "mac": "Dirección física permanente de la interfaz que la batería usa en tu red. Cógela de la lista de dispositivos de tu router: una batería puede indicar una MAC distinta de la que realmente usa su interfaz cableada. Se rellena automáticamente cuando la caché DHCP de Home Assistant está disponible."
+          "mac": "Dirección física permanente de la interfaz que la batería usa en tu red. Cógela de la lista de dispositivos de tu router: una batería puede indicar una MAC distinta de la que realmente usa su interfaz cableada. Se rellena automáticamente cuando la caché DHCP de Home Assistant está disponible.",
+          "read_only": "Omnibattery lee esta batería y nunca le envía órdenes: la sigue controlando su propia aplicación o integración. Se muestra y cuenta en el consumo de la casa, pero queda fuera del reparto de potencia, de los planes y del ahorro. Los límites de abajo no se envían a la batería."
         }
       },
       "time_slots": {
@@ -389,9 +420,11 @@
           "dynamic_power_control": "El dispositivo tiene control dinámico de potencia",
           "cover_home_when_active": "Cubrir el hogar mientras el dispositivo está activo",
           "ev_charger_no_telemetry": "Cargador VE sin telemetría de potencia",
-          "is_ev_charger": "Cargador de VE (solo diagrama de flujo)",
+          "is_ev_charger": "Cargador de VE (solo panel)",
           "remaining_demand_sensor": "Demanda restante prevista (kWh)",
-          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)"
+          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)",
+          "planned_end_sensor": "Fin de la carga prevista (opcional)",
+          "planned_power_w": "Potencia máxima de carga (W)"
         },
         "data_description": {
           "power_sensor": "Sensor numérico de potencia (W) del dispositivo. Es opcional para cargadores VE sin telemetría; las configuraciones existentes que guardaron aquí el sensor de estado siguen siendo compatibles.",
@@ -401,9 +434,11 @@
           "dynamic_power_control": "Actívalo para dispositivos que ajustan automáticamente su demanda mediante el contador de red, como una wallbox por excedente. Si se configura un sensor de actividad, Omnibattery cede antes de que aparezca potencia; si no, reacciona al sensor de potencia. Después utiliza el excedente sobrante real.",
           "cover_home_when_active": "Requiere Excedente Solar y un sensor de producción solar. La batería puede cubrir el consumo propio del hogar mientras este dispositivo está activo; solo permanece excluida la parte de red del dispositivo.",
           "ev_charger_no_telemetry": "✓ MARCADO = Usa el sensor de dispositivo activo / carga del VE en lugar de telemetría numérica. Las configuraciones existentes que colocaron este sensor en Sensor de potencia siguen funcionando. Al detectar carga, la batería se detiene 5 minutos; después solo puede cargar con excedente solar y nunca descarga para el VE.",
-          "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el diagrama animado de flujos de energía, para dibujar el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos. No cambia cómo gestiona la batería el dispositivo.",
-          "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces.",
-          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté."
+          "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el panel: el diagrama animado de flujos de energía dibuja el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos, y la tarjeta Energía hoy muestra cuánto ha consumido. No cambia cómo gestiona la batería el dispositivo.",
+          "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces. Si se indica el Fin de la carga prevista, es también la energía de esa carga.",
+          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté.",
+          "planned_end_sensor": "Entidad de fecha y hora con el momento en que este dispositivo prevé haber terminado de consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_end. La carga predictiva supone que el dispositivo consume su Demanda restante prevista en las horas más baratas entre ahora y ese momento, deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Con una entidad de evcc (integración ha-evcc) copia las franjas y la potencia del propio evcc y no necesita nada más. Si no, necesita la Demanda restante prevista y la Potencia máxima de carga. Déjala vacía para mantener el comportamiento actual.",
+          "planned_power_w": "Potencia más alta (W) que consume el dispositivo mientras carga, por ejemplo 11000 para un wallbox trifásico de 16 A. Omnibattery no regula la potencia del dispositivo: el dato solo sirve para calcular cuántas horas ocupa su carga prevista y planificar la batería alrededor. Obligatoria si se indica el Fin de la carga prevista, salvo que ese fin sea una entidad de evcc: entonces se usa la potencia del propio evcc, limitada a esta cifra si la indicas."
         }
       },
       "add_more_excluded_devices": {
@@ -432,7 +467,7 @@
       },
       "predictive_charging_config": {
         "title": "Carga predictiva — Franja horaria",
-        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.",
+        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.\n\nSi tu tarifa tiene precios fijos por horas (día/noche, discriminación horaria...), valora usar **Precio dinámico** con el proveedor **Tarifa fija por franjas**: escribes tus horas y precios, y el optimizador decide cuándo compensa cargar.",
         "data": {
           "start_time": "Franja 1 — hora de inicio (tarifa valle)",
           "end_time": "Franja 1 — hora de fin (tarifa valle)",
@@ -468,20 +503,55 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+        }
+      },
+      "fixed_tariff_config": {
+        "title": "Tarifa fija por franjas",
+        "description": "Para contratos cuyo precio solo depende de la hora (día/noche, discriminación horaria, Economy 7, Octopus Go...). Introduce las horas y el precio de cada franja, con impuestos, y el precio del resto del día. Solo la franja 1 es obligatoria: deja vacías las filas que no necesites.\n\n- Si dos franjas se pisan, gana la que está más abajo.\n- Una franja puede cruzar la medianoche (23:00 a 07:00): cada día marcado recibe su parte de madrugada y su parte de noche.\n- Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.\n- Los precios cambian en los cuartos de hora: las 09:10 cuentan como las 09:15.\n\n**Los festivos** se cobran como domingos si eliges abajo la entidad de la integración **Workday** de Home Assistant. Sin ella solo cuenta el calendario.",
+        "data": {
+          "start_time": "Franja 1 — hora de inicio",
+          "end_time": "Franja 1 — hora de fin",
+          "days": "Franja 1 — días de la semana",
+          "price": "Franja 1 — precio",
+          "start_time_2": "Franja 2 — hora de inicio (opcional)",
+          "end_time_2": "Franja 2 — hora de fin (opcional)",
+          "days_2": "Franja 2 — días de la semana",
+          "price_2": "Franja 2 — precio (opcional)",
+          "start_time_3": "Franja 3 — hora de inicio (opcional)",
+          "end_time_3": "Franja 3 — hora de fin (opcional)",
+          "days_3": "Franja 3 — días de la semana",
+          "price_3": "Franja 3 — precio (opcional)",
+          "start_time_4": "Franja 4 — hora de inicio (opcional)",
+          "end_time_4": "Franja 4 — hora de fin (opcional)",
+          "days_4": "Franja 4 — días de la semana",
+          "price_4": "Franja 4 — precio (opcional)",
+          "fixed_tariff_base_price": "Precio del resto del día",
+          "td20_export_price": "Precio del excedente (opcional)",
+          "td20_workday_entity": "Entidad Workday (opcional)",
+          "export_price_sensor": "Sensor de precio de inyección/exportación",
+          "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
+        },
+        "data_description": {
+          "days": "Días en los que se aplica la franja. Con una entidad Workday, un festivo entre semana se cobra como un domingo.",
+          "fixed_tariff_base_price": "Precio de todas las horas que quedan fuera de las franjas, con impuestos.",
+          "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
+          "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
+          "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
-        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
+        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan. Sin baterías el coche solo usa el precio de compra: el precio de exportación y la previsión solar pueden quedarse vacíos.",
         "data": {
           "price_integration_type": "Integración de precios",
           "export_price_integration_type": "Integración del precio de exportación (opcional)",
           "solar_forecast_sensor": "Sensor de predicción solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo. La Tarifa fija por franjas tampoco necesita sensor: escribes las horas y los precios de tu contrato.",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD o la Tarifa fija por franjas. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -494,9 +564,9 @@
           "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
+          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -930,6 +1000,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configurar batería {battery_num} — Conexión (Dyness AquaVolt)",
+        "description": "Introduce los datos Modbus TCP de la pasarela RS485 conectada al puerto EMS de la batería. Omnibattery debe ser el único que escribe en la batería.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP de la pasarela RS485 a Modbus TCP conectada al puerto EMS de la batería",
+          "port": "Puerto Modbus TCP de la pasarela; normalmente 502",
+          "slave_id": "ID de esclavo Modbus de la batería; normalmente 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigurar batería {battery_num} — Conexión (Dyness AquaVolt)",
+        "description": "Introduce los datos Modbus TCP de la pasarela RS485 conectada al puerto EMS de la batería. Omnibattery debe ser el único que escribe en la batería.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP de la pasarela RS485 a Modbus TCP conectada al puerto EMS de la batería",
+          "port": "Puerto Modbus TCP de la pasarela; normalmente 502",
+          "slave_id": "ID de esclavo Modbus de la batería; normalmente 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configurar batería {battery_num} — Conexión (Zonneplan Nexus)",
         "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
@@ -992,18 +1094,21 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corriente de fase y el tamaño del fusible, o deja ambos campos vacíos.",
       "battery_phase_required": "Selecciona la fase física de esta batería.",
       "incomplete_window": "Cada franja de carga adicional necesita hora de inicio y de fin. Rellena ambas o deja ambas vacías para omitirla.",
+      "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
       "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
       "manual_requires_power": "El modo manual requiere activar el control de potencia.",
       "manual_requires_single_direction": "El modo manual fuerza una sola dirección: marca Permitir carga o Permitir descarga, no ambas.",
-      "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`.",
+      "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`. Zonneplan: elige un sensor de tarifa con una lista `forecast`.",
       "tibber_unavailable": "La integración Tibber no está instalada, o su servicio `tibber.get_prices` no está disponible. Instala y configura Tibber primero.",
       "energyzero_unavailable": "La integración EnergyZero no está instalada o su servicio `energyzero.get_energy_prices` no está disponible. Instala y configura EnergyZero primero.",
       "discharge_below_charge": "El precio mínimo de descarga no puede ser inferior al precio máximo (de carga). Ponlo igual o superior, o déjalo vacío para reutilizar el umbral de carga.",
       "host_or_serial_required": "Introduce una dirección IP (TCP) o la ruta de un puerto serie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría."
+      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
+      "planned_window_needs_power": "Una carga prevista necesita la Potencia máxima de carga del dispositivo.",
+      "planned_window_needs_energy": "Una carga prevista necesita el sensor de Demanda restante prevista: da la energía que falta por consumir."
     },
     "abort": {
       "ip_updated": "La dirección IP de la batería ha cambiado; la conexión se actualizó automáticamente.",
@@ -1013,7 +1118,11 @@
       "reconfigure_successful": "Configuración de conexión de batería actualizada correctamente.",
       "no_legacy_entries": "No se encontró ninguna configuración antigua de Marstek Venus para migrar.",
       "migration_successful": "Se migraron {count} configuración(es) a Omnibattery. Tus entidades, histórico y ajustes se conservaron.",
-      "restore_successful": "Se restauraron {count} configuración(es). Tus entidades, histórico y ajustes se recuperaron."
+      "restore_successful": "Se restauraron {count} configuración(es). Tus entidades, histórico y ajustes se recuperaron.",
+      "no_batteries": "No hay baterías configuradas, así que no hay conexión de batería que cambiar. Añade una en Configurar → Baterías."
+    },
+    "create_entry": {
+      "no_batteries": "Omnibattery queda configurado sin baterías. Siguiente paso: abre Configurar → Cargadores VE en la integración y añade tu cargador."
     }
   },
   "options": {
@@ -1027,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Protección de corriente trifásica",
-        "description": "Configura un sensor de corriente RMS con signo y el tamaño/límite del fusible en amperios para cada fase que quieras proteger. Deja ambos campos vacíos para las fases no utilizadas. Los sensores deben ser entidades sensor distintas con unidades A o mA; positivo significa importación y negativo exportación.",
+        "description": "Configura un sensor de corriente RMS con signo y el tamaño/límite del fusible en amperios para cada fase que quieras proteger. Deja ambos campos vacíos para las fases no utilizadas. Los sensores deben ser entidades sensor distintas con unidades A o mA; positivo significa importación y negativo exportación. Si tienes un cargador VE monofásico, pon después su fase en Cargadores VE → Cargador.",
         "data": {
           "phase_1_current_sensor": "Sensor de corriente de red L1",
           "phase_2_current_sensor": "Sensor de corriente de red L2",
@@ -1064,7 +1173,9 @@
           "temp_charge_limit": "Límite de carga por temperatura",
           "capacity_protection": "Protección de capacidad",
           "hourly_balance": "Balance neto horario",
-          "pd_advanced": "Controlador PD (avanzado)"
+          "pd_advanced": "Controlador PD (avanzado)",
+          "chargers": "Cargadores VE",
+          "prices": "Precios"
         }
       },
       "sensors": {
@@ -1074,6 +1185,7 @@
           "consumption_sensor": "Sensor de consumo de la red",
           "offgrid_power_sensor": "Sensor de potencia off-grid (opcional)",
           "offgrid_meter_inverted": "Signo del medidor off-grid invertido",
+          "offgrid_grid_former": "Batería que forma la red (opcional)",
           "solar_forecast_sensor": "Sensor de previsión solar del día completo (legado)",
           "solar_forecast_remaining_sensor": "Sensor de previsión solar restante de hoy (recomendado)",
           "solar_production_sensor": "Sensor de producción solar (opcional)",
@@ -1083,8 +1195,9 @@
         },
         "data_description": {
           "consumption_sensor": "Sensor en tiempo real de potencia importada (+) o exportada (-) a la red. Se recomiendan actualizaciones cada 1-2 segundos. Se aceptan sensores más lentos, pero las lecturas retrasadas reducen la calidad de la regulación; la última lectura se sigue durante un máximo de 65 segundos.",
-          "offgrid_power_sensor": "Medidor W/kW independiente para el circuito respaldado. Debe ser distinto del sensor de red normal. Al configurarlo se expone un switch de software que selecciona esta fuente para el control y las estadísticas; no habilita el puerto off-grid/EPS físico de la batería.",
+          "offgrid_power_sensor": "Medidor W/kW independiente para el circuito respaldado. Debe ser distinto del sensor de red normal. Al configurarlo se expone un switch de software que selecciona esta fuente para el control. Mientras está activado no hay red: no se cuenta importación ni exportación y la Carga Predictiva se pausa. No habilita el puerto off-grid/EPS físico de la batería.",
           "offgrid_meter_inverted": "Actívalo cuando el sensor off-grid use el convenio opuesto: positivo = exportación y negativo = consumo. Solo se aplica mientras el modo de medidor off-grid está activo.",
+          "offgrid_grid_former": "La batería que forma la red del circuito respaldado, cuyo puerto mide el sensor off-grid. Con el modo de medidor off-grid activo carga primero: las demás solo cargan el excedente que deja y solo descargan mientras ella alimenta la casa, y no se usa el objetivo de red del PD. Añade un sensor con el techo para un limitador solar externo. Déjalo vacío para mantener el comportamiento actual.",
           "solar_forecast_sensor": "Sensor legado con la previsión solar del día completo. Las instalaciones existentes pueden mantenerlo durante la transición; para configuraciones nuevas se recomienda Restante de hoy.",
           "solar_forecast_remaining_sensor": "Sensor con la producción solar que todavía se espera hoy en kWh. Al guardarlo sustituye el forecast legado y nunca se reduce con la producción ya medida.",
           "solar_production_sensor": "Sensor de potencia de producción fotovoltaica en tiempo real (W/kW) de un inversor externo que no pasa por las entradas MPPT de la batería. Se usa para mostrar el nodo Solar en el diagrama de flujo del panel. Déjalo vacío si tus paneles alimentan directamente el MPPT de la batería.",
@@ -1095,17 +1208,28 @@
       },
       "batteries": {
         "title": "Baterías",
-        "description": "Añade o modifica baterías, o elimina una concreta.",
+        "description": "Añade una batería sin pasar por las que ya tienes, cambia su número o sus ajustes, o elimina una concreta.",
         "menu_options": {
-          "battery_count": "Añadir / modificar baterías",
+          "add_battery": "Añadir una batería",
+          "battery_count": "Cambiar el número de baterías o sus ajustes",
           "remove_battery": "Eliminar una batería"
         }
       },
       "battery_count": {
         "title": "Número de baterías",
-        "description": "Modifica el número de baterías. Si reduces el número, se eliminarán las últimas baterías configuradas.",
+        "description": "Modifica el número de baterías. Si reduces el número, se eliminarán las últimas baterías configuradas. Pon 0 para quitarlas todas y quedarte con el medidor de red, los precios y el cargador del coche.",
         "data": {
           "num_batteries": "Número de baterías"
+        }
+      },
+      "prices": {
+        "title": "Precios",
+        "description": "Sin baterías, los precios son para el cargador del coche: Horas baratas reserva las horas más baratas antes de la salida del coche, y se calcula el coste del día. Puedes cambiarlo más adelante en Configurar → Precios.",
+        "data": {
+          "configure_prices": "Configurar un origen de precios"
+        },
+        "data_description": {
+          "configure_prices": "Una integración de precios (Nord Pool, Tibber, PVPC...) o una tarifa fija por franjas horarias. Sin él, Horas baratas no tiene precios entre los que elegir."
         }
       },
       "battery_brand": {
@@ -1135,7 +1259,7 @@
           "host": "Dirección IP de la batería en tu red local. Déjalo vacío si usas un puerto serie.",
           "port": "Puerto Modbus (normalmente 502)",
           "slave_id": "ID de esclavo/unidad Modbus (por defecto 1). Cámbialo solo si un proxy Modbus expone varias baterías en una misma IP:puerto con ids de esclavo distintos.",
-          "battery_version": "Selecciona la versión del modelo de tu batería. Ev2 para modelos antiguos, Ev3 para modelos nuevos con mapa de registros actualizado, A (Venus A) o D (Venus D) para modelos de inversor híbrido",
+          "battery_version": "Selecciona la versión del modelo de tu batería. Ev2 para modelos antiguos, Ev3 para modelos nuevos con mapa de registros actualizado, E Max para la Venus E Max de 3600 W, A (Venus A) o D (Venus D) para modelos de inversor híbrido",
           "serial_port": "Ruta del adaptador USB-RS485, p. ej. /dev/ttyUSB0 o COM3. Complétalo en lugar de la dirección IP para usar Modbus RTU por serie; déjalo vacío para TCP.",
           "rs485_gateway": "Actívalo si la conexión Modbus TCP llega a una pasarela RS485 (Elfin EW11, puente USB-RS485...) en lugar del puerto TCP de la propia batería. La espera entre mensajes solo existe en el servidor TCP de la batería, así que bajarla a 30 ms acelera el sondeo unas tres veces en una Venus Ev3/A/D. La espera se aplica por batería: si varias comparten pasarela, el bus recibe esa misma cantidad de tráfico multiplicada, así que desactívalo de nuevo si empiezan a fallar o a agotarse las lecturas. Déjalo desactivado si conectas directamente a la IP de la batería."
         }
@@ -1218,7 +1342,8 @@
           "battery_phase": "Fase física de la batería",
           "dc_pv_connected": "Hay paneles solares conectados directamente a esta batería",
           "track_mac": "Volver a encontrar esta batería por su dirección MAC si cambia su dirección IP",
-          "mac": "Dirección MAC"
+          "mac": "Dirección MAC",
+          "read_only": "Solo lectura (solo monitorizar)"
         },
         "data_description": {
           "max_charge_power": "Potencia máxima permitida para cargar la batería",
@@ -1231,7 +1356,8 @@
           "battery_phase": "Fase AC física (L1/L2/L3) donde está cableada esta batería, o Sin asignar si queda fuera del esquema de fases protegidas. Una batería sin fase queda fuera de la envolvente trifásica y sigue funcionando normalmente en automático.",
           "dc_pv_connected": "Solo Venus A/D. Actívalo cuando haya paneles conectados a las entradas MPPT de la batería. Desactívalo si esas entradas no se usan para que la potencia de batería siga basándose en la potencia AC sin añadir producción MPPT.",
           "track_mac": "La dirección MAC es la dirección física permanente de la batería: a diferencia de la dirección IP de arriba, no cambia nunca. Home Assistant la usa para volver a encontrar la batería y actualizar la dirección IP por sí solo. Detrás de un puente Wi-Fi a Ethernet o de un adaptador PLC, la dirección que ves es la del propio adaptador y la comparte todo lo que hay detrás, así que el seguimiento solo funciona si hay una única batería detrás de ese adaptador.",
-          "mac": "Dirección física permanente de la interfaz que la batería usa en tu red. Cógela de la lista de dispositivos de tu router: una batería puede indicar una MAC distinta de la que realmente usa su interfaz cableada. Se rellena automáticamente cuando la caché DHCP de Home Assistant está disponible."
+          "mac": "Dirección física permanente de la interfaz que la batería usa en tu red. Cógela de la lista de dispositivos de tu router: una batería puede indicar una MAC distinta de la que realmente usa su interfaz cableada. Se rellena automáticamente cuando la caché DHCP de Home Assistant está disponible.",
+          "read_only": "Omnibattery lee esta batería y nunca le envía órdenes: la sigue controlando su propia aplicación o integración. Se muestra y cuenta en el consumo de la casa, pero queda fuera del reparto de potencia, de los planes y del ahorro. Los límites de abajo no se envían a la batería."
         }
       },
       "time_slots": {
@@ -1345,9 +1471,11 @@
           "dynamic_power_control": "El dispositivo tiene control dinámico de potencia",
           "cover_home_when_active": "Cubrir el hogar mientras el dispositivo está activo",
           "ev_charger_no_telemetry": "Cargador VE sin telemetría de potencia",
-          "is_ev_charger": "Cargador de VE (solo diagrama de flujo)",
+          "is_ev_charger": "Cargador de VE (solo panel)",
           "remaining_demand_sensor": "Demanda restante prevista (kWh)",
-          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)"
+          "remaining_demand_presence_sensor": "Entidad de presencia para la demanda restante (opcional)",
+          "planned_end_sensor": "Fin de la carga prevista (opcional)",
+          "planned_power_w": "Potencia máxima de carga (W)"
         },
         "data_description": {
           "remove_device": "Al enviar, se borra este dispositivo; el resto de campos de este formulario se ignoran.",
@@ -1358,9 +1486,11 @@
           "dynamic_power_control": "Actívalo para dispositivos que ajustan automáticamente su demanda mediante el contador de red, como una wallbox por excedente. Si se configura un sensor de actividad, Omnibattery cede antes de que aparezca potencia; si no, reacciona al sensor de potencia. Después utiliza el excedente sobrante real.",
           "cover_home_when_active": "Requiere Excedente Solar y un sensor de producción solar. La batería puede cubrir el consumo propio del hogar mientras este dispositivo está activo; solo permanece excluida la parte de red del dispositivo.",
           "ev_charger_no_telemetry": "✓ MARCADO = Usa el sensor de dispositivo activo / carga del VE en lugar de telemetría numérica. Las configuraciones existentes que colocaron este sensor en Sensor de potencia siguen funcionando. Al detectar carga, la batería se detiene 5 minutos; después solo puede cargar con excedente solar y nunca descarga para el VE.",
-          "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el diagrama animado de flujos de energía, para dibujar el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos. No cambia cómo gestiona la batería el dispositivo.",
-          "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces.",
-          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté."
+          "is_ev_charger": "Márcalo si este dispositivo es un cargador de vehículo eléctrico. Solo lo usa el panel: el diagrama animado de flujos de energía dibuja el dispositivo en el cable del cargador de VE en lugar del cable de dispositivos excluidos, y la tarjeta Energía hoy muestra cuánto ha consumido. No cambia cómo gestiona la batería el dispositivo.",
+          "remaining_demand_sensor": "Opcional. Sensor que indica la energía (kWh) que este dispositivo aún espera consumir hoy, por ejemplo sensor.evcc_[punto_de_carga]_charge_remaining_energy. La carga predictiva reserva esa parte de la previsión solar restante para el dispositivo en lugar de suponer que la batería la recibe. Solo se usa si 'El consumo está incluido en el sensor de consumo del hogar' está marcado. Los dispositivos marcados como 'Cargador VE sin telemetría de potencia' se omiten: su energía ya está en la previsión de consumo, así que reservarla la contaría dos veces. Si se indica el Fin de la carga prevista, es también la energía de esa carga.",
+          "remaining_demand_presence_sensor": "Contar la demanda restante prevista solo mientras esta entidad indique que el dispositivo está presente: on, true, home, connected, plugged o present. Déjala vacía para contarla siempre. Apúntala a la entidad connected de tu cargador si la fuente sigue informando demanda sin nada enchufado: evcc informa la energía hasta el objetivo de SOC del vehículo, haya o no un coche, y reservar sol para un coche ausente se lo quita a la batería sin ningún fin. Una entidad no disponible o desconocida cuenta como ausente, de modo que un sensor averiado deja de reservar en lugar de reservar para un dispositivo que quizá no esté.",
+          "planned_end_sensor": "Entidad de fecha y hora con el momento en que este dispositivo prevé haber terminado de consumir de la red, por ejemplo sensor.evcc_[punto_de_carga]_plan_projected_end. La carga predictiva supone que el dispositivo consume su Demanda restante prevista en las horas más baratas entre ahora y ese momento, deja libre esa parte del Máximo de importación de red en esas horas y carga la batería antes o después, según el precio. Con una entidad de evcc (integración ha-evcc) copia las franjas y la potencia del propio evcc y no necesita nada más. Si no, necesita la Demanda restante prevista y la Potencia máxima de carga. Déjala vacía para mantener el comportamiento actual.",
+          "planned_power_w": "Potencia más alta (W) que consume el dispositivo mientras carga, por ejemplo 11000 para un wallbox trifásico de 16 A. Omnibattery no regula la potencia del dispositivo: el dato solo sirve para calcular cuántas horas ocupa su carga prevista y planificar la batería alrededor. Obligatoria si se indica el Fin de la carga prevista, salvo que ese fin sea una entidad de evcc: entonces se usa la potencia del propio evcc, limitada a esta cifra si la indicas."
         }
       },
       "add_more_excluded_devices": {
@@ -1389,7 +1519,7 @@
       },
       "predictive_charging_config": {
         "title": "Carga predictiva — Franja horaria",
-        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.",
+        "description": "Configura cuándo y cómo cargar las baterías desde la red eléctrica basándose en la predicción solar. Puedes configurar hasta 3 franjas de carga — rellena solo la franja 1 para mantener una única franja, o añade las franjas 2 y 3 si las necesitas.\n\nSi tu tarifa tiene precios fijos por horas (día/noche, discriminación horaria...), valora usar **Precio dinámico** con el proveedor **Tarifa fija por franjas**: escribes tus horas y precios, y el optimizador decide cuándo compensa cargar.",
         "data": {
           "start_time": "Franja 1 — hora de inicio (tarifa valle)",
           "end_time": "Franja 1 — hora de fin (tarifa valle)",
@@ -1425,20 +1555,55 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
+        }
+      },
+      "fixed_tariff_config": {
+        "title": "Tarifa fija por franjas",
+        "description": "Para contratos cuyo precio solo depende de la hora (día/noche, discriminación horaria, Economy 7, Octopus Go...). Introduce las horas y el precio de cada franja, con impuestos, y el precio del resto del día. Solo la franja 1 es obligatoria: deja vacías las filas que no necesites.\n\n- Si dos franjas se pisan, gana la que está más abajo.\n- Una franja puede cruzar la medianoche (23:00 a 07:00): cada día marcado recibe su parte de madrugada y su parte de noche.\n- Un fin a las 00:00 es el final del día. El mismo inicio y fin es el día entero.\n- Los precios cambian en los cuartos de hora: las 09:10 cuentan como las 09:15.\n\n**Los festivos** se cobran como domingos si eliges abajo la entidad de la integración **Workday** de Home Assistant. Sin ella solo cuenta el calendario.",
+        "data": {
+          "start_time": "Franja 1 — hora de inicio",
+          "end_time": "Franja 1 — hora de fin",
+          "days": "Franja 1 — días de la semana",
+          "price": "Franja 1 — precio",
+          "start_time_2": "Franja 2 — hora de inicio (opcional)",
+          "end_time_2": "Franja 2 — hora de fin (opcional)",
+          "days_2": "Franja 2 — días de la semana",
+          "price_2": "Franja 2 — precio (opcional)",
+          "start_time_3": "Franja 3 — hora de inicio (opcional)",
+          "end_time_3": "Franja 3 — hora de fin (opcional)",
+          "days_3": "Franja 3 — días de la semana",
+          "price_3": "Franja 3 — precio (opcional)",
+          "start_time_4": "Franja 4 — hora de inicio (opcional)",
+          "end_time_4": "Franja 4 — hora de fin (opcional)",
+          "days_4": "Franja 4 — días de la semana",
+          "price_4": "Franja 4 — precio (opcional)",
+          "fixed_tariff_base_price": "Precio del resto del día",
+          "td20_export_price": "Precio del excedente (opcional)",
+          "td20_workday_entity": "Entidad Workday (opcional)",
+          "export_price_sensor": "Sensor de precio de inyección/exportación",
+          "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
+        },
+        "data_description": {
+          "days": "Días en los que se aplica la franja. Con una entidad Workday, un festivo entre semana se cobra como un domingo.",
+          "fixed_tariff_base_price": "Precio de todas las horas que quedan fuera de las franjas, con impuestos.",
+          "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
+          "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
+          "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
         "title": "Carga predictiva — Precio dinámico",
-        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan.",
+        "description": "Elige tus proveedores de precio. La siguiente pantalla pide solo lo que necesitan. Sin baterías el coche solo usa el precio de compra: el precio de exportación y la previsión solar pueden quedarse vacíos.",
         "data": {
           "price_integration_type": "Integración de precios",
           "export_price_integration_type": "Integración del precio de exportación (opcional)",
           "solar_forecast_sensor": "Sensor de predicción solar (kWh)"
         },
         "data_description": {
-          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo.",
-          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
+          "price_integration_type": "Selecciona tu integración de precios de electricidad. Nord Pool admite tanto la integración oficial de Home Assistant como la de HACS. Su sensor se pide en la siguiente pantalla; Tibber no necesita ninguno (funciona por servicio) y la Tarifa 2.0TD (España) pide en su lugar los precios de cada periodo. La Tarifa fija por franjas tampoco necesita sensor: escribes las horas y los precios de tu contrato.",
+          "export_price_integration_type": "Solo si te pagan la inyección: el proveedor de tu sensor de precio de inyección, que se pide en la siguiente pantalla. Si lo dejas vacío, el plan de Precio dinámico valora la inyección a 0, o al precio de excedentes con la Tarifa 2.0TD o la Tarifa fija por franjas. Tibber no está disponible aquí: está basado en servicio y su caché pertenece a la curva de importación. Para la bonificación de exportación de Zonneplan, elige Zonneplan también aquí (puede ser el mismo sensor).",
           "solar_forecast_sensor": "Sensor que proporciona la predicción de producción solar en kWh (ej: Solcast). Si tienes paneles solares, configúralo — el sistema solo cargará desde la red cuando la previsión solar sea insuficiente. Si no tienes paneles, déjalo vacío — el sistema cargará cuando la batería no tenga energía suficiente para el día. No es necesario si ya configuraste este sensor en el paso inicial: se usará automáticamente."
         }
       },
@@ -1451,9 +1616,9 @@
           "zonneplan_export_bonus_enabled": "Aplicar la bonificación de exportación de Zonneplan"
         },
         "data_description": {
-          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW)",
+          "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1699,6 +1864,38 @@
           "slave_id": "Modbus slave/unit id (default 1)"
         }
       },
+      "battery_connection_dyness": {
+        "title": "Configurar batería {battery_num} — Conexión (Dyness AquaVolt)",
+        "description": "Introduce los datos Modbus TCP de la pasarela RS485 conectada al puerto EMS de la batería. Omnibattery debe ser el único que escribe en la batería.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP de la pasarela RS485 a Modbus TCP conectada al puerto EMS de la batería",
+          "port": "Puerto Modbus TCP de la pasarela; normalmente 502",
+          "slave_id": "ID de esclavo Modbus de la batería; normalmente 1"
+        }
+      },
+      "reconfigure_battery_dyness": {
+        "title": "Reconfigurar batería {battery_num} — Conexión (Dyness AquaVolt)",
+        "description": "Introduce los datos Modbus TCP de la pasarela RS485 conectada al puerto EMS de la batería. Omnibattery debe ser el único que escribe en la batería.",
+        "data": {
+          "name": "Nombre",
+          "host": "Host / dirección IP",
+          "port": "Puerto Modbus TCP (predeterminado 502)",
+          "slave_id": "ID de esclavo Modbus (1–247)"
+        },
+        "data_description": {
+          "name": "Un nombre descriptivo para esta batería",
+          "host": "Dirección IP de la pasarela RS485 a Modbus TCP conectada al puerto EMS de la batería",
+          "port": "Puerto Modbus TCP de la pasarela; normalmente 502",
+          "slave_id": "ID de esclavo Modbus de la batería; normalmente 1"
+        }
+      },
       "battery_connection_solis_nexus": {
         "title": "Configurar batería {battery_num} — Conexión (Zonneplan Nexus)",
         "description": "Introduce los datos de conexión Modbus TCP local del inversor. El dongle de control de Zonneplan debe retirarse físicamente; Omnibattery será el único controlador.",
@@ -1729,6 +1926,140 @@
           "host": "Dirección IP local del inversor Solis",
           "port": "Puerto Modbus TCP; normalmente 502",
           "slave_id": "ID de unidad/esclavo Modbus configurado en el inversor"
+        }
+      },
+      "chargers": {
+        "title": "Cargador VE",
+        "description": "Gestiona el cargador de coche que controla Omnibattery.",
+        "menu_options": {
+          "charger_edit": "Cargador",
+          "charger_vehicles": "Coches",
+          "charger_slots": "Franjas programadas",
+          "charger_advanced": "Ajustes avanzados",
+          "charger_remove": "Eliminar cargador"
+        }
+      },
+      "charger_backend": {
+        "title": "Cargador VE",
+        "description": "Elige cómo habla Omnibattery con el cargador. Con «Entidades de otra integración», elige el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises. Deja el dispositivo vacío para elegirlas a mano.",
+        "data": {
+          "backend": "Conexión",
+          "device_id": "Dispositivo del cargador"
+        },
+        "data_description": {
+          "backend": "Entidades: el cargador ya está en Home Assistant con su propia integración. OCPP: el cargador te deja elegir su servidor OCPP.",
+          "device_id": "Solo para la conexión por entidades."
+        }
+      },
+      "charger_edit": {
+        "title": "Cargador VE",
+        "description": "Los campos marcados como opcionales pueden quedarse vacíos. El control está apagado hasta que lo actives en la pestaña Coche.",
+        "data": {
+          "name": "Nombre",
+          "current_entity": "Corriente de carga (number)",
+          "power_sensor": "Sensor de potencia de carga",
+          "switch_entity": "Interruptor de carga (opcional)",
+          "status_sensor": "Sensor de estado (opcional)",
+          "current_sensor": "Sensor de corriente (opcional)",
+          "session_energy_sensor": "Sensor de energía de sesión (opcional)",
+          "charge_point_id": "ID del punto de carga OCPP",
+          "phases": "Fases",
+          "phase": "Fase (cargador monofásico)",
+          "min_current_a": "Corriente mínima",
+          "max_current_a": "Corriente máxima",
+          "auth_secret": "Contraseña OCPP (opcional)",
+          "outside_grid_meter": "El cargador está fuera de la pinza de red (el sensor de red no ve su consumo)"
+        },
+        "data_description": {
+          "name": "El nombre que verás en el panel.",
+          "current_entity": "La entidad que fija la corriente de carga, en A.",
+          "power_sensor": "La potencia que está consumiendo el cargador, en W o kW.",
+          "switch_entity": "Encendido debe significar cargando: no elijas un interruptor de pausa. Hace falta si la corriente de carga no acepta 0 A.",
+          "status_sensor": "Dice si hay un coche enchufado. Sin él, Omnibattery supone que siempre hay uno.",
+          "current_sensor": "Los amperios que consume de verdad el coche. Sin él, se calculan a partir de la potencia.",
+          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, la carga no para al llegar a «Energía a añadir».",
+          "charge_point_id": "Exactamente como lo envía el cargador. En el cargador, pon como servidor OCPP ws://IP_DE_HA:9000/ID.",
+          "auth_secret": "Solo si también has puesto una contraseña en el cargador.",
+          "phases": "Las del cargador. Las de cada coche se ponen en Cargadores VE → Coches.",
+          "phase": "La fase a la que está conectado, para la protección trifásica. Déjala vacía en un cargador trifásico.",
+          "min_current_a": "La corriente más baja a la que puede cargar. En casi todos, 6 A.",
+          "max_current_a": "La más alta que permite tu instalación: cargador, cable y magnetotérmico. Puede salir ya con lo que admite el cargador: bájala si tu cable o tu magnetotérmico aguantan menos.",
+          "outside_grid_meter": "Por ejemplo, un cargador conectado antes de la pinza."
+        }
+      },
+      "charger_advanced": {
+        "title": "Ajustes avanzados del cargador",
+        "description": "Los valores por defecto sirven para casi todos los cargadores.",
+        "data": {
+          "safe_current_a": "Corriente segura si se pierde Omnibattery",
+          "nominal_voltage_v": "Tensión nominal",
+          "latency_s": "Latencia orden→potencia",
+          "connector_id": "Conector OCPP",
+          "ocpp_port": "Puerto del servidor OCPP"
+        },
+        "data_description": {
+          "safe_current_a": "La corriente a la que se queda el cargador cuando Omnibattery se detiene. Con OCPP, también cuando se pierde la conexión.",
+          "nominal_voltage_v": "Por fase. Sirve para convertir entre vatios y amperios.",
+          "latency_s": "Lo que tarda el coche en seguir una corriente nueva. Súbela si tu cargador funciona a través de la nube.",
+          "connector_id": "1, salvo que el cargador tenga más de una toma.",
+          "ocpp_port": "Si lo cambias, cámbialo también en el cargador."
+        }
+      },
+      "charger_departures": {
+        "title": "Horas de salida",
+        "description": "Hora habitual de salida por día (vacío = ninguna). La entidad «Próxima salida» la sustituye una vez.\n\nAl guardar, un cargador nuevo solo se observa. Para que Omnibattery lo controle, abre la pestaña Coche: elige el modo de carga, pon un objetivo si usas Horas baratas y activa después Control Omnibattery. Con el modo en Apagado, activar el control pausa el coche.",
+        "data": {
+          "mon": "Lunes",
+          "tue": "Martes",
+          "wed": "Miércoles",
+          "thu": "Jueves",
+          "fri": "Viernes",
+          "sat": "Sábado",
+          "sun": "Domingo"
+        }
+      },
+      "charger_vehicle": {
+        "title": "Coche {number}",
+        "description": "Un coche que carga en este cargador (hasta 3). Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene un coche enchufado y el sensor de ese coche dice que está conectado. Si ningún coche lo dice, o lo dice más de uno, el coche queda sin identificar: el cargador sigue cargando según su modo, con 'Energía a añadir' como único objetivo.",
+        "data": {
+          "remove_vehicle": "Eliminar este coche",
+          "name": "Nombre",
+          "soc_sensor": "Sensor de SOC",
+          "capacity_kwh": "Capacidad de la batería",
+          "vehicle_phases": "Fases",
+          "connected_sensor": "Sensor de 'conectado'"
+        },
+        "data_description": {
+          "soc_sensor": "El nivel de batería del coche en %, de la integración del coche.",
+          "capacity_kwh": "Convierte el objetivo en % en la energía que hay que cargar.",
+          "vehicle_phases": "Las fases con las que carga este coche. Muchos híbridos enchufables usan solo 1.",
+          "connected_sensor": "El sensor del propio coche que indica que está enchufado (de la integración del coche). Con un solo coche y sin ese sensor, sirve el sensor de coche enchufado del cargador."
+        }
+      },
+      "charger_more_vehicles": {
+        "title": "Añadir otro coche",
+        "description": "Tienes {count} coche(s) configurado(s). Puedes añadir hasta {max} en total.",
+        "data": {
+          "add_more": "Añadir otro coche"
+        }
+      },
+      "charger_slots": {
+        "title": "Franjas programadas",
+        "description": "Franjas del modo Programado ({count} configuradas). Fuera de las franjas el cargador está apagado.",
+        "data": {
+          "days": "Días",
+          "start": "Inicio",
+          "end": "Fin",
+          "mode": "Modo",
+          "limit_a": "Límite de corriente (opcional)",
+          "clear_slots": "Borrar todas las franjas"
+        }
+      },
+      "charger_remove": {
+        "title": "Eliminar cargador",
+        "description": "Quita el cargador de Omnibattery.",
+        "data": {
+          "confirm": "Confirmar"
         }
       }
     },
@@ -1761,18 +2092,30 @@
       "phase_sensor_and_limit_required": "Indica el sensor de corriente de fase y el tamaño del fusible, o deja ambos campos vacíos.",
       "battery_phase_required": "Selecciona la fase física de esta batería.",
       "incomplete_window": "Cada franja de carga adicional necesita hora de inicio y de fin. Rellena ambas o deja ambas vacías para omitirla.",
+      "incomplete_band": "Cada franja de la tarifa necesita hora de inicio, hora de fin y precio. Rellena los tres o deja la fila vacía para omitirla.",
       "overlapping_slots": "Esta franja se solapa con otra ya configurada para la misma batería. Ajusta horarios, días o batería.",
       "midnight_crossing": "La hora de inicio debe ser anterior a la hora de fin. Para períodos nocturnos, cree dos franjas separadas (ej: 22:00-23:59 y 00:00-06:00).",
       "slot_does_nothing": "La franja debe permitir al menos una dirección (carga o descarga).",
       "manual_requires_power": "El modo manual requiere activar el control de potencia.",
       "manual_requires_single_direction": "El modo manual fuerza una sola dirección: marca Permitir carga o Permitir descarga, no ambas.",
-      "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`.",
+      "no_price_data": "El sensor seleccionado no es una fuente de precios compatible. Nord Pool: selecciona una entidad de la integración oficial o un sensor de HACS con `raw_today`. PVPC necesita `price_00h` … `price_23h`; CKW, una lista `prices`; EPEX, una lista `data`; y ENTSO-e, una lista `prices_today`. Zonneplan: elige un sensor de tarifa con una lista `forecast`.",
       "tibber_unavailable": "La integración Tibber no está instalada, o su servicio `tibber.get_prices` no está disponible. Instala y configura Tibber primero.",
       "energyzero_unavailable": "La integración EnergyZero no está instalada o su servicio `energyzero.get_energy_prices` no está disponible. Instala y configura EnergyZero primero.",
       "discharge_below_charge": "El precio mínimo de descarga no puede ser inferior al precio máximo (de carga). Ponlo igual o superior, o déjalo vacío para reutilizar el umbral de carga.",
       "host_or_serial_required": "Introduce una dirección IP (TCP) o la ruta de un puerto serie (Modbus RTU).",
       "missing_power_sensor": "Selecciona un sensor de potencia, o activa Cargador VE sin telemetría y selecciona un sensor de actividad.",
-      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría."
+      "missing_activity_sensor": "Selecciona un sensor de dispositivo activo / carga del VE para Control Dinámico de Potencia o un cargador sin telemetría.",
+      "planned_window_needs_power": "Una carga prevista necesita la Potencia máxima de carga del dispositivo.",
+      "planned_window_needs_energy": "Una carga prevista necesita el sensor de Demanda restante prevista: da la energía que falta por consumir.",
+      "charger_current_entity_required": "Elige la entidad de corriente del cargador.",
+      "charger_id_required": "Escribe el ID del punto de carga.",
+      "charger_limits_invalid": "La corriente mínima no puede ser mayor que la máxima.",
+      "vehicle_incomplete": "Un coche necesita nombre, sensor de SOC, capacidad de la batería y sensor de 'conectado'.",
+      "charger_too_many_slots": "Demasiadas franjas.",
+      "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.",
+      "charger_slot_days_required": "Selecciona al menos un día.",
+      "charger_slot_mode_invalid": "Selecciona un modo de carga válido para la franja.",
+      "charger_slot_limit_invalid": "El límite de corriente debe estar dentro de los límites del cargador."
     }
   },
   "selector": {
@@ -1838,12 +2181,35 @@
         "ckw": "CKW (Suiza)",
         "epex": "EPEX Spot (p. ej. aWATTar)",
         "entsoe": "ENTSO-e (Plataforma de Transparencia)",
+        "enerprice": "EnerPrice (NL, all-in)",
         "zonneplan": "Zonneplan",
         "frank_energie": "Frank Energie",
         "tarifa_20td": "Tarifa 2.0TD (España, 3 tramos fijos)",
+        "fixed_tariff": "Tarifa fija por franjas (horas y precios escritos a mano)",
         "energyzero": "EnergyZero",
         "tibber": "Tibber (basado en servicio)",
         "be_electricity_prices": "BE Electricity Prices (Bélgica, todo incluido)"
+      }
+    },
+    "charger_backend": {
+      "options": {
+        "entity": "Entidades de otra integración",
+        "ocpp16": "OCPP 1.6J (servidor propio)"
+      }
+    },
+    "charger_phases": {
+      "options": {
+        "1": "Monofásico",
+        "3": "Trifásico"
+      }
+    },
+    "charger_mode": {
+      "options": {
+        "off": "Apagado",
+        "fast": "Rápido",
+        "solar": "Solar",
+        "solar_min": "Solar + mínimo",
+        "cheap": "Horas baratas"
       }
     }
   },
@@ -1903,11 +2269,26 @@
       "notify_plan_info": {
         "name": "Notificaciones: Plan Informativo"
       },
+      "notify_plan_warning": {
+        "name": "Notificaciones: Avisos del Plan"
+      },
       "notify_execution": {
-        "name": "Notificaciones: Ejecución"
+        "name": "Notificaciones: Carga Iniciada"
+      },
+      "notify_slot_confirmed": {
+        "name": "Notificaciones: Tramo Confirmado"
       },
       "notify_modes": {
-        "name": "Notificaciones: Modos"
+        "name": "Notificaciones: Modo Manual"
+      },
+      "notify_predictive_off": {
+        "name": "Notificaciones: Predictiva Desactivada"
+      },
+      "notify_weekly_charge": {
+        "name": "Notificaciones: Carga Completa Semanal"
+      },
+      "notify_ev_plan": {
+        "name": "Notificaciones: Plan del Coche"
       },
       "vacation_mode": {
         "name": "Modo vacaciones"
@@ -1948,6 +2329,9 @@
       "battery_manual_mode": {
         "name": "Control Manual de Batería"
       },
+      "battery_read_only": {
+        "name": "Solo lectura"
+      },
       "full_charge_voltage_taper": {
         "name": "Reduccion Carga 100% por Voltaje"
       },
@@ -1971,6 +2355,15 @@
       },
       "hourly_balance": {
         "name": "Balance Neto"
+      },
+      "charger_control_enabled": {
+        "name": "Control Omnibattery"
+      },
+      "charger_battery_supply": {
+        "name": "La batería puede alimentar al coche"
+      },
+      "charger_guarantee_departure": {
+        "name": "Garantizar salida"
       }
     },
     "time": {
@@ -2063,6 +2456,7 @@
         "name": "Estado de la Protección Trifásica",
         "state": {
           "disabled": "Desactivada",
+          "not_configured": "Sin configurar",
           "active": "Activa",
           "limiting": "Limitando baterías",
           "degraded": "Degradada / modo seguro"
@@ -2070,6 +2464,9 @@
       },
       "system_battery_cell_power": {
         "name": "Potencia de Celda del Sistema"
+      },
+      "offgrid_solar_ceiling": {
+        "name": "Techo Solar Off-grid"
       },
       "system_solar_power": {
         "name": "Potencia Solar Total"
@@ -2079,6 +2476,9 @@
       },
       "system_daily_home_energy": {
         "name": "Consumo Diario de la Casa"
+      },
+      "system_daily_ev_charger_energy": {
+        "name": "Consumo Diario del Cargador de VE"
       },
       "expected_home_consumption_profile": {
         "name": "Perfil de consumo doméstico esperado"
@@ -2134,6 +2534,30 @@
       "system_savings_history": {
         "name": "Ahorro de Este Mes"
       },
+      "system_grid_to_battery_energy": {
+        "name": "Energía de Red a Batería"
+      },
+      "system_solar_to_battery_energy": {
+        "name": "Energía Solar a Batería"
+      },
+      "system_battery_to_home_energy": {
+        "name": "Energía de Batería a Casa"
+      },
+      "system_battery_to_grid_energy": {
+        "name": "Energía de Batería a Red"
+      },
+      "system_grid_to_battery_power": {
+        "name": "Potencia de Red a Batería"
+      },
+      "system_solar_to_battery_power": {
+        "name": "Potencia Solar a Batería"
+      },
+      "system_battery_to_home_power": {
+        "name": "Potencia de Batería a Casa"
+      },
+      "system_battery_to_grid_power": {
+        "name": "Potencia de Batería a Red"
+      },
       "non_responsive_batteries": {
         "name": "Baterías Sin Respuesta"
       },
@@ -2141,32 +2565,32 @@
         "name": "Estado de la Integración",
         "state": {
           "initializing": "Iniciando",
-          "manual": "Modo Manual",
-          "grid_charging": "Cargando desde la Red",
-          "weekly_full_charge": "Carga Semanal Completa",
-          "charge_delayed": "Carga Retrasada",
-          "surplus_price_hold": "Exportando Excedente (Franja Más Barata Próxima)",
-          "price_reserve_hold": "Reservando Carga para Horas Más Caras",
-          "high_price_discharge": "Vendiendo a la Red a Precio Alto",
-          "waiting_for_solar": "Esperando Solar",
-          "charging_to_setpoint": "Cargando al Setpoint",
-          "capacity_protection": "Protección de Capacidad",
-          "peak_shaving": "Reducción de Picos",
-          "capacity_conserving": "Conservando Capacidad",
-          "capacity_protection_charging": "Protección de Capacidad - Cargando",
-          "price_discharge_blocked": "Descarga Bloqueada por Precio",
-          "time_slot_floor_hold": "Guardando Energía para Después de la Franja Barata",
-          "hourly_balance_import": "Balance Horario - Importando",
-          "hourly_balance_export": "Balance Horario - Exportando",
-          "hourly_balance_capped": "Balance Horario - Limitado",
-          "hourly_balance_blocked": "Balance Horario - Bloqueado",
-          "cell_balance_hold": "Retención por Balanceo de Celdas",
-          "ev_charger_pause": "Pausa por Cargador EV",
-          "ev_discharge_blocked": "Descarga EV Bloqueada",
-          "backup_mode": "Modo Backup",
-          "time_slot_manual": "Franja Manual",
-          "no_discharge_slot": "Franja sin Descarga",
-          "no_charge_slot": "Franja sin Carga",
+          "manual": "Modo manual",
+          "grid_charging": "Cargando desde la red",
+          "weekly_full_charge": "Carga semanal completa",
+          "charge_delayed": "Carga retrasada",
+          "surplus_price_hold": "Exportando excedente (franja más barata próxima)",
+          "price_reserve_hold": "Reservando carga para horas más caras",
+          "high_price_discharge": "Vendiendo a la red a precio alto",
+          "waiting_for_solar": "Esperando solar",
+          "charging_to_setpoint": "Cargando al setpoint",
+          "capacity_protection": "Protección de capacidad",
+          "peak_shaving": "Reducción de picos",
+          "capacity_conserving": "Conservando capacidad",
+          "capacity_protection_charging": "Protección de capacidad - cargando",
+          "price_discharge_blocked": "Descarga bloqueada por precio",
+          "time_slot_floor_hold": "Guardando energía para después de la franja barata",
+          "hourly_balance_import": "Balance horario - importando",
+          "hourly_balance_export": "Balance horario - exportando",
+          "hourly_balance_capped": "Balance horario - limitado",
+          "hourly_balance_blocked": "Balance horario - bloqueado",
+          "cell_balance_hold": "Retención por balanceo de celdas",
+          "ev_charger_pause": "Pausa por cargador EV",
+          "ev_discharge_blocked": "Descarga EV bloqueada",
+          "backup_mode": "Modo backup",
+          "time_slot_manual": "Franja manual",
+          "no_discharge_slot": "Franja sin descarga",
+          "no_charge_slot": "Franja sin carga",
           "charging": "Cargando",
           "discharging": "Descargando",
           "balanced": "En standby"
@@ -2190,7 +2614,7 @@
           "waiting_for_solar": "Esperando solar",
           "delayed": "Retrasado",
           "charging_allowed": "Carga permitida",
-          "skipped_full_charge_day": "Omitido – Día de carga completa",
+          "skipped_full_charge_day": "Omitido – día de carga completa",
           "charging_to_setpoint": "Cargando hasta setpoint",
           "planned": "Planificado por el optimizador"
         }
@@ -2912,11 +3336,11 @@
         "name": "Balance Neto",
         "state": {
           "idle": "Inactivo",
-          "out_of_slot": "Fuera de Franja",
+          "out_of_slot": "Fuera de franja",
           "capped": "Limitado",
-          "compensating_import": "Compensando Importación",
-          "compensating_export": "Compensando Exportación",
-          "compensation_stopped": "Compensación Detenida"
+          "compensating_import": "Compensando importación",
+          "compensating_export": "Compensando exportación",
+          "compensation_stopped": "Compensación detenida"
         }
       },
       "remain_discharge_time": {
@@ -2954,6 +3378,57 @@
       },
       "active_power": {
         "name": "Potencia activa de CA"
+      },
+      "charger_power": {
+        "name": "Potencia de carga"
+      },
+      "charger_current": {
+        "name": "Corriente de carga"
+      },
+      "charger_session_energy": {
+        "name": "Energía de la sesión"
+      },
+      "charger_effective_limit": {
+        "name": "Límite efectivo"
+      },
+      "charger_status": {
+        "name": "Estado del cargador",
+        "state": {
+          "unavailable": "No disponible",
+          "idle": "En reposo",
+          "plugged": "Enchufado",
+          "charging": "Cargando",
+          "fault": "Fallo"
+        }
+      },
+      "charger_control_status": {
+        "name": "Estado del control",
+        "state": {
+          "starting": "Iniciando",
+          "offline": "Cargador desconectado",
+          "fault": "Fallo del cargador",
+          "no_vehicle": "Sin coche",
+          "off": "Apagado",
+          "limit": "Límite del usuario",
+          "import_limit": "Límite de importación",
+          "grid_stale": "Contador de red caducado",
+          "phase_limit": "Límite de fase",
+          "fast": "Rápido",
+          "negative_price": "Precio negativo",
+          "planned": "Hora planificada",
+          "waiting_cheap_slot": "Esperando hora barata",
+          "target_reached": "Objetivo alcanzado",
+          "no_target": "Falta el objetivo de carga",
+          "solar": "Excedente solar",
+          "solar_min": "Solar + mínimo",
+          "telemetry_incomplete": "Telemetría incompleta",
+          "solar_deficit_hold": "Manteniendo mínimo (bajón breve)",
+          "waiting_surplus": "Esperando excedente",
+          "surplus_confirming": "Confirmando excedente",
+          "resume_hold": "Esperando para reanudar",
+          "guarantee_departure": "Garantizando salida",
+          "settling": "Asentando la última subida"
+        }
       }
     },
     "binary_sensor": {
@@ -3067,6 +3542,15 @@
       },
       "charge_hysteresis": {
         "name": "Histéresis de Carga"
+      },
+      "charger_vehicle_plugged": {
+        "name": "Coche enchufado"
+      },
+      "charger_online": {
+        "name": "Cargador conectado"
+      },
+      "charger_fault": {
+        "name": "Fallo del cargador"
       }
     },
     "select": {
@@ -3096,6 +3580,7 @@
               "nom_active": "NOM activo",
               "nom_pending": "NOM a punto de volver",
               "nom_suspended_excluded_load": "NOM suspendido: dispositivo excluido en marcha",
+              "nom_suspended_ev_charging": "NOM suspendido: coche cargando",
               "nom_suspended_grid_charge": "NOM suspendido: carga de red",
               "nom_suspended_global_manual": "NOM suspendido: modo manual global",
               "nom_suspended_cross_charge": "NOM suspendido: descargaba hacia otra batería",
@@ -3148,10 +3633,25 @@
           "automatic": "Automática (por horas hasta llenar)"
         }
       },
+      "observed_charge_priority": {
+        "name": "Prioridad de carga con baterías no controladas",
+        "state": {
+          "none": "Sin prioridad (la que reaccione antes)",
+          "observed_first": "Primero la no controlada",
+          "fleet_first": "Primero las controladas",
+          "by_soc": "Primero la de menor carga"
+        }
+      },
       "primary_battery": {
         "name": "Batería principal",
         "state": {
           "automatic": "Automática (la más cargada primero)"
+        }
+      },
+      "discharge_last_battery": {
+        "name": "Descargar la última",
+        "state": {
+          "automatic": "Automático (ninguna)"
         }
       },
       "high_price_sale": {
@@ -3165,13 +3665,35 @@
       "pd_tuning_profile": {
         "name": "Perfil de Ajuste PD",
         "state": {
-          "very_smooth": "Muy Suave",
+          "very_smooth": "Muy suave",
           "smooth": "Suave",
           "balanced": "Equilibrado",
           "aggressive": "Agresivo",
-          "very_aggressive": "Muy Agresivo",
+          "very_aggressive": "Muy agresivo",
           "custom": "Personalizado"
         }
+      },
+      "charger_mode": {
+        "name": "Modo de carga",
+        "state": {
+          "off": "Apagado",
+          "fast": "Rápido",
+          "solar": "Solar",
+          "solar_min": "Solar + mínimo",
+          "cheap": "Horas baratas",
+          "scheduled": "Programado"
+        }
+      },
+      "charger_priority": {
+        "name": "Prioridad del excedente",
+        "state": {
+          "car_first": "Coche primero",
+          "battery_first": "Batería primero",
+          "battery_until": "Batería hasta X %"
+        }
+      },
+      "charger_vehicle": {
+        "name": "Coche en el cargador"
       }
     },
     "number": {
@@ -3318,14 +3840,43 @@
       },
       "round_trip_efficiency": {
         "name": "Eficiencia de ciclo completo"
+      },
+      "charger_battery_until_pct": {
+        "name": "Batería primero hasta"
+      },
+      "charger_limit_a": {
+        "name": "Límite de corriente"
+      },
+      "charger_home_reserve_soc": {
+        "name": "SOC de reserva para la casa"
+      },
+      "charger_target_kwh": {
+        "name": "Energía a añadir"
+      },
+      "charger_target_soc": {
+        "name": "SOC objetivo: {vehicle}"
+      },
+      "charger_target_soc_2": {
+        "name": "SOC objetivo: {vehicle}"
+      },
+      "charger_target_soc_3": {
+        "name": "SOC objetivo: {vehicle}"
       }
     },
     "button": {
       "reset_device": {
         "name": "Reiniciar Dispositivo"
       },
+      "reset_non_responsive": {
+        "name": "Restablecer Estado Sin Respuesta"
+      },
       "reevaluate_dynamic_pricing": {
         "name": "Reevaluar Carga Predictiva"
+      }
+    },
+    "datetime": {
+      "charger_next_departure": {
+        "name": "Próxima salida"
       }
     }
   },
@@ -3336,8 +3887,23 @@
     "exclude_days_too_old": {
       "message": "El aprendizaje de consumo solo conserva los últimos {days} días, así que ya no es posible excluir un día más antiguo."
     },
+    "extra_consumption_past": {
+      "message": "Ese horario ya ha pasado."
+    },
     "manual_control_required": {
       "message": "{battery} está bajo control automático, así que Force Mode y las consignas de carga/descarga se sobrescriben en cada ciclo de control. Activa el modo manual (para todo el sistema o para esta batería) antes de enviarle órdenes directamente."
+    },
+    "charger_not_found": {
+      "message": "No se encontró el cargador VE."
+    },
+    "charger_slot_days_required": {
+      "message": "Selecciona al menos un día de la semana."
+    },
+    "charger_slot_mode_invalid": {
+      "message": "Selecciona un modo de carga válido para la franja programada."
+    },
+    "charger_slot_limit_invalid": {
+      "message": "El límite de corriente debe estar dentro de los límites del cargador."
     }
   },
   "services": {
@@ -3352,6 +3918,28 @@
         "end_date": {
           "name": "Fecha de fin",
           "description": "Último día local que se excluye. Si se omite, se excluye solo el día de inicio."
+        }
+      }
+    },
+    "set_extra_consumption": {
+      "name": "Indicar consumo adicional",
+      "description": "Suma energía al consumo previsto de la casa en un día concreto, por ejemplo si vienen invitados. El plan de carga se recalcula con ella, así que indícala antes de que acaben las horas baratas. El aprendizaje de consumo sigue usando el consumo real.",
+      "fields": {
+        "date": {
+          "name": "Fecha",
+          "description": "Día local con el consumo adicional. Cada día guarda un solo valor: volver a indicarlo lo sustituye."
+        },
+        "energy_kwh": {
+          "name": "Energía adicional",
+          "description": "Solo la energía que se suma al consumo habitual. 0 borra el consumo adicional de ese día."
+        },
+        "start_time": {
+          "name": "Hora de inicio",
+          "description": "Cuándo empieza el consumo adicional. Si se omite, al comienzo del día, o ahora si el día es hoy."
+        },
+        "end_time": {
+          "name": "Hora de fin",
+          "description": "Cuándo termina el consumo adicional. Si se omite, al final del día. Una hora anterior a la de inicio se toma como del día siguiente."
         }
       }
     },

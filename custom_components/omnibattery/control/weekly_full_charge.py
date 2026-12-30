@@ -34,7 +34,7 @@ from ..const import (
     WEEKDAY_MAP,
 )
 from ..drivers.base import InverterStatus, can_take_setpoint
-from ..notifications import MODES, dismiss, notify, text
+from ..notifications import WEEKLY_CHARGE, dismiss, notify, text
 from ..solar_forecast import read_remaining_solar_kwh
 
 if TYPE_CHECKING:
@@ -446,6 +446,30 @@ class WeeklyFullChargeManager:
             if self.skips(c)
         }
 
+    def reset_run(self, reason: str) -> None:
+        """Drop the current run: its day changed or the feature was turned off.
+
+        A charge still in progress gets its hardware restored on the next
+        cycle. A "Skipped" or "Complete" status belongs to the old day: left in
+        place, the status sensor showed it until the new day's window.
+        """
+        ctrl = self._controller
+        _LOGGER.info("Weekly Full Charge: %s - resetting completion state", reason)
+        if ctrl.weekly_full_charge_registers_written and not ctrl.weekly_full_charge_complete:
+            _LOGGER.info("Weekly Full Charge: Mid-charge abort detected - hardware restore pending")
+            ctrl._weekly_charge_needs_restore = True
+        ctrl.weekly_full_charge_complete = False
+        ctrl.weekly_full_charge_registers_written = False
+        status = ctrl._weekly_charge_status
+        if status.get("state") in ("Skipped", "Complete"):
+            status["state"] = "Idle"
+            status.pop("completion_reason", None)
+            status.pop("batteries", None)
+        # A restart later today would otherwise restore the old day's run.
+        self._create_background_task(
+            self.save_state(), "omnibattery_weekly_charge_state_save"
+        )
+
     def is_active(self) -> bool:
         """Check if weekly full charge is currently active.
 
@@ -609,7 +633,7 @@ class WeeklyFullChargeManager:
         self._outlook_notified = True
         notify(
             ctrl.hass,
-            MODES,
+            WEEKLY_CHARGE,
             _OUTLOOK_NOTIFICATION_ID,
             text(ctrl.hass, "weekly.title"),
             text(

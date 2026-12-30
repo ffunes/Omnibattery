@@ -19,6 +19,7 @@ from ..const import (
     DEFAULT_ROUND_TRIP_EFFICIENCY,
     PRICE_INTEGRATION_CKW,
     PRICE_INTEGRATION_ENTSOE,
+    PRICE_INTEGRATION_ENERPRICE,
     PRICE_INTEGRATION_ENERGYZERO,
     PRICE_INTEGRATION_BE_ELECTRICITY,
     PRICE_INTEGRATION_EPEX,
@@ -27,7 +28,10 @@ from ..const import (
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_ZONNEPLAN,
     ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
+    ZONNEPLAN_EXPORT_BONUS_RATE,
     ZONNEPLAN_VAT_RATE,
+    DUTCH_MINIMUM_EXPORT_END_DATE,
+    DUTCH_MINIMUM_EXPORT_SHARE,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +45,7 @@ PRICE_LIST_ATTRS = {
     PRICE_INTEGRATION_CKW: ("prices",),
     PRICE_INTEGRATION_EPEX: ("data",),
     PRICE_INTEGRATION_ENTSOE: ("prices_today", "prices_tomorrow"),
+    PRICE_INTEGRATION_ENERPRICE: ("prices_today", "prices_tomorrow"),
     PRICE_INTEGRATION_FRANK_ENERGIE: ("prices",),
     PRICE_INTEGRATION_BE_ELECTRICITY: ("today", "tomorrow"),
 }
@@ -113,7 +118,7 @@ def parse_prices_for_integration(integration_type: str, attrs: dict) -> list:
         return parse_ckw_prices(attrs)
     if integration_type == PRICE_INTEGRATION_EPEX:
         return parse_epex_prices(attrs)
-    if integration_type == PRICE_INTEGRATION_ENTSOE:
+    if integration_type in (PRICE_INTEGRATION_ENTSOE, PRICE_INTEGRATION_ENERPRICE):
         return parse_entsoe_prices(attrs)
     if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
         return parse_zonneplan_prices(attrs)
@@ -304,6 +309,53 @@ def td20_price_slots(
     return slots
 
 
+_WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def fixed_tariff_price_slots(
+    days, bands: list, base_price: float, workdays: dict | None = None
+) -> list:
+    """Quarter-hour slots of a hand-typed tariff for ``days``: 96 a day, all priced.
+
+    ``bands`` are rows of ``start_time``, ``end_time``, ``days`` and ``price``;
+    a quarter outside every row costs ``base_price``. A quarter takes the price
+    of the last row holding its start. A row whose start is later than its end
+    covers both ends of each of its days (23:00-07:00 is 00:00-07:00 plus
+    23:00-24:00), so an end at 00:00 is the end of the day; equal start and end
+    is the whole day. ``workdays`` is the Workday answer per date, as in
+    ``td20_price_slots``: a holiday on a weekday counts as a Sunday.
+    """
+    from datetime import time as _time
+
+    rows = []
+    for band in bands:
+        start = _time.fromisoformat(str(band["start_time"]))
+        end = _time.fromisoformat(str(band["end_time"]))
+        rows.append((
+            start.hour * 60 + start.minute,
+            end.hour * 60 + end.minute,
+            band.get("days", _WEEKDAY_KEYS),
+            band["price"],
+        ))
+    slots = []
+    for day in days:
+        holiday = day.weekday() < 5 and not (workdays or {}).get(day, True)
+        day_key = "sun" if holiday else _WEEKDAY_KEYS[day.weekday()]
+        midnight = datetime.combine(day, _time())
+        for minute in range(0, 24 * 60, 15):
+            price = base_price
+            for start, end, band_days, band_price in rows:
+                if day_key in band_days and (
+                    start <= minute < end
+                    if start < end
+                    else start == end or minute < end or minute >= start
+                ):
+                    price = band_price
+            slot_start = midnight + timedelta(minutes=minute)
+            slots.append(PriceSlot(slot_start, slot_start + timedelta(minutes=15), price))
+    return slots
+
+
 def parse_ckw_prices(attrs: dict) -> list:
     """Parse CKW (Switzerland) price attributes.
 
@@ -381,17 +433,28 @@ def parse_epex_prices(attrs: dict) -> list:
     return slots
 
 
-def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
-    """Parse zonneplan_one hourly, quarter-hourly and legacy forecasts.
+def _zonneplan_bare_epex_from_entry(entry: dict) -> float | None:
+    """Derive bare EPEX in EUR/kWh from the scaled tax-excluded amount.
 
-    Forecast amounts are tax-inclusive EUR/kWh multiplied by 10,000,000;
-    the sensor state is already EUR/kWh and must not be scaled again.
-    Modern entries have explicit start_date/end_date. Legacy electricity_price
-    entries are hourly, with only datetime/start_date. Never bridge missing
-    intervals by inferring an end from the next available price.
-    With ``tax_excluded`` the ``price_tax_excluded`` amount is used instead and
-    legacy entries (which carry no such amount) are skipped.
+    The older *Current electricity tariff* sensor lists the same amount as
+    ``electricity_price_excl_tax``.
     """
+    excl = entry.get("price_tax_excluded")
+    amount = excl.get("amount") if isinstance(excl, dict) else entry.get("electricity_price_excl_tax")
+    if amount is not None and not isinstance(amount, bool):
+        try:
+            price_excl = float(amount) / 10_000_000
+            if math.isfinite(price_excl):
+                return zonneplan_bare_epex(price_excl)
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return None
+
+
+def _parse_zonneplan_slots(
+    attrs: dict, *, include_bare_epex: bool = False
+) -> list:
+    """Shared Zonneplan forecast parser for import and single-pass export curves."""
     from homeassistant.util import dt as dt_util
 
     if attrs.get("unit_of_measurement", "€/kWh") not in ("€/kWh", "EUR/kWh"):
@@ -409,14 +472,12 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
             if not isinstance(start, datetime):
                 continue
             if "price_tax_included" in entry:
-                amount = entry["price_tax_excluded" if tax_excluded else "price_tax_included"]["amount"]
+                amount = entry["price_tax_included"]["amount"]
                 end = entry.get("end_date")
                 if isinstance(end, str):
                     end = datetime.fromisoformat(end)
                 if not isinstance(end, datetime):
                     continue
-            elif tax_excluded:
-                continue
             else:
                 amount = entry["electricity_price"]
                 # Add elapsed time in UTC across daylight-saving changes.
@@ -435,10 +496,37 @@ def parse_zonneplan_prices(attrs: dict, *, tax_excluded: bool = False) -> list:
             # a negative duration.
             if end <= start:
                 continue
-            slots[(start, end)] = PriceSlot(start, end, price)
+            slot = PriceSlot(start, end, price)
+            if include_bare_epex:
+                slots[(start, end)] = (slot, _zonneplan_bare_epex_from_entry(entry))
+            else:
+                slots[(start, end)] = slot
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
             _LOGGER.debug("Dynamic pricing: invalid Zonneplan forecast entry %s: %s", entry, exc)
-    return sorted(slots.values(), key=lambda slot: slot.start)
+    key_fn = (lambda item: item[0].start) if include_bare_epex else (lambda slot: slot.start)
+    return sorted(slots.values(), key=key_fn)
+
+
+def parse_zonneplan_prices(attrs: dict) -> list:
+    """Parse zonneplan_one hourly, quarter-hourly and legacy forecasts.
+
+    Forecast amounts are tax-inclusive EUR/kWh multiplied by 10,000,000;
+    the sensor state is already EUR/kWh and must not be scaled again.
+    Modern entries have explicit start_date/end_date. Legacy electricity_price
+    entries are hourly, with only datetime/start_date. Never bridge missing
+    intervals by inferring an end from the next available price.
+    """
+    return _parse_zonneplan_slots(attrs)
+
+
+def parse_zonneplan_export_slots(attrs: dict) -> list[tuple[PriceSlot, float | None]]:
+    """Parse Zonneplan forecast entries in a single pass for export pricing.
+
+    Returns ``(PriceSlot, bare_epex)`` pairs sorted by start time, where
+    ``PriceSlot.price`` is the tax-inclusive rate and ``bare_epex`` is derived
+    from the tax-excluded amount, or ``None`` when that amount is unavailable.
+    """
+    return _parse_zonneplan_slots(attrs, include_bare_epex=True)
 
 
 def zonneplan_bare_epex(price_tax_excluded: float) -> float:
@@ -453,6 +541,22 @@ def zonneplan_bare_epex(price_tax_excluded: float) -> float:
     return (price_tax_excluded - ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH) / (
         1 + ZONNEPLAN_VAT_RATE
     )
+
+
+def zonneplan_export_price(bare_epex: float, start: datetime, *, sun_bonus: bool) -> float:
+    """What Zonneplan pays per exported kWh from 2027, in EUR/kWh without VAT.
+
+    The sun bonus refunds the purchase fee, without its VAT, and adds 10% while
+    EPEX plus that fee is positive. Until 2030 the law sets a minimum of half the
+    bare import price; Zonneplan does not apply it at negative market prices.
+    """
+    with_fee = bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH / (1 + ZONNEPLAN_VAT_RATE)
+    price = bare_epex
+    if sun_bonus:
+        price = with_fee * (1 + ZONNEPLAN_EXPORT_BONUS_RATE) if with_fee > 0 else with_fee
+    if start < DUTCH_MINIMUM_EXPORT_END_DATE and bare_epex >= 0:
+        price = max(price, with_fee * DUTCH_MINIMUM_EXPORT_SHARE)
+    return price
 
 
 def parse_frank_energie_prices(attrs: dict) -> list:

@@ -35,9 +35,19 @@ All times are local wall clock without offset (`2026-11-10T19:52:00`).
 | `solar` | `remaining_kwh` (what the remaining-today sensor reads) and `periods` (dated `start`, `end`, `kwh`; empty when the provider gives none). `null` for a house with no panels and no forecast sensor; any other file has panels. |
 | `fleet` | Per battery: `capacity_kwh`, `soc`, `min_soc`, `max_soc`, `max_charge_w`, `max_discharge_w`. |
 | `settings` | All seven keys are required, so nothing rests on a hidden default: `max_price_threshold`, `min_arbitrage_margin` (`null` = unset), `round_trip_efficiency`, `peak_shaving` (`null` or `limit_w` + `soc_threshold`), `contracted_power_w`, `guaranteed_floor_soc` (`null` = off), `safety_margin_kwh`. |
+| `planned_loads` | Optional, engine level only. Excluded devices that said when they will draw (evcc): per device `name`, `power_w`, the `end` it plans to be done by and the `energy_kwh` still to draw. Optional `solar_surplus` (`true`: the device takes each quarter's solar surplus first). The real resolver turns them into the reservation, estimating the hours on the prices the engine passes. |
 | `expected` | At least one of the assertions below. |
 
 Unknown keys are rejected.
+
+A file with `planned_loads` is also held to rule R2, which `xfail` never
+covers: the plan's quarters must carry the loads' reservation, and in no
+quarter may the grid charge, the house import the plan sees and the
+reservation pass the import ceiling (no grid charge where house and
+reservation already reach it). And to rule R4: with High-Price Sale paying
+only inside the reservation, the night sells there without the load and
+nowhere the load reserved with it (a file whose battery cannot sell there
+fails the first half: the rule would not be tested).
 
 ## Assertions (`expected`)
 

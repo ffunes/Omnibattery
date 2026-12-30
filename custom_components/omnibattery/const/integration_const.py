@@ -26,7 +26,7 @@ SCAN_INTERVAL = {
 # Battery version support
 CONF_BATTERY_VERSION = "battery_version"
 CONF_DC_PV_CONNECTED = "dc_pv_connected"
-SUPPORTED_VERSIONS = ["v2", "v3", "vA", "vD"]
+SUPPORTED_VERSIONS = ["v2", "v3", "vEMax", "vA", "vD"]
 
 # Modbus slave/unit id. Default 1 (Marstek factory default for a direct
 # connection). A Modbus TCP proxy that fans out to several batteries on one
@@ -51,6 +51,7 @@ CONF_RS485_GATEWAY = "rs485_gateway"
 MAX_POWER_BY_VERSION = {
     "v2": 2500,
     "v3": 2500,
+    "vEMax": 3600,
     "vA": 1500,
     "vD": 2500,
 }
@@ -85,6 +86,13 @@ MAX_CHARGE_HYSTERESIS_PERCENT = 50
 # Keep additional batteries active long enough to avoid pulsing when bursty loads
 # repeatedly cross the split-load threshold. Refreshed while the split condition holds.
 MULTI_BATTERY_SELECTION_HOLD_SECONDS = 120
+# The battery named to discharge last joins only once the request has stayed
+# above its line this long: one PD overshoot is not saturation. Longer than the
+# slowest actuator (v3, 3-4 s), which is how long an overshoot can last.
+MULTI_BATTERY_LAST_JOIN_SECONDS = 10
+# Least a battery in a shared charge gets: below this most of it stays in the
+# inverter (Venus v3 measured: 55 W in, about 20 W at the cells).
+MULTI_BATTERY_MIN_CHARGE_SHARE_W = 200
 
 # Predictive Grid Charging Configuration
 CONF_ENABLE_PREDICTIVE_CHARGING = "enable_predictive_charging"
@@ -103,6 +111,14 @@ CONF_PREDICTIVE_CHARGING_NOTIFICATIONS_ENABLED = "predictive_charging_notificati
 CONF_NOTIFY_PLAN_INFO_ENABLED = "notify_plan_info_enabled"
 CONF_NOTIFY_EXECUTION_ENABLED = "notify_execution_enabled"
 CONF_NOTIFY_MODES_ENABLED = "notify_modes_enabled"
+# Finer switches split from the ones above; a missing key follows the switch
+# it was split from (plan warnings: plan info; slot confirmed: execution;
+# predictive off and weekly charge: modes; EV plan: the charge plan).
+CONF_NOTIFY_PLAN_WARNING_ENABLED = "notify_plan_warning_enabled"
+CONF_NOTIFY_SLOT_CONFIRMED_ENABLED = "notify_slot_confirmed_enabled"
+CONF_NOTIFY_PREDICTIVE_OFF_ENABLED = "notify_predictive_off_enabled"
+CONF_NOTIFY_WEEKLY_CHARGE_ENABLED = "notify_weekly_charge_enabled"
+CONF_NOTIFY_EV_PLAN_ENABLED = "notify_ev_plan_enabled"
 CONF_CHARGING_TIME_SLOT = "charging_time_slot"
 CONF_SOLAR_FORECAST_SENSOR = "solar_forecast_sensor"
 # Explicit post-now forecast.  The old key remains a whole-day ``today`` value
@@ -142,6 +158,7 @@ CONF_MAX_CONTRACTED_POWER = "max_contracted_power"
 CONF_OFFGRID_POWER_SENSOR = "offgrid_power_sensor"
 CONF_OFFGRID_METER_INVERTED = "offgrid_meter_inverted"
 CONF_OFFGRID_MODE_ENABLED = "offgrid_mode_enabled"
+CONF_OFFGRID_GRID_FORMER = "offgrid_grid_former"  # device_key of the battery forming the island
 
 # Optional three-phase current protection.  The main consumption sensor remains
 # the only control input; these current sensors are safety limits for the phase
@@ -259,6 +276,9 @@ CONF_BATTERY_MANUAL_MODE_ENABLED = "battery_manual_mode_enabled"
 # "manual"). Unrelated to the manual ownership above: that one hands a battery
 # that does take setpoints to the user.
 CONF_AUTONOMOUS_REQUESTED_MODE = "autonomous_requested_mode"
+# Per battery: Omnibattery reads it and never writes to it (its own app or
+# integration runs it). Absent = False.
+CONF_BATTERY_READ_ONLY = "read_only"
 CONF_PREDICTIVE_CHARGING_OVERRIDDEN = "predictive_charging_overridden"
 CONF_WEEKLY_FULL_CHARGE_DAY = "weekly_full_charge_day"
 CONF_ENABLE_WEEKLY_FULL_CHARGE_DELAY = "enable_weekly_full_charge_delay"
@@ -288,7 +308,7 @@ BALANCE_NOTIFY_COOLDOWN_DAYS = 7    # min days between cell-imbalance notificati
 # When enabled per battery, slow charging only while the target is 100% and
 # cells enter the top voltage range. This is voltage-only; SOC is intentionally
 # ignored because some batteries report it unreliably near the top.
-# The cell-voltage levels (taper entry 3.48 V, latch exit 3.44 V, pause 3.60 V,
+# The cell-voltage levels (taper entry 3.48 V, latch exit 3.34 V, pause 3.60 V,
 # retry 3.57 V) belong to the driver: see ``drivers.base.CellVoltageProfile`` and
 # ``DriverCapabilities.cell_voltage_profile``. The exit level is a hysteresis: at
 # low taper power the cell can relax below the entry but not to the exit, so the
@@ -304,7 +324,7 @@ NORMAL_BALANCE_BMS_CUTOFF_VERSIONS = ("vA", "vD")
 # cell at the top voltage and keep some v3 BMSs from leaving standby to
 # discharge). Venus A/D coupled packs use the BMS-owned path above instead. The
 # The normal SOC hysteresis releases after its configured percentage, while the
-# voltage taper latch itself releases below the 3.44 V exit threshold.
+# voltage taper latch itself releases below the 3.34 V exit threshold.
 # SOC recalibration on a stuck top voltage.
 # A pack that hits the top cell voltage (pause point) while the BMS reports a SOC
 # below full may have a drifted coulomb counter. Some BMS firmware only corrects
@@ -381,6 +401,18 @@ FEEDFORWARD_PULSE_GUARD_S = 30.0      # s: opposite-sign step this soon after a 
 # effective window is max(this, 2 * slowest actuator_latency_s) — see
 # _apply_zero_cross_hold. Legitimate sustained surplus flips after the window.
 PD_ZERO_CROSS_MIN_HOLD_S = 5.0
+
+# A battery slow to start (Zendure 2400 AC+ from idle: 10-18 s at 0 W) lets the
+# incremental PD wind its order up past the demand, and then starts at it. From
+# ENGAGE_CAP_GRACE_S after the order entered a direction, a battery still reading
+# below ENGAGE_STARTED_W (or half the order) is capped at the deadbeat demand.
+# Earlier, a battery that starts normally has not shown power yet on lagging
+# telemetry, and capping it there only slowed it. See _cap_until_started.
+ENGAGE_CAP_GRACE_S = 3.0
+ENGAGE_STARTED_W = 50.0
+# Longest wait, around a start, for the reading of the batteries beside it to
+# match their order (a Venus v3 is read every 2-4 s).
+START_READING_MAX_S = 10.0
 
 # A grid-power sensor at or above this interval is slow enough to warrant setup
 # guidance and a Repairs warning. Slow sensors remain supported: their latest
@@ -599,6 +631,47 @@ WEEKLY_CHARGE_TAIL_POWER_RATIO = 0.5
 WEEKLY_CHARGE_MARGIN_RATIO = 0.25
 WEEKLY_CHARGE_MARGIN_MIN_H = 0.5
 
+# Learned sustained charge power (#1021). Grid-charge slots are sized with the
+# power each battery actually holds while it is asked for its full power, not
+# with its configured power alone: a battery derated by the Temperature Charge
+# Limit, or by its own BMS in the cold (#978), held 75 % of it for a whole night
+# and the plan ended 2.9 kWh short. A run is one grid charge (slots less than
+# CHARGE_POWER_LEARN_RUN_GAP_S apart); it counts with at least
+# CHARGE_POWER_LEARN_MIN_RUN_S of qualifying time. The planner uses the median
+# of the last CHARGE_POWER_LEARN_RUNS_KEPT runs, weighted by their qualifying
+# time, once CHARGE_POWER_LEARN_MIN_RUNS of them are younger than
+# CHARGE_POWER_LEARN_MAX_AGE_DAYS, between CHARGE_POWER_LEARN_FLOOR_RATIO of the
+# configured power and the configured power.
+CHARGE_POWER_LEARN_STORAGE_KEY = "charge_power_learning"
+CHARGE_POWER_LEARN_STORAGE_VERSION = 1
+CHARGE_POWER_LEARN_RUNS_KEPT = 7
+CHARGE_POWER_LEARN_MIN_RUNS = 3
+CHARGE_POWER_LEARN_MIN_RUN_S = 15 * 60
+CHARGE_POWER_LEARN_RUN_GAP_S = 60 * 60
+CHARGE_POWER_LEARN_FLOOR_RATIO = 0.20
+# Older runs say little about this season's derate; without enough younger
+# ones the configured power applies again.
+CHARGE_POWER_LEARN_MAX_AGE_DAYS = 30
+# A learned power this close to the ceiling is not used: a battery that holds
+# its full power but reports only its cells' power reads a few percent low, and
+# a small shortfall is not worth smaller slot targets.
+CHARGE_POWER_LEARN_MIN_SHORTFALL_RATIO = 0.10
+# A command counts as the battery's full power within this much of its limit.
+CHARGE_POWER_LEARN_FULL_TOLERANCE_W = 50.0
+CHARGE_POWER_LEARN_FULL_TOLERANCE_RATIO = 0.02
+# Seconds a command must stand before its delivery is sampled (ramp).
+CHARGE_POWER_LEARN_SETTLE_S = 30.0
+# A command step restarts the settle only beyond this share of the command,
+# measured from the command the settle started at. The temperature limit moves
+# a derated command by about 6 % per degree, and the command follows its limit
+# one cycle late: at the 50 W tolerance every flip of a 1-degree sensor
+# restarted the settle, and a 3-hour derated run kept 86 qualifying minutes.
+CHARGE_POWER_LEARN_RESETTLE_RATIO = 0.25
+# Two samples further apart than this do not join into qualifying time.
+CHARGE_POWER_LEARN_MAX_SAMPLE_GAP_S = 120.0
+# The last few percent below the charge ceiling taper on the BMS.
+CHARGE_POWER_LEARN_TOP_BAND_PCT = 5.0
+
 # Round-trip efficiency used by the arbitrage-margin gate (see
 # CONF_MIN_ARBITRAGE_MARGIN). Distinct from CHARGE_EFFICIENCY, which derates
 # charge *power* to size a charging window; this one is the AC-to-AC energy
@@ -618,8 +691,15 @@ EVENING_REEVAL_FALLBACK_HOUR = 16.0     # Fallback trigger hour when T_start was
 # Excluded-device solar claim re-evaluation: an EV session starting or ending
 # moves how much of the remaining forecast the battery may count on.
 EXCLUDED_DEMAND_REEVAL_KWH = 2.0        # Claim change (either direction) that warrants a re-plan
-EXCLUDED_DEMAND_REEVAL_COOLDOWN_MIN = 15  # Minimum minutes between two claim-driven re-evaluations
-EXCLUDED_DEMAND_REEVAL_MAX_PER_DAY = 4  # Cap on claim-driven re-evaluations per day
+
+# Planned-load re-evaluation: an excluded device (evcc) moved, grew or dropped
+# its planned window, so the import the plan reserved is no longer where it is.
+PLANNED_LOAD_REEVAL_KWH = 2.0        # Sum of per-quarter reservation moves that warrants a re-plan
+
+# Both triggers wait after a re-plan, longer with each one in a row. No daily
+# cap: once noise had spent it, a real change went unanswered until midnight.
+REEVAL_BACKOFF_MIN = (15, 30, 60)  # Wait after the 1st, 2nd and later re-plans in a row; a release waits the first
+REEVAL_QUIET_MIN = 60              # Calm time after a wait ends that starts the row over
 
 # Solar forecast re-evaluation: a provider that revises the remaining forecast
 # during the day invalidates the balance the 00:05 plan was built on.
@@ -664,11 +744,18 @@ CONF_NO_PD_MODE_ENABLED = "no_pd_mode_enabled"
 # quantity directly instead of waiting for the meter to deviate. Both opt-in.
 CONF_PRIMARY_BATTERY = "primary_battery"
 DEFAULT_PRIMARY_BATTERY = ""
+# The battery that discharges after all the others. Empty = none.
+CONF_DISCHARGE_LAST_BATTERY = "discharge_last_battery"
+DEFAULT_DISCHARGE_LAST_BATTERY = ""
 CONF_PRIMARY_FEEDFORWARD_ENABLED = "primary_feedforward_enabled"
 DEFAULT_PRIMARY_FEEDFORWARD_ENABLED = False
 # Which battery is filled first. Empty = follow the day's outlook.
 CONF_CHARGE_PRIORITY = "charge_priority"
 DEFAULT_CHARGE_PRIORITY = ""
+# Who charges first, the batteries that take no setpoint or the fleet. One of
+# control/observed_priority.MODES; "none" leaves it to whoever reacts first.
+CONF_OBSERVED_CHARGE_PRIORITY = "observed_charge_priority"
+DEFAULT_OBSERVED_CHARGE_PRIORITY = "none"
 # How far the guards have to want to move the standing command before the
 # deadband/stale shortcuts are skipped to let them. Below this a correction is
 # not worth a write.
@@ -724,6 +811,11 @@ DEFAULT_GRID_FILTER_TAU = 2.0
 # (0 = act on every event, paced only by CONF_PD_MIN_CYCLE_INTERVAL).
 DEFAULT_NO_PD_MODE_ENABLED = False
 DEFAULT_NO_PD_COMMAND_DELAY = 0.0
+# Wait (s) between a sensor event and its control cycle while enabled, metered
+# excluded devices exist (#1048). A template derived from the grid meter updates
+# ~20 ms after it; a cycle run at once would subtract the old excluded power
+# from the new grid value and see a phantom export or import.
+EXCLUDED_DEVICE_SETTLE_S = 0.25
 DEFAULT_TARGET_GRID_POWER = 0
 DEFAULT_ENABLE_SYSTEM_POWER_LIMITS = False
 DEFAULT_SYSTEM_MAX_CHARGE_POWER = 0       # 0 = disabled
@@ -1022,6 +1114,9 @@ CONF_EXPORT_PRICE_SENSOR = "export_price_sensor"
 CONF_EXPORT_PRICE_INTEGRATION_TYPE = "export_price_integration_type"
 CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED = "zonneplan_export_bonus_enabled"
 DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED = False
+# Until then export pays at least this share of the bare import price, by law.
+DUTCH_MINIMUM_EXPORT_END_DATE = datetime(2030, 1, 1)
+DUTCH_MINIMUM_EXPORT_SHARE = 0.5
 ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
 ZONNEPLAN_VAT_RATE = 0.21
@@ -1045,6 +1140,7 @@ PRICE_INTEGRATION_PVPC = "pvpc"
 PRICE_INTEGRATION_CKW = "ckw"
 PRICE_INTEGRATION_EPEX = "epex"
 PRICE_INTEGRATION_ENTSOE = "entsoe"
+PRICE_INTEGRATION_ENERPRICE = "enerprice"
 PRICE_INTEGRATION_ENERGYZERO = "energyzero"
 PRICE_INTEGRATION_TIBBER = "tibber"
 PRICE_INTEGRATION_ZONNEPLAN = "zonneplan"
@@ -1061,6 +1157,11 @@ CONF_TD20_PRICE_LLANO = "td20_price_llano"
 CONF_TD20_PRICE_VALLE = "td20_price_valle"
 CONF_TD20_EXPORT_PRICE = "td20_export_price"
 CONF_TD20_WORKDAY_ENTITY = "td20_workday_entity"
+# Fixed tariff by time bands: typed by hand like the 2.0TD, hours included.
+# Its surplus price and Workday entity live in the two 2.0TD keys above.
+PRICE_INTEGRATION_FIXED_TARIFF = "fixed_tariff"
+CONF_FIXED_TARIFF_BANDS = "fixed_tariff_bands"
+CONF_FIXED_TARIFF_BASE_PRICE = "fixed_tariff_base_price"
 
 # Tibber and the official Nord Pool integration are service-based rather than
 # forecast-attribute based. How stale either cache may get before a refresh.

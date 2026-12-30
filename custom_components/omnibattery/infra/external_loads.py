@@ -14,13 +14,24 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime, timedelta
+from collections.abc import Sequence
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import UnitOfEnergy
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
+
+from ..pricing.planned_load import (
+    SOURCE_ATTRIBUTES,
+    SOURCE_EVCC,
+    STATUS_INVALID,
+    PlannedLoad,
+    resolve_planned_load,
+)
+from .entity_naming import excluded_device_name
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -85,6 +96,8 @@ DYNAMIC_CONTROL_INITIAL_YIELD = timedelta(seconds=30)
 DYNAMIC_CONTROL_REYIELD = timedelta(seconds=20)
 DYNAMIC_CONTROL_SOLAR_STEP_W = 200.0
 DYNAMIC_CONTROL_FALLBACK_PROBE = timedelta(minutes=5)
+# How long a planned end read before its entity went unavailable still counts.
+PLANNED_WINDOW_HOLD = timedelta(minutes=60)
 
 
 class ExternalLoads:
@@ -99,6 +112,9 @@ class ExternalLoads:
         self._hass = hass
         self._config_entry = config_entry
         self._controller = controller
+        # EVChargingManager, when chargers are configured (plan §7.1). Its
+        # policies are folded in here so the PD sees one accounting boundary.
+        self.ev_manager: Any = None
         self._dynamic_hold_until: dict[str, datetime] = {}
         self._dynamic_yield_until: dict[str, datetime] = {}
         self._dynamic_next_probe: dict[str, datetime] = {}
@@ -116,6 +132,11 @@ class ExternalLoads:
         # What calculate_adjustment did with each device on its last run, by
         # index: rule, power, adjustment. device_state() turns it into a state.
         self.device_status: dict[int, dict[str, Any]] = {}
+        # Last readable planned end per device, in UTC: (end, read at).
+        self._planned_last_end: dict[tuple, tuple[datetime, datetime]] = {}
+        self._planned_status: dict[int, str] = {}
+        # EvccPlanReader, when a planned end is an entity of the ha-evcc integration.
+        self.evcc_plans: Any = None
 
     def _clear_dynamic_power_control_state(self, key: str) -> None:
         """Forget the runtime latch/probe state for one excluded device."""
@@ -172,7 +193,7 @@ class ExternalLoads:
         max_hold_remaining = 0
         max_yield_remaining = 0
 
-        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+        for index, device in enumerate(self._excluded_devices()):
             sensor_id = device.get("power_sensor")
             activity_sensor_id = device.get("activity_sensor")
             key = f"{index}:{sensor_id or ''}"
@@ -406,11 +427,13 @@ class ExternalLoads:
         ev_charger_no_telemetry devices are skipped (no numeric power sensor).
         Unavailable sensors are silently ignored.
         """
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        # A managed charger is never house load (EV-7): its whole measured power
+        # leaves the profile, whatever the policy does with the battery.
+        delta = -sum(p.measured_power_w for p in self._managed_policies()) / 1000.0
+        excluded_devices = self._excluded_devices()
         if not excluded_devices:
-            return 0.0
+            return delta
 
-        delta = 0.0
         for device in excluded_devices:
             if not device.get("enabled", True):
                 continue
@@ -464,12 +487,15 @@ class ExternalLoads:
         Positive = reduce battery discharge
         Negative = increase battery discharge
         """
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        managed_w = sum(p.exclude_from_battery_w for p in self._managed_policies())
+        # A car outside the grid meter is added to the reading first.
+        unseen_w = sum(p.unseen_w for p in self._managed_policies())
+        excluded_devices = self._excluded_devices()
         statuses: dict[int, dict[str, Any]] = {}
         self.device_status = statuses
         if not excluded_devices:
-            self._controller._excluded_included_adjustment = 0.0
-            return 0.0
+            self._controller._excluded_included_adjustment = managed_w
+            return managed_w - unseen_w
 
         solar_surplus_blocks_discharge = False
         solar_sensor_id = getattr(self._controller, "solar_production_sensor", None)
@@ -494,9 +520,16 @@ class ExternalLoads:
                 base_load = max(0.0, home_w - self._included_device_power_w())
                 surplus_remaining = max(0.0, solar_remaining - base_load)
 
-        total_adjustment = 0.0
-        included_adjustment = 0.0  # Track included_in_consumption portion separately
-        for index, device in enumerate(excluded_devices):
+        # The managed car's grid portion counts like an in-home excluded device
+        # (capacity protection re-adds it to see the whole import).
+        total_adjustment = managed_w - unseen_w
+        included_adjustment = managed_w  # Track included_in_consumption portion separately
+        # The status sensors index the configured list, so the managed charger's
+        # twin (D10) is skipped here instead of shifting the devices after it.
+        kept = {id(d) for d in excluded_devices}
+        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+            if id(device) not in kept:
+                continue
             if not device.get("enabled", True):
                 statuses[index] = {"rule": "paused"}
                 continue
@@ -672,6 +705,12 @@ class ExternalLoads:
                 or (sensor and sensor in (dpc.get("discharge_blocked_devices") or []))
             ),
         }
+        # Status only: no prices, no horizon.
+        planned = self._planned_load(index, device, dt_util.now(), None, ())
+        if planned is not None:
+            attrs["planned_window_end"] = planned.end and planned.end.isoformat()
+            attrs["planned_window_status"] = planned.status
+            attrs["planned_window_source"] = planned.source
         if rule in (None, "paused", "unmeasured", "idle"):
             if rule == "unmeasured":
                 attrs["power_w"] = attrs["adjustment_w"] = None
@@ -721,6 +760,26 @@ class ExternalLoads:
             if entity_id:
                 devices.append({"entity": entity_id, "active": active, "power_w": power})
         return devices
+
+    def _excluded_devices(self) -> list[dict]:
+        """Excluded devices, minus any that is also the managed charger (D10).
+
+        The managed charger wins: an excluded entry on the same power sensor
+        would count the car twice. The Repair raised at setup tells the user.
+        """
+        devices = self._config_entry.data.get("excluded_devices", [])
+        if self.ev_manager is None:
+            return devices
+        managed = {
+            c.get("power_sensor")
+            for c in self._config_entry.data.get("chargers", [])
+            if c.get("power_sensor")
+        }
+        return [d for d in devices if d.get("power_sensor") not in managed]
+
+    def _managed_policies(self) -> list:
+        manager = self.ev_manager
+        return list(manager.policies.values()) if manager is not None else []
 
     def _read_sensor_w(self, entity_id: str) -> float:
         """Read a power sensor and return its value in watts. Returns 0.0 if unavailable."""
@@ -780,7 +839,7 @@ class ExternalLoads:
             raw = EnergyConverter.convert(raw, str(unit), UnitOfEnergy.KILO_WATT_HOUR)
         except (HomeAssistantError, ValueError, TypeError):
             _LOGGER.debug(
-                "Remaining-demand sensor %s reports unit %s, which is not an "
+                "Energy sensor %s reports unit %s, which is not an "
                 "energy unit; ignoring its claim",
                 entity_id,
                 unit,
@@ -815,7 +874,15 @@ class ExternalLoads:
         and the difference decides whether the intraday re-plan runs.
         """
         total: float | None = None
-        for device in self._config_entry.data.get("excluded_devices", []):
+        # From the quarter's start: the claim keys the energy projection's cache.
+        now = dt_util.now()
+        quarter = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
+        # The index keys the planned end per configured device, so the managed
+        # charger's twin (D10) is skipped, not filtered out of the list.
+        kept = {id(d) for d in self._excluded_devices()}
+        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+            if id(device) not in kept:
+                continue
             sensor_id = device.get("remaining_demand_sensor")
             if not sensor_id:
                 continue
@@ -834,8 +901,18 @@ class ExternalLoads:
             value = self._read_sensor_kwh_opt(sensor_id)
             if value is None:
                 continue
+            # What its planned window already places is not claimed from the sun again.
+            planned = self._planned_load(index, device, quarter, None, ())
+            if planned is not None:
+                value = max(0.0, value - sum(
+                    p.power_w / 1000.0 * (p.end - p.start).total_seconds() / 3600.0
+                    for p in planned.pieces
+                ))
             value *= self._exclusion_factor(device)
             total = value if total is None else total + value
+        managed = self.ev_manager.claimable_solar_kwh() if self.ev_manager is not None else None
+        if managed is not None:
+            total = managed if total is None else total + managed
         return total
 
     def _demand_is_present(self, device: dict) -> bool:
@@ -872,6 +949,137 @@ class ExternalLoads:
         )
         return False
 
+    def planned_loads(
+        self, *, now: datetime, horizon_end: datetime, price_slots: Sequence, surplus: Sequence = ()
+    ) -> list[PlannedLoad]:
+        """What the excluded devices with a planned end plan to draw.
+
+        ``surplus``: the plan's forecast solar surplus, (start, end, kWh) in
+        ``now``'s frame, for the devices that follow solar surplus.
+
+        Every time returned is in ``now``'s frame: aware in its timezone, or
+        naive local wall time when ``now`` is naive (the control plan's clock).
+        """
+        local_now = (
+            dt_util.as_local(now)
+            if now.tzinfo
+            else now.replace(tzinfo=dt_util.get_default_time_zone())
+        )
+
+        def frame(value: datetime) -> datetime:
+            return value.replace(tzinfo=None) if now.tzinfo is None else value.astimezone(now.tzinfo)
+
+        loads = []
+        # The managed charger's twin (D10) is not reserved again: the charger
+        # books its own quarters. Skipped, so the index still keys the device.
+        kept = {id(d) for d in self._excluded_devices()}
+        for index, device in enumerate(self._config_entry.data.get("excluded_devices", [])):
+            if id(device) not in kept:
+                continue
+            load = self._planned_load(index, device, local_now, horizon_end, price_slots, surplus)
+            if load is None:
+                continue
+            loads.append(replace(
+                load,
+                end=None if load.end is None else frame(load.end),
+                pieces=tuple(replace(p, start=frame(p.start), end=frame(p.end)) for p in load.pieces),
+            ))
+        return loads
+
+    def _planned_load(
+        self,
+        index: int,
+        device: dict,
+        now: datetime,
+        horizon_end: datetime | None,
+        price_slots: Sequence,
+        surplus: Sequence = (),
+    ) -> PlannedLoad | None:
+        """One device's planned load, ``now`` aware in local time; None if it has none.
+
+        Only a device the home sensor sees reserves. One outside it, or a
+        charger without telemetry (its demand stays in the consumption
+        forecast), is left as if unconfigured. Disabled or absent: nothing
+        reserved, but the end is still reported. The exclusion percentage
+        does not scale the reservation: the device draws its full power.
+        """
+        end_id = device.get("planned_end_sensor")
+        if not end_id:
+            return None
+        if device.get("ev_charger_no_telemetry", False) or not device.get("included_in_consumption", True):
+            return None
+        try:
+            power_w = float(device.get("planned_power_w"))
+        except (TypeError, ValueError):
+            power_w = None
+        if power_w is not None and (not math.isfinite(power_w) or power_w <= 0):
+            power_w = None
+        end = self._planned_end((index, end_id), now)
+        copied, copied_source = self._copied_plan(end_id, now)
+        draw_w = self._read_sensor_w_opt(device.get("power_sensor")) or 0.0
+        limit_w = power_w or 0.0
+        load = None if end is None else resolve_planned_load(
+            excluded_device_name(self._hass, device),
+            end=None if end == "unknown" else end,
+            energy_kwh=self._read_sensor_kwh_opt(device.get("remaining_demand_sensor")),
+            power_w=power_w,
+            present=device.get("enabled", True) and self._demand_is_present(device),
+            solar_surplus=device.get("allow_solar_surplus", False),
+            now=now,
+            horizon_end=horizon_end,
+            price_slots=price_slots,
+            drawing=draw_w > 0.1 * limit_w,
+            full_power=draw_w > 0.9 * limit_w,
+            surplus=surplus,
+            copied=copied,
+            copied_source=copied_source,
+        )
+        status = None if load is None else load.status
+        if status == STATUS_INVALID and self._planned_status.get(index) != STATUS_INVALID:
+            _LOGGER.warning(
+                "Excluded device %s: its planned end (%s) is more than 7 days away; "
+                "nothing is reserved",
+                load.name,
+                load.end,
+            )
+        self._planned_status[index] = status
+        return load
+
+    def _copied_plan(self, end_id: str, now: datetime) -> tuple[Any, str]:
+        """The device's own plan and where it came from: the end entity's
+        attributes when they carry a ``plan``, else what evcc last gave for
+        it; (None, "") when there is neither and the hours are estimated."""
+        state = self._hass.states.get(end_id)
+        attributes = getattr(state, "attributes", None) or {}
+        if "plan" in attributes:
+            return attributes, SOURCE_ATTRIBUTES
+        plan = self.evcc_plans.plan(end_id, now) if self.evcc_plans is not None else None
+        return (plan, SOURCE_EVCC) if plan is not None else (None, "")
+
+    def _planned_end(self, key: tuple, now: datetime):
+        """The planned end in UTC, "unknown" (evcc's "no plan"), or None.
+
+        While the entity is unavailable the last reading holds until it
+        passes or for PLANNED_WINDOW_HOLD.
+        """
+        state = self._hass.states.get(key[1])
+        raw = state.state if state is not None else "unavailable"
+        parsed = dt_util.parse_datetime(raw)
+        # evcc's own "no plan" is year 1: ha-evcc turns it into unknown, a raw REST sensor does not.
+        if raw == "unknown" or (parsed is not None and parsed.year == 1):
+            self._planned_last_end.pop(key, None)
+            return "unknown"
+        if parsed is not None:
+            # input_datetime carries no zone: Home Assistant local time.
+            end = (parsed if parsed.tzinfo else parsed.replace(tzinfo=now.tzinfo)).astimezone(UTC)
+            self._planned_last_end[key] = (end, now.astimezone(UTC))
+            return end
+        last = self._planned_last_end.get(key)
+        if last is not None and now < min(last[0], last[1] + PLANNED_WINDOW_HOLD):
+            return last[0]
+        self._planned_last_end.pop(key, None)
+        return None
+
     def _read_home_consumption_w_opt(self, entity_id: str | None) -> float | None:
         """Read Home Consumption only when its balance is currently coherent.
 
@@ -906,10 +1114,11 @@ class ExternalLoads:
 
         These are the loads the battery does NOT serve; subtracting them from
         Home Consumption yields the home base load the battery targets, and thus
-        the true PV surplus available to offset excluded devices.
+        the true PV surplus available to offset excluded devices. A managed car
+        counts too, so excluded devices take the surplus before it (D17).
         """
-        total = 0.0
-        for device in self._config_entry.data.get("excluded_devices", []):
+        total = sum(p.measured_power_w for p in self._managed_policies())
+        for device in self._excluded_devices():
             if not device.get("enabled", True):
                 continue
             if device.get("ev_charger_no_telemetry", False):
@@ -924,10 +1133,11 @@ class ExternalLoads:
 
         They draw from the same billing meter, so the money count adds them to
         the grid reading. A device with Enabled off is counted too: the battery
-        ignores it, the meter does not.
+        ignores it, the meter does not. A managed charger outside the grid
+        meter counts as well, once (its excluded twin is left out, D10).
         """
-        total = 0.0
-        for device in self._config_entry.data.get("excluded_devices", []):
+        total = sum(p.unseen_w for p in self._managed_policies())
+        for device in self._excluded_devices():
             if device.get("included_in_consumption", True):
                 continue
             if device.get("ev_charger_no_telemetry", False):
@@ -953,7 +1163,7 @@ class ExternalLoads:
             - pause_active: True if the 5-min post-detection pause is still running
             - ev_charging_active: True if EV is charging and pause has expired
         """
-        excluded_devices = self._config_entry.data.get("excluded_devices", [])
+        excluded_devices = self._excluded_devices()
         now = dt_util.utcnow()
         pause_active = False
         ev_charging_active = False

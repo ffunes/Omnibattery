@@ -217,3 +217,116 @@ def test_switch_only_persists_and_selects_the_meter_source():
     assert entry.data["unrelated"] == "kept"
     assert ctrl.consumption_sensor == "sensor.backup_load"
     assert cycles == [None]
+
+
+# --- Off-grid mode means no grid -------------------------------------------------
+
+
+def test_offgrid_mode_books_no_grid_import_or_export(monkeypatch):
+    """The island meter (the grid former's port) is not an import or an export."""
+    from custom_components.omnibattery.tracking.consumption_tracker import (
+        ConsumptionTracker,
+    )
+
+    tracker = object.__new__(ConsumptionTracker)
+    tracker._controller = SimpleNamespace(
+        _apply_meter_transform=lambda state: state,
+        consumption_sensor="sensor.backup_load",
+        offgrid_mode_enabled=True,
+        _daily_grid_import_energy_kwh=0.0,
+        _daily_grid_export_energy_kwh=0.0,
+    )
+    tracker._hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: -1656.0))
+    tracker.update_grid_window = lambda *_args: None
+    clock = iter([100.0, 3700.0])
+    monkeypatch.setattr(
+        "custom_components.omnibattery.tracking.consumption_tracker.monotonic",
+        lambda: next(clock),
+    )
+    tracker._daily_grid_last_time = None
+    tracker._daily_grid_last_power_kw = None
+
+    asyncio.run(tracker.accumulate_daily_grid_energy())
+    asyncio.run(tracker.accumulate_daily_grid_energy())
+
+    assert tracker._controller._daily_grid_export_energy_kwh == 0.0
+    assert tracker._controller._daily_grid_import_energy_kwh == 0.0
+
+
+def test_offgrid_mode_counts_the_grid_former_charging_from_its_island():
+    """Venus forming the island: ac_power 0, backup port -1656 W, state Charge."""
+    from tests.conftest import FakeCoordinator
+
+    venus = FakeCoordinator(
+        data={"ac_power": 0, "ac_offgrid_power": -1656, "inverter_state": 2}
+    )
+    zendure = FakeCoordinator(data={"battery_power": 425})
+
+    def sensor(key, offgrid):
+        agg = MarstekVenusAggregateSensor.__new__(MarstekVenusAggregateSensor)
+        agg.coordinators = [venus, zendure]
+        agg.definition = {"key": key, "precision": 0}
+        agg.entry = SimpleNamespace(
+            data={
+                CONF_OFFGRID_POWER_SENSOR: "sensor.backup_load",
+                CONF_OFFGRID_MODE_ENABLED: offgrid,
+            }
+        )
+        return agg
+
+    assert sensor("system_battery_cell_power", True)._calculate_battery_cell_power() == 2081
+    assert sensor("system_charge_power", True)._calculate_total_charge_power() == 2081
+    # Grid present: the port is passthrough, not the cells.
+    assert sensor("system_battery_cell_power", False)._calculate_battery_cell_power() == 425
+    assert sensor("system_charge_power", False)._calculate_total_charge_power() == 425
+
+
+def test_offgrid_mode_pauses_predictive_charging_without_touching_the_user_choice():
+    ctrl = _controller()
+    ctrl.predictive_charging_overridden = False
+
+    ctrl.offgrid_mode_enabled = True
+    assert ctrl.predictive_charging_overridden is True
+    assert ctrl.predictive_charging_user_overridden is False
+
+    ctrl.offgrid_mode_enabled = False
+    assert ctrl.predictive_charging_overridden is False
+
+
+def test_leaving_offgrid_rebuilds_the_price_plan():
+    from custom_components.omnibattery.const import PREDICTIVE_MODE_DYNAMIC_PRICING
+
+    entry = SimpleNamespace(
+        data={
+            "consumption_sensor": "sensor.grid",
+            CONF_OFFGRID_POWER_SENSOR: "sensor.backup_load",
+            CONF_OFFGRID_MODE_ENABLED: True,
+        }
+    )
+    ctrl = _controller(enabled=True)
+    ctrl._control_lock = asyncio.Lock()
+    ctrl.schedule_control_cycle = lambda: None
+    ctrl.predictive_charging_enabled = True
+    ctrl.predictive_charging_overridden = False
+    ctrl.predictive_charging_mode = PREDICTIVE_MODE_DYNAMIC_PRICING
+    tasks: list[str] = []
+
+    def create_task(coroutine, name):
+        coroutine.close()
+        tasks.append(name)
+
+    ctrl._create_entry_background_task = create_task
+
+    def update_entry(target, *, data):
+        target.data = data
+
+    hass = SimpleNamespace(
+        config_entries=SimpleNamespace(async_update_entry=update_entry)
+    )
+    switch = OffgridModeSwitch(hass, entry, ctrl)
+    switch.async_write_ha_state = lambda: None
+
+    asyncio.run(switch.async_turn_off())
+
+    assert ctrl.predictive_charging_overridden is False
+    assert tasks == ["omnibattery_dynamic_pricing_rebuild"]

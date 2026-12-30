@@ -43,7 +43,8 @@ El atributo `batteries` del sensor muestra el SOC en directo y la evidencia de f
 
 | Síntoma | Causa probable | Qué comprobar |
 |---|---|---|
-| El estado permanece `idle` | Hoy no es el día seleccionado o la función está desactivada | **Carga completa semanal** y **Día de carga completa semanal** |
+| El estado permanece `idle` | Hoy no es el día seleccionado | **Día de carga completa semanal** |
+| El estado indica `disabled` | La función está desactivada | **Carga completa semanal** |
 | El ciclo espera en lugar de cargar | El ciclo semanal respeta el retraso solar | **Carga semanal completa: esperar al retardo de carga** y **Retraso de carga** |
 | Una batería no participa | El control manual por batería la controla, o sus datos no están disponibles | **Control manual de batería** y disponibilidad de la batería |
 | El ciclo sigue `charging` cerca de lleno | El sistema de gestión de batería (BMS) no ha confirmado que todas las baterías participantes estén llenas | Los detalles por batería en **Carga completa semanal**; deja que termine el proceso de carga superior |

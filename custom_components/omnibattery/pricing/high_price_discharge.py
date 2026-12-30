@@ -107,6 +107,9 @@ class HorizonSlot:
     import_price: float | None
     consumption_kwh: float
     solar_kwh: float
+    # Grid import a planned load (evcc) booked here: never sold into, and a
+    # buy-back linked here only fits under the import ceiling less it.
+    reserved_import_kwh: float = 0.0
 
     @property
     def duration_hours(self) -> float:
@@ -180,6 +183,8 @@ class _LedgerEntry:
     end: datetime
     remaining_kwh: float
     import_price: float | None
+    # What a buy-back may still import here (the ceiling less a reservation).
+    link_room_kwh: float = math.inf
 
 
 def _valid_battery(snapshot: BatterySnapshot) -> bool:
@@ -245,6 +250,7 @@ def _trim_slots(
                 import_price=slot.import_price,
                 consumption_kwh=float(slot.consumption_kwh) * fraction,
                 solar_kwh=float(slot.solar_kwh) * fraction,
+                reserved_import_kwh=float(slot.reserved_import_kwh) * fraction,
             )
         )
     trimmed.sort(key=lambda item: item.start)
@@ -361,6 +367,7 @@ def plan_high_price_discharge(
     discharge_efficiency: float = 1.0,
     fill_slots: Sequence[HorizonSlot] = (),
     chronological_coverage: bool = True,
+    max_import_power_w: float | None = None,
     _partial_refill: bool = True,
 ) -> HighPriceDischargePlan:
     """Build a discharge plan from a horizon of atomic slots.
@@ -368,7 +375,8 @@ def plan_high_price_discharge(
     ``horizon_end`` is the end of the protected period (the runtime passes
     ``PricingManager.energy_horizon_end(now)``, next day's sunrise). This
     planner treats it as an opaque boundary: it never searches for the
-    solar-recovery crossing itself.
+    solar-recovery crossing itself. ``max_import_power_w`` is the grid import
+    ceiling a buy-back shares with a slot's ``reserved_import_kwh``.
     """
     if not enabled and not trigger_1_enabled:
         return HighPriceDischargePlan(
@@ -447,8 +455,18 @@ def plan_high_price_discharge(
         max(0.0, slot.consumption_kwh - slot.solar_kwh) for slot in working
     )
 
+    import_ceiling_w = (
+        float(max_import_power_w)
+        if max_import_power_w is not None and _finite(max_import_power_w) and float(max_import_power_w) > 0
+        else None
+    )
     ledger = [
-        _LedgerEntry(slot.start, slot.end, deficit, slot.import_price)
+        _LedgerEntry(
+            slot.start, slot.end, deficit, slot.import_price,
+            max(0.0, import_ceiling_w * slot.duration_hours / 1000.0 - slot.reserved_import_kwh)
+            if import_ceiling_w is not None and slot.reserved_import_kwh > EPSILON
+            else math.inf,
+        )
         for slot in working
         if (deficit := max(0.0, slot.consumption_kwh - slot.solar_kwh)) > EPSILON
     ]
@@ -500,7 +518,7 @@ def plan_high_price_discharge(
             # price; with none, report the largest viable one.
             best_export = max(
                 (float(slot.export_price) for slot in working
-                 if _finite(slot.export_price)
+                 if _finite(slot.export_price) and slot.reserved_import_kwh <= EPSILON
                  and _slot_capacity_kwh(slot, ceiling_w, total_discharge_power_w) > EPSILON),
                 default=-math.inf,
             )
@@ -537,7 +555,8 @@ def plan_high_price_discharge(
                 budget_left = budget
                 ranked = sorted(
                     (slot for slot in working if _finite(slot.export_price)
-                     and float(slot.export_price) > threshold),
+                     and float(slot.export_price) > threshold
+                     and slot.reserved_import_kwh <= EPSILON),
                     key=lambda slot: (-float(slot.export_price), slot.start),
                 )
                 for slot in ranked:
@@ -599,6 +618,8 @@ def plan_high_price_discharge(
     for index, slot in enumerate(working if enabled else ()):
         if slot.export_price is None or not _finite(slot.export_price):
             continue
+        if slot.reserved_import_kwh > EPSILON:
+            continue  # what it sold would end in the planned load (evcc)
         later_slots = working[index + 1 : priced_end]
         if not later_slots:
             # Nothing priced can be linked after this slot, so this candidate
@@ -642,21 +663,27 @@ def plan_high_price_discharge(
                 if (entry.start < slot.end or not _finite(entry.import_price)
                         or float(slot.export_price) <= float(entry.import_price) + additional_cost):
                     break
-                take = min(left_to_assign, entry.remaining_kwh)
-                entry.remaining_kwh -= take
-                links.append(DemandLink(entry.start, entry.end, take))
-                threshold = max(threshold, float(entry.import_price) + additional_cost)
-                left_to_assign -= take
+                fits = min(entry.remaining_kwh, entry.link_room_kwh)
+                take = min(left_to_assign, fits)
+                if take > EPSILON:
+                    entry.remaining_kwh -= take
+                    entry.link_room_kwh -= take
+                    links.append(DemandLink(entry.start, entry.end, take))
+                    threshold = max(threshold, float(entry.import_price) + additional_cost)
+                    left_to_assign -= take
+                if fits < entry.remaining_kwh + take - EPSILON:
+                    break  # run-out reaches demand whose buy-back the reservation leaves no room for
             assigned_kwh = sum(link.energy_kwh for link in links)
             if assigned_kwh <= EPSILON:
                 continue
         else:
             linkable = sorted(
-                (entry for entry in ledger if entry.start >= slot.end and entry.remaining_kwh > EPSILON
+                (entry for entry in ledger if entry.start >= slot.end
+                 and min(entry.remaining_kwh, entry.link_room_kwh) > EPSILON
                  and _finite(entry.import_price)),
                 key=lambda entry: entry.start,
             )
-            linkable_demand_kwh = sum(entry.remaining_kwh for entry in linkable)
+            linkable_demand_kwh = sum(min(entry.remaining_kwh, entry.link_room_kwh) for entry in linkable)
             allocation_kwh = min(
                 capacity_kwh, remaining_usable_kwh - tail_reserve_kwh, linkable_demand_kwh
             )
@@ -670,8 +697,9 @@ def plan_high_price_discharge(
             for entry in linkable:
                 if left_to_assign <= EPSILON:
                     break
-                take = min(left_to_assign, entry.remaining_kwh)
+                take = min(left_to_assign, entry.remaining_kwh, entry.link_room_kwh)
                 entry.remaining_kwh -= take
+                entry.link_room_kwh -= take
                 links.append(DemandLink(entry.start, entry.end, take))
                 left_to_assign -= take
             assigned_kwh = allocation_kwh - left_to_assign
@@ -711,7 +739,8 @@ def plan_high_price_discharge(
             additional_cost_per_kwh=additional_cost_per_kwh,
             max_export_power_w=max_export_power_w,
             discharge_efficiency=discharge_efficiency, fill_slots=fill_slots,
-            chronological_coverage=chronological_coverage, _partial_refill=False,
+            chronological_coverage=chronological_coverage,
+            max_import_power_w=max_import_power_w, _partial_refill=False,
         )
         if all_or_nothing.total_allocated_kwh > sum(
             allocation.energy_kwh for allocation in allocations

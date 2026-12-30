@@ -765,7 +765,7 @@ def test_predictive_demand_spike_keeps_predictive_slot_while_settling():
     assert len(writes) == write_count
 
 
-def test_predictive_hard_limit_watchdog_breaks_confirmation_streak():
+def test_predictive_hard_limit_survives_timer_passes_between_publications():
     first_report = datetime.now(timezone.utc)
     state_holder = {"state": _state(3000, first_report)}
     writes = []
@@ -774,21 +774,77 @@ def test_predictive_hard_limit_watchdog_breaks_confirmation_streak():
     asyncio.run(controller._handle_predictive_grid_charging())
     assert controller._predictive_hard_limit_samples == 1
 
-    # A timer-only pass is not fresh evidence and breaks consecutiveness.
+    # The 2 s safety timer runs between two meter publications: it is no
+    # evidence either way, so it neither counts nor commands anything. With a
+    # reset here a meter slower than the timer could never confirm (#1075).
+    write_count = len(writes)
     asyncio.run(controller._handle_predictive_grid_charging())
-    assert controller._predictive_hard_limit_samples == 0
+    assert controller._predictive_hard_limit_samples == 1
+    assert len(writes) == write_count
     assert controller._predictive_charge_suspended_for_demand is False
 
-    # Three later publications with the same value are nevertheless fresh
-    # evidence and must confirm the sustained overload.
-    for seconds in (4, 8, 12):
+    for seconds in (5, 10):
         state_holder["state"] = _state(
             3000,
             first_report + timedelta(seconds=seconds),
         )
         asyncio.run(controller._handle_predictive_grid_charging())
+        asyncio.run(controller._handle_predictive_grid_charging())
 
     assert controller._predictive_charge_suspended_for_demand is True
+
+
+def test_predictive_hard_limit_streak_resets_when_the_meter_goes_silent():
+    first_report = datetime.now(timezone.utc)
+    state_holder = {"state": _state(3000, first_report)}
+    controller = _predictive_controller(state_holder, [])
+
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 1
+
+    controller._max_sensor_stale_s = -1.0  # the same sample is now too old
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 0
+
+
+def test_predictive_hard_limit_streak_does_not_carry_into_a_new_slot():
+    first_report = datetime.now(timezone.utc)
+    state_holder = {"state": _state(3000, first_report)}
+    controller = _predictive_controller(state_holder, [])
+
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 1
+
+    # The slot ends on that sample and another one starts later.
+    controller._grid_charging_initialized = False
+    controller._predictive_resume_charge_power = None
+    controller._compute_predictive_target_soc = lambda: {controller.coordinators[0]: 80.0}
+    state_holder["state"] = _state(3000, first_report + timedelta(seconds=4))
+    asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_hard_limit_samples == 1
+
+
+def test_predictive_discharges_when_stopping_the_charge_is_not_enough():
+    first_report = datetime.now(timezone.utc)
+    state_holder = {"state": _state(1150, first_report)}
+    writes = []
+    controller = _predictive_controller(state_holder, writes)
+    # The charge already walked down to idle and the reserve switch is off:
+    # the house alone is 150 W over the 1000 W cap, inside the hard margin.
+    controller.previous_power = 0.0
+
+    for seconds in (0, 4):
+        state_holder["state"] = _state(1150, first_report + timedelta(seconds=seconds))
+        asyncio.run(controller._handle_predictive_grid_charging())
+    assert controller._predictive_charge_suspended_for_demand is True
+
+    _complete_predictive_latency_wait(controller)
+    for seconds in (8, 12):
+        state_holder["state"] = _state(1150, first_report + timedelta(seconds=seconds))
+        asyncio.run(controller._handle_predictive_grid_charging())
+
+    assert controller._predictive_demand_state == "emergency_discharge"
+    assert [(charge, discharge) for _, charge, discharge in writes][-1] == (0, 150)
 
 
 def test_predictive_peak_shaving_waits_for_two_fresh_samples_before_discharge():

@@ -19,7 +19,7 @@ Three-phase current protection limits automatic battery commands on the phase wh
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → Sensors** and enable **Three-phase current protection**.
 2. For each protected phase, select its **L1/L2/L3 grid current sensor** and enter the matching **L1/L2/L3 fuse size (A)**. Leave both fields empty for an unused phase.
-3. In each battery's setup, set **Physical battery phase** to its actual conductor. Choose **Unassigned** only when the battery is outside the protected phase layout.
+3. In each battery's setup, set **Physical battery phase** to its actual conductor. Choose **Unassigned** only when the battery is outside the protected phase layout. A single-phase [managed EV charger](ev-chargers.md) has its own phase in **EV chargers → Charger**: without it, no phase limit applies to the car.
 4. Finish setup, then turn on **Three-Phase Current Protection** from the Omnibattery dashboard or device page.
 5. Confirm that **Three-Phase Protection Status** reports **Active** under normal load.
 
@@ -30,9 +30,10 @@ Three-phase current protection limits automatic battery commands on the phase wh
 | State | Meaning |
 |---|---|
 | **Disabled** | The runtime protection switch is off |
+| **Not configured** | The switch is on but nothing is protected: no phase has both a current sensor and a fuse size, or no battery is assigned to one that does and there is no [managed EV charger](ev-chargers.md) |
 | **Active** | Configured phase sensors are healthy and no battery command is being reduced |
-| **Limiting Batteries** | At least one automatic battery command is being capped |
-| **Degraded / Failsafe** | A configured phase cannot provide a valid current reading |
+| **Limiting batteries** | At least one automatic battery command is being capped |
+| **Degraded / failsafe** | A configured phase cannot provide a valid current reading |
 
 When the protection switch is on, each battery's **Physical Battery Phase** selector is available for runtime correction. A changed assignment persists and applies on the next automatic control cycle. The global grid-power sensor remains the control signal; phase sensors only limit the result.
 
@@ -40,7 +41,7 @@ When the protection switch is on, each battery's **Physical Battery Phase** sele
 
 | Symptom | Likely cause | What to check |
 |---|---|---|
-| Status is **Degraded / Failsafe** | A configured current sensor is missing, stale, unavailable, non-numeric, or in the wrong unit | Check that the entity reports a fresh numeric value in `A` or `mA` |
+| Status is **Degraded / failsafe** | A configured current sensor is missing, stale, unavailable, non-numeric, or in the wrong unit | Check that the entity reports a fresh numeric value in `A` or `mA` |
 | Battery charging on one phase stays at zero | Its protected phase has no valid current reading | Check that phase's sensor, limit, and physical assignment |
 | A battery is never limited | It is **Unassigned**, or its phase has no complete sensor-and-limit pair | Set the physical phase and configure both fields for that phase |
 | Import and export limits act in the wrong direction | The phase-current sign is reversed | Compare a known grid import with the sensor and review **Inverted meter sign** |

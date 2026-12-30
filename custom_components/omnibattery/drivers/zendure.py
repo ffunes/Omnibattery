@@ -54,6 +54,7 @@ from .base import (
     DriverContext,
     DriverReconciliation,
     DriverTraits,
+    BATTERY_DC_POWER_KEY,
     DELIVERED_AC_POWER_KEY,
     LFP_CELL_VOLTAGE_PROFILE,
     ReadGroup,
@@ -137,6 +138,13 @@ _AGGREGATE_PV_MODELS: frozenset[str] = frozenset({
 _FLOOR_PASSTHROUGH_MODELS: frozenset[str] = frozenset({ZENDURE_MODEL_2400AC_PRO})
 # Estimate of the panel power the unit itself keeps while passing through.
 _FLOOR_PASSTHROUGH_MARGIN_W = 20
+# Panel power this close to the output setpoint may be throttled to it (#1087).
+_FLOOR_THROTTLED_RATIO = 0.9
+# Lowest setpoint the unit holds at the floor: at 20 W or less it cut its output
+# and read 0 W of panels within 7 s, 25 W ran for a minute (#1087).
+_FLOOR_PASSTHROUGH_MIN_W = 25
+# How long a 0 W panel reading, or the pack helping, is taken as passing (#1087).
+_FLOOR_DOUBT_HOLD_S = 120
 # AC-coupled models with a PV-IN AC port (#529): an AC PV inverter feeds the
 # unit, reported as negative gridOffPower2 while pvacSwitch=1. Same flow as the
 # 800's DC PV: into the pack first, the rest out of the AC port.
@@ -279,6 +287,32 @@ def _reported_capacity_kwh(packs: list[dict], pack_count: int | None) -> float |
     if len(set(serials)) != len(serials):
         return None
     return round(sum(capacities), 2)
+
+
+def _pack_power_w(
+    packs: list[dict], pack_count: int | None, battery_power: float
+) -> float | None:
+    """Return the power at the cells, + charge / - discharge, or None if incomplete.
+
+    ``battery_power`` reads the same as the AC port (#556). The packs meter the
+    cells, but without a sign: it comes from each pack's own current, because
+    near full one pack can discharge into another, else from ``battery_power``.
+    """
+    if not packs or (pack_count is not None and pack_count != len(packs)):
+        return None
+    total = 0
+    for pack in packs:
+        power = pack.get("power")
+        if power is None:
+            return None
+        # int16, sent as signed or as its unsigned two's complement.
+        current = pack.get("batcur") or 0
+        sign = (current - 65536 if current > 32767 else current) or battery_power
+        if power and not sign:
+            return None
+        total += abs(power) if sign > 0 else -abs(power)
+    return total
+
 
 # Numeric per-pack sensor fields. Each becomes a sensor entity per pack; sn /
 # model / state ride along as attributes on the SoC sensor (see PackFieldSensor).
@@ -567,6 +601,8 @@ class ZendureLocalDriver(BatteryDriver):
         self._pv_in = False
         # Monotonic start of the current held-idle stretch (#633), None if not idle.
         self._idle_since: float | None = None
+        # Monotonic start of the doubtful panel readings at min SOC (#1087).
+        self._floor_doubt_since: float | None = None
         # Monotonic time of the last status-LED refresh, None until the first poll.
         self._lamp_refreshed_at: float | None = None
         self._sn: Optional[str] = None  # populated from first GET response
@@ -598,6 +634,7 @@ class ZendureLocalDriver(BatteryDriver):
             has_daily_energy_counters=False,
             setpoint_confirm_reliable=False,  # HTTP report echoes the previous limit for ~2 s
             independent_power_planes=False,  # AC and cell power read identical (#556)
+            dc_power_measured=True,      # sum of the packs, battery_dc_power
             actuator_latency_s=3.0,      # HTTP write + ~2-3 s engage/echo latency
             cell_voltage_profile=LFP_CELL_VOLTAGE_PROFILE,  # publishes max_cell_voltage
         )
@@ -760,7 +797,7 @@ class ZendureLocalDriver(BatteryDriver):
             snapshot = {
                 k: v for k, v in snapshot.items()
                 if k in keys
-                or k in ("max_charge_power", "battery_total_energy", DELIVERED_AC_POWER_KEY, "soc_status")
+                or k in ("max_charge_power", "battery_total_energy", DELIVERED_AC_POWER_KEY, BATTERY_DC_POWER_KEY, "soc_status")
                 or _PACK_KEY_RE.match(k)
             }
 
@@ -769,17 +806,14 @@ class ZendureLocalDriver(BatteryDriver):
     async def _maybe_deep_standby(self, props: dict) -> None:
         """Full standby once the device has held a 0 W setpoint for 15 min (#633).
 
-        Judged on the fresh report, so it also arms after a restart. Only the
-        plain idle hold of an AC-only unit qualifies: no pack or solar power, off-grid port off
-        (#882 loads), not calibrating. Once written the report shows smartMode=0,
-        which ends the stretch, so it fires once per idle period.
+        Judged on the fresh report, so it also arms after a restart. Any plain
+        idle hold qualifies: no pack or solar power, off-grid port off (#882 loads),
+        not calibrating. PV units wake their MPPT on their own at dawn while still
+        in smartMode=0. Once written the report shows smartMode=0, which ends the
+        stretch, so it fires once per idle period.
         """
         held_idle = (
             not self._shutting_down
-            # ponytail: AC-only units, as in Gielz's package; whether PV keeps
-            # charging in full standby is untested, extend once someone checks.
-            and self._model in _AC_COUPLED_MODELS
-            and not self._pv_in
             and props.get("acMode") == _AC_MODE_DISCHARGE
             and props.get("outputLimit") == 0
             and props.get("smartMode") == 1
@@ -916,6 +950,9 @@ class ZendureLocalDriver(BatteryDriver):
         pack_in = props.get("packInputPower", 0)
         out_pack = props.get("outputPackPower", 0)
         snapshot["battery_power"] = out_pack - pack_in
+        snapshot[BATTERY_DC_POWER_KEY] = _pack_power_w(
+            packs, props.get("packNum"), out_pack - pack_in
+        )
 
         # battery_power is cell-side: on a unit with PV on its own DC bus it reads
         # "charging" from the sun with nothing crossing the AC port, so consumers
@@ -1176,7 +1213,36 @@ class ZendureLocalDriver(BatteryDriver):
         solar = data.get("solar_power")
         if not isinstance(solar, (int, float)) or isinstance(solar, bool):
             return None
-        return max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+        passthrough = max(0, int(solar) - _FLOOR_PASSTHROUGH_MARGIN_W)
+        # After a setpoint change the unit throttles its panels to the setpoint for
+        # about a minute (#1087). Such a reading is no measure of the sun, so keep
+        # the current output while the pack adds nothing to it.
+        output = -(self.net_power_from_data(data) or 0)
+        battery = data.get("battery_power")
+        pack_idle = battery is not None and battery >= 0
+        soc, own_floor = data.get("battery_soc"), data.get("min_soc")
+        if output > 0 and soc is not None and own_floor is not None and soc <= own_floor:
+            # At its own min SOC the unit gives what its panels give and leaves the
+            # pack alone, so ask for more than the sun: asking for less throttles
+            # the panels, and the reading then hides the sun that is lost (#1087).
+            if solar > 0 and pack_idle:
+                self._floor_doubt_since = None
+            elif self._floor_doubt_since is None:
+                self._floor_doubt_since = time.monotonic()
+            doubt = self._floor_doubt_since
+            if doubt is None or time.monotonic() - doubt < _FLOOR_DOUBT_HOLD_S:
+                return max(0, int(solar)) + _FLOOR_PASSTHROUGH_MIN_W
+        else:
+            self._floor_doubt_since = None
+        if output > 0 and pack_idle and solar >= _FLOOR_THROTTLED_RATIO * output:
+            passthrough = max(passthrough, output)
+        # While running, a dip in the sun lowers the output no further than the unit
+        # can hold: it follows the panels below the setpoint without using the pack.
+        if output > 0 and (
+            solar >= _FLOOR_PASSTHROUGH_MIN_W or (solar > 0 and pack_idle)
+        ):
+            passthrough = max(passthrough, _FLOOR_PASSTHROUGH_MIN_W)
+        return passthrough if passthrough >= _FLOOR_PASSTHROUGH_MIN_W else 0
 
     @property
     def control_dependency_keys(self) -> frozenset:
@@ -1186,8 +1252,12 @@ class ZendureLocalDriver(BatteryDriver):
         # control dependencies they would never be polled, net_power_from_data
         # would always return None, the skip would never fire, and the device
         # would be rewritten every PD cycle for nothing.
-        # solar_power feeds floor_passthrough_w even with its entity disabled.
-        return frozenset({"ac_mode", "input_limit", "output_limit", "solar_power"})
+        # solar_power, battery_power and min_soc feed floor_passthrough_w even if
+        # disabled.
+        return frozenset({
+            "ac_mode", "input_limit", "output_limit", "solar_power", "battery_power",
+            "min_soc",
+        })
 
     # --- concrete methods (not on BatteryDriver ABC) ------------------------
     # These mirror the Marstek-side concrete API so the coordinator can call
@@ -1268,6 +1338,9 @@ class ZendureLocalDriver(BatteryDriver):
 
     async def _post_write(self, properties: dict) -> bool:
         """POST /properties/write with the given property dict."""
+        if self.read_only:
+            # Also the poll's own writes: status LED refresh, full standby.
+            return False
         if not self._sn:
             _LOGGER.warning(
                 "Zendure POST /properties/write: device SN unknown — call connect() first"

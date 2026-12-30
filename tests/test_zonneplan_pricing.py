@@ -11,6 +11,9 @@ from custom_components.omnibattery.const import DEFAULT_ZONNEPLAN_EXPORT_BONUS_E
 from custom_components.omnibattery.pricing import calculations
 from custom_components.omnibattery.pricing.engine import PricingManager
 
+# EPEX 0.10 plus the purchase fee without VAT, plus 10%
+DAYLIGHT_2027 = (0.10 + 0.02 / 1.21) * 1.10
+
 
 def entry(start="2999-01-01T12:00:00", end="2999-01-01T12:15:00", amount=3579015, excluded=None):
     result = dict(start_date=start, end_date=end, price_tax_included={"amount": amount})
@@ -114,8 +117,24 @@ def test_zonneplan_bare_epex_derivation():
     assert calculations.zonneplan_bare_epex(-0.0042) == pytest.approx(-0.02)
 
 
+@pytest.mark.parametrize(
+    "year, epex, sun_bonus, expected",
+    [
+        (2027, 0.01, False, (0.01 + 0.02 / 1.21) / 2),  # raised to the minimum
+        (2027, 0.05, False, 0.05),  # already above it
+        (2027, -0.001, False, -0.001),  # no minimum at negative prices
+        (2027, 0.01, True, (0.01 + 0.02 / 1.21) * 1.10),
+        (2029, 0.0, False, 0.01 / 1.21),
+        (2030, 0.01, False, 0.01),  # the minimum has ended
+    ],
+)
+def test_statutory_minimum_export_price(year, epex, sun_bonus, expected):
+    price = calculations.zonneplan_export_price(epex, datetime(year, 1, 1), sun_bonus=sun_bonus)
+    assert price == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("explicit_export_type", [None, "zonneplan"])
-@pytest.mark.parametrize("bonus_enabled, expected_export_price", [(False, 0.100), (True, 0.132)])
+@pytest.mark.parametrize("bonus_enabled, expected_export_price", [(False, 0.100), (True, DAYLIGHT_2027)])
 def test_independent_export_curve_uses_shared_dispatch(
     explicit_export_type, bonus_enabled, expected_export_price
 ):
@@ -147,7 +166,7 @@ def test_independent_export_curve_uses_shared_dispatch(
     "start, end, expected",
     [
         ("2999-01-01T07:00:00", "2999-01-01T07:15:00", 0.100),
-        ("2999-01-01T12:00:00", "2999-01-01T12:15:00", 0.132),
+        ("2999-01-01T12:00:00", "2999-01-01T12:15:00", DAYLIGHT_2027),
         ("2999-01-01T19:00:00", "2999-01-01T19:15:00", 0.100),
     ],
 )
@@ -173,12 +192,12 @@ def test_export_bonus_only_applies_between_sunrise_and_sunset(start, end, expect
 @pytest.mark.parametrize(
     "excl_amount, expected",
     [
-        (79000, 0.011),    # EPEX -0.01: bare_epex + 0.02 = +0.01 > 0 -> (0.01) * 1.10 = +0.011
-        (-42000, -0.02),   # EPEX -0.02: bare_epex + 0.02 = 0.00 <= 0 -> no bonus, bare EPEX -0.02
-        (-163000, -0.03),  # EPEX -0.03: bare_epex + 0.02 = -0.01 < 0 -> no bonus, bare EPEX -0.03
+        (79000, (-0.01 + 0.02 / 1.21) * 1.10),  # EPEX -0.01: positive with the fee -> plus 10%
+        (-42000, -0.02 + 0.02 / 1.21),  # EPEX -0.02: negative with the fee -> only the fee
+        (-163000, -0.03 + 0.02 / 1.21),  # EPEX -0.03: idem
     ],
 )
-def test_export_bonus_requires_positive_excluded_price_plus_fixed_part(excl_amount, expected):
+def test_only_the_fee_is_refunded_when_epex_plus_fee_is_negative(excl_amount, expected):
     controller = SimpleNamespace(
         price_integration_type="zonneplan", price_sensor="sensor.import",
         export_price_sensor="sensor.export", export_price_integration_type="zonneplan",
@@ -217,8 +236,8 @@ def test_battery_export_curve_receives_bonus_in_daylight_and_bare_epex_at_night(
         SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller
     )
     horizon = datetime(2999, 1, 2)
-    # Both solar and battery export receive the bonus during sun hours (0.132)
-    assert manager.get_future_export_price_slots(horizon)[0].price == pytest.approx(0.132)
+    # Both solar and battery export receive the bonus during sun hours
+    assert manager.get_future_export_price_slots(horizon)[0].price == pytest.approx(DAYLIGHT_2027)
     # Night export receives bare EPEX (0.100)
     assert manager.get_future_export_price_slots(horizon)[1].price == pytest.approx(0.100)
 
@@ -271,6 +290,30 @@ def test_legacy_entries_without_tax_excluded_keep_price_without_bonus():
     assert len(slots) == 1
     # Keeps original price_tax_included with no bonus added
     assert slots[0].price == pytest.approx(0.2518481)
+
+
+@pytest.mark.parametrize("bonus, expected", [(False, [0.2518481, 0.100]), (True, [0.2838481, DAYLIGHT_2027])])
+def test_the_older_hourly_sensor_switches_to_bare_epex_too(bonus, expected):
+    """*Current electricity tariff* lists the tax-excluded price under another name."""
+    controller = SimpleNamespace(
+        price_integration_type="zonneplan", price_sensor="sensor.import",
+        export_price_sensor="sensor.export", export_price_integration_type="zonneplan",
+        zonneplan_export_bonus_enabled=bonus,
+        _consumption_tracker=SimpleNamespace(
+            calculate_sunrise=lambda _day: 8.0, calculate_sunset=lambda _day: 18.0
+        ),
+        _price_data_status="ok",
+    )
+    forecast = [
+        {"start_date": f"{day}T12:00:00", "electricity_price": 2518481, "electricity_price_excl_tax": 1410000}
+        for day in ("2026-12-31", "2027-01-01")
+    ]
+    state = SimpleNamespace(state="0.25", attributes={"forecast": forecast})
+    manager = PricingManager(SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller)
+    manager._now = lambda: datetime(2026, 12, 31, 10, 0)
+
+    slots = manager.get_future_export_price_slots(datetime(2027, 1, 2))
+    assert [slot.price for slot in slots] == pytest.approx(expected)
 
 
 def test_new_year_eve_transition_from_net_metering_to_bare_epex():
@@ -493,3 +536,63 @@ async def test_setup_and_options_validate_and_save_zonneplan(options, valid, bon
         assert result.get("errors", {}) == {}
     else:
         assert result["errors"]["price_sensor"] == "no_price_data"
+
+
+@pytest.mark.parametrize("bonus_enabled, day_expected", [(True, DAYLIGHT_2027), (False, 0.100)])
+def test_zonneplan_export_ignores_return_price_and_memoizes_sun_times(bonus_enabled, day_expected):
+    """Derive bare EPEX, ignore return_price, and memoize sunrise/sunset per date."""
+    sunrise_calls = []
+    sunset_calls = []
+
+    def calc_sunrise(day):
+        sunrise_calls.append(day)
+        return 8.0
+
+    def calc_sunset(day):
+        sunset_calls.append(day)
+        return 18.0
+
+    controller = SimpleNamespace(
+        price_integration_type="zonneplan",
+        price_sensor="sensor.import",
+        export_price_sensor="sensor.export",
+        export_price_integration_type="zonneplan",
+        zonneplan_export_bonus_enabled=bonus_enabled,
+        _consumption_tracker=SimpleNamespace(
+            calculate_sunrise=calc_sunrise,
+            calculate_sunset=calc_sunset,
+        ),
+        _price_data_status="ok",
+    )
+    # Intentionally set return_price to 0.120 at night (epex + 0.02) as zonneplan_one 2026.12.0 does:
+    # Omnibattery must still use bare EPEX (0.100) at night.
+    day_1 = entry("2999-01-01T12:00:00", "2999-01-01T12:15:00", amount=2518481, excluded=1410000)
+    day_1.update(return_price=0.132, bonus_active=True)
+    day_2 = entry("2999-01-01T12:15:00", "2999-01-01T12:30:00", amount=2518481, excluded=1410000)
+    day_2.update(return_price=0.132, bonus_active=True)
+    night = entry("2999-01-01T22:00:00", "2999-01-01T22:15:00", amount=2518481, excluded=1410000)
+    night.update(return_price=0.120, bonus_active=False)
+
+    state = SimpleNamespace(
+        state="0.2518481",
+        attributes={"forecast": [day_1, day_2, night]},
+    )
+    manager = PricingManager(SimpleNamespace(states=SimpleNamespace(get=lambda _: state)), controller)
+    slots = manager.get_future_export_price_slots(datetime(2999, 1, 2))
+    assert [s.price for s in slots] == pytest.approx([day_expected, day_expected, 0.100])
+    # Memoized per date: 1 sunrise + 1 sunset call across all 3 slots on 2999-01-01.
+    if bonus_enabled:
+        assert len(sunrise_calls) == 1
+        assert len(sunset_calls) == 1
+
+
+def test_zonneplan_2026_12_standalone_epex_and_return_sensors_rejected():
+    """Standalone current_epex_price / current_return_price lack forecast and are rejected."""
+    from custom_components.omnibattery.config_flow import _validate_price_sensor
+
+    for attrs in (
+        {"next_quarter": 0.10, "unit_of_measurement": "€/kWh"},
+        {"bonus_active": True, "next_quarter": 0.132, "unit_of_measurement": "€/kWh"},
+    ):
+        hass = SimpleNamespace(states=SimpleNamespace(get=lambda _, a=attrs: SimpleNamespace(attributes=a)))
+        assert _validate_price_sensor(hass, "sensor.zonneplan_current_epex_price", "zonneplan") == "no_price_data"

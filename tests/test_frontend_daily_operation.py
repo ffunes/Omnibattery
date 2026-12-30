@@ -1,5 +1,6 @@
 """Static contracts for Daily Operation rendering decisions."""
 
+import re
 from pathlib import Path
 
 
@@ -24,6 +25,29 @@ def test_daily_operation_action_colours_follow_the_visual_contract():
     assert 'discharge: "var(--daily-op-discharge)"' in panel
     assert 'item.decision === "not_needed" ? "not-needed" : "neutral"' in panel
     assert "const baseAction = item.solarWindow" in panel
+
+
+def test_lines_are_drawn_over_the_action_blocks_and_under_the_price_labels():
+    # Under the blocks, a line takes their tint and no longer matches its legend.
+    panel = PANEL.read_text(encoding="utf-8")
+
+    def layer(cls):
+        return int(re.search(rf"\n      \.{cls} {{[^}}]*z-index: (\d+)", panel).group(1))
+
+    assert layer("daily-op-grid") < layer("daily-op-svg") < layer("daily-op-price-scale")
+
+
+def test_plot_stretches_with_the_card():
+    # 190 px is only the least the stage takes; a fixed height anywhere in the
+    # stack leaves a taller card with the same small chart.
+    panel = PANEL.read_text(encoding="utf-8")
+
+    def rule(cls):
+        return re.search(rf"\n      \.{cls} {{([^}}]*)}}", panel).group(1)
+
+    assert "height: 100%; min-height: 190px;" in rule("daily-op-stage")
+    for cls in ("daily-op-svg", "daily-op-grid", "daily-op-cell", "daily-op-yaxis", "daily-op-soc-axis", "daily-op-price-scale"):
+        assert not re.search(r"height: \d+px", rule(cls)), cls
 
 
 def test_disabled_charge_delay_suppresses_stale_clock_markers():
@@ -100,8 +124,8 @@ def test_solar_forecast_needs_a_sustained_zero_run_before_erasing_the_day():
 def test_daily_forecast_rows_open_the_configured_forecast_entities():
     panel = PANEL.read_text(encoding="utf-8")
 
-    assert "this._r.dForecastRow = rows[6];" in panel
-    assert "this._r.dRemainingRow = rows[7];" in panel
+    assert "this._r.dForecastRow = rows[7];" in panel
+    assert "this._r.dRemainingRow = rows[8];" in panel
     assert "this._linkMoreInfo(this._r.dForecastRow, cfg.solar_forecast_entity);" in panel
     assert (
         "this._linkMoreInfo(this._r.dRemainingRow, cfg.solar_forecast_remaining_entity);"
@@ -216,3 +240,13 @@ def test_a_battery_held_in_reserve_has_its_own_cell_legend_and_label():
     assert "ref.holdLegend.hidden = !snapshot.holdSeen;" in panel
     assert panel.count('this._t("dailyOperationHold")') == 3  # legend, tip, aria
     assert panel.count("dailyOperationHold: ") == 6  # one per language
+
+
+def test_the_plan_comes_right_after_the_status_card():
+    panel = PANEL.read_text(encoding="utf-8")
+    layout = panel[panel.index("  _renderResumen() {"):]
+    layout = layout[: layout.index("\n  }\n")]
+    order = [layout.index(card) for card in (
+        "c.soc]", "c.dailyOperation]", "c.flow]", "c.savings]", "c.daily]", "c.weekly]", "c.mini]", "c.power]",
+    )]
+    assert order == sorted(order)
