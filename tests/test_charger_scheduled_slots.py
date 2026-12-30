@@ -218,6 +218,7 @@ async def test_ws_set_charger_slots_updates_entry_and_re_evaluates_manager(monke
     monkeypatch.setattr(manager, "_grid_w", lambda: 0.0)
     monkeypatch.setattr(manager, "_battery_w", lambda: 0.0)
     monkeypatch.setattr(manager, "_system_soc", lambda: 50.0)
+    monkeypatch.setattr(manager, "_clear_repair", lambda *_: None)
     hass.data[DOMAIN] = {"e1": {"controller": controller}}
     controller._ev_charging_mgr = manager
 

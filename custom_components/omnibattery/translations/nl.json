@@ -86,6 +86,20 @@
       "title": "Lader {charger} weigert opdrachten",
       "description": "Omnibattery kon zijn limiet meerdere keren achter elkaar niet toepassen op {charger}. Het houdt de laatst geaccepteerde limiet aan en probeert opnieuw met toenemende wachttijd. Controleer de lader en de integratie."
     },
+    "charger_phase_missing": {
+      "title": "De fase van {charger} ontbreekt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Kies de fase van {charger}",
+            "description": "Driefasenbeveiliging is ingeschakeld, maar {charger} is een eenfasige lader zonder ingestelde fase, dus er geldt geen faselimiet voor de auto. Kies de fase waarop de lader is aangesloten.",
+            "data": {
+              "phase": "Fase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP-server kan niet starten",
       "description": "Poort {port} is niet beschikbaar ({error}). De batterijen werken door; OCPP-laders blijven offline tot de poort vrij is en de integratie opnieuw is geladen."

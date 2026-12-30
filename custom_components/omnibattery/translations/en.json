@@ -86,6 +86,20 @@
       "title": "EV charger {charger} is rejecting orders",
       "description": "Omnibattery could not apply its limit to {charger} several times in a row. It keeps the last accepted limit and retries with a growing delay. Check the charger and its integration."
     },
+    "charger_phase_missing": {
+      "title": "The phase of {charger} is missing",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Choose the phase of {charger}",
+            "description": "Three-phase protection is on, but {charger} is a single-phase charger with no phase set, so no phase limit applies to the car. Choose the phase the charger is connected to.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP server cannot start",
       "description": "Port {port} is not available ({error}). Batteries keep working; OCPP chargers stay offline until the port is free and the integration is reloaded."

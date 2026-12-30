@@ -13,10 +13,17 @@ from __future__ import annotations
 
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
-from .const import DOMAIN
+from .const import DOMAIN, PHASE_VALUES
 
 
 def _driver_for(hass: HomeAssistant, device_key: str) -> Any:
@@ -70,10 +77,40 @@ class ExcludedTwinRepairFlow(ConfirmRepairFlow):
         return await super().async_step_confirm(user_input)
 
 
+class ChargerPhaseRepairFlow(ConfirmRepairFlow):
+    """Ask for the phase of a single-phase charger and save it there."""
+
+    def __init__(self, entry_id: str, charger_key: str) -> None:
+        self._entry_id = entry_id
+        self._charger_key = charger_key
+
+    async def async_step_confirm(self, user_input: dict[str, str] | None = None):
+        result = await super().async_step_confirm(user_input)
+        if user_input is None:
+            result["data_schema"] = vol.Schema({vol.Required("phase"): SelectSelector(
+                SelectSelectorConfig(
+                    options=[SelectOptionDict(value=p, label=p.upper()) for p in PHASE_VALUES],
+                    mode=SelectSelectorMode.DROPDOWN,
+                ))})
+        elif (entry := self.hass.config_entries.async_get_entry(self._entry_id)) is not None:
+            chargers = [
+                {**c, "phase": user_input["phase"]}
+                if c.get("charger_key") == self._charger_key else c
+                for c in entry.data.get("chargers", [])
+            ]
+            self.hass.config_entries.async_update_entry(
+                entry, data={**entry.data, "chargers": chargers}
+            )
+        return result
+
+
 async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, str | int | float | None] | None
 ) -> RepairsFlow:
     data = data or {}
     if issue_id.startswith("charger_duplicate_excluded_"):
         return ExcludedTwinRepairFlow(str(data.get("entry_id") or ""), str(data.get("sensor") or ""))
+    if issue_id.startswith("charger_phase_missing_"):
+        return ChargerPhaseRepairFlow(
+            str(data.get("entry_id") or ""), str(data.get("charger_key") or ""))
     return DriverIssueRepairFlow(str(data.get("device_key") or ""))

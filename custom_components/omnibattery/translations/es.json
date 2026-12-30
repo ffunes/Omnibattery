@@ -86,6 +86,20 @@
       "title": "El cargador {charger} rechaza las órdenes",
       "description": "Omnibattery no ha podido aplicar su límite a {charger} varias veces seguidas. Mantiene el último límite aceptado y reintenta con espera creciente. Revisa el cargador y su integración."
     },
+    "charger_phase_missing": {
+      "title": "Falta la fase de {charger}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Elige la fase de {charger}",
+            "description": "La protección trifásica está activa, pero {charger} es un cargador monofásico sin fase asignada, así que el coche no respeta ningún límite de fase. Elige la fase a la que está conectado el cargador.",
+            "data": {
+              "phase": "Fase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "El servidor OCPP no puede arrancar",
       "description": "El puerto {port} no está disponible ({error}). Las baterías siguen funcionando; los cargadores OCPP quedan desconectados hasta liberar el puerto y recargar la integración."

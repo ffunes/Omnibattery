@@ -86,6 +86,20 @@
       "title": "Ladegerät {charger} lehnt Befehle ab",
       "description": "Omnibattery konnte seine Grenze mehrmals hintereinander nicht auf {charger} anwenden. Es behält die zuletzt akzeptierte Grenze und versucht es mit wachsender Wartezeit erneut. Ladegerät und Integration prüfen."
     },
+    "charger_phase_missing": {
+      "title": "Die Phase von {charger} fehlt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Phase von {charger} wählen",
+            "description": "Der Dreiphasenschutz ist aktiviert, aber {charger} ist ein einphasiges Ladegerät ohne eingestellte Phase. Für das Auto gilt daher keine Phasengrenze. Wähle die Phase, an der das Ladegerät angeschlossen ist.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP-Server kann nicht starten",
       "description": "Port {port} ist nicht verfügbar ({error}). Die Batterien arbeiten weiter; OCPP-Ladegeräte bleiben offline, bis der Port frei ist und die Integration neu geladen wird."
