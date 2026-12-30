@@ -1,9 +1,9 @@
 """Conversion efficiency per power level, measured from normal operation.
 
-Observation only: nothing in the control loop reads it. Each battery that
-measures its AC port and its cells separately (``dc_power_measured``) adds the
-energy of both sides to the band of its AC power. Shown in the diagnostics
-download, with the powers where each battery loses least.
+Each battery that measures its AC port and its cells separately
+(``dc_power_measured``) adds the energy of both sides to the band of its AC
+power. The powers where each battery loses least decide how a charge is shared
+(``control/power_distribution.py``); the diagnostics download shows them.
 """
 from __future__ import annotations
 

@@ -162,8 +162,8 @@ A driver chooses the cadence for each `ReadGroup`. During a real command change,
 
 | Module | Class or public helpers | Role in the pipeline |
 |---|---|---|
-| `power_distribution.py` | `PowerDistribution` | Selects the minimum useful battery set and allocates charge or discharge within limits. |
-| `charge_order.py` | `charge_order()`, `charge_allocation_weights()` | Orders mixed AC/DC fleets and weights charging by remaining capacity. |
+| `power_distribution.py` | `PowerDistribution` | Selects the batteries that take part and allocates charge or discharge within limits. |
+| `charge_order.py` | `charge_order()`, `ChargeTurns` | Orders the fleet for charging, and keeps whose turn it is to go first. |
 | `residual_load.py` | `residual_demand_w()`, `apply_guards()`, `guards_pending()` | Reconstructs uncovered load and applies the shared guard pipeline. |
 | `phase_power_limit.py` | `PhasePowerLimiter`, `PhaseSensorReading` | Constrains final allocations from per-phase current measurements. |
 | `pack_soc.py` | `pack_socs()`, `soc_vs_ceiling()`, `control_vmax()` | Normalizes pack-level SOC and cell-voltage decisions. |

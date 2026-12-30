@@ -3627,7 +3627,7 @@
       "charge_priority": {
         "name": "Laadvolgorde",
         "state": {
-          "automatic": "Automatisch (op laadduur)"
+          "automatic": "Automatisch (leegste eerst, om beurten)"
         }
       },
       "observed_charge_priority": {

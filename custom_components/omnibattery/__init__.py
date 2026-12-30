@@ -258,6 +258,7 @@ from .const import (
 from .infra.lifecycle import is_reload_pending
 from .control.autonomous_mode import GRID_TARGET_W, AutonomousBatteryModeManager
 from .control.charge_delay import ChargeDelayManager, _plan_owns_delay
+from .control.charge_order import ChargeTurns
 from .control import observed_priority, offgrid_former
 from .control.residual_load import apply_guards, guards_pending
 from .drivers.base import (
@@ -1563,6 +1564,7 @@ class ChargeDischargeController:
         self._savings_tracker = None
         self._directional_energy = None
         self._power_profile = None
+        self._charge_turns = None
         self._power_timing = None
         self._accumulation_frozen = False
         self._daily_operation_timeline = None
@@ -14031,7 +14033,12 @@ async def _async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, opened: li
         controller._directional_energy = DirectionalEnergyTracker(hass, controller)
         await controller._directional_energy.async_load()
 
-    # Efficiency per power level, for the diagnostics download only.
+    # Whose turn it is to charge first.
+    if len(coordinators) > 1:
+        controller._charge_turns = ChargeTurns(hass, entry.entry_id)
+        await controller._charge_turns.async_load()
+
+    # Efficiency per power level, for the charge split and the diagnostics download.
     profiled = [c for c in coordinators if c.capabilities.dc_power_measured]
     if profiled:
         controller._power_profile = PowerProfile(hass, entry.entry_id)
@@ -14631,6 +14638,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         power_profile = getattr(controller, "_power_profile", None)
         if power_profile is not None:
             await _persist("battery power profile", power_profile.async_save)
+
+        charge_turns = getattr(controller, "_charge_turns", None)
+        if charge_turns is not None:
+            await _persist("charge turns", charge_turns.async_save)
 
         power_timing = getattr(controller, "_power_timing", None)
         if power_timing is not None:

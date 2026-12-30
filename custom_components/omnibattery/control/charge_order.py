@@ -1,26 +1,14 @@
-"""Which battery is filled first, and how much of the surplus each one gets.
+"""Which battery is filled first.
 
-Two different questions, kept apart on purpose:
+The one named in *Charge priority* always goes first. Behind it, or without a
+name, the batteries take turns: the emptiest leads, and it keeps the lead until
+it is :data:`TURN_YIELD_SOC` points ahead of another one. Without the turns the
+same battery would lead every low-sun day, because the fleet is level again each
+morning, and the others would never charge.
 
-* :func:`charge_order` decides who has to *start* first, which matters while
-  the surplus is too small to activate every battery.
-* :func:`charge_allocation_weights` decides how a surplus large enough for
-  several of them is split, and the answer is the room each has left rather
-  than its power rating.
+How the power is split among them is decided in ``control/power_distribution.py``.
 
-Sharing by power rating is the wrong shape for charging. Charge power differs by
-an order of magnitude between an AC battery and a hybrid inverter, so the
-proportional share hands the slow one the smaller slice -- while it is the one
-needing the most hours to finish. Observed: a 2.5 kW battery offered 1053 W of a
-4 kW surplus beside a 7 kW inverter taking 2947 W; the inverter full by early
-afternoon and the other still at 52 % at sunset with a kilowatt going to the
-grid. Shares proportional to the room left aim every battery at the same finish
-time, which is the earliest any of them can be done. Discharge is untouched:
-there the question is who can deliver now, and the power rating answers it.
-
-The order follows the day. With sun enough for all of them, the battery needing
-the most hours goes first, because it is the one at risk of not finishing. On a
-day the forecast cannot fill them, the DC-coupled one leads instead: its
+On a day the forecast cannot fill them, the DC-coupled one leads instead: its
 photovoltaic input never leaves DC, so scarce kilowatt-hours lose the least
 there.
 
@@ -43,15 +31,70 @@ Two things about "scarce" that cost real time on the reference installation:
 from __future__ import annotations
 
 import logging
+import time
 from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from ..const import SCARCITY_HYSTERESIS_KWH
+from ..const import DOMAIN, SCARCITY_HYSTERESIS_KWH
 from ..drivers.base import can_take_setpoint
 from ..solar_forecast import read_remaining_solar_kwh
 
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
 _LOGGER = logging.getLogger(__name__)
+
+_STORE_VERSION = 1
+_SAVE_DELAY_S = 300.0
+
+# The battery leading the charge hands over once it is this far ahead of the
+# emptiest one (SOC points).
+TURN_YIELD_SOC = 10.0
+# Closer than this to the emptiest one is a tie: the one that has gone longest
+# without charging leads.
+TURN_TIE_SOC = 5.0
+# With no battery charging for this long, the next charge starts a new turn.
+TURN_SESSION_GAP_S = 4 * 3600.0
+
+
+class ChargeTurns:
+    """Which battery leads the charge, kept across restarts."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        self._store: Store = Store(hass, _STORE_VERSION, f"{DOMAIN}.{entry_id}.charge_turns")
+        self.holder: str | None = None  # device_key
+        self.last_charged: dict[str, float] = {}  # device_key -> epoch seconds
+        self._save_pending = False
+
+    async def async_load(self) -> None:
+        """Restore the turn; a bad file must not stop setup."""
+        try:
+            data = await self._store.async_load()
+            if data:
+                self.last_charged = {key: float(at) for key, at in data["last_charged"].items()}
+                self.holder = data["holder"]
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Could not load the charge turns")
+
+    async def async_save(self) -> None:
+        """Write the turn now."""
+        await self._store.async_save(self._to_save())
+
+    def _to_save(self) -> dict[str, Any]:
+        self._save_pending = False
+        return {"holder": self.holder, "last_charged": dict(self.last_charged)}
+
+    def charged(self, batteries) -> None:
+        """Note that these batteries are charging now."""
+        if not batteries:
+            return
+        self.last_charged |= dict.fromkeys((c.device_key for c in batteries), time.time())
+        if not self._save_pending:
+            self._save_pending = True
+            self._store.async_delay_save(self._to_save, _SAVE_DELAY_S)
 
 
 def _is_dc_coupled(coordinator) -> bool:
@@ -108,46 +151,6 @@ def battery_remaining_kwh(coordinator, controller=None):
         return None
     ceiling = charge_ceiling_soc(coordinator, controller)
     return max(0.0, capacity * (ceiling - float(soc)) / 100.0)
-
-
-def time_to_full_h(controller, coordinator) -> float:
-    """Hours of charging at full power before this battery is done.
-
-    The criterion that decides which battery has to start first. Charge power
-    differs by an order of magnitude across a mixed fleet, so ordering by state
-    of charge says nothing about who is at risk of not finishing before the sun
-    goes.
-    """
-    remaining = battery_remaining_kwh(coordinator, controller)
-    if remaining is None:
-        return 0.0
-    limit = controller._battery_power_limit(coordinator, True)
-    if limit <= 0:
-        return 0.0
-    return remaining / (limit / 1000.0)
-
-
-def charge_allocation_weights(batteries, limits, controller=None) -> dict:
-    """What each battery's share of a charge surplus is measured against.
-
-    The room it has left, so the fleet finishes together rather than the fastest
-    one finishing first and the slowest running out of daylight. Falls back to
-    the power limits -- the previous behaviour -- when the room cannot be worked
-    out for *every* battery: a mixed sum of watt-hours and watts is not a
-    weaker answer, it is a meaningless one.
-
-    ``controller`` supplies the charge ceiling (see :func:`charge_ceiling_soc`).
-    """
-    weights = {}
-    for coordinator in batteries:
-        remaining = battery_remaining_kwh(coordinator, controller)
-        if remaining is None:
-            return dict(limits)
-        weights[coordinator] = remaining * 1000.0
-    if sum(weights.values()) <= 0:
-        # Everything full: nothing to weigh, and dividing by it would raise.
-        return dict(limits)
-    return weights
 
 
 def charge_outlook_kwh(controller, now=None):
@@ -242,33 +245,71 @@ def scarce_solar_day(controller, now=None) -> bool:
     return scarce
 
 
-def charge_order(controller, batteries) -> list:
-    """Batteries in the order they should be filled.
+def _soc(coordinator) -> float:
+    """State of charge; unknown sorts with the full ones."""
+    soc = (coordinator.data or {}).get("battery_soc")
+    return 100.0 if soc is None else float(soc)
 
-    Ample sun: longest time to full first -- that battery is the one at risk of
-    not finishing, and the others can catch up in the time it needs anyway.
 
-    Scarce sun: the DC-coupled one first, because the kilowatt-hours that do
-    arrive are worth putting where the least of them is lost to conversion. Once
-    the surplus no longer fits it the day counts as ample again, which is how an
-    AC-coupled battery gets served without the hybrid ever being told to stand
-    down.
+def _named(controller) -> str:
+    return (getattr(controller, "charge_priority", "") or "").strip()
 
-    A nominated battery overrides both.
+
+def _turn_holder(controller, batteries, scarce):
+    """The battery whose turn it is to lead among these, or None without any.
+
+    The named one takes no turns, it always leads. On a scarce day the turn is
+    among the DC-coupled ones, which go ahead of the rest.
     """
-    named = (getattr(controller, "charge_priority", "") or "").strip()
+    batteries = [c for c in batteries if c.name != _named(controller)]
+    if scarce:
+        batteries = [c for c in batteries if _is_dc_coupled(c)] or batteries
+    if not batteries:
+        return None
+    turns = getattr(controller, "_charge_turns", None)
+    if turns is None:
+        return min(batteries, key=_soc)
+    emptiest = min(map(_soc, batteries))
+    last = turns.last_charged
+    if time.time() - max(last.values(), default=0.0) < TURN_SESSION_GAP_S:
+        for coordinator in batteries:
+            if (
+                coordinator.device_key == turns.holder
+                and _soc(coordinator) - emptiest < TURN_YIELD_SOC
+            ):
+                return coordinator
+    return min(
+        (c for c in batteries if _soc(c) - emptiest < TURN_TIE_SOC),
+        key=lambda c: (last.get(c.device_key, 0.0), _soc(c)),
+    )
+
+
+def take_turn(controller, batteries) -> None:
+    """Record who leads among all the batteries that can charge now."""
+    turns = getattr(controller, "_charge_turns", None)
+    if turns is None:
+        return
+    holder = _turn_holder(controller, batteries, scarce_solar_day(controller))
+    if holder is not None:
+        turns.holder = holder.device_key
+
+
+def charge_order(controller, batteries) -> list:
+    """Batteries in the order they should be filled; moves no turn.
+
+    The named one, then the one whose turn it is, then the emptiest first. On a
+    scarce day the DC-coupled ones go ahead of the others, because the
+    kilowatt-hours that do arrive are worth putting where the least of them is
+    lost to conversion. Once the surplus no longer fits there the day counts as
+    ample again, which is how an AC-coupled battery gets served without the
+    hybrid ever being told to stand down.
+    """
+    named = _named(controller)
     scarce = scarce_solar_day(controller)
-    active = getattr(controller, "_active_charge_batteries", None) or []
-
-    def sort_key(coordinator):
-        chosen = 0 if coordinator.name == named else 1
-        # A battery already charging keeps a small edge, so two of them with
-        # nearly equal claims do not trade places from one cycle to the next.
-        head_start = 1.1 if coordinator in active else 1.0
-        if scarce:
-            efficient = 0 if _is_dc_coupled(coordinator) else 1
-            room = (battery_remaining_kwh(coordinator, controller) or 0.0) * head_start
-            return (chosen, efficient, -room)
-        return (chosen, -time_to_full_h(controller, coordinator) * head_start)
-
-    return sorted(batteries, key=sort_key)
+    holder = _turn_holder(controller, batteries, scarce)
+    return sorted(batteries, key=lambda c: (
+        c.name != named,
+        scarce and not _is_dc_coupled(c),
+        c is not holder,
+        _soc(c),
+    ))
