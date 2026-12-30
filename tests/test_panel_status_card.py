@@ -171,6 +171,11 @@ def test_next_is_empty_with_nothing_to_say_or_without_the_sensor(card):
     assert card(planned=None)["next"] == ""
 
 
+def test_the_next_line_opens_the_planned_action_sensor():
+    source = PANEL.read_text(encoding="utf-8")
+    assert "this._linkMoreInfo(next, this._sysEntityId(K.plannedAction));" in source
+
+
 def test_only_rows_with_something_to_say_show_over_the_fold(card):
     tones = card()["tones"]
     assert tones["neutral"] == []
