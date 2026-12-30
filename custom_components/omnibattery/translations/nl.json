@@ -1930,10 +1930,11 @@
       },
       "chargers": {
         "title": "EV-lader",
-        "description": "Beheer de laadpaal die Omnibattery aanstuurt.",
+        "description": "Beheer de laadpaal die Omnibattery aanstuurt.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Lader",
           "charger_vehicles": "Auto's",
+          "charger_departures": "Vertrektijden",
           "charger_slots": "Geplande tijdvakken",
           "charger_advanced": "Geavanceerde instellingen",
           "charger_remove": "Lader verwijderen"
@@ -1951,9 +1952,17 @@
           "device_id": "Alleen voor de verbinding via entiteiten."
         }
       },
+      "charger_ocpp": {
+        "title": "Lader verbinden",
+        "description": "Vul in de instellingen van de lader dit adres in als OCPP-server:\n\n`{url}`\n\nBijna alle laders zetten hun eigen ID erachter. Vraagt de jouwe om een ID, dan is elke naam goed.\n\nLaders die zich tot nu toe hebben gemeld: **{seen}**\n\nWacht tot de jouwe verschijnt en ga dan verder. Verschijnt hij niet, controleer dan of de lader en Home Assistant in hetzelfde netwerk zitten, of ga verder en typ de ID zelf in.",
+        "menu_options": {
+          "charger_ocpp": "Opnieuw kijken",
+          "charger_edit": "Verder"
+        }
+      },
       "charger_edit": {
         "title": "EV-lader",
-        "description": "Velden waar 'optioneel' bij staat, mogen leeg blijven. De aansturing staat uit tot je die op het tabblad Auto aanzet.",
+        "description": "Velden waar 'optioneel' bij staat, mogen leeg blijven.\n\nNa het opslaan staat een nieuwe lader op alleen monitoren. Wil je dat Omnibattery hem aanstuurt, open dan het tabblad Auto: kies de laadmodus, stel een doel in als je Goedkoopste uren gebruikt, en zet daarna Omnibattery-aansturing aan. Staat de modus op Uit, dan pauzeert het aanzetten van de aansturing de auto.",
         "data": {
           "name": "Naam",
           "current_entity": "Laadstroom (number)",
@@ -1965,7 +1974,6 @@
           "charge_point_id": "OCPP-laadpunt-ID",
           "phases": "Fasen",
           "phase": "Fase (eenfasige lader)",
-          "min_current_a": "Minimale stroom",
           "max_current_a": "Maximale stroom",
           "auth_secret": "OCPP-wachtwoord (optioneel)",
           "outside_grid_meter": "De lader zit buiten de netmeter (de netsensor ziet zijn vermogen niet)"
@@ -1974,15 +1982,14 @@
           "name": "De naam die je op het dashboard ziet.",
           "current_entity": "De entiteit die de laadstroom instelt, in A.",
           "power_sensor": "Het vermogen dat de lader nu opneemt, in W of kW.",
-          "switch_entity": "Aan moet laden betekenen: kies geen pauzeschakelaar. Nodig als de laadstroom geen 0 A accepteert.",
+          "switch_entity": "Aan moet laden betekenen. Een pauzeschakelaar is alleen goed als Omnibattery die zelf heeft ingevuld: het weet dat die andersom werkt. Nodig als de laadstroom geen 0 A accepteert.",
           "status_sensor": "Meldt of er een auto is aangesloten. Zonder deze sensor gaat Omnibattery ervan uit dat er altijd een is.",
           "current_sensor": "De ampères die de auto echt opneemt. Zonder deze sensor worden ze uit het vermogen berekend.",
           "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor stopt het laden niet als 'Toe te voegen energie' is bereikt.",
-          "charge_point_id": "Precies zoals de lader die verstuurt. Stel in de lader als OCPP-server ws://HA-IP:9000/ID in.",
+          "charge_point_id": "Precies zoals de lader die verstuurt. De lijst toont de laders die zich in de laatste 10 minuten hebben gemeld en nog niet zijn ingesteld; je kunt de ID ook zelf typen.",
           "auth_secret": "Alleen als je ook in de lader een wachtwoord hebt ingesteld.",
           "phases": "Die van de lader. Die van elke auto stel je in bij EV-laders → Auto's.",
           "phase": "De fase waarop hij is aangesloten, voor de driefasenbeveiliging. Laat leeg bij een driefasige lader.",
-          "min_current_a": "De laagste stroom waarmee hij kan laden. Bij bijna alle laders 6 A.",
           "max_current_a": "De hoogste stroom die je installatie toelaat: lader, kabel en zekering. Kan al ingevuld zijn met wat de lader aankan: verlaag de waarde als je kabel of zekering minder aankan.",
           "outside_grid_meter": "Bijvoorbeeld een lader die vóór de netmeter is aangesloten."
         }
@@ -1991,6 +1998,7 @@
         "title": "Geavanceerde instellingen van de lader",
         "description": "De standaardwaarden passen bij bijna elke lader.",
         "data": {
+          "min_current_a": "Minimale stroom",
           "safe_current_a": "Veilige stroom zonder Omnibattery",
           "nominal_voltage_v": "Nominale spanning",
           "latency_s": "Vertraging opdracht→vermogen",
@@ -1998,6 +2006,7 @@
           "ocpp_port": "Poort van de OCPP-server"
         },
         "data_description": {
+          "min_current_a": "De laagste stroom waarmee hij kan laden. Bij bijna alle laders 6 A.",
           "safe_current_a": "De stroom waarop de lader blijft staan als Omnibattery stopt. Met OCPP ook als de verbinding wegvalt.",
           "nominal_voltage_v": "Per fase. Hiermee wordt tussen watt en ampère omgerekend.",
           "latency_s": "Hoe lang de auto erover doet om een nieuwe stroom te volgen. Verhoog dit als je lader via de cloud werkt.",
@@ -2007,7 +2016,7 @@
       },
       "charger_departures": {
         "title": "Vertrektijden",
-        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.\n\nNa het opslaan staat een nieuwe lader op alleen monitoren. Wil je dat Omnibattery hem aanstuurt, open dan het tabblad Auto: kies de laadmodus, stel een doel in als je Goedkoopste uren gebruikt, en zet daarna Omnibattery-aansturing aan. Staat de modus op Uit, dan pauzeert het aanzetten van de aansturing de auto.",
+        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.",
         "data": {
           "mon": "Maandag",
           "tue": "Dinsdag",
@@ -2108,6 +2117,9 @@
       "planned_window_needs_power": "Een geplande belasting heeft het maximale laadvermogen van het apparaat nodig.",
       "planned_window_needs_energy": "Een geplande belasting heeft de sensor voor de verwachte resterende vraag nodig: die geeft de energie die nog verbruikt moet worden.",
       "charger_current_entity_required": "Kies de stroomentiteit van de lader.",
+      "ocpp_port_busy": "Omnibattery kan niet naar de lader luisteren: een ander programma gebruikt de poort van de OCPP-server (9000 als je die niet hebt gewijzigd). Sla de lader op en wijzig de poort bij EV-laders → Geavanceerde instellingen, of maak de poort vrij.",
+      "charger_wrong_unit": "Deze entiteit meet niet in de eenheid die dit veld nodig heeft. De hulptekst zegt welke.",
+      "charger_no_value": "Deze entiteit geeft nu geen waarde. Controleer of de lader aan staat en de integratie werkt, en probeer het opnieuw.",
       "charger_id_required": "Vul de laadpunt-ID in.",
       "charger_limits_invalid": "De minimale stroom mag niet hoger zijn dan de maximale.",
       "vehicle_incomplete": "Een auto heeft een naam, zijn SOC-sensor, zijn accucapaciteit en zijn sensor 'verbonden' nodig.",

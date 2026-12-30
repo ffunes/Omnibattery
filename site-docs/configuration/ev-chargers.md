@@ -31,24 +31,48 @@ What is not there:
 
 ## Before you start
 
-Choose how Omnibattery talks to the charger:
+Omnibattery does not speak each charger brand's own protocol. It reaches the charger in one of two ways, and the first thing to settle is which one fits yours:
 
-- **Entities of another integration** (go-e, Easee, Wallbox, Zaptec, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
-- **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. In the charger's settings, set the OCPP server URL to `ws://<Home Assistant IP>:9000/<charge point ID>`. A charger points to one backend only, so this replaces any other OCPP server.
+| | **OCPP 1.6J (built-in server)** | **Entities of another integration** |
+|---|---|---|
+| When it fits | The charger speaks OCPP 1.6J | The charger has a Home Assistant integration that can set the charging current |
+| What to install first | Nothing | That integration, with the charger already working in it |
+| What you do in the setup | Put the address the setup shows into the charger | Pick the charger's device and check the entities Omnibattery fills in |
+| What it replaces | Any other OCPP server: a charger points to one only | Nothing: the integration keeps working |
 
-Also note the charger's phases, its minimum and maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
+**Pick OCPP** if the charger offers it and no other system uses it: Omnibattery talks to the charger directly, with no other integration in between. **Pick entities** otherwise. A charger with neither OCPP nor an integration that sets the current cannot be managed: add it as an [excluded device](excluded-devices.md).
+
+- **With OCPP**, Omnibattery becomes the charger's backend. The setup shows the address to put in the charger's settings as its OCPP server (`ws://<Home Assistant IP>:9000/`) and recognises the charger when it calls.
+- **With entities**, the integration must give the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
+
+Also note the charger's phases, its maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
+
+### Which integrations work
+
+| Integration | Works? | Why |
+|---|---|---|
+| **V2C**, **Wallbox**, **Peblar**, **Zaptec**, **Alfen** | Yes | Omnibattery fills in their entities by the integration's own keys, so nothing is guessed |
+| The OCPP integration from HACS and any other with a current entity and a power sensor | Yes | Omnibattery proposes the entities by their names |
+| **go-e**, **OpenEVSE** | No | They start and stop the charge with a selector, not a switch, and their current entity does not accept 0 A |
+| **Easee**, **Ohme**, **KEBA**, **myenergi Zappi** | No | They have no entity to set the charging current (December 2026). Use OCPP if your charger offers it |
+
+When it works, the form shows the entities already filled in: check them before saving. None of the five integrations in the first row has been checked yet on a real charger, so tell us in the Feature Ideas discussion how yours goes.
+
+- **V2C**: its only switch pauses the session (on = paused). Omnibattery fills it in and drives it the other way round.
+- **Zaptec**: pick the *charger* device, not the installation. The current Omnibattery changes is *Charger max current*; *Available current* belongs to the installation.
 
 ## How to enable it
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → EV chargers**.
-2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic). Every field has its own help below it.
-3. Set the phases and the minimum and maximum current. If you picked the charger's device, the maximum comes filled in with what the charger accepts; otherwise it starts at 16 A. Check it: it must not be higher than the cable and the breaker allow, and **Maximum grid import** does not protect them. With [three-phase protection](three-phase.md) set up, the form also asks for the phase of a single-phase charger. If you set the protection up later, come back and enter it: until then no phase limit applies to the car.
+2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, the next screen shows the address to set in the charger: put it there, press **Look again** until the charger shows up and then **Continue**. Its **charge point ID** comes filled in; you can also type it, exactly as the charger sends it. Optionally add a password (HTTP Basic). Every field has its own help below it.
+3. Set the phases and the maximum current. If you picked the charger's device, the maximum comes filled in with what the charger accepts; otherwise it starts at 16 A. Check it: it must not be higher than the cable and the breaker allow, and **Maximum grid import** does not protect them. With [three-phase protection](three-phase.md) set up, the form also asks for the phase of a single-phase charger. If you set the protection up later, come back and enter it: until then no phase limit applies to the car.
 4. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram, the *Power* chart and the day's grid import and export show the reading plus the car as the grid.
-5. Next screen: the usual departure time for each weekday (leave a day empty for none). Saving it adds the charger.
+5. Save: the charger is added, and Omnibattery only monitors it until you turn its control on. An entity in the wrong unit is refused, and so is a new charger whose current or power entity gives no value at that moment. From then on, **EV chargers** shows the charger's state and power at the top.
 6. Open the **Car** tab of the panel and choose the **charging mode**. *Cheapest hours* also needs a target.
 7. When the current it shows makes sense, turn on **Omnibattery control**. With the mode on *Off*, turning it on pauses the car.
 8. Optional: open **EV chargers → Cars** and add your cars, to set targets in % instead of kWh (see [Cars](#cars)).
 9. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.
+10. Optional: open **EV chargers → Departure times** and enter the usual departure time for each weekday (leave a day empty for none). *Cheapest hours* plans for it.
 
 ### Advanced settings
 
@@ -56,6 +80,7 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 
 | Setting | Default | What it is |
 |---|---|---|
+| **Minimum current** | 6 A | The lowest current the charger can charge at. A new charger takes it from its current entity when that gives one |
 | **Safe current** | 6 A | The current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops. With an import limit set, also the most the car gets while the grid sensor gives no reading. Always between the minimum and the maximum |
 | **Nominal voltage** | 230 V | Per phase, to convert between watts and amps |
 | **Order-to-power latency** | 10 s | How long the car takes to follow a new current. Cloud wallboxes are slower |

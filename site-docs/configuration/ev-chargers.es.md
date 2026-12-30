@@ -31,24 +31,48 @@ Lo que no hay:
 
 ## Antes de empezar
 
-Elige cómo habla Omnibattery con el cargador:
+Omnibattery no habla el protocolo propio de cada marca de cargador. Llega al cargador por uno de estos dos caminos, y lo primero es saber cuál te sirve:
 
-- **Entidades de otra integración** (go-e, Easee, Wallbox, Zaptec, la integración OCPP de HACS…): ten a mano la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
-- **OCPP 1.6J (servidor propio)**: Omnibattery pasa a ser el servidor del cargador. En la configuración del cargador, pon como servidor OCPP `ws://<IP de Home Assistant>:9000/<ID del punto de carga>`. Un cargador apunta a un único servidor, así que esto sustituye a cualquier otro.
+| | **OCPP 1.6J (servidor propio)** | **Entidades de otra integración** |
+|---|---|---|
+| Cuándo sirve | El cargador habla OCPP 1.6J | El cargador tiene una integración de Home Assistant que deja fijar la corriente de carga |
+| Qué instalas antes | Nada | Esa integración, con el cargador ya funcionando en ella |
+| Qué haces en el alta | Poner en el cargador la dirección que enseña el alta | Elegir el dispositivo del cargador y revisar las entidades que rellena Omnibattery |
+| Qué sustituye | Cualquier otro servidor OCPP: un cargador apunta a uno solo | Nada: la integración sigue funcionando |
 
-Anota también las fases del cargador, su corriente mínima y máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
+**Elige OCPP** si el cargador lo ofrece y ningún otro sistema lo usa: Omnibattery habla con él directamente, sin otra integración por medio. **Elige entidades** en los demás casos. Un cargador sin OCPP y sin una integración que fije la corriente no se puede gestionar: añádelo como [dispositivo excluido](excluded-devices.md).
+
+- **Con OCPP**, Omnibattery pasa a ser el servidor del cargador. El alta enseña la dirección que hay que poner en el cargador como servidor OCPP (`ws://<IP de Home Assistant>:9000/`) y reconoce al cargador cuando llama.
+- **Con entidades**, la integración debe dar la entidad `number` de corriente de carga y un sensor de potencia en W. Opcional: interruptor de carga, sensor de estado, sensor de corriente y sensor de energía de la sesión (necesario para parar en un objetivo en kWh). Sin interruptor, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.
+
+Anota también las fases del cargador, su corriente máxima y, si es monofásico y tienes activada la [protección trifásica](three-phase.md), su fase.
+
+### Qué integraciones sirven
+
+| Integración | ¿Sirve? | Por qué |
+|---|---|---|
+| **V2C**, **Wallbox**, **Peblar**, **Zaptec**, **Alfen** | Sí | Omnibattery rellena sus entidades por las claves de la propia integración, sin adivinar nada |
+| La integración OCPP de HACS y cualquier otra con una entidad de corriente y un sensor de potencia | Sí | Omnibattery propone las entidades por su nombre |
+| **go-e**, **OpenEVSE** | No | Arrancan y paran la carga con un selector, no con un interruptor, y su entidad de corriente no acepta 0 A |
+| **Easee**, **Ohme**, **KEBA**, **myenergi Zappi** | No | No tienen ninguna entidad para fijar la corriente de carga (diciembre de 2026). Usa OCPP si tu cargador lo ofrece |
+
+Cuando sirve, el formulario enseña las entidades ya rellenas: revísalas antes de guardar. Ninguna de las cinco integraciones de la primera fila se ha probado todavía en un cargador real, así que cuéntanos en la discusión de Feature Ideas cómo va la tuya.
+
+- **V2C**: su único interruptor pausa la sesión (encendido = en pausa). Omnibattery lo rellena y lo maneja al revés.
+- **Zaptec**: elige el dispositivo del *cargador*, no el de la instalación. La corriente que cambia Omnibattery es *Charger max current*; *Available current* es de la instalación.
 
 ## Cómo activarlo
 
 1. Abre **Ajustes → Dispositivos y servicios → Omnibattery → Configurar → Cargadores VE**.
-2. Elige la conexión. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, el **ID del punto de carga** exactamente como lo envía el cargador y, si quieres, una contraseña (HTTP Basic). Cada campo lleva su ayuda debajo.
-3. Pon las fases y la corriente mínima y máxima. Si has elegido el dispositivo del cargador, la máxima sale con lo que admite el cargador; si no, empieza en 16 A. Compruébala: no debe superar lo que aguantan el cable y el magnetotérmico, y el **Máximo de importación de red** no los protege. Con la [protección trifásica](three-phase.md) configurada, el formulario pide también la fase de un cargador monofásico. Si configuras la protección más tarde, vuelve aquí y ponla: hasta entonces el coche no respeta ningún límite de fase.
+2. Elige la conexión. Con entidades, elige también el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises; déjalo vacío para elegirlas a mano. Después escribe un nombre y el resto de campos. Con OCPP, la pantalla siguiente enseña la dirección que hay que poner en el cargador: ponla, pulsa **Mirar otra vez** hasta que aparezca el cargador y después **Continuar**. Su **ID del punto de carga** sale ya rellenado; también puedes escribirlo, exactamente como lo envía el cargador. Si quieres, añade una contraseña (HTTP Basic). Cada campo lleva su ayuda debajo.
+3. Pon las fases y la corriente máxima. Si has elegido el dispositivo del cargador, la máxima sale con lo que admite el cargador; si no, empieza en 16 A. Compruébala: no debe superar lo que aguantan el cable y el magnetotérmico, y el **Máximo de importación de red** no los protege. Con la [protección trifásica](three-phase.md) configurada, el formulario pide también la fase de un cargador monofásico. Si configuras la protección más tarde, vuelve aquí y ponla: hasta entonces el coche no respeta ningún límite de fase.
 4. **El cargador está fuera de la pinza de red**: márcalo si el sensor de red con el que regula Omnibattery no ve el consumo del cargador (por ejemplo, un cargador conectado antes de la pinza). Omnibattery suma entonces el coche a la lectura para el límite de importación y los modos solares, y deja de restarlo de los datos de la casa. El diagrama de flujos, la gráfica *Potencias* y la importación y exportación de red del día muestran como red la lectura más el coche.
-5. Pantalla siguiente: la hora habitual de salida por día de la semana (vacío = ninguna). Al guardarla se añade el cargador.
+5. Guarda: el cargador queda añadido, y Omnibattery solo lo observa hasta que actives su control. Una entidad en otra unidad se rechaza, igual que un cargador nuevo cuya entidad de corriente o de potencia no da ningún valor en ese momento. Desde entonces, **Cargadores VE** enseña arriba el estado y la potencia del cargador.
 6. Abre la pestaña **Coche** del panel y elige el **modo de carga**. *Horas baratas* necesita además un objetivo.
 7. Cuando la corriente que muestra tenga sentido, activa **Control Omnibattery**. Con el modo en *Apagado*, activarlo pausa el coche.
 8. Opcional: abre **Cargadores VE → Coches** y añade tus coches, para objetivos en % en vez de kWh (ver [Coches](#coches)).
 9. Para el modo Programado, abre **Cargadores VE → Franjas programadas** y añade franjas (días, inicio, fin, modo y límite de corriente opcional). Pueden cruzar medianoche y no pueden solaparse.
+10. Opcional: abre **Cargadores VE → Horas de salida** y pon la hora habitual de salida de cada día de la semana (vacío = ninguna). *Horas baratas* planifica para esa hora.
 
 ### Ajustes avanzados
 
@@ -56,6 +80,7 @@ Anota también las fases del cargador, su corriente mínima y máxima y, si es m
 
 | Ajuste | Por defecto | Qué es |
 |---|---|---|
+| **Corriente mínima** | 6 A | La más baja a la que puede cargar. Un cargador nuevo la toma de su entidad de corriente, si esta la indica |
 | **Corriente segura** | 6 A | La que mantiene el cargador si pierde a Omnibattery (OCPP) o cuando Omnibattery se detiene. Con un límite de importación puesto, es también lo máximo que recibe el coche mientras el sensor de red no da lecturas. Siempre entre la mínima y la máxima |
 | **Tensión nominal** | 230 V | Por fase, para convertir entre vatios y amperios |
 | **Latencia orden→potencia** | 10 s | Cuánto tarda el coche en seguir una corriente nueva. Los wallbox en la nube son más lentos |

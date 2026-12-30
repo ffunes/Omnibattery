@@ -1921,10 +1921,11 @@
       },
       "chargers": {
         "title": "EV charger",
-        "description": "Manage the EV charger Omnibattery controls.",
+        "description": "Manage the EV charger Omnibattery controls.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Charger",
           "charger_vehicles": "Cars",
+          "charger_departures": "Departure times",
           "charger_slots": "Scheduled slots",
           "charger_advanced": "Advanced settings",
           "charger_remove": "Remove charger"
@@ -1942,9 +1943,17 @@
           "device_id": "Only for the entities connection."
         }
       },
+      "charger_ocpp": {
+        "title": "Connect the charger",
+        "description": "In the charger's settings, set this address as its OCPP server:\n\n`{url}`\n\nMost chargers add their own ID at the end. If yours asks for one, any name will do.\n\nChargers that have called so far: **{seen}**\n\nWait until yours shows up, then continue. If it does not, check that the charger and Home Assistant are on the same network, or continue and type the ID by hand.",
+        "menu_options": {
+          "charger_ocpp": "Look again",
+          "charger_edit": "Continue"
+        }
+      },
       "charger_edit": {
         "title": "EV charger",
-        "description": "Fields marked optional can stay empty. Control stays off until you turn it on in the Car tab.",
+        "description": "Fields marked optional can stay empty.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
         "data": {
           "name": "Name",
           "current_entity": "Charging current (number)",
@@ -1956,7 +1965,6 @@
           "charge_point_id": "OCPP charge point ID",
           "phases": "Phases",
           "phase": "Phase (single-phase charger)",
-          "min_current_a": "Minimum current",
           "max_current_a": "Maximum current",
           "auth_secret": "OCPP password (optional)",
           "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
@@ -1965,15 +1973,14 @@
           "name": "The name you will see on the dashboard.",
           "current_entity": "The entity that sets the charging current, in A.",
           "power_sensor": "The power the charger is drawing, in W or kW.",
-          "switch_entity": "On must mean charging: do not pick a pause switch. You need it if the charging current does not accept 0 A.",
+          "switch_entity": "On must mean charging. A pause switch is right only when Omnibattery filled it in itself: it knows that one works the other way round. You need it if the charging current does not accept 0 A.",
           "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
           "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
           "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",
-          "charge_point_id": "Exactly as the charger sends it. In the charger, set the OCPP server to ws://HA_IP:9000/ID.",
+          "charge_point_id": "Exactly as the charger sends it. The list holds the chargers that called in the last 10 minutes and are not set up yet; you can also type it.",
           "auth_secret": "Only if you also set a password in the charger.",
           "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
           "phase": "The phase it is connected to, for the three-phase protection. Leave it empty on a three-phase charger.",
-          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
           "max_current_a": "The highest current your installation allows: charger, cable and breaker. It may come filled in with what the charger accepts: lower it if your cable or breaker takes less.",
           "outside_grid_meter": "For example, a charger wired before the meter clamp."
         }
@@ -1982,6 +1989,7 @@
         "title": "Advanced charger settings",
         "description": "The default values suit almost every charger.",
         "data": {
+          "min_current_a": "Minimum current",
           "safe_current_a": "Safe current if Omnibattery is lost",
           "nominal_voltage_v": "Nominal voltage",
           "latency_s": "Order-to-power latency",
@@ -1989,6 +1997,7 @@
           "ocpp_port": "OCPP server port"
         },
         "data_description": {
+          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
           "safe_current_a": "The current the charger is left at when Omnibattery stops. With OCPP, also when the connection is lost.",
           "nominal_voltage_v": "Per phase. Used to convert between watts and amps.",
           "latency_s": "How long the car takes to follow a new current. Raise it if your charger works through the cloud.",
@@ -1998,7 +2007,7 @@
       },
       "charger_departures": {
         "title": "Departure times",
-        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
+        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.",
         "data": {
           "mon": "Monday",
           "tue": "Tuesday",
@@ -2098,6 +2107,9 @@
       "planned_window_needs_power": "A planned load needs the device's Maximum charging power.",
       "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw.",
       "charger_current_entity_required": "Select the charger's current entity.",
+      "ocpp_port_busy": "Omnibattery cannot listen for the charger: another program uses the OCPP server port (9000 unless you changed it). Save the charger and change the port in EV chargers → Advanced settings, or free the port.",
+      "charger_wrong_unit": "This entity does not measure in the unit this field needs. Its help says which one.",
+      "charger_no_value": "This entity gives no value right now. Check that the charger is on and its integration works, then try again.",
       "charger_id_required": "Enter the charge point ID.",
       "charger_limits_invalid": "The minimum current cannot be higher than the maximum.",
       "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",

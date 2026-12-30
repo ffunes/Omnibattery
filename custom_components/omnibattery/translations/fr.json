@@ -1930,10 +1930,11 @@
       },
       "chargers": {
         "title": "Borne VE",
-        "description": "Gérer la borne de recharge contrôlée par Omnibattery.",
+        "description": "Gérer la borne de recharge contrôlée par Omnibattery.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Borne",
           "charger_vehicles": "Véhicules",
+          "charger_departures": "Heures de départ",
           "charger_slots": "Plages programmées",
           "charger_advanced": "Réglages avancés",
           "charger_remove": "Supprimer la borne"
@@ -1951,9 +1952,17 @@
           "device_id": "Uniquement pour la connexion par entités."
         }
       },
+      "charger_ocpp": {
+        "title": "Connecter la borne",
+        "description": "Dans les réglages de la borne, indiquez cette adresse comme serveur OCPP :\n\n`{url}`\n\nPresque toutes les bornes ajoutent leur propre ID à la fin. Si la vôtre en demande un, n'importe quel nom convient.\n\nBornes qui ont appelé jusqu'ici : **{seen}**\n\nAttendez que la vôtre apparaisse, puis continuez. Si elle n'apparaît pas, vérifiez que la borne et Home Assistant sont sur le même réseau, ou continuez et saisissez l'ID à la main.",
+        "menu_options": {
+          "charger_ocpp": "Regarder à nouveau",
+          "charger_edit": "Continuer"
+        }
+      },
       "charger_edit": {
         "title": "Borne VE",
-        "description": "Les champs marqués optionnels peuvent rester vides. Le contrôle reste désactivé tant que vous ne l'activez pas dans l'onglet Voiture.",
+        "description": "Les champs marqués optionnels peuvent rester vides.\n\nAprès l'enregistrement, une nouvelle borne est seulement observée. Pour qu'Omnibattery la contrôle, ouvrez l'onglet Voiture : choisissez le mode de charge, fixez un objectif si vous utilisez Heures les moins chères, puis activez Contrôle Omnibattery. Avec le mode sur Arrêt, activer le contrôle met la charge en pause.",
         "data": {
           "name": "Nom",
           "current_entity": "Courant de charge (number)",
@@ -1965,7 +1974,6 @@
           "charge_point_id": "ID du point de charge OCPP",
           "phases": "Phases",
           "phase": "Phase (borne monophasée)",
-          "min_current_a": "Courant minimum",
           "max_current_a": "Courant maximum",
           "auth_secret": "Mot de passe OCPP (optionnel)",
           "outside_grid_meter": "La borne est hors du compteur réseau (le capteur réseau ne voit pas sa puissance)"
@@ -1974,15 +1982,14 @@
           "name": "Le nom que vous verrez dans le tableau de bord.",
           "current_entity": "L'entité qui fixe le courant de charge, en A.",
           "power_sensor": "La puissance que la borne consomme, en W ou kW.",
-          "switch_entity": "Allumé doit signifier en charge : ne choisissez pas un interrupteur de pause. Il est nécessaire si le courant de charge n'accepte pas 0 A.",
+          "switch_entity": "Allumé doit signifier en charge. Un interrupteur de pause ne convient que si Omnibattery l'a rempli lui-même : il sait que celui-ci fonctionne à l'envers. Il est nécessaire si le courant de charge n'accepte pas 0 A.",
           "status_sensor": "Indique si un véhicule est branché. Sans lui, Omnibattery suppose qu'il y en a toujours un.",
           "current_sensor": "Les ampères que le véhicule consomme réellement. Sans lui, ils sont calculés à partir de la puissance.",
           "session_energy_sensor": "Les kWh chargés depuis le branchement du véhicule, pas le total cumulé de la borne. Sans lui, la charge ne s'arrête pas quand « Énergie à ajouter » est atteint.",
-          "charge_point_id": "Exactement comme la borne l'envoie. Dans la borne, indiquez comme serveur OCPP ws://IP_DE_HA:9000/ID.",
+          "charge_point_id": "Exactement comme la borne l'envoie. La liste contient les bornes qui ont appelé dans les 10 dernières minutes et ne sont pas encore configurées ; vous pouvez aussi le saisir.",
           "auth_secret": "Uniquement si vous avez aussi défini un mot de passe dans la borne.",
           "phases": "Celles de la borne. Celles de chaque véhicule se règlent dans Bornes VE → Véhicules.",
           "phase": "La phase à laquelle elle est raccordée, pour la protection triphasée. Laissez vide pour une borne triphasée.",
-          "min_current_a": "Le courant le plus bas auquel elle peut charger. 6 A sur presque toutes.",
           "max_current_a": "Le plus élevé que permet votre installation : borne, câble et disjoncteur. Il peut être prérempli avec ce qu'accepte la borne : baissez-le si votre câble ou votre disjoncteur supporte moins.",
           "outside_grid_meter": "Par exemple, une borne raccordée avant la pince du compteur."
         }
@@ -1991,6 +1998,7 @@
         "title": "Réglages avancés de la borne",
         "description": "Les valeurs par défaut conviennent à presque toutes les bornes.",
         "data": {
+          "min_current_a": "Courant minimum",
           "safe_current_a": "Courant sûr sans Omnibattery",
           "nominal_voltage_v": "Tension nominale",
           "latency_s": "Latence ordre→puissance",
@@ -1998,6 +2006,7 @@
           "ocpp_port": "Port du serveur OCPP"
         },
         "data_description": {
+          "min_current_a": "Le courant le plus bas auquel elle peut charger. 6 A sur presque toutes.",
           "safe_current_a": "Le courant auquel reste la borne quand Omnibattery s'arrête. Avec OCPP, aussi quand la connexion est perdue.",
           "nominal_voltage_v": "Par phase. Sert à convertir entre watts et ampères.",
           "latency_s": "Le temps que met le véhicule à suivre un nouveau courant. Augmentez-la si votre borne passe par le cloud.",
@@ -2007,7 +2016,7 @@
       },
       "charger_departures": {
         "title": "Heures de départ",
-        "description": "Heure de départ habituelle par jour (vide = aucune). L'entité « Prochain départ » la remplace une fois.\n\nAprès l'enregistrement, une nouvelle borne est seulement observée. Pour qu'Omnibattery la contrôle, ouvrez l'onglet Voiture : choisissez le mode de charge, fixez un objectif si vous utilisez Heures les moins chères, puis activez Contrôle Omnibattery. Avec le mode sur Arrêt, activer le contrôle met la charge en pause.",
+        "description": "Heure de départ habituelle par jour (vide = aucune). L'entité « Prochain départ » la remplace une fois.",
         "data": {
           "mon": "Lundi",
           "tue": "Mardi",
@@ -2108,6 +2117,9 @@
       "planned_window_needs_power": "Une charge prévue nécessite la puissance de charge maximale de l'appareil.",
       "planned_window_needs_energy": "Une charge prévue nécessite le capteur de demande restante prévue : il donne l'énergie restant à consommer.",
       "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
+      "ocpp_port_busy": "Omnibattery ne peut pas écouter la borne : un autre programme utilise le port du serveur OCPP (9000 si vous ne l'avez pas changé). Enregistrez la borne et changez le port dans Bornes VE → Réglages avancés, ou libérez le port.",
+      "charger_wrong_unit": "Cette entité ne mesure pas dans l'unité que ce champ demande. Son aide indique laquelle.",
+      "charger_no_value": "Cette entité ne donne aucune valeur pour l'instant. Vérifiez que la borne est allumée et que son intégration fonctionne, puis réessayez.",
       "charger_id_required": "Saisissez l'ID du point de charge.",
       "charger_limits_invalid": "Le courant minimum ne peut pas dépasser le maximum.",
       "vehicle_incomplete": "Un véhicule a besoin d'un nom, de son capteur de SOC, de la capacité de sa batterie et de son capteur 'connecté'.",
