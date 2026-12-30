@@ -54,7 +54,7 @@ Estas entidades pertenecen a **Omnibattery System**, no a una batería.
 
     | Claves | Cuándo aparecen |
     |---|---|
-    | `integration_status`, `active_batteries`, `non_responsive_batteries`, `discharge_window`, `three_phase_protection_status`, `system_pd_control_quality`, `daily_operation_timeline` | Controlador disponible |
+    | `integration_status`, `active_batteries`, `non_responsive_batteries`, `discharge_window`, `three_phase_protection_status`, `system_pd_control_quality`, `daily_operation_timeline`, `planned_action` | Controlador disponible |
     | `predictive_charging_active` | Se ha configurado carga predictiva |
     | `curtailment_status`, `surplus_price_hold_status`, `discharge_reserve_status`, `high_price_discharge_status` | Función de Precio dinámico pertinente disponible |
     | `capacity_protection_active` | Protección de capacidad configurada |

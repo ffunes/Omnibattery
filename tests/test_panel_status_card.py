@@ -4,7 +4,9 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -22,7 +24,7 @@ vm.createContext(ctx);
 const src = fs.readFileSync(process.argv[2], "utf8").replace(/import\.meta\.url/g, '"file:///"');
 vm.runInContext(src + "\n;this.__cls = MarstekVenusPanel; this.__rows = DIAG_ROWS;", ctx);
 
-const { lang, attributes, battery, flow, nonResponsive, plan } = JSON.parse(process.argv[3]);
+const { lang, attributes, battery, flow, nonResponsive, planned } = JSON.parse(process.argv[3]);
 const states = {}, entities = {};
 const add = (key, state, attrs = {}) => {
   const id = `sensor.${key}`;
@@ -31,12 +33,13 @@ const add = (key, state, attrs = {}) => {
 };
 add("integration_status", "balanced", attributes);
 add("non_responsive_batteries", "None", nonResponsive);
-if (plan) add("daily_operation_timeline", "2026-12-26", plan);
+if (planned) add("planned_action", ...planned);
 const inst = Object.create(ctx.__cls.prototype);
 Object.assign(inst, {
-  _panelConfig: { daily_operation_timeline_entity: "sensor.daily_operation_timeline" },
+  _panelConfig: {},
   _hass: {
     states, entities, language: lang, locale: { language: lang },
+    config: { time_zone: "Europe/Madrid" },
     // The user renamed the battery; the backend still says "Venus".
     devices: { d1: { name: "Venus", name_by_user: "Garage" } },
     formatEntityState: (so) => `ha:${so.state}`,
@@ -50,7 +53,7 @@ for (const tone in tones) {
 console.log(JSON.stringify({
   battery: inst._nowBattery({ dev: "d1", name: "Garage", ...battery }, flow),
   repeats: inst._nowRepeats(inst._nowBattery({ dev: "d1", name: "Garage", ...battery }, flow)),
-  next: plan ? inst._nowNext() : null,
+  next: inst._nowNext(),
   tones,
 }));
 """
@@ -66,7 +69,7 @@ def card(tmp_path):
     def run(**given):
         args = {
             "lang": "en", "attributes": {}, "battery": {"powerW": 0},
-            "flow": 0, "nonResponsive": {}, "plan": None, **given,
+            "flow": 0, "nonResponsive": {}, "planned": None, **given,
         }
         out = subprocess.run(
             ["node", str(script), str(PANEL), json.dumps(args)],
@@ -127,17 +130,12 @@ def test_the_line_of_a_single_battery_shows_only_when_it_adds_something(card):
         assert not card(**given)["repeats"], given
 
 
-def _plan(today, tomorrow, **extra):
-    return {
-        "timeline_available": True, "current_index": 80,
-        "operations": {"planned_action_mask": today},
-        "extended_horizon": {"interval_count": 96},
-        "extended_projection": [{"index": i, "action_mask": mask} for i, mask in enumerate(tomorrow)],
-        **extra,
-    }
-
-
-NIGHT = [4] * 24 + [0] * 16  # discharging to 06:00, then nothing to 10:00
+def _planned(action, clock, days=0):
+    """The planned action sensor, with its next change that many days from now."""
+    zone = ZoneInfo("Europe/Madrid")
+    day = datetime.now(zone).date() + timedelta(days=days)
+    start = datetime.combine(day, time.fromisoformat(clock), tzinfo=zone)
+    return ["discharge", {"next_action": action, "next_action_start": start.isoformat()}]
 
 
 @pytest.mark.parametrize(
@@ -148,17 +146,29 @@ NIGHT = [4] * 24 + [0] * 16  # discharging to 06:00, then nothing to 10:00
         ("de", "Danach: Solarladung, morgen 10:00"),
     ],
 )
-def test_next_is_the_following_change_of_action(card, lang, expected):
-    # a single quarter of another action (09:00) is not announced
-    tomorrow = [*NIGHT[:36], 2, *NIGHT[37:], *[1] * 56]
-    assert card(lang=lang, plan=_plan([4] * 96, tomorrow))["next"] == expected
+def test_next_comes_from_the_planned_action_sensor(card, lang, expected):
+    # there is no timeline entity here: the sensor is the only source
+    assert card(lang=lang, planned=_planned("solar_charge", "10:00", days=1))["next"] == expected
 
 
-def test_next_today_has_no_day_and_nothing_to_say_is_empty(card):
-    today = [4] * 90 + [2] * 6
-    assert card(plan=_plan(today, [0] * 96))["next"] == "Next: grid charge, 22:30"
-    assert card(plan=_plan([4] * 96, [4] * 96))["next"] == ""
-    assert card(plan=_plan(today, [0] * 96, stale=True))["next"] == ""
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("solar_charge", "Next: solar charge, 22:30"),
+        ("grid_charge", "Next: grid charge, 22:30"),
+        ("discharge", "Next: battery discharge, 22:30"),
+        ("sell", "Next: grid sale, 22:30"),
+        ("hold", "Next: battery held in reserve, 22:30"),
+    ],
+)
+def test_next_today_has_no_day(card, action, expected):
+    assert card(planned=_planned(action, "22:30"))["next"] == expected
+
+
+def test_next_is_empty_with_nothing_to_say_or_without_the_sensor(card):
+    assert card(planned=["discharge", {"next_action": None, "next_action_start": None}])["next"] == ""
+    assert card(planned=["unavailable", {}])["next"] == ""
+    assert card(planned=None)["next"] == ""
 
 
 def test_only_rows_with_something_to_say_show_over_the_fold(card):

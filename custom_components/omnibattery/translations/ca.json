@@ -2515,6 +2515,17 @@
       "daily_operation_timeline": {
         "name": "Línia temporal d'operació diària"
       },
+      "planned_action": {
+        "name": "Acció prevista",
+        "state": {
+          "solar_charge": "Càrrega solar",
+          "grid_charge": "Càrrega de xarxa",
+          "discharge": "Descàrrega de bateria",
+          "idle": "Inactiu",
+          "sell": "Venda a la xarxa",
+          "hold": "Bateria en reserva"
+        }
+      },
       "system_pd_control_quality": {
         "name": "Qualitat de Control PD",
         "state": {
