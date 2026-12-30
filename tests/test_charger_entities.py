@@ -211,6 +211,20 @@ async def test_a_car_stored_on_the_charger_is_car_one():
         {"soc_sensor": "sensor.car", "capacity_kwh": 60, "target_soc": 75}]
 
 
+def test_a_departure_that_has_passed_is_not_shown():
+    """D#1140: the plan ignores a past override, so the entity shows none."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    now = dt_util.utcnow()
+    hass, entry, _ = _env([{"charger_key": "k", "next_departure": (now + timedelta(hours=1)).isoformat()}])
+    departure = charger_entities(hass, entry, "datetime")[0]
+    assert departure.native_value == now + timedelta(hours=1)
+    entry.data["chargers"][0]["next_departure"] = (now - timedelta(hours=1)).isoformat()
+    assert departure.native_value is None
+
+
 def test_without_batteries_the_battery_controls_are_not_created():
     """Priority, "battery first up to", house reserve and "battery may feed the car"."""
     cfg = {"charger_key": "garage", "name": "A", "vehicles": [CAR]}

@@ -13,6 +13,10 @@
 - **Weekly Full Charge waits for the cheap hours when it skips a battery**: with Dynamic Pricing, the battery that still has to reach 100 % is kept from discharging until a cheaper hour, when that costs less, and the skipped ones cover the house. Before, the plan could buy in the afternoon because waiting meant buying back all the house used in the evening.
 - **EV charger entities found by the integration's own keys** (D#1136): for V2C, Wallbox, Peblar, Zaptec and Alfen, picking the charger's device fills in the right entities instead of guessing by name. The V2C pause switch now works.
 
+### Fixed
+
+- **EV charger: a *Next departure* that has passed is no longer shown** (D#1140): the plan already ignored it, but the old date stayed visible as if it still counted.
+
 ## [2.1.1] - Unreleased
 
 ### Fixed

@@ -199,7 +199,9 @@ class ChargerDeparture(_ChargerEntity, DateTimeEntity):
     @property
     def native_value(self) -> datetime | None:
         raw = self.cfg.get("next_departure")
-        return dt_util.parse_datetime(raw) if raw else None
+        moment = dt_util.parse_datetime(raw) if raw else None
+        # A past override no longer counts (next_departure()), so it is not shown.
+        return moment if moment and moment > dt_util.utcnow() else None
 
     async def async_set_value(self, value: datetime) -> None:
         self._write("next_departure", value.isoformat())
