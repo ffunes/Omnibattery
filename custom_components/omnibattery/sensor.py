@@ -390,6 +390,13 @@ async def async_setup_entry(
 class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
     """Representation of a Marstek Venus sensor."""
 
+    # #1144: the two parts of a lifetime total; the backup one moves on every
+    # poll while the backup port is in use.
+    _unrecorded_attributes = frozenset({
+        "hardware_charging_energy", "hardware_discharging_energy",
+        "backup_charging_energy", "backup_discharging_energy",
+    })
+
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict
     ) -> None:
@@ -887,6 +894,14 @@ class ChargeDelaySensor(RestoreEntity, SensorEntity):
 
     Shows the estimated unlock time as HH:MM or current delay status.
     """
+
+    # #1144: the energy balance is recalculated all day; the "state" attribute
+    # keeps the estimated time in the history.
+    _unrecorded_attributes = frozenset({
+        "energy_needed_kwh", "remaining_solar_kwh", "remaining_consumption_kwh",
+        "net_solar_kwh", "charge_time_h", "estimated_unlock_time",
+        "projected_unlock_time", "estimated_setpoint_time",
+    })
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
         """Initialize the charge delay sensor."""
@@ -2445,6 +2460,8 @@ class ExcludedDeviceStatusSensor(SensorEntity):
     _attr_options = EXCLUDED_DEVICE_STATES
     _attr_should_poll = True
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    # #1144: live watts, new on every poll while the device runs.
+    _unrecorded_attributes = frozenset({"power_w", "adjustment_w"})
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller, index: int) -> None:
         from .infra.entity_naming import excluded_device_name

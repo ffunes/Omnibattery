@@ -248,6 +248,46 @@ def test_anker_without_pv_measures_the_round_trip_at_the_ac_port():
     assert sensor.extra_state_attributes["method"] == "ac_port_v2"
 
 
+def test_the_recorder_stores_no_new_attributes_on_each_poll():
+    """#1144: the kWh buckets move on every poll, so each state stored its own
+    attributes row (211 MB in two weeks)."""
+    from homeassistant.components.recorder.db_schema import StateAttributes
+
+    sensor = _anker_sensor(
+        "DMWH", ac_power=-5000, battery_soc=20, battery_total_energy=5.0
+    )
+
+    def poll():
+        _run(sensor, 300)
+        live = sensor.extra_state_attributes
+        state = State("sensor.anker_round_trip_efficiency_total", "80", live, state_info={
+            "unrecorded_attributes": sensor._unrecorded_attributes
+        })
+        event = SimpleNamespace(data={"new_state": state})
+        return live, StateAttributes.shared_attrs_bytes_from_event(event, None)
+
+    live_1, recorded_1 = poll()
+    live_2, recorded_2 = poll()
+
+    assert live_1["charge_ac_kwh"] != live_2["charge_ac_kwh"]
+    assert recorded_1 == recorded_2
+
+
+def test_a_poll_of_a_few_wh_leaves_the_attributes_as_they_were():
+    """#1144: every attribute change is a new state, one per poll at 0.0001 kWh."""
+    sensor = _anker_sensor(
+        "DMWH", ac_power=-1000, battery_soc=20, battery_total_energy=5.0
+    )
+
+    def poll():
+        sensor._last_mono -= 1.5
+        sensor._accumulate()
+        return sensor.extra_state_attributes
+
+    assert poll() == poll()
+    assert sensor._charge_ac_kwh > 0  # the energy is still counted
+
+
 def test_anker_without_pv_takes_the_direction_from_ac_power():
     """#1010: on a Max AC 10208 stays positive while charging, so every kWh was
     booked as discharge; without PV the port is AC Power (10008)."""

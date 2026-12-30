@@ -90,6 +90,13 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
     # Unit that meters its own AC port (Anker 10208, #706).
     _port_metered = False
 
+    # #1144: the buckets move on every poll, one attributes row each. Restoring
+    # them reads Home Assistant's restore store, not the Recorder.
+    _unrecorded_attributes = frozenset({
+        "charge_ac_kwh", "charge_dc_kwh", "discharge_ac_kwh", "discharge_dc_kwh",
+        "stored_kwh",
+    })
+
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict
     ) -> None:
@@ -248,14 +255,16 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         visibility before a full round trip (e.g. a unit that only discharges at
         night surfaces its discharge efficiency while round-trip stays None).
         """
+        # #1144: 0.01 kWh steps. At 0.0001 a bucket changed on every poll, and
+        # every attribute change is a new state in the history.
         if self._port_metered:
             return {
                 "method": _PORT_METHOD,
-                "charge_ac_kwh": round(self._charge_ac_kwh, 4),
-                "discharge_ac_kwh": round(self._discharge_ac_kwh, 4),
-                "charge_dc_kwh": round(self._charge_dc_kwh, 4),
-                "discharge_dc_kwh": round(self._discharge_dc_kwh, 4),
-                "stored_kwh": round(self._stored_kwh, 4),
+                "charge_ac_kwh": round(self._charge_ac_kwh, 2),
+                "discharge_ac_kwh": round(self._discharge_ac_kwh, 2),
+                "charge_dc_kwh": round(self._charge_dc_kwh, 2),
+                "discharge_dc_kwh": round(self._discharge_dc_kwh, 2),
+                "stored_kwh": round(self._stored_kwh, 2),
             }
         if not self._integrate_mode:
             return None
@@ -263,10 +272,10 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         return {
             "charge_efficiency": round(charge_eff * 100, 2) if charge_eff is not None else None,
             "discharge_efficiency": round(discharge_eff * 100, 2) if discharge_eff is not None else None,
-            "charge_ac_kwh": round(self._charge_ac_kwh, 4),
-            "charge_dc_kwh": round(self._charge_dc_kwh, 4),
-            "discharge_ac_kwh": round(self._discharge_ac_kwh, 4),
-            "discharge_dc_kwh": round(self._discharge_dc_kwh, 4),
+            "charge_ac_kwh": round(self._charge_ac_kwh, 2),
+            "charge_dc_kwh": round(self._charge_dc_kwh, 2),
+            "discharge_ac_kwh": round(self._discharge_ac_kwh, 2),
+            "discharge_dc_kwh": round(self._discharge_dc_kwh, 2),
         }
 
     async def async_added_to_hass(self) -> None:
@@ -668,6 +677,11 @@ def _highest_daily_energy_value(states: list[State]) -> float | None:
 
 class CumulativeDailyEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Daily charge/discharge energy derived from a lifetime hardware counter."""
+
+    # #1144: unrounded, they move on every poll while the backup port is in use.
+    _unrecorded_attributes = frozenset(
+        {"backup_charging_energy", "backup_discharging_energy"}
+    )
 
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict
