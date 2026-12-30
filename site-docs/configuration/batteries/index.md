@@ -1,6 +1,6 @@
-# Add or change a battery
+# Add, change or remove a battery
 
-You now have the choice to add a single new battery and leave the already configured ones alone.
+You now have the choice to add a single new battery and change or remove an already configured one.
 
 ![Battery add change selector](../../assets/screenshots/configuration/battery-add-change-form.png){ width="650" style="display: block; margin: 0 auto;" }
 
