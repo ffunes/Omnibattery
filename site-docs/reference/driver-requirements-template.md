@@ -164,7 +164,7 @@ Implement every abstract member in `drivers/base.py`:
 | `control_dependency_keys` | Name values that control needs even when entities are disabled. |
 | `from_config(battery_config, context)` | Classmethod: build the driver from one battery's stored config and a `DriverContext` (see [Class attributes and construction](#class-attributes-and-construction)). |
 
-`BatteryDriver` also provides optional semantic hooks with safe defaults: `dc_coupled`, `allows_aggregate_solar`, `model_label`, `configuration_url`, `software_version(data)`, `serial`, `balance_dependency_keys`, `supplemental_discharge_dependency_keys`, `supplemental_discharge_power_w()`, `dynamic_discharge_limit_w()`, `dynamic_charge_limit_w()`, `pack_field_specs`, and `obsolete_entity_suffixes()`. The telemetry query methods are listed [below](#telemetry-query-methods).
+`BatteryDriver` also provides optional semantic hooks with safe defaults: `allows_aggregate_solar`, `model_label`, `configuration_url`, `software_version(data)`, `serial`, `balance_dependency_keys`, `supplemental_discharge_dependency_keys`, `supplemental_discharge_power_w()`, `dynamic_discharge_limit_w()`, `dynamic_charge_limit_w()`, `pack_field_specs`, and `obsolete_entity_suffixes()`. The telemetry query methods are listed [below](#telemetry-query-methods).
 
 A driver that implements only the abstract members must still start, poll, take a power command, and shut down. `tests/test_minimal_driver_contract.py` pins that, so never rely on a shared module guarding a missing optional member.
 

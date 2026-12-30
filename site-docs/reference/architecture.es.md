@@ -162,8 +162,8 @@ Un controlador escoge la cadencia de cada `ReadGroup`. Durante un cambio real de
 
 | Módulo | Clase o ayudantes públicos | Papel en la canalización |
 |---|---|---|
-| `power_distribution.py` | `PowerDistribution` | Selecciona el conjunto mínimo útil de baterías y asigna carga o descarga dentro de los límites. |
-| `charge_order.py` | `charge_order()`, `charge_allocation_weights()` | Ordena flotas mixtas CA/CC y pondera la carga por capacidad restante. |
+| `power_distribution.py` | `PowerDistribution` | Selecciona las baterías que participan y asigna carga o descarga dentro de los límites. |
+| `charge_order.py` | `charge_order()`, `ChargeTurns` | Ordena las baterías para cargar y guarda a cuál le toca ir primero. |
 | `residual_load.py` | `residual_demand_w()`, `apply_guards()`, `guards_pending()` | Reconstruye carga sin cubrir y aplica la canalización compartida de protecciones. |
 | `phase_power_limit.py` | `PhasePowerLimiter`, `PhaseSensorReading` | Restringe las asignaciones finales a partir de medidas de corriente por fase. |
 | `pack_soc.py` | `pack_socs()`, `soc_vs_ceiling()`, `control_vmax()` | Normaliza decisiones de SOC por paquete y tensión de celda. |

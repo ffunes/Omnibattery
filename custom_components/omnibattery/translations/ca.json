@@ -3652,7 +3652,7 @@
       "charge_priority": {
         "name": "Prioritat de càrrega",
         "state": {
-          "automatic": "Automàtica (per hores fins a omplir)"
+          "automatic": "Automàtica (la més buida primer, per torns)"
         }
       },
       "observed_charge_priority": {

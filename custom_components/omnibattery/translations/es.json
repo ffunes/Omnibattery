@@ -3668,7 +3668,7 @@
       "charge_priority": {
         "name": "Prioridad de carga",
         "state": {
-          "automatic": "Automática (por horas hasta llenar)"
+          "automatic": "Automática (la más vacía primero, por turnos)"
         }
       },
       "observed_charge_priority": {

@@ -3666,7 +3666,7 @@
       "charge_priority": {
         "name": "Charge priority",
         "state": {
-          "automatic": "Automatic (by hours to full)"
+          "automatic": "Automatic (emptiest first, in turns)"
         }
       },
       "observed_charge_priority": {

@@ -17,7 +17,6 @@ import pytest
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from custom_components.omnibattery import ChargeDischargeController
-from custom_components.omnibattery.control.charge_order import _is_dc_coupled
 from custom_components.omnibattery.control.power_distribution import PowerDistribution
 from custom_components.omnibattery.control.residual_load import (
     automatic_batteries,
@@ -43,9 +42,6 @@ class _Driver:
     ac_contribution_w = BatteryDriver.ac_contribution_w
     # ``_is_battery_manual_owned`` consults this hook, so the double needs it.
     is_self_managed = BatteryDriver.is_self_managed
-
-    def __init__(self, dc_coupled=False):
-        self.dc_coupled = dc_coupled
 
     def ac_register_power_w(self, data):
         """Stand in for the AC register the AC-coupled families publish.
@@ -88,7 +84,6 @@ def _battery(
     soc=50,
     capacity=10.0,
     commandable=True,
-    dc_coupled=False,
     min_soc=10,
     max_soc=100,
 ):
@@ -116,7 +111,7 @@ def _battery(
         ),
         read_only=read_only,
         dc_pv_connected=True,
-        driver=_Driver(dc_coupled=dc_coupled),
+        driver=_Driver(),
     )
 
 
@@ -154,7 +149,7 @@ def _controller(batteries, *, limit=2500):
 
 def test_an_observed_battery_is_counted_in_the_load_reconstruction():
     """Its charging is at the meter whether or not anyone can command it."""
-    observed = _battery("BYD", battery_power=403, commandable=False, dc_coupled=True)
+    observed = _battery("BYD", battery_power=403, commandable=False)
     marstek = _battery("Marstek", ac_power=0)
     controller = _controller([marstek, observed])
     # The meter reads the 600 W house plus the 403 W the BYD is taking in.
@@ -164,7 +159,7 @@ def test_an_observed_battery_is_counted_in_the_load_reconstruction():
 def test_leaving_it_out_is_wrong_by_exactly_its_power():
     """The difference between configuring it and not is its own battery power."""
     marstek = _battery("Marstek", ac_power=0)
-    observed = _battery("BYD", battery_power=403, commandable=False, dc_coupled=True)
+    observed = _battery("BYD", battery_power=403, commandable=False)
     without = uncovered_load_w(_controller([marstek]), 1003.0)
     with_it = uncovered_load_w(_controller([marstek, observed]), 1003.0)
     assert without - with_it == pytest.approx(403.0)
@@ -203,13 +198,6 @@ def test_a_fleet_of_only_observed_batteries_allocates_nothing():
             1000, [observed], is_charging=False
         ).values()
     )
-
-
-def test_its_empty_room_does_not_make_the_day_look_scarce():
-    """A DC battery nothing can aim at must not pull the charge order around."""
-    observed = _battery("BYD", commandable=False, dc_coupled=True)
-    assert _is_dc_coupled(observed) is False
-    assert _is_dc_coupled(_battery("Huawei", dc_coupled=True)) is True
 
 
 # ---------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 """Multi-battery PD load-sharing for Marstek Venus.
 
 Owns the power-distribution algorithm extracted from ChargeDischargeController:
-- Proportional power allocation across selected batteries (capped at per-battery
-  limits, with iterative redistribution of excess).
+- Power allocation across selected batteries, capped at per-battery limits: in
+  proportion to them on discharge, inside each one's efficient band on charge.
 - Minimum-battery selection with SOC ordering, per-step activation thresholds,
   power/SOC hysteresis, and wall-clock split-load holds.
 - Deadband hold release (re-select + re-write when a split hold expires).
@@ -24,7 +24,6 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from ..const import (
-    MULTI_BATTERY_CHARGE_CROSSOVER_W,
     MULTI_BATTERY_DISCHARGE_CROSSOVER_W,
     MULTI_BATTERY_HYSTERESIS_GAP,
     MULTI_BATTERY_LAST_JOIN_SECONDS,
@@ -33,7 +32,8 @@ from ..const import (
     MULTI_BATTERY_MIN_CHARGE_SHARE_W,
     MULTI_BATTERY_SELECTION_HOLD_SECONDS,
 )
-from .charge_order import charge_allocation_weights, charge_order
+from ..tracking.power_profile import fixed_band
+from .charge_order import charge_ceiling_soc, charge_order, take_turn
 from .residual_load import discharge_order_key, primary_coordinator
 
 if TYPE_CHECKING:
@@ -43,6 +43,27 @@ if TYPE_CHECKING:
 from ..drivers.base import can_take_setpoint
 
 _LOGGER = logging.getLogger(__name__)
+
+# What the fleet may lose (0-1) against its best split for another battery to charge.
+_MAX_FLEET_LOSS = 0.01
+
+
+def _charge_split(power: float, batteries: list, bands: dict, limits: dict) -> dict:
+    """Give each battery the start of its band, then what is left in order.
+
+    The bands' ends are the ceiling while the power fits in them, else the
+    limits: no surplus is left unused for efficiency.
+    """
+    fits = power <= sum(bands[c][1] for c in batteries)
+    split = {}
+    for c in batteries:
+        split[c] = min(power, bands[c][0])
+        power -= split[c]
+    for c in batteries:
+        extra = min(power, (bands[c][1] if fits else limits[c]) - split[c])
+        split[c] += extra
+        power -= extra
+    return split
 
 
 class PowerDistribution:
@@ -95,9 +116,7 @@ class PowerDistribution:
     ) -> list:
         """Return batteries in the order they should be brought in.
 
-        Charging follows the day's outlook (see ``control/charge_order.py``):
-        which battery has to *start* first, which is not the same question as
-        who gets how many watts.
+        Charging goes by turns, the emptiest first (see ``control/charge_order.py``).
 
         Discharging keeps the fullest-first ladder, with a nominated primary
         battery sorted ahead of it so it is the one that serves the house while
@@ -124,12 +143,10 @@ class PowerDistribution:
         """Distribute power among batteries, capped at their individual limits.
 
         Discharging shares out proportionally to each battery's limit, which is
-        what it can contribute now. Charging shares by the room each has left
-        instead, so the fleet aims at one finish time rather than the fastest
-        battery finishing first and the slowest running out of daylight — see
-        :func:`~.charge_order.charge_allocation_weights`. Either way a battery
-        that would exceed its limit is capped and the excess redistributed.
-        No battery is left charging on a trickle, see
+        what it can contribute now; a battery that would exceed it is capped and
+        the excess redistributed. Charging keeps each battery in its efficient
+        band and gives the rest to the first ones, see :func:`_charge_split`. No
+        battery is left charging on a trickle, see
         :meth:`_raise_small_charge_shares`.
 
         Returns dict mapping coordinator -> power (int, rounded to 5W).
@@ -142,9 +159,13 @@ class PowerDistribution:
             return {}
 
         # Get each battery's individual limit
-        limits = {}
-        for c in available_batteries:
-            limits[c] = self._controller._battery_power_limit(c, is_charging)
+        if is_charging:
+            limits = self._charge_limits(available_batteries)
+        else:
+            limits = {
+                c: self._controller._battery_power_limit(c, is_charging)
+                for c in available_batteries
+            }
 
         total_capacity = sum(limits.values())
         if total_capacity <= 0:
@@ -157,26 +178,28 @@ class PowerDistribution:
             is_charging,
         )
 
-        # What each share is measured against: the power limit on discharge,
-        # the room left on charge. The cap below stays the power limit either way.
-        weights = (
-            charge_allocation_weights(available_batteries, limits, self._controller)
-            if is_charging
-            else limits
-        )
-
-        allocation = {}
-        remaining_batteries = list(available_batteries)
+        if is_charging:
+            split = _charge_split(
+                remaining_power,
+                charge_order(self._controller, available_batteries),
+                self._charge_bands(limits),
+                limits,
+            )
+            allocation = {c: self._round_to_5w(share) for c, share in split.items()}
+            remaining_batteries = []
+        else:
+            allocation = {}
+            remaining_batteries = list(available_batteries)
 
         # Iterative allocation: distribute proportionally, cap at limits, redistribute excess
         while remaining_power > 0 and remaining_batteries:
-            current_capacity = sum(weights[c] for c in remaining_batteries)
+            current_capacity = sum(limits[c] for c in remaining_batteries)
             if current_capacity <= 0:
                 break
 
             all_fit = True
             for c in list(remaining_batteries):
-                share = remaining_power * (weights[c] / current_capacity)
+                share = remaining_power * (limits[c] / current_capacity)
                 if share >= limits[c]:
                     # This battery is at its limit
                     allocation[c] = self._round_to_5w(limits[c])
@@ -187,7 +210,7 @@ class PowerDistribution:
             if all_fit:
                 # All remaining batteries can handle their proportional share
                 for c in remaining_batteries:
-                    share = remaining_power * (weights[c] / current_capacity)
+                    share = remaining_power * (limits[c] / current_capacity)
                     allocation[c] = self._round_to_5w(share)
                 break
 
@@ -197,7 +220,10 @@ class PowerDistribution:
                 allocation[c] = 0
 
         if is_charging:
-            allocation = self._raise_small_charge_shares(allocation, weights, limits)
+            allocation = self._raise_small_charge_shares(allocation, limits)
+            turns = getattr(self._controller, "_charge_turns", None)
+            if turns is not None:
+                turns.charged([c for c, power in allocation.items() if power > 0])
 
         # Preserve the normal selector and proportional distribution exactly.
         # Three-phase protection is a final aggregate cap on that plan: it must
@@ -219,20 +245,106 @@ class PowerDistribution:
 
         return allocation
 
-    def _raise_small_charge_shares(self, allocation: dict, weights: dict, limits: dict) -> dict:
+    def _charge_limits(self, batteries: list) -> dict:
+        """Each battery's charge limit now; 0 for a full one next to others that are not.
+
+        Full is the ceiling the controller charges to, so 100 % during a weekly charge.
+        """
+        filling = [
+            c for c in batteries
+            if ((c.data or {}).get("battery_soc") or 0) < charge_ceiling_soc(c, self._controller)
+        ] or batteries
+        return {
+            c: self._controller._battery_power_limit(c, True) if c in filling else 0
+            for c in batteries
+        }
+
+    def _charge_bands(self, limits: dict) -> dict:
+        """Each battery's efficient charge band (W), cut to its limit now.
+
+        A grid purchase was planned with the limits, so there the band ends at
+        the limit: a battery held under it would still be filling at the end.
+        """
+        profile = getattr(self._controller, "_power_profile", None)
+        buying = getattr(self._controller, "grid_charging_active", False)
+        bands = {}
+        for c, limit in limits.items():
+            if profile is None:
+                start, end = fixed_band(getattr(c, "max_charge_power", limit), True)
+            else:
+                start, end = profile.efficient_band(c, True)
+            bands[c] = min(start, limit), limit if buying else min(end, limit)
+        return bands
+
+    def _fleet_charge_efficiency(
+        self, power: float, batteries: list, bands: dict, limits: dict
+    ) -> float | None:
+        """Energy into the cells over energy taken (0-1), or None without every curve."""
+        profile = getattr(self._controller, "_power_profile", None)
+        if profile is None:
+            return None
+        stored = 0.0
+        for c, share in _charge_split(power, batteries, bands, limits).items():
+            efficiency = profile.efficiency_at(c, True, share)
+            if efficiency is None:
+                return None
+            stored += share * efficiency
+        return stored / power
+
+    def _charge_count(self, power: float, batteries: list, bands: dict, limits: dict) -> int:
+        """How many of these, in order, should share this power.
+
+        The most that charge inside their efficient bands. A set that loses more
+        than a point against the best one is left out, when there are curves to
+        tell. When the power fits in no bands, the fewest that can take it.
+        """
+        fitting = {}
+        for count in range(1, len(batteries) + 1):
+            option = batteries[:count]
+            if sum(bands[c][0] for c in option) <= power <= sum(bands[c][1] for c in option):
+                fitting[count] = self._fleet_charge_efficiency(power, option, bands, limits)
+        if fitting:
+            if None in fitting.values():
+                return max(fitting)
+            best = max(fitting.values())
+            return max(n for n, value in fitting.items() if value >= best - _MAX_FLEET_LOSS)
+        for count in range(1, len(batteries)):
+            if sum(limits[c] for c in batteries[:count]) >= power:
+                return count
+        return len(batteries)
+
+    def _select_for_charge(self, power: float, batteries: list, previous_active: list) -> list:
+        """The first ones in charge order, as many as :meth:`_charge_count` says.
+
+        One that is charging stays until the power is a tenth under what brings
+        it in, so a surplus near that point does not move it in and out.
+        """
+        limits = self._charge_limits(batteries)
+        batteries = [c for c in batteries if limits[c] > 0]
+        take_turn(self._controller, batteries)
+        batteries = charge_order(self._controller, batteries)
+        bands = self._charge_bands({c: limits[c] for c in batteries})
+        count = self._charge_count(power, batteries, bands, limits)
+        staying = self._charge_count(
+            power / (1 - MULTI_BATTERY_HYSTERESIS_GAP), batteries, bands, limits
+        )
+        while staying > count and batteries[staying - 1] not in previous_active:
+            staying -= 1
+        return batteries[:max(count, staying)]
+
+    def _raise_small_charge_shares(self, allocation: dict, limits: dict) -> dict:
         """Give every charging battery at least MULTI_BATTERY_MIN_CHARGE_SHARE_W.
 
         Or its own limit, when lower. It comes out of what the others have above
-        their own minimum, so the total stays the same. A full battery (no
-        weight) stays at 0.
+        their own minimum, so the total stays the same. A full battery (limit 0)
+        stays at 0.
 
         shortcut: a charge too small for everyone's minimum is shared in
         proportion to the minimums, so each gets less than it; stop the smallest
         battery in the selector, with hysteresis, if that range matters.
         """
         minimum = {
-            c: min(MULTI_BATTERY_MIN_CHARGE_SHARE_W, limits[c]) if weights[c] > 0 else 0
-            for c in allocation
+            c: min(MULTI_BATTERY_MIN_CHARGE_SHARE_W, limits[c]) for c in allocation
         }
         total = sum(allocation.values())
         if total < sum(minimum.values()):
@@ -256,19 +368,19 @@ class PowerDistribution:
         available_batteries: list,
         is_charging: bool
     ) -> list:
-        """Select minimum batteries needed for efficient load sharing.
+        """Select the batteries that take part in this charge or discharge.
 
-        Activation threshold is derived per step from absolute efficiency crossover
-        wattages (where splitting across 2 batteries beats a single battery on η external):
-        - Discharge: 1500 W crossover → threshold = 1500 / this_battery_max
-        - Charge:    1750 W crossover → threshold = 1750 / this_battery_max
+        Charge: see :meth:`_select_for_charge`. The rest of this describes the
+        discharge, which takes the minimum batteries for efficient load sharing.
+
+        Activation threshold is derived per step from the absolute efficiency crossover
+        (where splitting across 2 batteries beats a single battery on η external):
+        1500 W → threshold = 1500 / this_battery_max
         Clamped to [MIN_ACTIVATION, MAX_ACTIVATION] from const.py.
         Using each battery's own capacity ensures correct behaviour in heterogeneous
         setups (e.g. v3 2500 W + Venus A 1500 W).
 
-        Prioritizes:
-        - Discharge: Highest SOC first (drain fullest battery first)
-        - Charge: Lowest SOC first (fill emptiest battery first)
+        Prioritizes: Highest SOC first (drain fullest battery first)
 
         Hysteresis:
         - SOC: Active batteries get 5% effective SOC advantage to avoid ping-pong
@@ -303,6 +415,7 @@ class PowerDistribution:
             # instead of always showing "Idle".
             selected = list(available_batteries)
             if is_charging:
+                take_turn(self._controller, selected)
                 self._controller._active_charge_batteries = selected
                 self._controller._active_discharge_batteries = []
                 self._discharge_selection_hold_until.clear()
@@ -321,10 +434,7 @@ class PowerDistribution:
             is_charging,
         )
 
-        crossover_w = (
-            MULTI_BATTERY_CHARGE_CROSSOVER_W if is_charging
-            else MULTI_BATTERY_DISCHARGE_CROSSOVER_W
-        )
+        crossover_w = MULTI_BATTERY_DISCHARGE_CROSSOVER_W
         activation_threshold = MULTI_BATTERY_MIN_ACTIVATION  # updated per step in loop
         previous_active = (
             self._controller._active_charge_batteries if is_charging
@@ -336,109 +446,112 @@ class PowerDistribution:
         )
         now = time.monotonic()
 
-        sorted_batteries = self._ordered_batteries_for_operation(
-            available_batteries,
-            is_charging,
-        )
-        # The battery named to discharge last, when it sorts last: named primary
-        # too it sorts first, and the primary wins.
-        last_name = "" if is_charging else (
-            getattr(self._controller, "discharge_last_battery", "") or ""
-        ).strip()
-        held_back = (
-            sorted_batteries[-1]
-            if last_name and sorted_batteries[-1].name == last_name
-            else None
-        )
-
-        # Select minimum batteries needed
-        selected = []
-        combined_capacity = 0
-
-        for battery in sorted_batteries:
-            limit = self._controller._battery_power_limit(battery, is_charging)
-            if limit <= 0:
-                # Can't contribute in this direction (e.g. hardware
-                # max_charge/discharge_power register reads 0) — skipping also
-                # avoids a ZeroDivisionError below (issue: Venus D idle).
-                continue
-            # Kept full for an outage, it waits until the others are near their
-            # limit rather than joining where sharing would be more efficient.
-            if battery is held_back:
-                if total_power <= combined_capacity * MULTI_BATTERY_MAX_ACTIVATION:
-                    break
-                # One request above the line is not saturation: a load step, or
-                # the hand-over when it leaves a split, overshoots for a cycle,
-                # and joining on that re-arms the split hold every time. While
-                # it waits the discharge ceiling keeps the request near the house
-                # demand, as long as that can be read.
-                if selected and battery not in previous_active:
-                    if join_wanted_since is None:
-                        join_wanted_since = now
-                    self._last_join_wanted_since = join_wanted_since
-                    if now - join_wanted_since < MULTI_BATTERY_LAST_JOIN_SECONDS:
-                        break
-            selected.append(battery)
-            combined_capacity += limit
-            activation_threshold = max(
-                MULTI_BATTERY_MIN_ACTIVATION,
-                min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / limit)
+        if is_charging:
+            selected = self._select_for_charge(total_power, available_batteries, previous_active)
+        else:
+            sorted_batteries = self._ordered_batteries_for_operation(
+                available_batteries,
+                is_charging,
             )
-            if total_power <= combined_capacity * activation_threshold:
-                break
-
-        # Power hysteresis: avoid oscillating near the activation threshold.
-        if len(available_batteries) > 1 and previous_active:
-            # The battery named to discharge last gets no deactivation hysteresis
-            # while another one was idle: active alone while the others were out,
-            # it would otherwise keep sharing the load once they are back. After a
-            # real split the band applies; the hold below applies either way.
-            idle_other = any(
-                b not in previous_active
-                and self._controller._battery_power_limit(b, is_charging) > 0
-                for b in available_batteries
+            # The battery named to discharge last, when it sorts last: named primary
+            # too it sorts first, and the primary wins.
+            last_name = "" if is_charging else (
+                getattr(self._controller, "discharge_last_battery", "") or ""
+            ).strip()
+            held_back = (
+                sorted_batteries[-1]
+                if last_name and sorted_batteries[-1].name == last_name
+                else None
             )
-            # Case A — deactivation hysteresis: the loop dropped a previously-active battery.
-            # Only confirm its removal if power fell clearly below the activation threshold;
-            # otherwise re-add it so it stays active until the load genuinely drops.
-            for battery in previous_active:
-                if battery is held_back and idle_other:
+
+            # Select minimum batteries needed
+            selected = []
+            combined_capacity = 0
+
+            for battery in sorted_batteries:
+                limit = self._controller._battery_power_limit(battery, is_charging)
+                if limit <= 0:
+                    # Can't contribute in this direction (e.g. hardware
+                    # max_charge/discharge_power register reads 0) — skipping also
+                    # avoids a ZeroDivisionError below (issue: Venus D idle).
                     continue
-                if battery not in selected and battery in available_batteries:
-                    limit = self._controller._battery_power_limit(battery, is_charging)
-                    if limit <= 0:
-                        continue
-                    first_limit = (
-                        self._controller._battery_power_limit(selected[0], is_charging)
-                    ) if selected else limit
-                    act_thr = max(MULTI_BATTERY_MIN_ACTIVATION,
-                                  min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / first_limit))
-                    deact_thr = max(MULTI_BATTERY_MIN_ACTIVATION, act_thr - MULTI_BATTERY_HYSTERESIS_GAP)
-                    if battery is held_back:
-                        deact_thr = MULTI_BATTERY_MAX_ACTIVATION - MULTI_BATTERY_HYSTERESIS_GAP
-                    if total_power > combined_capacity * deact_thr:
-                        selected.append(battery)
-                        combined_capacity += limit
+                # Kept full for an outage, it waits until the others are near their
+                # limit rather than joining where sharing would be more efficient.
+                if battery is held_back:
+                    if total_power <= combined_capacity * MULTI_BATTERY_MAX_ACTIVATION:
+                        break
+                    # One request above the line is not saturation: a load step, or
+                    # the hand-over when it leaves a split, overshoots for a cycle,
+                    # and joining on that re-arms the split hold every time. While
+                    # it waits the discharge ceiling keeps the request near the house
+                    # demand, as long as that can be read.
+                    if selected and battery not in previous_active:
+                        if join_wanted_since is None:
+                            join_wanted_since = now
+                        self._last_join_wanted_since = join_wanted_since
+                        if now - join_wanted_since < MULTI_BATTERY_LAST_JOIN_SECONDS:
+                            break
+                selected.append(battery)
+                combined_capacity += limit
+                activation_threshold = max(
+                    MULTI_BATTERY_MIN_ACTIVATION,
+                    min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / limit)
+                )
+                if total_power <= combined_capacity * activation_threshold:
+                    break
 
-            # Case B — activation hysteresis: the loop just added a battery that was not
-            # previously active.  Only commit to using it if power is clearly above the
-            # threshold; if it is near the boundary, keep a single battery to prevent
-            # rapid on/off cycling.
-            if len(selected) > 1:
-                last = selected[-1]
-                if last not in previous_active:
-                    last_limit = self._controller._battery_power_limit(last, is_charging)
-                    capacity_without_last = combined_capacity - last_limit
-                    prev_limit = self._controller._battery_power_limit(selected[-2], is_charging)
-                    act_thr_with_hyst = min(
-                        max(MULTI_BATTERY_MIN_ACTIVATION,
-                            min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / prev_limit))
-                        + MULTI_BATTERY_HYSTERESIS_GAP,
-                        MULTI_BATTERY_MAX_ACTIVATION,
-                    )
-                    if total_power <= capacity_without_last * act_thr_with_hyst:
-                        selected.pop()
-                        combined_capacity -= last_limit
+            # Power hysteresis: avoid oscillating near the activation threshold.
+            if len(available_batteries) > 1 and previous_active:
+                # The battery named to discharge last gets no deactivation hysteresis
+                # while another one was idle: active alone while the others were out,
+                # it would otherwise keep sharing the load once they are back. After a
+                # real split the band applies; the hold below applies either way.
+                idle_other = any(
+                    b not in previous_active
+                    and self._controller._battery_power_limit(b, is_charging) > 0
+                    for b in available_batteries
+                )
+                # Case A — deactivation hysteresis: the loop dropped a previously-active battery.
+                # Only confirm its removal if power fell clearly below the activation threshold;
+                # otherwise re-add it so it stays active until the load genuinely drops.
+                for battery in previous_active:
+                    if battery is held_back and idle_other:
+                        continue
+                    if battery not in selected and battery in available_batteries:
+                        limit = self._controller._battery_power_limit(battery, is_charging)
+                        if limit <= 0:
+                            continue
+                        first_limit = (
+                            self._controller._battery_power_limit(selected[0], is_charging)
+                        ) if selected else limit
+                        act_thr = max(MULTI_BATTERY_MIN_ACTIVATION,
+                                      min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / first_limit))
+                        deact_thr = max(MULTI_BATTERY_MIN_ACTIVATION, act_thr - MULTI_BATTERY_HYSTERESIS_GAP)
+                        if battery is held_back:
+                            deact_thr = MULTI_BATTERY_MAX_ACTIVATION - MULTI_BATTERY_HYSTERESIS_GAP
+                        if total_power > combined_capacity * deact_thr:
+                            selected.append(battery)
+                            combined_capacity += limit
+
+                # Case B — activation hysteresis: the loop just added a battery that was not
+                # previously active.  Only commit to using it if power is clearly above the
+                # threshold; if it is near the boundary, keep a single battery to prevent
+                # rapid on/off cycling.
+                if len(selected) > 1:
+                    last = selected[-1]
+                    if last not in previous_active:
+                        last_limit = self._controller._battery_power_limit(last, is_charging)
+                        capacity_without_last = combined_capacity - last_limit
+                        prev_limit = self._controller._battery_power_limit(selected[-2], is_charging)
+                        act_thr_with_hyst = min(
+                            max(MULTI_BATTERY_MIN_ACTIVATION,
+                                min(MULTI_BATTERY_MAX_ACTIVATION, crossover_w / prev_limit))
+                            + MULTI_BATTERY_HYSTERESIS_GAP,
+                            MULTI_BATTERY_MAX_ACTIVATION,
+                        )
+                        if total_power <= capacity_without_last * act_thr_with_hyst:
+                            selected.pop()
+                            combined_capacity -= last_limit
 
         split_condition_active = len(selected) > 1
         hold_refreshed = set()
@@ -459,8 +572,6 @@ class PowerDistribution:
                 and hold_until.get(battery, 0) > now
             ):
                 selected.append(battery)
-                held_limit = self._controller._battery_power_limit(battery, is_charging)
-                combined_capacity += held_limit
                 remaining_seconds = math.ceil(hold_until[battery] - now)
                 _LOGGER.debug(
                     "Load sharing [%s]: holding %s active for %d more seconds",

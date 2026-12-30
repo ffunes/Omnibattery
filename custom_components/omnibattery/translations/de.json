@@ -3652,7 +3652,7 @@
       "charge_priority": {
         "name": "Ladereihenfolge",
         "state": {
-          "automatic": "Automatisch (nach Ladedauer)"
+          "automatic": "Automatisch (leerste zuerst, abwechselnd)"
         }
       },
       "observed_charge_priority": {

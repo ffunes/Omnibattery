@@ -143,7 +143,7 @@ It decides charging only, not who discharges first. It does not act in **Off-gri
 
     The battery counts towards the system state of charge, the total capacity and the stored-energy total, because those describe the installation rather than what Omnibattery intends to do with it. Predictive charging is the one place it is left out.
 
-    The battery is excluded from `_get_available_batteries`, from load sharing, from the discharge ladder and from the primary-battery nomination, and it never reaches `apply_setpoint`. It is also excluded from the DC-coupled scarcity measure that steers the charge order, because room this integration cannot fill would otherwise make every day look scarce and park the batteries that could have taken the energy.
+    The battery is excluded from `_get_available_batteries`, from load sharing, from the discharge ladder and from the primary-battery nomination, and it never reaches `apply_setpoint`.
 
     No code path can command it: besides being filtered out at selection time, both `_set_battery_power` and the coordinator's own `apply_power` refuse any write to it — including an idle 0 W — so a caller that forgets the filter still cannot reach it.
 

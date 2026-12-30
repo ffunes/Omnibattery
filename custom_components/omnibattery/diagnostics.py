@@ -446,6 +446,7 @@ def _power_profile_info(controller, coordinator) -> dict[str, Any]:
         "max_charge_power_w": coordinator.max_charge_power,
         "max_discharge_power_w": coordinator.max_discharge_power,
         **profile.diagnostics(coordinator.device_key),
+        "curve": profile.curve_diagnostics(coordinator),
     })
 
 

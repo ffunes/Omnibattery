@@ -20,10 +20,8 @@ from custom_components.omnibattery import (
     _async_register_services,
 )
 from custom_components.omnibattery.const import DOMAIN
-from custom_components.omnibattery.control.charge_order import charge_outlook_kwh
 from custom_components.omnibattery.sensor import ConsumptionProfileSensor
 from custom_components.omnibattery.tracking.consumption_tracker import ConsumptionTracker
-from tests import test_charge_order as O
 from tests import test_energy_projection as P
 from tests import test_excluded_demand_claim as C
 from tests import test_predictive_scenarios as T
@@ -232,19 +230,6 @@ def test_the_action_rejects_a_wrong_energy(kwh):
 # ----------------------------------------------------------------------
 # The readers that start from the daily average
 # ----------------------------------------------------------------------
-
-def test_the_dc_priority_counts_the_extra_before_sunset(monkeypatch):
-    O._at(monkeypatch, 8)
-    controller = O._controller([
-        O._battery("Marstek", capacity=10.0, soc=0, limit_w=2500),
-        O._battery("Huawei", capacity=10.0, soc=0, limit_w=7000, dc_coupled=True),
-    ], forecast=20.0, avg_consumption=12.0)
-    before = charge_outlook_kwh(controller)[0]
-    controller._consumption_tracker.forecast_consumption_between = (
-        lambda start, end: SimpleNamespace(extra_kwh=1.5)
-    )
-    assert charge_outlook_kwh(controller)[0] == pytest.approx(before - 1.5)
-
 
 def test_the_daily_evaluation_adds_the_extra_to_an_unlearned_day():
     def _expected(extra):

@@ -771,9 +771,6 @@ SURPLUS_GUARD_HYSTERESIS_W = 100
 # one, and reads as a surplus for one sample. The effective window is
 # max(this, 2 * slowest actuator_latency_s), as for the zero-cross hold.
 SURPLUS_GUARD_MIN_HOLD_S = 5.0
-# How far the outlook has to move before the scarce/ample verdict flips. A
-# forecast wanders all day; without this the charge order would follow it.
-SCARCITY_HYSTERESIS_KWH = 2.0
 CONF_NO_PD_COMMAND_DELAY = "no_pd_command_delay"
 CONF_ENABLE_SYSTEM_POWER_LIMITS = "enable_system_power_limits"
 CONF_SYSTEM_MAX_CHARGE_POWER = "system_max_charge_power"

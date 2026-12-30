@@ -31,7 +31,7 @@ Este comportamiento es automático cuando la entrada de configuración contiene 
 
 Cada batería tiene **Allow Charge**, **Allow Discharge** y **Manual Battery Control**. Las instalaciones con varias baterías también tienen **Primary Battery**, **Discharge Last** y **Charge Priority**; el panel las muestra, en la tarjeta *Prioridad entre baterías*, cuando las baterías son de distinta marca, modelo o potencia, o cuando alguna ya no está en automático. Los opcionales **System Max Charge Power** y **System Max Discharge Power** limitan la solicitud combinada cuando se configuran límites de potencia del sistema.
 
-La selección automática normalmente prefiere mayor SOC para descargar y, para cargar, la batería que más horas necesita para llenarse. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
+La selección automática normalmente prefiere la batería más llena para descargar y la más vacía para cargar. Una batería puede permanecer en reposo mientras trabaja otra; es esperado cuando una unidad puede atender la solicitud con más eficiencia.
 
 ## Prioridad entre baterías {#prioridad-entre-baterias}
 
@@ -41,11 +41,29 @@ Con los valores por defecto no hace falta tocar nada: el orden automático ya ti
 
 | Ajuste | En automático o apagado | Cuándo cambiarlo |
 |---|---|---|
-| **Prioridad de carga** (Charge Priority) | Empieza la batería que más horas necesita para llenarse, y un excedente que da para varias se reparte según el hueco de cada una, para que terminen a la vez; cada una recibe al menos 200 W, o su propio límite si es menor. En un día cuyo excedente cabe en una batería acoplada en continua, esa va primero | Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Decide quién arranca mientras el excedente no da para todas |
+| **Prioridad de carga** (Charge Priority) | Va primero la batería más vacía y se turnan; consulta [Cómo se reparte una carga](#como-se-reparte-una-carga). | Quieres una batería llena antes que las demás, por ejemplo la que alimenta una salida de respaldo. Va siempre primero y se lleva la mayor parte de la potencia; en días de poco sol las demás pueden no cargar nada |
 | **Batería principal** (Primary Battery) | Descarga primero la más llena | Quieres que una batería atienda la casa mientras baste con una sola. Hace más ciclos que las demás |
 | **Descargar la última** (Discharge Last) | Ninguna batería se deja para el final | Quieres que una batería, por ejemplo la de respaldo, descargue después de todas las demás. Es un orden, no una reserva: entra cuando la demanda pasa del 95 % de lo que dan las demás, no en el punto de eficiencia que siguen las otras (con baterías de 2500 W, por encima de unos 2375 W con una delante y de 4750 W con dos; sale por debajo del 85 %, pasados 2 minutos), y entonces toma su parte como las demás. Esa parte va según su potencia: una batería grande detrás de otra pequeña lleva la mayor parte de la carga en cuanto entra. También descarga cuando es la única por encima de su mínimo. Si también es la **Batería principal**, manda la principal |
 | **Anticipar la demanda real** (Feed the real demand forward) | Apagado | Otro regulador comparte el contador, normalmente un inversor híbrido en autoconsumo, y hace el trabajo antes de que Omnibattery vea una desviación, de modo que una batería no llega a funcionar. Comprueba `feedforward_w` en el interruptor antes de activarlo |
 | **Prioridad de carga con baterías no controladas** | Sin prioridad | Solo con una batería a la que Omnibattery no da órdenes. Consulta [Quién carga primero](../configuration/batteries/generic-ha.md#quien-carga-primero) |
+
+### Cómo se reparte una carga {#como-se-reparte-una-carga}
+
+Funciona igual con el excedente solar y con la carga desde la red:
+
+- **Quién va primero**: la batería elegida en **Prioridad de carga**, siempre. Si no hay ninguna, la más vacía. Cuando varias están a menos de 5 puntos de la más vacía, la que lleva más tiempo sin cargar. Mantiene el turno hasta sacarle 10 puntos a otra, también después de reiniciar. Tras 4 horas sin que cargue ninguna batería, el turno se decide de nuevo.
+- **Cuántas cargan**: todas las que puedan trabajar dentro de su tramo eficiente, salvo que así se pierda más de 1 punto de eficiencia frente a usar menos. Una batería que entra se queda al menos 2 minutos.
+- **Cuánto recibe cada una**: las demás reciben el inicio de su tramo eficiente y la primera el resto, sin salirse del suyo. Cada una recibe al menos 200 W, o su propio límite si es menor.
+
+Nunca se deja excedente solar sin usar por eficiencia: si no cabe en los tramos eficientes, cada batería puede llegar hasta su límite. Durante una compra a la red, cada batería puede llegar siempre hasta su límite, para que la compra termine a tiempo.
+
+| Potencia de carga | Baterías, por orden | Lo que recibe cada una |
+|---|---|---|
+| 2155 W de excedente | Dos, con tramos que empiezan en 850 W y 1000 W | 1155 W y 1000 W |
+| 6000 W de la red | Tres, con límites de 2500, 2500 y 2400 W; el tramo de la tercera empieza en 1000 W | 2500, 2500 y 1000 W |
+| 6000 W de la red | Las mismas, pero el tramo de la tercera empieza en 1200 W | 2500, 2300 y 1200 W |
+
+El **tramo eficiente** es donde una batería está a menos de 1 punto de su mejor eficiencia. Omnibattery lo mide mientras la batería trabaja, así que tarda unos días en aparecer. Hasta entonces, y con las baterías cuyas lecturas no dan una curva fiable (las Hoymiles, por ejemplo), usa un tramo fijo: desde 875 W, o la mitad del límite de la batería cuando este es menor de 1750 W, hasta el límite. Para ver la curva de una batería, su tramo y por qué no se usa, descarga los diagnósticos de la integración y busca `power_profile` → `curve` en esa batería.
 
 ### Mantener llena una batería de respaldo {#bateria-de-respaldo}
 
@@ -68,14 +86,9 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
 ??? "Detalles avanzados"
     ## Principio de eficiencia
 
-    Basándose en curvas de eficiencia Venus medidas, las baterías se activan solo cuando la potencia total supera el **punto de cruce de eficiencia**: la potencia a la que repartir la carga entre dos baterías es más eficiente que usar solo una. Usar menos baterías a mayor potencia es más eficiente que repartir la misma carga entre todas.
+    Esto es sobre la descarga; para la carga, consulta [Cómo se reparte una carga](#como-se-reparte-una-carga). Basándose en curvas de eficiencia Venus medidas, las baterías se activan solo cuando la potencia total supera el **punto de cruce de eficiencia**: la potencia a la que repartir la carga entre dos baterías es más eficiente que usar solo una. Usar menos baterías a mayor potencia es más eficiente que repartir la misma carga entre todas.
 
-    Los puntos de cruce (derivados de mediciones externas de η) son:
-
-    | Dirección | Cruce | % del máximo físico de 2500 W |
-    |---|---:|---:|
-    | Descarga | 1500 W | 60 % |
-    | Carga | 1750 W | 70 % |
+    El punto de cruce (derivado de mediciones externas de η) es 1500 W, el 60 % del máximo físico de 2500 W.
 
     El umbral de activación se calcula dinámicamente como `crossover_W ÷ configured_max_W`, limitado a [50 %, 95 %]. Esto significa que quien configura un límite de potencia menor por batería activa baterías adicionales más tarde (más cerca de su máximo configurado), lo que refleja correctamente que el rango de operación se mantiene dentro del pico de eficiencia de una sola batería.
 
@@ -141,11 +154,11 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
 
     ### Carga
 
-    **Menor SOC primero**: la batería menos cargada recibe energía primero.
+    **Menor SOC primero, por turnos**: consulta [Cómo se reparte una carga](#como-se-reparte-una-carga).
 
     ## Histéresis
 
-    Para evitar la activación y desactivación de «ping-pong», se aplican tres niveles de histéresis:
+    Para evitar la activación y desactivación de «ping-pong», en la descarga se aplican tres niveles de histéresis:
 
     | Histéresis | Valor | Descripción |
     |---|---|---|
@@ -153,9 +166,11 @@ Consulta [solución de problemas](../troubleshooting.md) para comprobaciones por
     | **Energía de vida útil** | 2.5 kWh | Desempata el SOC usando energía acumulada de vida útil con ventaja para la batería activa |
     | **Potencia** | 10 pp | Umbral de activación derivado del cruce de eficiencia; desactivación = activación − 10 puntos porcentuales |
 
+    En la carga, una batería sale cuando la potencia baja un 10 % del punto en el que entra.
+
     ## Reparto de potencia
 
-    Tras seleccionar las baterías activas, la potencia total calculada por el [controlador PD](pd-controller.md) se reparte entre ellas proporcionalmente, respetando los límites individuales de potencia y SOC. La misma lógica de selección y reparto se aplica siempre que la integración solicita potencia a la flota, no solo durante el control normal de seguimiento de red; incluye carga solar y carga predictiva/desdela red.
+    Tras seleccionar las baterías activas, la potencia total calculada por el [controlador PD](pd-controller.md) se reparte entre ellas respetando los límites individuales de potencia y SOC: en proporción a esos límites en la descarga, y [por tramo eficiente](#como-se-reparte-una-carga) en la carga. La misma lógica de selección y reparto se aplica siempre que la integración solicita potencia a la flota, no solo durante el control normal de seguimiento de red; incluye carga solar y carga predictiva/desdela red.
 
     También se pueden configurar topes globales opcionales en **Advanced PD controller** después de activar **Enable system power limits**:
 
