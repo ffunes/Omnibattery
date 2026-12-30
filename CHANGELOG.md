@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0] - Unreleased
+
+### Added
+
+- **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
+
+## [2.1.1] - Unreleased
+
+### Fixed
+
+- **Batteries left idle after a full charge** (Venus E v2, v3 and E Max with *100% Charge Voltage Taper* on): when the battery stopped the charge by itself before showing 100 %, Omnibattery could repeat the 60-second cell measurement for hours, without controlling any battery meanwhile, and fill the balance history with low readings. It now measures once per full charge.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

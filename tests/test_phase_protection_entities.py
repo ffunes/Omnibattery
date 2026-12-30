@@ -10,6 +10,7 @@ from custom_components.omnibattery.const import (
     CONF_THREE_PHASE_ENABLED,
     DOMAIN,
     PHASE_L2,
+    PHASE_THREE_PHASE,
     PHASE_UNASSIGNED,
 )
 from custom_components.omnibattery.select import BatteryPhaseSelect
@@ -113,3 +114,17 @@ def test_three_phase_protection_switch_is_created_when_disabled():
     asyncio.run(async_setup_entry(hass, entry, lambda entities: added.extend(entities)))
 
     assert any(isinstance(entity, ThreePhaseProtectionSwitch) for entity in added)
+
+
+
+def test_battery_phase_select_offers_and_persists_three_phase_assignment():
+    entity, coordinator, _entry = _phase_select()
+
+    assert PHASE_THREE_PHASE in entity.options
+    asyncio.run(entity.async_select_option(PHASE_THREE_PHASE))
+
+    assert coordinator.phase == PHASE_THREE_PHASE
+    coordinator.persist_battery_config.assert_called_once_with(
+        CONF_BATTERY_PHASE, PHASE_THREE_PHASE
+    )
+    assert entity.current_option == PHASE_THREE_PHASE
