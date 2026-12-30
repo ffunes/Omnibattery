@@ -47,6 +47,37 @@ On narrow screens, scroll horizontally by hour. The initial view stays on the cu
 
 The timeline depends on the [consumption estimate](consumption-estimate.md), [Solar Charge Delay](solar-charge-delay.md), [Dynamic Pricing](../configuration/predictive-charging/dynamic-pricing.md), [Time Slot](../configuration/predictive-charging/time-slot.md), and [Real-Time Price](../configuration/predictive-charging/real-time-price.md).
 
+## Use the plan in an automation
+
+`sensor.omnibattery_planned_action` (**Planned Action**) says what the plan does now:
+
+| State | What the plan does |
+|---|---|
+| `solar_charge` | Charges the battery from solar |
+| `grid_charge` | Charges the battery from the grid |
+| `discharge` | The battery supplies the home |
+| `sell` | Exports battery energy on purpose: High-Price Sale or Smart Pre-Discharge |
+| `hold` | Keeps the stored energy for later |
+| `idle` | Nothing |
+
+Two attributes announce the next change: `next_action`, one of the states above, and `next_action_start`, its date and time with the time zone. A change that lasts a single quarter hour is not announced, and neither is going `idle`. Both are empty when nothing else changes in the plan.
+
+The state is unknown without a plan or with a stale one, in Manual Mode, and in Real-Time Price, which has no plan. The **Next** line in **Overview** reads this sensor: if you disable it, the line disappears.
+
+For example, to get a notification when a sale comes next:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.omnibattery_planned_action
+    attribute: next_action
+    to: sell
+actions:
+  - action: notify.notify
+    data:
+      message: "Grid sale at {{ as_timestamp(trigger.to_state.attributes.next_action_start) | timestamp_custom('%H:%M') }}"
+```
+
 ## If it does not work
 
 | Symptom | Likely cause | What to check |
