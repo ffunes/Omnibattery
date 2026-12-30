@@ -1,196 +1,86 @@
 # Changelog
 
-## [2.1.0b8] - Unreleased
+## [2.1.0] - 2026-12-29
 
 ### Added
 
-- **The car in the *Power* chart**: it has its own line, apart from the home, and the grid line counts a car outside the grid sensor.
-- **Arrange *Overview*** (D#1114): the *Arrange* button is in the top bar. Move and resize the cards like in *Control*; for example, drag *Daily operation* to the end to have *Energy flow* back near the top. Each browser keeps its own layout, and nothing changes until you move a card. Thanks to @reacherke-ai.
-- **Hide cards in *Overview***: while arranging, the eye of each card hides it, like in *Control*. Hidden cards wait at the end of the page to be shown again.
+- **EV charger coordinated with the batteries** (beta, control off by default; #1077, #1080, PR#1081): *Options → EV chargers* adds one wallbox, through its own integration or the built-in OCPP 1.6J server (`ws://<HA>:9000/<id>`). Modes *Off*, *Fast*, *Solar*, *Solar + minimum*, *Cheapest hours* and *Scheduled*, inside the import and phase limits, and the battery only feeds the car if you allow it. Up to 3 cars, each with its SOC, target and phases. The dashboard has a new *Car* tab and shows the car in the system status and the charts. Thanks to @Arnoudd.
+- **Use without batteries, for the EV charger**: the number of batteries can be 0. The grid meter, the prices (Dynamic Pricing only) and the charger keep working. Going from batteries to 0 removes them.
+- **EV charger energy in *Energy today*** (D#688): a new row and daily sensor, and the *Home* row leaves the car out. Thanks to @sanderlv.
+- **Planned load of an excluded device** (D#976, D#620, D#653): for a device that picks its own cheapest hours, such as a car charged by evcc, the plan keeps its share of the grid import limit free and charges the battery around it. With ha-evcc's plan end it copies evcc's own slots; see the new *evcc* docs page.
+- **Read-only battery** (D#1085): a *Read-only* switch on each battery's card, also a tick in the setup form, for every brand. Omnibattery shows the battery and counts it in the home consumption, but never sends it a command.
+- **Grid charging planned with the power each battery really holds** (D#1021, PR#1040): after 3 grid charges, a battery that charges at least 10 % below its configured power, because of the cold or its temperature limit, gets the extra time it needs. `learned_charge_power` in *Predictive Charging Active* shows the power per battery. Thanks to @anorakophobia and @cmseasy.
+- **`omnibattery.set_extra_consumption` action** (D#1001): tell Omnibattery that one day will use more than usual, with the date, the extra kWh and, if you know them, the hours. The plan is recalculated with it. Thanks to @MichielVM88.
+- **Fixed tariff by time bands**: Dynamic Pricing for contracts with fixed prices by time of day (day/night, Economy 7, dal/normaal, F1/F2/F3), with no price sensor. Up to four bands with their days and price, plus the price of the rest of the day.
+- **EnerPrice (Netherlands) price provider**: for import (D#1044, PR#1042) and for export (D#1073), which needs its *Export price for external integrations* sensor (EnerPrice 2.7.10 or later). Thanks to @LenFaki.
+- **Directional battery sensors for Home Assistant's Energy dashboard** (D#994): grid to battery, solar to battery, battery to home and battery to grid, in kWh and W, for the whole system. Optional, and they start at 0: use them instead of the old charge and discharge sensors, not next to them, or energy is counted twice. Solar connected directly to the battery reads low. Thanks to @yanickvandeven.
+- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. Thanks to @daniellieuw, who confirmed it on a real battery.
+- **Dyness AquaVolt driver** (D#1061): Modbus TCP through an RS485 gateway on the battery's EMS port, with software SOC limits. Thanks to @leukhe and @maarteng70, who tried it on a real battery.
+- **Charge priority with observed batteries** (D#1023): when a battery Omnibattery only reads sits next to ones it controls, choose which charges first: observed, controlled or the lowest state of charge. Charging only; off by default.
+- **Discharge last**: name one battery that discharges after the others and joins only when they are near their limit.
+- **Grid-forming battery charges first in off-grid meter mode**: choose it in *Options → Sensors*; the other batteries only take the surplus it leaves. New sensor *Off-grid Solar Ceiling* to copy to an external solar limiter.
+- **Add a battery** (D#677): *Configure → Batteries → Add a battery* asks only for the new one and leaves the configured ones as they are.
+- **No-response battery on its card, with a *Retry* button**: the card shows the minutes left while a battery is left out, and the button puts it back at once. Also a button entity per battery.
+- **Arrange *Overview*, *Batteries* and *Car*** (D#1114): move and resize their cards like in *Control*, with the *Arrange* button now in the top bar. In *Overview* you can also hide them. Each browser keeps its own layout. Thanks to @reacherke-ai.
+- **Time left while charging** (D#596): each battery's card says how long until its *Maximum SOC*, or 100 % during a weekly full charge. The car's card says it too, until its target.
+- **The status says when temperature limits the power** (D#444): the integration status in the dashboard adds *Limited by temperature* while the limit is really holding back a battery.
+- **Grid sale has its own color in *Daily operation*** (D#702): the quarters in which battery energy is sold on purpose are orange, both planned and measured.
+- **Dashboard accent color**: the palette button at the top switches between six colors, saved in each browser.
+- **More in the diagnostics download**: efficiency at each power level and response times of the batteries, measured in normal use, and their last readings. Serial numbers, MAC, IP and WiFi name are hidden. Nothing in the control uses it yet.
 
 ### Changed
 
-- **The *SOC · today* chart is always there**: it used to give way to *Savings today*; now it goes under *Weekly energy*. If you do not want it, hide it.
-- **More room for the cards**: the padlock and *Arrange* of *Batteries*, *Car* and *Control* are now in the top bar, so there is no gap above the cards.
-- **What comes next, under the state**: in *System status*, the *Next* line now goes right under the state, before the batteries.
-- **Home without the car in *Energy today*** (D#688): the *Home* row now leaves the car out, like *Energy flow* and *Expected consumption* do. The sensor behind it does not change. Thanks to @sanderlv.
-- **Clearer English** (D#1113): the status *Holding Charge for Dearer Hours* is now *Holding Charge for More Expensive Hours*, and the help texts say it the same way. Its value for automations does not change. Thanks to @stefanduiker88.
-- **The log always says why the plan was recalculated** (D#1105): also after the *Re-evaluate* button, turning on *Predictive Charging* or turning off *Off-grid Meter Mode*. Thanks to @tomtom1204.
-- **Guaranteed Minimum SOC can now be set up to 100%** (was 90%), so it can request a full charge instead of stopping just short of full. Each battery's charge ceiling (max SOC) still caps the target.
-
-### Fixed
-
-- **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter and the battery never filled.
-- **Marstek charge still jumping between 200 W and full power near 100%** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.38 V). The last few percent can take longer.
-- **Weekly Full Charge buying for a battery it skips**: with only one battery left to fill, the last purchase also charged another one that was full a few days ago. It now buys only what the pending battery needs, plus what pays for itself.
-- **AlphaESS Modbus errors** (#1110, PR#1112): the log now names AlphaESS instead of Anker. Thanks to @mvanhorn, and to @stefanduiker88 for the report.
-- **The car was missing in *Daily operation***: its line, measured and planned, never reached the chart. The details of each quarter hour show it too.
-- **Grid imported and exported today with a car outside the grid sensor**: both daily figures now count the car, and any excluded device the sensor does not see, like *Savings today* and the energy flow do.
-- ***% self-sufficient* with the car charging**: in *Energy flow*, the energy the car or another excluded device takes from the grid no longer counts against the home, so it does not drop to 0 % when the battery is carrying the home.
-- **Zonneplan export price with the older sensor**: with *Current electricity tariff* as the export sensor, export is now valued at the bare EPEX price from 1 January 2027, and gets the export bonus if you turned it on, like with the newer sensors.
-- **Energy counted while a battery is out of reach**: the energy totals of batteries without their own counters (for example Zendure, Dyness or Zonneplan Nexus) kept growing with the last power read. They now stop until the battery answers again.
-- **SolarFlow 2400 Pro stuck at 25 W at min SOC** (#1087): with more sun available, the power passed to the house now goes up with it. A short 0 W panel reading no longer stops the output. Thanks to @MarcusHo93 for the measurements.
-- **Three-phase protection status jumping between *Limiting Batteries* and *Active*** (PR#1111): it now stays on *Limiting Batteries* while the reduced order is running. The protection itself always kept limiting. Thanks to @Arnoudd.
-- **Empty *By month* in *Savings today***: the list of months no longer stays empty after you visit another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
-
-## [2.1.0b7] - 2026-12-26
-
-### Changed
-
-- **What the system is doing, at a glance**: *Overview* now starts with the state, one line per battery with its charge level and why it is stopped when it is full or at its minimum, and what the plan does next. With a single battery, its line shows only when it adds something. Under it you only see the status rows with something to say; the rest are in *All features*.
-- **Two columns of cards on a laptop**: *Batteries*, *Car* and *Control* no longer leave half of the screen empty. Cards you resized keep their size.
+- **Netherlands: check your export price before 1 January 2027**: net metering ends that day. With no export price, or with a sensor that gives your import price, the savings and *High-Price Sale* value what you export too high from then on. With *Zonneplan* as the export price integration it changes by itself.
+- **Battery saving booked when the energy is used** (D#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside. Thanks to @micronikje1, and to @JonavdBrink for the fixes (PR#1128).
+- ***Overview* starts with what the system is doing**: the state, what the plan does next and one line per battery with why it is stopped. *Daily operation* comes right after, *SOC · today* is always there, and status rows with nothing to say wait in *All features*.
+- **Dashboard layout**: two columns of cards on a laptop, and *Control* starts with *Manual Mode* and *Vacation Mode*. Cards you moved or resized stay as they are.
 - **Modes left on are easier to notice**: *Manual Mode* is amber in the system status, and *Vacation Mode* and *Off-grid Meter Mode* have a row there while they are on.
 - **Clearer figures in *Savings today***: each cost says whether you *paid* or *earned* that money, and a note says why the battery saving is not the difference between the costs.
-- **The plan is higher up in *Overview***: *Daily operation* comes right after the system status, and *Savings today* fills the empty space under *Energy flow*.
-- **Control starts with what you use most**: *Manual Mode* comes first and *Vacation Mode* has its own card next to it; the regulator settings, three-phase protection and off-grid come last. If you moved your cards, your order stays and the new card goes at the end.
-- **Unplugged car on a phone**: it takes one line in the system status instead of an empty ring.
-- **The dashboard remembers the tab**: reloading keeps you where you were, and you can link to a tab, for example `/omnibattery#control`.
-- **Screen readers and keyboard**: every control has a name and every switch says if it is on. The *Daily operation* chart is one Tab stop instead of 192; move inside with the arrows.
-- **Lighter house images**: about 0.5 MB instead of 7 MB.
-- **Fonts included**: the dashboard no longer asks Google for its fonts, so it looks the same without internet.
+- **When the plan was last checked** (D#1105): *Daily operation*, the plan notification and `evaluation_time` in *Predictive Charging Active* show it, the *Re-evaluate now* button says when nothing changed, and the log says why the plan was recalculated. Thanks to @tomtom1204.
+- **Nine notification switches instead of four**: *Plan Warnings*, *Slot Confirmed*, *Predictive Charging Off*, *Weekly Full Charge* and *EV Charging Plan* are new, and each starts with the value of the one it was split from. *Execution* is now *Charging Started* and *Modes* is now *Manual Mode*, with the same entity ids.
+- **Clearer status texts** (D#1113, PR#1119): in sentence case in all six languages, and *Holding Charge for Dearer Hours* is now *Holding charge for more expensive hours*. The values automations use do not change. Thanks to @JonavdBrink and @stefanduiker88.
+- **Home percentage renamed to self-sufficiency** (D#582): the figure in the energy flow is the share of the consumption not bought from the grid, so it no longer says self-consumption. Thanks to @JonavdBrink.
+- **Zendure full standby for all models** (D#633): the ones with solar inputs now also enter it after 15 minutes idle.
+- **Zonneplan export prices** (D#1057, #1120, PR#1058, PR#1121): read in one pass, a sensor that does not work says which one to pick, and the help says what the bonus does not count: the 7,500 kWh a year limit and export from Zonneplan's own battery (Nexus). Thanks to @TvdBrink and @JonavdBrink.
+- **A battery that regulates on its own goes to Manual while the car charges**: with an operating-mode entity, it no longer feeds the managed charger's car, unless *Battery can feed the car* is on.
+- **Re-plans when an excluded device's use of the sun changes**: no longer limited to 4 a day; the next one waits 15 minutes, then 30, then an hour while they keep coming.
+- ***Mixed fleet* card renamed *Priority between batteries***: it only appears when the batteries differ in brand, model or power, or one of its settings is off its default. The entities are unchanged.
+- **Lighter dashboard, easier to use**: it remembers the tab (you can link to one, for example `/omnibattery#control`), works with a keyboard and a screen reader, loads 0.5 MB of images instead of 7 MB and brings its own fonts instead of asking Google. The top bar has the Omnibattery logo and a small Ko-fi link.
 
 ### Fixed
 
-- **False alarms in *PD Control Quality***: *Oscillating* and *Sluggish* now need 3 minutes in a row, and *Oscillating* an average error of 100 W. A hob or a kettle, and a battery that waits because of the direction hysteresis or the minimum power, no longer count as bad tuning.
-- **Daily operation line colours**: the lines of the chart now keep the colour of their legend over the coloured blocks.
-- **Grid colour in *Power***: purple, like in the energy charts. Blue is the battery discharge.
-- **Force Mode in your language**: the dashboard showed *None*, *Charge* and *Discharge* in English.
-- **Command delay on its own**: with the *No PD* switch disabled in Home Assistant, *Control* no longer shows its card with only the delay.
-- **Numbers in *Control***: decimals and thousands are now written the way of your language, like in the rest of the dashboard.
-- **Energy flow on a phone**: *self-sufficiency* no longer covers the battery's label.
-- **Figures of *Savings today* on a phone**: they stay level when only some of their labels take two lines.
-- **Light theme**: the green, blue, amber and red texts and the consumption line are now dark enough to read. Small grey texts have more contrast in both themes.
-
-## [2.1.0b6] - 2026-12-26
-
-### Added
-
-- **Grid charging planned with the power each battery really holds** (#1021, PR#1040): after 3 grid charges, a battery that charges at least 10 % below its configured power, because of the cold or its temperature limit, gets the extra time it needs in the plan. `learned_charge_power` in *Predictive Charging Active* shows the power per battery. Thanks to @anorakophobia and @cmseasy.
-- **Marstek Venus E Max** (D#1076): choose *E Max* as the battery model to charge and discharge at up to 3600 W. It works like the Venus E v3. Thanks to @daniellieuw, who confirmed 3600 W on a real battery.
-
-### Changed
-
-- ***Re-evaluate now* shows that it is working**: the button in the dashboard spins until the re-evaluation ends and, with Dynamic Pricing, a short message says *No new plan* when the hours of the plan stay the same.
-- **When the plan was last checked** (D#1105): with Dynamic Pricing, the *Daily operation* card shows the time, the plan notification says when that plan was calculated, and `evaluation_time` in *Predictive Charging Active* is now there even when the plan has no charge. Thanks to @tomtom1204.
-
-### Fixed
-
-- **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, could be marked as non-responsive when *Manual Mode* was turned off, or when *None* and then the same direction were chosen inside it. It now gets the normal time to start.
-- **SolarFlow 2400 Pro relay at min SOC, second part** (#1087): a small dip in the sun no longer stops and restarts the panel power passed to the house. It now starts from about 45 W of sun.
-- **Three-phase protection no longer says *Active* when it protects nothing** (#1101): with the switch on but no phase set up, or no battery assigned to a phase that is, *Three-Phase Protection Status* now says *Not configured*. Thanks to @stefanduiker88.
-- **AlphaESS SMILE-G3 voltages and currents** (#1094): *Battery Voltage* and both cutoff voltages no longer read 10 times too high, *Battery Current* and both BMS current limits no longer read 10 times too low, and a negative *Grid Current* no longer shows as about 6550 A. Thanks to @stefanduiker88.
-- **AlphaESS shown as discharging while idle** (#1102): *Inverter State* now says *Standby* when the battery is at 0 W, even if the inverter still reports some AC power. Thanks to @stefanduiker88.
-- **A battery could keep its last power order after a reload or removal**: when its last reading had just failed, Omnibattery skipped the final stop. It now tries it once, for up to 10 seconds, and says in the log if the battery did not confirm.
-- **Marstek charge no longer jumps between 200 W and full power near 100%** (#1100): once *100% Charge Voltage Taper* slows the charge down, it stays at 200 W until the cell drops below 3.38 V, instead of 3.44 V. The last few percent can take longer. Thanks to @Floriszz.
-- **Excluded devices named after their entity ID** (D#636): after a Home Assistant restart, a device whose sensor loaded later than Omnibattery showed its entity ID instead of its name. Thanks to @Floriszz.
-
-## [2.1.0b5] - 2026-12-23
-
-### Added
-
-- **`omnibattery.set_extra_consumption` action**: tell Omnibattery that one day will use more than usual, for example when guests are coming: the date, the additional kWh and, if you know them, the hours. The charging plan is recalculated with it; the learned consumption keeps using the real one.
-- **Grid sale has its own color in *Daily Operation*** (#702): the quarters in which battery energy is sold on purpose (*High-Price Sale*, *Smart Pre-Discharge*) are orange, both planned and measured.
-- **Add a battery** (#677): *Configure → Batteries → Add a battery* asks only for the new one and leaves the configured ones as they are.
-- **EV charger energy in *Energy today*** (#688): a new row under Home, with its own daily sensor, shows how many kWh the EV charger used today.
-- **Time left while charging** (#596): each battery's card says how long until it reaches its *Maximum SOC*, or 100% during a weekly full charge, at the current charging power. The car's card says it too, until its target.
-- **The status says when temperature limits the power** (#444): the integration status in the dashboard adds *Limited by temperature* while the temperature limit is really holding back a battery.
-
-### Fixed
-
-- **Home percentage renamed to self-sufficiency** (#582): the figure in the energy-flow diagram is the share of the consumption not bought from the grid, so it no longer says self-consumption.
-- **Anker handed back to its app** (#1085): turning on *Read-only*, or disabling or removing Omnibattery, now takes the battery out of *Third-Party Control* and leaves it in *Self Consumption*. Before, the Anker app stayed locked.
-- **Home Assistant warning with a read-only battery** (#1085): turning on *Read-only* no longer logs that Omnibattery uses a function Home Assistant removes in 2027.8.
-- **Tomorrow compared with its own average price** (PR#1091): the automatic discharge threshold used today's average for the hours of tomorrow too, so the plan could buy too much, too little or at a worse hour. Also in *Smart Pre-Discharge*. Thanks to @Arnoudd.
-
-## [2.1.0b4] - 2026-12-23
-
-### Added
-
-- **Read-only battery** (#1085): a new *Read-only* switch on each battery's card, also a tick in the setup form, for every brand. Omnibattery shows the battery and counts it in the home consumption, but never sends it a command: its own app or integration keeps running it.
-- **Dashboard accent color**: the palette button at the top switches between green, turquoise, blue, purple, pink and orange. The choice is saved in each browser; charge, discharge, solar and grid colors do not change.
-- **Measured efficiency per power level in the diagnostics download**: for the Marstek Venus (also through ESPHome), Zendure, AlphaESS, Indevolt, APsystems EZHI, Hoymiles and Anker with solar panels, how much is lost at each charge and discharge power, collected from normal use. Values that cannot be true are marked. Nothing in the control uses it yet.
-- **Response times in the diagnostics download**: how long each battery takes to start, to reverse and to reach a new power, collected from normal use. Nothing in the control uses it yet.
-- **Battery readings in the diagnostics download**: SOC, cell voltages, power and the rest of the last known values, next to the time each one was read. Serial numbers, MAC, IP and WiFi name are hidden.
-- **Long status text scrolls in the dashboard**: a system status badge whose text does not fit moves it from side to side instead of cutting it off.
-
-### Fixed
-
-- ***Charge priority with observed batteries* no longer left as unavailable**: the selector is removed once no battery is only observed, and comes back with its value when one is again.
-- **Smaller import spikes when a slow battery starts charging next to another one**: the battery already charging keeps taking the surplus until the other one starts, and then hands over its share. A short import of 2-3 s at the hand-over remains.
-- **Order no longer cut for a battery that has already started**: the start limit added in 2.1.0b3 could also lower the power of a running battery whose readings arrive late.
-- **No "blocking call" warning at startup with an OCPP charger**: the OCPP library now loads without holding up Home Assistant.
-- **SolarFlow 2400 Pro relay no longer clicks every few seconds at min SOC** (#1087): the panel power passed to the house stays steady instead of stepping down to 0 W and starting again.
-
-## [2.1.0b3] - 2026-12-22
-
-### Fixed
-
-- **Single-phase car on a three-phase charger** (#1080, PR#1081): each car has its own *Phases* setting, and power and planned charging use the lower of car and charger. Thanks to @Arnoudd.
 - **Battery no longer swings between 0 W and full discharge with a slow grid meter** (#1083): each meter reading now moves the discharge limit once, not every 2 s until the next one. Applies when Omnibattery controls every battery.
-- **No brief charge or discharge against the meter** (#633): with discharge blocked, a load switching off no longer starts a charge while the house imports; with charge blocked, a surplus dropping no longer starts a discharge while it exports.
-- **No import or export spike from a battery slow to start**: while a battery such as the Zendure 2400 AC+ takes its 10-18 s to start, the order no longer grows past what the house needs.
-- **No rejected stop or resume on a Zaptec** (#1077): a power reading from before a pause no longer triggers a second stop, and a car already charging gets no resume.
-
-## [2.1.0b2] - 2026-12-20
-
-### Added
-
-- **Directional battery energy and power sensors for Home Assistant's Energy dashboard**: eight cumulative kWh and live W system sensors split battery flows into grid-to-battery, solar-to-battery, battery-to-home, and battery-to-grid (#994). Optional: the existing charge and discharge sensors keep working. The new ones start at 0, and the Energy dashboard only shows the sensors configured now, so after replacing the old ones earlier days show no battery data; put the old ones back to see it again. Do not use both at once, or energy is counted twice. No solar connected to the battery is needed: the split comes from the grid meter and battery power. Solar connected directly to the battery reads low in solar-to-battery.
-- **EnerPrice as export price provider**: pick it for the export curve with its Export price for external integrations sensor (EnerPrice 2.7.10 or later) (#1073).
-- **evcc's own charging plan** (#976): with ha-evcc's plan end, the planned load copies evcc's slots instead of estimating them; see the new *evcc* docs page.
-- **No-response battery shown on its card, with a retry button**: the battery card shows a *No response* chip with the minutes left while the battery is left out, and a *Retry* button next to it that puts it back at once. Also a `reset_non_responsive` button entity per controlled battery.
-
-### Fixed
-
-- **No discharge between two grid charges at the same price** (#1075): a charging slot that reaches its target before it ends now keeps the battery for the rest of that slot instead of covering the house until the next one starts.
-- **Contracted power during a grid charge**: when stopping the charge is not enough, the battery now discharges the excess from 50 W over the limit (it took 200 W with the peak shaving reserve off), and a grid meter slower than 2 s no longer keeps that protection from starting.
-- **EV charger paused and resumed in a quarter planned at the minimum current** (#1077): with the mains above the charger's nominal voltage, Cheapest hours and the departure guarantee now keep the planned current.
-- **EV charger waits 60 s before resuming a charge it paused** (#1077): in every mode, so a car is never stopped and started in quick succession; the status shows *Waiting before resuming*. Pauses still happen at once.
-- **No rejected stop for an EV charger that is not charging**: a charge switch that already reads off gets no new stop while the car draws nothing. Zaptec rejected it, and five rejections in a row raised the *charger commands failing* Repair.
-
-## [2.1.0b1] - 2026-12-15
-
-### Added
-
-- **Use without batteries, for the EV charger**: the number of batteries can be 0, in the setup wizard and in Options → Batteries. The integration then keeps the grid meter, the prices (Dynamic Pricing providers only, the fixed tariff included) and the charger: Solar from the meter's export, Cheapest hours, Fast and Scheduled under the maximum grid import. No battery entities, plan, notices or panel parts are created. Going from batteries to 0 removes them and switches the battery features off.
-- **Fixed tariff by time bands price provider**: Dynamic Pricing for contracts with fixed prices by time of day (day/night, Economy 7, Octopus Go, dal/normaal, Italy's F1/F2/F3), with no price sensor. Type up to four bands with their days and price, plus the price of the rest of the day, in Home Assistant's currency; the surplus price and the Workday entity (holidays priced as Sundays) are optional. The Time Slot screen points to it.
-- **Grid-forming battery charges first in off-grid meter mode**: Options → Sensors → *Grid-forming battery*. While the off-grid switch is on, the other batteries only take the surplus it leaves and only discharge while it carries the house; new sensor *Off-grid Solar Ceiling* to copy to an external solar limiter.
-- **EnerPrice (Netherlands) import-price provider** (PR#1042): added directly in the Dynamic Pricing selector, reusing the ENTSO-e format. Thanks to @LenFaki.
-- **Planned load of an excluded device** (#976, #620, #653): a device that picks its own cheapest hours, such as a car charged by evcc, can give the time it plans to be done and its maximum charging power. Predictive charging estimates when it will draw, keeps that share of the grid import limit free in those quarter hours, charges the battery around them, re-plans when the device's plan moves and draws it on the daily chart. A device allowed to use solar surplus takes the forecast sun first, and only the rest is kept free from the grid.
-- **EV charger coordinated with the batteries** (beta, control off by default): Options → EV chargers adds one wallbox, through the entities of its own integration or Omnibattery's built-in OCPP 1.6J server (`ws://<HA>:9000/<id>`). Modes Off, Fast, Solar, Solar + minimum, Cheapest hours (to a kWh or SOC target by the departure time, under a maximum price) and Scheduled; surplus priority car first, battery first or battery up to X %. A discharging battery never counts as solar for the car, the battery only feeds the car when allowed and above a house reserve, the car is cut first at the import and phase limits, its energy stays out of the learned consumption, and its booked hours take import room from the battery's grid charge. Up to 3 cars per charger (EV chargers → Cars), each with its name, SOC sensor, battery capacity, SOC target and a 'connected' sensor: a car's SOC counts only while the charger and that car both say it is plugged in; with none or several, the charge runs on the kWh target alone, and **Car on the charger** on the card names the car by hand until it is unplugged. New Car tab in the panel; System status on the main tab shows the car next to the batteries, in the same design: the SOC ring of the car on the charger (empty with no car plugged in), its charging power and bar.
-- **Ko-fi link in the panel**: a small grey coffee cup, top right on a computer and at the end of each tab on a phone.
-- **Charge priority between an observed battery and the controlled ones**: new *Charge priority with observed batteries* selector (Priority between batteries card), shown when a battery Omnibattery only reads sits next to ones it controls: no priority (default, as before), observed first, controlled first, or lowest state of charge first. Charging only.
-- **Discharge last**: selector in the Priority between batteries card naming one battery that discharges after the others, joining only when they are near their limit; with Charge priority on it too, a backup battery charges first and discharges last.
-- **Dyness AquaVolt driver** (#1061): local Modbus TCP through an RS485 gateway on the battery's EMS port. Automatic control with software SOC limits. Not yet verified on hardware.
-
-### Changed
-
-- **Panel shows the Omnibattery logo** in the top bar instead of the letter O.
-- **Mixed fleet card renamed Priority between batteries, and hidden when it has nothing to decide**: it now says whom it is for, and it only appears when the batteries differ in brand, model or power, or one of its settings is off its default. The entities are unchanged.
-- **Zonneplan export prices read in one pass** (#1057, PR#1058): the forecast is parsed once per update, and a missing or empty Zonneplan sensor reports the same price status as Nord Pool. Thanks to @TvdBrink.
-- **Price sensor error names what Zonneplan needs**: an unsupported sensor now says to pick a Zonneplan tariff sensor with a `forecast` list.
-- **Zendure full standby enabled for all models** (#633): PV-equipped models now enter full standby (`smartMode=0`) after 15 minutes idle too, waking their MPPT on their own at dawn.
-- **Notification switches split by case**: nine switches instead of four. New ones: Plan Warnings (waiting for prices, no slots, safe mode, postponed), Slot Confirmed, Predictive Charging Off, Weekly Full Charge and EV Charging Plan. *Notifications: Execution* is now *Charging Started* and *Notifications: Modes* is now *Manual Mode*, with the same entity ids. Each new switch starts with the value of the one it was split from.
-- **EV charging plan notification like the battery plan's**: a table of hours, price, energy and cost with a total, in the language of Home Assistant, and why a target cannot be reached.
-- **Battery saving booked when the energy is used** (#1043): a charge no longer lowers the day; a discharge books its value minus what that energy cost to store. `in_battery` on *Total Battery Savings* shows what is still inside.
-- **Re-plans from an excluded device's solar claim**: the limit of 4 a day is gone. After one, the next waits 15 minutes, then 30, then an hour while they keep coming; a claim that shrinks always waits 15 minutes.
-- **A battery that regulates on its own goes to Manual while the car charges**: a battery with an operating-mode entity no longer feeds the managed charger's car, unless *Battery can feed the car* is on. Its status reads *NOM suspended: car charging*.
-- **Battery and Car cards can be arranged like the Control cards**: the Batteries and Car tabs have the same Arrange mode (drag a card to move it, its corner to resize it) and padlock, saved per browser for each tab. A card starts 4 grid columns wide; in a narrow card the controls go under their labels.
-
-### Fixed
-
+- **No brief charge or discharge against the meter** (D#633): with discharge blocked, a load switching off no longer starts a charge while the house imports; with charge blocked, a surplus dropping no longer starts a discharge while it exports.
+- **Smaller import and export spikes from a battery slow to start**: while a battery such as the Zendure 2400 AC+ takes its 10-18 s to start, the order no longer grows past what the house needs, and another battery already charging keeps taking the surplus.
+- **No charge or discharge pulse when an excluded device switches** (#1048): a device power sensor that updates just after the grid sensor is no longer read at its old value. Thanks to @cperer.
+- **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour.
+- **A nearly full battery charging at 50 W**: with several batteries charging, each now gets at least 200 W, or its own limit if lower. Below that, most of the power was lost in the inverter.
+- **Marstek charge jumping between 200 W and full power near 100 %** (#1100): the slow charge of *100% Charge Voltage Taper* now stays until the battery discharges (cell below 3.34 V, instead of 3.44 V). The last few percent can take longer. Thanks to @Floriszz.
+- **SolarFlow 2400 Pro relay clicking every few seconds at min SOC** (#1087): the panel power passed to the house stays steady, starts from about 45 W of sun and goes up with it. Thanks to @MarcusHo93 for the measurements.
+- **Battery left out for 5 minutes after *Manual Mode***: a battery that takes several seconds to start, such as the Zendure, now gets its normal time.
+- **A battery could keep its last power order after a reload or removal**: when its last reading had just failed, Omnibattery skipped the final stop. It now tries it once, and the log says if the battery did not confirm.
+- **Anker handed back to its app** (D#1085): disabling or removing Omnibattery now leaves the battery in *Self Consumption*. Before, the Anker app stayed locked.
+- **No discharge between two grid charges at the same price** (#1075): a slot that reaches its target before it ends now keeps the battery for the rest of the slot. Thanks to @ssorgatem.
+- **Import above *Maximum Grid Import* during a grid charge** (#1075): when stopping the charge is not enough, the battery now discharges the excess from 50 W over the limit, also with a grid meter slower than 2 s.
+- **Tomorrow compared with its own average price** (PR#1091): the automatic discharge threshold used today's average for the hours of tomorrow too, also in *Smart Pre-Discharge*. Thanks to @Arnoudd.
+- **Below the Peak Shaving SOC threshold, the daily chart stays flat** (#1067): it ran the battery down to the minimum SOC after sunrise, and the plan counted that reserve as energy for normal load. Thanks to @EDplusED.
+- **Weekly Full Charge with several batteries** (PR#1049): one already at its Maximum SOC keeps its share of the charge up to 100 %, and the plan no longer buys for a battery it skips. Thanks to @anorakophobia.
+- **Weekly Full Charge status** (PR#1053, PR#1059): the sensor always exists, follows the switch and returns to `idle` on a change of day; a restart that same day no longer skips the new day's charge. Thanks to @anorakophobia.
+- **Zonneplan export price from 2027** (PR#1126): with the export bonus on, daylight export was valued about €0.004/kWh too high, and the purchase fee is now also added at negative prices. Until 2030, unless the EPEX price is negative, export is worth at least half of the bare import price. The older *Current electricity tariff* sensor now follows the 2027 rules too. Thanks to @JonavdBrink.
+- **Savings at the old price for up to 15 minutes, and on the daylight-saving days** (PR#1128): a price that changes just after the quarter hour is read again, and *hours without data* is right on those days. Thanks to @JonavdBrink.
+- **Excluded devices outside the grid sensor** now count in the day's grid import and export, and what they take from the grid no longer lowers *% self-sufficient*.
+- **Energy counted while a battery is out of reach**: the energy totals of batteries without their own counters (for example Zendure or Zonneplan Nexus) kept growing with the last power read.
+- **Off-grid Meter Mode means no grid**: it no longer books grid import, export or savings, and Predictive Charging and Net Balance pause while it is on. Power through a battery's backup port counts as battery power.
+- **Venus E v3 counts charge through its backup port**: it was missing from Total and daily Charging Energy. Counts from the update on.
+- **Venus E v3 BMS dropouts and energy counter glitches filtered** (PR#1066): a silent BMS no longer zeroes SOC, voltages and capacity (for up to 5 minutes), and impossible energy readings are dropped. Thanks to @taurgis.
+- **AlphaESS readings** (#1094, D#1102, #1110, PR#1098, PR#1112): SMILE-G3 voltages, currents and negative grid current have the right scale, an idle battery reads *Standby*, and Modbus errors in the log name AlphaESS instead of Anker. Thanks to @stefanduiker88 and @mvanhorn.
 - **Zonneplan Nexus works on firmware without the RC timeout register** (#1050): setpoints no longer fail; a warning says commands then have no inverter-side expiry. Thanks to @TjappieW.
-- **Weekly Full Charge status resets on a change of day** (PR#1059): a skipped or completed run returns to `idle` at once, and a restart that same day no longer skips the new day's charge. Thanks to @anorakophobia.
-- **Weekly Full Charge status sensor always created** (PR#1053): exists whether the feature was on or off at startup and reflects the live switch (`disabled` / `idle`). Thanks to @anorakophobia.
-- **Weekly Full Charge shares power to 100 % across all batteries** (PR#1049): a battery already at its Maximum SOC now keeps its share of charge instead of getting 0 W until the others catch up. Thanks to @anorakophobia.
-- **Hourly Net Balance no longer discharges the battery for an excluded device**: the device's grid import was exported back within the hour, so the battery fed a load it was told to leave alone. Import by the rest of the home is still corrected.
-- **No charge or discharge pulse when an excluded device switches** (#1048): a device power sensor that updates just after the grid sensor, such as a template built from it, is no longer read at its old value; one polled more slowly than the meter can still cause a pulse. Thanks to @cperer.
-- **Venus E v3 counts charge through its backup port**: a grid former charging from its island was missing from Total and daily Charging Energy (the firmware counter skips that port); the integration now adds it, as it already did for backup discharge. Counts from the update on.
-- **Off-grid Meter Mode means no grid**: the off-grid meter no longer books grid import, export, savings or grid at min SOC; Predictive Charging (with Smart Pre-discharge) and Net Balance pause while it is on; power through a battery's backup port counts as battery power on the panel and the system power sensors.
-- **EV charger: Omnibattery no longer stops once the departure-time entity loads**: that platform hid the time type the control loop uses, so every cycle failed and setup failed after a restart.
 - **Hoymiles power limits follow the S-Miles output setting** (#1062): no longer stuck at the value seen at setup. Thanks to @melmager.
-- **Below the Peak Shaving SOC threshold, the daily chart stays flat** (#1067): after sunrise it ran the battery down to the minimum SOC, and the plan counted that reserve as energy for normal load. Thanks to @EDplusED.
-- **Venus E v3 BMS dropouts and energy counter glitches filtered** (PR#1066): while the BMS stops answering, its zeroed SOC, voltages and capacity keep their last value for up to 5 minutes; energy counters drop impossible readings (negative, huge or a sudden jump) and accept a real reset after three matching reads. Thanks to @taurgis.
+- **Three-phase protection status** (#1101, PR#1111): it says *Not configured* when it protects nothing, and stays on *Limiting batteries* while the reduced order is running. The protection itself does not change. Thanks to @stefanduiker88 and @Arnoudd.
+- **False alarms in *PD Control Quality***: *Oscillating* and *Sluggish* now need 3 minutes in a row, and *Oscillating* an average error of 100 W, so a hob or a kettle no longer counts as bad tuning.
+- **Excluded devices named after their entity ID** (D#636): after a Home Assistant restart, a device whose sensor loaded late lost its name. Thanks to @Floriszz.
+- **Empty *By month* in *Savings today*** after visiting another tab of the dashboard (PR#1108). Thanks to @anorakophobia.
+- **Dashboard details**: line colors in *Daily operation* and *Power*, *Force Mode* in your language, numbers written the way of your language, texts that overlapped on a phone, and readable colors in the light theme.
 
 ## [2.0.1] - 2026-12-13
 

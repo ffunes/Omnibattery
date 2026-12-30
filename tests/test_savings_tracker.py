@@ -4,6 +4,7 @@ from __future__ import annotations
 import random
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -279,11 +280,11 @@ def test_no_price_counts_nothing_and_shows_as_hours_without_data(world):
     tracker = world.tracker()
     tracker.sample()
     world.run(tracker, 1800)
-    world.prices = None  # gone at 12:30:00; read again at 12:45, the next quarter
+    world.prices = None  # gone at 12:30:00, seen at once: a quarter's first minutes re-read
     world.run(tracker, 1800)
 
-    assert tracker.today.saving == pytest.approx(0.75 * 0.30, abs=0.002)
-    assert tracker.hours_without_data() == pytest.approx(0.25, abs=0.01)
+    assert tracker.today.saving == pytest.approx(0.5 * 0.30, abs=0.002)
+    assert tracker.hours_without_data() == pytest.approx(0.5, abs=0.01)
 
 
 def test_the_total_reaches_the_disk_while_running(world):
@@ -475,7 +476,7 @@ def test_charging_alone_books_no_saving(world):
     [
         # Unreachable: its last reading still counts, it holds energy paid for.
         (FakeCoordinator(data={"w": 0.0, "battery_soc": 100, "battery_total_energy": 5.0},
-                         is_available=False), 10.0),
+                         device_key="second", is_available=False), 10.0),
         # Observed (#823): part of the house, its energy is not in the battery's cost.
         (SimpleNamespace(data={"w": 0.0, "battery_soc": 100, "battery_total_energy": 5.0},
                          is_available=True,
@@ -739,11 +740,22 @@ def test_sun_into_a_load_the_meter_does_not_see_is_not_sold(world):
 
 @pytest.mark.parametrize("seed", range(6))
 @pytest.mark.parametrize("mode", ["instant", "net", "switching"])
-def test_the_saving_is_without_minus_paid_plus_what_went_in(world, mode, seed):
+def test_the_saving_is_without_minus_paid_plus_what_went_in(world, monkeypatch, mode, seed):
     """For any powers, prices and SOC, at every sample: saving - (without -
-    paid) = what the batteries hold now - what they held at the start."""
+    paid) = what the batteries hold now - what they held at the start, less
+    what moved with energy nobody counted."""
     rng = random.Random(seed)
-    world.batteries.append(FakeCoordinator(data={"w": 0.0}))
+    uncounted = 0.0
+    follow = SavingsTracker._follow_uncounted_energy
+
+    def spy(self, charges):
+        nonlocal uncounted
+        held = self.in_battery
+        follow(self, charges)
+        uncounted += self.in_battery - held
+
+    monkeypatch.setattr(SavingsTracker, "_follow_uncounted_energy", spy)
+    world.batteries.append(FakeCoordinator(data={"w": 0.0}, device_key="second"))
     world.controller.solar_production_sensor = "sensor.solar"
     world.controller.hourly_balance_enabled = mode == "net"
     tracker = world.tracker()
@@ -770,7 +782,209 @@ def test_the_saving_is_without_minus_paid_plus_what_went_in(world, mode, seed):
         world.run(tracker, 10)
         for period in (tracker.today, tracker.total):
             assert period.saving - (period.without - period.paid) == pytest.approx(
-                tracker.in_battery - start, abs=1e-9
+                tracker.in_battery - start - uncounted, abs=1e-9
             ), step
     assert tracker.covered_s > 4 * 3600
     assert tracker.in_battery != start
+
+
+# ----------------------------------------------------------------------
+# Energy that moved while nothing was counted
+# ----------------------------------------------------------------------
+
+def _pause(world, tracker, seconds=20):
+    """The meter drops out: nothing is counted."""
+    transform = world.controller._apply_meter_transform
+    world.controller._apply_meter_transform = lambda state: None
+    world.run(tracker, seconds)
+    world.controller._apply_meter_transform = transform
+
+
+def _held(world, *, in_battery=1.0, soc=50, capacity=10.0):
+    """A tracker that has counted one interval with an idle battery."""
+    world.batteries[0].data.update(w=0.0, battery_soc=soc, battery_total_energy=capacity)
+    tracker = world.tracker()
+    tracker.in_battery = in_battery
+    tracker.sample()
+    world.run(tracker, 10)
+    return tracker
+
+
+@pytest.mark.parametrize("soc, expected", [(75, 1.5), (25, 0.5), (50, 1.0)])
+def test_energy_that_moved_during_a_pause_keeps_the_cost_per_kwh(world, soc, expected):
+    tracker = _held(world)
+    world.batteries[0].data["battery_soc"] = soc
+    _pause(world, tracker)
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(expected)
+    assert tracker.today.saving == 0.0
+
+
+async def test_energy_that_moved_while_home_assistant_was_stopped(world):
+    tracker = _held(world)
+    await tracker.async_save()
+    world.batteries[0].data["battery_soc"] = 75
+    restored = world.tracker()
+    await restored.async_load()
+    world.run(restored, 20)
+    assert restored.in_battery == pytest.approx(1.5)
+
+
+def test_sun_stored_in_off_grid_mode_costs_nothing(world):
+    """No grid, no sale given up: only what moves after it follows the cost inside."""
+    tracker = _held(world)
+    world.controller.offgrid_mode_enabled = True
+    world.batteries[0].data["battery_soc"] = 75
+    world.run(tracker, 20)
+    world.controller.offgrid_mode_enabled = False
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(1.0)
+
+
+def test_a_corrected_capacity_is_not_a_charge(world):
+    tracker = _held(world, capacity=5.0)
+    world.batteries[0].data["battery_total_energy"] = 10.0
+    _pause(world, tracker)
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(1.0)
+
+
+def test_a_charge_during_a_pause_with_a_corrected_capacity(world):
+    """50 % to 75 % is half as much again, whatever the capacity."""
+    tracker = _held(world, capacity=5.0)
+    world.batteries[0].data.update(battery_soc=75, battery_total_energy=10.0)
+    _pause(world, tracker)
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("net_balance", [False, True])
+def test_a_soc_of_0_on_the_first_sample_after_a_pause_keeps_the_money(world, net_balance):
+    world.controller.hourly_balance_enabled = net_balance
+    tracker = _held(world)
+    _pause(world, tracker)
+    world.batteries[0].data.update(battery_soc=0, w=1000.0)
+    world.run(tracker, 10)  # the pause ends on this one
+    world.batteries[0].data["battery_soc"] = 50
+    world.run(tracker, 10)
+    assert tracker.in_battery == pytest.approx(1.0 - (1 / 360) / 5.0)  # one interval of 1 kW
+
+
+@pytest.mark.parametrize("missing", ["battery_soc", "battery_total_energy"])
+def test_a_reading_missing_for_a_moment_does_not_take_all_the_money(world, missing):
+    tracker = _held(world)
+    world.batteries[0].data["w"] = 1000.0
+    value = world.batteries[0].data.pop(missing)
+    world.run(tracker, 20)
+    world.batteries[0].data[missing] = value
+    world.run(tracker, 10)
+    assert tracker.in_battery == pytest.approx(1.0, abs=0.002)
+
+
+@pytest.mark.parametrize("missing", ["battery_soc", "battery_total_energy"])
+def test_a_battery_that_never_reports_is_left_out_of_the_store(world, missing):
+    """The others still count: one discharge takes its share, not everything."""
+    silent = {"w": 0.0, "battery_soc": 50, "battery_total_energy": 5.0}
+    del silent[missing]
+    world.batteries.append(FakeCoordinator(data=silent, device_key="second"))
+    tracker = _held(world)
+    world.batteries[0].data["w"] = 1000.0
+    world.run(tracker, 10)  # from 0 to 1 kW: half an interval's energy
+    assert tracker.in_battery == pytest.approx(1.0 - (0.5 / 360) / 5.0)
+    # Energy moved in a pause is still followed for the battery that reports.
+    held = tracker.in_battery
+    world.batteries[0].data.update(w=0.0, battery_soc=75)
+    _pause(world, tracker)
+    world.run(tracker, 20)
+    assert tracker.in_battery == pytest.approx(held * 1.5)
+
+
+@pytest.mark.parametrize("soc_after", [50, 51])
+def test_net_balance_hour_goes_on_after_a_short_dropout(world, soc_after):
+    """0.5 kWh in, a 20 s dropout, 0.5 kWh out: the hour still nets to nothing."""
+    world.controller.hourly_balance_enabled = True
+    world.batteries[0].data.update(battery_soc=50, battery_total_energy=10.0)
+    world.grid_w = 1030.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 1750)
+    world.batteries[0].data["battery_soc"] = soc_after
+    _pause(world, tracker)
+    world.grid_w = -1030.0
+    world.run(tracker, 1760)
+    assert tracker.today.paid == pytest.approx(0.0, abs=0.003)
+
+
+def test_net_balance_discharge_costs_the_same_per_kwh_after_a_pause(world):
+    """The hour is settled from its start: that start moves with the energy."""
+    world.controller.hourly_balance_enabled = True
+    world.batteries[0].data.update(w=1000.0, battery_soc=50, battery_total_energy=10.0)
+    tracker = world.tracker()
+    tracker.in_battery = 1.0  # 0.20 per kWh
+    tracker.sample()
+    world.run(tracker, 900)
+    world.batteries[0].data["battery_soc"] = 47.5  # the 0.25 kWh just counted
+    world.run(tracker, 10)
+    before = tracker.today.saving
+    world.batteries[0].data["battery_soc"] = 97.5  # 5 kWh nobody counted
+    _pause(world, tracker)
+    world.run(tracker, 20)
+    assert tracker.today.saving == pytest.approx(before, abs=1e-3)  # nothing booked by the pause
+    assert tracker.in_battery == pytest.approx(0.20 * 9.75, abs=0.01)
+    world.run(tracker, 900)
+    out = tracker.covered_s / 3600.0
+    assert tracker.today.saving == pytest.approx(out * (0.30 - 0.20), abs=0.002)
+
+
+# ----------------------------------------------------------------------
+# Prices that turn late, and daylight saving
+# ----------------------------------------------------------------------
+
+def test_a_price_that_turns_just_after_the_quarter_is_seen(world):
+    world.batteries[0].data["w"] = 1000.0
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 930)  # 12:15:30, still the old price
+    world.prices = (0.50, 0.10, 0.10)
+    world.run(tracker, 870)  # to 12:30:00
+    assert tracker.today.saving == pytest.approx((930 * 0.30 + 870 * 0.50) / 3600, abs=0.001)
+
+
+@pytest.fixture
+def amsterdam(monkeypatch):
+    monkeypatch.setattr(
+        savings_tracker.dt_util, "get_default_time_zone", lambda: ZoneInfo("Europe/Amsterdam")
+    )
+
+
+@pytest.mark.parametrize(
+    "day, covered_h, missing_h",
+    [
+        (datetime(2027, 3, 28), 11, 0),  # 00:00 to 12:00 is 11 real hours
+        (datetime(2027, 10, 31), 12, 1),  # and here 13
+    ],
+)
+def test_hours_without_data_on_the_daylight_saving_days(amsterdam, world, day, covered_h, missing_h):
+    tracker = world.tracker()
+    tracker.today_started = day
+    tracker.covered_s = covered_h * 3600.0
+    assert tracker.hours_without_data(day.replace(hour=12)) == pytest.approx(missing_h)
+
+
+def test_net_balance_settles_the_repeated_autumn_hour_on_its_own(amsterdam, world):
+    """02:00-03:00 twice: importing in the first, exporting in the second."""
+    world.controller.hourly_balance_enabled = True
+    world.grid_w = 600.0
+    world.now = datetime(2027, 10, 31, 2, 0, fold=0)
+    tracker = world.tracker()
+    tracker.sample()
+    world.run(tracker, 3590)
+    world.grid_w = -600.0
+    world.now = datetime(2027, 10, 31, 2, 0, fold=1)
+    world.mono += 10
+    tracker.sample()
+    for _ in range(359):
+        world.mono += 10
+        world.now = (world.now + timedelta(seconds=10)).replace(fold=1)
+        tracker.sample()
+    assert tracker.today.paid == pytest.approx(0.6 * 0.30 - 0.6 * 0.10, abs=0.003)

@@ -503,7 +503,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1136,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Protection de courant triphasée",
-        "description": "Configurez pour chaque phase à protéger un capteur de courant RMS signé en temps réel et une taille/limite de fusible en ampères. Laissez les deux champs vides pour les phases non utilisées. Les capteurs doivent être des entités sensor distinctes avec une unité A ou mA ; positif signifie importation et négatif exportation.",
+        "description": "Configurez pour chaque phase à protéger un capteur de courant RMS signé en temps réel et une taille/limite de fusible en ampères. Laissez les deux champs vides pour les phases non utilisées. Les capteurs doivent être des entités sensor distinctes avec une unité A ou mA ; positif signifie importation et négatif exportation. Si vous avez une borne VE monophasée, indiquez ensuite sa phase dans Bornes VE → Borne.",
         "data": {
           "phase_1_current_sensor": "Capteur de courant réseau L1",
           "phase_2_current_sensor": "Capteur de courant réseau L2",
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté (compensación de excedentes). Laissez vide si vous n'avez pas de contrat de compensation.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour l'Espagne sans province.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Ce qui vous est payé par kWh injecté. Laissez vide si l'injection n'est pas rémunérée.",
           "td20_workday_entity": "Capteur binaire de l'intégration Workday, configurée pour votre pays.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Capteur contenant les prix horaires de l'électricité (ex : sensor.nordpool_kwh_fr_eur_3_10_025). Pour EnerPrice, sélectionnez All-in price for external integrations (v2.7.9 ou ultérieure). Les prix incluent déjà les frais du fournisseur et les taxes configurés en EUR/kWh ; aucun modèle ni jeton ENTSO-e n’est nécessaire. Ce sont des prix d’importation : configurez une source d’exportation séparée si votre tarif d’injection diffère.",
           "export_price_sensor": "Capteur fournissant vos prix d'injection, au format du fournisseur d'export choisi.",
-          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée : +10 % sur le prix de marché brut plus 0,02 €/kWh de frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie) lorsque le prix plus 0,02 € est positif. L'injection nocturne reçoit le prix EPEX brut sans bonus."
+          "zonneplan_export_bonus_enabled": "Ajoute le bonus solaire Zonneplan aux prix d'export en journée. À partir de 2027, il s'agit des frais d'achat hors TVA (0,0165 €/kWh), plus 10 % de la somme du prix de marché brut et de ces frais. S'applique entre le lever et le coucher du soleil à toute l'injection (solaire et batterie). Si le prix de marché plus les frais est négatif, seuls les 10 % sont perdus. L'injection nocturne reçoit le prix EPEX brut sans bonus. Non pris en compte : Zonneplan le verse sur 7 500 kWh par an au maximum, et pas sur l'injection depuis sa propre batterie domestique (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1935,6 +1935,7 @@
           "charger_edit": "Borne",
           "charger_vehicles": "Véhicules",
           "charger_slots": "Plages programmées",
+          "charger_advanced": "Réglages avancés",
           "charger_remove": "Supprimer la borne"
         }
       },
@@ -1942,13 +1943,17 @@
         "title": "Borne VE",
         "description": "Choisissez comment Omnibattery communique avec la borne. Avec « Entités d'une autre intégration », choisissez l'appareil de la borne : Omnibattery remplit ses entités à l'écran suivant, où vous les vérifiez. Laissez l'appareil vide pour les choisir vous-même.",
         "data": {
-          "backend": "Backend",
+          "backend": "Connexion",
           "device_id": "Appareil de la borne"
+        },
+        "data_description": {
+          "backend": "Entités : la borne est déjà dans Home Assistant avec sa propre intégration. OCPP : la borne permet de choisir son serveur OCPP.",
+          "device_id": "Uniquement pour la connexion par entités."
         }
       },
       "charger_edit": {
         "title": "Borne VE",
-        "description": "Le backend « entités » utilise les entités d'une intégration de wallbox installée ; « OCPP 1.6J » fait d'Omnibattery le serveur de la borne (pointez-la vers ws://IP_DE_HA:9000/ID). Le contrôle reste désactivé tant que l'interrupteur « Contrôle Omnibattery » est éteint.",
+        "description": "Les champs marqués optionnels peuvent rester vides. Le contrôle reste désactivé tant que vous ne l'activez pas dans l'onglet Voiture.",
         "data": {
           "name": "Nom",
           "current_entity": "Courant de charge (number)",
@@ -1958,22 +1963,51 @@
           "current_sensor": "Capteur de courant (optionnel)",
           "session_energy_sensor": "Capteur d'énergie de session (optionnel)",
           "charge_point_id": "ID du point de charge OCPP",
-          "connector_id": "Connecteur OCPP",
           "phases": "Phases",
           "phase": "Phase (borne monophasée)",
           "min_current_a": "Courant minimum",
           "max_current_a": "Courant maximum",
+          "auth_secret": "Mot de passe OCPP (optionnel)",
+          "outside_grid_meter": "La borne est hors du compteur réseau (le capteur réseau ne voit pas sa puissance)"
+        },
+        "data_description": {
+          "name": "Le nom que vous verrez dans le tableau de bord.",
+          "current_entity": "L'entité qui fixe le courant de charge, en A.",
+          "power_sensor": "La puissance que la borne consomme, en W ou kW.",
+          "switch_entity": "Allumé doit signifier en charge : ne choisissez pas un interrupteur de pause. Il est nécessaire si le courant de charge n'accepte pas 0 A.",
+          "status_sensor": "Indique si un véhicule est branché. Sans lui, Omnibattery suppose qu'il y en a toujours un.",
+          "current_sensor": "Les ampères que le véhicule consomme réellement. Sans lui, ils sont calculés à partir de la puissance.",
+          "session_energy_sensor": "Les kWh chargés depuis le branchement du véhicule, pas le total cumulé de la borne. Sans lui, la charge ne s'arrête pas quand « Énergie à ajouter » est atteint.",
+          "charge_point_id": "Exactement comme la borne l'envoie. Dans la borne, indiquez comme serveur OCPP ws://IP_DE_HA:9000/ID.",
+          "auth_secret": "Uniquement si vous avez aussi défini un mot de passe dans la borne.",
+          "phases": "Celles de la borne. Celles de chaque véhicule se règlent dans Bornes VE → Véhicules.",
+          "phase": "La phase à laquelle elle est raccordée, pour la protection triphasée. Laissez vide pour une borne triphasée.",
+          "min_current_a": "Le courant le plus bas auquel elle peut charger. 6 A sur presque toutes.",
+          "max_current_a": "Le plus élevé que permet votre installation : borne, câble et disjoncteur. Il peut être prérempli avec ce qu'accepte la borne : baissez-le si votre câble ou votre disjoncteur supporte moins.",
+          "outside_grid_meter": "Par exemple, une borne raccordée avant la pince du compteur."
+        }
+      },
+      "charger_advanced": {
+        "title": "Réglages avancés de la borne",
+        "description": "Les valeurs par défaut conviennent à presque toutes les bornes.",
+        "data": {
           "safe_current_a": "Courant sûr sans Omnibattery",
           "nominal_voltage_v": "Tension nominale",
-          "auth_secret": "Mot de passe OCPP (optionnel)",
-          "ocpp_port": "Port du serveur OCPP",
           "latency_s": "Latence ordre→puissance",
-          "outside_grid_meter": "La borne est hors du compteur réseau (le capteur réseau ne voit pas sa puissance)"
+          "connector_id": "Connecteur OCPP",
+          "ocpp_port": "Port du serveur OCPP"
+        },
+        "data_description": {
+          "safe_current_a": "Le courant auquel reste la borne quand Omnibattery s'arrête. Avec OCPP, aussi quand la connexion est perdue.",
+          "nominal_voltage_v": "Par phase. Sert à convertir entre watts et ampères.",
+          "latency_s": "Le temps que met le véhicule à suivre un nouveau courant. Augmentez-la si votre borne passe par le cloud.",
+          "connector_id": "1, sauf si la borne a plus d'une prise.",
+          "ocpp_port": "Si vous le changez, changez-le aussi dans la borne."
         }
       },
       "charger_departures": {
         "title": "Heures de départ",
-        "description": "Heure de départ habituelle par jour (vide = aucune). L'entité « Prochain départ » la remplace une fois.",
+        "description": "Heure de départ habituelle par jour (vide = aucune). L'entité « Prochain départ » la remplace une fois.\n\nAprès l'enregistrement, une nouvelle borne est seulement observée. Pour qu'Omnibattery la contrôle, ouvrez l'onglet Voiture : choisissez le mode de charge, fixez un objectif si vous utilisez Heures les moins chères, puis activez Contrôle Omnibattery. Avec le mode sur Arrêt, activer le contrôle met la charge en pause.",
         "data": {
           "mon": "Lundi",
           "tue": "Mardi",
@@ -1996,6 +2030,9 @@
           "connected_sensor": "Capteur 'connecté'"
         },
         "data_description": {
+          "soc_sensor": "Le niveau de batterie du véhicule en %, fourni par l'intégration du véhicule.",
+          "capacity_kwh": "Convertit l'objectif en % en énergie à charger.",
+          "vehicle_phases": "Les phases avec lesquelles ce véhicule se recharge. Beaucoup d'hybrides rechargeables n'en utilisent qu'une.",
           "connected_sensor": "Le capteur du véhicule lui-même qui indique qu'il est branché (de l'intégration du véhicule). Avec un seul véhicule et sans ce capteur, le capteur de véhicule branché de la borne convient."
         }
       },
@@ -2072,7 +2109,7 @@
       "planned_window_needs_energy": "Une charge prévue nécessite le capteur de demande restante prévue : il donne l'énergie restant à consommer.",
       "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
       "charger_id_required": "Saisissez l'ID du point de charge.",
-      "charger_limits_invalid": "Minimum ≤ sûr ≤ maximum.",
+      "charger_limits_invalid": "Le courant minimum ne peut pas dépasser le maximum.",
       "vehicle_incomplete": "Un véhicule a besoin d'un nom, de son capteur de SOC, de la capacité de sa batterie et de son capteur 'connecté'.",
       "charger_too_many_slots": "Trop de plages.",
       "charger_needs_switch": "Sans interrupteur de charge, l'entité de courant doit accepter 0 A, sinon la borne ne peut pas se mettre en pause.",
@@ -2528,32 +2565,32 @@
         "name": "État de l'Intégration",
         "state": {
           "initializing": "Initialisation",
-          "manual": "Mode Manuel",
-          "grid_charging": "Charge depuis le Réseau",
-          "weekly_full_charge": "Charge Complète Hebdomadaire",
-          "charge_delayed": "Charge Retardée",
-          "surplus_price_hold": "Export du Surplus (Créneau Moins Cher à Venir)",
-          "price_reserve_hold": "Charge Réservée pour les Heures Plus Chères",
-          "high_price_discharge": "Vente au Réseau à Prix Élevé",
-          "waiting_for_solar": "En Attente du Solaire",
-          "charging_to_setpoint": "Charge jusqu'au Seuil",
-          "capacity_protection": "Protection de Capacité",
-          "peak_shaving": "Écrêtement des Pics",
-          "capacity_conserving": "Préservation de Capacité",
-          "capacity_protection_charging": "Protection de Capacité - Charge",
-          "price_discharge_blocked": "Décharge Bloquée par le Prix",
-          "time_slot_floor_hold": "Énergie Réservée pour Après le Créneau Bon Marché",
-          "hourly_balance_import": "Solde Horaire - Import",
-          "hourly_balance_export": "Solde Horaire - Export",
-          "hourly_balance_capped": "Solde Horaire - Limité",
-          "hourly_balance_blocked": "Solde Horaire - Bloqué",
-          "cell_balance_hold": "Maintien Équilibrage Cellules",
-          "ev_charger_pause": "Pause Chargeur VE",
-          "ev_discharge_blocked": "Décharge VE Bloquée",
-          "backup_mode": "Mode Secours",
-          "time_slot_manual": "Plage Manuelle",
-          "no_discharge_slot": "Plage sans Décharge",
-          "no_charge_slot": "Plage sans Charge",
+          "manual": "Mode manuel",
+          "grid_charging": "Charge depuis le réseau",
+          "weekly_full_charge": "Charge complète hebdomadaire",
+          "charge_delayed": "Charge retardée",
+          "surplus_price_hold": "Export du surplus (créneau moins cher à venir)",
+          "price_reserve_hold": "Charge réservée pour les heures plus chères",
+          "high_price_discharge": "Vente au réseau à prix élevé",
+          "waiting_for_solar": "En attente du solaire",
+          "charging_to_setpoint": "Charge jusqu'au seuil",
+          "capacity_protection": "Protection de capacité",
+          "peak_shaving": "Écrêtement des pics",
+          "capacity_conserving": "Préservation de capacité",
+          "capacity_protection_charging": "Protection de capacité - charge",
+          "price_discharge_blocked": "Décharge bloquée par le prix",
+          "time_slot_floor_hold": "Énergie réservée pour après le créneau bon marché",
+          "hourly_balance_import": "Solde horaire - import",
+          "hourly_balance_export": "Solde horaire - export",
+          "hourly_balance_capped": "Solde horaire - limité",
+          "hourly_balance_blocked": "Solde horaire - bloqué",
+          "cell_balance_hold": "Maintien équilibrage cellules",
+          "ev_charger_pause": "Pause chargeur VE",
+          "ev_discharge_blocked": "Décharge VE bloquée",
+          "backup_mode": "Mode secours",
+          "time_slot_manual": "Plage manuelle",
+          "no_discharge_slot": "Plage sans décharge",
+          "no_charge_slot": "Plage sans charge",
           "charging": "Charge",
           "discharging": "Décharge",
           "balanced": "En veille"
@@ -2577,7 +2614,7 @@
           "waiting_for_solar": "En attente du solaire",
           "delayed": "Retardé",
           "charging_allowed": "Charge autorisée",
-          "skipped_full_charge_day": "Ignoré – Jour de charge complète",
+          "skipped_full_charge_day": "Ignoré – jour de charge complète",
           "charging_to_setpoint": "Charge jusqu'au seuil",
           "planned": "Planifié par l'optimiseur"
         }
@@ -3301,9 +3338,9 @@
           "idle": "Inactif",
           "out_of_slot": "Hors créneau",
           "capped": "Limité",
-          "compensating_import": "Compensation Import",
-          "compensating_export": "Compensation Export",
-          "compensation_stopped": "Compensation Arrêtée"
+          "compensating_import": "Compensation import",
+          "compensating_export": "Compensation export",
+          "compensation_stopped": "Compensation arrêtée"
         }
       },
       "remain_discharge_time": {

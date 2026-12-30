@@ -1,12 +1,20 @@
 """Options flow for managed chargers (plan §8)."""
 from __future__ import annotations
 
+import asyncio
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import voluptuous as vol
+from homeassistant.core import StateMachine
 
 from custom_components.omnibattery.chargers import flow as charger_flow
 from custom_components.omnibattery.config_flow import OptionsFlowHandler
+from tests.test_huawei_driver import _serialise
+
+ROOT = Path(__file__).parents[1] / "custom_components" / "omnibattery"
 
 
 @pytest.fixture(autouse=True)
@@ -110,6 +118,122 @@ async def test_ocpp_backend_needs_an_id():
     assert result["step_id"] == "charger_departures"
 
 
+def _keys(form):
+    return {str(k) for k in form["data_schema"].schema}
+
+
+async def test_the_main_form_leaves_out_what_almost_nobody_changes():
+    advanced = {"safe_current_a", "nominal_voltage_v", "latency_s", "connector_id", "ocpp_port"}
+    for backend in ("entity", "ocpp16"):
+        flow, _ = await _start(backend=backend)
+        assert not (advanced | {"phase"}) & _keys(await flow.async_step_charger_edit())
+        flow, _ = await _start({"three_phase_enabled": True}, backend)
+        assert "phase" in _keys(await flow.async_step_charger_edit())
+
+
+async def test_the_phase_can_be_set_before_the_protection_is_switched_on():
+    # Its switch asks for nothing: with no phase stored, no limit holds the car.
+    flow, saved = await _start({"three_phase_enabled": False, "phase_2_current_sensor": "sensor.l2"})
+    assert "phase" in _keys(await flow.async_step_charger_edit())
+    await flow.async_step_charger_edit(dict(ENTITY_CHARGER))  # still optional
+    flow, saved = await _start({"phase_2_current_sensor": "sensor.l2"})
+    await flow.async_step_charger_edit({**ENTITY_CHARGER, "phase": "l2"})
+    await flow.async_step_charger_departures({})
+    assert saved[0]["chargers"][0]["phase"] == "l2"
+
+
+async def test_a_new_charger_gets_a_safe_current_inside_its_limits():
+    for low, high, safe in ((6, 16, 6), (8, 16, 8)):
+        flow, saved = await _start()
+        form = {k: v for k, v in ENTITY_CHARGER.items() if k not in ("safe_current_a", "nominal_voltage_v")}
+        await flow.async_step_charger_edit({**form, "min_current_a": low, "max_current_a": high})
+        await flow.async_step_charger_departures({})
+        assert saved[0]["chargers"][0]["safe_current_a"] == safe
+
+
+async def test_editing_the_charger_keeps_its_advanced_values_and_phase():
+    stored = {**ENTITY_CHARGER, "phases": 1, "charger_key": "k", "phase": "l2", "safe_current_a": 13.0,
+              "nominal_voltage_v": 240.0, "latency_s": 25.0, "connector_id": 2, "ocpp_port": 9100}
+    form = {k: v for k, v in ENTITY_CHARGER.items() if k not in ("safe_current_a", "nominal_voltage_v")}
+    for high, safe in ((16, 13.0), (10, 10.0)):  # a lower maximum brings the safe current down
+        flow, saved = await _start({"chargers": [stored]})
+        await flow.async_step_charger_edit({**form, "max_current_a": high})
+        await flow.async_step_charger_departures({})
+        charger = saved[0]["chargers"][0]
+        assert charger["safe_current_a"] == safe
+        for key in ("phase", "nominal_voltage_v", "latency_s", "connector_id", "ocpp_port"):
+            assert charger[key] == stored[key], key
+
+
+async def test_advanced_settings_save_over_the_charger():
+    stored = {**ENTITY_CHARGER, "phases": 1, "charger_key": "k", "mode": "solar", "vehicles": [{"name": "Tesla"}]}
+    flow, saved = _flow({"chargers": [stored]})
+    assert "charger_advanced" in (await flow.async_step_chargers())["menu_options"]
+    form = await flow.async_step_charger_advanced()
+    assert _keys(form) == {"safe_current_a", "nominal_voltage_v", "latency_s"}
+    with pytest.raises(vol.Invalid):  # above the charger's maximum
+        form["data_schema"]({"safe_current_a": 20})
+    await flow.async_step_charger_advanced(form["data_schema"]({"latency_s": 30}))
+    assert saved[0]["chargers"] == [{**stored, "latency_s": 30}]
+
+
+async def test_advanced_settings_of_an_ocpp_charger_have_its_connector_and_port():
+    # Stored by an older version, without the hidden fields.
+    flow, saved = _flow({"chargers": [{"backend": "ocpp16", "charger_key": "k", "charge_point_id": "WB1"}]})
+    form = await flow.async_step_charger_advanced()
+    assert len(_serialise(form["data_schema"])) == 5
+    await flow.async_step_charger_advanced(form["data_schema"]({"ocpp_port": 9100}))
+    charger = saved[0]["chargers"][0]
+    assert charger["ocpp_port"] == 9100 and charger["connector_id"] == 1
+    assert charger["safe_current_a"] == 6 and charger["charge_point_id"] == "WB1"
+
+
+async def test_limits_start_from_what_the_charger_accepts():
+    for low, high, expected in ((6, 32, (6, 32)), (0, 13, (6, 13)), (8, 10, (8, 10)),
+                                (0, 100, (6, 16)), (0, 0, (6, 16)), (40, 80, (6, 16))):
+        flow, _ = await _start()
+        number = SimpleNamespace(attributes={"min": low, "max": high})
+        flow.hass.states = SimpleNamespace(get=lambda _e, number=number: number)
+        flow._charger_detected = {"current_entity": "number.wb_current"}
+        fields = {str(k): k for k in (await flow.async_step_charger_edit())["data_schema"].schema}
+        assert (fields["min_current_a"].default(), fields["max_current_a"].default()) == expected
+
+
+async def test_the_limits_already_saved_win_over_the_entity():
+    flow, _ = await _start({"chargers": [{**ENTITY_CHARGER, "charger_key": "k"}]})
+    number = SimpleNamespace(attributes={"min": 0, "max": 40})
+    flow.hass.states = SimpleNamespace(get=lambda _e: number)
+    flow._charger_detected = {"current_entity": "number.other"}
+    fields = {str(k): k for k in (await flow.async_step_charger_edit())["data_schema"].schema}
+    assert (fields["min_current_a"].default(), fields["max_current_a"].default()) == (6, 16)
+
+
+async def test_the_form_opens_with_no_entity_to_read_the_limits_from():
+    for backend in ("entity", "ocpp16"):
+        flow, _ = _flow()
+        # Home Assistant's own state machine: get(None) raises.
+        flow.hass.states = StateMachine(SimpleNamespace(), asyncio.get_running_loop())
+        form = await flow.async_step_charger_backend({"backend": backend})
+        fields = {str(k): k for k in form["data_schema"].schema}
+        assert (fields["min_current_a"].default(), fields["max_current_a"].default()) == (6, 16)
+
+
+@pytest.mark.parametrize("path", [
+    ROOT / "strings.json", *sorted((ROOT / "translations").glob("*.json"))], ids=lambda p: p.stem)
+async def test_every_field_of_the_setup_has_its_label_and_help(path):
+    steps = json.loads(path.read_text(encoding="utf-8"))["options"]["step"]
+    shown = {"charger_edit": set(), "charger_advanced": set()}
+    for backend in ("entity", "ocpp16"):
+        flow, _ = await _start({"three_phase_enabled": True}, backend)
+        shown["charger_edit"] |= _keys(await flow.async_step_charger_edit())
+        flow, _ = _flow({"chargers": [{"backend": backend}]})
+        shown["charger_advanced"] |= _keys(await flow.async_step_charger_advanced())
+        shown["charger_backend"] = _keys(await flow.async_step_charger_backend())
+    for step, fields in shown.items():
+        assert set(steps[step]["data"]) == set(steps[step]["data_description"]) == fields, step
+    assert set((await flow.async_step_chargers())["menu_options"]) == set(steps["chargers"]["menu_options"])
+
+
 async def test_slots_add_reject_overlap_and_clear():
     stored = {**ENTITY_CHARGER, "phases": 1, "charger_key": "k", "time_slots": []}
     flow, saved = _flow({"chargers": [stored]})
@@ -140,10 +264,10 @@ async def test_ocpp_only_form_hides_the_rest_and_keeps_stored_values(monkeypatch
     flow, saved = _flow({"chargers": [stored]})
     assert "charger_slots" not in (await flow.async_step_chargers())["menu_options"]
     form = await flow.async_step_charger_edit()
-    assert {str(k) for k in form["data_schema"].schema} == charger_flow.OCPP_FIELDS
+    assert {str(k) for k in form["data_schema"].schema} == charger_flow.OCPP_FIELDS - {"phase"}
     result = await flow.async_step_charger_edit({
         "name": "Trydan", "charge_point_id": "7V9980", "phases": "3",
-        "min_current_a": 6, "max_current_a": 32, "safe_current_a": 6,
+        "min_current_a": 6, "max_current_a": 32,
     })
     assert result == {"type": "create_entry"}  # no departures step
     charger = saved[0]["chargers"][0]

@@ -503,7 +503,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1136,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Dreiphasiger Stromschutz",
-        "description": "Konfigurieren Sie für jede zu schützende Phase einen signierten Echtzeit-RMS-Stromsensor und eine Sicherungsgröße/Stromgrenze in Ampere. Lassen Sie beide Felder für nicht verwendete Phasen leer. Die Sensoren müssen unterschiedliche Home-Assistant-Sensor-Entitäten mit der Einheit A oder mA sein; positiv bedeutet Import, negativ Export.",
+        "description": "Konfigurieren Sie für jede zu schützende Phase einen signierten Echtzeit-RMS-Stromsensor und eine Sicherungsgröße/Stromgrenze in Ampere. Lassen Sie beide Felder für nicht verwendete Phasen leer. Die Sensoren müssen unterschiedliche Home-Assistant-Sensor-Entitäten mit der Einheit A oder mA sein; positiv bedeutet Import, negativ Export. Wenn Sie ein einphasiges E-Auto-Ladegerät haben, legen Sie danach seine Phase unter E-Auto-Ladegeräte → Ladegerät fest.",
         "data": {
           "phase_1_current_sensor": "Netzstromsensor L1",
           "phase_2_current_sensor": "Netzstromsensor L2",
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag: +10 % auf den reinen Marktpreis plus 0,02 €/kWh Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku), wenn der Preis plus 0,02 € positiv ist. Nachts gilt der reine EPEX-Preis ohne Bonus."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1935,6 +1935,7 @@
           "charger_edit": "Ladegerät",
           "charger_vehicles": "Fahrzeuge",
           "charger_slots": "Zeitfenster",
+          "charger_advanced": "Erweiterte Einstellungen",
           "charger_remove": "Ladegerät entfernen"
         }
       },
@@ -1942,13 +1943,17 @@
         "title": "E-Auto-Ladegerät",
         "description": "Wähle, wie Omnibattery mit dem Ladegerät spricht. Bei „Entitäten einer anderen Integration“ wähle das Gerät des Ladegeräts: Omnibattery trägt seine Entitäten auf der nächsten Seite ein, dort prüfst du sie. Lass das Gerät leer, um sie selbst auszuwählen.",
         "data": {
-          "backend": "Backend",
+          "backend": "Verbindung",
           "device_id": "Gerät des Ladegeräts"
+        },
+        "data_description": {
+          "backend": "Entitäten: Das Ladegerät ist über seine eigene Integration schon in Home Assistant. OCPP: Im Ladegerät lässt sich der OCPP-Server einstellen.",
+          "device_id": "Nur für die Verbindung über Entitäten."
         }
       },
       "charger_edit": {
         "title": "E-Auto-Ladegerät",
-        "description": "Backend „Entitäten“ nutzt die Entitäten einer installierten Wallbox-Integration; „OCPP 1.6J“ macht Omnibattery zum Backend des Ladegeräts (Ladegerät auf ws://HA-IP:9000/ID zeigen lassen). Die Steuerung bleibt aus, bis der Schalter „Omnibattery-Steuerung“ eingeschaltet wird.",
+        "description": "Als optional markierte Felder können leer bleiben. Die Steuerung bleibt aus, bis du sie im Tab „Auto“ einschaltest.",
         "data": {
           "name": "Name",
           "current_entity": "Ladestrom (number)",
@@ -1958,22 +1963,51 @@
           "current_sensor": "Stromsensor (optional)",
           "session_energy_sensor": "Sitzungsenergiesensor (optional)",
           "charge_point_id": "OCPP-Ladepunkt-ID",
-          "connector_id": "OCPP-Anschluss",
           "phases": "Phasen",
           "phase": "Phase (einphasiges Ladegerät)",
           "min_current_a": "Mindeststrom",
           "max_current_a": "Maximalstrom",
+          "auth_secret": "OCPP-Passwort (optional)",
+          "outside_grid_meter": "Die Wallbox liegt außerhalb des Netzzählers (der Netzsensor sieht ihre Leistung nicht)"
+        },
+        "data_description": {
+          "name": "Der Name, den du im Dashboard siehst.",
+          "current_entity": "Die Entität, die den Ladestrom in A festlegt.",
+          "power_sensor": "Die Leistung, die das Ladegerät gerade aufnimmt, in W oder kW.",
+          "switch_entity": "Ein muss Laden bedeuten: Wähle keinen Pausenschalter. Er ist nötig, wenn der Ladestrom keine 0 A annimmt.",
+          "status_sensor": "Meldet, ob ein Auto angeschlossen ist. Ohne ihn nimmt Omnibattery an, dass immer eines da ist.",
+          "current_sensor": "Die Ampere, die das Auto wirklich zieht. Ohne ihn werden sie aus der Leistung berechnet.",
+          "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn stoppt die Ladung nicht, wenn „Zu ladende Energie“ erreicht ist.",
+          "charge_point_id": "Genau so, wie das Ladegerät sie sendet. Trage im Ladegerät als OCPP-Server ws://HA-IP:9000/ID ein.",
+          "auth_secret": "Nur, wenn du auch im Ladegerät ein Passwort gesetzt hast.",
+          "phases": "Die Phasen des Ladegeräts. Die jedes Fahrzeugs stellst du unter E-Auto-Ladegeräte → Fahrzeuge ein.",
+          "phase": "Die Phase, an der es angeschlossen ist, für den Dreiphasenschutz. Bei einem dreiphasigen Ladegerät leer lassen.",
+          "min_current_a": "Der niedrigste Strom, mit dem es laden kann. Bei fast allen 6 A.",
+          "max_current_a": "Der höchste Strom, den deine Installation erlaubt: Ladegerät, Kabel und Sicherung. Er kann schon mit dem Wert des Ladegeräts ausgefüllt sein: Senke ihn, wenn dein Kabel oder deine Sicherung weniger verträgt.",
+          "outside_grid_meter": "Zum Beispiel ein Ladegerät, das vor dem Netzzähler angeschlossen ist."
+        }
+      },
+      "charger_advanced": {
+        "title": "Erweiterte Einstellungen des Ladegeräts",
+        "description": "Die Standardwerte passen für fast alle Ladegeräte.",
+        "data": {
           "safe_current_a": "Sicherer Strom ohne Omnibattery",
           "nominal_voltage_v": "Nennspannung",
-          "auth_secret": "OCPP-Passwort (optional)",
-          "ocpp_port": "OCPP-Server-Port",
           "latency_s": "Latenz Befehl→Leistung",
-          "outside_grid_meter": "Die Wallbox liegt außerhalb des Netzzählers (der Netzsensor sieht ihre Leistung nicht)"
+          "connector_id": "OCPP-Anschluss",
+          "ocpp_port": "OCPP-Server-Port"
+        },
+        "data_description": {
+          "safe_current_a": "Der Strom, auf dem das Ladegerät bleibt, wenn Omnibattery stoppt. Mit OCPP auch, wenn die Verbindung abbricht.",
+          "nominal_voltage_v": "Pro Phase. Damit wird zwischen Watt und Ampere umgerechnet.",
+          "latency_s": "Wie lange das Auto braucht, um einem neuen Strom zu folgen. Erhöhe sie, wenn dein Ladegerät über die Cloud arbeitet.",
+          "connector_id": "1, außer das Ladegerät hat mehr als einen Anschluss.",
+          "ocpp_port": "Wenn du ihn änderst, ändere ihn auch im Ladegerät."
         }
       },
       "charger_departures": {
         "title": "Abfahrtszeiten",
-        "description": "Übliche Abfahrtszeit je Wochentag (leer = keine). Die Entität „Nächste Abfahrt“ überschreibt sie einmalig.",
+        "description": "Übliche Abfahrtszeit je Wochentag (leer = keine). Die Entität „Nächste Abfahrt“ überschreibt sie einmalig.\n\nNach dem Speichern wird ein neues Ladegerät nur beobachtet. Damit Omnibattery es steuert, öffne den Tab „Auto“: Wähle den Lademodus, setze ein Ziel, wenn du „Günstigste Stunden“ nutzt, und schalte dann die Omnibattery-Steuerung ein. Steht der Modus auf Aus, pausiert das Einschalten der Steuerung das Auto.",
         "data": {
           "mon": "Montag",
           "tue": "Dienstag",
@@ -1996,6 +2030,9 @@
           "connected_sensor": "Sensor 'Verbunden'"
         },
         "data_description": {
+          "soc_sensor": "Der Akkustand des Fahrzeugs in %, aus der Integration des Fahrzeugs.",
+          "capacity_kwh": "Rechnet das Ziel in % in die zu ladende Energie um.",
+          "vehicle_phases": "Die Phasen, mit denen dieses Fahrzeug lädt. Viele Plug-in-Hybride nutzen nur 1.",
           "connected_sensor": "Der Sensor des Fahrzeugs selbst, der meldet, dass es angeschlossen ist (aus der Integration des Fahrzeugs). Bei nur einem Fahrzeug ohne solchen Sensor genügt der eigene Anschluss-Sensor des Ladegeräts."
         }
       },
@@ -2072,7 +2109,7 @@
       "planned_window_needs_energy": "Eine geplante Last benötigt den Sensor für den erwarteten Restbedarf: Er liefert die noch zu beziehende Energie.",
       "charger_current_entity_required": "Strom-Entität des Ladegeräts wählen.",
       "charger_id_required": "Ladepunkt-ID eingeben.",
-      "charger_limits_invalid": "Minimum ≤ sicher ≤ Maximum.",
+      "charger_limits_invalid": "Der Mindeststrom darf nicht höher sein als der Maximalstrom.",
       "vehicle_incomplete": "Ein Fahrzeug braucht einen Namen, seinen SOC-Sensor, seine Akkukapazität und seinen Sensor 'Verbunden'.",
       "charger_too_many_slots": "Zu viele Zeitfenster.",
       "charger_needs_switch": "Ohne Ladeschalter muss die Strom-Entität 0 A annehmen, sonst kann das Ladegerät nicht pausieren.",
@@ -2532,24 +2569,24 @@
           "grid_charging": "Laden aus dem Netz",
           "weekly_full_charge": "Wöchentliche Volladung",
           "charge_delayed": "Ladung verzögert",
-          "surplus_price_hold": "Überschuss Einspeisen (Günstigeres Zeitfenster Folgt)",
-          "price_reserve_hold": "Ladung für Teurere Stunden Halten",
-          "high_price_discharge": "Netzverkauf zu Hohem Preis",
+          "surplus_price_hold": "Überschuss einspeisen (günstigeres Zeitfenster folgt)",
+          "price_reserve_hold": "Ladung für teurere Stunden halten",
+          "high_price_discharge": "Netzverkauf zu hohem Preis",
           "waiting_for_solar": "Warten auf Solar",
           "charging_to_setpoint": "Laden bis Sollwert",
           "capacity_protection": "Kapazitätsschutz",
           "peak_shaving": "Spitzenlastkappung",
-          "capacity_conserving": "Kapazität Schonen",
+          "capacity_conserving": "Kapazität schonen",
           "capacity_protection_charging": "Kapazitätsschutz - Laden",
           "price_discharge_blocked": "Entladung durch Preis blockiert",
           "time_slot_floor_hold": "Energie für nach dem günstigen Zeitfenster halten",
           "hourly_balance_import": "Stundensaldo - Import",
           "hourly_balance_export": "Stundensaldo - Export",
-          "hourly_balance_capped": "Stundensaldo - Begrenzt",
-          "hourly_balance_blocked": "Stundensaldo - Blockiert",
+          "hourly_balance_capped": "Stundensaldo - begrenzt",
+          "hourly_balance_blocked": "Stundensaldo - blockiert",
           "cell_balance_hold": "Zellbalance-Haltephase",
           "ev_charger_pause": "EV-Ladepause",
-          "ev_discharge_blocked": "EV-Entladung Blockiert",
+          "ev_discharge_blocked": "EV-Entladung blockiert",
           "backup_mode": "Backup-Modus",
           "time_slot_manual": "Manuelles Zeitfenster",
           "no_discharge_slot": "Entlade-Sperrzeit",
@@ -3303,7 +3340,7 @@
           "capped": "Begrenzt",
           "compensating_import": "Import-Kompensation",
           "compensating_export": "Export-Kompensation",
-          "compensation_stopped": "Kompensation Gestoppt"
+          "compensation_stopped": "Kompensation gestoppt"
         }
       },
       "remain_discharge_time": {

@@ -503,7 +503,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1136,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Protección de corriente trifásica",
-        "description": "Configura un sensor de corriente RMS con signo y el tamaño/límite del fusible en amperios para cada fase que quieras proteger. Deja ambos campos vacíos para las fases no utilizadas. Los sensores deben ser entidades sensor distintas con unidades A o mA; positivo significa importación y negativo exportación.",
+        "description": "Configura un sensor de corriente RMS con signo y el tamaño/límite del fusible en amperios para cada fase que quieras proteger. Deja ambos campos vacíos para las fases no utilizadas. Los sensores deben ser entidades sensor distintas con unidades A o mA; positivo significa importación y negativo exportación. Si tienes un cargador VE monofásico, pon después su fase en Cargadores VE → Cargador.",
         "data": {
           "phase_1_current_sensor": "Sensor de corriente de red L1",
           "phase_2_current_sensor": "Sensor de corriente de red L2",
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido (compensación de excedentes). Déjalo vacío si no tienes compensación contratada.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para España sin provincia.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Lo que te pagan por cada kWh vertido. Déjalo vacío si no te pagan los excedentes.",
           "td20_workday_entity": "Sensor binario de la integración Workday, configurada para tu país.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor de precios (por ejemplo, el sensor de precio actual de Nord Pool oficial, un sensor Nordpool de HACS, sensor.esios_pvpc o tu sensor de CKW). Para EnerPrice, selecciona All-in price for external integrations (v2.7.9 o posterior). Los precios ya incluyen los costes del proveedor y los impuestos configurados en EUR/kWh; no necesitas plantilla ni token de ENTSO-e. Son precios de importación: configura otra fuente de exportación si tu tarifa de inyección es distinta.",
           "export_price_sensor": "Sensor que proporciona tus precios de inyección, con el formato del proveedor de exportación elegido.",
-          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos: un 10% sobre el precio de mercado puro más 0,02 €/kWh de tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería) cuando el precio más 0,02 € es positivo. La exportación nocturna recibe el precio EPEX puro sin bonificación."
+          "zonneplan_export_bonus_enabled": "Suma la bonificación solar de Zonneplan a los precios de exportación diurnos. Desde 2027 es la tarifa de compra sin IVA (0,0165 €/kWh) más un 10% de la suma del precio de mercado puro y esa tarifa. Se aplica entre la salida y la puesta del sol a toda la exportación (solar y batería). Si el precio de mercado más la tarifa es negativo, solo se pierde el 10%. La exportación nocturna recibe el precio EPEX puro sin bonificación. No se tiene en cuenta que Zonneplan la paga por un máximo de 7.500 kWh al año y no por la exportación desde su propia batería doméstica (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1935,6 +1935,7 @@
           "charger_edit": "Cargador",
           "charger_vehicles": "Coches",
           "charger_slots": "Franjas programadas",
+          "charger_advanced": "Ajustes avanzados",
           "charger_remove": "Eliminar cargador"
         }
       },
@@ -1942,13 +1943,17 @@
         "title": "Cargador VE",
         "description": "Elige cómo habla Omnibattery con el cargador. Con «Entidades de otra integración», elige el dispositivo del cargador: Omnibattery rellena sus entidades en la pantalla siguiente para que las revises. Deja el dispositivo vacío para elegirlas a mano.",
         "data": {
-          "backend": "Backend",
+          "backend": "Conexión",
           "device_id": "Dispositivo del cargador"
+        },
+        "data_description": {
+          "backend": "Entidades: el cargador ya está en Home Assistant con su propia integración. OCPP: el cargador te deja elegir su servidor OCPP.",
+          "device_id": "Solo para la conexión por entidades."
         }
       },
       "charger_edit": {
         "title": "Cargador VE",
-        "description": "El backend «entidades» usa las entidades de una integración de wallbox ya instalada; «OCPP 1.6J» convierte a Omnibattery en el servidor del cargador (apunta el cargador a ws://IP_DE_HA:9000/ID). El control está apagado hasta que actives el interruptor «Control Omnibattery» del cargador.",
+        "description": "Los campos marcados como opcionales pueden quedarse vacíos. El control está apagado hasta que lo actives en la pestaña Coche.",
         "data": {
           "name": "Nombre",
           "current_entity": "Corriente de carga (number)",
@@ -1958,22 +1963,51 @@
           "current_sensor": "Sensor de corriente (opcional)",
           "session_energy_sensor": "Sensor de energía de sesión (opcional)",
           "charge_point_id": "ID del punto de carga OCPP",
-          "connector_id": "Conector OCPP",
           "phases": "Fases",
           "phase": "Fase (cargador monofásico)",
           "min_current_a": "Corriente mínima",
           "max_current_a": "Corriente máxima",
+          "auth_secret": "Contraseña OCPP (opcional)",
+          "outside_grid_meter": "El cargador está fuera de la pinza de red (el sensor de red no ve su consumo)"
+        },
+        "data_description": {
+          "name": "El nombre que verás en el panel.",
+          "current_entity": "La entidad que fija la corriente de carga, en A.",
+          "power_sensor": "La potencia que está consumiendo el cargador, en W o kW.",
+          "switch_entity": "Encendido debe significar cargando: no elijas un interruptor de pausa. Hace falta si la corriente de carga no acepta 0 A.",
+          "status_sensor": "Dice si hay un coche enchufado. Sin él, Omnibattery supone que siempre hay uno.",
+          "current_sensor": "Los amperios que consume de verdad el coche. Sin él, se calculan a partir de la potencia.",
+          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, la carga no para al llegar a «Energía a añadir».",
+          "charge_point_id": "Exactamente como lo envía el cargador. En el cargador, pon como servidor OCPP ws://IP_DE_HA:9000/ID.",
+          "auth_secret": "Solo si también has puesto una contraseña en el cargador.",
+          "phases": "Las del cargador. Las de cada coche se ponen en Cargadores VE → Coches.",
+          "phase": "La fase a la que está conectado, para la protección trifásica. Déjala vacía en un cargador trifásico.",
+          "min_current_a": "La corriente más baja a la que puede cargar. En casi todos, 6 A.",
+          "max_current_a": "La más alta que permite tu instalación: cargador, cable y magnetotérmico. Puede salir ya con lo que admite el cargador: bájala si tu cable o tu magnetotérmico aguantan menos.",
+          "outside_grid_meter": "Por ejemplo, un cargador conectado antes de la pinza."
+        }
+      },
+      "charger_advanced": {
+        "title": "Ajustes avanzados del cargador",
+        "description": "Los valores por defecto sirven para casi todos los cargadores.",
+        "data": {
           "safe_current_a": "Corriente segura si se pierde Omnibattery",
           "nominal_voltage_v": "Tensión nominal",
-          "auth_secret": "Contraseña OCPP (opcional)",
-          "ocpp_port": "Puerto del servidor OCPP",
           "latency_s": "Latencia orden→potencia",
-          "outside_grid_meter": "El cargador está fuera de la pinza de red (el sensor de red no ve su consumo)"
+          "connector_id": "Conector OCPP",
+          "ocpp_port": "Puerto del servidor OCPP"
+        },
+        "data_description": {
+          "safe_current_a": "La corriente a la que se queda el cargador cuando Omnibattery se detiene. Con OCPP, también cuando se pierde la conexión.",
+          "nominal_voltage_v": "Por fase. Sirve para convertir entre vatios y amperios.",
+          "latency_s": "Lo que tarda el coche en seguir una corriente nueva. Súbela si tu cargador funciona a través de la nube.",
+          "connector_id": "1, salvo que el cargador tenga más de una toma.",
+          "ocpp_port": "Si lo cambias, cámbialo también en el cargador."
         }
       },
       "charger_departures": {
         "title": "Horas de salida",
-        "description": "Hora habitual de salida por día (vacío = ninguna). La entidad «Próxima salida» la sustituye una vez.",
+        "description": "Hora habitual de salida por día (vacío = ninguna). La entidad «Próxima salida» la sustituye una vez.\n\nAl guardar, un cargador nuevo solo se observa. Para que Omnibattery lo controle, abre la pestaña Coche: elige el modo de carga, pon un objetivo si usas Horas baratas y activa después Control Omnibattery. Con el modo en Apagado, activar el control pausa el coche.",
         "data": {
           "mon": "Lunes",
           "tue": "Martes",
@@ -1996,6 +2030,9 @@
           "connected_sensor": "Sensor de 'conectado'"
         },
         "data_description": {
+          "soc_sensor": "El nivel de batería del coche en %, de la integración del coche.",
+          "capacity_kwh": "Convierte el objetivo en % en la energía que hay que cargar.",
+          "vehicle_phases": "Las fases con las que carga este coche. Muchos híbridos enchufables usan solo 1.",
           "connected_sensor": "El sensor del propio coche que indica que está enchufado (de la integración del coche). Con un solo coche y sin ese sensor, sirve el sensor de coche enchufado del cargador."
         }
       },
@@ -2072,7 +2109,7 @@
       "planned_window_needs_energy": "Una carga prevista necesita el sensor de Demanda restante prevista: da la energía que falta por consumir.",
       "charger_current_entity_required": "Elige la entidad de corriente del cargador.",
       "charger_id_required": "Escribe el ID del punto de carga.",
-      "charger_limits_invalid": "Mínima ≤ segura ≤ máxima.",
+      "charger_limits_invalid": "La corriente mínima no puede ser mayor que la máxima.",
       "vehicle_incomplete": "Un coche necesita nombre, sensor de SOC, capacidad de la batería y sensor de 'conectado'.",
       "charger_too_many_slots": "Demasiadas franjas.",
       "charger_needs_switch": "Sin interruptor de carga, la entidad de corriente debe aceptar 0 A; si no, el cargador no puede pausar.",
@@ -2528,32 +2565,32 @@
         "name": "Estado de la Integración",
         "state": {
           "initializing": "Iniciando",
-          "manual": "Modo Manual",
-          "grid_charging": "Cargando desde la Red",
-          "weekly_full_charge": "Carga Semanal Completa",
-          "charge_delayed": "Carga Retrasada",
-          "surplus_price_hold": "Exportando Excedente (Franja Más Barata Próxima)",
-          "price_reserve_hold": "Reservando Carga para Horas Más Caras",
-          "high_price_discharge": "Vendiendo a la Red a Precio Alto",
-          "waiting_for_solar": "Esperando Solar",
-          "charging_to_setpoint": "Cargando al Setpoint",
-          "capacity_protection": "Protección de Capacidad",
-          "peak_shaving": "Reducción de Picos",
-          "capacity_conserving": "Conservando Capacidad",
-          "capacity_protection_charging": "Protección de Capacidad - Cargando",
-          "price_discharge_blocked": "Descarga Bloqueada por Precio",
-          "time_slot_floor_hold": "Guardando Energía para Después de la Franja Barata",
-          "hourly_balance_import": "Balance Horario - Importando",
-          "hourly_balance_export": "Balance Horario - Exportando",
-          "hourly_balance_capped": "Balance Horario - Limitado",
-          "hourly_balance_blocked": "Balance Horario - Bloqueado",
-          "cell_balance_hold": "Retención por Balanceo de Celdas",
-          "ev_charger_pause": "Pausa por Cargador EV",
-          "ev_discharge_blocked": "Descarga EV Bloqueada",
-          "backup_mode": "Modo Backup",
-          "time_slot_manual": "Franja Manual",
-          "no_discharge_slot": "Franja sin Descarga",
-          "no_charge_slot": "Franja sin Carga",
+          "manual": "Modo manual",
+          "grid_charging": "Cargando desde la red",
+          "weekly_full_charge": "Carga semanal completa",
+          "charge_delayed": "Carga retrasada",
+          "surplus_price_hold": "Exportando excedente (franja más barata próxima)",
+          "price_reserve_hold": "Reservando carga para horas más caras",
+          "high_price_discharge": "Vendiendo a la red a precio alto",
+          "waiting_for_solar": "Esperando solar",
+          "charging_to_setpoint": "Cargando al setpoint",
+          "capacity_protection": "Protección de capacidad",
+          "peak_shaving": "Reducción de picos",
+          "capacity_conserving": "Conservando capacidad",
+          "capacity_protection_charging": "Protección de capacidad - cargando",
+          "price_discharge_blocked": "Descarga bloqueada por precio",
+          "time_slot_floor_hold": "Guardando energía para después de la franja barata",
+          "hourly_balance_import": "Balance horario - importando",
+          "hourly_balance_export": "Balance horario - exportando",
+          "hourly_balance_capped": "Balance horario - limitado",
+          "hourly_balance_blocked": "Balance horario - bloqueado",
+          "cell_balance_hold": "Retención por balanceo de celdas",
+          "ev_charger_pause": "Pausa por cargador EV",
+          "ev_discharge_blocked": "Descarga EV bloqueada",
+          "backup_mode": "Modo backup",
+          "time_slot_manual": "Franja manual",
+          "no_discharge_slot": "Franja sin descarga",
+          "no_charge_slot": "Franja sin carga",
           "charging": "Cargando",
           "discharging": "Descargando",
           "balanced": "En standby"
@@ -2577,7 +2614,7 @@
           "waiting_for_solar": "Esperando solar",
           "delayed": "Retrasado",
           "charging_allowed": "Carga permitida",
-          "skipped_full_charge_day": "Omitido – Día de carga completa",
+          "skipped_full_charge_day": "Omitido – día de carga completa",
           "charging_to_setpoint": "Cargando hasta setpoint",
           "planned": "Planificado por el optimizador"
         }
@@ -3299,11 +3336,11 @@
         "name": "Balance Neto",
         "state": {
           "idle": "Inactivo",
-          "out_of_slot": "Fuera de Franja",
+          "out_of_slot": "Fuera de franja",
           "capped": "Limitado",
-          "compensating_import": "Compensando Importación",
-          "compensating_export": "Compensando Exportación",
-          "compensation_stopped": "Compensación Detenida"
+          "compensating_import": "Compensando importación",
+          "compensating_export": "Compensando exportación",
+          "compensation_stopped": "Compensación detenida"
         }
       },
       "remain_discharge_time": {
@@ -3628,11 +3665,11 @@
       "pd_tuning_profile": {
         "name": "Perfil de Ajuste PD",
         "state": {
-          "very_smooth": "Muy Suave",
+          "very_smooth": "Muy suave",
           "smooth": "Suave",
           "balanced": "Equilibrado",
           "aggressive": "Agresivo",
-          "very_aggressive": "Muy Agresivo",
+          "very_aggressive": "Muy agresivo",
           "custom": "Personalizado"
         }
       },
