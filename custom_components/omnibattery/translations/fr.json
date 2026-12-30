@@ -86,6 +86,20 @@
       "title": "La borne {charger} rejette les ordres",
       "description": "Omnibattery n'a pas pu appliquer sa limite à {charger} plusieurs fois de suite. Il garde la dernière limite acceptée et réessaie avec un délai croissant. Vérifiez la borne et son intégration."
     },
+    "charger_phase_missing": {
+      "title": "La phase de {charger} n'est pas définie",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Choisir la phase de {charger}",
+            "description": "La protection triphasée est activée, mais {charger} est une borne monophasée sans phase définie : aucune limite de phase ne s'applique donc à la voiture. Choisissez la phase à laquelle la borne est raccordée.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "Le serveur OCPP ne peut pas démarrer",
       "description": "Le port {port} n'est pas disponible ({error}). Les batteries continuent de fonctionner ; les bornes OCPP restent hors ligne jusqu'à ce que le port soit libre et l'intégration rechargée."

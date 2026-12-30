@@ -922,6 +922,7 @@ class EVChargingManager:
             self._telemetry[key] = tel
             self._record_energy(key, tel, now)
             caps = driver.capabilities()
+            self._check_phase(key, cfg, caps)
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
             # Wired before the grid meter: the import is the reading plus the
             # car, and a charging battery is house load to it (the battery's
@@ -1224,20 +1225,31 @@ class EVChargingManager:
         if callable(schedule):
             schedule()
 
-    def _raise_repair(self, key: str) -> None:
+    def _check_phase(self, key: str, cfg: dict, caps: ChargerCapabilities) -> None:
+        """Repair while no phase limit can apply to a single-phase charger."""
+        limiter = getattr(self.controller, "_phase_power_limiter", None)
+        if limiter is not None and limiter.enabled and caps.phases == 1 and not cfg.get("phase"):
+            self._raise_repair(key, "charger_phase_missing",
+                               {"entry_id": self.entry.entry_id, "charger_key": key})
+        else:
+            self._clear_repair(key, "charger_phase_missing")
+
+    def _raise_repair(
+        self, key: str, issue: str = "charger_commands_failing", fix_data: dict | None = None
+    ) -> None:
         from homeassistant.helpers import issue_registry as ir
 
         ir.async_create_issue(
-            self.hass, "omnibattery", f"charger_commands_failing_{key}",
-            is_fixable=False, severity=ir.IssueSeverity.WARNING,
-            translation_key="charger_commands_failing",
+            self.hass, "omnibattery", f"{issue}_{key}",
+            is_fixable=fix_data is not None, data=fix_data, severity=ir.IssueSeverity.WARNING,
+            translation_key=issue,
             translation_placeholders={"charger": self.config(key).get("name", key)},
         )
 
-    def _clear_repair(self, key: str) -> None:
+    def _clear_repair(self, key: str, issue: str = "charger_commands_failing") -> None:
         from homeassistant.helpers import issue_registry as ir
 
-        ir.async_delete_issue(self.hass, "omnibattery", f"charger_commands_failing_{key}")
+        ir.async_delete_issue(self.hass, "omnibattery", f"{issue}_{key}")
 
     # -- reporting -----------------------------------------------------------
     def status(self, key: str) -> dict[str, Any]:
@@ -1292,6 +1304,8 @@ class EVChargingManager:
         for task in list(self._tasks):
             task.cancel()
         for key, driver in self.drivers.items():
+            if not self.config(key):  # removed: no later cycle clears it
+                self._clear_repair(key, "charger_phase_missing")
             state = self.states.get(key)
             # D11: a controlled charger is left at its safe current.
             safe = self.config(key).get("safe_current_a") if state and state.controlled else None

@@ -5,6 +5,7 @@
 ### Added
 
 - **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
+- **Warning for a single-phase EV charger without its phase**: with the three-phase protection on, *Repairs* asks for the phase and saves it.
 
 ### Changed
 
