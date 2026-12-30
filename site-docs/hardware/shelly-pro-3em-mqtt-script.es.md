@@ -34,7 +34,7 @@ Cuando el script esté en ejecución, abre la configuración del [sensor princip
 4. En Home Assistant, confirma que aparecen **Total Active Power** y los tres sensores por pinza, y que se actualizan aproximadamente una vez por segundo.
 5. Selecciona **Total Active Power** como se describe en [Seleccionar el sensor en Omnibattery](#seleccionar-el-sensor-en-omnibattery).
 
-El script publica el estado en `shellypro3em/<device-id>/state` y la disponibilidad en `shellypro3em/<device-id>/availability`. El broker MQTT retiene los mensajes de descubrimiento, mientras que el estado se publica una vez por segundo.
+El script publica el estado en `shellypro3em/<device-id>/state` una vez por segundo. El broker MQTT retiene los mensajes de descubrimiento. Si pasan 5 segundos sin estado, Home Assistant marca los sensores como no disponibles.
 
 ### Script
 
@@ -61,25 +61,11 @@ let DEVICE_NAME = dev.name || "Shelly Pro 3EM";
 
 let BASE_TOPIC = "shellypro3em/" + DEVICE_ID;
 let STATE_TOPIC = BASE_TOPIC + "/state";
-let AVAILABILITY_TOPIC = BASE_TOPIC + "/availability";
 
-let lastAvailability = null;
 let publishing = false;
 
 function haConfigTopic(objectId) {
   return DISCOVERY_PREFIX + "/sensor/" + DEVICE_ID + "_" + objectId + "/config";
-}
-
-function setAvailability(online) {
-  if (lastAvailability === online) return;
-
-  lastAvailability = online;
-  MQTT.publish(
-    AVAILABILITY_TOPIC,
-    online ? "online" : "offline",
-    0,
-    true
-  );
 }
 
 function publishDiscoverySensor(
@@ -97,11 +83,8 @@ function publishDiscoverySensor(
 
     state_topic: STATE_TOPIC,
     value_template: valueTemplate,
+    // No availability topic: expire_after marks the sensors unavailable when state stops.
     expire_after: STATE_EXPIRE_AFTER_S,
-
-    availability_topic: AVAILABILITY_TOPIC,
-    payload_available: "online",
-    payload_not_available: "offline",
 
     unit_of_measurement: unit,
     device_class: deviceClass,
@@ -219,7 +202,6 @@ function publishState() {
   Shelly.call("EM1.GetStatus", { id: 0 }, function (c1, err1, msg1) {
     if (err1 !== 0) {
       print("EM1:0 error:", err1, msg1);
-      setAvailability(false);
       publishing = false;
       return;
     }
@@ -227,7 +209,6 @@ function publishState() {
     Shelly.call("EM1.GetStatus", { id: 1 }, function (c2, err2, msg2) {
       if (err2 !== 0) {
         print("EM1:1 error:", err2, msg2);
-        setAvailability(false);
         publishing = false;
         return;
       }
@@ -235,7 +216,6 @@ function publishState() {
       Shelly.call("EM1.GetStatus", { id: 2 }, function (c3, err3, msg3) {
         if (err3 !== 0) {
           print("EM1:2 error:", err3, msg3);
-          setAvailability(false);
           publishing = false;
           return;
         }
@@ -275,7 +255,6 @@ function publishState() {
           }
         };
 
-        setAvailability(true);
         MQTT.publish(STATE_TOPIC, JSON.stringify(payload), 0, false);
         publishing = false;
       });
@@ -305,7 +284,7 @@ Timer.set(STATE_INTERVAL_MS, true, publishState);
 4. En Home Assistant, confirma que aparecen **Total Active Power** y los sensores por fase, y que se actualizan aproximadamente una vez por segundo.
 5. Selecciona **Total Active Power** como se describe en [Seleccionar el sensor en Omnibattery](#seleccionar-el-sensor-en-omnibattery).
 
-Este script usa los mismos tópicos de estado y disponibilidad que el script del perfil monofásico, así que no ejecutes ambos scripts simultáneamente para el mismo dispositivo.
+Este script usa el mismo tópico de estado que el script del perfil monofásico, así que no ejecutes ambos scripts simultáneamente para el mismo dispositivo.
 
 ### Script
 
@@ -328,25 +307,11 @@ let DEVICE_NAME = dev.name || "Shelly Pro 3EM";
 
 let BASE_TOPIC = "shellypro3em/" + DEVICE_ID;
 let STATE_TOPIC = BASE_TOPIC + "/state";
-let AVAILABILITY_TOPIC = BASE_TOPIC + "/availability";
 
-let lastAvailability = null;
 let publishing = false;
 
 function haConfigTopic(objectId) {
   return DISCOVERY_PREFIX + "/sensor/" + DEVICE_ID + "_" + objectId + "/config";
-}
-
-function setAvailability(online) {
-  if (lastAvailability === online) return;
-
-  lastAvailability = online;
-  MQTT.publish(
-    AVAILABILITY_TOPIC,
-    online ? "online" : "offline",
-    0,
-    true
-  );
 }
 
 function publishDiscoverySensor(
@@ -364,11 +329,8 @@ function publishDiscoverySensor(
 
     state_topic: STATE_TOPIC,
     value_template: valueTemplate,
+    // No availability topic: expire_after marks the sensors unavailable when state stops.
     expire_after: STATE_EXPIRE_AFTER_S,
-
-    availability_topic: AVAILABILITY_TOPIC,
-    payload_available: "online",
-    payload_not_available: "offline",
 
     unit_of_measurement: unit,
     device_class: deviceClass,
@@ -456,7 +418,6 @@ function publishState() {
 
     if (err !== 0) {
       print("EM:0 error:", err, msg);
-      setAvailability(false);
       return;
     }
 
@@ -479,7 +440,6 @@ function publishState() {
       phase_c: phasePayload(status, "c")
     };
 
-    setAvailability(true);
     MQTT.publish(STATE_TOPIC, JSON.stringify(payload), 0, false);
   });
 }
@@ -491,7 +451,7 @@ Timer.set(STATE_INTERVAL_MS, true, publishState);
 
 ## Desinstalación
 
-Detén y desactiva el script en la página **Scripts** de la interfaz web de Shelly. Los mensajes retenidos de descubrimiento y disponibilidad MQTT permanecen en el broker hasta que caducan o se borran; si no piensas reinstalarlo, elimínalos de Home Assistant publicando una carga útil vacía y retenida en cada tema `homeassistant/sensor/<device-id>_*/config`, o elimina las entidades desde **Ajustes → Dispositivos y servicios → MQTT**.
+Detén y desactiva el script en la página **Scripts** de la interfaz web de Shelly. Los mensajes retenidos de descubrimiento MQTT permanecen en el broker hasta que caducan o se borran; si no piensas reinstalarlo, elimínalos de Home Assistant publicando una carga útil vacía y retenida en cada tema `homeassistant/sensor/<device-id>_*/config`, o elimina las entidades desde **Ajustes → Dispositivos y servicios → MQTT**.
 
 ## Si no funciona
 
@@ -500,4 +460,5 @@ Detén y desactiva el script en la página **Scripts** de la interfaz web de She
 | No aparecen sensores en Home Assistant | MQTT Discovery está desactivado o el broker no es accesible desde el Shelly | El prefijo de descubrimiento de la integración MQTT coincide con `homeassistant`; el estado de conexión MQTT del Shelly en su interfaz web |
 | Los sensores aparecen pero nunca se actualizan | El script no se está ejecutando o está instalado el script del perfil equivocado | El script está activado y en ejecución (página **Scripts** de Shelly, registro del script); el perfil del dispositivo coincide con el script |
 | Los sensores pasan a `unavailable` después de ~5 segundos | El script dejó de publicar (reinicio del dispositivo, error del script, desconexión de MQTT) | La ventana de disponibilidad `expire_after: 5`; el registro del script para errores de `EM1:*` o `EM:0` |
+| Los sensores siguen en `unavailable` tras reiniciarse el Shelly, aunque el script está en ejecución | Está instalada una versión anterior de este script: enviaba su mensaje «online» antes de que MQTT estuviera conectado y no lo repetía | Sustituye el script por la versión actual de esta página; parar y arrancar el script recupera los sensores hasta el siguiente reinicio |
 | La potencia de red tiene el signo equivocado | La importación y la exportación están invertidas debido al cableado de este contador | El interruptor **Inverted meter sign** del [sensor principal](../configuration/main-sensor.md): no edites la convención de signo del script |

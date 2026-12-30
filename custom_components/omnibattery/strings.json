@@ -588,7 +588,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -623,7 +623,7 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -651,7 +651,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1178,7 +1178,7 @@
       },
       "three_phase": {
         "title": "Three-phase current protection",
-        "description": "Configure one signed RMS current sensor and one fuse-size limit in amperes for each phase you want to protect. Leave both fields empty for unused phases. Sensors must be distinct Home Assistant sensor entities with A or mA units; positive means grid import and negative means grid export.",
+        "description": "Configure one signed RMS current sensor and one fuse-size limit in amperes for each phase you want to protect. Leave both fields empty for unused phases. Sensors must be distinct Home Assistant sensor entities with A or mA units; positive means grid import and negative means grid export. If you have a single-phase EV charger, set its phase afterwards in EV chargers → Charger.",
         "data": {
           "phase_1_current_sensor": "L1 grid current sensor",
           "phase_2_current_sensor": "L2 grid current sensor",
@@ -1546,7 +1546,7 @@
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1581,7 +1581,7 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1609,7 +1609,7 @@
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices: +10% over the bare market price plus €0.02/kWh fee. Applies between sunrise and sunset to all export (solar and battery) when the price plus €0.02 is positive. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1926,6 +1926,7 @@
           "charger_edit": "Charger",
           "charger_vehicles": "Cars",
           "charger_slots": "Scheduled slots",
+          "charger_advanced": "Advanced settings",
           "charger_remove": "Remove charger"
         }
       },
@@ -1933,13 +1934,17 @@
         "title": "EV charger",
         "description": "Choose how Omnibattery talks to the charger. With 'Entities of another integration', pick the charger's device: Omnibattery fills in its entities on the next screen for you to check. Leave the device empty to pick them by hand.",
         "data": {
-          "backend": "Backend",
+          "backend": "Connection",
           "device_id": "Charger device"
+        },
+        "data_description": {
+          "backend": "Entities: the charger is already in Home Assistant through its own integration. OCPP: the charger lets you choose its OCPP server.",
+          "device_id": "Only for the entities connection."
         }
       },
       "charger_edit": {
         "title": "EV charger",
-        "description": "Backend 'entity' uses the entities of an installed wallbox integration; 'OCPP 1.6J' makes Omnibattery the charger's backend (point the charger to ws://HA_IP:9000/ID). Control stays off until you turn on the charger's Omnibattery control switch.",
+        "description": "Fields marked optional can stay empty. Control stays off until you turn it on in the Car tab.",
         "data": {
           "name": "Name",
           "current_entity": "Charging current (number)",
@@ -1949,22 +1954,51 @@
           "current_sensor": "Current sensor (optional)",
           "session_energy_sensor": "Session energy sensor (optional)",
           "charge_point_id": "OCPP charge point ID",
-          "connector_id": "OCPP connector",
           "phases": "Phases",
           "phase": "Phase (single-phase charger)",
           "min_current_a": "Minimum current",
           "max_current_a": "Maximum current",
+          "auth_secret": "OCPP password (optional)",
+          "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
+        },
+        "data_description": {
+          "name": "The name you will see on the dashboard.",
+          "current_entity": "The entity that sets the charging current, in A.",
+          "power_sensor": "The power the charger is drawing, in W or kW.",
+          "switch_entity": "On must mean charging: do not pick a pause switch. You need it if the charging current does not accept 0 A.",
+          "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
+          "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
+          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",
+          "charge_point_id": "Exactly as the charger sends it. In the charger, set the OCPP server to ws://HA_IP:9000/ID.",
+          "auth_secret": "Only if you also set a password in the charger.",
+          "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
+          "phase": "The phase it is connected to, for the three-phase protection. Leave it empty on a three-phase charger.",
+          "min_current_a": "The lowest current the charger can charge at. 6 A on almost all of them.",
+          "max_current_a": "The highest current your installation allows: charger, cable and breaker. It may come filled in with what the charger accepts: lower it if your cable or breaker takes less.",
+          "outside_grid_meter": "For example, a charger wired before the meter clamp."
+        }
+      },
+      "charger_advanced": {
+        "title": "Advanced charger settings",
+        "description": "The default values suit almost every charger.",
+        "data": {
           "safe_current_a": "Safe current if Omnibattery is lost",
           "nominal_voltage_v": "Nominal voltage",
-          "auth_secret": "OCPP password (optional)",
-          "ocpp_port": "OCPP server port",
           "latency_s": "Order-to-power latency",
-          "outside_grid_meter": "The charger is outside the grid meter (the grid sensor does not see its power)"
+          "connector_id": "OCPP connector",
+          "ocpp_port": "OCPP server port"
+        },
+        "data_description": {
+          "safe_current_a": "The current the charger is left at when Omnibattery stops. With OCPP, also when the connection is lost.",
+          "nominal_voltage_v": "Per phase. Used to convert between watts and amps.",
+          "latency_s": "How long the car takes to follow a new current. Raise it if your charger works through the cloud.",
+          "connector_id": "1, unless the charger has more than one socket.",
+          "ocpp_port": "If you change it, change it in the charger too."
         }
       },
       "charger_departures": {
         "title": "Departure times",
-        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.",
+        "description": "Usual departure time per weekday (leave empty for none). The 'Next departure' entity overrides it once.\n\nAfter saving, a new charger is only monitored. For Omnibattery to control it, open the Car tab: choose the charging mode, set a target if you use Cheapest hours, and then turn on Omnibattery control. With the mode on Off, turning control on pauses the car.",
         "data": {
           "mon": "Monday",
           "tue": "Tuesday",
@@ -1987,6 +2021,9 @@
           "connected_sensor": "'Connected' sensor"
         },
         "data_description": {
+          "soc_sensor": "The car's battery level in %, from the car's integration.",
+          "capacity_kwh": "Turns the target in % into the energy to charge.",
+          "vehicle_phases": "The phases this car charges on. Many plug-in hybrids use only 1.",
           "connected_sensor": "The car's own sensor that says it is plugged in (from the car's integration). With a single car and no such sensor, the charger's own plugged-in sensor will do."
         }
       },
@@ -2062,7 +2099,7 @@
       "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw.",
       "charger_current_entity_required": "Select the charger's current entity.",
       "charger_id_required": "Enter the charge point ID.",
-      "charger_limits_invalid": "Minimum ≤ safe ≤ maximum current.",
+      "charger_limits_invalid": "The minimum current cannot be higher than the maximum.",
       "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",
       "charger_too_many_slots": "Too many slots.",
       "charger_needs_switch": "Without a charging switch the current entity must accept 0 A, or the charger cannot pause.",

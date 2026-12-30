@@ -33,7 +33,7 @@ What is not there:
 
 Choose how Omnibattery talks to the charger:
 
-- **Entities of another integration** (go-e, Easee, Wallbox, Zaptec, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor. Without a switch, the current entity must accept 0 A, or the charger cannot pause.
+- **Entities of another integration** (go-e, Easee, Wallbox, Zaptec, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
 - **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. In the charger's settings, set the OCPP server URL to `ws://<Home Assistant IP>:9000/<charge point ID>`. A charger points to one backend only, so this replaces any other OCPP server.
 
 Also note the charger's phases, its minimum and maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
@@ -41,13 +41,26 @@ Also note the charger's phases, its minimum and maximum current, and, for a sing
 ## How to enable it
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → EV chargers**.
-2. Pick the backend. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic) and another port.
-3. Set phases, minimum, maximum and **safe current**: the current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops.
-4. Set **order-to-power latency**: how long the car takes to follow a new current (10 s by default; cloud wallboxes are slower).
-5. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram, the *Power* chart and the day's grid import and export show the reading plus the car as the grid.
-6. Optional, once the charger is saved: open **EV chargers → Cars** and add your cars, to set targets in % instead of kWh (see [Cars](#cars)).
-7. Next step: the usual departure time for each weekday (leave a day empty for none).
-8. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.
+2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic). Every field has its own help below it.
+3. Set the phases and the minimum and maximum current. If you picked the charger's device, the maximum comes filled in with what the charger accepts; otherwise it starts at 16 A. Check it: it must not be higher than the cable and the breaker allow, and **Maximum grid import** does not protect them. With [three-phase protection](three-phase.md) set up, the form also asks for the phase of a single-phase charger. If you set the protection up later, come back and enter it: until then no phase limit applies to the car.
+4. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram, the *Power* chart and the day's grid import and export show the reading plus the car as the grid.
+5. Next screen: the usual departure time for each weekday (leave a day empty for none). Saving it adds the charger.
+6. Open the **Car** tab of the panel and choose the **charging mode**. *Cheapest hours* also needs a target.
+7. When the current it shows makes sense, turn on **Omnibattery control**. With the mode on *Off*, turning it on pauses the car.
+8. Optional: open **EV chargers → Cars** and add your cars, to set targets in % instead of kWh (see [Cars](#cars)).
+9. For the Scheduled mode, open **EV chargers → Scheduled slots** and add slots (days, start, end, mode, optional current limit). Slots may cross midnight and may not overlap.
+
+### Advanced settings
+
+**EV chargers → Advanced settings** has the values almost nobody needs to change:
+
+| Setting | Default | What it is |
+|---|---|---|
+| **Safe current** | 6 A | The current the charger keeps if it loses Omnibattery (OCPP) or when Omnibattery stops. With an import limit set, also the most the car gets while the grid sensor gives no reading. Always between the minimum and the maximum |
+| **Nominal voltage** | 230 V | Per phase, to convert between watts and amps |
+| **Order-to-power latency** | 10 s | How long the car takes to follow a new current. Cloud wallboxes are slower |
+| **OCPP connector** | 1 | OCPP only: change it if the charger has more than one socket |
+| **OCPP server port** | 9000 | OCPP only: change it in the charger too |
 
 ## What you will see
 
@@ -90,5 +103,5 @@ The charging plan is rebuilt when the car is identified or changes. With a singl
 ## Limits
 
 - One charger. No 1↔3 phase switching: a three-phase car needs about 4.1 kW of surplus to start in Solar mode.
-- With the entities backend, what the charger does when Omnibattery is gone depends on its integration.
-- Still beta: tested on real hardware with one charger only (V2C Trydan, over OCPP). Report your charger model and results in the Feature Ideas discussion.
+- With the entities connection, what the charger does when Omnibattery is gone depends on its integration.
+- Still beta. Developed with a V2C Trydan over OCPP; users also run it with SmartEVSE, Zaptec and Alfen chargers through their integrations. Report your charger model and results in the Feature Ideas discussion.

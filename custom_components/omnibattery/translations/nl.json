@@ -503,7 +503,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -538,7 +538,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -566,7 +566,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1136,7 +1136,7 @@
       },
       "three_phase": {
         "title": "Driefasige stroombeveiliging",
-        "description": "Configureer voor elke te beschermen fase een realtime RMS-stroomsensor met teken en een zekeringgrootte/stroomlimiet in ampère. Laat beide velden leeg voor ongebruikte fasen. De sensoren moeten verschillende Home Assistant-sensorentiteiten met eenheid A of mA zijn; positief betekent import en negatief export.",
+        "description": "Configureer voor elke te beschermen fase een realtime RMS-stroomsensor met teken en een zekeringgrootte/stroomlimiet in ampère. Laat beide velden leeg voor ongebruikte fasen. De sensoren moeten verschillende Home Assistant-sensorentiteiten met eenheid A of mA zijn; positief betekent import en negatief export. Heb je een eenfasige EV-lader, stel daarna de fase in bij EV-laders → Lader.",
         "data": {
           "phase_1_current_sensor": "Netstroomsensor L1",
           "phase_2_current_sensor": "Netstroomsensor L2",
@@ -1555,7 +1555,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "fixed_tariff_config": {
@@ -1590,7 +1590,7 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "dynamic_pricing_config": {
@@ -1618,7 +1618,7 @@
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag: +10% bovenop de kale marktprijs plus €0,02/kWh inkoopvergoeding. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu) als de prijs plus €0,02 positief is. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
         }
       },
       "realtime_price_config": {
@@ -1935,6 +1935,7 @@
           "charger_edit": "Lader",
           "charger_vehicles": "Auto's",
           "charger_slots": "Geplande tijdvakken",
+          "charger_advanced": "Geavanceerde instellingen",
           "charger_remove": "Lader verwijderen"
         }
       },
@@ -1942,13 +1943,17 @@
         "title": "EV-lader",
         "description": "Kies hoe Omnibattery met de lader praat. Bij 'Entiteiten van een andere integratie' kies je het apparaat van de lader: Omnibattery vult de entiteiten in op het volgende scherm, waar je ze controleert. Laat het apparaat leeg om ze zelf te kiezen.",
         "data": {
-          "backend": "Backend",
+          "backend": "Verbinding",
           "device_id": "Apparaat van de lader"
+        },
+        "data_description": {
+          "backend": "Entiteiten: de lader staat al in Home Assistant via zijn eigen integratie. OCPP: in de lader kun je de OCPP-server instellen.",
+          "device_id": "Alleen voor de verbinding via entiteiten."
         }
       },
       "charger_edit": {
         "title": "EV-lader",
-        "description": "Backend 'entiteiten' gebruikt de entiteiten van een geïnstalleerde wallbox-integratie; 'OCPP 1.6J' maakt Omnibattery de backend van de lader (laat de lader naar ws://HA-IP:9000/ID wijzen). De aansturing staat uit tot je de schakelaar 'Omnibattery-aansturing' aanzet.",
+        "description": "Velden waar 'optioneel' bij staat, mogen leeg blijven. De aansturing staat uit tot je die op het tabblad Auto aanzet.",
         "data": {
           "name": "Naam",
           "current_entity": "Laadstroom (number)",
@@ -1958,22 +1963,51 @@
           "current_sensor": "Stroomsensor (optioneel)",
           "session_energy_sensor": "Sessie-energiesensor (optioneel)",
           "charge_point_id": "OCPP-laadpunt-ID",
-          "connector_id": "OCPP-connector",
           "phases": "Fasen",
           "phase": "Fase (eenfasige lader)",
           "min_current_a": "Minimale stroom",
           "max_current_a": "Maximale stroom",
+          "auth_secret": "OCPP-wachtwoord (optioneel)",
+          "outside_grid_meter": "De lader zit buiten de netmeter (de netsensor ziet zijn vermogen niet)"
+        },
+        "data_description": {
+          "name": "De naam die je op het dashboard ziet.",
+          "current_entity": "De entiteit die de laadstroom instelt, in A.",
+          "power_sensor": "Het vermogen dat de lader nu opneemt, in W of kW.",
+          "switch_entity": "Aan moet laden betekenen: kies geen pauzeschakelaar. Nodig als de laadstroom geen 0 A accepteert.",
+          "status_sensor": "Meldt of er een auto is aangesloten. Zonder deze sensor gaat Omnibattery ervan uit dat er altijd een is.",
+          "current_sensor": "De ampères die de auto echt opneemt. Zonder deze sensor worden ze uit het vermogen berekend.",
+          "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor stopt het laden niet als 'Toe te voegen energie' is bereikt.",
+          "charge_point_id": "Precies zoals de lader die verstuurt. Stel in de lader als OCPP-server ws://HA-IP:9000/ID in.",
+          "auth_secret": "Alleen als je ook in de lader een wachtwoord hebt ingesteld.",
+          "phases": "Die van de lader. Die van elke auto stel je in bij EV-laders → Auto's.",
+          "phase": "De fase waarop hij is aangesloten, voor de driefasenbeveiliging. Laat leeg bij een driefasige lader.",
+          "min_current_a": "De laagste stroom waarmee hij kan laden. Bij bijna alle laders 6 A.",
+          "max_current_a": "De hoogste stroom die je installatie toelaat: lader, kabel en zekering. Kan al ingevuld zijn met wat de lader aankan: verlaag de waarde als je kabel of zekering minder aankan.",
+          "outside_grid_meter": "Bijvoorbeeld een lader die vóór de netmeter is aangesloten."
+        }
+      },
+      "charger_advanced": {
+        "title": "Geavanceerde instellingen van de lader",
+        "description": "De standaardwaarden passen bij bijna elke lader.",
+        "data": {
           "safe_current_a": "Veilige stroom zonder Omnibattery",
           "nominal_voltage_v": "Nominale spanning",
-          "auth_secret": "OCPP-wachtwoord (optioneel)",
-          "ocpp_port": "Poort van de OCPP-server",
           "latency_s": "Vertraging opdracht→vermogen",
-          "outside_grid_meter": "De lader zit buiten de netmeter (de netsensor ziet zijn vermogen niet)"
+          "connector_id": "OCPP-connector",
+          "ocpp_port": "Poort van de OCPP-server"
+        },
+        "data_description": {
+          "safe_current_a": "De stroom waarop de lader blijft staan als Omnibattery stopt. Met OCPP ook als de verbinding wegvalt.",
+          "nominal_voltage_v": "Per fase. Hiermee wordt tussen watt en ampère omgerekend.",
+          "latency_s": "Hoe lang de auto erover doet om een nieuwe stroom te volgen. Verhoog dit als je lader via de cloud werkt.",
+          "connector_id": "1, tenzij de lader meer dan één aansluiting heeft.",
+          "ocpp_port": "Als je die wijzigt, wijzig die dan ook in de lader."
         }
       },
       "charger_departures": {
         "title": "Vertrektijden",
-        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.",
+        "description": "Gebruikelijke vertrektijd per weekdag (leeg = geen). De entiteit 'Volgend vertrek' overschrijft die eenmalig.\n\nNa het opslaan staat een nieuwe lader op alleen monitoren. Wil je dat Omnibattery hem aanstuurt, open dan het tabblad Auto: kies de laadmodus, stel een doel in als je Goedkoopste uren gebruikt, en zet daarna Omnibattery-aansturing aan. Staat de modus op Uit, dan pauzeert het aanzetten van de aansturing de auto.",
         "data": {
           "mon": "Maandag",
           "tue": "Dinsdag",
@@ -1996,6 +2030,9 @@
           "connected_sensor": "Sensor 'verbonden'"
         },
         "data_description": {
+          "soc_sensor": "Het accuniveau van de auto in %, uit de integratie van de auto.",
+          "capacity_kwh": "Zet het doel in % om in de energie die geladen moet worden.",
+          "vehicle_phases": "De fasen waarmee deze auto laadt. Veel plug-inhybrides gebruiken er maar 1.",
           "connected_sensor": "De sensor van de auto zelf die meldt dat hij is aangesloten (uit de integratie van de auto). Met één auto zonder zo'n sensor volstaat de sensor van de lader die meldt dat er een auto is aangesloten."
         }
       },
@@ -2072,7 +2109,7 @@
       "planned_window_needs_energy": "Een geplande belasting heeft de sensor voor de verwachte resterende vraag nodig: die geeft de energie die nog verbruikt moet worden.",
       "charger_current_entity_required": "Kies de stroomentiteit van de lader.",
       "charger_id_required": "Vul de laadpunt-ID in.",
-      "charger_limits_invalid": "Minimum ≤ veilig ≤ maximum.",
+      "charger_limits_invalid": "De minimale stroom mag niet hoger zijn dan de maximale.",
       "vehicle_incomplete": "Een auto heeft een naam, zijn SOC-sensor, zijn accucapaciteit en zijn sensor 'verbonden' nodig.",
       "charger_too_many_slots": "Te veel tijdvakken.",
       "charger_needs_switch": "Zonder laadschakelaar moet de stroomentiteit 0 A accepteren, anders kan de lader niet pauzeren.",

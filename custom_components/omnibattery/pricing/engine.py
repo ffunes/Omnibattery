@@ -1725,10 +1725,12 @@ class PricingManager:
         expires and export is compensated at bare EPEX derived from
         ``price_tax_excluded``:
             bare EPEX = (price_tax_excluded - 0.02) / 1.21
+        ``calculations.zonneplan_export_price`` adds the sun bonus and the
+        statutory minimum to it.
 
-        When ``zonneplan_export_bonus_enabled`` is on, daylight slots with
-        (bare EPEX + 0.02) > 0 receive the sun bonus uplift (for both solar and
-        battery export, per #997):
+        When ``zonneplan_export_bonus_enabled`` is on, daylight slots receive the
+        sun bonus (for both solar and battery export, per #997). Under net
+        metering, slots with (bare EPEX + 0.02) > 0 get it as an uplift:
             uplift = (bare EPEX + 0.02) * 1.10 - bare EPEX
         Night export stays at the base export price. Entries without
         ``bare_epex`` keep their existing price with no bonus.
@@ -1760,26 +1762,22 @@ class PricingManager:
                 result.append(slot)
                 continue
 
-            if slot.start < DUTCH_NET_METERING_END_DATE:
-                base_price = slot.price
-            else:
-                base_price = bare_epex
+            sun_bonus = bonus_enabled and in_daylight(slot)
+            if slot.start >= DUTCH_NET_METERING_END_DATE:
+                price = calculations.zonneplan_export_price(
+                    bare_epex, slot.start, sun_bonus=sun_bonus
+                )
+                result.append(slot._replace(price=price))
+                continue
 
-            if (
-                bonus_enabled
-                and in_daylight(slot)
-                and (bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH > 0)
-            ):
+            if sun_bonus and bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH > 0:
                 bonus_uplift = (
                     (bare_epex + ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH)
                     * (1 + ZONNEPLAN_EXPORT_BONUS_RATE)
                     - bare_epex
                 )
-                final_price = base_price + bonus_uplift
-            else:
-                final_price = base_price
-
-            result.append(slot._replace(price=final_price))
+                slot = slot._replace(price=slot.price + bonus_uplift)
+            result.append(slot)
         return result
 
     def _parse_sensor_price_slots(
