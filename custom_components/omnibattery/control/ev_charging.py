@@ -463,6 +463,11 @@ class EVChargingManager:
         self._notified: dict[str, tuple] = {}
         self._booked: dict[str, tuple] = {}
         self._energy_at: dict[str, datetime] = {}
+        # Our own count of the session. No key until the charger has once said
+        # "no car": an unknown text reads as a car, so one that never says it
+        # would never end a session, and a reached target would stop every
+        # later charge.
+        self._session_kwh: dict[str, float | None] = {}
 
     # -- configuration -------------------------------------------------
     def config(self, key: str) -> dict:
@@ -566,6 +571,26 @@ class EVChargingManager:
             self.entry, data={**self.entry.data, CONF_CHARGERS: chargers}
         )
 
+    def session_energy_kwh(self, key: str) -> float | None:
+        """The car's session so far: the charger's own reading if it has one,
+        else our count of the measured power. None = unknown."""
+        tel = self._telemetry.get(key)
+        reading = None if tel is None else tel.session_energy_kwh
+        count = self._session_kwh.get(key)
+        caps = self.drivers[key].capabilities()
+        if reading is not None or count is None or caps.has_session_energy or not caps.reports_presence:
+            return reading
+        return round(count, 2)
+
+    def restore_session_energy(self, key: str, kwh: float) -> None:
+        """The count from before a restart: the sensor's last value. It may come
+        before or after the first cycles."""
+        # shortcut: a car swapped for another while HA was off inherits the
+        # count, compare the car itself if chargers ever identify it.
+        # max, not a sum: renaming the entity adds it, and restores it, again.
+        self._session_kwh[key] = max(self._session_kwh.get(key) or 0.0, kwh)
+        self.states[key].planned_at = None  # a plan made without it booked too much
+
     def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
         None = no target (0 kWh): the car charges until it is full."""
@@ -584,9 +609,7 @@ class EVChargingManager:
         target = float(cfg.get("target_kwh") or 0)
         if target <= 0:
             return None
-        tel = self._telemetry.get(key)
-        done = tel.session_energy_kwh if tel is not None else None
-        return max(0.0, target - (done or 0.0))
+        return max(0.0, target - (self.session_energy_kwh(key) or 0.0))
 
     def replan(self, key: str, now: datetime | None = None) -> None:
         """Rebuild the grid plan for Cheap mode or a guaranteed departure,
@@ -920,6 +943,13 @@ class EVChargingManager:
             tel = driver.telemetry()
             previous = self._telemetry.get(key)
             self._telemetry[key] = tel
+            # The car left: its plan and its session count go. Not on a blip of
+            # the status (a Trydan reports "Available" for seconds between
+            # transactions): dropping and rebuilding the booking would re-plan
+            # the batteries twice.
+            gone = state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
+            if gone or (tel.status == STATUS_IDLE and key not in self._session_kwh):
+                self._session_kwh[key] = 0.0 if tel.power_known else None
             self._record_energy(key, tel, now)
             caps = driver.capabilities()
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
@@ -934,10 +964,6 @@ class EVChargingManager:
                 state.unplugged_since = None
             elif tel.status == STATUS_IDLE:  # offline or in fault is not "no car"
                 state.unplugged_since = state.unplugged_since or now
-            # The car left: its plan goes. Not on a blip of the status (a Trydan
-            # reports "Available" for seconds between transactions): dropping
-            # and rebuilding the booking would re-plan the batteries twice.
-            gone =state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
                 state.sent_a = state.sent_at = None
@@ -1048,14 +1074,18 @@ class EVChargingManager:
         return configured
 
     def _record_energy(self, key: str, tel: ChargerTelemetry, now: datetime) -> None:
-        """Feed the daily-operation chart's car series (plan §8)."""
+        """Feed the session count and the daily-operation chart's car series (plan §8)."""
         last = self._energy_at.get(key)
         self._energy_at[key] = now
-        timeline = getattr(self.controller, "_daily_operation_timeline", None)
-        if timeline is None or last is None or not tel.power_known:
+        if last is None or not tel.power_known:
             return
         seconds = min(60.0, max(0.0, (now - last).total_seconds()))  # no gap extrapolation
-        timeline.record_ev_energy(now, tel.drawing_w * seconds / 3_600_000)
+        kwh = tel.drawing_w * seconds / 3_600_000
+        if tel.plugged and key in self._session_kwh:
+            self._session_kwh[key] = (self._session_kwh[key] or 0.0) + kwh
+        timeline = getattr(self.controller, "_daily_operation_timeline", None)
+        if timeline is not None:
+            timeline.record_ev_energy(now, kwh)
 
     def _effective_priority(self, cfg: dict, soc: float | None, state: ChargerState) -> str:
         weekly = getattr(self.controller, "_weekly_charge_mgr", None)

@@ -1977,7 +1977,7 @@
           "switch_entity": "On must mean charging. A pause switch is right only when Omnibattery filled it in itself: it knows that one works the other way round. You need it if the charging current does not accept 0 A.",
           "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
           "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
-          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",
+          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, Omnibattery counts them itself from the measured power, if there is a status sensor. With no measured power there is no count, and the charge does not stop when 'Energy to add' is reached.",
           "charge_point_id": "Exactly as the charger sends it. The list holds the chargers that called in the last 10 minutes and are not set up yet; you can also type it.",
           "auth_secret": "Only if you also set a password in the charger.",
           "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
