@@ -2501,6 +2501,17 @@
       "daily_operation_timeline": {
         "name": "Tägliche Betriebslinie"
       },
+      "planned_action": {
+        "name": "Geplante Aktion",
+        "state": {
+          "solar_charge": "Solarladung",
+          "grid_charge": "Netzladung",
+          "discharge": "Batterieentladung",
+          "idle": "Inaktiv",
+          "sell": "Verkauf ins Netz",
+          "hold": "Batterie in Reserve"
+        }
+      },
       "system_pd_control_quality": {
         "name": "PD-Regelqualität",
         "state": {

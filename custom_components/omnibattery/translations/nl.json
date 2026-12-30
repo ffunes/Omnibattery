@@ -2501,6 +2501,17 @@
       "daily_operation_timeline": {
         "name": "Dagelijkse bedrijfstijdlijn"
       },
+      "planned_action": {
+        "name": "Geplande actie",
+        "state": {
+          "solar_charge": "Laden met zonne-energie",
+          "grid_charge": "Laden vanaf net",
+          "discharge": "Batterij ontladen",
+          "idle": "Inactief",
+          "sell": "Verkoop aan het net",
+          "hold": "Batterij in reserve"
+        }
+      },
       "system_pd_control_quality": {
         "name": "PD-Regelkwaliteit",
         "state": {

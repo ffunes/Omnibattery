@@ -2499,6 +2499,17 @@
       "daily_operation_timeline": {
         "name": "Daily Operation Timeline"
       },
+      "planned_action": {
+        "name": "Planned Action",
+        "state": {
+          "solar_charge": "Solar charge",
+          "grid_charge": "Grid charge",
+          "discharge": "Battery discharge",
+          "idle": "Idle",
+          "sell": "Grid sale",
+          "hold": "Battery held in reserve"
+        }
+      },
       "home_consumption": {
         "name": "Home Consumption"
       },

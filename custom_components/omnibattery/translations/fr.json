@@ -2501,6 +2501,17 @@
       "daily_operation_timeline": {
         "name": "Chronologie quotidienne de fonctionnement"
       },
+      "planned_action": {
+        "name": "Action prévue",
+        "state": {
+          "solar_charge": "Charge solaire",
+          "grid_charge": "Charge réseau",
+          "discharge": "Décharge batterie",
+          "idle": "Inactif",
+          "sell": "Vente au réseau",
+          "hold": "Batterie en réserve"
+        }
+      },
       "system_pd_control_quality": {
         "name": "Qualité du Contrôle PD",
         "state": {

@@ -2501,6 +2501,17 @@
       "daily_operation_timeline": {
         "name": "Línea temporal de operación diaria"
       },
+      "planned_action": {
+        "name": "Acción prevista",
+        "state": {
+          "solar_charge": "Carga solar",
+          "grid_charge": "Carga de red",
+          "discharge": "Descarga de batería",
+          "idle": "Inactivo",
+          "sell": "Venta a la red",
+          "hold": "Batería en reserva"
+        }
+      },
       "home_consumption": {
         "name": "Consumo de la Casa"
       },
