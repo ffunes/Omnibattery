@@ -86,6 +86,20 @@
       "title": "Ladegerät {charger} lehnt Befehle ab",
       "description": "Omnibattery konnte seine Grenze mehrmals hintereinander nicht auf {charger} anwenden. Es behält die zuletzt akzeptierte Grenze und versucht es mit wachsender Wartezeit erneut. Ladegerät und Integration prüfen."
     },
+    "charger_phase_missing": {
+      "title": "Die Phase von {charger} fehlt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Phase von {charger} wählen",
+            "description": "Der Dreiphasenschutz ist aktiviert, aber {charger} ist ein einphasiges Ladegerät ohne eingestellte Phase. Für das Auto gilt daher keine Phasengrenze. Wähle die Phase, an der das Ladegerät angeschlossen ist.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP-Server kann nicht starten",
       "description": "Port {port} ist nicht verfügbar ({error}). Die Batterien arbeiten weiter; OCPP-Ladegeräte bleiben offline, bis der Port frei ist und die Integration neu geladen wird."
@@ -1985,7 +1999,7 @@
           "switch_entity": "Ein muss Laden bedeuten. Ein Pausenschalter passt nur, wenn Omnibattery ihn selbst eingetragen hat: Es weiß, dass dieser umgekehrt arbeitet. Er ist nötig, wenn der Ladestrom keine 0 A annimmt.",
           "status_sensor": "Meldet, ob ein Auto angeschlossen ist. Ohne ihn nimmt Omnibattery an, dass immer eines da ist.",
           "current_sensor": "Die Ampere, die das Auto wirklich zieht. Ohne ihn werden sie aus der Leistung berechnet.",
-          "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn stoppt die Ladung nicht, wenn „Zu ladende Energie“ erreicht ist.",
+          "session_energy_sensor": "Die kWh seit dem Anschließen des Autos, nicht der Gesamtzähler. Ohne ihn zählt Omnibattery sie selbst aus der gemessenen Leistung, wenn es einen Statussensor gibt. Ohne gemessene Leistung wird nicht gezählt, und die Ladung stoppt nicht, wenn „Zu ladende Energie“ erreicht ist.",
           "charge_point_id": "Genau so, wie das Ladegerät sie sendet. Die Liste zeigt die Ladegeräte, die sich in den letzten 10 Minuten gemeldet haben und noch nicht eingerichtet sind; du kannst sie auch eintippen.",
           "auth_secret": "Nur, wenn du auch im Ladegerät ein Passwort gesetzt hast.",
           "phases": "Die Phasen des Ladegeräts. Die jedes Fahrzeugs stellst du unter E-Auto-Ladegeräte → Fahrzeuge ein.",
@@ -2500,6 +2514,17 @@
       },
       "daily_operation_timeline": {
         "name": "Tägliche Betriebslinie"
+      },
+      "planned_action": {
+        "name": "Geplante Aktion",
+        "state": {
+          "solar_charge": "Solarladung",
+          "grid_charge": "Netzladung",
+          "discharge": "Batterieentladung",
+          "idle": "Inaktiv",
+          "sell": "Verkauf ins Netz",
+          "hold": "Batterie in Reserve"
+        }
       },
       "system_pd_control_quality": {
         "name": "PD-Regelqualität",
@@ -3627,7 +3652,7 @@
       "charge_priority": {
         "name": "Ladereihenfolge",
         "state": {
-          "automatic": "Automatisch (nach Ladedauer)"
+          "automatic": "Automatisch (leerste zuerst, abwechselnd)"
         }
       },
       "observed_charge_priority": {

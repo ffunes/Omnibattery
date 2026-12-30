@@ -47,6 +47,37 @@ En pantallas estrechas, desplázate horizontalmente por hora. La vista inicial s
 
 La cronología depende de la [estimación de consumo](consumption-estimate.md), [Solar Charge Delay](solar-charge-delay.md), [Precio dinámico](../configuration/predictive-charging/dynamic-pricing.md), [Franja horaria](../configuration/predictive-charging/time-slot.md) y [Precio en tiempo real](../configuration/predictive-charging/real-time-price.md).
 
+## Usar el plan en una automatización
+
+`sensor.omnibattery_planned_action` (**Acción prevista**) dice qué hace el plan ahora:
+
+| Estado | Qué hace el plan |
+|---|---|
+| `solar_charge` | Carga la batería con el sol |
+| `grid_charge` | Carga la batería desde la red |
+| `discharge` | La batería alimenta la casa |
+| `sell` | Exporta energía de la batería a propósito: Venta a precio alto o Predescarga inteligente |
+| `hold` | Guarda la energía almacenada para más tarde |
+| `idle` | Nada |
+
+Dos atributos anuncian el siguiente cambio: `next_action`, uno de los estados anteriores, y `next_action_start`, su fecha y hora con la zona horaria. No se anuncia un cambio que dura un solo cuarto de hora, ni tampoco pasar a `idle`. Los dos están vacíos cuando nada más cambia en el plan.
+
+El estado es desconocido sin plan o con un plan obsoleto, en modo manual y en Precio en tiempo real, que no tiene plan. La línea **Después** de **Resumen** lee este sensor: si lo desactivas, la línea desaparece.
+
+Por ejemplo, para recibir un aviso cuando lo siguiente es una venta:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.omnibattery_planned_action
+    attribute: next_action
+    to: sell
+actions:
+  - action: notify.notify
+    data:
+      message: "Venta a la red a las {{ as_timestamp(trigger.to_state.attributes.next_action_start) | timestamp_custom('%H:%M') }}"
+```
+
 ## Si no funciona
 
 | Síntoma | Causa probable | Qué comprobar |

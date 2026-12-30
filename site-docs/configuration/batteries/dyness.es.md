@@ -1,7 +1,7 @@
 # Dyness AquaVolt
 
-!!! warning "Aún sin verificar en hardware"
-    Este controlador sigue el documento del protocolo de Dyness y las notas de un propietario de una AquaVolt. Nadie lo ha probado todavía en una batería real. Vigila las primeras órdenes de carga, descarga y reposo, y cuenta lo que veas en la [discusión #1061](https://github.com/ffunes/Omnibattery/discussions/1061).
+!!! note "Probado en una batería"
+    La carga, la descarga, el reposo y el control automático han funcionado en una AquaVolt con el firmware 17.0.269-10.238 y un límite de potencia de 800 W. Si la tuya tiene otro firmware o un límite mayor, vigila las primeras órdenes y cuenta lo que veas en la [discusión #1061](https://github.com/ffunes/Omnibattery/discussions/1061).
 
 Omnibattery controla la Dyness AquaVolt por Modbus, a través del puerto EMS (RS485) de la batería. Entre la batería y Home Assistant va una pasarela RS485 a Modbus TCP. Omnibattery debe ser el **único que escribe** en la batería.
 

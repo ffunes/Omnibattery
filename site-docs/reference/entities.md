@@ -54,7 +54,7 @@ These entities belong to **Omnibattery System** rather than one battery.
 
     | Keys | When they appear |
     |---|---|
-    | `integration_status`, `active_batteries`, `non_responsive_batteries`, `discharge_window`, `three_phase_protection_status`, `system_pd_control_quality`, `daily_operation_timeline` | Controller available |
+    | `integration_status`, `active_batteries`, `non_responsive_batteries`, `discharge_window`, `three_phase_protection_status`, `system_pd_control_quality`, `daily_operation_timeline`, `planned_action` | Controller available |
     | `predictive_charging_active` | Predictive charging has been configured |
     | `curtailment_status`, `surplus_price_hold_status`, `discharge_reserve_status`, `high_price_discharge_status` | Relevant Dynamic Pricing feature available |
     | `capacity_protection_active` | Capacity protection configured |

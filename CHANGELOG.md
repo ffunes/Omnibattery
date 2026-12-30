@@ -5,13 +5,22 @@
 ### Added
 
 - **Three-phase batteries in the three-phase protection** (PR#1111): choose *Three-phase (L1 + L2 + L3)* as the phase of a balanced three-phase battery, such as the Zonneplan Nexus, and it is limited by its most loaded phase. Thanks to @Arnoudd.
+- **Warning for a single-phase EV charger without its phase**: with the three-phase protection on, *Repairs* asks for the phase and saves it.
+- **Planned action sensor** (D#1123): what the plan does now, with the next change and its time as attributes, for your automations.
 
 ### Changed
 
+- **Charging shared by efficiency** (D#1097): the battery named in *Charge priority*, or else the emptiest one, by turns, takes most of the power, and the others join when they can charge inside their efficient range. Before, the power followed the room left in each one.
+- **No separate charge order on low-sun days**: a Huawei battery no longer charges before the others because little sun is expected. To keep it first, name it in *Charge priority*.
 - **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*. With OCPP, the setup shows the address to put in the charger and fills in its ID when it calls.
 - **EV charger setup checks what you picked**: an entity in the wrong unit is refused, and so is a new charger whose entities give no value. *EV chargers* shows the charger's state and power.
 - **Weekly Full Charge waits for the cheap hours when it skips a battery**: with Dynamic Pricing, the battery that still has to reach 100 % is kept from discharging until a cheaper hour, when that costs less, and the skipped ones cover the house. Before, the plan could buy in the afternoon because waiting meant buying back all the house used in the evening.
 - **EV charger entities found by the integration's own keys** (D#1136): for V2C, Wallbox, Peblar, Zaptec and Alfen, picking the charger's device fills in the right entities instead of guessing by name. The V2C pause switch now works.
+- ***Energy to add* works without a session-energy sensor**: Omnibattery counts the car's kWh itself from the measured power, also across a restart. It needs the charger's status sensor.
+
+### Fixed
+
+- **EV charger: a *Next departure* that has passed is no longer shown** (D#1140): the plan already ignored it, but the old date stayed visible as if it still counted.
 
 ## [2.1.1] - Unreleased
 

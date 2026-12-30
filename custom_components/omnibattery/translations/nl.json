@@ -86,6 +86,20 @@
       "title": "Lader {charger} weigert opdrachten",
       "description": "Omnibattery kon zijn limiet meerdere keren achter elkaar niet toepassen op {charger}. Het houdt de laatst geaccepteerde limiet aan en probeert opnieuw met toenemende wachttijd. Controleer de lader en de integratie."
     },
+    "charger_phase_missing": {
+      "title": "De fase van {charger} ontbreekt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Kies de fase van {charger}",
+            "description": "Driefasenbeveiliging is ingeschakeld, maar {charger} is een eenfasige lader zonder ingestelde fase, dus er geldt geen faselimiet voor de auto. Kies de fase waarop de lader is aangesloten.",
+            "data": {
+              "phase": "Fase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP-server kan niet starten",
       "description": "Poort {port} is niet beschikbaar ({error}). De batterijen werken door; OCPP-laders blijven offline tot de poort vrij is en de integratie opnieuw is geladen."
@@ -1985,7 +1999,7 @@
           "switch_entity": "Aan moet laden betekenen. Een pauzeschakelaar is alleen goed als Omnibattery die zelf heeft ingevuld: het weet dat die andersom werkt. Nodig als de laadstroom geen 0 A accepteert.",
           "status_sensor": "Meldt of er een auto is aangesloten. Zonder deze sensor gaat Omnibattery ervan uit dat er altijd een is.",
           "current_sensor": "De ampères die de auto echt opneemt. Zonder deze sensor worden ze uit het vermogen berekend.",
-          "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor stopt het laden niet als 'Toe te voegen energie' is bereikt.",
+          "session_energy_sensor": "De kWh sinds de auto is aangesloten, niet het totaal van de lader. Zonder deze sensor telt Omnibattery ze zelf op basis van het gemeten vermogen, als er een statussensor is. Zonder gemeten vermogen wordt er niet geteld en stopt het laden niet als 'Toe te voegen energie' is bereikt.",
           "charge_point_id": "Precies zoals de lader die verstuurt. De lijst toont de laders die zich in de laatste 10 minuten hebben gemeld en nog niet zijn ingesteld; je kunt de ID ook zelf typen.",
           "auth_secret": "Alleen als je ook in de lader een wachtwoord hebt ingesteld.",
           "phases": "Die van de lader. Die van elke auto stel je in bij EV-laders → Auto's.",
@@ -2500,6 +2514,17 @@
       },
       "daily_operation_timeline": {
         "name": "Dagelijkse bedrijfstijdlijn"
+      },
+      "planned_action": {
+        "name": "Geplande actie",
+        "state": {
+          "solar_charge": "Laden met zonne-energie",
+          "grid_charge": "Laden vanaf net",
+          "discharge": "Batterij ontladen",
+          "idle": "Inactief",
+          "sell": "Verkoop aan het net",
+          "hold": "Batterij in reserve"
+        }
       },
       "system_pd_control_quality": {
         "name": "PD-Regelkwaliteit",
@@ -3627,7 +3652,7 @@
       "charge_priority": {
         "name": "Laadvolgorde",
         "state": {
-          "automatic": "Automatisch (op laadduur)"
+          "automatic": "Automatisch (leegste eerst, om beurten)"
         }
       },
       "observed_charge_priority": {

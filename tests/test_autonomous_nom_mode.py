@@ -32,7 +32,6 @@ class FakeNomDriver:
     is_self_managed = BatteryDriver.is_self_managed
     on_backup_power = BatteryDriver.on_backup_power
     power_sample_time = BatteryDriver.power_sample_time
-    dc_coupled = False
 
     def __init__(self, mode=MANUAL):
         self.mode = mode

@@ -86,6 +86,20 @@
       "title": "El cargador {charger} rechaza las órdenes",
       "description": "Omnibattery no ha podido aplicar su límite a {charger} varias veces seguidas. Mantiene el último límite aceptado y reintenta con espera creciente. Revisa el cargador y su integración."
     },
+    "charger_phase_missing": {
+      "title": "Falta la fase de {charger}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Elige la fase de {charger}",
+            "description": "La protección trifásica está activa, pero {charger} es un cargador monofásico sin fase asignada, así que el coche no respeta ningún límite de fase. Elige la fase a la que está conectado el cargador.",
+            "data": {
+              "phase": "Fase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "El servidor OCPP no puede arrancar",
       "description": "El puerto {port} no está disponible ({error}). Las baterías siguen funcionando; los cargadores OCPP quedan desconectados hasta liberar el puerto y recargar la integración."
@@ -1985,7 +1999,7 @@
           "switch_entity": "Encendido debe significar cargando. Un interruptor de pausa solo vale si lo ha rellenado Omnibattery: sabe que ese funciona al revés. Hace falta si la corriente de carga no acepta 0 A.",
           "status_sensor": "Dice si hay un coche enchufado. Sin él, Omnibattery supone que siempre hay uno.",
           "current_sensor": "Los amperios que consume de verdad el coche. Sin él, se calculan a partir de la potencia.",
-          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, la carga no para al llegar a «Energía a añadir».",
+          "session_energy_sensor": "Los kWh cargados desde que se enchufó el coche, no el total acumulado del cargador. Sin él, Omnibattery los cuenta a partir de la potencia medida, si hay un sensor de estado. Sin potencia medida no hay cuenta, y la carga no para al llegar a «Energía a añadir».",
           "charge_point_id": "Exactamente como lo envía el cargador. La lista trae los cargadores que han llamado en los últimos 10 minutos y aún no están configurados; también puedes escribirlo.",
           "auth_secret": "Solo si también has puesto una contraseña en el cargador.",
           "phases": "Las del cargador. Las de cada coche se ponen en Cargadores VE → Coches.",
@@ -2500,6 +2514,17 @@
       },
       "daily_operation_timeline": {
         "name": "Línea temporal de operación diaria"
+      },
+      "planned_action": {
+        "name": "Acción prevista",
+        "state": {
+          "solar_charge": "Carga solar",
+          "grid_charge": "Carga de red",
+          "discharge": "Descarga de batería",
+          "idle": "Inactivo",
+          "sell": "Venta a la red",
+          "hold": "Batería en reserva"
+        }
       },
       "home_consumption": {
         "name": "Consumo de la Casa"
@@ -3643,7 +3668,7 @@
       "charge_priority": {
         "name": "Prioridad de carga",
         "state": {
-          "automatic": "Automática (por horas hasta llenar)"
+          "automatic": "Automática (la más vacía primero, por turnos)"
         }
       },
       "observed_charge_priority": {

@@ -86,6 +86,20 @@
       "title": "EV charger {charger} is rejecting orders",
       "description": "Omnibattery could not apply its limit to {charger} several times in a row. It keeps the last accepted limit and retries with a growing delay. Check the charger and its integration."
     },
+    "charger_phase_missing": {
+      "title": "The phase of {charger} is missing",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Choose the phase of {charger}",
+            "description": "Three-phase protection is on, but {charger} is a single-phase charger with no phase set, so no phase limit applies to the car. Choose the phase the charger is connected to.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "OCPP server cannot start",
       "description": "Port {port} is not available ({error}). Batteries keep working; OCPP chargers stay offline until the port is free and the integration is reloaded."
@@ -1977,7 +1991,7 @@
           "switch_entity": "On must mean charging. A pause switch is right only when Omnibattery filled it in itself: it knows that one works the other way round. You need it if the charging current does not accept 0 A.",
           "status_sensor": "Says whether a car is plugged in. Without it, Omnibattery assumes there always is one.",
           "current_sensor": "The amps the car really draws. Without it, they are worked out from the power.",
-          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, the charge does not stop when 'Energy to add' is reached.",
+          "session_energy_sensor": "The kWh added since the car was plugged in, not a lifetime total. Without it, Omnibattery counts them itself from the measured power, if there is a status sensor. With no measured power there is no count, and the charge does not stop when 'Energy to add' is reached.",
           "charge_point_id": "Exactly as the charger sends it. The list holds the chargers that called in the last 10 minutes and are not set up yet; you can also type it.",
           "auth_secret": "Only if you also set a password in the charger.",
           "phases": "The charger's phases. Each car's own are set in EV chargers → Cars.",
@@ -2498,6 +2512,17 @@
       },
       "daily_operation_timeline": {
         "name": "Daily Operation Timeline"
+      },
+      "planned_action": {
+        "name": "Planned Action",
+        "state": {
+          "solar_charge": "Solar charge",
+          "grid_charge": "Grid charge",
+          "discharge": "Battery discharge",
+          "idle": "Idle",
+          "sell": "Grid sale",
+          "hold": "Battery held in reserve"
+        }
       },
       "home_consumption": {
         "name": "Home Consumption"
@@ -3641,7 +3666,7 @@
       "charge_priority": {
         "name": "Charge priority",
         "state": {
-          "automatic": "Automatic (by hours to full)"
+          "automatic": "Automatic (emptiest first, in turns)"
         }
       },
       "observed_charge_priority": {

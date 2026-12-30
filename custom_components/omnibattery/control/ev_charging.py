@@ -463,6 +463,11 @@ class EVChargingManager:
         self._notified: dict[str, tuple] = {}
         self._booked: dict[str, tuple] = {}
         self._energy_at: dict[str, datetime] = {}
+        # Our own count of the session. No key until the charger has once said
+        # "no car": an unknown text reads as a car, so one that never says it
+        # would never end a session, and a reached target would stop every
+        # later charge.
+        self._session_kwh: dict[str, float | None] = {}
 
     # -- configuration -------------------------------------------------
     def config(self, key: str) -> dict:
@@ -566,6 +571,26 @@ class EVChargingManager:
             self.entry, data={**self.entry.data, CONF_CHARGERS: chargers}
         )
 
+    def session_energy_kwh(self, key: str) -> float | None:
+        """The car's session so far: the charger's own reading if it has one,
+        else our count of the measured power. None = unknown."""
+        tel = self._telemetry.get(key)
+        reading = None if tel is None else tel.session_energy_kwh
+        count = self._session_kwh.get(key)
+        caps = self.drivers[key].capabilities()
+        if reading is not None or count is None or caps.has_session_energy or not caps.reports_presence:
+            return reading
+        return round(count, 2)
+
+    def restore_session_energy(self, key: str, kwh: float) -> None:
+        """The count from before a restart: the sensor's last value. It may come
+        before or after the first cycles."""
+        # shortcut: a car swapped for another while HA was off inherits the
+        # count, compare the car itself if chargers ever identify it.
+        # max, not a sum: renaming the entity adds it, and restores it, again.
+        self._session_kwh[key] = max(self._session_kwh.get(key) or 0.0, kwh)
+        self.states[key].planned_at = None  # a plan made without it booked too much
+
     def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
         None = no target (0 kWh): the car charges until it is full."""
@@ -584,9 +609,7 @@ class EVChargingManager:
         target = float(cfg.get("target_kwh") or 0)
         if target <= 0:
             return None
-        tel = self._telemetry.get(key)
-        done = tel.session_energy_kwh if tel is not None else None
-        return max(0.0, target - (done or 0.0))
+        return max(0.0, target - (self.session_energy_kwh(key) or 0.0))
 
     def replan(self, key: str, now: datetime | None = None) -> None:
         """Rebuild the grid plan for Cheap mode or a guaranteed departure,
@@ -920,8 +943,16 @@ class EVChargingManager:
             tel = driver.telemetry()
             previous = self._telemetry.get(key)
             self._telemetry[key] = tel
+            # The car left: its plan and its session count go. Not on a blip of
+            # the status (a Trydan reports "Available" for seconds between
+            # transactions): dropping and rebuilding the booking would re-plan
+            # the batteries twice.
+            gone = state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
+            if gone or (tel.status == STATUS_IDLE and key not in self._session_kwh):
+                self._session_kwh[key] = 0.0 if tel.power_known else None
             self._record_energy(key, tel, now)
             caps = driver.capabilities()
+            self._check_phase(key, cfg, caps)
             mode, slot_limit, slot_id = self._resolve_mode(cfg, now)
             # Wired before the grid meter: the import is the reading plus the
             # car, and a charging battery is house load to it (the battery's
@@ -934,10 +965,6 @@ class EVChargingManager:
                 state.unplugged_since = None
             elif tel.status == STATUS_IDLE:  # offline or in fault is not "no car"
                 state.unplugged_since = state.unplugged_since or now
-            # The car left: its plan goes. Not on a blip of the status (a Trydan
-            # reports "Available" for seconds between transactions): dropping
-            # and rebuilding the booking would re-plan the batteries twice.
-            gone =state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
                 state.sent_a = state.sent_at = None
@@ -1048,14 +1075,18 @@ class EVChargingManager:
         return configured
 
     def _record_energy(self, key: str, tel: ChargerTelemetry, now: datetime) -> None:
-        """Feed the daily-operation chart's car series (plan §8)."""
+        """Feed the session count and the daily-operation chart's car series (plan §8)."""
         last = self._energy_at.get(key)
         self._energy_at[key] = now
-        timeline = getattr(self.controller, "_daily_operation_timeline", None)
-        if timeline is None or last is None or not tel.power_known:
+        if last is None or not tel.power_known:
             return
         seconds = min(60.0, max(0.0, (now - last).total_seconds()))  # no gap extrapolation
-        timeline.record_ev_energy(now, tel.drawing_w * seconds / 3_600_000)
+        kwh = tel.drawing_w * seconds / 3_600_000
+        if tel.plugged and key in self._session_kwh:
+            self._session_kwh[key] = (self._session_kwh[key] or 0.0) + kwh
+        timeline = getattr(self.controller, "_daily_operation_timeline", None)
+        if timeline is not None:
+            timeline.record_ev_energy(now, kwh)
 
     def _effective_priority(self, cfg: dict, soc: float | None, state: ChargerState) -> str:
         weekly = getattr(self.controller, "_weekly_charge_mgr", None)
@@ -1224,20 +1255,31 @@ class EVChargingManager:
         if callable(schedule):
             schedule()
 
-    def _raise_repair(self, key: str) -> None:
+    def _check_phase(self, key: str, cfg: dict, caps: ChargerCapabilities) -> None:
+        """Repair while no phase limit can apply to a single-phase charger."""
+        limiter = getattr(self.controller, "_phase_power_limiter", None)
+        if limiter is not None and limiter.enabled and caps.phases == 1 and not cfg.get("phase"):
+            self._raise_repair(key, "charger_phase_missing",
+                               {"entry_id": self.entry.entry_id, "charger_key": key})
+        else:
+            self._clear_repair(key, "charger_phase_missing")
+
+    def _raise_repair(
+        self, key: str, issue: str = "charger_commands_failing", fix_data: dict | None = None
+    ) -> None:
         from homeassistant.helpers import issue_registry as ir
 
         ir.async_create_issue(
-            self.hass, "omnibattery", f"charger_commands_failing_{key}",
-            is_fixable=False, severity=ir.IssueSeverity.WARNING,
-            translation_key="charger_commands_failing",
+            self.hass, "omnibattery", f"{issue}_{key}",
+            is_fixable=fix_data is not None, data=fix_data, severity=ir.IssueSeverity.WARNING,
+            translation_key=issue,
             translation_placeholders={"charger": self.config(key).get("name", key)},
         )
 
-    def _clear_repair(self, key: str) -> None:
+    def _clear_repair(self, key: str, issue: str = "charger_commands_failing") -> None:
         from homeassistant.helpers import issue_registry as ir
 
-        ir.async_delete_issue(self.hass, "omnibattery", f"charger_commands_failing_{key}")
+        ir.async_delete_issue(self.hass, "omnibattery", f"{issue}_{key}")
 
     # -- reporting -----------------------------------------------------------
     def status(self, key: str) -> dict[str, Any]:
@@ -1292,6 +1334,8 @@ class EVChargingManager:
         for task in list(self._tasks):
             task.cancel()
         for key, driver in self.drivers.items():
+            if not self.config(key):  # removed: no later cycle clears it
+                self._clear_repair(key, "charger_phase_missing")
             state = self.states.get(key)
             # D11: a controlled charger is left at its safe current.
             safe = self.config(key).get("safe_current_a") if state and state.controlled else None

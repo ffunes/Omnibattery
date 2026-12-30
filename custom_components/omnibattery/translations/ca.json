@@ -86,6 +86,20 @@
       "title": "El carregador {charger} rebutja les ordres",
       "description": "Omnibattery no ha pogut aplicar el seu límit a {charger} diverses vegades seguides. Manté l'últim límit acceptat i ho reintenta amb espera creixent. Revisa el carregador i la seva integració."
     },
+    "charger_phase_missing": {
+      "title": "Falta la fase de {charger}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Tria la fase de {charger}",
+            "description": "La protecció trifàsica està activa, però {charger} és un carregador monofàsic sense fase assignada, així que el cotxe no respecta cap límit de fase. Tria la fase a què està connectat el carregador.",
+            "data": {
+              "phase": "Fase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "El servidor OCPP no pot arrencar",
       "description": "El port {port} no està disponible ({error}). Les bateries continuen funcionant; els carregadors OCPP queden desconnectats fins que s'alliberi el port i es recarregui la integració."
@@ -1985,7 +1999,7 @@
           "switch_entity": "Encès ha de voler dir carregant. Un interruptor de pausa només val si l'ha omplert Omnibattery: sap que aquest funciona al revés. Cal si el corrent de càrrega no accepta 0 A.",
           "status_sensor": "Diu si hi ha un cotxe endollat. Sense ell, Omnibattery suposa que sempre n'hi ha un.",
           "current_sensor": "Els ampers que consumeix de debò el cotxe. Sense ell, es calculen a partir de la potència.",
-          "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, la càrrega no s'atura en arribar a «Energia a afegir».",
+          "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, Omnibattery els compta a partir de la potència mesurada, si hi ha un sensor d'estat. Sense potència mesurada no hi ha compte, i la càrrega no s'atura en arribar a «Energia a afegir».",
           "charge_point_id": "Exactament com l'envia el carregador. La llista porta els carregadors que han trucat en els últims 10 minuts i encara no estan configurats; també el pots escriure.",
           "auth_secret": "Només si també has posat una contrasenya al carregador.",
           "phases": "Les del carregador. Les de cada cotxe es posen a Carregadors VE → Cotxes.",
@@ -2500,6 +2514,17 @@
       },
       "daily_operation_timeline": {
         "name": "Línia temporal d'operació diària"
+      },
+      "planned_action": {
+        "name": "Acció prevista",
+        "state": {
+          "solar_charge": "Càrrega solar",
+          "grid_charge": "Càrrega de xarxa",
+          "discharge": "Descàrrega de bateria",
+          "idle": "Inactiu",
+          "sell": "Venda a la xarxa",
+          "hold": "Bateria en reserva"
+        }
       },
       "system_pd_control_quality": {
         "name": "Qualitat de Control PD",
@@ -3627,7 +3652,7 @@
       "charge_priority": {
         "name": "Prioritat de càrrega",
         "state": {
-          "automatic": "Automàtica (per hores fins a omplir)"
+          "automatic": "Automàtica (la més buida primer, per torns)"
         }
       },
       "observed_charge_priority": {

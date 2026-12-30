@@ -13,7 +13,12 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.components.datetime import DateTimeEntity
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.components.select import SelectEntity
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    RestoreSensor,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
@@ -199,7 +204,9 @@ class ChargerDeparture(_ChargerEntity, DateTimeEntity):
     @property
     def native_value(self) -> datetime | None:
         raw = self.cfg.get("next_departure")
-        return dt_util.parse_datetime(raw) if raw else None
+        moment = dt_util.parse_datetime(raw) if raw else None
+        # A past override no longer counts (next_departure()), so it is not shown.
+        return moment if moment and moment > dt_util.utcnow() else None
 
     async def async_set_value(self, value: datetime) -> None:
         self._write("next_departure", value.isoformat())
@@ -233,6 +240,8 @@ class ChargerSensor(_ChargerEntity, SensorEntity):
             return manager.status(self.key).get("reason")
         if self._kind == "effective_limit":
             return manager.status(self.key).get("target_a")
+        if self._kind == "session_energy":
+            return manager.session_energy_kwh(self.key)
         tel = manager.telemetry(self.key)
         if tel is None:
             return None
@@ -240,7 +249,6 @@ class ChargerSensor(_ChargerEntity, SensorEntity):
             "status": tel.status,
             "power": tel.power_w,
             "current": tel.current_a,
-            "session_energy": tel.session_energy_kwh,
         }[self._kind]
 
     @property
@@ -249,6 +257,16 @@ class ChargerSensor(_ChargerEntity, SensorEntity):
         if self._kind != "control_status" or manager is None:
             return None
         return {**manager.status(self.key), "plan": manager.plan_attributes(self.key)}
+
+
+class ChargerSessionEnergy(ChargerSensor, RestoreSensor):
+    """After a restart the manager's own count goes on from its last value."""
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_sensor_data()
+        if self.manager is not None and last is not None and last.native_value is not None:
+            self.manager.restore_session_energy(self.key, last.native_value)
 
 
 class ChargerBinarySensor(_ChargerEntity, BinarySensorEntity):
@@ -308,9 +326,9 @@ def charger_entities(hass, entry, platform: str) -> list:
                               state_class=SensorStateClass.MEASUREMENT),
                 ChargerSensor(*a, "current", unit="A", device_class=SensorDeviceClass.CURRENT,
                               state_class=SensorStateClass.MEASUREMENT),
-                ChargerSensor(*a, "session_energy", unit="kWh",
-                              device_class=SensorDeviceClass.ENERGY,
-                              state_class=SensorStateClass.TOTAL_INCREASING),
+                ChargerSessionEnergy(*a, "session_energy", unit="kWh",
+                                     device_class=SensorDeviceClass.ENERGY,
+                                     state_class=SensorStateClass.TOTAL_INCREASING),
                 ChargerSensor(*a, "effective_limit", unit="A",
                               device_class=SensorDeviceClass.CURRENT),
                 ChargerSensor(*a, "control_status", device_class=SensorDeviceClass.ENUM,

@@ -42,7 +42,7 @@ def _ev_chargers_info(controller) -> dict[str, Any]:
             **manager.status(key),
             "telemetry": None if tel is None else {
                 "status": tel.status, "power_w": tel.power_w, "current_a": tel.current_a,
-                "limit_a": tel.limit_a, "session_energy_kwh": tel.session_energy_kwh,
+                "limit_a": tel.limit_a, "session_energy_kwh": manager.session_energy_kwh(key),
                 "sampled_at": tel.sampled_at,
             },
             "capabilities": vars(manager.drivers[key].capabilities()),
@@ -446,6 +446,7 @@ def _power_profile_info(controller, coordinator) -> dict[str, Any]:
         "max_charge_power_w": coordinator.max_charge_power,
         "max_discharge_power_w": coordinator.max_discharge_power,
         **profile.diagnostics(coordinator.device_key),
+        "curve": profile.curve_diagnostics(coordinator),
     })
 
 

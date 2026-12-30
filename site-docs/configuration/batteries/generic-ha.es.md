@@ -145,7 +145,7 @@ Solo decide la carga, no quién descarga primero. No actúa en **Modo de medidor
 
     La batería sí cuenta para el estado de carga del sistema, la capacidad total y la energía almacenada, porque esas cifras describen la instalación y no lo que Omnibattery pretende hacer con ella. La carga predictiva es el único lugar del que queda fuera.
 
-    La batería queda excluida de `_get_available_batteries`, del reparto de carga, de la escalera de descarga y de la designación de batería primaria, y nunca llega a `apply_setpoint`. También queda fuera de la medida de escasez para baterías acopladas en continua que orienta el orden de carga: un hueco que esta integración no puede llenar haría parecer escaso cualquier día y dejaría paradas las baterías que sí podían haber absorbido la energía.
+    La batería queda excluida de `_get_available_batteries`, del reparto de carga, de la escalera de descarga y de la designación de batería primaria, y nunca llega a `apply_setpoint`.
 
     Ningún camino de código puede darle una orden: además de filtrarla en el momento de la selección, tanto `_set_battery_power` como el propio `apply_power` del coordinador rechazan cualquier escritura sobre ella —incluido un 0 W en reposo—, de modo que una llamada que olvide el filtro sigue sin alcanzarla.
 

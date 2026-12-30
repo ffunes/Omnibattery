@@ -135,6 +135,7 @@ class EntityChargerDriver(ChargerDriver):
             confirms_commands=False,
             latency_s=float(cfg.get("latency_s", 10)),
             has_session_energy=bool(cfg.get("session_energy_sensor")),
+            reports_presence=bool(cfg.get("status_sensor")),
         )
 
     def telemetry(self) -> ChargerTelemetry:

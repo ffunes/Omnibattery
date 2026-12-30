@@ -31,7 +31,7 @@ This behavior is automatic when the config entry contains multiple batteries; th
 
 Each battery has **Allow Charge**, **Allow Discharge**, and **Manual Battery Control**. Multi-battery installations also expose **Primary Battery**, **Discharge Last** and **Charge Priority**; the panel shows them, in the *Priority between batteries* card, when the batteries differ in brand, model or power, or once one of them is no longer on automatic. Optional **System Max Charge Power** and **System Max Discharge Power** cap the combined request when system power limits are configured.
 
-Automatic selection normally prefers higher SOC for discharge and, for charge, the battery that needs the most hours to fill. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
+Automatic selection normally prefers the fullest battery for discharge and the emptiest one for charge. A battery can remain idle while another works; this is expected when one unit can serve the request more efficiently.
 
 ## Priority between batteries {#priority-between-batteries}
 
@@ -41,11 +41,29 @@ Left on its defaults, nothing here needs touching: the automatic order already t
 
 | Setting | Automatic or off | When to change it |
 |---|---|---|
-| **Charge Priority** | The battery needing the most hours to fill starts first, and a surplus large enough for several is shared by the room each has left, so they finish together; each gets at least 200 W, or its own limit if lower. On a day whose surplus fits in a DC-coupled battery, that one goes first | You want one battery full before the others, for instance the one that powers a backup output. It decides who starts while the surplus is too small for all of them |
+| **Charge Priority** | The emptiest battery goes first and they take turns; see [How a charge is shared](#how-a-charge-is-shared). | You want one battery full before the others, for instance the one that powers a backup output. It always goes first and takes most of the power; on low-sun days the others may not charge at all |
 | **Primary Battery** | The fullest battery discharges first | You want one battery to serve the house while a single one is enough. It cycles more than the others |
 | **Discharge Last** | No battery is held back | You want one battery, such as a backup one, to discharge after all the others. It is an order, not a reserve: it joins when the demand passes 95 % of what the others can give, not at the efficiency point the others follow (with 2500 W batteries, above about 2375 W with one ahead of it and 4750 W with two; it leaves below 85 %, after 2 minutes), then takes its share like the others. That share follows its power, so a large battery behind a smaller one carries most of the load once it joins. It also discharges when it is the only one above its minimum. Named **Primary Battery** as well, the primary wins |
 | **Feed the real demand forward** | Off | Another regulator shares the meter, typically a hybrid inverter on self-consumption, and takes the work before Omnibattery sees a deviation, so one battery never runs. Check `feedforward_w` on the switch before turning it on |
 | **Charge priority with observed batteries** | No priority | Only with a battery Omnibattery does not command. See [Who charges first](../configuration/batteries/generic-ha.md#who-charges-first) |
+
+### How a charge is shared {#how-a-charge-is-shared}
+
+It works the same for solar surplus and for grid charging:
+
+- **Who goes first**: the battery named in **Charge Priority**, always. Without one, the emptiest. When several are within 5 points of the emptiest, the one that has gone longest without charging. It keeps the turn until it is 10 points ahead of another one, also after a restart. After 4 hours with no battery charging, the turn is decided again.
+- **How many charge**: as many as can work inside their efficient range, unless that loses more than 1 point of efficiency against using fewer. A battery that joins stays at least 2 minutes.
+- **How much each one takes**: the others get the start of their efficient range and the first one the rest, without leaving its own range. Each gets at least 200 W, or its own limit if lower.
+
+No solar surplus is left unused for the sake of efficiency: when it does not fit in the efficient ranges, each battery can go up to its limit. During a grid purchase each battery may always go up to its limit, so the purchase ends on time.
+
+| Power to charge | Batteries, in order | Each one takes |
+|---|---|---|
+| 2155 W of surplus | Two, with ranges that start at 850 W and 1000 W | 1155 W and 1000 W |
+| 6000 W from the grid | Three, limited to 2500, 2500 and 2400 W; the third range starts at 1000 W | 2500, 2500 and 1000 W |
+| 6000 W from the grid | The same, but the third range starts at 1200 W | 2500, 2300 and 1200 W |
+
+The **efficient range** is where a battery is within 1 point of its best efficiency. Omnibattery measures it while the battery works, so it takes some days to appear. Until then, and for batteries whose readings cannot give a reliable curve (Hoymiles, for example), it uses a fixed range: from 875 W, or half the battery's limit when that is below 1750 W, up to the limit. To see the curve of a battery, its range and why it is not used, download the integration's diagnostics and look for `power_profile` → `curve` in that battery.
 
 ### Keep a backup battery full {#backup-battery}
 
@@ -68,14 +86,9 @@ See [troubleshooting](../troubleshooting.md) for symptom-led checks.
 ??? "Advanced details"
     ## Efficiency principle
 
-    Based on measured Venus efficiency curves, batteries are activated only when total power exceeds the **efficiency crossover point** — the wattage at which splitting load across two batteries becomes more efficient than running one alone. Running fewer batteries at higher power is more efficient than spreading the same load across all of them.
+    This is about discharging; for charging see [How a charge is shared](#how-a-charge-is-shared). Based on measured Venus efficiency curves, batteries are activated only when total power exceeds the **efficiency crossover point** — the wattage at which splitting load across two batteries becomes more efficient than running one alone. Running fewer batteries at higher power is more efficient than spreading the same load across all of them.
 
-    The crossover points (derived from η external measurements) are:
-
-    | Direction | Crossover | % of 2500 W physical max |
-    |---|---:|---:|
-    | Discharge | 1500 W | 60 % |
-    | Charge | 1750 W | 70 % |
+    The crossover point (derived from η external measurements) is 1500 W, 60 % of the 2500 W physical max.
 
     The activation threshold is computed dynamically as `crossover_W ÷ configured_max_W`, clamped to [50 %, 95 %]. This means users who configure a lower power limit per battery activate additional batteries later (closer to their configured max), which correctly reflects that their operating range stays within the single-battery efficiency peak.
 
@@ -141,11 +154,11 @@ See [troubleshooting](../troubleshooting.md) for symptom-led checks.
 
     ### Charging
 
-    **Lowest SOC first**: the least charged battery receives energy first.
+    **Lowest SOC first, by turns**: see [How a charge is shared](#how-a-charge-is-shared).
 
     ## Hysteresis
 
-    To avoid "ping-pong" activation/deactivation, three hysteresis levels are applied:
+    To avoid "ping-pong" activation/deactivation, three hysteresis levels are applied on discharge:
 
     | Hysteresis | Value | Description |
     |---|---|---|
@@ -153,9 +166,11 @@ See [troubleshooting](../troubleshooting.md) for symptom-led checks.
     | **Lifetime energy** | 2.5 kWh | Breaks SOC ties using accumulated lifetime energy with an advantage for the active battery |
     | **Power** | 10 pp | Activation threshold derived from efficiency crossover; deactivation = activation − 10 percentage points |
 
+    On charge, a battery leaves when the power is 10 % below the point where it joins.
+
     ## Power distribution
 
-    Once active batteries are selected, the total power calculated by the [PD controller](pd-controller.md) is distributed among them proportionally, respecting each battery's individual power and SOC limits. The same selection and distribution logic applies whenever the integration requests power from the fleet, not only during normal grid-following control — this includes solar charging and predictive/grid charging.
+    Once active batteries are selected, the total power calculated by the [PD controller](pd-controller.md) is distributed among them, respecting each battery's individual power and SOC limits: in proportion to those limits on discharge, and [by efficient range](#how-a-charge-is-shared) on charge. The same selection and distribution logic applies whenever the integration requests power from the fleet, not only during normal grid-following control — this includes solar charging and predictive/grid charging.
 
     Optional system-wide caps can also be configured in **Advanced PD controller** after enabling **Enable system power limits**:
 

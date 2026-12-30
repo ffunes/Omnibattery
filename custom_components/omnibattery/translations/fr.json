@@ -86,6 +86,20 @@
       "title": "La borne {charger} rejette les ordres",
       "description": "Omnibattery n'a pas pu appliquer sa limite à {charger} plusieurs fois de suite. Il garde la dernière limite acceptée et réessaie avec un délai croissant. Vérifiez la borne et son intégration."
     },
+    "charger_phase_missing": {
+      "title": "La phase de {charger} n'est pas définie",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Choisir la phase de {charger}",
+            "description": "La protection triphasée est activée, mais {charger} est une borne monophasée sans phase définie : aucune limite de phase ne s'applique donc à la voiture. Choisissez la phase à laquelle la borne est raccordée.",
+            "data": {
+              "phase": "Phase"
+            }
+          }
+        }
+      }
+    },
     "ocpp_port_unavailable": {
       "title": "Le serveur OCPP ne peut pas démarrer",
       "description": "Le port {port} n'est pas disponible ({error}). Les batteries continuent de fonctionner ; les bornes OCPP restent hors ligne jusqu'à ce que le port soit libre et l'intégration rechargée."
@@ -1985,7 +1999,7 @@
           "switch_entity": "Allumé doit signifier en charge. Un interrupteur de pause ne convient que si Omnibattery l'a rempli lui-même : il sait que celui-ci fonctionne à l'envers. Il est nécessaire si le courant de charge n'accepte pas 0 A.",
           "status_sensor": "Indique si un véhicule est branché. Sans lui, Omnibattery suppose qu'il y en a toujours un.",
           "current_sensor": "Les ampères que le véhicule consomme réellement. Sans lui, ils sont calculés à partir de la puissance.",
-          "session_energy_sensor": "Les kWh chargés depuis le branchement du véhicule, pas le total cumulé de la borne. Sans lui, la charge ne s'arrête pas quand « Énergie à ajouter » est atteint.",
+          "session_energy_sensor": "Les kWh chargés depuis le branchement du véhicule, pas le total cumulé de la borne. Sans lui, Omnibattery les compte lui-même à partir de la puissance mesurée, s'il y a un capteur d'état. Sans puissance mesurée, il n'y a pas de comptage et la charge ne s'arrête pas quand « Énergie à ajouter » est atteint.",
           "charge_point_id": "Exactement comme la borne l'envoie. La liste contient les bornes qui ont appelé dans les 10 dernières minutes et ne sont pas encore configurées ; vous pouvez aussi le saisir.",
           "auth_secret": "Uniquement si vous avez aussi défini un mot de passe dans la borne.",
           "phases": "Celles de la borne. Celles de chaque véhicule se règlent dans Bornes VE → Véhicules.",
@@ -2500,6 +2514,17 @@
       },
       "daily_operation_timeline": {
         "name": "Chronologie quotidienne de fonctionnement"
+      },
+      "planned_action": {
+        "name": "Action prévue",
+        "state": {
+          "solar_charge": "Charge solaire",
+          "grid_charge": "Charge réseau",
+          "discharge": "Décharge batterie",
+          "idle": "Inactif",
+          "sell": "Vente au réseau",
+          "hold": "Batterie en réserve"
+        }
       },
       "system_pd_control_quality": {
         "name": "Qualité du Contrôle PD",
@@ -3627,7 +3652,7 @@
       "charge_priority": {
         "name": "Priorité de charge",
         "state": {
-          "automatic": "Automatique (par heures de charge)"
+          "automatic": "Automatique (la plus vide d'abord, à tour de rôle)"
         }
       },
       "observed_charge_priority": {

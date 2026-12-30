@@ -490,26 +490,24 @@ class DischargeLastBatterySelect(_BatteryNameSelect):
 class ChargePrioritySelect(_BatteryNameSelect):
     """Which battery is filled first.
 
-    Left automatic, the order follows the day: with sun enough for everything the
-    battery needing the most hours goes first, and on a thin day the one that
-    loses the least to conversion.
+    Left automatic, the emptiest goes first and they take turns.
     """
 
-    # #990: the live order and its hours change through the day.
-    _unrecorded_attributes = frozenset({"order", "hours_to_full"})
+    # #990: the live order changes through the day.
+    _unrecorded_attributes = frozenset({"order"})
 
     _conf_key = CONF_CHARGE_PRIORITY
     _default = DEFAULT_CHARGE_PRIORITY
     _attr_translation_key = "charge_priority"
     _attr_icon = "mdi:battery-arrow-up"
-    # The order and the hours-to-full it reports are recomputed every cycle;
-    # unpolled they would freeze at the moment the selection last changed.
+    # The order it reports is recomputed every cycle; unpolled it would freeze at
+    # the moment the selection last changed.
     _attr_should_poll = True
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Show the order in force and what decided it."""
-        from .control.charge_order import charge_order, scarce_solar_day, time_to_full_h
+        """Show the order in force."""
+        from .control.charge_order import charge_order
 
         controller = self._controller
         if controller is None:
@@ -518,10 +516,6 @@ class ChargePrioritySelect(_BatteryNameSelect):
         return {
             **super().extra_state_attributes,
             "order": [c.name for c in charge_order(controller, batteries)],
-            "hours_to_full": {
-                c.name: round(time_to_full_h(controller, c), 1) for c in batteries
-            },
-            "thin_solar_day": scarce_solar_day(controller),
         }
 
 

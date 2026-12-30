@@ -141,6 +141,11 @@ _ACTION_NAMES = {
     ACTION_DISCHARGE: "discharge",
 }
 ACTION_NAMES = dict(_ACTION_NAMES)
+# States of the planned action sensor.
+PLANNED_ACTIONS = [*_ACTION_NAMES.values(), "idle", "sell", "hold"]
+# A diary with no plan yet, and the modes that follow none: their quarters are
+# empty, which is not a plan to do nothing.
+_NO_PLAN_SOURCES = (None, "manual_mode", "realtime_runtime_only")
 _ACTION_NAME_TO_MASK = {
     "solar": ACTION_SOLAR_CHARGE,
     "pv": ACTION_SOLAR_CHARGE,
@@ -468,6 +473,66 @@ def _wall_interval_info(local_date: date, index: int, tz: Any) -> dict[str, Any]
         "dst_skipped": skipped,
         "dst_repeated": repeated,
     }
+
+
+def _planned_action_name(action_mask: int, context_mask: int) -> str:
+    """Return the one action that names a quarter: a sale is also a discharge."""
+    if context_mask & CONTEXT_BATTERY_SALE:
+        return "sell"
+    for bit, name in _ACTION_NAMES.items():
+        if action_mask & bit:
+            return name
+    return "hold" if context_mask & CONTEXT_BATTERY_HOLD else "idle"
+
+
+def planned_action(
+    snapshot: Any, now: datetime
+) -> tuple[str | None, str | None, datetime | None]:
+    """Return what the plan does now, its next change and when that starts.
+
+    ``now`` is Home Assistant local time. Without a plan everything is None.
+    Doing nothing is not a change to announce, and neither is a single
+    quarter: that is noise of the forecast.
+    """
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot["stale"]
+        or snapshot["sources"]["operation_plan"] in _NO_PLAN_SOURCES
+    ):
+        return None, None, None
+    operations = snapshot["operations"]
+    actions = [
+        _planned_action_name(*masks)
+        for masks in zip(
+            operations["planned_action_mask"], operations["planned_context_mask"]
+        )
+    ]
+    horizon = snapshot["extended_horizon"]
+    tomorrow = {item["extension_index"]: item for item in snapshot["extended_projection"]}
+    for index in range(horizon["interval_count"]):
+        item = tomorrow.get(index, {})
+        actions.append(
+            _planned_action_name(item.get("action_mask", 0), item.get("context_mask", 0))
+        )
+    # The hour a spring clock change skips has cells, but no time.
+    skipped = [*snapshot["interval_grid"]["dst_skipped"], *horizon["dst_skipped"]]
+    current = actions[snapshot["current_index"]]
+    ahead = [
+        index
+        for index in range(snapshot["current_index"] + 1, len(actions))
+        if not skipped[index]
+    ]
+    for index, following in zip(ahead, ahead[1:]):
+        action = actions[index]
+        if action in (current, "idle") or actions[following] != action:
+            continue
+        wall = datetime.combine(
+            date.fromisoformat(snapshot["local_date"]), time.min
+        ) + timedelta(minutes=INTERVAL_MINUTES * index)
+        # In the second pass of a repeated hour, what is left of it is too.
+        start = _datetime_candidates(wall, now.tzinfo)[-1 if now.fold else 0]
+        return current, action, start
+    return current, None, None
 
 
 @dataclass(frozen=True)
@@ -3590,6 +3655,7 @@ __all__ = [
     "INTERVAL_COUNT",
     "INTERVAL_MINUTES",
     "INTERVAL_SECONDS",
+    "PLANNED_ACTIONS",
     "EXTENDED_HORIZON_HOURS",
     "EXTENDED_INTERVAL_COUNT",
     "EXTENDED_MAX_HORIZON_HOURS",
@@ -3610,4 +3676,5 @@ __all__ = [
     "DailyTimelineSnapshot",
     "ProjectedIntervalFlow",
     "ProjectedOperationInterval",
+    "planned_action",
 ]
