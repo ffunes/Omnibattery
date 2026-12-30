@@ -90,6 +90,13 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
     # Unit that meters its own AC port (Anker 10208, #706).
     _port_metered = False
 
+    # #1144: the buckets move on every poll, one attributes row each. Restoring
+    # them reads Home Assistant's restore store, not the Recorder.
+    _unrecorded_attributes = frozenset({
+        "charge_ac_kwh", "charge_dc_kwh", "discharge_ac_kwh", "discharge_dc_kwh",
+        "stored_kwh",
+    })
+
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict
     ) -> None:
@@ -668,6 +675,11 @@ def _highest_daily_energy_value(states: list[State]) -> float | None:
 
 class CumulativeDailyEnergySensor(CoordinatorEntity, RestoreEntity, SensorEntity):
     """Daily charge/discharge energy derived from a lifetime hardware counter."""
+
+    # #1144: unrounded, they move on every poll while the backup port is in use.
+    _unrecorded_attributes = frozenset(
+        {"backup_charging_energy", "backup_discharging_energy"}
+    )
 
     def __init__(
         self, coordinator: MarstekVenusDataUpdateCoordinator, definition: dict

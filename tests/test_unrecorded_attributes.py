@@ -10,9 +10,12 @@ from custom_components.omnibattery.binary_sensor import (
 from custom_components.omnibattery.select import ChargePrioritySelect
 from custom_components.omnibattery.sensor import (
     ActiveBatteriesSensor,
+    ChargeDelaySensor,
     ConsumptionProfileCaptureSensor,
     ConsumptionProfileSensor,
+    ExcludedDeviceStatusSensor,
     IntegrationStatusSensor,
+    MarstekVenusSensor,
     ThreePhaseProtectionSensor,
 )
 from custom_components.omnibattery.sensors.aggregate_sensors import (
@@ -20,6 +23,10 @@ from custom_components.omnibattery.sensors.aggregate_sensors import (
     PdControlQualitySensor,
 )
 from custom_components.omnibattery.sensors.balance_sensors import CellDeltaSensor
+from custom_components.omnibattery.sensors.calculated_sensors import (
+    CumulativeDailyEnergySensor,
+    MarstekVenusEfficiencySensor,
+)
 from custom_components.omnibattery.sensors.hourly_balance_sensors import NetBalanceSensor
 from custom_components.omnibattery.sensors.savings_sensors import SavingsSensor
 from custom_components.omnibattery.switch import PrimaryFeedforwardSwitch
@@ -45,6 +52,12 @@ _KEPT_BY_RECORDER = {"device_class", "state_class", "unit_of_measurement", "frie
         (SavingsSensor, {"home_cover", "solar_self", "in_battery"}),
         (ChargePrioritySelect, {"order"}),
         (PrimaryFeedforwardSwitch, {"feedforward_w"}),
+        # #1144
+        (MarstekVenusEfficiencySensor, {"charge_ac_kwh", "discharge_dc_kwh", "stored_kwh"}),
+        (CumulativeDailyEnergySensor, {"backup_charging_energy", "backup_discharging_energy"}),
+        (MarstekVenusSensor, {"hardware_charging_energy", "backup_discharging_energy"}),
+        (ExcludedDeviceStatusSensor, {"power_w", "adjustment_w"}),
+        (ChargeDelaySensor, {"remaining_consumption_kwh", "net_solar_kwh"}),
     ],
 )
 def test_fast_changing_attributes_are_not_recorded(cls, expected):
