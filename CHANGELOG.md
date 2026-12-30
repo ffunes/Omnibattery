@@ -9,6 +9,7 @@
 ### Changed
 
 - **Charging shared by efficiency** (D#1097): the battery named in *Charge priority*, or else the emptiest one, by turns, takes most of the power, and the others join when they can charge inside their efficient range. Before, the power followed the room left in each one.
+- **No separate charge order on low-sun days**: a Huawei battery no longer charges before the others because little sun is expected. To keep it first, name it in *Charge priority*.
 - **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*. With OCPP, the setup shows the address to put in the charger and fills in its ID when it calls.
 - **EV charger setup checks what you picked**: an entity in the wrong unit is refused, and so is a new charger whose entities give no value. *EV chargers* shows the charger's state and power.
 - **Weekly Full Charge waits for the cheap hours when it skips a battery**: with Dynamic Pricing, the battery that still has to reach 100 % is kept from discharging until a cheaper hour, when that costs less, and the skipped ones cover the house. Before, the plan could buy in the afternoon because waiting meant buying back all the house used in the evening.

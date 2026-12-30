@@ -490,8 +490,7 @@ class DischargeLastBatterySelect(_BatteryNameSelect):
 class ChargePrioritySelect(_BatteryNameSelect):
     """Which battery is filled first.
 
-    Left automatic, the emptiest goes first and they take turns; on a thin day
-    the one that loses the least to conversion leads.
+    Left automatic, the emptiest goes first and they take turns.
     """
 
     # #990: the live order changes through the day.
@@ -507,8 +506,8 @@ class ChargePrioritySelect(_BatteryNameSelect):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Show the order in force and what decided it."""
-        from .control.charge_order import charge_order, scarce_solar_day
+        """Show the order in force."""
+        from .control.charge_order import charge_order
 
         controller = self._controller
         if controller is None:
@@ -517,7 +516,6 @@ class ChargePrioritySelect(_BatteryNameSelect):
         return {
             **super().extra_state_attributes,
             "order": [c.name for c in charge_order(controller, batteries)],
-            "thin_solar_day": scarce_solar_day(controller),
         }
 
 

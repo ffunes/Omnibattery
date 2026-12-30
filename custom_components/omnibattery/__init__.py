@@ -931,9 +931,6 @@ class ChargeDischargeController:
         self._surplus_guard_latched = False
         # When the surplus that would latch it was first seen (None: not seen).
         self._surplus_guard_since = None
-        # Whether today's forecast is expected to fill the DC-coupled battery.
-        # Latched so a wandering forecast cannot reshuffle the charge order.
-        self._scarce_solar_latched = False
         self._no_pd_command_delay = config_entry.data.get(CONF_NO_PD_COMMAND_DELAY, DEFAULT_NO_PD_COMMAND_DELAY)
         self._no_pd_debounce_unsub = None  # cancel handle for a pending debounced cycle
         self._excluded_settle_unsub = None  # cancel handle for a pending settle wait (#1048)

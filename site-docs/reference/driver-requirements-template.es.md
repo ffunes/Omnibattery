@@ -164,7 +164,7 @@ Implementa cada miembro abstracto en `drivers/base.py`:
 | `control_dependency_keys` | Nombrar valores que las necesidades de control necesitan incluso cuando las entidades están deshabilitadas. |
 | `from_config(battery_config, context)` | Classmethod: construir el driver a partir de la config guardada de una batería y un `DriverContext` (ver [Atributos de clase y construcción](#atributos-de-clase-y-construccion)). |
 
-`BatteryDriver` también proporciona ganchos semánticos opcionales con valores por defecto seguros: `dc_coupled`, `allows_aggregate_solar`, `model_label`, `configuration_url`, `software_version(data)`, `serial`, `balance_dependency_keys`, `supplemental_discharge_dependency_keys`, `supplemental_discharge_power_w()`, `dynamic_discharge_limit_w()`, `dynamic_charge_limit_w()`, `pack_field_specs` y `obsolete_entity_suffixes()`. Los métodos de consulta de telemetría se listan [más abajo](#metodos-de-consulta-de-telemetria).
+`BatteryDriver` también proporciona ganchos semánticos opcionales con valores por defecto seguros: `allows_aggregate_solar`, `model_label`, `configuration_url`, `software_version(data)`, `serial`, `balance_dependency_keys`, `supplemental_discharge_dependency_keys`, `supplemental_discharge_power_w()`, `dynamic_discharge_limit_w()`, `dynamic_charge_limit_w()`, `pack_field_specs` y `obsolete_entity_suffixes()`. Los métodos de consulta de telemetría se listan [más abajo](#metodos-de-consulta-de-telemetria).
 
 Un driver que implementa solo los miembros abstractos debe arrancar, sondear, aceptar una orden de potencia y apagarse igualmente. `tests/test_minimal_driver_contract.py` lo fija, así que nunca cuentes con que un módulo compartido proteja un miembro opcional ausente.
 
