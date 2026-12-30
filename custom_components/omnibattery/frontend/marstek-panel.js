@@ -1008,6 +1008,7 @@ const K = {
   activeBatteries: "active_batteries",
   nonResponsive: "non_responsive_batteries",
   integration: "integration_status",
+  plannedAction: "planned_action", // what the plan does now; its next change as attributes
   phaseProtection: "three_phase_protection_status",
   dischargeWindow: "discharge_window",
   predictiveSwitch: "predictive_charging",
@@ -6698,24 +6699,21 @@ class MarstekVenusPanel extends HTMLElement {
     return this._lang2() === "de" ? text : text[0].toLowerCase() + text.slice(1);
   }
 
-  /** "Next: solar charge, tomorrow 10:00", from the plan; "" when nothing changes. */
+  /** "Next: solar charge, tomorrow 10:00", from the planned action sensor; ""
+   *  when nothing changes or the sensor is disabled. */
   _nowNext() {
-    const plan = this._dailyOperationState();
-    if (!plan || plan.stale || !Array.isArray(plan.plannedMask)) return "";
-    const action = (i) => this._dailyOperationActionBits(this._dailyOperationMaskAt(plan.plannedMask, i))[0] || 0;
-    const now = action(plan.currentIndex);
-    for (let i = plan.currentIndex + 1; i < plan.plannedMask.length; i++) {
-      const next = action(i);
-      // A single quarter is noise of the forecast, not a change to announce.
-      if (!next || next === now || action(i + 1) !== next) continue;
-      const day = i < DAILY_OPERATION_BASE_INTERVALS ? ""
-        : new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto" }).format(1, "day") + " ";
-      return this._t("nowNext", {
-        action: this._lower(this._dailyOperationActionLabel(this._dailyOperationActionKey(next))),
-        when: day + this._dailyOperationTimeRange(i).slice(0, 5),
-      });
-    }
-    return "";
+    const planned = this._stateFor(this._index().byKey, K.plannedAction);
+    const { next_action: action, next_action_start: start } = (planned && planned.attributes) || {};
+    if (!action || !start) return "";
+    // Home Assistant's own clock, like the start: "2026-12-30T22:30:00+01:00".
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: this._hass.config.time_zone });
+    const day = start.startsWith(today) ? ""
+      : new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto" }).format(1, "day") + " ";
+    const label = {
+      solar_charge: "dailyOperationSolarCharge", grid_charge: "dailyOperationGridCharge",
+      discharge: "dailyOperationDischarge", sell: "grpGridSale", hold: "dailyOperationHold",
+    }[action];
+    return this._t("nowNext", { action: this._lower(this._t(label)), when: day + start.slice(11, 16) });
   }
 
   /** Refresh the headline, the battery rows and what comes next. True on a warning. */
@@ -6751,14 +6749,10 @@ class MarstekVenusPanel extends HTMLElement {
       n.bats.hidden = list.length === 1 && this._nowRepeats(says);
     });
 
-    // The plan is a big attribute: read it again only when it changes.
-    const plan = this._hass.states[this._dailyOperationEntityId()];
-    if (n.plan !== plan || n.lang !== this._lang()) {
-      Object.assign(n, { plan, lang: this._lang(), nextText: plan ? this._nowNext() : "" });
-    }
+    const nextText = this._nowNext();
     // Manual Mode does not follow the plan.
-    n.next.hidden = !n.nextText || (so && so.state === "manual");
-    n.next.textContent = n.nextText;
+    n.next.hidden = !nextText || (so && so.state === "manual");
+    n.next.textContent = nextText;
     return tone === "warn";
   }
 
