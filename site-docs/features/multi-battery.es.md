@@ -55,7 +55,7 @@ Funciona igual con el excedente solar y con la carga desde la red:
 - **Cuántas cargan**: todas las que puedan trabajar dentro de su tramo eficiente, salvo que así se pierda más de 1 punto de eficiencia frente a usar menos. Una batería que entra se queda al menos 2 minutos.
 - **Cuánto recibe cada una**: las demás reciben el inicio de su tramo eficiente y la primera el resto, sin salirse del suyo. Cada una recibe al menos 200 W, o su propio límite si es menor.
 
-Nunca se deja excedente solar sin usar por eficiencia: si no cabe en los tramos eficientes, cada batería puede llegar hasta su límite.
+Nunca se deja excedente solar sin usar por eficiencia: si no cabe en los tramos eficientes, cada batería puede llegar hasta su límite. Durante una compra a la red, cada batería puede llegar siempre hasta su límite, para que la compra termine a tiempo.
 
 | Potencia de carga | Baterías, por orden | Lo que recibe cada una |
 |---|---|---|

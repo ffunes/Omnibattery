@@ -260,15 +260,20 @@ class PowerDistribution:
         }
 
     def _charge_bands(self, limits: dict) -> dict:
-        """Each battery's efficient charge band (W), cut to its limit now."""
+        """Each battery's efficient charge band (W), cut to its limit now.
+
+        A grid purchase was planned with the limits, so there the band ends at
+        the limit: a battery held under it would still be filling at the end.
+        """
         profile = getattr(self._controller, "_power_profile", None)
+        buying = getattr(self._controller, "grid_charging_active", False)
         bands = {}
         for c, limit in limits.items():
             if profile is None:
-                band = fixed_band(getattr(c, "max_charge_power", limit), True)
+                start, end = fixed_band(getattr(c, "max_charge_power", limit), True)
             else:
-                band = profile.efficient_band(c, True)
-            bands[c] = tuple(min(edge, limit) for edge in band)
+                start, end = profile.efficient_band(c, True)
+            bands[c] = min(start, limit), limit if buying else min(end, limit)
         return bands
 
     def _fleet_charge_efficiency(

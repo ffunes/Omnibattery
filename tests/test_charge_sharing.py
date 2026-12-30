@@ -140,6 +140,7 @@ def test_a_battery_cut_by_temperature_does_not_pass_an_emptier_one(monkeypatch, 
 # ----------------------------------------------------------------------
 # how much each one takes
 # ----------------------------------------------------------------------
+@pytest.mark.parametrize("buying", [False, True])
 @pytest.mark.parametrize("third_start, watts, expected", [
     (1000, 6000, [2500, 2500, 1000]),
     (1200, 6000, [2500, 2300, 1200]),
@@ -147,14 +148,36 @@ def test_a_battery_cut_by_temperature_does_not_pass_an_emptier_one(monkeypatch, 
     (1000, 7300, [2500, 2500, 2300]),
 ])
 def test_a_purchase_fills_the_first_ones_and_keeps_the_last_in_its_band(
-    monkeypatch, clock, third_start, watts, expected
+    monkeypatch, clock, third_start, watts, expected, buying
 ):
     fleet = _Fleet(
         monkeypatch, clock,
         [_battery("A", 20), _battery("B", 30), _battery("C", 40, 2400)],
         profile=_Bands({"A": 850, "B": 850, "C": third_start}),
     )
+    fleet.controller.grid_charging_active = buying
     assert fleet.step(watts) == dict(zip("ABC", expected))
+
+
+@pytest.mark.parametrize("buying, watts, expected", [
+    (False, 5000, {"Zendure": 1955, "Venus 1": 2205, "Venus 2": 840}),
+    (True, 5000, {"Zendure": 2400, "Venus 1": 1760, "Venus 2": 840}),
+    # It fits in the ranges of two: a purchase takes the same two.
+    (False, 2400, {"Zendure": 1560, "Venus 1": 840}),
+    (True, 2400, {"Zendure": 1560, "Venus 1": 840}),
+])
+def test_a_purchase_lets_the_emptiest_go_up_to_its_limit(
+    monkeypatch, clock, buying, watts, expected
+):
+    """The plan books the hours with the limits: held at the end of its range,
+    ~1950 W, the emptiest one was still filling when they were over."""
+    fleet = _Fleet(
+        monkeypatch, clock,
+        [_battery("Venus 2", 70), _battery("Venus 1", 40), _battery("Zendure", 10, 2400)],
+        curves={"Venus 1": VENUS, "Venus 2": VENUS, "Zendure": ZENDURE},
+    )
+    fleet.controller.grid_charging_active = buying
+    assert fleet.step(watts) == expected
 
 
 def test_a_purchase_never_passes_the_cap_as_the_house_load_rises(monkeypatch, clock):

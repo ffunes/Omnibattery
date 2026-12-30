@@ -55,7 +55,7 @@ It works the same for solar surplus and for grid charging:
 - **How many charge**: as many as can work inside their efficient range, unless that loses more than 1 point of efficiency against using fewer. A battery that joins stays at least 2 minutes.
 - **How much each one takes**: the others get the start of their efficient range and the first one the rest, without leaving its own range. Each gets at least 200 W, or its own limit if lower.
 
-No solar surplus is left unused for the sake of efficiency: when it does not fit in the efficient ranges, each battery can go up to its limit.
+No solar surplus is left unused for the sake of efficiency: when it does not fit in the efficient ranges, each battery can go up to its limit. During a grid purchase each battery may always go up to its limit, so the purchase ends on time.
 
 | Power to charge | Batteries, in order | Each one takes |
 |---|---|---|
