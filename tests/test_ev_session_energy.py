@@ -53,7 +53,8 @@ class _Home:
             self.hass, self.entry, self.controller, {"k": self.sim})
         self.controller._ev_charging_mgr = self.manager
         for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_battery_ac_w", 0.0),
-                            ("_system_soc", 50.0), ("_phase_headroom_a", None)):
+                            ("_system_soc", 50.0), ("_phase_headroom_a", None),
+                            ("_clear_repair", None)):  # the fake hass has no issue registry
             self._monkeypatch.setattr(self.manager, name, lambda *_, v=value: v)
 
     def run(self, tel, cycles=1, seconds=60):
