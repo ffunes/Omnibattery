@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- **The plan reads time slots the way the control applies them**: with only charge slots it no longer counts their hours as "no discharge", and with slots that allow discharge it counts no discharge outside them. If you use discharge slots, your plan may change, usually to buy less.
 - **EV charger: a *Next departure* that has passed is no longer shown** (D#1140): the plan already ignored it, but the old date stayed visible as if it still counted.
 
 ## [2.1.1] - Unreleased

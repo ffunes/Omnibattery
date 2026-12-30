@@ -68,7 +68,9 @@ def test_a_no_discharge_window_keeps_the_battery(monkeypatch):
 
     def block(controller):
         controller.config_entry.data["no_discharge_time_slots"] = [
-            {"start_time": "06:00", "end_time": "08:00", "days": [], "enabled": True}
+            {"start_time": "08:00", "end_time": "06:00", "enabled": True,
+             "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+             "allow_discharge": True}
         ]
 
     assert _drains(_run(monkeypatch, block, holds=False), start, end) <= 1e-9

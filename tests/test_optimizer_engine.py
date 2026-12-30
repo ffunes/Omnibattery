@@ -1267,8 +1267,9 @@ def test_room_prices_leave_out_a_no_discharge_window(monkeypatch):
     def build(s):
         c = real_controller(s)
         c.config_entry.data["no_discharge_time_slots"] = [
-            {"start_time": "07:00:00", "end_time": "09:00:00", "days": [], "enabled": True,
-             "allow_discharge": False}
+            {"start_time": "09:00:00", "end_time": "07:00:00", "enabled": True,
+             "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+             "allow_discharge": True}
         ]
         return c
 
