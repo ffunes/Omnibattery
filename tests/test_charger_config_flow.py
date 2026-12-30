@@ -22,6 +22,33 @@ def _full_form(monkeypatch):
     """These tests cover the full form; the OCPP-only one turns it back on."""
     monkeypatch.setattr(charger_flow, "OCPP_ONLY", False)
 
+
+class _FakeServer:
+    """What the setup form uses of the OCPP server."""
+
+    def __init__(self):
+        self.port, self.error, self.seen, self._drivers, self.stopped = 9000, None, [], [], False
+
+    def seen_unknown(self):
+        return list(self.seen)
+
+    async def async_stop(self):
+        self.stopped = True
+
+
+@pytest.fixture(autouse=True)
+def ocpp(monkeypatch):
+    """The entry's OCPP server, as the form starts it: no socket, no ocpp import."""
+    server = _FakeServer()
+
+    async def _get(hass, entry, port):
+        server.port = port
+        hass.data = {"omnibattery": {"_ocpp_servers": {entry.entry_id: server}}}
+        return server
+
+    monkeypatch.setattr(charger_flow, "_ocpp_server", _get)
+    return server
+
 ENTITY_CHARGER = {
     "name": "Garage Wallbox",
     "backend": "entity",
@@ -39,7 +66,8 @@ def _flow(data=None):
     entry = SimpleNamespace(entry_id="e1", data=data or {})
     flow = OptionsFlowHandler(entry)
     flow.hass = SimpleNamespace(
-        config_entries=SimpleNamespace(async_get_known_entry=lambda _id: entry)
+        config_entries=SimpleNamespace(async_get_known_entry=lambda _id: entry),
+        config=SimpleNamespace(api=SimpleNamespace(local_ip="192.168.1.10")),
     )
     flow.handler = entry.entry_id
     saved = []
@@ -132,6 +160,70 @@ async def test_ocpp_backend_needs_an_id():
 
 def _keys(form):
     return {str(k) for k in form["data_schema"].schema}
+
+
+def _id_field(form):
+    key = next(k for k in form["data_schema"].schema if str(k) == "charge_point_id")
+    return (key.description or {}).get("suggested_value"), form["data_schema"].schema[key]
+
+
+async def test_a_new_ocpp_charger_is_offered_the_id_that_called(ocpp):
+    flow, saved = _flow()
+    menu = await flow.async_step_charger_backend({"backend": "ocpp16"})
+    assert menu["step_id"] == "charger_ocpp" and menu["menu_options"] == ["charger_ocpp", "charger_edit"]
+    assert menu["description_placeholders"] == {"url": "ws://192.168.1.10:9000/", "seen": "—"}
+    ocpp.seen = ["TRYDAN-1", "OLD"]
+    again = await flow.async_step_charger_ocpp()  # "Look again"
+    assert again["description_placeholders"]["seen"] == "TRYDAN-1, OLD"
+    suggested, selector = _id_field(await flow.async_step_charger_edit())  # "Continue"
+    assert suggested == "TRYDAN-1"  # the latest caller, already filled in
+    assert selector.config["options"] == ["TRYDAN-1", "OLD"] and selector.config["custom_value"] is True
+    await flow.async_step_charger_edit(
+        {"name": "Trydan", "charge_point_id": "TRYDAN-1", "phases": "1", "max_current_a": 16})
+    assert saved[0]["chargers"][0]["charge_point_id"] == "TRYDAN-1"
+    flow.async_remove()  # saved: the server stays up for the reload to put the charger on it
+    assert ocpp.stopped is False
+
+
+async def test_nobody_called_and_the_id_is_typed_by_hand(ocpp):
+    flow, _ = _flow()
+    await flow.async_step_charger_backend({"backend": "ocpp16"})
+    suggested, selector = _id_field(await flow.async_step_charger_edit())
+    assert suggested is None and selector is str
+
+
+async def test_an_abandoned_ocpp_setup_stops_the_server_it_started(ocpp):
+    flow, _ = _flow()
+    tasks = []
+    flow.hass.async_create_task = tasks.append
+    await flow.async_step_charger_backend({"backend": "ocpp16"})
+    flow.async_remove()
+    await tasks.pop()
+    assert ocpp.stopped
+    ocpp._drivers = [object()]  # a charger is on it: somebody else's, left alone
+    flow.async_remove()
+    assert not tasks
+
+
+async def test_with_the_port_taken_the_form_says_so_and_asks_for_the_id(ocpp):
+    ocpp.error = "address in use"
+    flow, _ = _flow()
+    form = await flow.async_step_charger_backend({"backend": "ocpp16"})
+    assert form["step_id"] == "charger_edit" and form["errors"] == {"base": "ocpp_port_busy"}
+    result = await flow.async_step_charger_edit({**ENTITY_CHARGER, "charge_point_id": ""})
+    assert result["errors"] == {"charge_point_id": "charger_id_required"}  # said once, not for ever
+
+
+async def test_an_ocpp_charger_already_set_up_skips_the_connect_screen_and_sees_who_is_refused(ocpp):
+    stored = {"backend": "ocpp16", "charger_key": "k", "name": "WB", "charge_point_id": "WB1",
+              "phases": 1, "max_current_a": 16}
+    flow, _ = _flow({"chargers": [stored]})
+    flow.hass.data = {"omnibattery": {"_ocpp_servers": {"e1": ocpp}}}
+    ocpp.seen = ["WB2"]  # the id the charger really sends: the typed one was wrong
+    form = await flow.async_step_charger_backend({"backend": "ocpp16"})
+    assert form["step_id"] == "charger_edit"
+    suggested, selector = _id_field(form)
+    assert suggested == "WB1" and selector.config["options"] == ["WB2"]
 
 
 async def test_the_main_form_leaves_out_what_almost_nobody_changes():
@@ -240,6 +332,8 @@ async def test_the_form_opens_with_no_entity_to_read_the_limits_from():
         # Home Assistant's own state machine: get(None) raises.
         flow.hass.states = StateMachine(SimpleNamespace(), asyncio.get_running_loop())
         form = await flow.async_step_charger_backend({"backend": backend})
+        if backend == "ocpp16":  # past the screen with the server's address
+            form = await flow.async_step_charger_edit()
         fields = {str(k): k for k in form["data_schema"].schema}
         assert fields["max_current_a"].default() == 16
 
@@ -258,6 +352,9 @@ async def test_every_field_of_the_setup_has_its_label_and_help(path):
     for step, fields in shown.items():
         assert set(steps[step]["data"]) == set(steps[step]["data_description"]) == fields, step
     assert set((await flow.async_step_chargers())["menu_options"]) == set(steps["chargers"]["menu_options"])
+    connect = steps["charger_ocpp"]
+    assert set(connect["menu_options"]) == {"charger_ocpp", "charger_edit"}
+    assert "{url}" in connect["description"] and "{seen}" in connect["description"]
 
 
 async def test_slots_add_reject_overlap_and_clear():

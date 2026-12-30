@@ -8,7 +8,7 @@
 
 ### Changed
 
-- **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*.
+- **Shorter EV charger setup**: a new charger is saved from its own screen. *Departure times* is now an entry of *EV chargers*, and *Minimum current* moved to *Advanced settings*. With OCPP, the setup shows the address to put in the charger and fills in its ID when it calls.
 
 ## [2.1.0] - 2026-12-29
 

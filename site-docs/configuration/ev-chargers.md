@@ -34,14 +34,14 @@ What is not there:
 Choose how Omnibattery talks to the charger:
 
 - **Entities of another integration** (go-e, Easee, Wallbox, Zaptec, the OCPP integration from HACS…): prepare the charging-current `number` entity and a power sensor in W. Optional: a charging switch, a status sensor, a current sensor and a session-energy sensor (needed to stop at a target in kWh). Without a switch, the current entity must accept 0 A, or the charger cannot pause.
-- **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. In the charger's settings, set the OCPP server URL to `ws://<Home Assistant IP>:9000/<charge point ID>`. A charger points to one backend only, so this replaces any other OCPP server.
+- **OCPP 1.6J (built-in server)**: Omnibattery becomes the charger's backend. The setup shows the address to put in the charger's settings as its OCPP server (`ws://<Home Assistant IP>:9000/`) and recognises the charger when it calls. A charger points to one backend only, so this replaces any other OCPP server.
 
 Also note the charger's phases, its maximum current, and, for a single-phase charger with [three-phase protection](three-phase.md) on, its phase.
 
 ## How to enable it
 
 1. Open **Settings → Devices & services → Omnibattery → Configure → EV chargers**.
-2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, enter the **charge point ID** exactly as the charger sends it, and optionally a password (HTTP Basic). Every field has its own help below it.
+2. Pick the connection. With entities, also pick the charger's device: Omnibattery fills in its entities on the next screen for you to check; leave it empty to pick them by hand. Then enter a name and the remaining fields. For OCPP, the next screen shows the address to set in the charger: put it there, press **Look again** until the charger shows up and then **Continue**. Its **charge point ID** comes filled in; you can also type it, exactly as the charger sends it. Optionally add a password (HTTP Basic). Every field has its own help below it.
 3. Set the phases and the maximum current. If you picked the charger's device, the maximum comes filled in with what the charger accepts; otherwise it starts at 16 A. Check it: it must not be higher than the cable and the breaker allow, and **Maximum grid import** does not protect them. With [three-phase protection](three-phase.md) set up, the form also asks for the phase of a single-phase charger. If you set the protection up later, come back and enter it: until then no phase limit applies to the car.
 4. **The charger is outside the grid meter**: tick it when the grid sensor Omnibattery regulates on does not see the charger's power (for example a charger wired before the meter clamp). Omnibattery then adds the car to the reading for the import limit and the Solar modes, and stops taking it out of the house's figures. The flow diagram, the *Power* chart and the day's grid import and export show the reading plus the car as the grid.
 5. Save: the charger is added, and Omnibattery only monitors it until you turn its control on.

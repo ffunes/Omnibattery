@@ -4,16 +4,20 @@ Runs on HA's own aiohttp, on a separate port (default 9000): chargers carry no
 HA token, so HA's authenticated WebSocket cannot be reused. Only configured
 charge point ids are accepted; an optional per-charger secret is checked as
 HTTP Basic auth (constant-time). A busy port disables OCPP only and raises a
-Repair; the batteries keep running.
+Repair; the batteries keep running. The ids of the stations it refuses are
+kept for a while, so the setup form can offer them instead of asking for one.
 """
 from __future__ import annotations
 
 import base64
 import hmac
 import logging
+import re
+from datetime import datetime, timedelta
 from typing import Any
 
 from aiohttp import WSMsgType, web
+from homeassistant.util import dt as dt_util
 
 from .ocpp16 import Ocpp16ChargerDriver, Ocpp16Station, StationState
 
@@ -22,6 +26,10 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_PORT = 9000
 SUBPROTOCOL = "ocpp1.6"
 MAX_FRAME = 64 * 1024
+UNKNOWN_KEPT = 20      # refused ids remembered; the oldest goes first
+UNKNOWN_OFFER_S = 600  # how long the setup form offers one
+# What a form may show: the id comes from whoever reaches the port.
+_OFFERABLE_ID = re.compile(r"[A-Za-z0-9._:*=+|@#-]{1,48}")
 
 
 class _WsAdapter:
@@ -52,10 +60,19 @@ class OcppServer:
         self._drivers: list[Ocpp16ChargerDriver] = []
         self._runner: web.AppRunner | None = None
         self._refused: set[str] = set()
+        self.unknown: dict[str, datetime] = {}   # refused cp_id -> its last call, oldest first
         self.error: str | None = None
 
     def state(self, cp_id: str) -> StationState:
         return self._states.setdefault(cp_id, StationState())
+
+    def seen_unknown(self) -> list[str]:
+        """Ids of the stations refused lately and still not set up, the latest first."""
+        limit = dt_util.utcnow() - timedelta(seconds=UNKNOWN_OFFER_S)
+        return [
+            cp_id for cp_id, when in reversed(self.unknown.items())
+            if when >= limit and cp_id not in self.allowed and _OFFERABLE_ID.fullmatch(cp_id)
+        ]
 
     async def async_start(self) -> bool:
         app = web.Application()
@@ -122,6 +139,10 @@ class OcppServer:
                 self._refused.add(cp_id)  # once each: chargers retry for ever
                 _LOGGER.warning("OCPP: refused a charger with the unknown ID %r (path %r)",
                                 cp_id, request.path)
+            self.unknown.pop(cp_id, None)  # back in at the end: the dict runs oldest first
+            if len(self.unknown) >= UNKNOWN_KEPT:
+                self.unknown.pop(next(iter(self.unknown)))
+            self.unknown[cp_id] = dt_util.utcnow()
             return web.Response(status=404)
         if not self._authorized(request, cfg):
             return web.Response(status=401, headers={"WWW-Authenticate": 'Basic realm="ocpp"'})
@@ -179,26 +200,37 @@ class OcppServer:
         }
 
 
-async def async_get_ocpp_driver(hass, entry, cfg: dict) -> Ocpp16ChargerDriver:
-    """The entry's server (started on first use) and a driver on it."""
-    from homeassistant.helpers import issue_registry as ir
+async def async_get_ocpp_server(hass, entry, port: int = DEFAULT_PORT) -> OcppServer:
+    """The entry's server, started on first use; its ``error`` says why it is not listening.
 
+    The setup form calls it before any charger exists, to hear the charger's id.
+    """
     from ..const import DOMAIN
 
     servers = hass.data.setdefault(DOMAIN, {}).setdefault("_ocpp_servers", {})
     server = servers.get(entry.entry_id)
-    port = int(cfg.get("ocpp_port") or DEFAULT_PORT)
     if server is None or server._runner is None:
-        server = OcppServer(hass, port)
-        servers[entry.entry_id] = server
-        issue_id = "ocpp_port_unavailable"
-        if await server.async_start():
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
-        else:
-            ir.async_create_issue(
-                hass, DOMAIN, issue_id, is_fixable=False,
-                severity=ir.IssueSeverity.ERROR,
-                translation_key="ocpp_port_unavailable",
-                translation_placeholders={"port": str(port), "error": server.error or ""},
-            )
+        server = servers[entry.entry_id] = OcppServer(hass, port)
+        await server.async_start()
+    return server
+
+
+async def async_get_ocpp_driver(hass, entry, cfg: dict) -> Ocpp16ChargerDriver:
+    """A driver on the entry's server; a busy port raises a Repair."""
+    from homeassistant.helpers import issue_registry as ir
+
+    from ..const import DOMAIN
+
+    port = int(cfg.get("ocpp_port") or DEFAULT_PORT)
+    server = await async_get_ocpp_server(hass, entry, port)
+    issue_id = "ocpp_port_unavailable"
+    if server.error is None:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    else:
+        ir.async_create_issue(
+            hass, DOMAIN, issue_id, is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="ocpp_port_unavailable",
+            translation_placeholders={"port": str(port), "error": server.error or ""},
+        )
     return server.driver(cfg)

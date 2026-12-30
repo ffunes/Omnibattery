@@ -129,6 +129,27 @@ async def test_unknown_station_and_missing_subprotocol_are_refused(server):
         assert err.value.status == 400
 
 
+async def test_refused_ids_are_kept_for_the_setup_form(server):
+    from datetime import timedelta
+
+    server.driver(CFG)
+    async with _session() as session:
+        for cp_id in ("TRYDAN-1", "bad id<b>", "TRYDAN-2", "TRYDAN-1"):
+            with pytest.raises(aiohttp.WSServerHandshakeError) as err:
+                await session.ws_connect(f"http://127.0.0.1:{server.port}/{cp_id}", protocols=("ocpp1.6",))
+            assert err.value.status == 404  # still refused: only its id is kept
+        assert "bad id<b>" in server.unknown
+        assert server.seen_unknown() == ["TRYDAN-1", "TRYDAN-2"]  # latest first, nothing unsafe to show
+        server.unknown["TRYDAN-2"] -= timedelta(minutes=11)
+        assert server.seen_unknown() == ["TRYDAN-1"]
+        server.driver({**CFG, "charge_point_id": "TRYDAN-1"})  # set up: no longer a stranger
+        assert server.seen_unknown() == []
+        for n in range(25):  # a scanner fills it: the oldest go, the latest stay
+            with pytest.raises(aiohttp.WSServerHandshakeError):
+                await session.ws_connect(f"http://127.0.0.1:{server.port}/SCAN{n}", protocols=("ocpp1.6",))
+        assert len(server.unknown) == 20 and server.seen_unknown()[0] == "SCAN24"
+
+
 @pytest.mark.parametrize("target", ["//WB1", "/ocpp/WB1/"])
 async def test_station_id_is_the_last_path_segment(server, target):
     # Raw request: a V2C Trydan forces a trailing "/" on its URL and sends GET //<id>.

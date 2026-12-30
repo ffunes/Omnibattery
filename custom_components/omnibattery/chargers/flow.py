@@ -10,7 +10,9 @@ import math
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.importlib import async_import_module
 from homeassistant.helpers.selector import (
     DeviceSelector,
     DeviceSelectorConfig,
@@ -29,7 +31,7 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import slugify
 
-from ..const import CONF_THREE_PHASE_ENABLED, PHASE_CONFIG, PHASE_VALUES
+from ..const import CONF_THREE_PHASE_ENABLED, DOMAIN, PHASE_CONFIG, PHASE_VALUES
 from ..control.ev_charging import (
     MAX_VEHICLES,
     MODE_CHEAP,
@@ -111,6 +113,20 @@ def detect_charger_entities(entries, states) -> dict[str, str | None]:
         if scored and scored[0][0] >= minimum and (len(scored) == 1 or scored[1][0] < scored[0][0]):
             found[role] = scored[0][1]
     return found
+
+
+async def _ocpp_server(hass, entry, port: int):
+    """The entry's OCPP server, started if need be: the form listens before any charger exists."""
+    # The ocpp library reads its JSON schemas from disk on import.
+    module = await async_import_module(hass, f"{__package__}.ocpp_server")
+    return await module.async_get_ocpp_server(hass, entry, port)
+
+
+def _seen_stations(hass, entry) -> list[str]:
+    """Ids of the chargers that called the entry's OCPP server and are not set up."""
+    servers = getattr(hass, "data", {}).get(DOMAIN, {}).get("_ocpp_servers", {})
+    server = servers.get(entry.entry_id)
+    return server.seen_unknown() if server is not None else []
 
 
 def _shown(name: str, backend: str, show_phase: bool) -> bool:
@@ -327,6 +343,7 @@ class ChargerOptionsFlowMixin:
 
     async def async_step_charger_backend(self, user_input=None):
         """Backend first, so charger_edit shows only its fields; a device fills in the entities."""
+        current = (self._chargers() or [{}])[0]
         if user_input is not None:
             self._charger_backend = user_input["backend"]
             device_id = user_input.get("device_id")
@@ -334,14 +351,39 @@ class ChargerOptionsFlowMixin:
             if self._charger_backend == BACKEND_ENTITY and device_id:
                 entries = er.async_entries_for_device(er.async_get(self.hass), device_id)
                 self._charger_detected = detect_charger_entities(entries, self.hass.states)
+            if self._charger_backend == BACKEND_OCPP16 and not current.get("charge_point_id"):
+                return await self.async_step_charger_ocpp()
             return await self.async_step_charger_edit()
-        current = (self._chargers() or [{}])[0]
         schema = vol.Schema({
             vol.Required("backend", default=current.get("backend", BACKEND_ENTITY)):
                 _select([BACKEND_ENTITY, BACKEND_OCPP16], "charger_backend"),
             vol.Optional("device_id"): DeviceSelector(DeviceSelectorConfig(entity={"domain": "number"})),
         })
         return self.async_show_form(step_id="charger_backend", data_schema=schema)
+
+    async def async_step_charger_ocpp(self, user_input=None):
+        """The address to put in the charger: its id arrives with its first call."""
+        current = (self._chargers() or [{}])[0]
+        server = self._ocpp_server = await _ocpp_server(
+            self.hass, self.config_entry, int(current.get("ocpp_port") or 9000))
+        if server.error is not None:
+            return await self.async_step_charger_edit()  # nothing to wait for; it says why
+        host = getattr(getattr(self.hass.config, "api", None), "local_ip", None) or "homeassistant.local"
+        return self.async_show_menu(
+            # The first option shows this screen again, with whoever has called since.
+            step_id="charger_ocpp", menu_options=["charger_ocpp", "charger_edit"],
+            description_placeholders={
+                "url": f"ws://{host}:{server.port}/",
+                "seen": ", ".join(server.seen_unknown()) or "—",
+            },
+        )
+
+    @callback
+    def async_remove(self) -> None:
+        """An abandoned setup leaves no OCPP server listening for nobody."""
+        server = getattr(self, "_ocpp_server", None)
+        if server is not None and not server._drivers:
+            self.hass.async_create_task(server.async_stop())
 
     async def async_step_charger_edit(self, user_input: dict[str, Any] | None = None):
         backend = BACKEND_OCPP16 if OCPP_ONLY else getattr(self, "_charger_backend", None)
@@ -388,11 +430,18 @@ class ChargerOptionsFlowMixin:
                 self.config_data["chargers"] = [
                     {**defaults, **current, **data, **cleared, "charger_key": key},
                 ]
+                if backend == BACKEND_OCPP16:
+                    self._ocpp_server = None  # the reload puts this charger on it
                 return await self._save_and_finish()
 
         # A picked device overrides the stored entities, unmatched roles included.
         # After an error, only what was submitted: a field the user emptied stays empty.
         c = {**current, **getattr(self, "_charger_detected", {})} if user_input is None else user_input
+        seen = _seen_stations(self.hass, self.config_entry) if backend == BACKEND_OCPP16 else []
+        if user_input is None and seen and not c.get("charge_point_id"):
+            c = {**c, "charge_point_id": seen[0]}
+        if user_input is None and getattr(getattr(self, "_ocpp_server", None), "error", None):
+            errors["base"] = "ocpp_port_busy"
         max_a = _entity_limits(self.hass, c.get("current_entity"))[1]
         schema = vol.Schema({
             vol.Required("name", default=c.get("name", "Wallbox")): str,
@@ -402,7 +451,8 @@ class ChargerOptionsFlowMixin:
             _opt("status_sensor", c): _entity(["sensor", "binary_sensor"]),
             _opt("current_sensor", c): _entity("sensor"),
             _opt("session_energy_sensor", c): _entity("sensor"),
-            _opt("charge_point_id", c): str,
+            _opt("charge_point_id", c): SelectSelector(SelectSelectorConfig(
+                options=seen, custom_value=True, mode=SelectSelectorMode.DROPDOWN)) if seen else str,
             _opt("auth_secret", c): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             vol.Required("phases", default=str(c.get("phases", 1))): _select(["1", "3"], "charger_phases"),
             _opt("phase", c): _select(PHASE_VALUES, "battery_phase"),

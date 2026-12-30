@@ -1952,6 +1952,14 @@
           "device_id": "Només per a la connexió per entitats."
         }
       },
+      "charger_ocpp": {
+        "title": "Connecta el carregador",
+        "description": "A la configuració del carregador, posa aquesta adreça com a servidor OCPP:\n\n`{url}`\n\nGairebé tots els carregadors afegeixen el seu ID al final. Si el teu te'n demana un, val qualsevol nom.\n\nCarregadors que han trucat fins ara: **{seen}**\n\nEspera que aparegui el teu i continua. Si no apareix, comprova que el carregador i Home Assistant són a la mateixa xarxa, o continua i escriu l'ID a mà.",
+        "menu_options": {
+          "charger_ocpp": "Torna a mirar",
+          "charger_edit": "Continua"
+        }
+      },
       "charger_edit": {
         "title": "Carregador VE",
         "description": "Els camps marcats com a opcionals es poden deixar buits.\n\nEn desar, un carregador nou només s'observa. Perquè Omnibattery el controli, obre la pestanya Cotxe: tria el mode de càrrega, posa un objectiu si fas servir Hores barates i activa després Control Omnibattery. Amb el mode en Apagat, activar el control pausa el cotxe.",
@@ -1978,7 +1986,7 @@
           "status_sensor": "Diu si hi ha un cotxe endollat. Sense ell, Omnibattery suposa que sempre n'hi ha un.",
           "current_sensor": "Els ampers que consumeix de debò el cotxe. Sense ell, es calculen a partir de la potència.",
           "session_energy_sensor": "Els kWh carregats des que es va endollar el cotxe, no el total acumulat del carregador. Sense ell, la càrrega no s'atura en arribar a «Energia a afegir».",
-          "charge_point_id": "Exactament com l'envia el carregador. Al carregador, posa com a servidor OCPP ws://IP_DE_HA:9000/ID.",
+          "charge_point_id": "Exactament com l'envia el carregador. La llista porta els carregadors que han trucat en els últims 10 minuts i encara no estan configurats; també el pots escriure.",
           "auth_secret": "Només si també has posat una contrasenya al carregador.",
           "phases": "Les del carregador. Les de cada cotxe es posen a Carregadors VE → Cotxes.",
           "phase": "La fase a què està connectat, per a la protecció trifàsica. Deixa-la buida en un carregador trifàsic.",
@@ -2109,6 +2117,7 @@
       "planned_window_needs_power": "Una càrrega prevista necessita la Potència màxima de càrrega del dispositiu.",
       "planned_window_needs_energy": "Una càrrega prevista necessita el sensor de Demanda restant prevista: dona l'energia que falta per consumir.",
       "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
+      "ocpp_port_busy": "Omnibattery no pot escoltar el carregador: un altre programa fa servir el port del servidor OCPP (9000 si no l'has canviat). Desa el carregador i canvia el port a Carregadors VE → Configuració avançada, o allibera el port.",
       "charger_id_required": "Escriu l'ID del punt de càrrega.",
       "charger_limits_invalid": "El corrent mínim no pot ser més gran que el màxim.",
       "vehicle_incomplete": "Un cotxe necessita nom, sensor de SOC, capacitat de la bateria i sensor de 'connectat'.",
