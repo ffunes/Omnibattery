@@ -273,6 +273,21 @@ def test_the_recorder_stores_no_new_attributes_on_each_poll():
     assert recorded_1 == recorded_2
 
 
+def test_a_poll_of_a_few_wh_leaves_the_attributes_as_they_were():
+    """#1144: every attribute change is a new state, one per poll at 0.0001 kWh."""
+    sensor = _anker_sensor(
+        "DMWH", ac_power=-1000, battery_soc=20, battery_total_energy=5.0
+    )
+
+    def poll():
+        sensor._last_mono -= 1.5
+        sensor._accumulate()
+        return sensor.extra_state_attributes
+
+    assert poll() == poll()
+    assert sensor._charge_ac_kwh > 0  # the energy is still counted
+
+
 def test_anker_without_pv_takes_the_direction_from_ac_power():
     """#1010: on a Max AC 10208 stays positive while charging, so every kWh was
     booked as discharge; without PV the port is AC Power (10008)."""

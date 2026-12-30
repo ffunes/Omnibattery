@@ -255,14 +255,16 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         visibility before a full round trip (e.g. a unit that only discharges at
         night surfaces its discharge efficiency while round-trip stays None).
         """
+        # #1144: 0.01 kWh steps. At 0.0001 a bucket changed on every poll, and
+        # every attribute change is a new state in the history.
         if self._port_metered:
             return {
                 "method": _PORT_METHOD,
-                "charge_ac_kwh": round(self._charge_ac_kwh, 4),
-                "discharge_ac_kwh": round(self._discharge_ac_kwh, 4),
-                "charge_dc_kwh": round(self._charge_dc_kwh, 4),
-                "discharge_dc_kwh": round(self._discharge_dc_kwh, 4),
-                "stored_kwh": round(self._stored_kwh, 4),
+                "charge_ac_kwh": round(self._charge_ac_kwh, 2),
+                "discharge_ac_kwh": round(self._discharge_ac_kwh, 2),
+                "charge_dc_kwh": round(self._charge_dc_kwh, 2),
+                "discharge_dc_kwh": round(self._discharge_dc_kwh, 2),
+                "stored_kwh": round(self._stored_kwh, 2),
             }
         if not self._integrate_mode:
             return None
@@ -270,10 +272,10 @@ class MarstekVenusEfficiencySensor(CoordinatorEntity, RestoreEntity, SensorEntit
         return {
             "charge_efficiency": round(charge_eff * 100, 2) if charge_eff is not None else None,
             "discharge_efficiency": round(discharge_eff * 100, 2) if discharge_eff is not None else None,
-            "charge_ac_kwh": round(self._charge_ac_kwh, 4),
-            "charge_dc_kwh": round(self._charge_dc_kwh, 4),
-            "discharge_ac_kwh": round(self._discharge_ac_kwh, 4),
-            "discharge_dc_kwh": round(self._discharge_dc_kwh, 4),
+            "charge_ac_kwh": round(self._charge_ac_kwh, 2),
+            "charge_dc_kwh": round(self._charge_dc_kwh, 2),
+            "discharge_ac_kwh": round(self._discharge_ac_kwh, 2),
+            "discharge_dc_kwh": round(self._discharge_dc_kwh, 2),
         }
 
     async def async_added_to_hass(self) -> None:
