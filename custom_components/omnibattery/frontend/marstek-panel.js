@@ -1531,7 +1531,7 @@ const SYS_HELP = {
     secPhaseProtection: "Master switch for three-phase current protection. When OFF, phase limits are ignored and battery phase selectors are unavailable. When ON, a battery without a phase remains outside the envelope and continues normal automatic operation.",
     three_phase_protection: "Enable or disable the three-phase current protection envelope. Default: off.",
     battery_phase: "Select the physical AC phase for this battery, or Three-phase (L1 + L2 + L3) for a balanced three-phase battery. Choose Unassigned when it is not connected to a protected phase; it then remains outside the three-phase envelope and continues normal automatic operation.",
-    secAppearance: "The color of buttons, tabs and highlights on this dashboard. Pick one of the six, or any color with the last button. Omnibattery keeps its own brightness, so text stays readable in dark and light. Energy colors such as battery, solar and grid do not change. Saved in this browser only.",
+    secAppearance: "The color of buttons, tabs, highlights and the SOC chart on this dashboard. Pick one of the six, or any color with the last button. Omnibattery keeps its own brightness, so text stays readable in dark and light. Energy colors such as battery, solar and grid do not change, and the charge ring stays green, amber or red. Saved in this browser only.",
     secManual: "When ON, automatic control (PD, predictive charging, time slots, peak shaving…) is paused and every battery is set to 0 W (idle). Turn it OFF to resume automatic control.",
     secOffgridMeter: "For installs with a separate meter on a backup circuit. Turn it on when that circuit is what the batteries should cover, for example while the house runs off the grid: control and the grid and consumption statistics then read that meter instead of the main one. Turn it off to go back to the main meter. It only changes which meter is read: it does not switch on any battery's backup (EPS) output, and a battery feeding its own backup output stays out of control.",
     vacation_mode: "When on, household-consumption learning and the legacy daily average are paused. Physical consumption meters, the daily-operation graph and battery control continue normally. Forecasts use a constant baseline calculated from 01:00–05:00: a night is valid after 3 hours of coverage, using the median of up to the last three valid nights. Turn it off to resume learning; vacation data remains excluded from Recorder backfill. Default: off.",
@@ -1657,7 +1657,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interruptor general de la protección de corriente trifásica. Al desactivarlo se ignoran los límites de fase y los selectores de fase de las baterías no están disponibles. Al activarlo, una batería sin fase queda fuera de la envolvente y sigue funcionando normalmente en automático.",
     three_phase_protection: "Activa o desactiva la envolvente de protección de corriente trifásica. Por defecto: desactivado.",
     battery_phase: "Selecciona la fase física de CA de esta batería, o Trifásica (L1 + L2 + L3) si es una batería trifásica equilibrada. Elige Sin asignar si no está conectada a una fase protegida; quedará fuera de la envolvente trifásica y seguirá funcionando normalmente en automático.",
-    secAppearance: "El color de los botones, las pestañas y los elementos destacados de este panel. Elige uno de los seis o cualquier color con el último botón. Omnibattery mantiene su propio brillo, para que el texto se lea bien en modo oscuro y claro. Los colores de la energía, como batería, solar y red, no cambian. Se guarda solo en este navegador.",
+    secAppearance: "El color de los botones, las pestañas, los elementos destacados y el gráfico de SOC de este panel. Elige uno de los seis o cualquier color con el último botón. Omnibattery mantiene su propio brillo, para que el texto se lea bien en modo oscuro y claro. Los colores de la energía, como batería, solar y red, no cambian, y el anillo de carga sigue siendo verde, ámbar o rojo. Se guarda solo en este navegador.",
     secManual: "Cuando está ACTIVADO, el control automático (PD, carga predictiva, franjas horarias, reducción de picos…) se pausa y todas las baterías se ponen a 0 W (en reposo). DESACTÍVALO para reanudar el control automático.",
     secOffgridMeter: "Para instalaciones con un medidor aparte en un circuito de respaldo. Actívalo cuando lo que deben cubrir las baterías es ese circuito, por ejemplo mientras la casa funciona sin red: el control y las estadísticas de red y consumo pasan a leer ese medidor en vez del principal. Desactívalo para volver al medidor principal. Solo cambia el medidor que se lee: no enciende la salida de respaldo (EPS) de ninguna batería, y una batería que alimenta su propia salida de respaldo sigue fuera del control.",
     vacation_mode: "Al activarlo se pausan el aprendizaje del consumo doméstico y la media diaria heredada. Los contadores físicos, el gráfico de operación diaria y el control de las baterías siguen funcionando normalmente. Las previsiones usan un baseline constante calculado entre las 01:00 y las 05:00: una noche es válida con 3 horas de cobertura y se usa la mediana de hasta las tres últimas noches válidas. Desactívalo para reanudar el aprendizaje; los datos vacacionales seguirán excluidos del backfill de Recorder. Por defecto: desactivado.",
@@ -1783,7 +1783,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interruptor general de la protecció de corrent trifàsica. Si es desactiva, s'ignoren els límits de fase i els selectors de fase de les bateries no estan disponibles. Si s'activa, una bateria sense fase queda fora de l'envolupant i continua funcionant normalment en automàtic.",
     three_phase_protection: "Activa o desactiva l'envolupant de protecció de corrent trifàsica. Per defecte: desactivat.",
     battery_phase: "Fase AC física (L1/L2/L3) on està cablejada aquesta bateria, Trifàsica (L1 + L2 + L3) si és una bateria trifàsica equilibrada, o Sense assignar si queda fora de l'esquema de fases protegides. Una bateria sense fase queda fora de l'envolupant trifàsica i continua funcionant normalment en automàtic.",
-    secAppearance: "El color dels botons, les pestanyes i els elements destacats d'aquest panell. Tria'n un dels sis o qualsevol color amb l'últim botó. Omnibattery manté la seva pròpia brillantor, perquè el text es llegeixi bé en mode fosc i clar. Els colors de l'energia, com bateria, solar i xarxa, no canvien. Es desa només en aquest navegador.",
+    secAppearance: "El color dels botons, les pestanyes, els elements destacats i el gràfic de SOC d'aquest panell. Tria'n un dels sis o qualsevol color amb l'últim botó. Omnibattery manté la seva pròpia brillantor, perquè el text es llegeixi bé en mode fosc i clar. Els colors de l'energia, com bateria, solar i xarxa, no canvien, i l'anell de càrrega continua sent verd, ambre o vermell. Es desa només en aquest navegador.",
     secManual: "Quan està ACTIVAT, el control automàtic (PD, càrrega predictiva, franges horàries, reducció de pics…) es pausa i totes les bateries es posen a 0 W (en repòs). DESACTIVA'L per reprendre el control automàtic.",
     secOffgridMeter: "Per a instal·lacions amb un mesurador a part en un circuit de reserva. Activa'l quan el que han de cobrir les bateries és aquest circuit, per exemple mentre la casa funciona sense xarxa: el control i les estadístiques de xarxa i consum passen a llegir aquest mesurador en lloc del principal. Desactiva'l per tornar al mesurador principal. Només canvia el mesurador que es llegeix: no encén la sortida de reserva (EPS) de cap bateria, i una bateria que alimenta la seva pròpia sortida de reserva continua fora del control.",
     vacation_mode: "Quan està activat, es pausen l'aprenentatge del consum domèstic i la mitjana diària heretada. Els comptadors físics, el gràfic d'operació diària i el control de les bateries continuen funcionant normalment. Les previsions utilitzen un baseline constant calculat entre la 01:00 i les 05:00: una nit és vàlida amb 3 hores de cobertura i s'utilitza la mediana de fins a les tres últimes nits vàlides. Desactiva'l per reprendre l'aprenentatge; les dades de vacances continuaran excloses del backfill de Recorder. Per defecte: desactivat.",
@@ -1909,7 +1909,7 @@ const SYS_HELP = {
     secPhaseProtection: "Hauptschalter für den Dreiphasen-Stromschutz. Im AUS-Zustand werden Phasengrenzen ignoriert und die Phasenauswahl der Batterien ist nicht verfügbar. Im EIN-Zustand bleibt eine Batterie ohne Phase außerhalb der Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
     three_phase_protection: "Aktiviert oder deaktiviert die Dreiphasen-Stromschutzhülle. Standard: aus.",
     battery_phase: "Physische AC-Phase (L1/L2/L3), an die diese Batterie angeschlossen ist, Dreiphasig (L1 + L2 + L3) für eine symmetrische dreiphasige Batterie oder Nicht zugewiesen außerhalb des geschützten Phasenschemas. Eine Batterie ohne Phase liegt außerhalb der Dreiphasen-Schutzhülle und arbeitet im Automatikbetrieb normal weiter.",
-    secAppearance: "Die Farbe von Schaltflächen, Tabs und Hervorhebungen in diesem Dashboard. Wähle eine der sechs oder mit der letzten Schaltfläche eine beliebige Farbe. Omnibattery behält seine eigene Helligkeit, damit Text im dunklen und hellen Modus lesbar bleibt. Energiefarben wie Batterie, Solar und Netz ändern sich nicht. Wird nur in diesem Browser gespeichert.",
+    secAppearance: "Die Farbe von Schaltflächen, Tabs, Hervorhebungen und dem SOC-Diagramm in diesem Dashboard. Wähle eine der sechs oder mit der letzten Schaltfläche eine beliebige Farbe. Omnibattery behält seine eigene Helligkeit, damit Text im dunklen und hellen Modus lesbar bleibt. Energiefarben wie Batterie, Solar und Netz ändern sich nicht, und der Ladering bleibt grün, gelb oder rot. Wird nur in diesem Browser gespeichert.",
     secManual: "Wenn EIN, wird die automatische Regelung (PD, prädiktives Laden, Zeitfenster, Lastspitzenkappung…) pausiert und jede Batterie auf 0 W (Leerlauf) gesetzt. Schalte AUS, um die automatische Regelung fortzusetzen.",
     secOffgridMeter: "Für Anlagen mit einem eigenen Zähler an einem Notstromkreis. Einschalten, wenn die Batterien diesen Kreis decken sollen, etwa solange das Haus ohne Netz läuft: Regelung sowie Netz- und Verbrauchsstatistiken lesen dann diesen Zähler statt des Hauptzählers. Ausschalten, um zum Hauptzähler zurückzukehren. Es wechselt nur den gelesenen Zähler: Es schaltet keinen Notstromausgang (EPS) einer Batterie ein, und eine Batterie, die ihren eigenen Notstromausgang versorgt, bleibt außerhalb der Regelung.",
     vacation_mode: "Wenn ein, werden das Lernen des Haushaltsverbrauchs und der bisherige Tagesmittelwert pausiert. Physische Verbrauchszähler, das Tagesbetriebsdiagramm und die Batteriesteuerung laufen normal weiter. Prognosen verwenden eine konstante Grundlast aus 01:00–05:00 Uhr: Eine Nacht gilt ab 3 Stunden Abdeckung; verwendet wird der Median der bis zu drei letzten gültigen Nächte. Schalte aus, um das Lernen fortzusetzen; Urlaubsdaten bleiben vom Recorder-Backfill ausgeschlossen. Standard: aus.",
@@ -2035,7 +2035,7 @@ const SYS_HELP = {
     secPhaseProtection: "Interrupteur général de la protection de courant triphasé. Désactivé, les limites de phase sont ignorées et les sélecteurs de phase des batteries ne sont pas disponibles. Activé, une batterie sans phase reste hors de l'enveloppe et continue à fonctionner normalement en automatique.",
     three_phase_protection: "Active ou désactive l'enveloppe de protection de courant triphasé. Par défaut : désactivé.",
     battery_phase: "Phase AC physique (L1/L2/L3) à laquelle cette batterie est raccordée, Triphasé (L1 + L2 + L3) pour une batterie triphasée équilibrée, ou Non assignée hors du schéma de phases protégées. Une batterie sans phase est exclue de l'enveloppe triphasée et continue à fonctionner normalement en automatique.",
-    secAppearance: "La couleur des boutons, des onglets et des éléments mis en avant de ce tableau de bord. Choisis l'une des six ou n'importe quelle couleur avec le dernier bouton. Omnibattery garde sa propre luminosité, pour que le texte reste lisible en mode sombre et clair. Les couleurs de l'énergie, comme batterie, solaire et réseau, ne changent pas. Enregistré dans ce navigateur uniquement.",
+    secAppearance: "La couleur des boutons, des onglets, des éléments mis en avant et du graphique SOC de ce tableau de bord. Choisis l'une des six ou n'importe quelle couleur avec le dernier bouton. Omnibattery garde sa propre luminosité, pour que le texte reste lisible en mode sombre et clair. Les couleurs de l'énergie, comme batterie, solaire et réseau, ne changent pas, et l'anneau de charge reste vert, ambre ou rouge. Enregistré dans ce navigateur uniquement.",
     secManual: "Quand ACTIVÉ, le contrôle automatique (PD, charge prédictive, plages horaires, écrêtage des pics…) est mis en pause et chaque batterie est réglée à 0 W (repos). DÉSACTIVE-le pour reprendre le contrôle automatique.",
     secOffgridMeter: "Pour les installations avec un compteur séparé sur un circuit de secours. Activez-le quand c'est ce circuit que les batteries doivent couvrir, par exemple tant que la maison fonctionne sans réseau : la régulation et les statistiques de réseau et de consommation lisent alors ce compteur au lieu du principal. Désactivez-le pour revenir au compteur principal. Seul le compteur lu change : aucune sortie de secours (EPS) de batterie n'est activée, et une batterie qui alimente sa propre sortie de secours reste hors de la régulation.",
     vacation_mode: "Quand il est activé, l'apprentissage de la consommation du foyer et l'ancienne moyenne journalière sont suspendus. Les compteurs physiques, le graphique d'opération quotidienne et le contrôle des batteries continuent normalement. Les prévisions utilisent une charge de base constante calculée de 01:00 à 05:00 : une nuit est valide avec 3 heures de couverture et la médiane des trois dernières nuits valides au maximum est utilisée. Désactive-le pour reprendre l'apprentissage ; les données de vacances restent exclues du backfill Recorder. Par défaut : désactivé.",
@@ -2161,7 +2161,7 @@ const SYS_HELP = {
     secPhaseProtection: "Hoofdschakelaar voor de driefasen-stroombeveiliging. UIT: fasegrenzen worden genegeerd en de fasekeuze van de batterijen is niet beschikbaar. AAN: een batterij zonder fase blijft buiten de beveiliging en werkt normaal automatisch verder.",
     three_phase_protection: "Schakelt de driefasen-stroombeveiliging in of uit. Standaard: uit.",
     battery_phase: "Fysieke AC-fase (L1/L2/L3) waarop deze batterij is aangesloten, Driefasig (L1 + L2 + L3) voor een gebalanceerde driefasige batterij, of Niet toegewezen buiten het beschermde faseschema. Een batterij zonder fase valt buiten de driefasenbeveiliging en blijft normaal automatisch werken.",
-    secAppearance: "De kleur van knoppen, tabbladen en accenten in dit dashboard. Kies een van de zes, of elke andere kleur met de laatste knop. Omnibattery houdt zijn eigen helderheid aan, zodat tekst leesbaar blijft in donker en licht. Energiekleuren zoals batterij, zon en net veranderen niet. Wordt alleen in deze browser bewaard.",
+    secAppearance: "De kleur van knoppen, tabbladen, accenten en de SOC-grafiek in dit dashboard. Kies een van de zes, of elke andere kleur met de laatste knop. Omnibattery houdt zijn eigen helderheid aan, zodat tekst leesbaar blijft in donker en licht. Energiekleuren zoals batterij, zon en net veranderen niet, en de laadring blijft groen, oranje of rood. Wordt alleen in deze browser bewaard.",
     secManual: "Wanneer AAN, wordt de automatische regeling (PD, voorspellend laden, tijdvensters, piekafvlakking…) gepauzeerd en wordt elke batterij op 0 W (rust) gezet. Zet UIT om de automatische regeling te hervatten.",
     secOffgridMeter: "Voor installaties met een aparte meter op een noodstroomcircuit. Zet het aan wanneer de batterijen dat circuit moeten dekken, bijvoorbeeld zolang het huis zonder net draait: de regeling en de net- en verbruiksstatistieken lezen dan die meter in plaats van de hoofdmeter. Zet het uit om terug te gaan naar de hoofdmeter. Alleen de gelezen meter verandert: er wordt geen noodstroomuitgang (EPS) van een batterij ingeschakeld, en een batterij die haar eigen noodstroomuitgang voedt, blijft buiten de regeling.",
     vacation_mode: "Wanneer aan, worden het leren van het huishoudverbruik en het oude daggemiddelde gepauzeerd. Fysieke verbruiksmeters, de dagelijkse werkinggrafiek en de batterijregeling blijven normaal werken. Prognoses gebruiken een constante basislast uit 01:00–05:00: een nacht is geldig vanaf 3 uur dekking en de mediaan van maximaal de laatste drie geldige nachten wordt gebruikt. Zet uit om het leren te hervatten; vakantiegegevens blijven uitgesloten van Recorder-backfill. Standaard: uit.",
@@ -5699,7 +5699,7 @@ class MarstekVenusPanel extends HTMLElement {
     ring.innerHTML = `
       <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--bg-2)" stroke-width="${stroke}"/>
-        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)"
+        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--battery)"
           stroke-width="${stroke}" stroke-linecap="round"
           stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"/>
       </svg>
@@ -7024,11 +7024,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (r.car) this._patchSocCar(r.car);
 
     // ----- SOC hero (ring colored by charge level) -----
-    const socColor =
-      m.soc == null ? "var(--accent)"
-        : m.soc < 20 ? "oklch(0.7 0.18 25)"   // low — red
-          : m.soc < 50 ? "oklch(0.82 0.14 75)"  // mid — amber
-            : "var(--accent)";                    // healthy — accent
+    const socColor = this._socColor(m.soc);
     if (m.soc != null) {
       r.ringFg.setAttribute(
         "stroke-dashoffset",
@@ -7581,12 +7577,13 @@ class MarstekVenusPanel extends HTMLElement {
   }
 
   // ===== Baterías view =======================================================
-  /** SOC-tiered ring color: <20 red, <50 amber, else accent. */
+  /** SOC-tiered ring color: <20 red, <50 amber, else the fixed battery green.
+   *  Not the accent: a red or amber accent would make a full battery look low. */
   _socColor(soc) {
-    if (soc == null) return "var(--accent)";
+    if (soc == null) return "var(--battery)";
     if (soc < 20) return "oklch(0.7 0.18 25)";
     if (soc < 50) return "oklch(0.82 0.14 75)";
-    return "var(--accent)";
+    return "var(--battery)";
   }
   /** Trimmed string state, or null when empty/unknown/unavailable. */
   _sval(so) {
@@ -7796,7 +7793,7 @@ class MarstekVenusPanel extends HTMLElement {
     ring.innerHTML = `
       <svg width="${size}" height="${size}" style="transform:rotate(-90deg)">
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--bg-2)" stroke-width="${stroke}"/>
-        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--accent)"
+        <circle class="ring-fg" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--battery)"
           stroke-width="${stroke}" stroke-linecap="round"
           stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${circ.toFixed(2)}"/>
       </svg>
@@ -10565,7 +10562,7 @@ class MarstekVenusPanel extends HTMLElement {
         color: var(--ink-mid); cursor: pointer; font-size: 13px; --mdc-icon-size: 16px; }
       .ctl-arrange-btn:hover { color: var(--ink); }
       .ctl-arrange-btn.active { color: var(--accent-text); border-color: var(--accent); }
-      .ctl-root.sliders-locked :is(.ctl-num input[type="range"], .ctl-val-edit, .ctl-btn, .ctl-toggle, .ctl-select) { pointer-events: none; opacity: 0.5; }
+      .ctl-root.sliders-locked :is(.ctl-num input[type="range"], .ctl-val-edit, .ctl-btn, .ctl-toggle, .ctl-select, .accent-dot) { pointer-events: none; opacity: 0.5; }
       .sys-stack { display: grid; gap: var(--gap); align-items: start;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         grid-auto-flow: row dense; }

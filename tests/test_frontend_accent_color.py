@@ -55,6 +55,7 @@ out.presets = dots.map((d) => { d.on.click(); return [panel.props["--accent-h"],
 out.presetReloaded = reload();
 input.value = "#ff0000";
 input.on.input();
+out.ring = [null, 10, 30, 50, 100].map((soc) => panel._socColor(soc));
 out.custom = { saved: store[KEY], pressed: pressed().includes(true), on: custom.classes.has("on"), now: theme(panel), reloaded: reload() };
 dots[0].on.click();
 out.customOffAgain = custom.classes.has("on");
@@ -117,6 +118,22 @@ def test_a_picked_color_gives_its_hue_with_limited_chroma(run):
 
 def test_an_invalid_saved_value_falls_back_to_green(run):
     assert run["invalid"] == [["155", "0.15"]] * 5
+
+
+def test_the_charge_ring_does_not_use_the_accent(run):
+    # With a red accent, a full battery must not look like a low one.
+    unknown, low, mid, half, full = run["ring"]
+    assert unknown == half == full == "var(--battery)"
+    assert len({low, mid, full}) == 3
+    source = PANEL.read_text(encoding="utf-8")
+    assert re.search(r"--battery: oklch\([\d. ]+\);", source)  # a fixed color
+    assert not re.search(r'class="ring-fg"[^>]*var\(--accent\)', source)
+
+
+def test_the_padlock_covers_the_color_buttons():
+    source = PANEL.read_text(encoding="utf-8")
+    rule = next(line for line in source.splitlines() if ".ctl-root.sliders-locked :is(" in line)
+    assert ".accent-dot" in rule and "pointer-events: none" in rule
 
 
 def test_the_picker_is_on_the_control_tab_and_not_in_the_app_bar():
