@@ -5128,6 +5128,25 @@ class PricingManager:
                 if full_by is not None and len(weekly_room) < len(eligible)
                 else None
             )
+            # The skipped ones can cover the house alone while the others are
+            # kept for their charge: the plan weighs that too.
+            skipped_batteries = None
+            if full_headroom is not None:
+                skipped = [
+                    (c, battery) for c, battery in zip(eligible, fleet_batteries)
+                    if self._weekly_skips(c)
+                ]
+                skipped_discharge_w = self._fleet_discharge_limit_w([c for c, _b in skipped])
+                if skipped_discharge_w is not None:
+                    skipped_batteries = (
+                        sum(
+                            max(0.0, (soc - floor) / 100.0 * cap)
+                            for _c, (cap, soc, floor, _top) in skipped
+                        ),
+                        skipped_discharge_w / 1000.0,
+                        sum(max(0.0, float(c.effective_max_charge_power)) for c, _b in skipped)
+                        / 1000.0,
+                    )
             evaluation = yield (
                 ChronologicalEvaluationRequest(
                     now=now,
@@ -5231,6 +5250,7 @@ class PricingManager:
                     room_export_prices=room_prices,
                     full_by=full_by,
                     full_headroom_kwh=full_headroom,
+                    skipped_batteries=skipped_batteries,
                     done_headroom_kwh=(
                         sum(
                             max(0.0, min(100.0, float(c.max_soc))

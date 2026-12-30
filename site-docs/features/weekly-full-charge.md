@@ -30,7 +30,7 @@ With predictive charging, changing the day or turning the feature on or off re-p
 
 **Weekly Full Charge** reports `idle`, `charging`, `complete`, `skipped`, or `disabled` (feature off); the card shows it as the group's status row. On the selected day, Omnibattery temporarily raises the charge target to 100% for batteries under automatic control. It marks the cycle complete only after every participating battery is considered full, then restores each configured limit.
 
-A battery that already reached 100% on one of the three days before the selected day is left out that week: it keeps its normal limit and behaviour while the others charge to 100%. When every battery was full in those days there is no cycle and the sensor reports `skipped`.
+A battery that already reached 100% on one of the three days before the selected day is left out that week: it keeps its normal limit and behaviour while the others charge to 100%. With Dynamic Pricing, a battery that still has to charge can be kept from discharging until a cheaper hour while the ones left out cover the house. When every battery was full in those days there is no cycle and the sensor reports `skipped`.
 
 With [predictive charging](../configuration/predictive-charging/index.md), the remaining energy needed for the weekly target enters the plan. Omnibattery can buy that energy during the configured charging period when forecast solar will not cover it. Without predictive charging, the cycle relies on available solar and may not complete on a cloudy day.
 

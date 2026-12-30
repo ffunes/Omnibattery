@@ -47,6 +47,10 @@ class Quarter:
     # A slot's grid charge x hours, when below ``charge_kwh`` (the learned
     # power, #1021); ``charge_kwh`` then caps the stored solar only.
     slot_charge_kwh: float | None = None
+    # House kWh that batteries outside the model cover (already out of
+    # ``house_kwh``): the ones a weekly charge skips while it keeps the others
+    # (``optimizer._reserved``).
+    covered_kwh: float = 0.0
 
     @property
     def slot_kwh(self) -> float:

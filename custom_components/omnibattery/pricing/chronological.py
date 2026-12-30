@@ -295,6 +295,11 @@ class ChronologicalEvaluationRequest:
     full_headroom_kwh: float | None = None
     charge_curve: tuple[tuple[float, float], ...] = ()
     full_by_power_kw: float | None = None
+    # The batteries the run skips, together: (usable kWh, discharge kW,
+    # charge kW). With them the plan may keep the others from discharging
+    # until they are full while these cover the house, so what the house
+    # takes meanwhile is not bought back. None = none skipped.
+    skipped_batteries: tuple[float, float, float] | None = None
     # The fleet's power for storing solar surplus, when above
     # ``effective_power_kw``: the configured power, not the power a battery
     # held over its recent grid charges (#1021). That one is measured at
