@@ -1,3 +1,9 @@
+# Add or change a battery
+
+You now have the choice to add a single new battery and leave the already configured ones alone.
+
+![Battery add change selector](../../assets/screenshots/configuration/battery-add-change-form.png){ width="650" style="display: block; margin: 0 auto;" }
+
 # Choose your battery connection
 
 Choose the route that matches your battery and the way it is connected to Home Assistant. Omnibattery can coordinate up to ten supported batteries, including mixed-brand installations.
