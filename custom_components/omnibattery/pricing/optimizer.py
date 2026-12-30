@@ -164,6 +164,35 @@ def _reached(peaks, ends, deadline, cap):
     return hit
 
 
+def _reserved(request, groups, eff, room):
+    """A weekly charge that skips batteries, while the ones it fills are kept
+    from discharging: the skipped ones alone cover the house and store the sun
+    first, as the weekly hold runs (``_set_weekly_refill_hold``). Returns the
+    quarters as the kept batteries see them (the house the skipped ones do
+    not cover, the sun they do not store) and the skipped batteries'
+    stored-energy change by each quarter's end."""
+    usable, discharge_kw, charge_kw = (max(0.0, float(x)) for x in request.skipped_batteries)
+    e = usable
+    seen, moved = [], []
+    for _slot, quarters, _ends in groups:
+        row, shifts = [], []
+        for q in quarters:
+            net = q.house_kwh - q.solar_kwh
+            if net > 0:
+                out = min(net, e * eff, discharge_kw * q.hours)
+                e -= out / eff
+                q = dataclasses.replace(q, house_kwh=q.house_kwh - out, covered_kwh=out)
+            else:
+                took = min(-net, charge_kw * q.hours, max(0.0, usable + room - e) / eff)
+                e += took * eff
+                q = dataclasses.replace(q, solar_kwh=q.solar_kwh - took)
+            row.append(q)
+            shifts.append(e - usable)
+        seen.append(row)
+        moved.append(shifts)
+    return seen, moved
+
+
 def optimize_charge(
     request: ChronologicalEvaluationRequest, *, reachable: bool = True
 ) -> ChronologicalEvaluationResult:
@@ -649,6 +678,52 @@ def optimize_charge(
     pending_values.reverse()
     pending_hold_values.reverse()
 
+    # A weekly charge that skips batteries, kept: the batteries it fills hold
+    # until one run charges them to the top, and the skipped ones cover the
+    # house meanwhile (``_reserved``). What the house takes before the run is
+    # then not bought back, which the single fleet energy above cannot tell.
+    # One candidate per slot the run may start in, each executed as it would
+    # run; the cheapest replaces the plan above when it costs a charge start
+    # less (that one pays its shortfall when it cannot reach the top), or just
+    # less once the battery is held: the two do not swap at each re-plan, and
+    # a charge that is running is not cut for a tie.
+    # ``kept_k``: the group its run starts in. The energy of its slots is the
+    # fleet's as if the skipped batteries had not moved: ``moved`` comes on
+    # top once the charge is done.
+    kept_k = None
+    if (pending0 and binding and request.skipped_batteries
+            and not any(s.start in risk for s, _q, _e in groups[:last_k + 1])):
+        kept_quarters, moved = _reserved(request, groups, model.eff, cap - weekly_top)
+        going = bool(request.holding_now or request.charging_now)
+        best = float(np.interp(
+            e0, levels, (pending_hold_values if going else pending_values)[0]
+        )) - (TIE_EUR if request.holding_now and not request.charging_now else START_COST_EUR)
+        z, held = e0, 0.0 if going else HOLD_START_EUR
+        for k in range(1, last_k + 1):
+            slot, _quarters, ends = groups[k - 1]
+            e1, _c, decide, *_rest = run(
+                kept_quarters[k - 1], [z], HOLD, slot.price, ends, slot.start, pending=True)
+            z, held = float(e1[0]), held + float(decide[0])
+            if z >= weekly_top - _FULL_TOL:
+                break  # the sun fills them: the plan above
+            u, cost = z, held
+            for j in range(k, last_k + 1):
+                slot, quarters, ends = groups[j]
+                if not quarters[0].grid_charge_allowed:
+                    break
+                e1, _c, decide, _stored, _to_end, _path, peaks, *_rest = run(
+                    quarters, [u], (WEEKLY_TOP_ASK, True), slot.price, ends, slot.start,
+                    pending=True)
+                u, cost = float(e1[0]), cost + float(decide[0])
+                if not _reached(peaks, ends, early, weekly_top)[0]:
+                    continue
+                # The guaranteed floor is the done layer's: due after the run.
+                if floor_end is None or floor_end > ends[-1]:
+                    cost += float(np.interp(u + moved[k - 1][-1], levels, values_off[j + 1]))
+                    if cost < best:
+                        best, kept_k = cost, k
+                break
+
     # Forward pass from the exact energy.
     e = e0
     total = 0.0
@@ -677,8 +752,16 @@ def optimize_charge(
         weekly = layer or k <= unreachable_k  # the weekly charge's menu and model
         chosen = None
         run_quarters = quarters if weekly else done_quarters[k]
-        for option, (e1, c, decide, stored, open_, path, peaks, on, adds) in run_menu(
-                slot, run_quarters, [e], ends, weekly):
+        if layer and kept_k is not None:
+            # The kept plan: hold up to its run, then charge to the top.
+            option = HOLD if k < kept_k else (WEEKLY_TOP_ASK, True)
+            if k < kept_k:
+                run_quarters = kept_quarters[k]
+            options = [(option, run(run_quarters, [e], option, slot.price, ends, slot.start,
+                                    pending=True))]
+        else:
+            options = run_menu(slot, run_quarters, [e], ends, weekly)
+        for option, (e1, c, decide, stored, open_, path, peaks, on, adds) in options:
             start = held = hold_start = paid_next = False
             if layer:
                 # ``held``: a run of holds and charges is open after the slot.
@@ -734,9 +817,10 @@ def optimize_charge(
             rooms.append((slot, float(option[1]), float(room_levels[slot.start])))
         elif selling:
             sales.append((slot, float(option[1])))
-        elif _holds(option):
+        elif _holds(option) or (layer and kept_k is not None):
             # A pending weekly charge's hold is its own (executed without the
-            # Discharge Reserve); the reserve's are the done layer's.
+            # Discharge Reserve); the reserve's are the done layer's. The kept
+            # plan holds in its run's slots too, should one not charge.
             (weekly_holds if layer else holds).append(slot)
         if option == EXPORT and (
             (request.export_choice_allowed and not weekly)
@@ -770,7 +854,8 @@ def optimize_charge(
         s0 = e
         for q, end, top_q, x, add in zip(run_quarters, ends, top, path, adds):
             net = max(0.0, q.house_kwh - q.solar_kwh)
-            kwh = min(max(0.0, max(s0, top_q) - x) * eff, net)
+            # Plus what the skipped batteries cover while the others are kept.
+            kwh = min(max(0.0, max(s0, top_q) - x) * eff, net) + q.covered_kwh
             if kwh > _TOL:
                 house_delivery.append((end, kwh, q.import_price))
             begin = end - timedelta(hours=q.hours)
@@ -782,6 +867,12 @@ def optimize_charge(
                 quarter_actions.append((begin, end, "empty", q.import_price, net - kwh))
             s0 = x
         e = e_end
+        if layer and kept_k is not None:
+            # The fleet's energy: what the skipped batteries moved comes on top.
+            shifts = moved[k] if k < kept_k else [moved[kept_k - 1][-1]] * len(ends)
+            path = [x + shift for x, shift in zip(path, shifts)]
+            if hit or k >= last_k:
+                e = max(0.0, e + shifts[-1])
         trajectory += list(zip(ends, path))
         if layer and (hit or k >= last_k):
             pending = False

@@ -21,6 +21,7 @@ import pytest
 from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.infra.clock import local_now
 from custom_components.omnibattery.pricing import SLOT_PURPOSE_DEFICIT, PriceSlot
+from custom_components.omnibattery.pricing.optimizer import optimize_charge
 from tests import test_predictive_scenarios as h
 from tests import test_weekly_refill_hold as refill
 from tests import test_weekly_sweep as ws
@@ -425,11 +426,11 @@ CAPACITY = 5.12
 
 
 def _plan(monkeypatch, skipped=("battery_1",), *, now="00:05", solar="none", flat=True,
-          socs=(40.0, 60.0), capacities=(CAPACITY, CAPACITY)):
+          socs=(40.0, 60.0), capacities=(CAPACITY, CAPACITY), prices="2.0TD"):
     """00:05 on the target day, no sun, one flat price: nothing is worth
     buying but the weekly gap. battery_1 at 40 %, battery_2 at 60 %, both with
     max_soc 100."""
-    case = ("2x5k-uneven", 50, "2.0TD", not now.startswith("+"), solar, now)
+    case = ("2x5k-uneven", 50, prices, not now.startswith("+"), solar, now)
     at = ws.start_of(case)
     sc = ws.scenario(case, at=at, socs=list(socs), pending=True)
     sc = dataclasses.replace(
@@ -553,6 +554,7 @@ def test_without_a_skipped_battery_the_request_is_the_old_one(monkeypatch):
     outcome, _c = _plan(monkeypatch, skipped=())
 
     assert getattr(outcome.request, "full_headroom_kwh", None) is None
+    assert outcome.request.skipped_batteries is None
     bought = sum(kwh for _slot, kwh in outcome.booked)
     assert bought >= 1.0 * CAPACITY - 0.1
 
@@ -573,3 +575,155 @@ def test_the_day_before_draws_the_weekly_charge_otherwise(monkeypatch):
     controller._weekly_charge_mgr = _manager
 
     assert ChargeDischargeController._weekly_full_charge_tomorrow(controller, sunday) is True
+
+
+# ----------------------------------------------------------------------
+# D. The battery that charges is kept for a cheaper hour
+# ----------------------------------------------------------------------
+
+def _plain(request):
+    """The plan as one fleet energy: without the skipped batteries' figures."""
+    return optimize_charge(dataclasses.replace(request, skipped_batteries=None)).plan
+
+
+def _bought(plan):
+    return [(a.slot.start, round(a.planned_battery_kwh, 6)) for a in plan.allocations]
+
+
+def test_the_evening_waits_for_the_night_while_the_skipped_battery_covers(monkeypatch):
+    """28 Dec 2026: only Venus 1 was short of 100 % and the plan bought for it
+    at the afternoon's price. As one fleet energy, waiting for the valley
+    meant buying back all the house took in the evening; kept until then, it
+    is its own gap and the skipped batteries cover the house."""
+    outcome, c = _plan(monkeypatch, now="19:00", solar="sunny", flat=False, socs=(80.0, 60.0))
+
+    assert outcome.planner == "optimizer"
+    valley = ws.DAY + timedelta(days=1)
+    assert outcome.booked and all(slot.start >= valley for slot, _kwh in outcome.booked)
+    gap = 0.40 * CAPACITY
+    assert sum(kwh for _slot, kwh in outcome.booked) == pytest.approx(gap, abs=0.05)
+    # Kept from now on: the weekly hold, battery by battery in the controller.
+    holds = {slot.start for slot in c._dp_plan_weekly_holds}
+    assert ws.start_of(("", 0, "", True, "", "19:00")) in holds
+    assert c._dp_weekly_full_at <= ws.WINDOW_END
+    # The fleet's plan refilled the evening too.
+    assert sum(kwh for _start, kwh in _bought(_plain(outcome.request))) > 3 * gap
+
+
+@pytest.mark.parametrize("kwargs", [
+    # The skipped battery cannot cover the evening: keeping the other costs the house.
+    dict(now="19:00", solar="sunny", socs=(12.0, 60.0)),
+    # The whole night is bought anyway: nothing to save.
+    dict(now="19:00", socs=(80.0, 60.0)),
+    # The sun fills it.
+    dict(now="10:00", solar="sunny", socs=(80.0, 60.0)),
+], ids=["skipped empty", "no sun tomorrow", "sun fills"])
+def test_the_plan_is_the_fleet_s_when_keeping_saves_nothing(monkeypatch, kwargs):
+    outcome, _c = _plan(monkeypatch, flat=False, **kwargs)
+    request = outcome.request
+    plan, plain = optimize_charge(request).plan, _plain(request)
+
+    assert request.skipped_batteries is not None
+    assert _bought(plan) == _bought(plain)
+    assert plan.weekly_holds == plain.weekly_holds
+    assert plan.trajectory == plain.trajectory
+
+
+def _kept_findings(request, plan) -> list[str]:
+    """The kept plan executed battery by battery, from its own inputs: the
+    battery that charges holds through the plan's weekly holds while the
+    skipped one covers the house and stores the sun first, then charges at its
+    curve in the booked slots with the house on the grid. Findings where the
+    plan's trajectory or its completion differ."""
+    eff = plan.charge_efficiency
+    skipped, discharge_kw, charge_kw = request.skipped_batteries
+    kept = request.usable_initial_kwh - skipped
+    top = kept + request.full_headroom_kwh
+    skipped_top = skipped + request.headroom_kwh - request.full_headroom_kwh
+    charging = {a.slot.start for a in plan.allocations}
+    held = {slot.start for slot in plan.weekly_holds} - charging
+    price_slots = sorted(request.price_slots, key=lambda slot: slot.start)
+    projected = dict(plan.trajectory)
+    findings, full_at = [], None
+    for i in sorted(request.intervals, key=lambda item: item.start):
+        if i.start < request.now:
+            continue
+        slot = next(s.start for s in price_slots if s.start <= i.start < s.end)
+        hours = (i.end - i.start).total_seconds() / 3600.0
+        net = i.grid_load_kwh - i.solar_kwh
+        if slot in charging:
+            # Minute by minute: the taper changes the power on the way.
+            for _ in range(60):
+                below = top - kept
+                kw = min([request.full_by_power_kw] + [
+                    kw for edge, kw in request.charge_curve if below <= edge + 1e-9])
+                room = max(0.0, request.grid_ceiling_kw * hours - max(0.0, net)) / 60
+                add = min(below, min(kw * hours / 60, room) * eff)
+                kept += add
+                if full_at is None and kept >= top - 1e-6:
+                    full_at = i.end
+                    break
+            if full_at is not None:
+                break  # the rest of the quarter is the whole fleet's again
+        elif slot in held:
+            if net > 0:
+                skipped -= min(net, skipped * eff, discharge_kw * hours) / eff
+            else:
+                took = min(-net, charge_kw * hours, (skipped_top - skipped) / eff)
+                skipped += took * eff
+                kept += min(-net - took, request.full_by_power_kw * hours, (top - kept) / eff) * eff
+        else:
+            findings.append(f"{i.start:%d %H:%M} is neither held nor charged before the top")
+            break
+        if abs(projected[i.end] - (kept + skipped)) > 0.02:
+            findings.append(f"{i.end:%d %H:%M} plan {projected[i.end]:.3f} kWh, "
+                            f"battery by battery {kept + skipped:.3f}")
+            break
+    if full_at is None:
+        findings.append("the battery that charges does not reach its top")
+    elif full_at != plan.weekly_full_at:
+        findings.append(f"full at {full_at:%d %H:%M}, the plan says {plan.weekly_full_at:%d %H:%M}")
+    elif full_at > request.full_by:
+        findings.append("full after the window's end")
+    return findings
+
+
+KEPT_GRID = [
+    dict(now=now, solar=solar, socs=socs, prices=prices)
+    for now in ("10:00", "15:00", "19:00", "22:30", "+02:00")
+    for solar in ("none", "dull", "sunny")
+    for socs in ((100.0, 40.0), (80.0, 60.0), (80.0, 97.0), (50.0, 80.0), (25.0, 60.0))
+    for prices in ("2.0TD", "night-cheap", "solar-dip")
+]
+
+
+def _check_kept(monkeypatch, kwargs) -> bool:
+    """Whether the plan keeps the charging battery; it then runs as published."""
+    outcome, _c = _plan(monkeypatch, flat=False, **kwargs)
+    request = outcome.request
+    plan, plain = optimize_charge(request).plan, _plain(request)
+    assert outcome.planner == "optimizer"
+    if _bought(plan) == _bought(plain) and plan.weekly_holds == plain.weekly_holds:
+        return False
+    assert not _kept_findings(request, plan)
+    # It costs less than the fleet's plan, by the plan's own account.
+    assert plan.optimizer_cost < plain.optimizer_cost
+    return True
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(now="19:00", solar="sunny", socs=(80.0, 60.0)),
+    dict(now="10:00", socs=(80.0, 97.0)),
+    dict(now="22:30", solar="dull", socs=(25.0, 60.0), prices="solar-dip"),
+], ids=lambda kwargs: " ".join(f"{k}={v}" for k, v in kwargs.items()))
+def test_the_kept_plan_runs_battery_by_battery_as_published(monkeypatch, kwargs):
+    assert _check_kept(monkeypatch, kwargs)
+
+
+@pytest.mark.sweep
+@pytest.mark.weekly_sweep
+@pytest.mark.parametrize(
+    "kwargs", KEPT_GRID, ids=lambda kwargs: " ".join(f"{k}={v}" for k, v in kwargs.items()))
+def test_kept_sweep(monkeypatch, kwargs):
+    """The weekly sweep's cases have no skipped battery: these do."""
+    _check_kept(monkeypatch, kwargs)
