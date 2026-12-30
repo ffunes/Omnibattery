@@ -1930,7 +1930,7 @@
       },
       "chargers": {
         "title": "Borne VE",
-        "description": "Gérer la borne de recharge contrôlée par Omnibattery.",
+        "description": "Gérer la borne de recharge contrôlée par Omnibattery.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Borne",
           "charger_vehicles": "Véhicules",
@@ -2118,6 +2118,8 @@
       "planned_window_needs_energy": "Une charge prévue nécessite le capteur de demande restante prévue : il donne l'énergie restant à consommer.",
       "charger_current_entity_required": "Choisissez l'entité de courant de la borne.",
       "ocpp_port_busy": "Omnibattery ne peut pas écouter la borne : un autre programme utilise le port du serveur OCPP (9000 si vous ne l'avez pas changé). Enregistrez la borne et changez le port dans Bornes VE → Réglages avancés, ou libérez le port.",
+      "charger_wrong_unit": "Cette entité ne mesure pas dans l'unité que ce champ demande. Son aide indique laquelle.",
+      "charger_no_value": "Cette entité ne donne aucune valeur pour l'instant. Vérifiez que la borne est allumée et que son intégration fonctionne, puis réessayez.",
       "charger_id_required": "Saisissez l'ID du point de charge.",
       "charger_limits_invalid": "Le courant minimum ne peut pas dépasser le maximum.",
       "vehicle_incomplete": "Un véhicule a besoin d'un nom, de son capteur de SOC, de la capacité de sa batterie et de son capteur 'connecté'.",

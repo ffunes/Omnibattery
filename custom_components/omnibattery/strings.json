@@ -1921,7 +1921,7 @@
       },
       "chargers": {
         "title": "EV charger",
-        "description": "Manage the EV charger Omnibattery controls.",
+        "description": "Manage the EV charger Omnibattery controls.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Charger",
           "charger_vehicles": "Cars",
@@ -2108,6 +2108,8 @@
       "planned_window_needs_energy": "A planned load needs the Expected remaining demand sensor: it gives the energy still to draw.",
       "charger_current_entity_required": "Select the charger's current entity.",
       "ocpp_port_busy": "Omnibattery cannot listen for the charger: another program uses the OCPP server port (9000 unless you changed it). Save the charger and change the port in EV chargers → Advanced settings, or free the port.",
+      "charger_wrong_unit": "This entity does not measure in the unit this field needs. Its help says which one.",
+      "charger_no_value": "This entity gives no value right now. Check that the charger is on and its integration works, then try again.",
       "charger_id_required": "Enter the charge point ID.",
       "charger_limits_invalid": "The minimum current cannot be higher than the maximum.",
       "vehicle_incomplete": "A car needs a name, its SOC sensor, its battery capacity and its 'connected' sensor.",

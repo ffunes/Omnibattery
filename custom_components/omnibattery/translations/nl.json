@@ -1930,7 +1930,7 @@
       },
       "chargers": {
         "title": "EV-lader",
-        "description": "Beheer de laadpaal die Omnibattery aanstuurt.",
+        "description": "Beheer de laadpaal die Omnibattery aanstuurt.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Lader",
           "charger_vehicles": "Auto's",
@@ -2118,6 +2118,8 @@
       "planned_window_needs_energy": "Een geplande belasting heeft de sensor voor de verwachte resterende vraag nodig: die geeft de energie die nog verbruikt moet worden.",
       "charger_current_entity_required": "Kies de stroomentiteit van de lader.",
       "ocpp_port_busy": "Omnibattery kan niet naar de lader luisteren: een ander programma gebruikt de poort van de OCPP-server (9000 als je die niet hebt gewijzigd). Sla de lader op en wijzig de poort bij EV-laders → Geavanceerde instellingen, of maak de poort vrij.",
+      "charger_wrong_unit": "Deze entiteit meet niet in de eenheid die dit veld nodig heeft. De hulptekst zegt welke.",
+      "charger_no_value": "Deze entiteit geeft nu geen waarde. Controleer of de lader aan staat en de integratie werkt, en probeer het opnieuw.",
       "charger_id_required": "Vul de laadpunt-ID in.",
       "charger_limits_invalid": "De minimale stroom mag niet hoger zijn dan de maximale.",
       "vehicle_incomplete": "Een auto heeft een naam, zijn SOC-sensor, zijn accucapaciteit en zijn sensor 'verbonden' nodig.",

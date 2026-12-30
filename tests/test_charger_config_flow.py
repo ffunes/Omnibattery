@@ -11,10 +11,12 @@ import voluptuous as vol
 from homeassistant.core import StateMachine
 
 from custom_components.omnibattery.chargers import flow as charger_flow
+from custom_components.omnibattery.chargers.base import ChargerTelemetry
 from custom_components.omnibattery.config_flow import OptionsFlowHandler
 from tests.test_huawei_driver import _serialise
 
 ROOT = Path(__file__).parents[1] / "custom_components" / "omnibattery"
+_real_status_line = charger_flow._status_line  # the fixture below stands in for it
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +48,11 @@ def ocpp(monkeypatch):
         hass.data = {"omnibattery": {"_ocpp_servers": {entry.entry_id: server}}}
         return server
 
+    async def _line(hass, entry, charger):
+        return "STATUS"
+
     monkeypatch.setattr(charger_flow, "_ocpp_server", _get)
+    monkeypatch.setattr(charger_flow, "_status_line", _line)
     return server
 
 ENTITY_CHARGER = {
@@ -250,7 +256,7 @@ async def test_a_new_charger_takes_its_minimum_from_the_entity_and_a_safe_curren
             if k not in ("min_current_a", "safe_current_a", "nominal_voltage_v")}
     for low, expected in ((0, 6), (8, 8)):
         flow, saved = await _start()
-        number = SimpleNamespace(attributes={"min": low, "max": 32})
+        number = SimpleNamespace(state="16", attributes={"min": low, "max": 32})
         flow.hass.states = SimpleNamespace(get=lambda _e, number=number: number)
         await flow.async_step_charger_edit({**form, "switch_entity": "switch.wb"})
         charger = saved[0]["chargers"][0]
@@ -304,7 +310,7 @@ async def test_limits_start_from_what_the_charger_accepts():
     for low, high, expected in ((6, 32, (6, 32)), (0, 13, (6, 13)), (8, 10, (8, 10)),
                                 (0, 100, (6, 16)), (0, 0, (6, 16)), (40, 80, (6, 16))):
         flow, saved = await _start()
-        number = SimpleNamespace(attributes={"min": low, "max": high})
+        number = SimpleNamespace(state="16", attributes={"min": low, "max": high})
         flow.hass.states = SimpleNamespace(get=lambda _e, number=number: number)
         flow._charger_detected = {"current_entity": "number.wb_current"}
         fields = {str(k): k for k in (await flow.async_step_charger_edit())["data_schema"].schema}
@@ -317,7 +323,7 @@ async def test_limits_start_from_what_the_charger_accepts():
 
 async def test_the_limits_already_saved_win_over_the_entity():
     flow, saved = await _start({"chargers": [{**ENTITY_CHARGER, "min_current_a": 7, "charger_key": "k"}]})
-    number = SimpleNamespace(attributes={"min": 0, "max": 40})
+    number = SimpleNamespace(state="16", attributes={"min": 0, "max": 40})
     flow.hass.states = SimpleNamespace(get=lambda _e: number)
     flow._charger_detected = {"current_entity": "number.other"}
     fields = {str(k): k for k in (await flow.async_step_charger_edit())["data_schema"].schema}
@@ -352,6 +358,8 @@ async def test_every_field_of_the_setup_has_its_label_and_help(path):
     for step, fields in shown.items():
         assert set(steps[step]["data"]) == set(steps[step]["data_description"]) == fields, step
     assert set((await flow.async_step_chargers())["menu_options"]) == set(steps["chargers"]["menu_options"])
+    assert "{charger}" in steps["chargers"]["description"]
+    assert (await flow.async_step_chargers())["description_placeholders"] == {"charger": "STATUS"}
     connect = steps["charger_ocpp"]
     assert set(connect["menu_options"]) == {"charger_ocpp", "charger_edit"}
     assert "{url}" in connect["description"] and "{seen}" in connect["description"]
@@ -400,7 +408,7 @@ async def test_ocpp_only_form_hides_the_rest_and_keeps_stored_values(monkeypatch
 
 async def test_entity_backend_that_cannot_pause_needs_a_switch():
     flow, _ = await _start()
-    number = SimpleNamespace(attributes={"min": 6})
+    number = SimpleNamespace(state="16", attributes={"min": 6})
     flow.hass.states = SimpleNamespace(get=lambda _e: number)
     result = await flow.async_step_charger_edit(dict(ENTITY_CHARGER))
     assert result["errors"] == {"switch_entity": "charger_needs_switch"}
@@ -410,6 +418,65 @@ async def test_entity_backend_that_cannot_pause_needs_a_switch():
     flow, _ = await _start()
     flow.hass.states = SimpleNamespace(get=lambda _e: number)
     assert await flow.async_step_charger_edit(dict(ENTITY_CHARGER)) == {"type": "create_entry"}
+
+
+def _states(**entities):
+    """A state machine holding ``entity_id=(state, unit)``."""
+    table = {
+        entity_id: SimpleNamespace(state=state, attributes={"unit_of_measurement": unit} if unit else {})
+        for entity_id, (state, unit) in entities.items()
+    }
+    return SimpleNamespace(get=table.get)
+
+
+async def test_an_entity_in_the_wrong_unit_is_refused_field_by_field():
+    form = {**ENTITY_CHARGER, "current_sensor": "sensor.amps", "session_energy_sensor": "sensor.kwh"}
+    flow, saved = await _start()
+    flow.hass.states = _states(**{
+        "number.wb_current": ("16", "%"), "sensor.wb_power": ("1.2", "MW"),
+        "sensor.amps": ("6000", "mA"), "sensor.kwh": ("3", "km"),
+    })
+    result = await flow.async_step_charger_edit(form)
+    assert result["errors"] == dict.fromkeys(
+        ("current_entity", "power_sensor", "current_sensor", "session_energy_sensor"), "charger_wrong_unit")
+    # What the driver reads: W, kW, A, Wh, kWh. A number with no unit (Wallbox) is taken as it is.
+    flow.hass.states = _states(**{
+        "number.wb_current": ("16", None), "sensor.wb_power": ("1.2", "kW"),
+        "sensor.amps": ("6", "A"), "sensor.kwh": ("300", "Wh"),
+    })
+    assert await flow.async_step_charger_edit(form) == {"type": "create_entry"}
+
+
+async def test_a_new_charger_that_gives_no_reading_is_not_saved_but_a_stored_one_is():
+    silent = _states(**{"number.wb_current": ("unavailable", "A")})  # and no power sensor at all
+    flow, saved = await _start()
+    flow.hass.states = silent
+    result = await flow.async_step_charger_edit(dict(ENTITY_CHARGER))
+    assert result["errors"] == {"current_entity": "charger_no_value", "power_sensor": "charger_no_value"}
+    # Already set up: its settings can be changed with the charger switched off.
+    flow, saved = await _start({"chargers": [{**ENTITY_CHARGER, "charger_key": "k"}]})
+    flow.hass.states = silent
+    assert await flow.async_step_charger_edit(dict(ENTITY_CHARGER)) == {"type": "create_entry"}
+
+
+async def test_the_menu_says_what_the_charger_is_doing(monkeypatch):
+    async def _labels(hass, language, category, integrations):
+        assert (language, category, integrations) == ("es", "entity", {"omnibattery"})
+        return {"component.omnibattery.entity.sensor.charger_status.state.charging": "Cargando"}
+
+    monkeypatch.setattr(charger_flow, "async_get_translations", _labels)
+    tel = ChargerTelemetry(status="charging", power_w=1380.4)
+    manager = SimpleNamespace(telemetry=lambda key: tel if key == "k" else None)
+    station = SimpleNamespace(boot={"vendor": "V2C", "model": "Trydan", "firmware": "2.5"})
+    hass = SimpleNamespace(config=SimpleNamespace(language="es"), data={"omnibattery": {
+        "e1": {"controller": SimpleNamespace(_ev_charging_mgr=manager)},
+        "_ocpp_servers": {"e1": SimpleNamespace(_states={"7V": station})},
+    }})
+    entry = SimpleNamespace(entry_id="e1")
+    line = await _real_status_line(hass, entry, {"charger_key": "k", "name": "Garaje", "charge_point_id": "7V"})
+    assert line == "**Garaje** (V2C Trydan): Cargando · 1380 W"
+    hass.data = {}  # nothing running for it yet: its bare state, and no power
+    assert await _real_status_line(hass, entry, {"charger_key": "k"}) == "**k**: unavailable"
 
 
 # The enabled entities of a real V2C Trydan device (HA 2026.10, Spanish UI).
@@ -438,7 +505,7 @@ TRYDAN = [
 
 def _device(rows):
     entries = [SimpleNamespace(entity_id=e, translation_key=k, original_name=n) for e, k, n, _ in rows]
-    states = {e: SimpleNamespace(attributes=a) for e, _, _, a in rows}
+    states = {e: SimpleNamespace(state="16", attributes=a) for e, _, _, a in rows}
     return entries, states
 
 
@@ -476,6 +543,7 @@ async def test_device_prefills_the_entity_form_and_a_guess_can_be_cleared(monkey
     assert "power_sensor" not in form["data_schema"]({})  # emptied by the user, stays empty
     # An error re-shows what was submitted, not the guess the user emptied.
     emptied = {k: v for k, v in ENTITY_CHARGER.items() if k != "power_sensor"}
+    emptied["current_entity"] = "number.evse_intensidad"
     retry = await flow.async_step_charger_edit(emptied)
     assert retry["errors"] == {"power_sensor": "missing_power_sensor"}
     assert not next(k for k in retry["data_schema"].schema if str(k) == "power_sensor").description

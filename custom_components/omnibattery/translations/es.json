@@ -1930,7 +1930,7 @@
       },
       "chargers": {
         "title": "Cargador VE",
-        "description": "Gestiona el cargador de coche que controla Omnibattery.",
+        "description": "Gestiona el cargador de coche que controla Omnibattery.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Cargador",
           "charger_vehicles": "Coches",
@@ -2118,6 +2118,8 @@
       "planned_window_needs_energy": "Una carga prevista necesita el sensor de Demanda restante prevista: da la energía que falta por consumir.",
       "charger_current_entity_required": "Elige la entidad de corriente del cargador.",
       "ocpp_port_busy": "Omnibattery no puede escuchar al cargador: otro programa usa el puerto del servidor OCPP (9000 si no lo has cambiado). Guarda el cargador y cambia el puerto en Cargadores VE → Ajustes avanzados, o libera el puerto.",
+      "charger_wrong_unit": "Esta entidad no mide en la unidad que pide este campo. Su ayuda dice cuál.",
+      "charger_no_value": "Esta entidad no da ningún valor ahora mismo. Comprueba que el cargador está encendido y que su integración funciona, y prueba otra vez.",
       "charger_id_required": "Escribe el ID del punto de carga.",
       "charger_limits_invalid": "La corriente mínima no puede ser mayor que la máxima.",
       "vehicle_incomplete": "Un coche necesita nombre, sensor de SOC, capacidad de la batería y sensor de 'conectado'.",

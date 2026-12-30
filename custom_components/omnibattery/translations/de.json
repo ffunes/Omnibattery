@@ -1930,7 +1930,7 @@
       },
       "chargers": {
         "title": "E-Auto-Ladegerät",
-        "description": "Das von Omnibattery gesteuerte Ladegerät verwalten.",
+        "description": "Das von Omnibattery gesteuerte Ladegerät verwalten.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Ladegerät",
           "charger_vehicles": "Fahrzeuge",
@@ -2118,6 +2118,8 @@
       "planned_window_needs_energy": "Eine geplante Last benötigt den Sensor für den erwarteten Restbedarf: Er liefert die noch zu beziehende Energie.",
       "charger_current_entity_required": "Strom-Entität des Ladegeräts wählen.",
       "ocpp_port_busy": "Omnibattery kann nicht auf das Ladegerät hören: Ein anderes Programm belegt den Port des OCPP-Servers (9000, wenn du ihn nicht geändert hast). Speichere das Ladegerät und ändere den Port unter E-Auto-Ladegeräte → Erweiterte Einstellungen, oder gib den Port frei.",
+      "charger_wrong_unit": "Diese Entität misst nicht in der Einheit, die dieses Feld braucht. Die Hilfe darunter nennt sie.",
+      "charger_no_value": "Diese Entität liefert gerade keinen Wert. Prüfe, ob das Ladegerät eingeschaltet ist und seine Integration funktioniert, und versuche es erneut.",
       "charger_id_required": "Ladepunkt-ID eingeben.",
       "charger_limits_invalid": "Der Mindeststrom darf nicht höher sein als der Maximalstrom.",
       "vehicle_incomplete": "Ein Fahrzeug braucht einen Namen, seinen SOC-Sensor, seine Akkukapazität und seinen Sensor 'Verbunden'.",

@@ -1930,7 +1930,7 @@
       },
       "chargers": {
         "title": "Carregador VE",
-        "description": "Gestiona el carregador de cotxe que controla Omnibattery.",
+        "description": "Gestiona el carregador de cotxe que controla Omnibattery.\n\n{charger}",
         "menu_options": {
           "charger_edit": "Carregador",
           "charger_vehicles": "Cotxes",
@@ -2118,6 +2118,8 @@
       "planned_window_needs_energy": "Una càrrega prevista necessita el sensor de Demanda restant prevista: dona l'energia que falta per consumir.",
       "charger_current_entity_required": "Tria l'entitat de corrent del carregador.",
       "ocpp_port_busy": "Omnibattery no pot escoltar el carregador: un altre programa fa servir el port del servidor OCPP (9000 si no l'has canviat). Desa el carregador i canvia el port a Carregadors VE → Configuració avançada, o allibera el port.",
+      "charger_wrong_unit": "Aquesta entitat no mesura en la unitat que demana aquest camp. La seva ajuda diu quina.",
+      "charger_no_value": "Aquesta entitat no dona cap valor ara mateix. Comprova que el carregador està engegat i que la seva integració funciona, i torna-ho a provar.",
       "charger_id_required": "Escriu l'ID del punt de càrrega.",
       "charger_limits_invalid": "El corrent mínim no pot ser més gran que el màxim.",
       "vehicle_incomplete": "Un cotxe necessita nom, sensor de SOC, capacitat de la bateria i sensor de 'connectat'.",

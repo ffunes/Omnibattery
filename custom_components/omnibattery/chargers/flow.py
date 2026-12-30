@@ -13,6 +13,7 @@ import voluptuous as vol
 from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.importlib import async_import_module
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.selector import (
     DeviceSelector,
     DeviceSelectorConfig,
@@ -44,6 +45,8 @@ from ..control.ev_charging import (
     vehicle_target_kind,
     vehicles_of,
 )
+from .base import STATUS_UNAVAILABLE
+from .entity_driver import _float
 from .setup import BACKEND_ENTITY, BACKEND_OCPP16
 
 SLOT_MODES = [MODE_OFF, MODE_FAST, MODE_SOLAR, MODE_SOLAR_MIN, MODE_CHEAP]
@@ -164,7 +167,48 @@ def _opt(name: str, current: dict):
     return vol.Optional(name, description={"suggested_value": value})
 
 
-def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]:
+# The units the entity driver reads, in lower case. An entity that gives none is taken as it is.
+_UNITS = {
+    "current_entity": ("a",), "power_sensor": ("w", "kw"),
+    "current_sensor": ("a",), "session_energy_sensor": ("wh", "kwh"),
+}
+
+
+def _check_entities(data: dict, states, new: bool, errors: dict[str, str]) -> None:
+    """A wrong unit is always an error; no reading at all, only while setting the charger up:
+    later the user must be able to change a setting with the charger switched off."""
+    for name, units in _UNITS.items():
+        if name in errors or not data.get(name):
+            continue
+        state = states.get(data[name])
+        unit = getattr(state, "attributes", {}).get("unit_of_measurement")
+        if unit and str(unit).lower() not in units:
+            errors[name] = "charger_wrong_unit"
+        elif new and name in ("current_entity", "power_sensor") and _float(state) is None:
+            errors[name] = "charger_no_value"
+
+
+async def _status_line(hass, entry, charger: dict) -> str:
+    """The charger as it is right now, for the menu: name, model when known, state and power."""
+    from .entities import _manager
+
+    manager = _manager(hass, entry)
+    tel = manager.telemetry(charger["charger_key"]) if manager is not None else None
+    status = tel.status if tel is not None else STATUS_UNAVAILABLE
+    labels = await async_get_translations(hass, hass.config.language, "entity", {DOMAIN})
+    parts = [labels.get(f"component.{DOMAIN}.entity.sensor.charger_status.state.{status}", status)]
+    if tel is not None and tel.online and tel.power_w is not None:
+        parts.append(f"{tel.power_w:.0f} W")
+    # Known only after the station's BootNotification: a reconnect sends none.
+    server = hass.data.get(DOMAIN, {}).get("_ocpp_servers", {}).get(entry.entry_id)
+    station = getattr(server, "_states", {}).get(str(charger.get("charge_point_id")))
+    boot = getattr(station, "boot", None) or {}
+    model = " ".join(str(boot[k]) for k in ("vendor", "model") if boot.get(k))
+    name = charger.get("name") or charger["charger_key"]
+    return f"**{name}**{f' ({model})' if model else ''}: {' · '.join(parts)}"
+
+
+def validate_charger(data: dict, three_phase: bool, hass=None, new: bool = False) -> dict[str, str]:
     errors: dict[str, str] = {}
     if data["backend"] == BACKEND_ENTITY:
         if not data.get("current_entity"):
@@ -175,6 +219,8 @@ def validate_charger(data: dict, three_phase: bool, hass=None) -> dict[str, str]
             errors["switch_entity"] = "charger_needs_switch"
         if not data.get("power_sensor"):
             errors["power_sensor"] = "missing_power_sensor"
+        if getattr(hass, "states", None) is not None:
+            _check_entities(data, hass.states, new, errors)
     elif not str(data.get("charge_point_id") or "").strip():
         errors["charge_point_id"] = "charger_id_required"
     if data["min_current_a"] > data["max_current_a"]:
@@ -339,7 +385,12 @@ class ChargerOptionsFlowMixin:
         if OCPP_ONLY:
             options.remove("charger_departures")
             options.remove("charger_slots")
-        return self.async_show_menu(step_id="chargers", menu_options=options)
+        return self.async_show_menu(
+            step_id="chargers", menu_options=options,
+            description_placeholders={
+                "charger": await _status_line(self.hass, self.config_entry, self._chargers()[0]),
+            },
+        )
 
     async def async_step_charger_backend(self, user_input=None):
         """Backend first, so charger_edit shows only its fields; a device fills in the entities."""
@@ -413,7 +464,8 @@ class ChargerOptionsFlowMixin:
                 max(float(current.get("safe_current_a", 6)), data["min_current_a"]),
                 data["max_current_a"],
             )
-            errors = validate_charger(data, three_phase, self.hass)
+            errors = validate_charger(
+                data, three_phase, self.hass, new=not current.get("charger_key"))
             if not errors:
                 # charger_key is immutable: IDs, entities and history hang on it.
                 key = current.get("charger_key") or slugify(data["name"]) or "charger"
