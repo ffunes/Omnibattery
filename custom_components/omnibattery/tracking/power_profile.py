@@ -21,6 +21,7 @@ from ..const import (
     DOMAIN,
     MULTI_BATTERY_CHARGE_CROSSOVER_W,
     MULTI_BATTERY_DISCHARGE_CROSSOVER_W,
+    MULTI_BATTERY_MIN_CHARGE_SHARE_W,
     PACK_DC_POWER_KEYS,
 )
 from ..drivers.base import (
@@ -110,8 +111,12 @@ def _efficiency_pct(way: str, ac: float, dc: float) -> float:
     return round(100.0 * (dc / ac if way == "charge" else ac / dc), 1)
 
 
-def _is_credible(efficiency_pct: float) -> bool:
-    return _CREDIBLE_PCT[0] <= efficiency_pct < _CREDIBLE_PCT[1]
+def _is_credible(ac_w: float, efficiency_pct: float) -> bool:
+    """Whether both sides can be true; under the least share the loss is half of it."""
+    return (
+        ac_w < MULTI_BATTERY_MIN_CHARGE_SHARE_W
+        or _CREDIBLE_PCT[0] <= efficiency_pct < _CREDIBLE_PCT[1]
+    )
 
 
 def _way(is_charging: bool) -> str:
@@ -262,7 +267,7 @@ class PowerProfile:
             return "not_measured"
         key = coordinator.device_key
         curves = {way: self._curve(key, way) for way in ("charge", "discharge")}
-        if not all(_is_credible(pct) for curve in curves.values() for _, pct in curve):
+        if not all(_is_credible(*point) for curve in curves.values() for point in curve):
             return "not_credible"
         curve = curves[_way(is_charging)]
         # Without the upper half, the best would be the top of a rising stretch.
@@ -330,7 +335,7 @@ class PowerProfile:
                     "cells_w": round(dc * 3_600_000.0 / seconds),
                     "loss_w": round((taken - out) * 3_600_000.0 / seconds),
                     "efficiency_pct": efficiency,
-                    "credible": _is_credible(efficiency),
+                    "credible": _is_credible(int(band), efficiency),
                     "few_data": seconds < _MIN_BAND_S,
                 })
             result[way] = rows

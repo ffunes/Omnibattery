@@ -364,6 +364,19 @@ def test_one_band_that_cannot_be_true_discards_the_battery(monkeypatch, pct):
     assert profile.efficient_band(battery, True) == (875, 2500)
 
 
+def test_a_real_loss_at_low_power_does_not_discard_the_battery(monkeypatch):
+    """A Venus v3 charging at 63 W stores 28: true, and no share is that small."""
+    profile, battery = _measured(monkeypatch)
+    profile._data["b1"]["charge"] |= _totals("charge", [(50, 63, 45)], minutes=12)
+    assert profile.unusable_reason(battery, True) is None
+    assert profile.efficiency_at(battery, True, 60) == pytest.approx(0.45)  # still in the curve
+    row = profile.diagnostics("b1")["charge"][0]
+    assert (row["from_w"], row["credible"]) == (50, True)
+
+    profile._data["b1"]["charge"] |= _totals("charge", [(200, 240, 45)], minutes=12)
+    assert profile.unusable_reason(battery, True) == "not_credible"
+
+
 @pytest.mark.parametrize("returned, reason", [
     (900, None), (840, None), (820, "off_reference"), (920, "off_reference"),
     (500, "no_reference"),  # its own sensor is not trusted either
