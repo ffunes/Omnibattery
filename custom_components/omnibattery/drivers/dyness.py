@@ -7,8 +7,8 @@ decimal. Every read is function 03 (the protocol has no function 04) and every
 write is a single function 06. All Modbus I/O is serialized.
 
 Nobody in the project owns this hardware. The register behaviour below was
-checked by the owners' scripts in D#1061 on that firmware; the driver itself
-has not run on a battery yet.
+checked by the owners' scripts in D#1061 on that firmware, and the driver has
+run charge, discharge, idle and automatic control on one battery there.
 """
 from __future__ import annotations
 

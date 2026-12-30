@@ -1,7 +1,7 @@
 # Dyness AquaVolt
 
-!!! warning "Not yet verified on hardware"
-    This driver follows the Dyness protocol document and the notes of one AquaVolt owner. Nobody has run it on a real battery yet. Watch the first charge, discharge and idle commands, and report what you see in [discussion #1061](https://github.com/ffunes/Omnibattery/discussions/1061).
+!!! note "Tested on one battery"
+    Charge, discharge, idle and automatic control have worked on one AquaVolt with firmware 17.0.269-10.238 and a power limit of 800 W. If yours has another firmware or a higher limit, watch the first commands and report what you see in [discussion #1061](https://github.com/ffunes/Omnibattery/discussions/1061).
 
 Omnibattery controls the Dyness AquaVolt over Modbus, through the battery's EMS port (RS485). An RS485 to Modbus TCP gateway sits between the battery and Home Assistant. Omnibattery must be the **only one writing** to the battery.
 
