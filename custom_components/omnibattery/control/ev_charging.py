@@ -155,6 +155,7 @@ class ChargerState:
     sent_at: datetime | None = None
     paused: bool = False               # the last accepted order was a pause
     paused_at: datetime | None = None  # when our pause stopped a running order
+    resumed_at: datetime | None = None  # our last start order
     settle_until: datetime | None = None
     in_flight: bool = False
     failures: int = 0
@@ -1220,7 +1221,16 @@ class EVChargingManager:
                 # missed resume is a car left paused.
                 tel = self._telemetry.get(key)
                 charging = tel is not None and tel.drawing_w > CHARGING_POWER_W
-                if state.paused or (state.sent_a is None and not charging):
+                # A start the charger refused is repeated while it still reads
+                # stopped, as its limit is accepted all the same (D#1136).
+                refused = (
+                    not charging
+                    and state.resumed_at is not None
+                    and now - state.resumed_at >= RENEW_EVERY
+                    and driver.stopped()
+                )
+                if state.paused or (state.sent_a is None and not charging) or refused:
+                    state.resumed_at = now
                     await asyncio.wait_for(driver.resume(), COMMAND_TIMEOUT_S)
                 result = await asyncio.wait_for(driver.set_limit(target), COMMAND_TIMEOUT_S)
         except asyncio.TimeoutError:

@@ -93,7 +93,7 @@ A **Car** tab in the Omnibattery panel, between Batteries and Control, and a dev
 
 | Entity | Purpose |
 |---|---|
-| **Charging mode** | Off, Fast, Solar, Solar + minimum, Cheapest hours, Scheduled |
+| **Charging mode** | Off, Fast, Solar, Solar + minimum, Cheapest hours, Scheduled. To stop the car, choose **Off**: if you stop it in the charger's own app while the mode wants to charge, Omnibattery may start it again after about 10 minutes |
 | **Car on the charger** | The detected car; it changes on its own. Pick another one if the detection gets it wrong: the pick lasts until the car is unplugged. Shown only with a car plugged in |
 | **Surplus priority** | Car first, Battery first, Battery up to X % |
 | **Omnibattery control** | Off = monitor only; on = Omnibattery sends orders |
