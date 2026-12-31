@@ -350,6 +350,9 @@ SOC_RISE_PRE_SLOT = timedelta(hours=1)
 # check takes seconds, and every minute after the slot the battery covers the
 # house and the rest is bought back later.
 WEEKLY_OVERDUE_GRACE = timedelta(minutes=2)
+# Time Slot: wait before asking again while the SOC stays under the guaranteed
+# minimum and the last evaluation decided not to charge.
+FLOOR_REEVAL_INTERVAL = timedelta(minutes=15)
 
 
 class PricingManager:
@@ -9410,11 +9413,19 @@ class PricingManager:
                 if self._controller._predictive_min_soc_floor_enabled
                 else 0.0
             )
+            # A floor above what the battery can hold (its max SOC) keeps the SOC
+            # under the band for good: ask again now and then, not every cycle.
+            eval_at = getattr(self._controller, "_time_slot_eval_at", None)
             floor_crossed = (
                 not is_initial_eval and
                 floor > 0 and
                 not self._controller.grid_charging_active and
-                current_avg_soc < floor - FLOOR_HYSTERESIS_PCT
+                current_avg_soc < floor - FLOOR_HYSTERESIS_PCT and
+                (
+                    self._controller.last_evaluation_soc >= floor - FLOOR_HYSTERESIS_PCT
+                    or eval_at is None
+                    or now - eval_at >= FLOOR_REEVAL_INTERVAL
+                )
             )
             floor_recovered = (
                 not is_initial_eval and
@@ -9638,6 +9649,7 @@ class PricingManager:
                 self._controller.grid_charging_active = decision_data["should_charge"]
                 self._controller.last_evaluation_soc = current_avg_soc
                 self._controller._time_slot_eval_date = self._decision_day(now)
+                self._controller._time_slot_eval_at = now
                 self._controller._last_eval_peak_shaving_held = peak_shaving_held
                 self._controller._last_decision_data = decision_data
                 # Arms the forecast trigger on the slot's first evaluation and
