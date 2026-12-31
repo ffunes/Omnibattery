@@ -6677,7 +6677,7 @@ class MarstekVenusPanel extends HTMLElement {
     const cell = document.createElement("div");
     cell.className = "diag-cell";
     cell.innerHTML =
-      `<span class="muted diag-cell-label"></span><span class="chip"><span class="chip-scroll">—</span></span>`;
+      `<span class="muted diag-cell-label"></span><span class="chip"><span class="chip-scroll"><span>—</span></span></span>`;
     cell.firstChild.textContent = label;
     return cell;
   }
@@ -6879,7 +6879,7 @@ class MarstekVenusPanel extends HTMLElement {
     if (!el) return;
     el.className = "chip chip-" + (tone || "neutral");
     // Diagnostic chips keep their text in an inner span, which scrolls when too long.
-    (el.firstElementChild || el).textContent = text;
+    (el.firstElementChild?.firstElementChild || el).textContent = text;
   }
 
   _patch(m) {
@@ -10351,14 +10351,21 @@ class MarstekVenusPanel extends HTMLElement {
       .diag-all > summary::before { content: ""; width: 6px; height: 6px; margin: 0 3px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
       .diag-all[open] > summary::before { transform: rotate(45deg); }
       .diag-all > summary > .chip { margin-left: auto; }
-      .diag-cell { container-type: inline-size; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+      .diag-cell { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
       .diag-cell-label { color: var(--ink-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .diag-cell .chip { flex-shrink: 0; max-width: 58%; overflow: hidden; white-space: nowrap; }
-      /* Scrolls only by what does not fit: 58cqw is the chip's max width, 22px its
-         padding and border, 100% the text's own width. Text that fits stays still. */
-      .chip-scroll { flex-shrink: 0; animation: mv-chip-scroll 5s ease-in-out infinite alternate; }
-      @keyframes mv-chip-scroll { 0%, 20% { transform: none; } 80%, 100% { transform: translateX(min(0px, 58cqw - 22px - 100%)); } }
-      @media (prefers-reduced-motion: reduce) { .chip-scroll { animation: none; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
+      /* Scrolls only by what does not fit: the outer span is as wide as the chip has
+         room for and moves right by that, the inner one moves left by the text's own
+         width. Text that fits stays still. No cqw here: Chrome keeps running the
+         animation with the old container width after a resize. */
+      .chip-scroll { min-width: 0; animation: mv-chip-room 5s ease-in-out infinite alternate; }
+      .chip-scroll > span { display: inline-block; animation: mv-chip-text 5s ease-in-out infinite alternate; }
+      @keyframes mv-chip-room { 0%, 20% { transform: none; } 80%, 100% { transform: translateX(100%); } }
+      @keyframes mv-chip-text { 0%, 20% { transform: none; } 80%, 100% { transform: translateX(-100%); } }
+      @media (prefers-reduced-motion: reduce) {
+        .chip-scroll { animation: none; overflow: hidden; text-overflow: ellipsis; }
+        .chip-scroll > span { display: inline; animation: none; }
+      }
       /* narrow: a phone, or a card made that narrow (see _layoutCanvas) */
       .narrow .soc-inner { flex-direction: column; align-items: center; gap: 20px; }
       /* The headline goes over the rings, the status rows stay under them. */
