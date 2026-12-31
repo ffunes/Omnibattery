@@ -401,20 +401,8 @@ class MarstekVenusNumber(CoordinatorEntity, NumberEntity):
             self.coordinator.persist_battery_config("max_charge_power", int(value))
             _LOGGER.info("%s: Updated max_charge_power %dW → %dW (immediate sync)",
                          self.coordinator.name, old_value, int(value))
-            # The plan sizes its grid-charge slots with this limit, but per-battery
-            # limits stay out of predictive_balance_fingerprint (drivers also write
-            # them from the device). A user change re-plans here instead (#978).
             if old_configured != int(value):
-                entry = getattr(self.coordinator, "_config_entry", None)
-                controller = (
-                    (self.hass.data.get(DOMAIN) or {})
-                    .get(getattr(entry, "entry_id", None), {})
-                    .get("controller")
-                )
-                if controller is not None:
-                    controller.invalidate_predictive_plan(
-                        f"{self.coordinator.name} max charge power changed"
-                    )
+                _replan_for_max_charge(self.hass, self.coordinator)
 
         # A driver that publishes the discharge ceiling under another key declares
         # it with ``canonical_key``; keep it on the same coordinator path as the
@@ -471,6 +459,22 @@ def _floor_to_step(value: int, step) -> int:
     if s <= 0:
         return value
     return int(value // s * s)
+
+
+def _replan_for_max_charge(hass, coordinator) -> None:
+    """Rebuild the plan after the user moved a battery's charge limit (#978).
+
+    The plan sizes its grid-charge slots with it, but per-battery limits stay out
+    of predictive_balance_fingerprint: drivers also write them from the device.
+    """
+    entry = getattr(coordinator, "_config_entry", None)
+    controller = (
+        (hass.data.get(DOMAIN) or {})
+        .get(getattr(entry, "entry_id", None), {})
+        .get("controller")
+    )
+    if controller is not None:
+        controller.invalidate_predictive_plan(f"{coordinator.name} max charge power changed")
 
 
 def config_number_bounds(definition: dict, data) -> tuple[float, float]:
@@ -1341,6 +1345,7 @@ class SoftMaxChargeNumber(CoordinatorEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         """Store the ceiling, persist it, and apply it against the device cap now."""
         new_value = int(value)
+        changed = new_value != int(self.coordinator.user_max_charge_power)
         self.coordinator.user_max_charge_power = new_value
         self.coordinator.persist_battery_config("user_max_charge_power", new_value)
         # Reflect immediately without waiting for the next poll.
@@ -1355,6 +1360,8 @@ class SoftMaxChargeNumber(CoordinatorEntity, NumberEntity):
         if not hasattr(self.coordinator, "_configured_max_charge_power"):
             self.coordinator.max_charge_power = int(effective)
         _LOGGER.info("%s: user_max_charge_power → %dW", self.coordinator.name, new_value)
+        if changed:
+            _replan_for_max_charge(self.hass, self.coordinator)
         self.async_write_ha_state()
 
     @property
