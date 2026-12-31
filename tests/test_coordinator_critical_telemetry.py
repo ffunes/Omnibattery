@@ -112,7 +112,7 @@ async def test_a_snapshot_of_only_none_is_not_an_answer():
     coordinator._consecutive_failures = 2
     coordinator.data = {"temperature": 25}
     coordinator.reload_entry_when_reachable = True  # started unreachable
-    coordinator._config_entry = SimpleNamespace(entry_id="abc")
+    coordinator._config_entry = SimpleNamespace(entry_id="abc", data={})
     coordinator.hass = SimpleNamespace(
         config_entries=SimpleNamespace(async_schedule_reload=Mock()), data={}
     )
@@ -321,6 +321,60 @@ async def test_lifetime_energy_totals_are_dependencies_for_derived_daily_energy(
 
     driver.read_telemetry.assert_awaited_once_with(["total_charging_energy"])
     assert coordinator.data["total_charging_energy"] == 491.0
+
+
+@pytest.mark.parametrize("limit_on", [True, False])
+async def test_the_temperature_limit_keeps_its_reading_when_the_entity_is_disabled(limit_on):
+    """D#1150: without the reading the limit was silently off."""
+    driver = SimpleNamespace(
+        read_groups=[ReadGroup("medium", ("internal_temperature",))],
+        read_telemetry=AsyncMock(return_value={"internal_temperature": 412}),
+        control_dependency_keys=set(),
+        critical_control_keys=CRITICAL_CONTROL_KEYS,
+        active_alarms=lambda data: [],
+    )
+    coordinator = SimpleNamespace(
+        name="Battery",
+        host="192.0.2.10",
+        device_key="192.0.2.10_1",
+        driver=driver,
+        _config_entry=SimpleNamespace(data={"enable_temp_charge_limit": limit_on}),
+        _def_by_key={
+            "internal_temperature": {
+                "key": "internal_temperature", "scale": 0.1, "precision": 1,
+            },
+        },
+        _get_entity_type=lambda definition, fallback_key=None: "sensor",
+        _entity_registry=SimpleNamespace(
+            async_get_entity_id=lambda *args: "sensor.battery_internal_temperature",
+            entities={
+                "sensor.battery_internal_temperature": SimpleNamespace(
+                    disabled=True, disabled_by="user"
+                )
+            },
+        ),
+        _is_shutting_down=False,
+        _suspension_reset_time=None,
+        _last_update_times={},
+        _critical_group_failures={},
+        boost_fast_poll_until=0.0,
+        lock=asyncio.Lock(),
+        _consecutive_failures=0,
+        _max_failures_before_reconnect=99,
+        _max_failures_before_suspend=100,
+        _is_connected=True,
+        data={},
+        async_reconnect_fresh=AsyncMock(return_value=True),
+        capabilities=SimpleNamespace(
+            has_energy_counters=False, has_daily_energy_counters=False
+        ),
+        battery_capacity_kwh=0,
+        _alarm_notifier=SimpleNamespace(check=AsyncMock()),
+    )
+
+    await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    assert coordinator.data.get("internal_temperature") == (41.2 if limit_on else None)
 
 
 async def _poll_with_a_write_in_flight(*, write_behind: str):

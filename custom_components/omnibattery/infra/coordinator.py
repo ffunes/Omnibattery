@@ -17,6 +17,7 @@ from ..const import (
     CONF_BATTERY_READ_ONLY,
     CONF_BATTERY_VERSION,
     CONF_DC_PV_CONNECTED,
+    CONF_ENABLE_TEMP_CHARGE_LIMIT,
     CONF_SLAVE_ID,
     DEFAULT_CHARGE_HYSTERESIS_PERCENT,
     DEFAULT_SLAVE_ID,
@@ -1328,6 +1329,11 @@ class MarstekVenusDataUpdateCoordinator(DataUpdateCoordinator):
         )
         # Cell voltage keys are always needed by the balance monitor
         dependency_keys_set.update({"max_cell_voltage", "min_cell_voltage"})
+        # The temperature limit does nothing without its reading, so that one stays
+        # too, but only while the limit is on: someone may disable it to save reads.
+        entry = getattr(self, "_config_entry", None)
+        if entry is not None and entry.data.get(CONF_ENABLE_TEMP_CHARGE_LIMIT):
+            dependency_keys_set.add("internal_temperature")
         # ...and so is any finer breakdown the driver has. A Venus A/D's
         # 37007/37008 describe pack 1 alone, so the delta is attributed per pack
         # (#439); those entities ship disabled, and the reading must not depend on
