@@ -9986,7 +9986,10 @@ class ChargeDischargeController:
                 charge = getattr(coordinator, "commanded_charge_power", 0) or 0
                 discharge = getattr(coordinator, "commanded_discharge_power", 0) or 0
                 value = charge if is_charging else discharge
-                if value <= 0:
+                # Measured power only stands for an order not known yet (a restart).
+                # After an order of 0 W it is a ramp-down or the battery's own
+                # recharge to its min SOC, and not ours to order (#1134).
+                if value <= 0 and self._last_commanded_net_sign.get(coordinator) is None:
                     delivered = self._coordinator_delivered_power(coordinator)
                     if delivered is not None and (
                         delivered > 0 if is_charging else delivered < 0
