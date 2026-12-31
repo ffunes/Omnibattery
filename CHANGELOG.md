@@ -18,6 +18,7 @@
 - **Weekly Full Charge waits for the cheap hours when it skips a battery**: with Dynamic Pricing, the battery that still has to reach 100 % is kept from discharging until a cheaper hour, when that costs less, and the skipped ones cover the house. Before, the plan could buy in the afternoon because waiting meant buying back all the house used in the evening.
 - **EV charger entities found by the integration's own keys** (D#1136): for V2C, Wallbox, Peblar, Zaptec and Alfen, picking the charger's device fills in the right entities instead of guessing by name. The V2C pause switch now works.
 - ***Energy to add* works without a session-energy sensor**: Omnibattery counts the car's kWh itself from the measured power, also across a restart. It needs the charger's status sensor.
+- **Accent color on the *Control* tab** (D#1141, PR#1142): the new *Appearance* card has the six colors and a picker for any other. The palette button leaves the top bar, the color you had is kept, and the charge ring always stays green, amber or red. Thanks to @JonavdBrink.
 
 ### Fixed
 

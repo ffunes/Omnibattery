@@ -223,9 +223,10 @@ def test_every_control_card_has_a_place_in_the_default_order():
     sections = source[source.index("const SYS_SECTIONS = [") : source.index("const DEFAULT_SYS_ORDER = [")]
     order = source[source.index("const DEFAULT_SYS_ORDER = [") :]
     order = re.findall(r'"(\w+)"', order[: order.index("];")])
-    assert sorted(order) == sorted(re.findall(r'\n    tk: "(\w+)"', sections))
+    # Appearance is the panel's own card, with no entities behind it
+    assert sorted(order) == sorted([*re.findall(r'\n    tk: "(\w+)"', sections), "secAppearance"])
     assert order[:2] == ["secManual", "secVacation"]
-    assert order[-2:] == ["secPhaseProtection", "secOffgridMeter"]
+    assert order[-3:] == ["secPhaseProtection", "secOffgridMeter", "secAppearance"]
     assert sections.count('key: "vacation_mode"') == 1
 
 
