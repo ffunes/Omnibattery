@@ -336,10 +336,13 @@ async def async_fetch_energy_solar_forecast(hass: Any, sensor: str | None) -> di
         from homeassistant.components.energy.data import async_get_manager
 
         prefs = (await async_get_manager(hass)).data or {}
+        # HA 2027.1 renamed energy_sources to sources, and a solar source
+        # became type "production" of resource "electricity".
         entry_ids = list(dict.fromkeys(
             entry_id
-            for source in prefs.get("energy_sources", ())
+            for source in prefs.get("sources", prefs.get("energy_sources", ()))
             if source.get("type") == "solar"
+            or (source.get("resource") == "electricity" and source.get("type") == "production")
             for entry_id in source.get("config_entry_solar_forecast") or ()
         ))
     except Exception as err:  # noqa: BLE001
