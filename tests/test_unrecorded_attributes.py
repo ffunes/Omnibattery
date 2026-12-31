@@ -1,6 +1,8 @@
 """#990: fast-changing attributes stay out of the Recorder."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from custom_components.omnibattery.binary_sensor import (
@@ -75,3 +77,26 @@ def test_total_sensors_keep_last_reset_for_statistics():
     # A total sensor's statistics read last_reset from the recorded states.
     assert "*" not in SavingsSensor._unrecorded_attributes
     assert "last_reset" not in SavingsSensor._unrecorded_attributes
+
+
+@pytest.mark.parametrize(
+    ("key", "readings", "expected"),
+    [
+        # One step up and down is flicker; two steps away is a new state.
+        ("max_cell_voltage", [3.300, 3.301, 3.299, 3.302, 3.301], [3.300, 3.300, 3.300, 3.302, 3.302]),
+        ("min_cell_voltage", [3.300, 3.298, 3.299], [3.300, 3.298, 3.298]),
+        ("internal_temperature", [24.0, 24.1, 23.9, 24.2, None, 24.3], [24.0, 24.0, 24.0, 24.2, None, 24.2]),
+        ("battery_voltage", [52.0, 52.1], [52.0, 52.1]),
+    ],
+)
+def test_a_flickering_last_digit_is_not_a_new_state(key, readings, expected):
+    """#1144: cell voltages and temperature were most of a user's database rows."""
+    sensor = object.__new__(MarstekVenusSensor)
+    sensor.definition = {"key": key}
+    sensor.coordinator = SimpleNamespace(data={})
+    states = []
+    for reading in readings:
+        sensor.coordinator.data[key] = reading
+        states.append(sensor.native_value)
+    assert states == expected
+    assert sensor.coordinator.data[key] == readings[-1]  # the control reads this one
