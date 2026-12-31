@@ -387,8 +387,19 @@ async def async_setup_entry(
         await _hourly_balance_sensors.async_setup_entry(hass, entry, async_add_entities)
 
 
+# #1144: read every 2-5 s, their last digit flickers all day and each flicker is
+# a database row. The state moves only when the reading is this far from it.
+_PUBLISH_STEP = {
+    "max_cell_voltage": 0.002,
+    "min_cell_voltage": 0.002,
+    "internal_temperature": 0.2,
+}
+
+
 class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
     """Representation of a Marstek Venus sensor."""
+
+    _published = None  # the last state given, for the keys in _PUBLISH_STEP
 
     # #1144: the two parts of a lifetime total; the backup one moves on every
     # poll while the backup port is in use.
@@ -468,6 +479,12 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
             else:
                 return "No active alarms/faults"
         
+        step = _PUBLISH_STEP.get(key)
+        if step is not None:
+            if self._published is None or round(abs(value - self._published), 4) >= step:
+                self._published = value
+            return self._published
+
         return value
 
     @property
