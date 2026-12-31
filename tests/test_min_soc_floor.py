@@ -412,6 +412,39 @@ def test_above_floor_no_swing_no_re_evaluation():
     assert ctrl.grid_charging_active is False
 
 
+def test_a_floor_the_battery_cannot_reach_is_not_evaluated_every_cycle():
+    """PR#1117: a 100 % floor over an 80 % max SOC keeps the SOC under the band."""
+    engine, controller, calls, _state, clock = _make_initial_slot_engine(
+        forecast_configured=False, forecast_state="0", should_charge=False
+    )
+    controller._predictive_min_soc_floor = 100.0
+    controller._predictive_min_soc_floor_enabled = True
+
+    for _ in range(10):
+        asyncio.run(engine.handle_time_slot_predictive_charging())
+        clock["now"] += timedelta(seconds=2)
+    assert calls["activate"] == 1
+
+    clock["now"] += timedelta(minutes=15)
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+    assert calls["activate"] == 2
+
+
+def test_crossing_the_floor_right_after_an_evaluation_is_not_delayed():
+    engine, controller, calls, _state, clock = _make_initial_slot_engine(
+        forecast_configured=False, forecast_state="0", should_charge=False
+    )
+    controller._predictive_min_soc_floor = 50.0
+    controller._predictive_min_soc_floor_enabled = True
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+
+    controller.coordinators[0].data["battery_soc"] = 44.0
+    clock["now"] += timedelta(seconds=2)
+    asyncio.run(engine.handle_time_slot_predictive_charging())
+
+    assert calls["activate"] == 2
+
+
 # --- floor_recovered: stop condition when SOC climbs back to the floor -----------
 # Without this, floor_crossed starts charging but nothing ever stops it on a
 # solar-positive day (no 30% SOC drop triggers a re-eval while SOC is rising).
