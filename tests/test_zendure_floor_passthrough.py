@@ -336,3 +336,39 @@ def test_above_its_own_min_soc_the_unit_would_use_the_pack():
 def test_the_start_still_needs_45_w_of_sun(solar, expected):
     pro = _at_own_floor(output=0, solar=solar)
     assert _discharge(_controller([pro]), 450).get(pro) == expected
+
+
+# --- next to a battery that is asked to discharge too (#1087) ----------------
+
+
+def _with_marstek(*, output, solar, soc=14):
+    pro = _at_own_floor(output=output, solar=solar)
+    marstek = FakeCoordinator(
+        name="marstek", max_discharge_power=1500, min_soc=12,
+        data={"battery_soc": soc, "battery_power": 0},
+    )
+    ctrl = _controller([pro, marstek])
+    ctrl._active_discharge_batteries = [pro]
+    return pro, marstek, ctrl
+
+
+def test_a_second_battery_does_not_take_the_share_of_the_panels():
+    """31 Dec 10:56: 195 W fell to 5 W with 170 W of sun when a Marstek joined."""
+    pro, marstek, ctrl = _with_marstek(output=195, solar=170)
+    for _ in range(10):
+        split = _discharge(ctrl, 580)
+        assert split == {pro: 195, marstek: 385}
+        _reports(pro, output=split[pro], solar=min(170, split[pro]), battery=0)
+
+
+def test_the_panels_never_give_more_than_the_house_takes():
+    pro, marstek, ctrl = _with_marstek(output=195, solar=170)
+    assert _discharge(ctrl, 580) == {pro: 195, marstek: 385}  # both now active
+    assert _discharge(ctrl, 150) == {pro: 150, marstek: 0}
+
+
+def test_above_the_floor_the_split_follows_the_limits():
+    pro, marstek, ctrl = _with_marstek(output=195, solar=170, soc=50)
+    pro.data["battery_soc"] = 50
+    ctrl._active_discharge_batteries = [pro, marstek]
+    assert _discharge(ctrl, 3000) == {pro: 1845, marstek: 1155}

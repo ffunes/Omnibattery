@@ -146,7 +146,8 @@ class PowerDistribution:
 
         Discharging shares out proportionally to each battery's limit, which is
         what it can contribute now; a battery that would exceed it is capped and
-        the excess redistributed. Charging keeps each battery in its efficient
+        the excess redistributed. One passing its panels through at its floor
+        gives all of them first. Charging keeps each battery in its efficient
         band and gives the rest to the first ones, see :func:`_charge_split`. No
         battery is left charging on a trickle, see
         :meth:`_raise_small_charge_shares`.
@@ -192,6 +193,15 @@ class PowerDistribution:
         else:
             allocation = {}
             remaining_batteries = list(available_batteries)
+            # Panels passed through at the floor go first: a smaller share throttles
+            # them to it, and their reading then lowers the next share (#1087).
+            passes_panels = getattr(self._controller, "_passes_panels_through", None)
+            for c in available_batteries:
+                if passes_panels is not None and passes_panels(c):
+                    share = min(remaining_power, limits[c])
+                    allocation[c] = self._round_to_5w(share)
+                    remaining_power -= share
+                    remaining_batteries.remove(c)
 
         # Iterative allocation: distribute proportionally, cap at limits, redistribute excess
         while remaining_power > 0 and remaining_batteries:
