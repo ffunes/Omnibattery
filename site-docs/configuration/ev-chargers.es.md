@@ -93,7 +93,7 @@ Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y 
 
 | Entidad | Para qué |
 |---|---|
-| **Modo de carga** | Apagado, Rápido, Solar, Solar + mínimo, Horas baratas, Programado |
+| **Modo de carga** | Apagado, Rápido, Solar, Solar + mínimo, Horas baratas, Programado. Para parar el coche, elige **Apagado**: si lo paras en la app del cargador mientras el modo quiere cargar, Omnibattery puede volver a arrancarlo a los 10 minutos, más o menos |
 | **Coche en el cargador** | El coche detectado; cambia solo. Elige otro si la detección falla: la elección dura hasta que se desenchufa. Solo se muestra con un coche enchufado |
 | **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
 | **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |

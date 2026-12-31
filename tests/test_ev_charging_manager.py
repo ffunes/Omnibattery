@@ -563,6 +563,7 @@ class _Wallbox:
 
         self.zaptec, self.charging, self.reflects, self.at = zaptec, False, True, NOW
         self.calls, self.rejected, self.states = [], [], {}
+        self.refuse_starts = 0                           # the next starts it rejects
         self._attrs = {"power": {"unit_of_measurement": "W"},
                        "limit": {"min": number_min, "step": 1}, "switch": {}}
         cfg = {"current_entity": "number.i", "power_sensor": "sensor.p"}
@@ -586,6 +587,10 @@ class _Wallbox:
         if self.zaptec and service == ("turn_on" if self.charging else "turn_off"):
             self.rejected.append(order)
             raise RuntimeError(f"{service} rejected")
+        if service == "turn_on" and self.refuse_starts:
+            self.refuse_starts -= 1
+            self.rejected.append(order)
+            raise RuntimeError("turn_on rejected")
         if domain == "switch":
             self.charging = service == "turn_on"
             self.reads(switch=service.removeprefix("turn_"))
@@ -713,6 +718,52 @@ async def test_a_pause_forgotten_on_a_stuck_reading_still_gets_its_resume(monkey
             cfg["mode"] = ev.MODE_FAST                   # the next block starts
         await _cycle(manager, box, second)               # the power is never re-read
     assert box.charging, box.calls
+
+
+async def test_a_start_the_charger_refused_once_is_repeated(monkeypatch):
+    """D#1136, Zaptec: the start is refused but its limit accepted, so the order
+    looked done and the car stayed stopped for good."""
+    box = _Wallbox(zaptec=True)
+    box.refuse_starts = 1
+    manager = _in_control(monkeypatch, box)
+    for second in range(0, 1500, 5):
+        await _cycle(manager, box, second, **({"power": 1381} if box.charging else {}))
+        if second == 300:
+            assert not box.charging and box.calls.count(("turn_on", None)) == 1
+    assert box.charging and box.calls.count(("turn_on", None)) == 2
+    assert manager.states["k"].failures == 0
+
+
+async def test_a_start_is_not_repeated_while_the_switch_is_unavailable(monkeypatch):
+    """A Zaptec waiting for authorisation, or a car that ended its session: the
+    switch is unavailable and Home Assistant skips the order."""
+    box = _Wallbox()
+    box.reads(switch="unavailable")
+    manager = _in_control(monkeypatch, box)
+    calls = []
+
+    async def skipped(domain, service, data, blocking=True):
+        calls.append(service)
+
+    box.driver.hass.services.async_call = skipped
+    for second in range(0, 1500, 5):
+        await _cycle(manager, box, second)
+    assert calls.count("turn_on") == 1
+
+
+@pytest.mark.parametrize("inverted,reads,stopped", [
+    (False, "off", True), (False, "on", False), (False, "unavailable", False),
+    (True, "on", True), (True, "off", False),
+])
+def test_stopped_follows_the_switch_and_its_direction(inverted, reads, stopped):
+    box = _Wallbox()
+    box.driver._cfg["switch_inverted"] = inverted
+    box.reads(switch=reads)
+    assert box.driver.stopped() is stopped
+
+
+def test_a_charger_without_a_switch_never_reads_stopped():
+    assert _Wallbox(switch=False).driver.stopped() is False
 
 
 async def _ignored_pause(monkeypatch, switch_reads=None, *, silent=False, **wallbox):

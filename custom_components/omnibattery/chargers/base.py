@@ -101,6 +101,10 @@ class ChargerDriver(ABC):
     @abstractmethod
     async def resume(self) -> ChargerCommandResult: ...
 
+    def stopped(self) -> bool:
+        """The charger itself reads as stopped by an order, not just idle."""
+        return False
+
     async def take_control(self) -> None:
         """Omnibattery control was switched on."""
 
