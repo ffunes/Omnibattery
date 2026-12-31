@@ -170,7 +170,7 @@
       },
       "phase_assignments": {
         "title": "Battery {battery_num} phase assignment",
-        "description": "Select L1, L2 or L3 for a single-phase battery, Three-phase (L1 + L2 + L3) for a balanced three-phase battery, or Unassigned to bypass phase protection. Omnibattery cannot discover this wiring automatically.",
+        "description": "Select the physical AC phase where {battery_name} is connected, Three-phase (L1 + L2 + L3) if it is a balanced three-phase battery, or Unassigned if it is not connected to a protected phase. Omnibattery cannot discover this wiring automatically.",
         "data": {
           "battery_phase": "Physical battery phase"
         }

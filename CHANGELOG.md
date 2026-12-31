@@ -31,6 +31,7 @@
 - **EV charger: a start the charger refused is sent again** (D#1136): if the charger refused the order to start but accepted the current, the car stayed stopped. The start now goes out again every 10 minutes while the charger reads as stopped. To stop the car yourself, choose *Off*.
 - **Temperature limit with the *Internal Temperature* entity disabled** (D#1150): the limit stopped working without a warning. The temperature is now read whenever the limit is on.
 - ***Max charge* rebuilds the plan on Zendure and Anker too** (D#1151): the plan kept the old power until its next evaluation.
+- **No translation error in the log on every start** in Spanish, Catalan, German, French and Dutch.
 
 ## [2.1.1] - Unreleased
 
