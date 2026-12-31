@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Batteries left idle after a full charge** (Venus E v2, v3 and E Max with *100% Charge Voltage Taper* on): when the battery stopped the charge by itself before showing 100 %, Omnibattery could repeat the 60-second cell measurement for hours, without controlling any battery meanwhile, and fill the balance history with low readings. It now measures once per full charge.
+- **Home Assistant 2027.1: solar forecasts of the Energy dashboard are found again** (PR#1152): with several forecasts, or a template sensor that adds them up, the plan and High-Price Sale lost all or part of the hourly forecast. Thanks to @Rustam751.
 
 ## [2.1.0] - 2026-12-29
 
