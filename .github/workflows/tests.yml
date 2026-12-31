@@ -22,8 +22,10 @@ jobs:
       # for every test, and `enable_event_loop_debug` calls
       # asyncio.get_event_loop() where a sync test has no loop, which errors the
       # whole suite at setup. So the unit tests run without it...
+      # "-n auto" starts 2 workers here (the runner's physical cores). One per
+      # logical core ("-n logical", 4) measured slower: 173 s against 140 s.
       - name: Run unit tests
-        run: pytest
+        run: pytest -n auto
 
       # ...and the tests that ask for the `hass` fixture run as their own step
       # with the plugin loaded. Every test in these files is async, so the
