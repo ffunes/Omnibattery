@@ -19,6 +19,7 @@
 - **EV charger entities found by the integration's own keys** (D#1136): for V2C, Wallbox, Peblar, Zaptec and Alfen, picking the charger's device fills in the right entities instead of guessing by name. The V2C pause switch now works.
 - ***Energy to add* works without a session-energy sensor**: Omnibattery counts the car's kWh itself from the measured power, also across a restart. It needs the charger's status sensor.
 - **Accent color on the *Control* tab** (D#1141, PR#1142): the new *Appearance* card has the six colors and a picker for any other. The palette button leaves the top bar, the color you had is kept, and the charge ring always stays green, amber or red. Thanks to @JonavdBrink.
+- **Guaranteed minimum SOC up to 100 %** (PR#1117): it stopped at 90 %. Thanks to @JonavdBrink.
 
 ### Fixed
 
@@ -26,6 +27,10 @@
 - **EV charger: a *Next departure* that has passed is no longer shown** (D#1140): the plan already ignored it, but the old date stayed visible as if it still counted.
 - **Smaller Home Assistant database** (#1144): *Lifetime Efficiency* (Anker, Venus A/D and other batteries with solar) writes far fewer states, because its kWh attributes now move in steps of 0.01 kWh, and it and four other sensors no longer store their fast-changing attributes in the history. Thanks to @jfhautenauven.
 - **Dashboard: *Arrange* moves cards on a touch screen** (D#1114): a finger could resize a card but not move it. Each card now has a handle to drag it by, in every tab.
+- **Time Slot: the plan is no longer rebuilt on every cycle when the guaranteed minimum SOC cannot be reached**, for example because it is above the maximum SOC. It is now checked again every 15 minutes.
+- **EV charger: a start the charger refused is sent again** (D#1136): if the charger refused the order to start but accepted the current, the car stayed stopped. The start now goes out again every 10 minutes while the charger reads as stopped. To stop the car yourself, choose *Off*.
+- **Temperature limit with the *Internal Temperature* entity disabled** (D#1150): the limit stopped working without a warning. The temperature is now read whenever the limit is on.
+- ***Max charge* rebuilds the plan on Zendure and Anker too** (D#1151): the plan kept the old power until its next evaluation.
 
 ## [2.1.1] - Unreleased
 
