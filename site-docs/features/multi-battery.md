@@ -63,7 +63,7 @@ No solar surplus is left unused for the sake of efficiency: when it does not fit
 | 6000 W from the grid | Three, limited to 2500, 2500 and 2400 W; the third range starts at 1000 W | 2500, 2500 and 1000 W |
 | 6000 W from the grid | The same, but the third range starts at 1200 W | 2500, 2300 and 1200 W |
 
-The **efficient range** is where a battery is within 1 point of its best efficiency. Omnibattery measures it while the battery works, so it appears after some days of use, once the battery has done 10 full cycles in its life. Until then, and for batteries whose readings cannot give a reliable curve (Hoymiles, for example), it uses a fixed range: from 875 W, or half the battery's limit when that is below 1750 W, up to the limit. To see the curve of a battery, its range and why it is not used, download the integration's diagnostics and look for `power_profile` → `curve` in that battery.
+The **efficient range** is where a battery is within 1 point of its best efficiency. Omnibattery measures it while the battery works, so it takes some days to appear. Until then, and for batteries whose readings cannot give a reliable curve (Hoymiles, for example), it uses a fixed range: from 875 W, or half the battery's limit when that is below 1750 W, up to the limit. To see the curve of a battery, its range and why it is not used, download the integration's diagnostics and look for `power_profile` → `curve` in that battery.
 
 ### Keep a backup battery full {#backup-battery}
 

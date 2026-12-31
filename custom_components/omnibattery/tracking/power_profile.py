@@ -29,7 +29,7 @@ from ..drivers.base import (
     BATTERY_DC_POWER_KEY,
     DELIVERED_AC_POWER_KEY,
 )
-from ..energy import measured_battery_efficiency
+from ..energy import measured_battery_efficiency, too_new_to_check_curve
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -295,6 +295,8 @@ class PowerProfile:
         # Without the upper half, the best would be the top of a rising stretch.
         if len(curve) < _MIN_BANDS or curve[-1][0] < _limit_w(coordinator, is_charging) / 2:
             return "few_bands"
+        if too_new_to_check_curve(coordinator):
+            return None
         round_trip = self._mean_round_trip(key)
         reference = measured_battery_efficiency(coordinator, for_curve=True)
         if round_trip is None or reference is None:

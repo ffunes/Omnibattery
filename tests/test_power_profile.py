@@ -414,12 +414,14 @@ def test_curve_must_agree_with_the_lifetime_round_trip(monkeypatch, returned, re
 
 
 @pytest.mark.parametrize("cycles, soc, returned, reason", [
-    (9.9, 50, 0.84, "no_reference"),
+    (0.5, 50, 0.3, None),  # nothing to compare with yet: the curve is used as it is
+    (9.9, 50, 0.5, None),
+    (10, 50, 0.5, "no_reference"),
     (10, 0, 0.89, None),
     (10, 100, 0.79, None),  # the same battery, full: what it holds is not lost
     (10, 50, 0.76, "off_reference"),
 ])
-def test_a_curve_is_used_from_ten_cycles(monkeypatch, cycles, soc, returned, reason):
+def test_the_curve_is_compared_from_ten_cycles(monkeypatch, cycles, soc, returned, reason):
     profile, battery = _measured(monkeypatch)
     battery.data |= {
         "battery_soc": soc,
@@ -427,6 +429,14 @@ def test_a_curve_is_used_from_ten_cycles(monkeypatch, cycles, soc, returned, rea
         "total_discharging_energy": 5 * cycles * returned,
     }
     assert profile.unusable_reason(battery, True) == reason
+
+
+def test_a_new_battery_without_ac_counters_does_not_use_its_curve_either(monkeypatch):
+    """AlphaESS: its counters never give a round trip, with few cycles or many."""
+    profile, battery = _measured(monkeypatch)
+    battery.capabilities.lifetime_counters_ac = False
+    battery.data["total_charging_energy"] = 5
+    assert profile.unusable_reason(battery, True) == "no_reference"
 
 
 def test_curve_of_one_way_only_has_nothing_to_compare(monkeypatch):

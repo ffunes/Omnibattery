@@ -131,6 +131,30 @@ MEASURED_EFFICIENCY_MIN_CYCLES = 50.0
 CURVE_CHECK_MIN_CYCLES = 10.0
 
 
+def _lifetime_ac_kwh(coordinator) -> tuple[float, float, float] | None:
+    """Return the lifetime (charge, discharge) at the AC side and the capacity, or None."""
+    # Battery-side counters (Anker) give the cell efficiency, not the AC
+    # round trip the arbitrage needs.
+    if not getattr(getattr(coordinator, "capabilities", None), "lifetime_counters_ac", True):
+        return None
+    data = getattr(coordinator, "data", None) or {}
+    try:
+        charge = float(effective_total_charging_energy(data))
+        capacity = float(data.get("battery_total_energy"))
+    except (TypeError, ValueError):
+        return None
+    discharge = effective_total_discharging_energy(data)
+    if discharge is None or capacity <= 0:
+        return None
+    return charge, discharge, capacity
+
+
+def too_new_to_check_curve(coordinator) -> bool:
+    """Whether its lifetime counters cannot tell yet if the efficiency curve is right."""
+    lifetime = _lifetime_ac_kwh(coordinator)
+    return lifetime is not None and lifetime[0] / lifetime[2] < CURVE_CHECK_MIN_CYCLES
+
+
 def measured_battery_efficiency(coordinator, *, for_curve: bool = False) -> float | None:
     """Return one battery's measured round trip (0-1), or None if not trustworthy.
 
@@ -162,22 +186,15 @@ def measured_battery_efficiency(coordinator, *, for_curve: bool = False) -> floa
             return None
         value = charge_eff * discharge_eff
     else:
-        # Battery-side counters (Anker) give the cell efficiency, not the AC
-        # round trip the arbitrage needs.
-        if not getattr(capabilities, "lifetime_counters_ac", True):
+        lifetime = _lifetime_ac_kwh(coordinator)
+        if lifetime is None:
             return None
-        data = getattr(coordinator, "data", None) or {}
-        try:
-            charge = float(effective_total_charging_energy(data))
-            capacity = float(data.get("battery_total_energy"))
-        except (TypeError, ValueError):
-            return None
-        discharge = effective_total_discharging_energy(data)
+        charge, discharge, capacity = lifetime
         min_cycles = CURVE_CHECK_MIN_CYCLES if for_curve else MEASURED_EFFICIENCY_MIN_CYCLES
-        if discharge is None or capacity <= 0 or charge / capacity < min_cycles:
+        if charge / capacity < min_cycles:
             return None
         if for_curve:
-            soc = data.get("battery_soc")
+            soc = coordinator.data.get("battery_soc")
             if soc is None:
                 return None
             discharge += capacity * (soc - 50.0) / 100.0
