@@ -3778,6 +3778,10 @@ class ChargeDischargeController:
             ChargeDischargeController._battery_charge_limit_before_slot(self, coordinator),
         )
 
+    def _passes_panels_through(self, coordinator) -> bool:
+        """Whether the battery is at its floor and gives only its panels (#848)."""
+        return _floor_passthrough_w(self, coordinator) is not None
+
     def _battery_charge_limit_before_slot(self, coordinator) -> int:
         """This cycle's charge limit without the active time slot's power override.
 
