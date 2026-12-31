@@ -32,11 +32,19 @@ The LilyGo option is a separate connection route for a Marstek battery. Choose i
 4. Follow its setup guide, then repeat the brand and connection steps for each remaining unit.
 5. Complete the common power and state-of-charge limits.
 
-To add one battery to an existing installation, choose **Configure → Batteries → Add a battery**. Only the new battery is asked for, and the ones already configured stay as they are.
-
 ![Number of batteries slider](../../assets/screenshots/configuration/battery-slider.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ![Battery configuration form](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }
+
+### Add, change or remove a battery later
+
+On an existing installation, **Configure → Batteries** opens this menu:
+
+![Batteries menu in the Omnibattery configuration](../../assets/screenshots/configuration/battery-add-change-form.png){ width="650" style="display: block; margin: 0 auto;" }
+
+- **Add a battery** asks only for the new one.
+- **Change the number of batteries or their settings** goes through your batteries one by one. If you lower the number, the last ones are removed.
+- **Remove a battery** deletes the one you choose, with its device and entities. It appears only with two or more batteries; with one, set the number to **0**.
 
 ## Common settings
 
