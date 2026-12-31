@@ -127,10 +127,17 @@ class BackupDischargeAccumulator:
 MEASURED_EFFICIENCY_MIN = 0.75
 MEASURED_EFFICIENCY_MAX = 0.95
 MEASURED_EFFICIENCY_MIN_CYCLES = 50.0
+# Enough to check an efficiency curve, not to decide what to buy.
+CURVE_CHECK_MIN_CYCLES = 10.0
 
 
-def measured_battery_efficiency(coordinator) -> float | None:
-    """Return one battery's measured round trip (0-1), or None if not trustworthy."""
+def measured_battery_efficiency(coordinator, *, for_curve: bool = False) -> float | None:
+    """Return one battery's measured round trip (0-1), or None if not trustworthy.
+
+    ``for_curve`` takes it from 10 cycles instead of 50. What the battery holds
+    then weighs up to a tenth, so it counts too, as if the first charge had
+    started half full.
+    """
     sensor = getattr(coordinator, "efficiency_sensor", None)
     capabilities = getattr(coordinator, "capabilities", None)
     # shortcut: the AC-port measure (Anker 10208, #706) is not checked on hardware
@@ -166,8 +173,14 @@ def measured_battery_efficiency(coordinator) -> float | None:
         except (TypeError, ValueError):
             return None
         discharge = effective_total_discharging_energy(data)
-        if discharge is None or capacity <= 0 or charge / capacity < MEASURED_EFFICIENCY_MIN_CYCLES:
+        min_cycles = CURVE_CHECK_MIN_CYCLES if for_curve else MEASURED_EFFICIENCY_MIN_CYCLES
+        if discharge is None or capacity <= 0 or charge / capacity < min_cycles:
             return None
+        if for_curve:
+            soc = data.get("battery_soc")
+            if soc is None:
+                return None
+            discharge += capacity * (soc - 50.0) / 100.0
         value = discharge / charge
     if MEASURED_EFFICIENCY_MIN <= value <= MEASURED_EFFICIENCY_MAX:
         return value

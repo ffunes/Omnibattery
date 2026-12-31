@@ -43,17 +43,15 @@ _SAVE_DELAY_S = 300.0
 BANDS_W = (50, 100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 1750, 2000, 2300)
 
 _IDLE_W = 5.0  # the AC port moves nothing
-_FOREIGN_W = 10.0  # solar or an off-grid load above this mixes with the conversion
+_FOREIGN_W = 10.0  # solar or a backup load above this mixes with the conversion
 _MAX_GAP_S = 30.0
 _MAX_STEP = 0.2  # a larger change between two samples is a ramp, not a level
 # The two sides are not read at the same instant, so a step leaves them apart
 # for a few seconds: wait this long after the last one.
 _SETTLE_S = 10.0
 _SETTLE_PACKS_S = 35.0  # the packs of a Venus A/D are read every 30 s
-# Solar or an off-grid load, which do not go through the conversion.
-_FOREIGN_KEYS = (
-    "solar_power", "ac_offgrid_power", *(f"mppt{n}_power" for n in range(1, 5))
-)
+# Solar, which does not go through the conversion.
+_FOREIGN_KEYS = ("solar_power", *(f"mppt{n}_power" for n in range(1, 5)))
 _MIN_BAND_S = 600.0
 # Each pack's meter has its own gain error (~7 % on a Zendure), which only
 # averages out while the packs share the power. Times the even share.
@@ -66,8 +64,10 @@ _CREDIBLE_PCT = (50.0, 99.0)
 
 _BAND_LOSS_PCT = 1.0  # the efficient band ends where it loses this against the best
 _MIN_BANDS = 3
-# Largest difference between the curve and the lifetime round trip (0-1).
-_MAX_OFF_REFERENCE = 0.04
+# How far the curve may be from the lifetime round trip (0-1). More above it: the
+# curve leaves out what is lost inside the cells, 4 % on a Zendure in 10 days.
+_MAX_UNDER_REFERENCE = 0.04
+_MAX_OVER_REFERENCE = 0.08
 
 
 def _reads_packs(data: dict) -> bool:
@@ -75,8 +75,28 @@ def _reads_packs(data: dict) -> bool:
     return any(key in data for key in PACK_DC_POWER_KEYS)
 
 
-def _planes_w(data: dict) -> tuple[float, float] | None:
+def _backup_load_mixed_in(coordinator: Any) -> bool:
+    """Whether the backup port moves power that only one of the two readings sees.
+
+    With the grid up, a Venus E v3 feeds that port from the grid, outside both:
+    1053 W on it left the cells at their idle 24 W. Its driver tells when it is
+    the cells instead; where the driver cannot tell, any load counts.
+    """
+    key = "ac_offgrid_power"
+    if abs(coordinator.data.get(key) or 0.0) <= _FOREIGN_W:
+        return False
+    driver, fresh = coordinator.driver, frozenset({key})
+    return any(
+        through_cells(coordinator.data, fresh) != 0
+        for through_cells in (
+            driver.supplemental_discharge_power_w, driver.supplemental_charge_power_w
+        )
+    )
+
+
+def _planes_w(coordinator: Any) -> tuple[float, float] | None:
     """Return (AC, cells) power, + charge / - discharge, or None if not comparable."""
+    data = coordinator.data
     ac = data.get(AC_PORT_POWER_KEY if AC_PORT_POWER_KEY in data else "ac_power")
     ac = data.get(DELIVERED_AC_POWER_KEY) if ac is None else -ac
     if _reads_packs(data):
@@ -89,6 +109,8 @@ def _planes_w(data: dict) -> tuple[float, float] | None:
     if ac is None or dc is None:
         return None
     if any(abs(data.get(key) or 0.0) > _FOREIGN_W for key in _FOREIGN_KEYS):
+        return None
+    if _backup_load_mixed_in(coordinator):
         return None
     return float(ac), float(dc)
 
@@ -192,7 +214,7 @@ class PowerProfile:
         """Add the time since this battery's previous sample."""
         key = coordinator.device_key
         planes = (
-            _planes_w(coordinator.data)
+            _planes_w(coordinator)
             if coordinator.is_available and coordinator.data
             else None
         )
@@ -274,10 +296,10 @@ class PowerProfile:
         if len(curve) < _MIN_BANDS or curve[-1][0] < _limit_w(coordinator, is_charging) / 2:
             return "few_bands"
         round_trip = self._mean_round_trip(key)
-        reference = measured_battery_efficiency(coordinator)
+        reference = measured_battery_efficiency(coordinator, for_curve=True)
         if round_trip is None or reference is None:
             return "no_reference"
-        if abs(round_trip - reference) > _MAX_OFF_REFERENCE:
+        if not -_MAX_UNDER_REFERENCE <= round_trip - reference <= _MAX_OVER_REFERENCE:
             return "off_reference"
         return None
 
@@ -312,7 +334,7 @@ class PowerProfile:
             }
         for name, value in (
             ("round_trip_pct", self._mean_round_trip(coordinator.device_key)),
-            ("reference_pct", measured_battery_efficiency(coordinator)),
+            ("reference_pct", measured_battery_efficiency(coordinator, for_curve=True)),
         ):
             result[name] = None if value is None else round(100.0 * value, 1)
         return result

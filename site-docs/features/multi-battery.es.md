@@ -63,7 +63,7 @@ Nunca se deja excedente solar sin usar por eficiencia: si no cabe en los tramos 
 | 6000 W de la red | Tres, con límites de 2500, 2500 y 2400 W; el tramo de la tercera empieza en 1000 W | 2500, 2500 y 1000 W |
 | 6000 W de la red | Las mismas, pero el tramo de la tercera empieza en 1200 W | 2500, 2300 y 1200 W |
 
-El **tramo eficiente** es donde una batería está a menos de 1 punto de su mejor eficiencia. Omnibattery lo mide mientras la batería trabaja, así que tarda unos días en aparecer. Hasta entonces, y con las baterías cuyas lecturas no dan una curva fiable (las Hoymiles, por ejemplo), usa un tramo fijo: desde 875 W, o la mitad del límite de la batería cuando este es menor de 1750 W, hasta el límite. Para ver la curva de una batería, su tramo y por qué no se usa, descarga los diagnósticos de la integración y busca `power_profile` → `curve` en esa batería.
+El **tramo eficiente** es donde una batería está a menos de 1 punto de su mejor eficiencia. Omnibattery lo mide mientras la batería trabaja, así que aparece tras unos días de uso, cuando la batería ha hecho 10 ciclos completos en su vida. Hasta entonces, y con las baterías cuyas lecturas no dan una curva fiable (las Hoymiles, por ejemplo), usa un tramo fijo: desde 875 W, o la mitad del límite de la batería cuando este es menor de 1750 W, hasta el límite. Para ver la curva de una batería, su tramo y por qué no se usa, descarga los diagnósticos de la integración y busca `power_profile` → `curve` en esa batería.
 
 ### Mantener llena una batería de respaldo {#bateria-de-respaldo}
 

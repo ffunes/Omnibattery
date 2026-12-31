@@ -94,7 +94,6 @@ def test_ramps_and_dropouts_are_left_out(monkeypatch, clock):
 
 @pytest.mark.parametrize("extra", [
     {"solar_power": 300},
-    {"ac_offgrid_power": 55},
     {"battery_dc_power": None},  # incomplete pack list: never fall back to AC
     {"battery_power": 615},  # opposite directions
 ])
@@ -102,6 +101,28 @@ def test_samples_that_are_not_a_conversion_are_left_out(monkeypatch, clock, extr
     profile = _profile(monkeypatch)
     _run(profile, clock, _battery(**{"ac_power": 560, "battery_power": -615, **extra}), 120)
     assert profile.diagnostics("b1")["discharge"] == []
+
+
+@pytest.mark.parametrize("version, state, port, counted", [
+    ("v3", 2, 82, True),  # grid up: the port takes its power from the grid
+    ("v3", 4, 82, False),  # grid down: from the cells
+    ("v3", 2, -300, False),  # island: it charges the cells
+    ("v2", 2, 82, False),  # not known where it comes from
+])
+def test_a_backup_load_fed_by_the_grid_does_not_stop_the_measurement(
+    monkeypatch, clock, version, state, port, counted
+):
+    """Venus 1, 2026-12-31: 870 W taken, 828 W into the cells, 82 W on the port."""
+    profile = _profile(monkeypatch)
+    battery = _battery(
+        ac_power=-870, battery_power=828, ac_offgrid_power=port, inverter_state=state
+    )
+    battery.driver = MarstekModbusDriver("192.0.2.1", 502, version, client=AsyncMock())
+    _run(profile, clock, battery, 120)
+    rows = profile.diagnostics("b1")["charge"]
+    assert [(row["from_w"], row["efficiency_pct"]) for row in rows] == (
+        [(800, 95.2)] if counted else []
+    )
 
 
 def test_gap_or_lost_battery_adds_nothing(monkeypatch, clock):
@@ -297,7 +318,8 @@ def _measured(monkeypatch, charge=VENUS, discharge=DISCHARGE, *, limit=2500, ret
         "discharge": _totals("discharge", discharge),
     }
     battery = _battery(
-        total_charging_energy=1000, total_discharging_energy=returned, battery_total_energy=5
+        total_charging_energy=1000, total_discharging_energy=returned, battery_total_energy=5,
+        battery_soc=50,
     )
     battery.capabilities = SimpleNamespace(dc_power_measured=True)
     battery.max_charge_power = battery.max_discharge_power = limit
@@ -378,14 +400,33 @@ def test_a_real_loss_at_low_power_does_not_discard_the_battery(monkeypatch):
 
 
 @pytest.mark.parametrize("returned, reason", [
-    (900, None), (840, None), (820, "off_reference"), (920, "off_reference"),
+    (900, None), (790, None), (770, "off_reference"), (920, "off_reference"),
     (500, "no_reference"),  # its own sensor is not trusted either
 ])
 def test_curve_must_agree_with_the_lifetime_round_trip(monkeypatch, returned, reason):
-    """The curve gives 93.5 % x 92.5 % = 86.5 %, weighted by energy."""
+    """The curve gives 93.5 % x 92.5 % = 86.5 %, weighted by energy.
+
+    It may be further above than below: the cells lose about 4 points more.
+    """
     profile, battery = _measured(monkeypatch, returned=returned)
     assert profile.unusable_reason(battery, True) == reason
     assert profile.unusable_reason(battery, False) == reason
+
+
+@pytest.mark.parametrize("cycles, soc, returned, reason", [
+    (9.9, 50, 0.84, "no_reference"),
+    (10, 0, 0.89, None),
+    (10, 100, 0.79, None),  # the same battery, full: what it holds is not lost
+    (10, 50, 0.76, "off_reference"),
+])
+def test_a_curve_is_used_from_ten_cycles(monkeypatch, cycles, soc, returned, reason):
+    profile, battery = _measured(monkeypatch)
+    battery.data |= {
+        "battery_soc": soc,
+        "total_charging_energy": 5 * cycles,
+        "total_discharging_energy": 5 * cycles * returned,
+    }
+    assert profile.unusable_reason(battery, True) == reason
 
 
 def test_curve_of_one_way_only_has_nothing_to_compare(monkeypatch):
