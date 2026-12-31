@@ -8113,7 +8113,9 @@ class ChargeDischargeController:
             if surplus_power < self.deadband:
                 surplus_power = 0.0
             surplus_allocation = self._power_distribution._distribute_power_by_limits(
-                surplus_power, surplus_batteries, is_charging=True
+                surplus_power,
+                self._power_distribution.select_for_surplus(surplus_power, surplus_batteries),
+                is_charging=True,
             )
             for coordinator, power in surplus_allocation.items():
                 if power <= 0:

@@ -585,6 +585,7 @@ def _predictive_controller(state_holder, writes):
             _distribute_power_by_limits=lambda power, batteries, is_charging=None: {
                 battery: power / len(batteries) for battery in batteries
             },
+            select_for_surplus=lambda _power, batteries: batteries,
         ),
         coordinators=[coordinator],
         _phase_power_limiter=SimpleNamespace(enabled=False),
@@ -1055,6 +1056,30 @@ def test_predictive_target_battery_absorbs_measured_export_only():
         asyncio.run(controller._handle_predictive_grid_charging())
     assert [w for w in writes if w[0] is surplus][-1][1] == 0
     assert controller._predictive_surplus_power == 0.0
+
+
+def test_only_the_chosen_batteries_absorb_the_export():
+    writes = []
+    controller = _predictive_controller(
+        {"state": _state(-3000, datetime.now(timezone.utc))}, writes
+    )
+    buying = controller.coordinators[0]
+    first, second = (
+        type(buying)(name=name, driver=_FakeMarstekDriver(), data={"battery_soc": 38}, max_soc=100)
+        for name in ("first", "second")
+    )
+    controller.coordinators = [buying, first, second]
+    controller._get_available_batteries = (
+        lambda is_charging, ignore_predictive_target=False, **_kwargs: (
+            controller.coordinators if ignore_predictive_target else [buying]
+        )
+    )
+    controller._power_distribution.select_for_surplus = lambda _power, batteries: batteries[:1]
+
+    asyncio.run(controller._handle_predictive_grid_charging())
+
+    assert [w[1] > 0 for w in writes if w[0] is first] == [True]
+    assert [w[1] for w in writes if w[0] is second] == [0]
 
 
 def _phase_limited_after_cycle(assigned_w):

@@ -157,3 +157,14 @@ def charge_order(controller, batteries) -> list:
         c is not holder,
         _soc(c) - (TURN_TIE_SOC if c in active else 0),
     ))
+
+
+def surplus_order(controller, batteries, active) -> list:
+    """The order for the surplus beside a grid purchase, which holds the turns.
+
+    The named one, then the emptiest; one already taking surplus keeps its place.
+    """
+    named = _named(controller)
+    return sorted(batteries, key=lambda c: (
+        c.name != named, _soc(c) - (TURN_TIE_SOC if c in active else 0)
+    ))

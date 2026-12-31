@@ -347,3 +347,35 @@ def test_a_7_kw_and_a_2500_w_battery_both_fill(monkeypatch, clock, surplus_kwh, 
         spilled += max(0, watts - sum(split.values())) * 30 / 3_600_000
     assert [b.data["battery_soc"] for b in fleet.batteries] == [100, 100]
     assert spilled <= spilled_before + 0.1
+
+
+# ----------------------------------------------------------------------
+# surplus beside a grid purchase (#470)
+# ----------------------------------------------------------------------
+def _surplus(fleet, watts, batteries):
+    fleet.clock.t += 2.0
+    chosen = fleet.distribution.select_for_surplus(watts, batteries)
+    split = fleet.distribution._distribute_power_by_limits(watts, chosen, is_charging=True)
+    return {b.name: power for b, power in split.items()}
+
+
+def test_a_small_surplus_beside_a_purchase_goes_to_one_battery(monkeypatch, clock):
+    """100 W used to be 50 + 50 W, and the purchase's turn must not move."""
+    batteries = [_battery("buying", 40), _battery("a", 60), _battery("b", 60)]
+    fleet = _Fleet(monkeypatch, clock, batteries)
+    fleet.distribution._select_batteries_for_operation(2000, batteries[:1], is_charging=True)
+    assert fleet.controller._charge_turns.holder == "buying"
+
+    taken = [_surplus(fleet, watts, batteries[1:]) for watts in (100, 600, 100, 600, 100)]
+
+    assert taken == [{"a": 100}, {"a": 600}, {"a": 100}, {"a": 600}, {"a": 100}]
+    assert fleet.controller._charge_turns.holder == "buying"
+    assert fleet.controller._active_charge_batteries == batteries[:1]
+
+
+def test_a_large_surplus_beside_a_purchase_is_all_taken(monkeypatch, clock):
+    batteries = [_battery("a", 60), _battery("b", 50)]
+    fleet = _Fleet(monkeypatch, clock, batteries)
+    assert sum(_surplus(fleet, 4000, batteries).values()) == 4000
+    assert _surplus(fleet, 0, batteries) == {}
+    assert _surplus(fleet, 300, batteries) == {"b": 300}  # the emptiest starts again

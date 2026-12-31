@@ -33,7 +33,7 @@ from ..const import (
     MULTI_BATTERY_SELECTION_HOLD_SECONDS,
 )
 from ..tracking.power_profile import fixed_band
-from .charge_order import charge_ceiling_soc, charge_order, take_turn
+from .charge_order import charge_ceiling_soc, charge_order, surplus_order, take_turn
 from .residual_load import discharge_order_key, primary_coordinator
 
 if TYPE_CHECKING:
@@ -84,6 +84,8 @@ class PowerDistribution:
         # Since when the request has called for the battery named to discharge
         # last; None while it does not.
         self._last_join_wanted_since = None
+        # Batteries past their target taking surplus beside a grid purchase.
+        self._active_surplus_batteries: list = []
 
     def _is_battery_manual_owned(self, coordinator) -> bool:
         """Return whether a battery is outside automatic ownership."""
@@ -322,7 +324,31 @@ class PowerDistribution:
         limits = self._charge_limits(batteries)
         batteries = [c for c in batteries if limits[c] > 0]
         take_turn(self._controller, batteries)
-        batteries = charge_order(self._controller, batteries)
+        return self._as_many_as_fit(
+            power, charge_order(self._controller, batteries), limits, previous_active
+        )
+
+    def select_for_surplus(self, power: float, batteries: list) -> list:
+        """The batteries that take the surplus beside a grid purchase (#470).
+
+        As many as in any other charge, but the turns are left to the purchase.
+        """
+        previous, self._active_surplus_batteries = self._active_surplus_batteries, []
+        if power > 0:
+            batteries = [c for c in batteries if not self._is_outside_power_control(c)]
+            limits = self._charge_limits(batteries)
+            ordered = surplus_order(
+                self._controller, [c for c in batteries if limits[c] > 0], previous
+            )
+            self._active_surplus_batteries = self._as_many_as_fit(
+                power, ordered, limits, previous
+            )
+        return self._active_surplus_batteries
+
+    def _as_many_as_fit(
+        self, power: float, batteries: list, limits: dict, previous_active: list
+    ) -> list:
+        """The first of these, in order, that should share this power."""
         bands = self._charge_bands({c: limits[c] for c in batteries})
         count = self._charge_count(power, batteries, bands, limits)
         staying = self._charge_count(
