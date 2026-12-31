@@ -9,6 +9,7 @@ import pytest
 from custom_components.omnibattery.number import (
     ManualSetPowerNumber,
     MarstekVenusNumber,
+    SoftMaxChargeNumber,
     SoftSocLimitNumber,
 )
 from custom_components.omnibattery.infra.coordinator import (
@@ -347,3 +348,19 @@ async def test_the_same_max_charge_power_keeps_the_plan():
     await entity.async_set_native_value(500)
 
     controller.invalidate_predictive_plan.assert_not_called()
+
+
+@pytest.mark.parametrize(("value", "replans"), [(1800, 1), (2400, 0)])
+async def test_a_software_max_charge_power_rebuilds_the_plan_too(value, replans):
+    """D#1151: Zendure and Anker have no register for it; their slider re-plans as well."""
+    source, controller = _max_charge_entity(2400)
+    entity = object.__new__(SoftMaxChargeNumber)
+    entity.coordinator = source.coordinator
+    entity.coordinator.user_max_charge_power = 2400
+    entity.hass = source.hass
+    entity.async_write_ha_state = Mock()
+
+    await entity.async_set_native_value(value)
+
+    assert entity.coordinator.user_max_charge_power == value
+    assert controller.invalidate_predictive_plan.call_count == replans
