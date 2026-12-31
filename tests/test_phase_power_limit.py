@@ -244,6 +244,7 @@ def test_phase_safety_review_preserves_active_power_sign_convention(
         ),
         _coordinator_delivered_power=ChargeDischargeController._coordinator_delivered_power,
         _set_battery_power=_set_battery_power,
+        _last_commanded_net_sign={},
         _phase_safety_pending=True,
         grid_charging_active=grid_charging_active,
     )
@@ -258,6 +259,46 @@ def test_phase_safety_review_preserves_active_power_sign_convention(
     assert controller.previous_power == expected
     assert calls == [(battery, 1340, 0)]
     assert controller._phase_safety_pending is False
+
+
+@pytest.mark.parametrize(
+    ("last_order", "expected"),
+    [(0, {"ordered": 300, "own": 0}), (None, {"ordered": 420, "own": 420})],
+    ids=["ordered_to_idle", "no_order_yet"],
+)
+def test_phase_safety_review_leaves_alone_a_charge_nobody_ordered(last_order, expected):
+    """#1134: a Zendure under its min SOC charges by itself. Each phase reading made
+    that charge an order of ours, and the PD then cut it because the house imports.
+    Only before the first order may the measured power stand for the unknown one."""
+    ordered = FakeCoordinator("ordered", PHASE_L3)
+    ordered.commanded_charge_power = 300
+    own = FakeCoordinator("own", PHASE_L1)
+    own.data = {"battery_power": 540}
+    orders = {}
+
+    async def _set_battery_power(coordinator, charge, discharge):
+        assert discharge == 0
+        orders[coordinator.name] = charge
+
+    controller = SimpleNamespace(
+        coordinators=[ordered, own],
+        _phase_power_limiter=SimpleNamespace(enabled=True),
+        _power_distribution=SimpleNamespace(
+            _distribute_power_by_limits=lambda total, selected, is_charging: {
+                battery: total / len(selected) for battery in selected
+            },
+        ),
+        _coordinator_delivered_power=FakeController._coordinator_delivered_power,
+        _set_battery_power=_set_battery_power,
+        _signed_power_from_allocations=lambda charging, discharging: charging - discharging,
+        _last_commanded_net_sign={ordered: 1, own: last_order},
+        _phase_safety_pending=True,
+    )
+
+    asyncio.run(ChargeDischargeController._apply_phase_safety_review(controller))
+
+    assert orders == expected
+    assert controller.previous_power == sum(expected.values())
 
 
 def _capped_controller(controller):
@@ -291,6 +332,7 @@ def test_status_stays_limiting_while_a_cycle_keeps_the_capped_order():
     controller = _main_controller(holder, [])
     battery, limiter = _capped_controller(controller)
     controller.grid_charging_active = False
+    controller._last_commanded_net_sign = {}
     for name in ("_apply_phase_safety_review", "_signed_power_from_allocations"):
         setattr(controller, name,
                 getattr(ChargeDischargeController, name).__get__(controller))
