@@ -35,6 +35,7 @@
 - **No translation error in the log on every start** in Spanish, Catalan, German, French and Dutch.
 - **Dashboard: a status badge no longer moves text that fits** (PR#1154): in Chrome, a short text such as *Not running* could slide out of its badge, and a longer one could stay cut. Thanks to @JonavdBrink.
 - **SolarFlow 2400 Pro at min SOC next to another battery** (#1087): when the other one starts to discharge too, the panel power passed to the house no longer drops to a few watts. Thanks to @MarcusHo93.
+- **Three-phase protection leaves alone a charge the battery started by itself** (#1134): a Zendure recharging up to its minimum SOC could see that charge taken as Omnibattery's own order and then cut. Thanks to @Flash3dee.
 
 ## [2.1.1] - Unreleased
 
