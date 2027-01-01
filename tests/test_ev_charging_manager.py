@@ -1299,7 +1299,7 @@ def _plan_manager(monkeypatch, sim):
     return manager, sent
 
 
-def test_soc_returning_from_unavailable_replans_after_hold_with_real_replan(monkeypatch):
+async def test_soc_returning_from_unavailable_replans_after_hold_with_real_replan(monkeypatch):
     manager, _ = _plan_manager(monkeypatch, SimCharger())
     values = {"binary_sensor.plug": "on", "sensor.soc": "unknown"}
     manager.hass.states = SimpleNamespace(
@@ -1316,7 +1316,7 @@ def test_soc_returning_from_unavailable_replans_after_hold_with_real_replan(monk
     assert "k" in manager.plans
 
 
-def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monkeypatch):
+async def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monkeypatch):
     manager, _ = _plan_manager(monkeypatch, SimCharger())
     values = {"binary_sensor.plug": "on", "sensor.soc": "70"}
     manager.hass.states = SimpleNamespace(
@@ -1334,7 +1334,7 @@ def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monkeypatch
     assert manager.states["k"].soc_change_since is None
 
 
-def test_material_soc_change_replans_once_after_thirty_seconds(monkeypatch):
+async def test_material_soc_change_replans_once_after_thirty_seconds(monkeypatch):
     manager, _ = _plan_manager(monkeypatch, SimCharger())
     values = {"binary_sensor.plug": "on", "sensor.soc": "70"}
     manager.hass.states = SimpleNamespace(
