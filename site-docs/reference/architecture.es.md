@@ -193,6 +193,8 @@ Los archivos de plataforma de Home Assistant son consumidores ligeros de los dat
 
 ## Reglas para cambios arquitectónicos
 
+Toda adición o arreglo va donde el siguiente caso del mismo tipo cueste una entrada: un controlador, una entrada de registro o un campo que lee el código compartido.
+
 - Coloca protocolo, registro, punto de acceso, tema, escala y conversión de signo dentro de un controlador concreto o su cliente de transporte.
 - Registra una marca nueva solo en `drivers/registry.py`; no añadas una rama por marca o modelo al código compartido.
 - Expresa las diferencias de hardware compartidas mediante `DriverCapabilities` o ganchos semánticos del controlador.
@@ -200,3 +202,10 @@ Los archivos de plataforma de Home Assistant son consumidores ligeros de los dat
 - Mantén las decisiones de flota en `ChargeDischargeController` y `control/`; no hagas que un controlador elija la política del sistema.
 - Devuelve desconocido u omite una clave de telemetría cuando un valor no sea fiable. No sintetices cero para una medición válida que falta.
 - Añade planificación pura en `pricing/` o `tracking/` y un adaptador de ejecución solo donde sea necesario el estado de Home Assistant o el control del controlador.
+
+### Cargadores de VE
+
+- Describe una marca de cargador solo en `chargers/brands.py`: su integración de Home Assistant, la entidad de cada función y sus particularidades como campos de `ChargerBrand`.
+- Expresa el comportamiento de una marca como un campo que el código compartido lee para toda marca que lo defina, respondido por un método de `ChargerDriver` cuyo valor por defecto no cambia nada. El formulario de configuración, `chargers/entity_driver.py` y `control/ev_charging.py` nunca nombran una marca; `test_no_brand_branches.py` falla si lo hacen.
+- Reconoce un cargador ya guardado por la integración dueña de sus entidades, para que un campo nuevo llegue a los cargadores ya configurados sin reconfigurarlos.
+- Mantén `chargers/ocpp16.py` como un único controlador genérico: un apaño para una estación debe ser correcto para todas.

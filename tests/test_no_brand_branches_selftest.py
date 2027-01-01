@@ -73,6 +73,14 @@ def test_permanent_exceptions_are_rules():
     assert scan_python_source(mig, "other.py")
 
 
+def test_a_charger_brand_is_named_only_in_its_registry():
+    src = 'def f(cfg):\n    return cfg.get("integration") == "zaptec" or cfg["is_v2c"]\n'
+    assert _scan(src, "chargers/entity_driver.py") == Counter(
+        {"chargers/entity_driver.py:f:literal:zaptec": 1, "chargers/entity_driver.py:f:literal:v2c": 1})
+    assert not _scan(src, "chargers/brands.py")
+    assert not _scan('name = "Wallbox"', "chargers/flow.py")  # the common noun
+
+
 def test_js_scan_strips_comments():
     js = "// zendure\n/* anker\n */ const a = 'Solarbank'; const u = 'http://x'; // venus"
     assert scan_js_source(js, "frontend/p.js") == ["frontend/p.js:<js>:js:solarbank"]

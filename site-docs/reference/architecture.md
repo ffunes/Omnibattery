@@ -193,6 +193,8 @@ The Home Assistant platform files are thin consumers of coordinator data and dri
 
 ## Rules for architectural changes
 
+Every addition or fix goes where the next case of its kind costs one entry: a driver, a registry entry, or a field that shared code reads.
+
 - Put protocol, register, endpoint, topic, scaling, and sign conversion inside a concrete driver or its transport client.
 - Register a new brand only in `drivers/registry.py`; do not add a brand or model branch to shared code.
 - Express shared hardware differences through `DriverCapabilities` or semantic driver hooks.
@@ -200,3 +202,10 @@ The Home Assistant platform files are thin consumers of coordinator data and dri
 - Keep fleet decisions in `ChargeDischargeController` and `control/`; do not make a driver choose system policy.
 - Return unknown or omit a telemetry key when a value cannot be trusted. Do not synthesize zero for a valid missing measurement.
 - Add pure planning code under `pricing/` or `tracking/` and a runtime adapter only where Home Assistant state or controller ownership is required.
+
+### EV chargers
+
+- Describe a charger brand only in `chargers/brands.py`: its Home Assistant integration, the entity of each role, and its quirks as fields of `ChargerBrand`.
+- Express a brand's behaviour as a field that shared code reads for every brand that sets it, answered through a `ChargerDriver` method whose default changes nothing. The setup flow, `chargers/entity_driver.py` and `control/ev_charging.py` never name a brand; `test_no_brand_branches.py` fails when they do.
+- Recognise a stored charger by the integration that owns its entities, so a new field reaches chargers already set up without reconfiguring them.
+- Keep `chargers/ocpp16.py` one generic driver: a workaround for one station must be right for all of them.
