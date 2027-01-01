@@ -2862,6 +2862,63 @@
       "ac_offgrid_power": {
         "name": "Potència AC Offgrid"
       },
+      "pv_power": {
+        "name": "Potència FV"
+      },
+      "power_setpoint": {
+        "name": "Consigna de potència"
+      },
+      "plus_power_range_start": {
+        "name": "Inici del rang de potència"
+      },
+      "plus_power_range_end": {
+        "name": "Final del rang de potència"
+      },
+      "plus_inverter1_power": {
+        "name": "Potència de l'inversor 1"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Consigna de l'inversor 1"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Energia de càrrega de l'inversor 1"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Energia de descàrrega de l'inversor 1"
+      },
+      "pv_energy_l1": {
+        "name": "Energia FV L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Potència de l'inversor 2"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Consigna de l'inversor 2"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Energia de càrrega de l'inversor 2"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Energia de descàrrega de l'inversor 2"
+      },
+      "pv_energy_l2": {
+        "name": "Energia FV L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Potència de l'inversor 3"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Consigna de l'inversor 3"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Energia de càrrega de l'inversor 3"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Energia de descàrrega de l'inversor 3"
+      },
+      "pv_energy_l3": {
+        "name": "Energia FV L3"
+      },
       "mppt1_power": {
         "name": "Potència MPPT1"
       },
@@ -3471,6 +3528,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch Active"
+      },
+      "plus_battery_full": {
+        "name": "Bateria plena"
+      },
+      "plus_battery_empty": {
+        "name": "Bateria buida"
+      },
+      "plus_standby": {
+        "name": "En espera"
+      },
+      "plus_error": {
+        "name": "Error"
+      },
+      "plus_grid_directives_active": {
+        "name": "Directives de xarxa actives"
       },
       "indevolt_meter_connected": {
         "name": "Comptador Indevolt connectat"

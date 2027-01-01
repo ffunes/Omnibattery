@@ -2860,6 +2860,63 @@
       "ac_offgrid_power": {
         "name": "AC Offgrid Power"
       },
+      "pv_power": {
+        "name": "PV Power"
+      },
+      "power_setpoint": {
+        "name": "Power Setpoint"
+      },
+      "plus_power_range_start": {
+        "name": "Power Range Start"
+      },
+      "plus_power_range_end": {
+        "name": "Power Range End"
+      },
+      "plus_inverter1_power": {
+        "name": "Inverter 1 Power"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Inverter 1 Setpoint"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Inverter 1 Charging Energy"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Inverter 1 Discharging Energy"
+      },
+      "pv_energy_l1": {
+        "name": "PV Energy L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Inverter 2 Power"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Inverter 2 Setpoint"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Inverter 2 Charging Energy"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Inverter 2 Discharging Energy"
+      },
+      "pv_energy_l2": {
+        "name": "PV Energy L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Inverter 3 Power"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Inverter 3 Setpoint"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Inverter 3 Charging Energy"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Inverter 3 Discharging Energy"
+      },
+      "pv_energy_l3": {
+        "name": "PV Energy L3"
+      },
       "mppt1_power": {
         "name": "MPPT1 Power"
       },
@@ -3469,6 +3526,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch Active"
+      },
+      "plus_battery_full": {
+        "name": "Battery Full"
+      },
+      "plus_battery_empty": {
+        "name": "Battery Empty"
+      },
+      "plus_standby": {
+        "name": "Standby"
+      },
+      "plus_error": {
+        "name": "Error"
+      },
+      "plus_grid_directives_active": {
+        "name": "Grid Directives Active"
       },
       "indevolt_meter_connected": {
         "name": "Indevolt Meter Connected"

@@ -2862,6 +2862,63 @@
       "ac_offgrid_power": {
         "name": "AC-Offgrid-Leistung"
       },
+      "pv_power": {
+        "name": "PV-Leistung"
+      },
+      "power_setpoint": {
+        "name": "Leistungssollwert"
+      },
+      "plus_power_range_start": {
+        "name": "Leistungsbereich Anfang"
+      },
+      "plus_power_range_end": {
+        "name": "Leistungsbereich Ende"
+      },
+      "plus_inverter1_power": {
+        "name": "Leistung Wechselrichter 1"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Sollwert Wechselrichter 1"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Ladeenergie Wechselrichter 1"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Entladeenergie Wechselrichter 1"
+      },
+      "pv_energy_l1": {
+        "name": "PV-Energie L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Leistung Wechselrichter 2"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Sollwert Wechselrichter 2"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Ladeenergie Wechselrichter 2"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Entladeenergie Wechselrichter 2"
+      },
+      "pv_energy_l2": {
+        "name": "PV-Energie L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Leistung Wechselrichter 3"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Sollwert Wechselrichter 3"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Ladeenergie Wechselrichter 3"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Entladeenergie Wechselrichter 3"
+      },
+      "pv_energy_l3": {
+        "name": "PV-Energie L3"
+      },
       "mppt1_power": {
         "name": "MPPT1-Leistung"
       },
@@ -3471,6 +3528,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch Active"
+      },
+      "plus_battery_full": {
+        "name": "Batterie voll"
+      },
+      "plus_battery_empty": {
+        "name": "Batterie leer"
+      },
+      "plus_standby": {
+        "name": "Standby"
+      },
+      "plus_error": {
+        "name": "Fehler"
+      },
+      "plus_grid_directives_active": {
+        "name": "Netzvorgabe aktiv"
       },
       "indevolt_meter_connected": {
         "name": "Indevolt-Zähler verbunden"

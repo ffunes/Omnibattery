@@ -42,15 +42,31 @@ STEP_RECONFIGURE = "reconfigure_battery_sessy"
 
 _SESSY_MAX_CHARGE_POWER_W = 2200
 _SESSY_MAX_DISCHARGE_POWER_W = 1700
+# Both ways: three inverters of 2,000 W continuous.
+_SESSY_PLUS_MAX_POWER_W = 6000
+
+# Stored model, detected when the connection is checked. A battery without it is
+# the original Sessy.
+CONF_SESSY_MODEL = "sessy_model"
+SESSY_MODEL_ORIGINAL = "sessy"
+SESSY_MODEL_PLUS = "sessy_plus"
 
 _PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
-async def _probe(host: str, port: int, username: str, password: str) -> bool:
+async def _probe(host: str, port: int, username: str, password: str) -> str | None:
+    """The model that answers at ``host``, or None when the connection fails."""
     from .sessy import SessyLocalDriver  # local: sessy.py imports this module
 
     _LOGGER.info("Probing Sessy device at %s:%s", host, port)
     return await SessyLocalDriver.probe(host, port, username, password)
+
+
+def _model_data(model: str | None, current: dict) -> dict:
+    """The model to store. The original Sessy only needs it to replace a stored one."""
+    if model == SESSY_MODEL_PLUS:
+        return {CONF_SESSY_MODEL: SESSY_MODEL_PLUS}
+    return {CONF_SESSY_MODEL: SESSY_MODEL_ORIGINAL} if CONF_SESSY_MODEL in current else {}
 
 
 async def _connection(flow, user_input: dict[str, Any] | None, ctx: SetupContext) -> FlowResult | dict:
@@ -65,7 +81,7 @@ async def _connection(flow, user_input: dict[str, Any] | None, ctx: SetupContext
         port = int(user_input.get(CONF_PORT, 80))
         username = user_input[CONF_USERNAME]
         password = user_input[CONF_PASSWORD]
-        if await _probe(host, port, username, password):
+        if model := await _probe(host, port, username, password):
             return {
                 CONF_NAME: user_input[CONF_NAME],
                 CONF_HOST: host,
@@ -73,6 +89,7 @@ async def _connection(flow, user_input: dict[str, Any] | None, ctx: SetupContext
                 CONF_USERNAME: username,
                 CONF_PASSWORD: password,
                 "brand": "sessy",
+                **_model_data(model, current),
             }
         errors["base"] = "cannot_connect"
 
@@ -111,7 +128,8 @@ async def _reconfigure(flow, user_input: dict[str, Any] | None, ctx: SetupContex
         new_port = int(user_input.get(CONF_PORT, 80))
         username = user_input[CONF_USERNAME]
         password = user_input[CONF_PASSWORD]
-        if not await _probe(new_host, new_port, username, password):
+        model = await _probe(new_host, new_port, username, password)
+        if not model:
             errors["base"] = "cannot_connect"
         else:
             old_host = current.get(CONF_HOST)
@@ -127,6 +145,7 @@ async def _reconfigure(flow, user_input: dict[str, Any] | None, ctx: SetupContex
                 CONF_USERNAME: username,
                 CONF_PASSWORD: password,
                 "brand": "sessy",
+                **_model_data(model, current),
             }
 
     return flow.async_show_form(
@@ -145,14 +164,19 @@ async def _reconfigure(flow, user_input: dict[str, Any] | None, ctx: SetupContex
 
 class _SessySetup(DriverSetup):
     async def reprobe(self, hass: Any, battery_config: dict, host: str) -> bool:
-        return await _probe(
+        model = await _probe(
             host,
             battery_config.get(CONF_PORT),
             battery_config.get(CONF_USERNAME, ""),
             battery_config.get(CONF_PASSWORD, ""),
         )
+        # Another Sessy at the new address must be the same model.
+        stored_plus = battery_config.get(CONF_SESSY_MODEL) == SESSY_MODEL_PLUS
+        return bool(model) and (model == SESSY_MODEL_PLUS) == stored_plus
 
     def power_ceilings(self, battery_data: dict) -> tuple[int, int]:
+        if battery_data.get(CONF_SESSY_MODEL) == SESSY_MODEL_PLUS:
+            return _SESSY_PLUS_MAX_POWER_W, _SESSY_PLUS_MAX_POWER_W
         return _SESSY_MAX_CHARGE_POWER_W, _SESSY_MAX_DISCHARGE_POWER_W
 
     def limits_schema(self, battery_data: dict, base_fields: dict, ctx: SetupContext) -> dict:

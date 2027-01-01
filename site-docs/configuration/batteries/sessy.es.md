@@ -47,3 +47,12 @@ El estado de carga (SOC), potencia, temperatura, energía y lectura FV del dispo
     La estrategia y el objetivo de potencia de Sessy se controlan mediante su API local autenticada. No tiene registros de modo forzado como Marstek, escrituras de SOC de hardware, reducción gradual por tensión de celda ni telemetría de equilibrio de celdas.
 
     Para controles compartidos en tiempo de ejecución y límites del sistema, consulta [Elige la conexión de tu batería](index.md).
+
+## Sessy Plus
+
+Elige **Sessy** como marca y sigue los mismos pasos, con el nombre de usuario y la contraseña locales de la Sessy Plus. Omnibattery reconoce la Plus por su número de serie, que empieza por **S**.
+
+- **Potencia:** hasta `6,000 W` en ambos sentidos. La Sessy Plus elige cuántos de sus tres inversores usa, con menos pérdidas a baja potencia.
+- **Protección trifásica:** elige **Trifásica (L1 + L2 + L3)** como fase de la batería. Cada orden se reparte entonces por igual entre los tres inversores, uno por fase. Consulta [Protección trifásica](../three-phase.md).
+- **La vigilancia de la conexión a la red de la propia Sessy:** desactívala en los ajustes de la Sessy cuando uses la protección trifásica de Omnibattery. Con las dos activas se corrigen entre sí y la potencia por fase oscila.
+- **Totales de energía:** se leen de la batería cuando su firmware tiene contadores de energía; si no, se calculan a partir de la potencia de la batería.

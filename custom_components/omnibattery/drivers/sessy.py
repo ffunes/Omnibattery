@@ -23,7 +23,7 @@ from .base import (
     SetpointResult,
     TelemetrySnapshot,
 )
-from .sessy_flow import SESSY_SETUP
+from .sessy_flow import CONF_SESSY_MODEL, SESSY_MODEL_ORIGINAL, SESSY_MODEL_PLUS, SESSY_SETUP
 
 _LOGGER = logging.getLogger(__name__)
 _HTTP_TIMEOUT = aiohttp.ClientTimeout(total=10)
@@ -32,6 +32,9 @@ _HTTP_ATTEMPTS = 2
 _HTTP_RETRY_DELAY_S = 0.05
 _API_STRATEGY = "POWER_STRATEGY_API"
 _API_AUTH_CHECK = "/api/v1/power/active_strategy"
+_SYSTEM_INFO_PATH = "/api/v1/system/info"
+_PLUS_SERIAL_PREFIX = "S"
+_UNKNOWN_SERIAL = "UNKNOWN"
 _MAX_CHARGE_POWER_W = 2200
 _MAX_DISCHARGE_POWER_W = 1700
 
@@ -72,6 +75,10 @@ class SessyLocalDriver(BatteryDriver):
 
     @classmethod
     def from_config(cls, battery_config, context: DriverContext) -> "SessyLocalDriver":
+        if cls is SessyLocalDriver and battery_config.get(CONF_SESSY_MODEL) == SESSY_MODEL_PLUS:
+            from .sessy_plus import SessyPlusDriver  # local: sessy_plus.py imports this module
+
+            return SessyPlusDriver.from_config(battery_config, context)
         return cls(
             battery_config["host"],
             port=battery_config["port"],
@@ -93,6 +100,7 @@ class SessyLocalDriver(BatteryDriver):
         session: Optional[aiohttp.ClientSession] = None,
     ) -> None:
         self._base_url = f"http://{host}" + (f":{port}" if port != 80 else "")
+        self._username = username
         self._headers = (
             {"Authorization": aiohttp.BasicAuth(username, password).encode()}
             if username or password
@@ -312,6 +320,48 @@ class SessyLocalDriver(BatteryDriver):
                     _LOGGER.warning("Sessy GET %s failed: %s", path, exc)
                 return None
 
+    async def _probe_json(self, path: str) -> tuple[Optional[int], Optional[dict]]:
+        """GET an endpoint that may not exist: (HTTP status, JSON object).
+
+        The status is None when nothing usable came back (timeout, connection
+        error, invalid JSON), so the caller can tell "not there" from "no answer".
+        """
+        for attempt in range(_HTTP_ATTEMPTS):
+            try:
+                async with self._ensure_session().get(
+                    self._base_url + path, timeout=_HTTP_TIMEOUT
+                ) as response:
+                    if response.status == 401:
+                        self._log_auth_failure(f"GET {path} returned HTTP 401")
+                    if response.status != 200:
+                        return response.status, None
+                    body = await response.json(content_type=None)
+                    return 200, body if isinstance(body, dict) else None
+            except (asyncio.TimeoutError, aiohttp.ClientError, ValueError) as exc:
+                if attempt + 1 < _HTTP_ATTEMPTS:
+                    await self._reset_owned_session()
+                    await asyncio.sleep(_HTTP_RETRY_DELAY_S)
+                    continue
+                _LOGGER.debug("Sessy GET %s failed: %s", path, exc)
+        return None, None
+
+    async def is_sessy_plus(self) -> Optional[bool]:
+        """Whether the serial number is a Sessy Plus one (``S...``); None without an answer.
+
+        A failed request must not count as "no": the battery would then be set
+        up as the original Sessy. The username is the serial number too, so it
+        is used when the battery does not report one (as ``sessypy`` does).
+        """
+        status, info = await self._probe_json(_SYSTEM_INFO_PATH)
+        if status == 404:
+            return False
+        if info is None:
+            return None
+        serial = str(info.get("self_serial") or "").strip().upper()
+        if not serial or serial == _UNKNOWN_SERIAL:
+            serial = self._username.strip().upper()
+        return serial.startswith(_PLUS_SERIAL_PREFIX)
+
     async def _get_status(self) -> Optional[dict]: return await self._get_json("/api/v1/power/status")
 
     async def _post_json(self, path: str, body: dict) -> bool:
@@ -348,7 +398,22 @@ class SessyLocalDriver(BatteryDriver):
     @classmethod
     async def probe(
         cls, host: str, port: int = 80, username: str = "", password: str = ""
-    ) -> bool:
+    ) -> Optional[str]:
+        """The model that answers at ``host``, or None when the connection fails."""
         driver = cls(host, port=port, username=username, password=password)
-        try: return await driver.connect()
-        finally: await driver.close()
+        try:
+            is_plus = await driver.is_sessy_plus()
+            if is_plus is None:
+                return None
+            if not is_plus:
+                # connect() reads /api/v1/power/status, so another device fails here.
+                return SESSY_MODEL_ORIGINAL if await driver.connect() else None
+        finally:
+            await driver.close()
+        from .sessy_plus import SessyPlusDriver  # local: sessy_plus.py imports this module
+
+        plus = SessyPlusDriver(host, port=port, username=username, password=password)
+        try:
+            return SESSY_MODEL_PLUS if await plus.connect() else None
+        finally:
+            await plus.close()

@@ -2862,6 +2862,63 @@
       "ac_offgrid_power": {
         "name": "Puissance CA Hors Réseau"
       },
+      "pv_power": {
+        "name": "Puissance PV"
+      },
+      "power_setpoint": {
+        "name": "Consigne de puissance"
+      },
+      "plus_power_range_start": {
+        "name": "Début de la plage de puissance"
+      },
+      "plus_power_range_end": {
+        "name": "Fin de la plage de puissance"
+      },
+      "plus_inverter1_power": {
+        "name": "Puissance de l'onduleur 1"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Consigne de l'onduleur 1"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 1"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 1"
+      },
+      "pv_energy_l1": {
+        "name": "Énergie PV L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Puissance de l'onduleur 2"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Consigne de l'onduleur 2"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 2"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 2"
+      },
+      "pv_energy_l2": {
+        "name": "Énergie PV L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Puissance de l'onduleur 3"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Consigne de l'onduleur 3"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Énergie de charge de l'onduleur 3"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Énergie de décharge de l'onduleur 3"
+      },
+      "pv_energy_l3": {
+        "name": "Énergie PV L3"
+      },
       "mppt1_power": {
         "name": "Puissance MPPT1"
       },
@@ -3471,6 +3528,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch Active"
+      },
+      "plus_battery_full": {
+        "name": "Batterie pleine"
+      },
+      "plus_battery_empty": {
+        "name": "Batterie vide"
+      },
+      "plus_standby": {
+        "name": "Veille"
+      },
+      "plus_error": {
+        "name": "Erreur"
+      },
+      "plus_grid_directives_active": {
+        "name": "Directives réseau actives"
       },
       "indevolt_meter_connected": {
         "name": "Compteur Indevolt connecté"

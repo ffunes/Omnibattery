@@ -2862,6 +2862,63 @@
       "ac_offgrid_power": {
         "name": "AC Off-grid Vermogen"
       },
+      "pv_power": {
+        "name": "PV-vermogen"
+      },
+      "power_setpoint": {
+        "name": "Vermogenssetpoint"
+      },
+      "plus_power_range_start": {
+        "name": "Vermogensbereik begin"
+      },
+      "plus_power_range_end": {
+        "name": "Vermogensbereik einde"
+      },
+      "plus_inverter1_power": {
+        "name": "Vermogen omvormer 1"
+      },
+      "plus_inverter1_setpoint": {
+        "name": "Setpoint omvormer 1"
+      },
+      "inverter_1_charging_energy": {
+        "name": "Laadenergie omvormer 1"
+      },
+      "inverter_1_discharging_energy": {
+        "name": "Ontlaadenergie omvormer 1"
+      },
+      "pv_energy_l1": {
+        "name": "PV-energie L1"
+      },
+      "plus_inverter2_power": {
+        "name": "Vermogen omvormer 2"
+      },
+      "plus_inverter2_setpoint": {
+        "name": "Setpoint omvormer 2"
+      },
+      "inverter_2_charging_energy": {
+        "name": "Laadenergie omvormer 2"
+      },
+      "inverter_2_discharging_energy": {
+        "name": "Ontlaadenergie omvormer 2"
+      },
+      "pv_energy_l2": {
+        "name": "PV-energie L2"
+      },
+      "plus_inverter3_power": {
+        "name": "Vermogen omvormer 3"
+      },
+      "plus_inverter3_setpoint": {
+        "name": "Setpoint omvormer 3"
+      },
+      "inverter_3_charging_energy": {
+        "name": "Laadenergie omvormer 3"
+      },
+      "inverter_3_discharging_energy": {
+        "name": "Ontlaadenergie omvormer 3"
+      },
+      "pv_energy_l3": {
+        "name": "PV-energie L3"
+      },
       "mppt1_power": {
         "name": "MPPT1-Vermogen"
       },
@@ -3471,6 +3528,21 @@
     "binary_sensor": {
       "dispatch_active": {
         "name": "Dispatch actief"
+      },
+      "plus_battery_full": {
+        "name": "Batterij vol"
+      },
+      "plus_battery_empty": {
+        "name": "Batterij leeg"
+      },
+      "plus_standby": {
+        "name": "Stand-by"
+      },
+      "plus_error": {
+        "name": "Fout"
+      },
+      "plus_grid_directives_active": {
+        "name": "Netopdracht actief"
       },
       "indevolt_meter_connected": {
         "name": "Indevolt-meter verbonden"
