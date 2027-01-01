@@ -87,6 +87,7 @@ def _controller(**kw):
 @pytest.mark.parametrize("change", [
     {"predictive_charging_mode": "time_slot"},
     {"predictive_charging_enabled": False},
+    {"predictive_charging_overridden": True},
     {"_last_decision_data": {"planner": "allocator"}},
     {"_dp_eval_rows": None},
     {"_dp_eval_anchor": None},
