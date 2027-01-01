@@ -46,6 +46,7 @@ from ..control.ev_charging import (
     vehicles_of,
 )
 from .base import STATUS_UNAVAILABLE
+from .brands import brand_of
 from .entity_driver import _float
 from .setup import BACKEND_ENTITY, BACKEND_OCPP16
 
@@ -94,75 +95,22 @@ _AVOID = (
 )
 
 
-# Known integrations, read from their source in 2026-12: role -> (entity domain, the key the
-# integration gives the entity), so nothing is guessed. A role left out stays empty: the word
-# match is not used for them. "switch_inverted": its only switch pauses (on = paused).
-# Left out on purpose: Wallbox's status ("Ready" there is a charger with no car) and the
-# per-phase current sensors, which no single field can take.
-_KNOWN: dict[str, dict[str, Any]] = {
-    "v2c": {
-        "current_entity": ("number", "intensity"), "power_sensor": ("sensor", "charge_power"),
-        "switch_entity": ("switch", "paused"), "switch_inverted": True,
-        "status_sensor": ("binary_sensor", "connected"),
-        "session_energy_sensor": ("sensor", "charge_energy"),
-    },
-    "wallbox": {
-        "current_entity": ("number", "maximum_charging_current"),
-        "power_sensor": ("sensor", "charging_power"), "switch_entity": ("switch", "pause_resume"),
-        "session_energy_sensor": ("sensor", "added_energy"),
-    },
-    "peblar": {
-        "current_entity": ("number", "charge_current_limit"), "power_sensor": ("sensor", "power_total"),
-        "switch_entity": ("switch", "charge"), "status_sensor": ("sensor", "cp_state"),
-        "current_sensor": ("sensor", "current_total"),
-        "session_energy_sensor": ("sensor", "energy_session"),
-    },
-    # The charger's own maximum: "available_current" is the installation's, and writes to it fail.
-    "zaptec": {
-        "current_entity": ("number", "charger_max_current"),
-        "power_sensor": ("sensor", "total_charge_power"),
-        "switch_entity": ("switch", "charger_operation_mode"),
-        "status_sensor": ("sensor", "charger_operation_mode"),
-        "session_energy_sensor": ("sensor", "total_charge_power_session"),
-    },
-    "alfen_wallbox": {
-        "current_entity": ("number", "main_normal_max_current_socket_1"),
-        "power_sensor": ("sensor", "active_power_total_socket_1"),
-        "status_sensor": ("sensor", "status_socket_1"),
-        "session_energy_sensor": ("sensor", "session_energy"),
-    },
-}
 # Checked on a real charger through its integration: their setup does not show the entity
 # fields. None yet: until then the fields come filled in for the user to check.
 _VERIFIED: frozenset[str] = frozenset()
 
 
 def _known_entities(entries) -> dict[str, Any] | None:
-    """The roles of a known integration's device, each found by its key; None for any other."""
-    platform = next((p for p in (getattr(e, "platform", None) for e in entries) if p in _KNOWN), None)
-    if platform is None:
+    """The roles of a registered brand's device, each found by its key; None for any other."""
+    brand = brand_of(entries)
+    if brand is None:
         return None
-    table = _KNOWN[platform]
-    own = [
-        e for e in entries
-        if getattr(e, "platform", None) == platform and not getattr(e, "disabled_by", None)
-    ]
     found: dict[str, Any] = dict.fromkeys(_ROLES)
     for role in _ROLES:
-        if role not in table:
-            continue
-        domain, key = table[role]
-        same = [e for e in own if e.entity_id.split(".")[0] == domain]
-        # By translation key; the unique id carries the key where the integration sets none.
-        hits = [e for e in same if e.translation_key == key] or [
-            e for e in same
-            if str(e.unique_id or "").endswith((f"_{key}", f"-{key}"))
-            or str(e.unique_id or "").startswith(f"{key}-")
-        ]
-        if len(hits) == 1:
-            found[role] = hits[0].entity_id
-    found["switch_inverted"] = bool(table.get("switch_inverted") and found["switch_entity"])
-    found["integration"] = platform
+        if role in brand.roles:
+            found[role] = brand.find(entries, *brand.roles[role])
+    found["switch_inverted"] = bool(brand.switch_inverted and found["switch_entity"])
+    found["integration"] = brand.integration
     return found
 
 

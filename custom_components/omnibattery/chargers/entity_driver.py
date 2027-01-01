@@ -26,6 +26,7 @@ from .base import (
     ChargerDriver,
     ChargerTelemetry,
 )
+from .brands import InstalledBrand
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,9 +118,10 @@ def normalize_status(raw: str | None, power_w: float | None) -> tuple[str, bool]
 
 
 class EntityChargerDriver(ChargerDriver):
-    def __init__(self, hass, config: dict) -> None:
+    def __init__(self, hass, config: dict, brand: InstalledBrand | None = None) -> None:
         self.hass = hass
         self._cfg = config
+        self._brand = brand  # None: an integration the registry does not know
 
     def capabilities(self) -> ChargerCapabilities:
         cfg = self._cfg
@@ -198,6 +200,15 @@ class EntityChargerDriver(ChargerDriver):
         switch = self._cfg.get("switch_entity")
         current = self.hass.states.get(switch) if switch else None
         return current is not None and current.state == self._stopped_state()
+
+    def stop_blocks_authorization(self) -> bool:
+        found = self._brand
+        if found is None or not found.brand.stop_blocks_authorization or not found.authorized_sensor:
+            return False
+        # Only "off" is a session waiting to be authorised: "unknown" is a
+        # charger that asks for none, and a missing reading proves nothing.
+        authorized = self.hass.states.get(found.authorized_sensor)
+        return authorized is not None and authorized.state == "off" and self.stopped()
 
     async def pause(self) -> ChargerCommandResult:
         switch = self._cfg.get("switch_entity")

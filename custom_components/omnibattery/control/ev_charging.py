@@ -159,6 +159,7 @@ class ChargerState:
     paused: bool = False               # the last accepted order was a pause
     paused_at: datetime | None = None  # when our pause stopped a running order
     resumed_at: datetime | None = None  # our last start order
+    auth_released: bool = False        # this session's stop was lifted so it can be authorised
     settle_until: datetime | None = None
     in_flight: bool = False
     failures: int = 0
@@ -985,6 +986,7 @@ class EVChargingManager:
             if plugged_now:
                 # A new session runs on the charger's default: re-assert ours.
                 state.sent_a = state.sent_at = None
+                state.auth_released = False
             wants_plan = mode == MODE_CHEAP or bool(cfg.get("guarantee_departure"))
             stale = state.planned_at is None or now - state.planned_at >= REPLAN_EVERY
             # the car was identified, or it is another one: the amount changed
@@ -1244,7 +1246,13 @@ class EVChargingManager:
         """One order; ``now`` is the cycle clock, so intervals stay on one clock."""
         state = self.states[key]
         try:
-            if target <= 0:
+            if target <= 0 and not state.auth_released and driver.stop_blocks_authorization():
+                # A stop left by the last session keeps this one from being
+                # authorised (D#1136): lift it, once per session. The car starts
+                # when it is authorised, and the pause it then ignores is sent again.
+                result = await asyncio.wait_for(driver.resume(), COMMAND_TIMEOUT_S)
+                state.auth_released = result.accepted
+            elif target <= 0:
                 result = await asyncio.wait_for(driver.pause(), COMMAND_TIMEOUT_S)
             else:
                 # A car that is charging needs no resume, and a Zaptec rejects

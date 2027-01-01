@@ -751,6 +751,106 @@ async def test_a_start_is_not_repeated_while_the_switch_is_unavailable(monkeypat
     assert calls.count("turn_on") == 1
 
 
+class _AuthWallbox(_Wallbox):
+    """A Zaptec that asks for authorisation (D#1136). A start on a session not
+    authorised only takes it to "waiting", where its switch is unavailable and
+    Home Assistant skips every order; once authorised the car starts by itself."""
+
+    _ENTITY = {**_Wallbox._ENTITY, "authorized": "binary_sensor.a", "status": "sensor.m"}
+
+    def __init__(self):
+        from custom_components.omnibattery.chargers.brands import BRANDS, InstalledBrand
+
+        super().__init__(zaptec=True)
+        self._attrs.update(authorized={}, status={})
+        self.driver._cfg["status_sensor"] = "sensor.m"
+        self.driver._brand = InstalledBrand(BRANDS["zaptec"], "binary_sensor.a")
+        self.plug_in()
+
+    def plug_in(self):
+        """A car arrives: the charger is still held by the last session's stop."""
+        self.charging = False
+        self.reads(authorized="off", status="connected_finished", switch="off", power=0)
+
+    def unplug(self):
+        self.charging = False
+        self.reads(authorized="off", status="disconnected", switch="unavailable", power=0)
+
+    def authorise(self):
+        self.charging = True
+        self.reads(authorized="on", status="connected_charging", switch="on", power=1381)
+
+    async def _call(self, domain, service, data, blocking=True):
+        if domain == "switch" and self.states["switch.s"].state == "unavailable":
+            return                                       # Home Assistant skips the order
+        waiting = service == "turn_on" and self.states["binary_sensor.a"].state == "off"
+        if waiting and not self.refuse_starts:
+            self.calls.append((service, None))
+            self.reads(status="connected_requesting", switch="unavailable")
+            return
+        await super()._call(domain, service, data, blocking)
+        if service == "turn_off":
+            self.reads(status="connected_finished", power=0)
+
+
+async def test_a_stop_left_by_the_last_session_is_lifted_until_the_car_is_authorised(monkeypatch):
+    """D#1136, a Zaptec that asks for authorisation: the stop of the last
+    session outlives it, and a stopped charger offers no authorisation. The
+    car could not be authorised, so it never charged."""
+    box = _AuthWallbox()
+    manager = _in_control(monkeypatch, box)
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF   # not its hour yet
+    for second in range(0, 1500, 5):                          # past two renewals of the pause
+        await _cycle(manager, box, second)
+    assert box.calls == [("turn_on", None)]                   # lifted once, then left waiting
+    box.authorise()                                           # the car starts by itself
+    for second in range(1500, 3000, 5):
+        await _cycle(manager, box, second)
+    # Stopped until its hour; an authorised session keeps its stop.
+    assert box.calls == [("turn_on", None), ("turn_off", None)] and not box.charging
+    assert manager.states["k"].failures == 0
+
+
+async def test_the_stop_is_lifted_again_for_the_next_session(monkeypatch):
+    box = _AuthWallbox()
+    manager = _in_control(monkeypatch, box)
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF
+    for second in range(0, 90, 5):
+        if second == 30:
+            box.unplug()                                 # left without being authorised
+        if second == 60:
+            box.plug_in()
+        await _cycle(manager, box, second)
+    assert box.calls == [("turn_on", None)] * 2
+
+
+async def test_a_lift_the_charger_refuses_is_sent_again(monkeypatch):
+    box = _AuthWallbox()
+    box.refuse_starts = 1
+    manager = _in_control(monkeypatch, box)
+    manager.entry.data["chargers"][0]["mode"] = ev.MODE_OFF
+    for second in range(0, 120, 5):
+        await _cycle(manager, box, second)
+    assert box.calls == [("turn_on", None)] * 2
+    assert box.states["sensor.m"].state == "connected_requesting"
+
+
+@pytest.mark.parametrize("authorized,switch,blocks", [
+    ("off", "off", True),            # stopped, and the session still waits to be authorised
+    ("on", "off", False),            # authorised: the stop is ours to keep
+    ("unknown", "off", False),       # a charger that asks for no authorisation
+    ("off", "unavailable", False),   # already waiting: nothing holds it
+])
+def test_only_a_stopped_session_not_authorised_has_its_stop_lifted(authorized, switch, blocks):
+    box = _AuthWallbox()
+    box.reads(authorized=authorized, switch=switch)
+    assert box.driver.stop_blocks_authorization() is blocks
+
+
+def test_a_charger_of_an_integration_not_in_the_registry_keeps_its_stop():
+    assert _Wallbox().driver.stop_blocks_authorization() is False
+
+
 @pytest.mark.parametrize("inverted,reads,stopped", [
     (False, "off", True), (False, "on", False), (False, "unavailable", False),
     (True, "on", True), (True, "off", False),

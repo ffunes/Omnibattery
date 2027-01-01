@@ -59,7 +59,7 @@ Also note the charger's phases, its maximum current, and, for a single-phase cha
 When it works, the form shows the entities already filled in: check them before saving. None of the five integrations in the first row has been checked yet on a real charger, so tell us in the Feature Ideas discussion how yours goes.
 
 - **V2C**: its only switch pauses the session (on = paused). Omnibattery fills it in and drives it the other way round.
-- **Zaptec**: pick the *charger* device, not the installation. The current Omnibattery changes is *Charger max current*; *Available current* belongs to the installation.
+- **Zaptec**: pick the *charger* device, not the installation. The current Omnibattery changes is *Charger max current*; *Available current* belongs to the installation. If yours asks for authorisation, authorise after plugging in as always: the car starts for a few seconds and Omnibattery then stops it until its hour.
 
 ## How to enable it
 

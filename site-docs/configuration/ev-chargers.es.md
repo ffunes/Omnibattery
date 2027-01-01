@@ -59,7 +59,7 @@ Anota también las fases del cargador, su corriente máxima y, si es monofásico
 Cuando sirve, el formulario enseña las entidades ya rellenas: revísalas antes de guardar. Ninguna de las cinco integraciones de la primera fila se ha probado todavía en un cargador real, así que cuéntanos en la discusión de Feature Ideas cómo va la tuya.
 
 - **V2C**: su único interruptor pausa la sesión (encendido = en pausa). Omnibattery lo rellena y lo maneja al revés.
-- **Zaptec**: elige el dispositivo del *cargador*, no el de la instalación. La corriente que cambia Omnibattery es *Charger max current*; *Available current* es de la instalación.
+- **Zaptec**: elige el dispositivo del *cargador*, no el de la instalación. La corriente que cambia Omnibattery es *Charger max current*; *Available current* es de la instalación. Si el tuyo pide autorización, autoriza al enchufar como siempre: el coche arranca unos segundos y Omnibattery lo para hasta su hora.
 
 ## Cómo activarlo
 
