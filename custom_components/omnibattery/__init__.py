@@ -6044,6 +6044,12 @@ class ChargeDischargeController:
         )
         estimated_house_load = sensor_actual + hidden - battery_power
         over_cap = configured > 0 and estimated_house_load > cap
+        # Charge ordered but not read yet: a Venus v3 is read every 4-5 s, and for
+        # that long a start on the meter looks like house load (#1157).
+        unread_charge = (
+            max(0.0, self.previous_power - battery_power)
+            if self.previous_power > 0 else 0.0
+        )
         # A battery that may not discharge only because of policy (price, time
         # slot, EV) is held back too, once the batteries that are free cannot
         # keep the real meter under the cap on their own (#506).
@@ -6092,7 +6098,7 @@ class ChargeDischargeController:
                 estimated_house_load, cap, active_target,
             )
             action, active = "shaving", True
-        elif reserve_holding and estimated_house_load > active_target:
+        elif reserve_holding and estimated_house_load - unread_charge > active_target:
             # Below the cap but above the normal target: hold the current grid
             # level and stop any existing battery command immediately.
             sensor_actual += hidden
@@ -9986,7 +9992,10 @@ class ChargeDischargeController:
                 charge = getattr(coordinator, "commanded_charge_power", 0) or 0
                 discharge = getattr(coordinator, "commanded_discharge_power", 0) or 0
                 value = charge if is_charging else discharge
-                if value <= 0:
+                # Measured power only stands for an order not known yet (a restart).
+                # After an order of 0 W it is a ramp-down or the battery's own
+                # recharge to its min SOC, and not ours to order (#1134).
+                if value <= 0 and self._last_commanded_net_sign.get(coordinator) is None:
                     delivered = self._coordinator_delivered_power(coordinator)
                     if delivered is not None and (
                         delivered > 0 if is_charging else delivered < 0

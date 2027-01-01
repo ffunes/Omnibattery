@@ -951,3 +951,46 @@ async def test_handle_measurement_records_venus_ad_post_cutoff_delta():
 
 async def _noop():
     return None
+
+
+def test_post_cutoff_measurement_is_taken_once_while_the_taper_stays_latched():
+    """A cell resting between the taper release (3.34 V) and its entry (3.48 V)
+    asked for the 60 s reading again every minute, and each one holds the fleet."""
+    done = MaxSocChargeManager._BMS_CUTOFF_MEASUREMENT_DONE
+    c = _Coord(
+        data={
+            "max_cell_voltage": 3.361,
+            "min_cell_voltage": 3.341,
+            "battery_soc": 99,
+            "battery_power": 0,
+            "inverter_state": 1,
+        },
+    )
+    ctrl = _controller(
+        [c],
+        _weekly_charge_mgr=SimpleNamespace(
+            is_bms_cutoff_confirmed=lambda _coordinator: True,
+        ),
+    )
+    ctrl._normal_balance_voltage_tapered[c] = True
+    ctrl._normal_balance_bms_cutoff_measurement[c] = done
+    manager = _mgr(ctrl)
+
+    manager.refresh_blocks()
+
+    assert ctrl._normal_balance_bms_cutoff_measurement[c] == done
+
+    # A discharge takes the cell under the release: the session is over.
+    c.data["max_cell_voltage"] = 3.32
+    manager.refresh_blocks()
+
+    assert c not in ctrl._normal_balance_bms_cutoff_measurement
+
+    # The next cutoff of the day is measured again.
+    c.data["max_cell_voltage"] = 3.55
+    manager.refresh_blocks()
+
+    assert (
+        ctrl._normal_balance_bms_cutoff_measurement[c]
+        == MaxSocChargeManager._BMS_CUTOFF_MEASUREMENT_PENDING
+    )

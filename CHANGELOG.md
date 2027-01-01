@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.1.1] - 2027-01-01
+
+### Fixed
+
+- **Batteries left idle after a full charge** (Venus E v2, v3 and E Max with *100% Charge Voltage Taper* on): when the battery stopped the charge by itself before showing 100 %, Omnibattery could repeat the 60-second cell measurement for hours, without controlling any battery meanwhile, and fill the balance history with low readings. It now measures once per full charge.
+- **Home Assistant 2027.1: solar forecasts of the Energy dashboard are found again** (PR#1152): with several forecasts, or a template sensor that adds them up, the plan and High-Price Sale lost all or part of the hourly forecast. Thanks to @Rustam751.
+- **Three-phase protection leaves alone a charge the battery started by itself** (#1134): a Zendure recharging up to its minimum SOC could see that charge taken as Omnibattery's own order and then cut. Thanks to @Flash3dee.
+- **Grid charge stuck above *Maximum Grid Import* with three-phase protection on** (#1060): after the charge was stopped, the battery could be sent back to charge and never discharge the excess. Thanks to @zyzz47.
+- **Peak Shaving no longer stops a charge that just started** (#1157): below the SOC threshold with a grid target above 0 W, a battery read every few seconds could start and stop over and over. Thanks to @Giolovin.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added

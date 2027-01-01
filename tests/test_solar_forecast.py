@@ -353,7 +353,20 @@ async def test_empty_energy_dashboard_fetch_keeps_cached_periods(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_energy_dashboard_forecasts_are_summed(monkeypatch):
+@pytest.mark.parametrize("prefs", [
+    {"energy_sources": [
+        {"type": "grid"},
+        {"type": "solar", "config_entry_solar_forecast": ["east"]},
+        {"type": "solar", "config_entry_solar_forecast": ["west", "east"]},
+    ]},
+    # Home Assistant 2027.1 and later.
+    {"sources": [
+        {"resource": "electricity", "type": "meter"},
+        {"resource": "electricity", "type": "production", "config_entry_solar_forecast": ["east"]},
+        {"resource": "electricity", "type": "production", "config_entry_solar_forecast": ["west", "east"]},
+    ]},
+])
+async def test_energy_dashboard_forecasts_are_summed(monkeypatch, prefs):
     """#558: one Forecast.Solar entry per array; the dashboard curve is their sum."""
     import homeassistant.components.energy.data as energy_data
     import custom_components.omnibattery.solar_forecast as module
@@ -376,11 +389,7 @@ async def test_energy_dashboard_forecasts_are_summed(monkeypatch):
         return SimpleNamespace(async_get_platform=platform)
 
     async def manager(hass):
-        return SimpleNamespace(data={"energy_sources": [
-            {"type": "grid"},
-            {"type": "solar", "config_entry_solar_forecast": ["east"]},
-            {"type": "solar", "config_entry_solar_forecast": ["west", "east"]},
-        ]})
+        return SimpleNamespace(data=prefs)
 
     monkeypatch.setattr(energy_data, "async_get_manager", manager)
     monkeypatch.setattr(module, "async_get_integration", integration)
