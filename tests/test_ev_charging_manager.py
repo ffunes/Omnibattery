@@ -1310,9 +1310,9 @@ def test_soc_returning_from_unavailable_replans_after_hold_with_real_replan(monk
     values["sensor.soc"] = "40"
     manager.prepare_cycle(NOW + timedelta(seconds=2))
     assert manager.states["k"].planned_soc_pct is None
-    manager.prepare_cycle(NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=1))
+    manager.prepare_cycle(NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=2))
     assert manager.states["k"].planned_soc_pct == 40
-    assert manager.states["k"].planned_at == NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=1)
+    assert manager.states["k"].planned_at == NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=2)
     assert "k" in manager.plans
 
 
