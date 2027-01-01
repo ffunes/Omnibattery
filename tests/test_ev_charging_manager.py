@@ -1307,13 +1307,15 @@ async def test_soc_returning_from_unavailable_replans_after_hold_with_real_repla
     )
     manager.prepare_cycle(NOW)
     assert manager.states["k"].planned_soc_pct is None
+    assert manager.plans["k"].uncovered_kwh == 0  # no SOC: no amount to plan
     values["sensor.soc"] = "40"
     manager.prepare_cycle(NOW + timedelta(seconds=2))
     assert manager.states["k"].planned_soc_pct is None
     manager.prepare_cycle(NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=2))
     assert manager.states["k"].planned_soc_pct == 40
     assert manager.states["k"].planned_at == NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=2)
-    assert "k" in manager.plans
+    # the real replan ran on the new SOC: 40 % to 80 % of 60 kWh (no prices here)
+    assert manager.plans["k"].uncovered_kwh == pytest.approx(24)
 
 
 async def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monkeypatch):
@@ -1332,6 +1334,7 @@ async def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monke
     assert manager.states["k"].planned_soc_pct == 70
     assert manager.states["k"].planned_at == original_plan_time
     assert manager.states["k"].soc_change_since is None
+    assert manager.plans["k"].uncovered_kwh == pytest.approx(6)  # still 70 % to 80 %
 
 
 async def test_material_soc_change_replans_once_after_thirty_seconds(monkeypatch):
@@ -1346,7 +1349,9 @@ async def test_material_soc_change_replans_once_after_thirty_seconds(monkeypatch
     manager.prepare_cycle(NOW + timedelta(seconds=10))
     manager.prepare_cycle(NOW + timedelta(seconds=39))
     assert manager.states["k"].planned_at == original_plan_time
+    assert manager.plans["k"].uncovered_kwh == pytest.approx(6)  # 70 % to 80 % of 60 kWh
     manager.prepare_cycle(NOW + timedelta(seconds=40))
+    assert manager.plans["k"].uncovered_kwh == pytest.approx(4.2)  # 73 % to 80 %
     assert manager.states["k"].planned_soc_pct == 73
     assert manager.states["k"].planned_at == NOW + timedelta(seconds=40)
     manager.prepare_cycle(NOW + timedelta(seconds=50))

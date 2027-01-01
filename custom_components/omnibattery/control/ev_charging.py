@@ -996,37 +996,27 @@ class EVChargingManager:
             if vehicle is not None and cfg.get("last_vehicle") != vehicle:
                 self._remember_vehicle(key, vehicle)
             current_soc = self.vehicle_soc(cfg, key)
+            # The car's cloud may publish SOC after plug-in / HA restart: the
+            # first valid value counts as a change. A change rebuilds the plan
+            # only once it has held for the full hold.
+            soc_moved = (
+                tel.plugged and wants_plan and current_soc is not None
+                and (
+                    state.planned_soc_pct is None
+                    or abs(current_soc - state.planned_soc_pct) >= SOC_REPLAN_DELTA_PCT
+                )
+            )
+            state.soc_change_since = (state.soc_change_since or now) if soc_moved else None
             plan_now = (
                 plugged_now
                 or (tel.plugged and wants_plan and (stale or new_car))
                 or (key in self.plans and (gone or not wants_plan))
+                or (soc_moved and now - state.soc_change_since >= SOC_REPLAN_HOLD)
             )
             if plan_now:
                 state.planned_at = now
                 self.replan(key, now)
                 state.planned_soc_pct = current_soc
-                state.soc_change_since = None
-            elif tel.plugged and wants_plan and current_soc is not None:
-                # The car's cloud may publish SOC after plug-in / HA restart.
-                # Treat the first valid value as a change, but require it to
-                # remain available for the full hold before rebuilding a plan.
-                if state.planned_soc_pct is None:
-                    state.soc_change_since = state.soc_change_since or now
-                    if now - state.soc_change_since >= SOC_REPLAN_HOLD:
-                        state.planned_at = now
-                        self.replan(key, now)
-                        state.planned_soc_pct = current_soc
-                        state.soc_change_since = None
-                elif abs(current_soc - state.planned_soc_pct) >= SOC_REPLAN_DELTA_PCT:
-                    state.soc_change_since = state.soc_change_since or now
-                    if now - state.soc_change_since >= SOC_REPLAN_HOLD:
-                        state.planned_at = now
-                        self.replan(key, now)
-                        state.planned_soc_pct = current_soc
-                        state.soc_change_since = None
-                else:
-                    state.soc_change_since = None
-            else:
                 state.soc_change_since = None
             priority = self._effective_priority(cfg, soc, state)
             need = self.energy_needed_kwh(cfg, key)
