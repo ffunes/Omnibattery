@@ -56,3 +56,4 @@ Choose **Sessy** as the brand and follow the same steps, with the local username
 - **Three-phase protection:** choose **Three-phase (L1 + L2 + L3)** as the battery phase. Every command is then divided evenly over the three inverters, one per phase. See [Three-phase protection](../three-phase.md).
 - **The Sessy's own grid connection monitoring:** turn it off in the Sessy settings when you use Omnibattery's three-phase protection. With both on they correct each other and the power per phase swings.
 - **Energy totals:** read from the battery when its firmware has energy counters, otherwise calculated from battery power.
+- **When Home Assistant stops:** the Sessy Plus keeps its last power, and Omnibattery's minimum and maximum SOC do not act meanwhile. Omnibattery sends 0 W when it is disabled or reloaded, not when Home Assistant stops or restarts. Before a longer stop, disable the Omnibattery integration first.
