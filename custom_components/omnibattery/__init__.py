@@ -6044,6 +6044,12 @@ class ChargeDischargeController:
         )
         estimated_house_load = sensor_actual + hidden - battery_power
         over_cap = configured > 0 and estimated_house_load > cap
+        # Charge ordered but not read yet: a Venus v3 is read every 4-5 s, and for
+        # that long a start on the meter looks like house load (#1157).
+        unread_charge = (
+            max(0.0, self.previous_power - battery_power)
+            if self.previous_power > 0 else 0.0
+        )
         # A battery that may not discharge only because of policy (price, time
         # slot, EV) is held back too, once the batteries that are free cannot
         # keep the real meter under the cap on their own (#506).
@@ -6092,7 +6098,7 @@ class ChargeDischargeController:
                 estimated_house_load, cap, active_target,
             )
             action, active = "shaving", True
-        elif reserve_holding and estimated_house_load > active_target:
+        elif reserve_holding and estimated_house_load - unread_charge > active_target:
             # Below the cap but above the normal target: hold the current grid
             # level and stop any existing battery command immediately.
             sensor_actual += hidden
