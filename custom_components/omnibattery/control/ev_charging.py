@@ -79,6 +79,9 @@ RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity
 REPAIR_AFTER_FAILURES = 5
 DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
 MAX_VEHICLES = 3
+# Re-plan only after a material SOC change has remained stable.
+SOC_REPLAN_DELTA_PCT = 3.0
+SOC_REPLAN_HOLD = timedelta(seconds=30)
 
 
 def vehicles_of(cfg: dict) -> list[dict]:
@@ -169,6 +172,8 @@ class ChargerState:
     priority: str | None = None
     slot_id: str | None = None
     planned_at: datetime | None = None
+    planned_soc_pct: float | None = None
+    soc_change_since: datetime | None = None
     unplugged_since: datetime | None = None
     offline_since: datetime | None = None
     controlled: bool | None = None     # None until the first cycle
@@ -592,21 +597,32 @@ class EVChargingManager:
         self._session_kwh[key] = max(self._session_kwh.get(key) or 0.0, kwh)
         self.states[key].planned_at = None  # a plan made without it booked too much
 
+    def vehicle_soc(self, cfg: dict, key: str) -> float | None:
+        """Return a valid SOC for the identified vehicle, or None if unavailable."""
+        index = self.vehicle_index(cfg, key)
+        cars = vehicles_of(cfg)
+        if index is None or index >= len(cars):
+            return None
+        entity_id = cars[index].get("soc_sensor")
+        if not entity_id:
+            return None
+        state = self.hass.states.get(entity_id)
+        try:
+            value = float(state.state)
+        except (AttributeError, TypeError, ValueError):
+            return None
+        return value if math.isfinite(value) and 0.0 <= value <= 100.0 else None
+
     def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
         """D3: % target only with the car's SOC and capacity; else kWh to add.
         None = no target (0 kWh): the car charges until it is full."""
         index = self.vehicle_index(cfg, key)
         car = {} if index is None else vehicles_of(cfg)[index]
-        soc_entity, capacity = car.get("soc_sensor"), car.get("capacity_kwh")
-        if soc_entity and capacity:
-            state = self.hass.states.get(soc_entity)
-            try:
-                soc = float(state.state)
-            except (AttributeError, TypeError, ValueError):
-                soc = None
-            if soc is not None:
-                # 80: what the slider shows before anyone moves it.
-                return max(0.0, (float(car.get("target_soc", 80)) - soc) / 100 * float(capacity))
+        capacity = car.get("capacity_kwh")
+        soc = self.vehicle_soc(cfg, key)
+        if capacity and soc is not None:
+            # 80: what the slider shows before anyone moves it.
+            return max(0.0, (float(car.get("target_soc", 80)) - soc) / 100 * float(capacity))
         target = float(cfg.get("target_kwh") or 0)
         if target <= 0:
             return None
@@ -979,13 +995,39 @@ class EVChargingManager:
             self._vehicle[key] = vehicle
             if vehicle is not None and cfg.get("last_vehicle") != vehicle:
                 self._remember_vehicle(key, vehicle)
-            if (
+            current_soc = self.vehicle_soc(cfg, key)
+            plan_now = (
                 plugged_now
                 or (tel.plugged and wants_plan and (stale or new_car))
                 or (key in self.plans and (gone or not wants_plan))
-            ):
+            )
+            if plan_now:
                 state.planned_at = now
                 self.replan(key, now)
+                state.planned_soc_pct = current_soc
+                state.soc_change_since = None
+            elif tel.plugged and wants_plan and current_soc is not None:
+                # The car's cloud may publish SOC after plug-in / HA restart.
+                # Treat the first valid value as a change, but require it to
+                # remain available for the full hold before rebuilding a plan.
+                if state.planned_soc_pct is None:
+                    state.soc_change_since = state.soc_change_since or now
+                    if now - state.soc_change_since >= SOC_REPLAN_HOLD:
+                        state.planned_at = now
+                        self.replan(key, now)
+                        state.planned_soc_pct = current_soc
+                        state.soc_change_since = None
+                elif abs(current_soc - state.planned_soc_pct) >= SOC_REPLAN_DELTA_PCT:
+                    state.soc_change_since = state.soc_change_since or now
+                    if now - state.soc_change_since >= SOC_REPLAN_HOLD:
+                        state.planned_at = now
+                        self.replan(key, now)
+                        state.planned_soc_pct = current_soc
+                        state.soc_change_since = None
+                else:
+                    state.soc_change_since = None
+            else:
+                state.soc_change_since = None
             priority = self._effective_priority(cfg, soc, state)
             need = self.energy_needed_kwh(cfg, key)
             inputs = CycleInputs(
