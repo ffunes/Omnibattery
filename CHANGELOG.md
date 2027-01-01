@@ -35,7 +35,6 @@
 - **No translation error in the log on every start** in Spanish, Catalan, German, French and Dutch.
 - **Dashboard: a status badge no longer moves text that fits** (PR#1154): in Chrome, a short text such as *Not running* could slide out of its badge, and a longer one could stay cut. Thanks to @JonavdBrink.
 - **SolarFlow 2400 Pro at min SOC next to another battery** (#1087): when the other one starts to discharge too, the panel power passed to the house no longer drops to a few watts. Thanks to @MarcusHo93.
-- **Three-phase protection leaves alone a charge the battery started by itself** (#1134): a Zendure recharging up to its minimum SOC could see that charge taken as Omnibattery's own order and then cut. Thanks to @Flash3dee.
 
 ## [2.1.1] - Unreleased
 
@@ -43,6 +42,8 @@
 
 - **Batteries left idle after a full charge** (Venus E v2, v3 and E Max with *100% Charge Voltage Taper* on): when the battery stopped the charge by itself before showing 100 %, Omnibattery could repeat the 60-second cell measurement for hours, without controlling any battery meanwhile, and fill the balance history with low readings. It now measures once per full charge.
 - **Home Assistant 2027.1: solar forecasts of the Energy dashboard are found again** (PR#1152): with several forecasts, or a template sensor that adds them up, the plan and High-Price Sale lost all or part of the hourly forecast. Thanks to @Rustam751.
+- **Three-phase protection leaves alone a charge the battery started by itself** (#1134): a Zendure recharging up to its minimum SOC could see that charge taken as Omnibattery's own order and then cut. Thanks to @Flash3dee.
+- **Peak Shaving no longer stops a charge that just started** (#1157): below the SOC threshold with a grid target above 0 W, a battery read every few seconds could start and stop over and over. Thanks to @Giolovin.
 
 ## [2.1.0] - 2026-12-29
 
