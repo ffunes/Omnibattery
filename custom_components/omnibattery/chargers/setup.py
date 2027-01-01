@@ -4,6 +4,7 @@ from __future__ import annotations
 from homeassistant.helpers.importlib import async_import_module
 
 from .base import ChargerDriver
+from .brands import installed_brand
 from .entity_driver import EntityChargerDriver
 
 BACKEND_ENTITY = "entity"
@@ -19,7 +20,7 @@ async def async_build_charger_drivers(hass, entry) -> dict[str, ChargerDriver]:
             server = await async_import_module(hass, f"{__package__}.ocpp_server")
             drivers[key] = await server.async_get_ocpp_driver(hass, entry, cfg)
         else:
-            drivers[key] = EntityChargerDriver(hass, cfg)
+            drivers[key] = EntityChargerDriver(hass, cfg, installed_brand(hass, cfg))
     return drivers
 
 

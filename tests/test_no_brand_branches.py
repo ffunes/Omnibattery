@@ -34,6 +34,8 @@ js          a brand/model token in ``frontend/*.js``, comments stripped.
 
 Brand tokens (substring, case-insensitive; used for identifiers and literals):
     marstek zendure esphome anker sessy indevolt huawei hoymiles
+    zaptec v2c peblar alfen trydan   (chargers: their registry is
+    ``chargers/brands.py``, the one file that may name them)
 Model tokens (literals and JS only), as words (not glued to letters, so
 "lunar", "dilemma", "avenue" do not match; digits/underscores/hyphens do):
     venus solarflow solarbank sun2000 luna2000 luna emma hyper hypertmp
@@ -66,7 +68,11 @@ from tests._guard_common import PACKAGE, UPDATE_ENV, diff_against_allowlist, sha
 
 ALLOWLIST_FILE = _guard_common.ALLOWLIST_DIR / "no_brand_branches.txt"
 
-BRANDS = ("marstek", "zendure", "esphome", "anker", "sessy", "indevolt", "huawei", "hoymiles")
+BATTERY_BRANDS = ("marstek", "zendure", "esphome", "anker", "sessy", "indevolt", "huawei", "hoymiles")
+# Charger brands live in chargers/brands.py. "wallbox" is left out: it is also
+# the common noun for any charger.
+CHARGER_BRANDS = ("zaptec", "v2c", "peblar", "alfen", "trydan")
+BRANDS = BATTERY_BRANDS + CHARGER_BRANDS
 BRAND_RE = re.compile("|".join(BRANDS), re.IGNORECASE)
 # Brand OR model.  The lookarounds forbid letters on both sides so "lunar" or
 # "dilemma" never match, while "venus_a", "sun2000", "2400ac_pro" do.
@@ -96,8 +102,8 @@ LOG_METHODS = frozenset({"debug", "info", "warning", "error", "exception", "crit
 # ---------------------------------------------------------------------------
 
 # Migration code must name the old brand/domain: it reads data written before
-# the rebrand.
-EXEMPT_FILES = frozenset({"domain_migration.py", "migration_flow.py"})
+# the rebrand.  chargers/brands.py is the charger brand registry.
+EXEMPT_FILES = frozenset({"domain_migration.py", "migration_flow.py", "chargers/brands.py"})
 
 # In __init__.py the migration functions (and whatever is inside them).
 _INIT_EXEMPT_FUNCTION_RE = re.compile(
@@ -403,7 +409,8 @@ def test_no_new_brand_branches():
     problems = []
     if new:
         problems.append(
-            "Brand/model knowledge in shared code (move it into drivers/, do NOT "
+            "Brand/model knowledge in shared code (move it into drivers/, or into "
+            "chargers/brands.py for a charger; do NOT "
             f"add it to the allowlist). {len(new)} new finding(s):\n  " + "\n  ".join(new)
         )
     if obsolete:

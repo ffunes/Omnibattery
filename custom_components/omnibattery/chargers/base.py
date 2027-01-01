@@ -105,6 +105,11 @@ class ChargerDriver(ABC):
         """The charger itself reads as stopped by an order, not just idle."""
         return False
 
+    def stop_blocks_authorization(self) -> bool:
+        """A stop order holds a session that is not authorised yet, on a charger
+        that cannot ask for authorisation while it is stopped."""
+        return False
+
     async def take_control(self) -> None:
         """Omnibattery control was switched on."""
 
