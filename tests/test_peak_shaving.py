@@ -101,6 +101,29 @@ def test_conserving_leaves_a_battery_the_stop_cannot_reach(battery):
     assert ctrl._capacity_protection_force_idle is False
 
 
+@pytest.mark.parametrize(
+    "grid, charging_w, stops",
+    [
+        # Started, but still read at 0 W: the meter is past the target because of
+        # our own charge, not of the house (1450 W).
+        (3060.0, 0.0, False),
+        # Read at last, and the house alone is above the target: stop.
+        (4700.0, 1600.0, True),
+    ],
+)
+def test_conserving_does_not_take_an_unread_charge_for_house_load(grid, charging_w, stops):
+    """#1157: a Venus v3 is read every 4-5 s, and each start was stopped again."""
+    ctrl = _controller(previous_power=1600.0)
+    ctrl.max_contracted_power = 6000
+    ctrl._setpoint_offsets = {"user_target": 3050.0}
+    ctrl.coordinators[0].data["ac_power"] = -charging_w
+
+    ctrl._apply_capacity_protection(grid, active_target=3050.0)
+
+    assert ctrl._capacity_protection_force_idle is stops
+    assert ctrl._reserve_blocks_discharge is True
+
+
 def test_solar_surplus_charge_remains_allowed():
     ctrl = _controller(previous_power=10.1)
     grid_power = -89.9
