@@ -115,7 +115,7 @@ Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene
 - **Lo dice exactamente un coche**: ese es el coche que está en el cargador. La tarjeta muestra su nombre y su SOC.
 - **No lo dice ninguno** (el coche de una visita, o la nube del coche va con retraso) **o lo dice más de uno** (otro está enchufado en otro sitio): la tarjeta muestra **Coche no identificado**. No se usa el SOC de ningún coche, porque el equivocado podría cortar la carga antes de tiempo. El cargador sigue cargando según su modo, con **Energía a añadir** como único objetivo; con 0 kWh, Horas baratas no reserva nada.
 
-El plan de carga se rehace cuando el coche se identifica o cambia. Con un solo coche cuya integración no tenga ese sensor, elige el sensor **Coche enchufado** del propio cargador. Un coche configurado antes de existir esta pantalla sigue funcionando igual y aparece como coche 1: ponle nombre y sensor de 'conectado' la primera vez que abras la pantalla.
+El plan de carga se rehace cuando se identifica el coche o cambia, y cuando su SOC varía al menos 3 puntos porcentuales durante 30 segundos. Esto también detecta un sensor de SOC que empieza a estar disponible después de conectar el coche o de reiniciar Home Assistant. Los cambios breves o menores del SOC no rehacen el plan. Con un solo coche cuya integración no tenga ese sensor, elige el sensor **Coche enchufado** del propio cargador. Un coche configurado antes de existir esta pantalla sigue funcionando igual y aparece como coche 1: ponle nombre y sensor de 'conectado' la primera vez que abras la pantalla.
 
 ## Cómo se comporta
 

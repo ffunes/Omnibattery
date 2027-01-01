@@ -115,7 +115,7 @@ Omnibattery uses a car's SOC and target only while the charger has a car plugged
 - **Exactly one car says so**: that is the car on the charger. The card shows its name and its SOC.
 - **No car says so** (a guest's car, or the car's cloud is late) **or more than one does** (another one is plugged in somewhere else): the card shows **Car not identified**. No car's SOC is used, because the wrong one could stop the charge early. The charger still charges in its mode, with **Energy to add** as the only target; at 0 kWh, Cheapest hours books nothing.
 
-The charging plan is rebuilt when the car is identified or changes. With a single car whose integration has no such sensor, pick the charger's own **Vehicle plugged in** sensor. A car set up before this screen existed keeps working as it did and shows up as car 1: give it a name and a 'connected' sensor the first time you open the screen.
+The charging plan is rebuilt when the car is identified or changes, and when its SOC changes by at least 3 percentage points for 30 seconds. This also catches an SOC sensor that becomes available after plug-in or a Home Assistant restart. Short-lived or smaller SOC changes do not rebuild the plan. With a single car whose integration has no such sensor, pick the charger's own **Vehicle plugged in** sensor. A car set up before this screen existed keeps working as it did and shows up as car 1: give it a name and a 'connected' sensor the first time you open the screen.
 
 ## How it behaves
 
