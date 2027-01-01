@@ -1299,6 +1299,60 @@ def _plan_manager(monkeypatch, sim):
     return manager, sent
 
 
+def test_soc_returning_from_unavailable_replans_after_hold_with_real_replan(monkeypatch):
+    manager, _ = _plan_manager(monkeypatch, SimCharger())
+    values = {"binary_sensor.plug": "on", "sensor.soc": "unknown"}
+    manager.hass.states = SimpleNamespace(
+        get=lambda entity: SimpleNamespace(state=values.get(entity, "off"))
+    )
+    manager.prepare_cycle(NOW)
+    assert manager.states["k"].planned_soc_pct is None
+    values["sensor.soc"] = "40"
+    manager.prepare_cycle(NOW + timedelta(seconds=2))
+    assert manager.states["k"].planned_soc_pct is None
+    manager.prepare_cycle(NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=1))
+    assert manager.states["k"].planned_soc_pct == 40
+    assert manager.states["k"].planned_at == NOW + ev.SOC_REPLAN_HOLD + timedelta(seconds=1)
+    assert "k" in manager.plans
+
+
+def test_short_wrong_soc_reading_does_not_replan_or_start_a_new_plan(monkeypatch):
+    manager, _ = _plan_manager(monkeypatch, SimCharger())
+    values = {"binary_sensor.plug": "on", "sensor.soc": "70"}
+    manager.hass.states = SimpleNamespace(
+        get=lambda entity: SimpleNamespace(state=values.get(entity, "off"))
+    )
+    manager.prepare_cycle(NOW)
+    original_plan_time = manager.states["k"].planned_at
+    values["sensor.soc"] = "0"
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    values["sensor.soc"] = "70"
+    manager.prepare_cycle(NOW + timedelta(seconds=14))
+    manager.prepare_cycle(NOW + timedelta(seconds=45))
+    assert manager.states["k"].planned_soc_pct == 70
+    assert manager.states["k"].planned_at == original_plan_time
+    assert manager.states["k"].soc_change_since is None
+
+
+def test_material_soc_change_replans_once_after_thirty_seconds(monkeypatch):
+    manager, _ = _plan_manager(monkeypatch, SimCharger())
+    values = {"binary_sensor.plug": "on", "sensor.soc": "70"}
+    manager.hass.states = SimpleNamespace(
+        get=lambda entity: SimpleNamespace(state=values.get(entity, "off"))
+    )
+    manager.prepare_cycle(NOW)
+    original_plan_time = manager.states["k"].planned_at
+    values["sensor.soc"] = "73"
+    manager.prepare_cycle(NOW + timedelta(seconds=10))
+    manager.prepare_cycle(NOW + timedelta(seconds=39))
+    assert manager.states["k"].planned_at == original_plan_time
+    manager.prepare_cycle(NOW + timedelta(seconds=40))
+    assert manager.states["k"].planned_soc_pct == 73
+    assert manager.states["k"].planned_at == NOW + timedelta(seconds=40)
+    manager.prepare_cycle(NOW + timedelta(seconds=50))
+    assert manager.states["k"].planned_at == NOW + timedelta(seconds=40)
+
+
 async def test_replan_uses_vehicle_phases_for_power_and_import_reservation(monkeypatch):
     caps = ChargerCapabilities(min_current_a=6, max_current_a=16, phases=3, nominal_voltage_v=230)
     sim = SimCharger(caps)
