@@ -194,6 +194,7 @@ def test_time_slot_projection_uses_horizon_aware_windows_only_for_dashboard():
         [],
         [BatteryProjectionInput("a", 5, 10, 0, 100, 4000, 4000)],
         _daily_operation_mode=lambda: "time_slot",
+        predictive_charging_enabled=True,
     )
 
     def dashboard_slots(current: datetime, horizon_end: datetime):
@@ -245,6 +246,7 @@ def test_time_slot_plan_reaches_the_horizon_of_a_window_not_yet_open(
         [],
         [BatteryProjectionInput("a", 5, 10, 0, 100, 4000, 4000)],
         _daily_operation_mode=lambda: "time_slot",
+        predictive_charging_enabled=True,
     )
     controller._pricing_mgr._time_slot_price_slots_for_horizon = (
         lambda _now, _end: [window]
@@ -783,6 +785,58 @@ def test_executable_schedule_still_plans_grid_charge():
     item = result["intervals"][0]
     assert item["grid_to_battery_kwh"] > 0.0
     assert item["action_mask"] & ACTION_GRID_CHARGE
+
+
+@pytest.mark.parametrize("mode", ["time_slot", "dynamic_pricing"])
+@pytest.mark.parametrize(
+    ("enabled", "overridden", "planned"),
+    # Off; paused (off-grid, or an old "disabled" entry); on.
+    [(False, True, False), (True, True, False), (True, False, True)],
+)
+def test_no_grid_charge_is_planned_while_predictive_charging_is_off(
+    mode, enabled, overridden, planned
+):
+    """The saved window and the last schedule outlive the switch (#1160)."""
+    now = datetime(2026, 12, 31, 12, 0, tzinfo=MADRID)
+    end = now + timedelta(minutes=15)
+    slot = PriceSlot(now, end, 0.1)
+    controller = _controller_for_projection(
+        now,
+        [],
+        [],
+        [BatteryProjectionInput("a", 5, 10, 0, 100, 4000, 4000)],
+        _daily_operation_mode=lambda: mode,
+        predictive_charging_enabled=enabled,
+        predictive_charging_overridden=overridden,
+        _dynamic_pricing_schedule=SimpleNamespace(
+            selected_slots=[slot],
+            slot_energy_targets_kwh={slot: 0.5},
+            slot_deadlines={},
+            slot_plan_kinds={},
+            charging_needed=True,
+            evaluation_time=now,
+        ),
+    )
+    controller._pricing_mgr = SimpleNamespace(
+        _time_slot_price_slots_for_horizon=lambda _now, _end: [slot],
+        build_extended_chronological_projection=lambda **kwargs: SimpleNamespace(
+            plan=SimpleNamespace(
+                intervals=[ProjectionIntervalInput(now, end, consumption_kwh=0.1)],
+                allocations=[
+                    SlotAllocation(s, 0.5, None, "scheduled") for s in kwargs["slots"]
+                ],
+            ),
+            diagnostics={},
+        ),
+    )
+
+    result = ChargeDischargeController._daily_operation_build_projection(
+        controller, now
+    )
+
+    item = result["intervals"][0]
+    assert bool(item["action_mask"] & ACTION_GRID_CHARGE) is planned
+    assert (item["grid_to_battery_kwh"] > 0.0) is planned
 
 
 @pytest.mark.parametrize(("weekly_day", "expected_kwh"), [("tue", 10.0), ("wed", 9.5)])

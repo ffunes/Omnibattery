@@ -2384,6 +2384,13 @@ class ChargeDischargeController:
         # must not paint it as planned grid charge either.
         if schedule is not None and not getattr(schedule, "charging_needed", True):
             schedule = None
+        # Off or paused, predictive charging buys nothing, but its saved
+        # windows and its last schedule are still there (#1160).
+        grid_plan_runs = getattr(
+            self, "predictive_charging_enabled", False
+        ) and not getattr(self, "predictive_charging_overridden", False)
+        if not grid_plan_runs:
+            schedule = None
         local_midnight = now.replace(
             hour=0, minute=0, second=0, microsecond=0
         ) + timedelta(days=1)
@@ -2393,7 +2400,7 @@ class ChargeDischargeController:
         projection_horizon_end = local_midnight + timedelta(hours=extension_hours)
         if mode == "dynamic_pricing" and schedule is not None:
             raw_slots = list(getattr(schedule, "selected_slots", ()) or ())
-        elif mode == "time_slot":
+        elif mode == "time_slot" and grid_plan_runs:
             try:
                 # The dashboard deliberately looks beyond today's control
                 # horizon.  Keep the normal Time Slot helper unchanged for
@@ -2767,6 +2774,7 @@ class ChargeDischargeController:
             or not rows
             or capacity <= 0.0
             or not getattr(self, "predictive_charging_enabled", False)
+            or getattr(self, "predictive_charging_overridden", False)
             or getattr(self, "predictive_charging_mode", None)
             != PREDICTIVE_MODE_DYNAMIC_PRICING
             or (getattr(self, "_last_decision_data", None) or {}).get("planner")
