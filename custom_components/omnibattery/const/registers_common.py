@@ -170,7 +170,7 @@ EXTRA_TEMPERATURE_DEFINITIONS = {
         "enabled_by_default": False,
         "data_type": "int16",
         "precision": 1,
-        "scan_interval": "very_low",
+        "scan_interval": "low",
     }
     for key, name, register in (
         ("internal_mos1_temperature", "Internal MOS1 Temperature", 35001),

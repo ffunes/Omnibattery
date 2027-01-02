@@ -46,7 +46,7 @@ These temperature sensors are also available, all disabled by default:
 | **Internal MOS1 Temperature** | The power electronics | All |
 | **Internal MOS2 Temperature** | The power electronics, at a second point | Venus E v2 |
 
-To turn one on, open the battery's device page in Home Assistant, find the sensor among the disabled entities, and enable it. The first reading arrives when Home Assistant reloads Omnibattery, about `30 s` later, and it is updated every 10 minutes. A disabled sensor is not read from the battery.
+To turn one on, open the battery's device page in Home Assistant, find the sensor among the disabled entities, and enable it. The first reading arrives when Home Assistant reloads Omnibattery, about `30 s` later, and it is updated every `30 s`. A disabled sensor is not read from the battery.
 
 They are for information only: [Temperature charge limit](../../features/temperature-charge-limit.md) always uses **Internal Temperature**. Venus E v2 has no cell temperature sensors, because its battery management system (BMS) reports them in a different scale depending on its firmware.
 
