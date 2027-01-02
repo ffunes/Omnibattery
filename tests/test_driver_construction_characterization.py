@@ -221,7 +221,7 @@ EXPECTED = {
             "needs_software_power_cap": False, "needs_software_max_charge": True,
             "needs_software_max_discharge": True, "needs_software_manual_control": True,
             # Static envelope; the user's limit and the live BMS limits apply below it.
-            "device_max_charge_power": 5000, "device_max_discharge_power": 5000,
+            "device_max_charge_power": 20000, "device_max_discharge_power": 20000,
             "configured_max_charge_power": 2000, "configured_max_discharge_power": 2000,
         },
         {"manufacturer": "AlphaESS", "model": "SMILE"},

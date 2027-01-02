@@ -25,7 +25,12 @@ Omnibattery controls AlphaESS SMILE storage systems over the local Modbus TCP co
 4. Keep **Modbus Slave ID** at `85` unless the unit uses another id.
 5. Wait for the connection test, then set the power limits and the state-of-charge settings.
 
-**Power limits:** the inverter's AC rating is not readable over Modbus, so set it yourself. The default is `2,000 W` per unit in both directions, which matches Zinvolt units: a Zinvolt Base asked for `2,500 W` delivers `2,000 W`. Raise it only if your model is rated higher. At runtime Omnibattery also applies the battery's live BMS limits, which depend on SOC and temperature.
+**Power limits:** the inverter's AC rating is not readable over Modbus, so set it yourself. The default is `2,000 W` per unit in both directions, which matches Zinvolt units: a Zinvolt Base asked for `2,500 W` delivers `2,000 W`. At runtime Omnibattery also applies the battery's live BMS limits, which depend on SOC and temperature, so the power can stay below what you set.
+
+If your model is rated higher, for example the 10 kW SMILE-G3-T10, you can raise each limit up to `20,000 W`. Updating Omnibattery does not change the limits of a battery you already added: change them yourself in **Configure → Batteries → Change the number of batteries or their settings**. The **Max Charge Power** and **Max Discharge Power** sliders only go up to the highest BMS limit seen so far.
+
+!!! warning "Set no more than your installation allows"
+    The form goes up to `20,000 W` for every model, and Omnibattery cannot tell which one you have. Do not set more than the rated power of your inverter, or more than your wiring, circuit breaker and grid connection can carry. Limits above `5,000 W` have not been tested on a real unit yet, so raise them in steps and watch the first charges and discharges.
 
 ## What you will see
 
