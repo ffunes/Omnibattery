@@ -4001,8 +4001,14 @@
     "exclude_days_too_old": {
       "message": "Verbruiksleren bewaart alleen de laatste {days} dagen, dus een oudere dag kan niet meer worden uitgesloten."
     },
+    "extra_consumption_one_value": {
+      "message": "Geef de extra energie of het dagtotaal op, niet allebei."
+    },
     "extra_consumption_past": {
       "message": "Dat tijdstip is al voorbij."
+    },
+    "total_consumption_whole_day": {
+      "message": "Het dagtotaal werkt alleen voor een dag na vandaag, en zonder start- of eindtijd."
     },
     "manual_control_required": {
       "message": "{battery} staat onder automatische besturing, dus Force Mode en de laad-/ontlaadsetpoints worden elke regelcyclus overschreven. Zet eerst Manual Mode aan (systeembreed of voor deze accu) voordat je hem rechtstreeks aanstuurt."
@@ -4037,15 +4043,19 @@
     },
     "set_extra_consumption": {
       "name": "Extra verbruik opgeven",
-      "description": "Telt energie op bij het verwachte huisverbruik van één dag, bijvoorbeeld als er gasten komen. Het laadplan wordt ermee herberekend, dus geef het op voordat de goedkope uren voorbij zijn. Het verbruiksleren blijft het werkelijke verbruik gebruiken.",
+      "description": "Corrigeert het verwachte huisverbruik van één dag. Geef de extra energie op (negatief als het huis minder dan gewoonlijk verbruikt, bijvoorbeeld als er niemand thuis is) of het dagtotaal, niet allebei. Het laadplan wordt ermee herberekend, dus geef het op voordat de goedkope uren voorbij zijn. Het verbruiksleren blijft het werkelijke verbruik gebruiken.",
       "fields": {
         "date": {
           "name": "Datum",
-          "description": "Lokale dag met het extra verbruik. Elke dag heeft één waarde: opnieuw opgeven vervangt die."
+          "description": "Lokale dag waarvoor de waarde geldt. Elke dag heeft één waarde: opnieuw opgeven vervangt die."
         },
         "energy_kwh": {
           "name": "Extra energie",
-          "description": "Alleen de energie boven op het gewone verbruik. 0 verwijdert het extra verbruik van die dag."
+          "description": "Alleen de energie boven op het gewone verbruik, bijvoorbeeld 5 als er gasten komen. Een negatieve waarde is energie die het huis niet zal verbruiken. 0 verwijdert de waarde van die dag."
+        },
+        "total_kwh": {
+          "name": "Dagtotaal",
+          "description": "Alle energie die het huis die dag verbruikt, verdeeld zoals op een gewone dag. Alleen voor een dag na vandaag, en zonder start- of eindtijd."
         },
         "start_time": {
           "name": "Starttijd",

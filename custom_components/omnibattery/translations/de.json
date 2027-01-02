@@ -4001,8 +4001,14 @@
     "exclude_days_too_old": {
       "message": "Das Verbrauchslernen behält nur die letzten {days} Tage, ein älterer Tag kann daher nicht mehr ausgeschlossen werden."
     },
+    "extra_consumption_one_value": {
+      "message": "Entweder die zusätzliche Energie oder den Gesamtverbrauch des Tages angeben, nicht beides."
+    },
     "extra_consumption_past": {
       "message": "Dieser Zeitraum ist bereits vorbei."
+    },
+    "total_consumption_whole_day": {
+      "message": "Der Gesamtverbrauch des Tages gilt nur für einen Tag nach heute und ohne Start- oder Endzeit."
     },
     "manual_control_required": {
       "message": "{battery} wird automatisch gesteuert, daher werden der Force-Modus und die Lade-/Entlade-Sollwerte bei jedem Steuerungszyklus überschrieben. Aktiviere den manuellen Modus (systemweit oder für diese Batterie), bevor du direkt Befehle sendest."
@@ -4037,15 +4043,19 @@
     },
     "set_extra_consumption": {
       "name": "Zusätzlichen Verbrauch angeben",
-      "description": "Erhöht den erwarteten Hausverbrauch eines Tages, zum Beispiel wenn Gäste kommen. Der Ladeplan wird damit neu berechnet, also vor dem Ende der günstigen Stunden angeben. Das Verbrauchslernen verwendet weiterhin den tatsächlichen Verbrauch.",
+      "description": "Korrigiert den erwarteten Hausverbrauch eines Tages. Entweder die zusätzliche Energie angeben (negativ, wenn das Haus weniger als üblich verbraucht, zum Beispiel wenn niemand da ist) oder den Gesamtverbrauch des Tages, nicht beides. Der Ladeplan wird damit neu berechnet, also vor dem Ende der günstigen Stunden angeben. Das Verbrauchslernen verwendet weiterhin den tatsächlichen Verbrauch.",
       "fields": {
         "date": {
           "name": "Datum",
-          "description": "Lokaler Tag mit dem zusätzlichen Verbrauch. Pro Tag gilt ein Wert: eine neue Angabe ersetzt ihn."
+          "description": "Lokaler Tag, für den der Wert gilt. Pro Tag gilt ein Wert: eine neue Angabe ersetzt ihn."
         },
         "energy_kwh": {
           "name": "Zusätzliche Energie",
-          "description": "Nur die Energie über dem üblichen Verbrauch. 0 entfernt den zusätzlichen Verbrauch dieses Tages."
+          "description": "Nur die Energie über dem üblichen Verbrauch, zum Beispiel 5, wenn Gäste kommen. Ein negativer Wert ist Energie, die das Haus nicht verbrauchen wird. 0 entfernt den Wert dieses Tages."
+        },
+        "total_kwh": {
+          "name": "Gesamtverbrauch des Tages",
+          "description": "Die gesamte Energie, die das Haus an diesem Tag verbraucht, verteilt wie an einem üblichen Tag. Nur für einen Tag nach heute und ohne Start- oder Endzeit."
         },
         "start_time": {
           "name": "Startzeit",

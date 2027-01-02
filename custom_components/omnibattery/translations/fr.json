@@ -4001,8 +4001,14 @@
     "exclude_days_too_old": {
       "message": "L'apprentissage de la consommation ne conserve que les {days} derniers jours ; un jour plus ancien ne peut plus être exclu."
     },
+    "extra_consumption_one_value": {
+      "message": "Indiquez soit l'énergie supplémentaire, soit le total du jour, mais pas les deux."
+    },
     "extra_consumption_past": {
       "message": "Cette plage horaire est déjà passée."
+    },
+    "total_consumption_whole_day": {
+      "message": "Le total du jour ne fonctionne que pour un jour après aujourd'hui, et sans heure de début ni de fin."
     },
     "manual_control_required": {
       "message": "{battery} est sous contrôle automatique : le mode Force et les consignes de charge/décharge sont réécrits à chaque cycle de régulation. Activez le mode manuel (pour tout le système ou cette batterie) avant de lui envoyer des commandes directement."
@@ -4037,7 +4043,7 @@
     },
     "set_extra_consumption": {
       "name": "Indiquer une consommation supplémentaire",
-      "description": "Ajoute de l'énergie à la consommation prévue de la maison pour un jour donné, par exemple si vous recevez des invités. Le plan de charge est recalculé avec elle : indiquez-la avant la fin des heures bon marché. L'apprentissage de la consommation continue d'utiliser la consommation réelle.",
+      "description": "Corrige la consommation prévue de la maison pour un jour donné. Indiquez soit l'énergie supplémentaire (négative si la maison va consommer moins que d'habitude, par exemple si personne n'est là), soit le total du jour, pas les deux. Le plan de charge est recalculé avec cette valeur : indiquez-la avant la fin des heures bon marché. L'apprentissage de la consommation continue d'utiliser la consommation réelle.",
       "fields": {
         "date": {
           "name": "Date",
@@ -4045,7 +4051,11 @@
         },
         "energy_kwh": {
           "name": "Énergie supplémentaire",
-          "description": "Uniquement l'énergie en plus de la consommation habituelle. 0 supprime le supplément de ce jour."
+          "description": "Uniquement l'énergie en plus de la consommation habituelle, par exemple 5 si vous recevez des invités. Une valeur négative est de l'énergie que la maison ne consommera pas. 0 supprime la valeur de ce jour."
+        },
+        "total_kwh": {
+          "name": "Total du jour",
+          "description": "Toute l'énergie que la maison consommera ce jour-là, répartie comme un jour habituel. Seulement pour un jour après aujourd'hui, et sans heure de début ni de fin."
         },
         "start_time": {
           "name": "Heure de début",

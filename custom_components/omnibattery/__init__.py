@@ -6591,7 +6591,9 @@ class ChargeDischargeController:
                 )
             else:
                 avg_consumption_kwh = await self._consumption_tracker.get_dynamic_base_consumption()
-                avg_consumption_kwh += getattr(profile_forecast, "extra_kwh", 0.0)
+                avg_consumption_kwh = max(
+                    0.0, avg_consumption_kwh + getattr(profile_forecast, "extra_kwh", 0.0)
+                )
         else:
             try:
                 avg_consumption_kwh = max(0.0, float(consumption_override_kwh))
@@ -13508,6 +13510,7 @@ ATTR_START_DATE = "start_date"
 ATTR_END_DATE = "end_date"
 ATTR_DATE = "date"
 ATTR_ENERGY_KWH = "energy_kwh"
+ATTR_TOTAL_KWH = "total_kwh"
 ATTR_START_TIME = "start_time"
 ATTR_END_TIME = "end_time"
 
@@ -13521,8 +13524,12 @@ EXCLUDE_CONSUMPTION_DAYS_SCHEMA = vol.Schema(
 SET_EXTRA_CONSUMPTION_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_DATE): cv.date,
-        vol.Required(ATTR_ENERGY_KWH): vol.All(
-            vol.Coerce(float), vol.Range(min=0, max=100)
+        vol.Optional(ATTR_ENERGY_KWH): vol.All(
+            vol.Coerce(float), vol.Range(min=-100, max=100)
+        ),
+        # Not 0: it would plan for an empty house, and in the other field it removes.
+        vol.Optional(ATTR_TOTAL_KWH): vol.All(
+            vol.Coerce(float), vol.Range(min=0.1, max=200)
         ),
         vol.Optional(ATTR_START_TIME): cv.time,
         vol.Optional(ATTR_END_TIME): cv.time,
@@ -13571,9 +13578,22 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
 
     async def _async_set_extra_consumption(call: ServiceCall) -> None:
-        """Expect extra household energy on one day; learning keeps the real load."""
+        """Expect more or less household energy on one day; learning keeps the real load."""
+        is_total = ATTR_TOTAL_KWH in call.data
+        if is_total == (ATTR_ENERGY_KWH in call.data):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="extra_consumption_one_value",
+            )
         now = dt_util.now()
         day = call.data[ATTR_DATE]
+        if is_total and (
+            day <= now.date() or ATTR_START_TIME in call.data or ATTR_END_TIME in call.data
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="total_consumption_whole_day",
+            )
         midnight = _datetime.min.time()
         start = _datetime.combine(
             day, call.data.get(ATTR_START_TIME, midnight), tzinfo=now.tzinfo
@@ -13596,7 +13616,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
             if tracker is None:
                 continue
             await tracker.async_set_extra_consumption(
-                start, end, call.data[ATTR_ENERGY_KWH]
+                start,
+                end,
+                call.data[ATTR_TOTAL_KWH if is_total else ATTR_ENERGY_KWH],
+                is_total=is_total,
             )
             controller.invalidate_predictive_plan("extra consumption changed")
 
