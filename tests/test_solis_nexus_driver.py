@@ -157,7 +157,7 @@ async def test_invalid_battery_power_direction_is_rejected():
 async def test_implausible_battery_power_is_rejected():
     client = _FakeClient()
     async def read_input_registers(address, count, slave=1):
-        values = {33135: [1], 33149: [0xFFFF, 0xFFFF]}
+        values = {33135: [1], 33149: [0, 20000]}
         return _Response(values[address][:count])
     client.read_input_registers = read_input_registers
 
