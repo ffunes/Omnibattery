@@ -55,7 +55,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow priceLegend priceLegendText exportPriceLegend exportPriceLegendText'
     .split(' ').map(key => [key, node()])
 );
 ref.card.style.setProperty = () => {};
@@ -65,7 +65,7 @@ ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price'
+  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price exportPrice'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -97,6 +97,8 @@ process.stdout.write(JSON.stringify({
   planChecked: ref.planChecked.hidden ? null : ref.planChecked.textContent,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
   priceScale: { hidden: ref.priceScale.hidden, high: ref.priceHigh.textContent, highTop: ref.priceHigh.style.top || null, low: ref.priceLow.textContent, lowHidden: ref.priceLow.hidden },
+  priceLegend: ref.priceLegend.hidden ? null : ref.priceLegendText.textContent,
+  exportPriceLegend: ref.exportPriceLegend.hidden ? null : ref.exportPriceLegendText.textContent,
   navigation: { previousDisabled: ref.previous.disabled, nextDisabled: ref.next.disabled, centered: ref.scrollState.initialized },
 }));
 })().catch(error => { console.error(error); process.exitCode = 1; });
@@ -360,6 +362,47 @@ def test_no_price_data_draws_no_price_line():
     assert [item["price"] for item in result["items"]] == [None] * 4
     assert result["paths"]["price"] == ""
     assert result["priceScale"]["hidden"] is True
+
+
+def test_the_export_price_shares_the_scale_of_the_grid_price():
+    """D#1139: both lines on one scale, a negative export price at the bottom."""
+    result = _run(
+        {
+            "price_per_kwh": _series(**{"7": 0.30, "8": 0.10, "9": 0.30}),
+            "export_price_per_kwh": _series(**{"7": 0.10, "8": -0.10, "9": 0.10}),
+            "extended_horizon": {
+                "price_per_kwh": [0.30] + [None] * 47,
+                "export_price_per_kwh": [0.20] + [None] * 47,
+            },
+        }
+    )
+    assert [item["exportPrice"] for item in result["items"]] == [0.10, -0.10, 0.10, 0.20]
+    assert "Export price: -0.100 /kWh" in result["cells"][1]["aria"]
+    assert "<span>Export price</span><strong>-0.100 /kWh</strong>" in result["tooltips"][1]
+    # 0.30 at the top (40), -0.10 at the bottom (156), 0.10 halfway on both lines.
+    assert result["paths"]["price"].startswith("M70,40.00 L80,40.00 L80,98.00 L90,98.00 L90,40.00")
+    assert result["paths"]["exportPrice"].startswith("M70,98.00 L80,98.00 L80,156.00 L90,156.00 L90,98.00")
+    assert (result["priceScale"]["high"], result["priceScale"]["low"]) == ("0.300", "-0.100")
+    assert result["priceLegend"] == "Grid price 0.100–0.300 /kWh"
+    assert result["exportPriceLegend"] == "Export price -0.100–0.100 /kWh"
+
+
+def test_a_flat_export_price_is_one_figure_in_the_legend():
+    result = _run(
+        {
+            "price_per_kwh": _series(**{"7": 0.30, "8": 0.10}),
+            "export_price_per_kwh": _series(**{"7": 0.06, "8": 0.06}),
+        }
+    )
+    assert result["exportPriceLegend"] == "Export price 0.060 /kWh"
+
+
+def test_no_export_price_leaves_the_chart_as_it_was():
+    result = _run({"price_per_kwh": _series(**{"7": 0.25, "8": 0.3125})})
+    assert result["paths"]["exportPrice"] == ""
+    assert result["exportPriceLegend"] is None
+    assert result["priceLegend"] == "Grid price 0.250–0.313 /kWh"
+    assert all("Export price" not in tooltip for tooltip in result["tooltips"])
 
 
 def test_flat_price_shows_one_label_at_the_line():

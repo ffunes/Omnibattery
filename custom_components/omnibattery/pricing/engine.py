@@ -1631,7 +1631,7 @@ class PricingManager:
         self._future_price_slots_cache[horizon_end] = tuple(slots)
         return list(slots)
 
-    def get_future_export_price_slots(self, horizon_end=None) -> list:
+    def get_future_export_price_slots(self, horizon_end=None, *, now=None) -> list:
         """Return future slots from the export/feed-in curve.
 
         Falls back to the import curve when no export sensor is configured,
@@ -1641,7 +1641,10 @@ class PricingManager:
         This path deliberately never writes ``_price_data_status``: a flaky
         export sensor must not raise the import-price repair issue, which gates
         load-bearing pricing features.
+
+        An earlier ``now`` also returns the slots since then (the chart's past).
         """
+        now = now or self._now()
         controller = self._controller
         entity_id = getattr(controller, "export_price_sensor", None)
         if not entity_id and self._td20_export_price() is not None:
@@ -1649,7 +1652,7 @@ class PricingManager:
             slots = self._filter_future_slots(
                 normalize_price_slots(self._clock_tariff_price_slots()),
                 horizon_end,
-                now=self._now(),
+                now=now,
             )
             return [slot._replace(price=self._td20_export_price()) for slot in slots]
         if not entity_id:
@@ -1668,7 +1671,6 @@ class PricingManager:
             getattr(controller, "export_price_integration_type", None)
             or controller.price_integration_type
         )
-        now = self._now()
         if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
             export_entries = self._parse_sensor_price_slots(
                 entity_id, integration_type, quiet=True,
@@ -1933,6 +1935,23 @@ class PricingManager:
             (slot for slot in raw_slots if slot.end > start and slot.start < end),
             key=lambda slot: slot.start,
         )
+
+    def export_price_slots_for(self, slots: list[PriceSlot]) -> list[PriceSlot]:
+        """``slots``, past ones included, at the export price the plan uses.
+
+        For display, like ``price_slots_between``, which gives the slots. Empty
+        when export has no price of its own.
+        """
+        if not slots:
+            return []
+        prices = self._optimizer_export_prices(
+            slots, slots[-1].end, now=slots[0].start
+        ) or {}
+        return [
+            slot._replace(price=prices[slot.start])
+            for slot in slots
+            if slot.start in prices
+        ]
 
     def _whole_day_average_price(self, now: datetime) -> float | None:
         """Time-weighted mean price of ``now``'s local day, 00:00 to 24:00.
@@ -4331,7 +4350,11 @@ class PricingManager:
         )
 
     def _optimizer_export_prices(
-        self, slots: Sequence[PriceSlot], horizon_end: datetime
+        self,
+        slots: Sequence[PriceSlot],
+        horizon_end: datetime,
+        *,
+        now: datetime | None = None,
     ) -> dict[datetime, float] | None:
         """Export price per import slot start, from the export sensor (lowest
         overlapping price); without a sensor solar exports at 0 (design §3)."""
@@ -4343,7 +4366,7 @@ class PricingManager:
             else horizon_end.astimezone(self._now().tzinfo).replace(tzinfo=None)
         )
         try:
-            exports = self.get_future_export_price_slots(local_end)
+            exports = self.get_future_export_price_slots(local_end, now=now)
         except Exception:  # noqa: BLE001 - a flaky export sensor exports at 0
             return None
         prices: dict[datetime, float] = {}

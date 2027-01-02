@@ -1401,6 +1401,8 @@ class DailyOperationTimelineManager:
         self._planned_stored_energy_end_kwh = [None] * INTERVAL_COUNT
         self._price_per_kwh = [None] * INTERVAL_COUNT
         self._extended_price_per_kwh = [None] * EXTENDED_MAX_INTERVAL_COUNT
+        self._export_price_per_kwh = []
+        self._extended_export_price_per_kwh = []
         self._planned_load = [None] * INTERVAL_COUNT
         self._extended_planned_load = [None] * EXTENDED_MAX_INTERVAL_COUNT
         self._extended_projection = []
@@ -1426,11 +1428,12 @@ class DailyOperationTimelineManager:
             "operation_plan": None,
         }
 
-    def update_prices(self, slots: Any) -> bool:
-        """Store the grid price of each interval, today and the extended horizon.
+    def update_prices(self, slots: Any, export_slots: Any = ()) -> bool:
+        """Store the prices of each interval, today and the extended horizon.
 
         ``slots`` are price slots with local ``start``/``end`` and ``price``;
-        an interval takes the price of the slot it starts in. Display only:
+        an interval takes the price of the slot it starts in. The export price
+        stays out when it is the grid price all over the chart. Display only:
         prices are not persisted and are read again on the next refresh.
         Returns whether anything changed.
         """
@@ -1443,16 +1446,17 @@ class DailyOperationTimelineManager:
                 value = value.astimezone(tz).replace(tzinfo=None)
             return value
 
-        ranges = []
-        for slot in slots or ():
-            start = wall(getattr(slot, "start", None))
-            end = wall(getattr(slot, "end", None))
-            price = _finite_float(getattr(slot, "price", None))
-            if start is not None and end is not None and end > start and price is not None:
-                ranges.append((start, end, round(price, 5)))
-        ranges.sort(key=lambda item: item[0])
+        def ranges_of(slots: Any) -> list[tuple[datetime, datetime, float]]:
+            ranges = []
+            for slot in slots or ():
+                start = wall(getattr(slot, "start", None))
+                end = wall(getattr(slot, "end", None))
+                price = _finite_float(getattr(slot, "price", None))
+                if start is not None and end is not None and end > start and price is not None:
+                    ranges.append((start, end, round(price, 5)))
+            return sorted(ranges, key=lambda item: item[0])
 
-        def prices_for(day: date, count: int) -> list[float | None]:
+        def prices_for(ranges: list, day: date, count: int) -> list[float | None]:
             values: list[float | None] = []
             for index in range(count):
                 hour, quarter = divmod(index, 4)
@@ -1462,14 +1466,29 @@ class DailyOperationTimelineManager:
                 )
             return values
 
-        today = prices_for(self._local_date, INTERVAL_COUNT)
-        extended = prices_for(
-            self._local_date + timedelta(days=1), EXTENDED_MAX_INTERVAL_COUNT
-        )
-        if today == self._price_per_kwh and extended == self._extended_price_per_kwh:
+        tomorrow = self._local_date + timedelta(days=1)
+        ranges = ranges_of(slots)
+        today = prices_for(ranges, self._local_date, INTERVAL_COUNT)
+        extended = prices_for(ranges, tomorrow, EXTENDED_MAX_INTERVAL_COUNT)
+        ranges = ranges_of(export_slots)
+        export_today = prices_for(ranges, self._local_date, INTERVAL_COUNT)
+        export_extended = prices_for(ranges, tomorrow, EXTENDED_MAX_INTERVAL_COUNT)
+        if all(
+            export is None or export == price
+            for export, price in zip(export_today + export_extended, today + extended)
+        ):
+            export_today = export_extended = []
+        if (today, extended, export_today, export_extended) == (
+            self._price_per_kwh,
+            self._extended_price_per_kwh,
+            self._export_price_per_kwh,
+            self._extended_export_price_per_kwh,
+        ):
             return False
         self._price_per_kwh = today
         self._extended_price_per_kwh = extended
+        self._export_price_per_kwh = export_today
+        self._extended_export_price_per_kwh = export_extended
         self._mark_public_change("prices")
         self._notify_listeners()
         return True
@@ -3379,6 +3398,11 @@ class DailyOperationTimelineManager:
             "dst_repeated": [item["dst_repeated"] for item in extended_grid],
             "price_per_kwh": list(self._extended_price_per_kwh[:extended_count]),
         }
+        # Only with an export price of its own: no payload change otherwise.
+        if self._extended_export_price_per_kwh:
+            extended_horizon["export_price_per_kwh"] = (
+                self._extended_export_price_per_kwh[:extended_count]
+            )
         # Only with a planned load: no payload change otherwise.
         if any(self._extended_planned_load[:extended_count]):
             extended_horizon["planned_load"] = self._extended_planned_load[:extended_count]
@@ -3526,6 +3550,11 @@ class DailyOperationTimelineManager:
                 ],
                 "actual_samples": actual_samples,
                 "price_per_kwh": list(self._price_per_kwh),
+                **(
+                    {"export_price_per_kwh": list(self._export_price_per_kwh)}
+                    if self._export_price_per_kwh
+                    else {}
+                ),
                 **({"planned_load": list(self._planned_load)} if any(self._planned_load) else {}),
             },
             "operations": {

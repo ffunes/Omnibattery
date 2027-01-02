@@ -37,6 +37,8 @@ El primer día local se divide en celdas de quince minutos. Las curvas continuas
 | Amarillo suave | El excedente solar podría cargar la batería | Una oportunidad; permanece amarillo hasta que se observe la carga |
 | Marcador de reloj | Está activo Solar Charge Delay | La información emergente incluye la hora estimada de liberación |
 
+Con [Precio dinámico](../configuration/predictive-charging/dynamic-pricing.md), dos líneas escalonadas en la misma escala muestran el **Precio de red**, lo que pagas por cada kWh, y el **Precio de exportación**, lo que el plan cuenta con que te paguen por cada kWh exportado, con la bonificación de Zonneplan incluida. La segunda línea solo aparece si has configurado un precio de exportación y es distinto del precio de red.
+
 Con la [carga prevista](../configuration/excluded-devices.md#carga-prevista) de un dispositivo excluido, la curva discontinua **Carga prevista** muestra los kWh que el plan le deja libres en la red en cada cuarto de hora, hoy y en la ampliación de la mañana siguiente.
 
 Con un [cargador de VE gestionado](../configuration/ev-chargers.md), la curva **Coche** muestra su energía aparte del consumo de la casa: continua cuando ya está medida y discontinua para la carga planificada hoy.

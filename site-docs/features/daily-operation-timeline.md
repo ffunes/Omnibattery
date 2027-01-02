@@ -37,6 +37,8 @@ The first local day is divided into quarter-hour cells. Solid curves are measure
 | Soft yellow | Solar surplus could charge the battery | An opportunity; it remains yellow until charging is observed |
 | Clock marker | Solar Charge Delay is active | The tooltip includes the estimated release time |
 
+With [Dynamic Pricing](../configuration/predictive-charging/dynamic-pricing.md), two stepped lines on the same scale show the **Grid price**, what you pay per kWh, and the **Export price**, what the plan counts on being paid per exported kWh, the Zonneplan bonus included. The second line appears only when you have set an export price and it differs from the grid price.
+
 With an excluded device's [planned load](../configuration/excluded-devices.md#planned-load), the dashed **Planned load** curve shows the kWh the plan keeps free on the grid for it in each quarter hour, today and in the next-morning extension.
 
 With a [managed EV charger](../configuration/ev-chargers.md), the **Car** curve shows its energy apart from the home consumption: solid once measured, dashed for the charge planned today.
