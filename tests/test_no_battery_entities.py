@@ -127,7 +127,7 @@ async def test_every_platform_with_an_empty_battery_list(real_hass, caplog):
         "sensor": {
             "control_status", "current", "effective_limit", "power", "session_energy", "status",
         },
-        "switch": {"control_enabled", "guarantee_departure"},
+        "switch": {"control_enabled", "guarantee_departure", "keep_on_after_target"},
     }
     # Nothing else: every id is one of the two families above.
     assert sum(len(ids) for ids in created.values()) == sum(

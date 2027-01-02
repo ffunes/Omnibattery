@@ -58,6 +58,24 @@ def test_a_reached_target_stops_every_mode():
                       ChargerState()) == (0.0, "target_reached")
 
 
+def test_kept_on_after_the_target_in_every_mode_within_every_limit():
+    """D#1071: on at all the limits allow, and the status says why it is on."""
+    def kept(**kw):
+        kw = {"mode": ev.MODE_CHEAP, **kw}
+        return decide(_inp(target_reached=True, keep_on=True, **kw), ChargerState(sent_a=16))
+
+    for mode in (ev.MODE_FAST, ev.MODE_SOLAR, ev.MODE_SOLAR_MIN, ev.MODE_CHEAP):
+        assert kept(mode=mode) == (16, "kept_on")
+    assert kept(limit_a=10) == (10, "kept_on")
+    assert kept(site_cap_w=3000, grid_w=700) == (10, "kept_on")
+    assert kept(phase_headroom_a=8) == (8, "kept_on")
+    # Under the charger's minimum it pauses, and says which limit did it.
+    assert kept(phase_headroom_a=5) == (0, "phase_limit")
+    assert kept(site_cap_w=3000, grid_w=2000) == (0, "import_limit")
+    assert kept(mode=ev.MODE_OFF) == (0, "off")
+    assert kept(telemetry=_tel(status=STATUS_IDLE)) == (0, "no_vehicle")
+
+
 def test_off_is_zero():
     assert decide(_inp(mode=ev.MODE_OFF), ChargerState()) == (0.0, "off")
 
@@ -1557,3 +1575,143 @@ def test_a_configured_battery_that_cannot_be_read_stays_unknown():
     for coordinators in ([], [silent]):
         manager = _fleet_manager([{"name": "Venus"}], coordinators)
         assert (manager._battery_w(), manager._battery_ac_w()) == (None, None)
+
+
+# ------------------------------------- the charger kept on after the target (D#1071)
+
+class _Kept:
+    """Cheapest hours with the switch on: one car, its SOC and its next departure."""
+
+    def __init__(self, monkeypatch, *, soc, target_soc=100, departure=None, **cfg):
+        self.at, self.soc = NOW, soc
+        self.sim = SimCharger()
+        self.manager = _manager(self.sim, **{
+            "mode": ev.MODE_CHEAP, "priority": ev.PRIORITY_CAR, "keep_on_after_target": True,
+            "next_departure": None if departure is None else departure.isoformat(),
+            "vehicles": [{"soc_sensor": "sensor.soc", "capacity_kwh": 60, "target_soc": target_soc,
+                          "connected_sensor": "sensor.in"}], **cfg})
+        self.sensors = {"sensor.in": "on"}
+        self.manager.hass.states = SimpleNamespace(get=self._get)
+        monkeypatch.setattr(ev, "category_enabled", lambda *_: False)  # no plan notification
+        for name, value in (("_grid_w", 0.0), ("_battery_w", 0.0), ("_system_soc", 50.0)):
+            monkeypatch.setattr(self.manager, name, lambda v=value: v)
+        monkeypatch.setattr(self.manager, "_phase_headroom_a", lambda *_: None)
+
+    def _get(self, entity_id):
+        value = self.soc if entity_id == "sensor.soc" else self.sensors.get(entity_id)
+        return None if value is None else SimpleNamespace(state=str(value))
+
+    async def run(self, soc=None, *, minutes=2, cycles=3):
+        """``cycles`` control cycles over ``minutes``; the control status after them."""
+        self.soc = soc
+        for _ in range(cycles):
+            self.at += timedelta(minutes=minutes) / cycles
+            self.manager.prepare_cycle(self.at)
+            await _settle(self.manager)
+        return self.manager.states["k"].reason
+
+    @property
+    def cfg(self):  # live: the manager rewrites the record when it sees the car
+        return self.manager.entry.data["chargers"][0]
+
+    @property
+    def need(self):
+        return self.manager.energy_needed_kwh(self.cfg, "k")
+
+
+async def test_at_100_the_charger_stays_on_until_the_car_leaves(monkeypatch):
+    home = _Kept(monkeypatch, soc=90)
+    assert await home.run(90) == "waiting_cheap_slot" and home.sim.power_w == 0
+    assert await home.run(100) == "kept_on" and home.sim.power_w > 0
+    # Heating the cabin takes some of it back: no new plan and no pause, also
+    # an hour later, and while the car's cloud says nothing.
+    assert await home.run(99, minutes=120) == "kept_on" and home.need == 0
+    assert await home.run(None) == "kept_on"
+    home.sensors["sensor.in"] = "unavailable"
+    assert await home.run(None) == "kept_on"
+    home.sensors["sensor.in"] = "on"
+    assert await home.run(95, minutes=120) == "kept_on" and home.need == 0
+    assert ("pause", None) not in home.sim.orders[1:]
+    assert home.manager.plans["k"].quarters == ()
+    # An explicit Off still wins; so does a slot of it.
+    all_day = [{"start": "00:00", "end": "23:59", "mode": ev.MODE_OFF}]
+    for mode in (ev.MODE_OFF, ev.MODE_SCHEDULED):
+        home.cfg.update(mode=mode, time_slots=all_day)
+        assert await home.run(99) == "off" and home.sim.power_w == 0
+    all_day[0].update(mode=ev.MODE_CHEAP, limit_a=7)
+    assert await home.run(99) == "kept_on" and home.sim.limit_a == 7
+    home.cfg["mode"] = ev.MODE_CHEAP
+    assert await home.run(99) == "kept_on"
+    # A charger that says "no car" for some seconds does not end the session ...
+    home.sim.plugged = False
+    assert await home.run(99, minutes=0.5) == "no_vehicle"
+    home.sim.plugged = True
+    assert await home.run(99, minutes=0.5) != "waiting_cheap_slot" and home.need == 0
+    assert await home.run(99) == "kept_on"
+    # ... a car that left does: back at 99 %, it is a new charge.
+    home.sim.plugged = False
+    await home.run(99, minutes=3)
+    home.sim.plugged = True
+    assert await home.run(99) == "waiting_cheap_slot" and home.need == pytest.approx(0.6)
+
+
+async def test_a_new_target_ends_the_reached_one(monkeypatch):
+    home = _Kept(monkeypatch, soc=100)
+    assert await home.run(100) == "kept_on"
+    assert await home.run(97) == "kept_on"
+    home.cfg["vehicles"][0]["target_soc"] = 98
+    assert home.need == pytest.approx(0.6)   # at once: the change re-plans before the next cycle
+    assert await home.run(97) == "waiting_cheap_slot"
+    home.cfg["vehicles"][0]["target_soc"] = 100
+    assert await home.run(97) == "waiting_cheap_slot" and home.need == pytest.approx(1.8)
+
+
+async def test_under_100_only_the_hour_before_the_departure(monkeypatch):
+    home = _Kept(monkeypatch, soc=80, target_soc=80, departure=NOW + timedelta(hours=3))
+    assert await home.run(80, minutes=60) == "target_reached"
+    assert await home.run(79, minutes=59) == "target_reached" and home.need == 0
+    assert home.sim.power_w == 0
+    assert await home.run(79) == "kept_on" and home.sim.power_w > 0   # 59 minutes to go
+    assert await home.run(85, minutes=58) == "kept_on"                # the car goes on charging
+    assert await home.run(85) == "target_reached" and home.sim.power_w == 0
+
+
+@pytest.mark.parametrize("cfg", [
+    {"target_soc": 80}, {"vehicles": [], "target_kwh": 120},  # kWh, not %
+    # the switch off: as before it, also at 100 %
+    {"target_soc": 100, "keep_on_after_target": False},
+])
+async def test_without_a_departure_or_the_switch_the_target_stops_the_car(monkeypatch, cfg):
+    home = _Kept(monkeypatch, soc=100, **cfg)
+    plain = home.sim.telemetry
+    home.sim.telemetry = lambda: replace(plain(), session_energy_kwh=120.0)
+    assert await home.run(100) == "target_reached" and home.sim.power_w == 0
+
+
+async def test_an_energy_target_is_kept_on_too(monkeypatch):
+    """Also when the charger counts from 0 again once the car is resumed."""
+    home = _Kept(monkeypatch, soc=None, vehicles=[], target_kwh=5,
+                 departure=NOW + timedelta(minutes=90))
+    plain, done = home.sim.telemetry, [5.0]
+    home.sim.telemetry = lambda: replace(plain(), session_energy_kwh=done[0])
+    assert await home.run() == "target_reached"
+    assert await home.run(minutes=30) == "kept_on"
+    done[0] = 0.1
+    assert await home.run() == "kept_on" and home.sim.power_w > 0
+    home.cfg["target_kwh"] = 8
+    assert await home.run() == "waiting_cheap_slot" and home.need == pytest.approx(7.9)
+
+
+async def test_a_charger_that_cannot_say_the_car_left_holds_no_target(monkeypatch):
+    """No status sensor: always "plugged", so a held target would never end."""
+    home = _Kept(monkeypatch, soc=100)
+    plain = home.sim.telemetry
+    home.sim.telemetry = lambda: replace(plain(), presence_confirmed=False)
+    assert await home.run(100) == "kept_on"
+    assert await home.run(40) == "waiting_cheap_slot" and home.need == 36
+
+
+async def test_after_a_restart_the_target_is_checked_again(monkeypatch):
+    home = _Kept(monkeypatch, soc=100)
+    assert await home.run(99) == "waiting_cheap_slot"  # nothing of the session before it
+    assert await home.run(100) == "kept_on"

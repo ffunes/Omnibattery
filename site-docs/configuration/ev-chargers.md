@@ -98,9 +98,10 @@ A **Car** tab in the Omnibattery panel, between Batteries and Control, and a dev
 | **Surplus priority** | Car first, Battery first, Battery up to X % |
 | **Omnibattery control** | Off = monitor only; on = Omnibattery sends orders |
 | **Current limit** | A ceiling you can move while the car charges; a cut is applied at once. At the charger's maximum it limits nothing |
-| **Energy to add** / **Target SOC: _car_** (one per car) | The charge stops when it is reached, in every mode; it counts from plugging in to unplugging. **0 kWh = no target**: the car charges until it is full. Cheapest hours and Guarantee departure book the hours for it and never one above the battery's **Charge price ceiling**, when you have set one by hand. With no target they book nothing: Cheapest hours does not charge and the control status reads "No charge target set" |
+| **Energy to add** / **Target SOC: _car_** (one per car) | The charge stops when it is reached, in every mode, unless you [keep the charger on](#charger-on-after-the-target); it counts from plugging in to unplugging. **0 kWh = no target**: the car charges until it is full. Cheapest hours and Guarantee departure book the hours for it and never one above the battery's **Charge price ceiling**, when you have set one by hand. With no target they book nothing: Cheapest hours does not charge and the control status reads "No charge target set" |
 | **Next departure** | Overrides the weekly departure once. With no departure at all, Cheapest hours plans up to the next 08:00 |
 | **Guarantee departure** | In Solar modes, books the cheap hours still needed to reach the target |
+| **Keep charger on after the target** | Off by default. On: the car can warm up or finish charging once the target is reached (see [Charger on after the target](#charger-on-after-the-target)) |
 | **Battery can feed the car** + **House reserve SOC** | Lets the battery charge the car above the reserve |
 | **Control status** | Why the current is what it is (waiting for surplus, import limit, planned hour…); its attributes hold the plan |
 
@@ -116,6 +117,22 @@ Omnibattery uses a car's SOC and target only while the charger has a car plugged
 - **No car says so** (a guest's car, or the car's cloud is late) **or more than one does** (another one is plugged in somewhere else): the card shows **Car not identified**. No car's SOC is used, because the wrong one could stop the charge early. The charger still charges in its mode, with **Energy to add** as the only target; at 0 kWh, Cheapest hours books nothing.
 
 The charging plan is rebuilt when the car is identified or changes, and when its SOC moves at least 3 percentage points away from the value the plan was made with and stays there for 30 seconds. This also catches an SOC sensor that becomes available after plug-in or a Home Assistant restart. Short-lived or smaller SOC changes do not rebuild the plan. With a single car whose integration has no such sensor, pick the charger's own **Vehicle plugged in** sensor. A car set up before this screen existed keeps working as it did and shows up as car 1: give it a name and a 'connected' sensor the first time you open the screen.
+
+## Charger on after the target
+
+Turn on **Keep charger on after the target** if the car heats or cools itself before you leave, or still takes some power when it already reads 100 %. Once the target is reached, the charger stays on in every mode, *Cheapest hours* included, with the highest current the limits allow. **Control status** then reads "Target reached, charger kept on".
+
+| Target | How long the charger stays on |
+|---|---|
+| **Target SOC** of 100 % | Until you unplug the car: the car itself decides when it is full |
+| A lower **Target SOC**, or **Energy to add** | Only during the 60 minutes before the next departure (**Next departure** or **Departure times**). With no departure set, the charge stops at the target as usual |
+
+!!! warning "With a target below 100 %, set the same limit in the car"
+    During that hour the car can go on charging past the target, whatever the grid costs then. Set the car's own charge limit to the same value, or it will.
+
+- The target counts as reached until you unplug the car or change the target, even if the heating lowers its SOC. After a Home Assistant restart it is checked again: a car at 99 % first charges that 1 % in its mode.
+- The maximum grid import, the phase limits and **Current limit** still apply, and the battery does not feed the car unless **Battery can feed the car** is on. The *Off* mode, a slot set to *Off* and **Omnibattery control** off still win.
+- With the entities connection and no status sensor, Omnibattery cannot tell when the car leaves: the target counts as reached only while the SOC or the session energy says so.
 
 ## How it behaves
 

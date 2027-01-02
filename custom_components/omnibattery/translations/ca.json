@@ -2390,6 +2390,9 @@
       },
       "charger_guarantee_departure": {
         "name": "Garanteix la sortida"
+      },
+      "charger_keep_on_after_target": {
+        "name": "Mantenir el carregador encès després de l'objectiu"
       }
     },
     "time": {
@@ -3512,6 +3515,7 @@
           "planned": "Hora planificada",
           "waiting_cheap_slot": "Esperant hora barata",
           "target_reached": "Objectiu assolit",
+          "kept_on": "Objectiu assolit, carregador encès",
           "no_target": "Falta l'objectiu de càrrega",
           "solar": "Excedent solar",
           "solar_min": "Solar + mínim",
