@@ -604,6 +604,20 @@ def test_v3_bms_silence_hold_and_recovery_grace_windows(monkeypatch, caplog):
         ) == {"max_cell_voltage", "min_cell_voltage", "battery_soc"}
 
 
+def test_v3_cell_temperature_zero_is_held_only_while_the_bms_is_silent():
+    """D#1150: a silent BMS answers 0, but 0 °C is also a real winter reading."""
+    drv = _driver("v3")
+    frozen = {"max_cell_temperature": 0, "min_cell_temperature": -5}
+
+    drv.untrusted_telemetry_keys({"max_cell_voltage": 3320, "min_cell_voltage": 3315})
+    assert drv.untrusted_telemetry_keys(frozen) == frozenset()
+
+    drv.untrusted_telemetry_keys({"max_cell_voltage": 0, "min_cell_voltage": 0})
+    assert drv.untrusted_telemetry_keys(
+        {"max_cell_temperature": 0, "min_cell_temperature": 0}
+    ) == {"max_cell_temperature", "min_cell_temperature"}
+
+
 @pytest.mark.parametrize("version", ["v2", "vA", "vD"])
 def test_non_v3_marstek_models_do_not_flag_bms_placeholders(version):
     drv = _driver(version)

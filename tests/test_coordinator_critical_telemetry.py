@@ -377,6 +377,66 @@ async def test_the_temperature_limit_keeps_its_reading_when_the_entity_is_disabl
     assert coordinator.data.get("internal_temperature") == (41.2 if limit_on else None)
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("v2", {"internal_mos1_temperature": 35001, "internal_mos2_temperature": 35002}),
+        *(
+            (version, {
+                "internal_mos1_temperature": 35001,
+                "max_cell_temperature": 35010,
+                "min_cell_temperature": 35011,
+            })
+            for version in ("v3", "vEMax", "vA", "vD")
+        ),
+    ],
+)
+async def test_marstek_extra_temperatures_cost_no_read_until_enabled(
+    version, expected, enabled
+):
+    """D#1150: off by default, and a disabled one never reaches the Modbus link."""
+    from custom_components.omnibattery.drivers import MarstekModbusDriver
+
+    driver = MarstekModbusDriver("192.0.2.10", 502, version)
+    registers = {35001, 35002, 35010, 35011}
+    reads = []
+
+    async def read_raw(start, count, **_kwargs):
+        reads.append((start, count))
+        return [0x10000 - 55] * count if start in registers else None  # -5.5 °C
+
+    driver._client._read_raw = read_raw
+    definitions = {d["key"]: d for d in driver.all_definitions}
+    found = {k: d for k, d in definitions.items() if d.get("register") in registers}
+    assert {k: d["register"] for k, d in found.items()} == expected
+    assert all(d["enabled_by_default"] is False for d in found.values())
+
+    coordinator, _ = _coordinator(critical_succeeds=True)
+    coordinator.driver, coordinator.capabilities = driver, driver.capabilities
+    coordinator._def_by_key = definitions
+    coordinator._entity_registry = SimpleNamespace(
+        async_get_entity_id=lambda _type, _domain, unique_id: unique_id,
+        entities={
+            f"{coordinator.device_key}_{key}": SimpleNamespace(
+                disabled=not enabled, disabled_by=None if enabled else "integration"
+            )
+            for key in expected
+        },
+    )
+
+    await MarstekVenusDataUpdateCoordinator._async_update_data(coordinator)
+
+    # (first register, how many) of every request that reached one of the four
+    touched = [r for r in reads if registers & set(range(r[0], r[0] + r[1]))]
+    if enabled:
+        assert touched == ([(35001, 2)] if version == "v2" else [(35010, 2), (35001, 1)])
+        assert {k: coordinator.data[k] for k in expected} == dict.fromkeys(expected, -5.5)
+    else:
+        assert touched == []
+        assert coordinator.data.keys().isdisjoint(expected)
+
+
 async def _poll_with_a_write_in_flight(*, write_behind: str):
     """One poll pass with a -265 W command going in behind the ``write_behind``
     group's read. Returns (battery registers, coordinator)."""

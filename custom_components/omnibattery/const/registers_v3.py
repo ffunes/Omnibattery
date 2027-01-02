@@ -7,6 +7,8 @@
 # ============================================================================
 """
 
+from .registers_common import EXTRA_TEMPERATURE_DEFINITIONS
+
 SENSOR_DEFINITIONS_V3 = [
     {
         "name": "Battery SOC",
@@ -88,6 +90,9 @@ SENSOR_DEFINITIONS_V3 = [
         "precision": 2,
         "scan_interval": "medium",
     },
+    EXTRA_TEMPERATURE_DEFINITIONS["internal_mos1_temperature"],
+    EXTRA_TEMPERATURE_DEFINITIONS["max_cell_temperature"],
+    EXTRA_TEMPERATURE_DEFINITIONS["min_cell_temperature"],
     {
         "name": "AC Power",
         "register": 30006,
