@@ -43,7 +43,7 @@ Con un [cargador de VE gestionado](../configuration/ev-chargers.md), la curva **
 
 Los intervalos cerrados muestran datos observados. El intervalo abierto combina la energía medida hasta ahora con un resto proyectado, mientras que las celdas futuras son proyecciones informativas de los perfiles activos de consumo y solar, el estado de batería y el plan seleccionado. Con Precio dinámico son los propios cuartos del plan publicado, hasta su último precio conocido. La información emergente etiqueta los valores observados y proyectados y muestra la energía que entró o salió de la batería.
 
-En pantallas estrechas, desplázate horizontalmente por hora. La vista inicial se mantiene en el día local actual; usa la flecha derecha para revelar las `12 hours` adicionales hasta el mediodía local siguiente. Las flechas del teclado, el toque y el ratón muestran los mismos detalles de intervalo.
+En pantallas estrechas, desplázate horizontalmente por hora. La gráfica se abre centrada en la hora actual; usa la flecha derecha para revelar las `12 hours` adicionales hasta el mediodía local siguiente. El botón entre las flechas (**Volver a la hora actual**) la devuelve a ese punto. Las flechas del teclado, el toque y el ratón muestran los mismos detalles de intervalo.
 
 La cronología depende de la [estimación de consumo](consumption-estimate.md), [Solar Charge Delay](solar-charge-delay.md), [Precio dinámico](../configuration/predictive-charging/dynamic-pricing.md), [Franja horaria](../configuration/predictive-charging/time-slot.md) y [Precio en tiempo real](../configuration/predictive-charging/real-time-price.md).
 

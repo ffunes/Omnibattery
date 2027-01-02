@@ -63,6 +63,7 @@ ref.viewport.clientWidth = 480;
 ref.viewport.scrollWidth = ref.stage.scrollWidth = 1440;
 ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
+ref.now = node();
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
   'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price'
@@ -604,3 +605,82 @@ def test_the_card_says_when_the_plan_was_last_checked_today(ago, shown):
 
 def test_the_plan_check_line_is_in_the_six_languages():
     assert PANEL.read_text(encoding="utf-8").count("dailyOperationPlanChecked:") == 6
+
+
+NOW_BUTTON = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const made = [];
+const node = () => {
+  const el = {
+    style: { setProperty() {} }, dataset: {}, attributes: {}, on: {}, className: '', innerHTML: '',
+    hidden: false, classList: { add() {}, toggle() {} },
+    setAttribute(key, value) { this.attributes[key] = value; }, removeAttribute(key) { delete this.attributes[key]; },
+    append() {}, appendChild(child) { return child; }, querySelector: () => node(),
+    addEventListener(type, listener) { this.on[type] = listener; },
+  };
+  made.push(el);
+  return el;
+};
+const context = vm.createContext({
+  HTMLElement: class {}, customElements: { get() {}, define() {} },
+  document: { createElement: node, createElementNS: node }, window: { addEventListener() {} },
+});
+const source = fs.readFileSync(process.argv[1], 'utf8').replace(/import\.meta\.url/g, '"file:///"');
+vm.runInContext(source + ';this.Panel = MarstekVenusPanel;', context);
+const panel = Object.create(context.Panel.prototype);
+Object.assign(panel, { _panelConfig: {}, _hass: { states: {}, locale: { language: 'en' } }, _r: {} });
+panel._buildDailyOperationTimelineCard();
+const ref = panel._r.dailyOperation;
+const button = (label) => made.find(el => el.attributes['aria-label'] === label);
+const now = button('Back to now');
+const size = (viewport, stage) => {
+  ref.viewport.clientWidth = viewport;
+  ref.viewport.scrollWidth = ref.stage.scrollWidth = stage;
+};
+size(480, 1440); // 144 quarters of 10 px
+panel._dailyOperationSnapshot = { currentIndex: 60, currentProgress: 0.5 };
+panel._centerDailyOperationNow(panel._dailyOperationSnapshot);
+const opened = ref.viewport.scrollLeft;
+// The user moves the chart and pins a quarter, then asks for now.
+ref.viewport.scrollLeft = 960;
+ref.scrollState.programmaticUntil = 0;
+ref.viewport.on.scroll();
+const moved = { manual: ref.scrollState.manual, nextDisabled: ref.next.disabled };
+panel._dailyOpPinnedIndex = 100;
+ref.tooltip.hidden = false;
+now.on.click();
+const back = ref.viewport.scrollLeft;
+const pinned = [panel._dailyOpPinnedIndex, ref.tooltip.hidden];
+const enabled = !now.disabled;
+size(1440, 1440); // nothing to scroll
+ref.viewport.scrollLeft = 0;
+panel._updateDailyOperationNav();
+process.stdout.write(JSON.stringify({
+  opened, moved, back, pinned, enabled, disabledWhenAllFits: now.disabled,
+  alike: ['type', 'className'].every(key => now[key] === button('Previous')[key]) && now.title === 'Back to now',
+}));
+"""
+
+
+def test_the_now_button_brings_a_moved_chart_back_to_the_opening_view():
+    """D#1146: after a manual scroll only the tab brought the chart back to now."""
+    result = subprocess.run(
+        [shutil.which("node"), "-e", NOW_BUTTON, str(PANEL)],
+        text=True, encoding="utf-8", capture_output=True, timeout=10, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "opened": 365,  # 605 px less half the 480 px view
+        "moved": {"manual": True, "nextDisabled": True},
+        "back": 365,
+        "pinned": [None, True],
+        "enabled": True,
+        "disabledWhenAllFits": True,
+        "alike": True,
+    }
+
+
+def test_the_now_button_label_is_in_the_six_languages():
+    source = PANEL.read_text(encoding="utf-8")
+    assert source.count("dailyOperationBackToNow: ") == 6
