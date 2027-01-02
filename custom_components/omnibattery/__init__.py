@@ -2924,7 +2924,7 @@ class ChargeDischargeController:
         return floor
 
     def _daily_operation_update_prices(self, manager, current: datetime) -> None:
-        """Give the timeline the grid price of today and the extended horizon."""
+        """Give the timeline the prices of today and the extended horizon."""
         update = getattr(manager, "update_prices", None)
         pricing = getattr(self, "_pricing_mgr", None)
         if not callable(update) or pricing is None:
@@ -2934,7 +2934,8 @@ class ChargeDischargeController:
             return
         day_start = _datetime.combine(current.date(), _datetime.min.time())
         try:
-            update(pricing.price_slots_between(day_start, day_start + timedelta(hours=48)))
+            slots = pricing.price_slots_between(day_start, day_start + timedelta(hours=48))
+            update(slots, pricing.export_price_slots_for(slots))
         except Exception:  # noqa: BLE001 - display data must not block the projection
             _LOGGER.debug("Daily operation timeline price update failed", exc_info=True)
 

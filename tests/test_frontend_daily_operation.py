@@ -210,6 +210,8 @@ def test_grid_price_label_exists_in_every_language():
 
     for label in ("Grid price", "Precio de red", "Preu de xarxa", "Netzpreis", "Prix du réseau", "Netprijs"):
         assert f'dailyOperationPrice: "{label}"' in panel
+    for label in ("Export price", "Precio de exportación", "Preu d'exportació", "Einspeisepreis", "Prix d'injection", "Terugleverprijs"):
+        assert f'dailyOperationExportPrice: "{label}"' in panel
     assert 'rows.push(row(this._t("dailyOperationPrice"), this._dailyOperationFormatPrice(item.price)))' in panel
 
 
