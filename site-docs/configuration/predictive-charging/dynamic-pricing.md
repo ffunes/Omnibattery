@@ -104,6 +104,8 @@ Optional controls in the **Control** tab solve different problems:
 
     Two of [Zonneplan's bonus rules](https://www.zonneplan.nl/energie/zonnebonus) are not taken into account. Zonneplan pays the bonus on at most 7,500 kWh of export per calendar year, while Omnibattery applies it without a limit: if you export more, the prices after that point are too high. Zonneplan also pays no bonus on export from its own home battery; see [Zonneplan Nexus](../batteries/solis-nexus.md#zonneplan-export-bonus).
 
+    **Budget Thuis** (Netherlands) pays its [ZonneBonus](https://www.budgetthuis.nl/energie/ZonneBonus) on dynamic contracts from 2027. Choose **Nordpool**, **EPEX Spot** or **ENTSO-e** as the export provider with a sensor that gives the bare market price (no VAT, taxes or fees), and turn on **Apply Budget Thuis export bonus**. Export is then valued at the average price of the hour, because Budget Thuis settles per hour. Solar export within the month’s fixed hours adds 30% of that price, counted over at most €0.20/kWh, and nothing at €0 or below. Battery export gets no bonus. The limit of 5,000 kWh per contract year is not taken into account. Import prices are not averaged per hour.
+
     A Nord Pool HACS entity is read from `raw_today` and `raw_tomorrow`. If `price_in_cents` is true, Omnibattery converts the calendar and live price to major currency/kWh. For an official Nord Pool entity, it resolves the market area, calls `nordpool.get_prices_for_date`, converts currency/MWh to currency/kWh, and refreshes the cache hourly.
 
     Tibber calls `tibber.get_prices`, caches today’s prices and tomorrow’s once published, and refreshes the cache hourly. The official Tibber integration must already be configured.

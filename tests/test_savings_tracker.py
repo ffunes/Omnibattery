@@ -500,6 +500,7 @@ def test_the_stored_energy_counts_the_batteries_the_power_counts(world, second, 
 def _pricing(buy, export_price=None):
     now = datetime(2026, 12, 1, 12, 30)
     mgr = object.__new__(PricingManager)
+    mgr._controller = SimpleNamespace()
     mgr._get_current_price = lambda: buy
     mgr._now = lambda: now
     mgr._has_export_curve = lambda: export_price is not None

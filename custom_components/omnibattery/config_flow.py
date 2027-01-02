@@ -109,6 +109,9 @@ from .const import (
     CONF_PRICE_INTEGRATION_TYPE,
     CONF_EXPORT_PRICE_SENSOR,
     CONF_EXPORT_PRICE_INTEGRATION_TYPE,
+    BARE_MARKET_PRICE_INTEGRATIONS,
+    CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+    DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
     CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
     DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
     CONF_AVERAGE_PRICE_SENSOR,
@@ -229,7 +232,7 @@ def _suggested(existing: dict[str, Any], key: str) -> dict:
 
 
 def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> dict:
-    """The export sensor when an export provider was picked, plus Zonneplan's bonus."""
+    """The export sensor when an export provider was picked, plus its bonus."""
     if not export_type:
         return {}
     fields: dict = {
@@ -244,6 +247,14 @@ def _export_sensor_fields(existing: dict[str, Any], export_type: str | None) -> 
             default=existing.get(
                 CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
                 DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+            ),
+        )] = BooleanSelector()
+    elif export_type in BARE_MARKET_PRICE_INTEGRATIONS:
+        fields[vol.Optional(
+            CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+            default=existing.get(
+                CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+                DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
             ),
         )] = BooleanSelector()
     return fields
@@ -1647,10 +1658,12 @@ class _DynamicPricingSteps:
     def _store_export_sensor(self, user_input: dict[str, Any]) -> None:
         """Store the export sensor; absent means no export curve, so it is cleared."""
         self.config_data[CONF_EXPORT_PRICE_SENSOR] = user_input.get(CONF_EXPORT_PRICE_SENSOR)
-        if CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED in user_input:
-            self.config_data[CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED] = user_input[
-                CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED
-            ]
+        for key in (
+            CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+            CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+        ):
+            if key in user_input:
+                self.config_data[key] = user_input[key]
 
 
 @_preserve_values_in_error_forms

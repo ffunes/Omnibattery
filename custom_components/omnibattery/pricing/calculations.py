@@ -27,6 +27,10 @@ from ..const import (
     PRICE_INTEGRATION_NORDPOOL,
     PRICE_INTEGRATION_PVPC,
     PRICE_INTEGRATION_ZONNEPLAN,
+    BUDGET_THUIS_EXPORT_BONUS_HOURS,
+    BUDGET_THUIS_EXPORT_BONUS_PRICE_CAP,
+    BUDGET_THUIS_EXPORT_BONUS_RATE,
+    DUTCH_NET_METERING_END_DATE,
     ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
     ZONNEPLAN_EXPORT_BONUS_RATE,
     ZONNEPLAN_VAT_RATE,
@@ -557,6 +561,34 @@ def zonneplan_export_price(bare_epex: float, start: datetime, *, sun_bonus: bool
     if start < DUTCH_MINIMUM_EXPORT_END_DATE and bare_epex >= 0:
         price = max(price, with_fee * DUTCH_MINIMUM_EXPORT_SHARE)
     return price
+
+
+def budget_thuis_export_slots(slots: list[PriceSlot], *, solar: bool) -> list[PriceSlot]:
+    """Price bare day-ahead slots the way Budget Thuis pays export from 2027.
+
+    It settles per hour, so the quarters of an hour all get its average. Solar
+    export within the month's fixed hours adds 30% of that price, counted over
+    at most EUR 0.20 and not at a price of 0 or less; battery export never does.
+    """
+    hours: dict[datetime, list[PriceSlot]] = {}
+    for slot in slots:
+        hour = slot.start.replace(minute=0, second=0, microsecond=0)
+        hours.setdefault(hour, []).append(slot)
+    result = []
+    for hour, members in hours.items():
+        price = sum(slot.price for slot in members) / len(members)
+        first, end = BUDGET_THUIS_EXPORT_BONUS_HOURS[hour.month]
+        if (
+            solar
+            and price > 0
+            and hour >= DUTCH_NET_METERING_END_DATE
+            and first <= hour.hour < end
+        ):
+            price += BUDGET_THUIS_EXPORT_BONUS_RATE * min(
+                price, BUDGET_THUIS_EXPORT_BONUS_PRICE_CAP
+            )
+        result.extend(slot._replace(price=price) for slot in members)
+    return result
 
 
 def parse_frank_energie_prices(attrs: dict) -> list:

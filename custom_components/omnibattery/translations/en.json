@@ -507,13 +507,15 @@
           "td20_export_price": "Surplus price (optional)",
           "td20_workday_entity": "Workday entity (optional)",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "fixed_tariff_config": {
@@ -540,7 +542,8 @@
           "td20_export_price": "Surplus price (optional)",
           "td20_workday_entity": "Workday entity (optional)",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
@@ -548,7 +551,8 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "dynamic_pricing_config": {
@@ -571,12 +575,14 @@
         "data": {
           "price_sensor": "Electricity price sensor",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "realtime_price_config": {
@@ -1555,13 +1561,15 @@
           "td20_export_price": "Surplus price (optional)",
           "td20_workday_entity": "Workday entity (optional)",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "td20_export_price": "What you are paid per exported kWh (compensación de excedentes). Leave empty if you have no compensation contract.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for Spain with no province.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "fixed_tariff_config": {
@@ -1588,7 +1596,8 @@
           "td20_export_price": "Surplus price (optional)",
           "td20_workday_entity": "Workday entity (optional)",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "days": "Days the band applies to. With a Workday entity, a public holiday on a weekday is priced as a Sunday.",
@@ -1596,7 +1605,8 @@
           "td20_export_price": "What you are paid per exported kWh. Leave empty if you are not paid for export.",
           "td20_workday_entity": "Binary sensor of the Workday integration, set up for your country.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "dynamic_pricing_config": {
@@ -1619,12 +1629,14 @@
         "data": {
           "price_sensor": "Electricity price sensor",
           "export_price_sensor": "Export/feed-in price sensor",
-          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus"
+          "zonneplan_export_bonus_enabled": "Apply Zonneplan export bonus",
+          "budget_thuis_export_bonus_enabled": "Apply Budget Thuis export bonus"
         },
         "data_description": {
           "price_sensor": "Sensor providing electricity prices (e.g., the official Nord Pool current-price sensor, a HACS Nordpool sensor, sensor.esios_pvpc for PVPC, or your CKW sensor for Switzerland). For EnerPrice, select All-in price for external integrations (v2.7.9 or later). Prices already include the configured supplier fees and taxes in EUR/kWh; no template or ENTSO-e token is needed. This is an import feed: configure a separate export source if your feed-in tariff differs.",
           "export_price_sensor": "Sensor providing your export/feed-in prices, in the layout of the export provider you picked.",
-          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus)."
+          "zonneplan_export_bonus_enabled": "Adds the Zonneplan sun bonus to daylight export prices. From 2027 that is the purchase fee without VAT (€0.0165/kWh), plus 10% of the bare market price and that fee together. Applies between sunrise and sunset to all export (solar and battery). When the market price plus the fee is negative, only the 10% lapses. Night export receives the bare EPEX price without bonus. Not taken into account: Zonneplan pays it on at most 7,500 kWh a year, and not on export from its own home battery (Nexus).",
+          "budget_thuis_export_bonus_enabled": "For a dynamic contract with Budget Thuis (NL), from 2027. Needs an export sensor with the bare market price, without VAT, taxes or fees. Export is valued at the average price of the hour, and solar export within the month's bonus hours (January 09:00–17:00, June 05:00–22:00) adds 30% of it, at most €0.06/kWh and only above €0. Battery export gets no bonus. Not taken into account: Budget Thuis pays it on at most 5,000 kWh per contract year."
         }
       },
       "realtime_price_config": {

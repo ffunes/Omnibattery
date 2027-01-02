@@ -47,6 +47,7 @@ from ..const import (
     PRICE_INTEGRATION_ZONNEPLAN,
     ZONNEPLAN_EXPORT_BONUS_RATE,
     ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH,
+    BARE_MARKET_PRICE_INTEGRATIONS,
     DUTCH_NET_METERING_END_DATE,
     NORDPOOL_REFRESH_MINUTES,
     TIBBER_REFRESH_MINUTES,
@@ -1631,8 +1632,11 @@ class PricingManager:
         self._future_price_slots_cache[horizon_end] = tuple(slots)
         return list(slots)
 
-    def get_future_export_price_slots(self, horizon_end=None) -> list:
+    def get_future_export_price_slots(self, horizon_end=None, *, battery=False) -> list:
         """Return future slots from the export/feed-in curve.
+
+        ``battery`` asks for what battery energy earns, which differs from solar
+        only with the Budget Thuis bonus: that one pays solar export alone.
 
         Falls back to the import curve when no export sensor is configured,
         which is both the historical behaviour and the economically correct one
@@ -1685,6 +1689,11 @@ class PricingManager:
         raw_slots = self._parse_sensor_price_slots(
             entity_id, integration_type, quiet=True
         )
+        if self._budget_thuis_bonus_on():
+            # Before the filter: an hour's average needs its past quarters too.
+            raw_slots = calculations.budget_thuis_export_slots(
+                raw_slots, solar=not battery
+            )
         return self._filter_future_slots(raw_slots, horizon_end, now=now)
 
     def _td20_export_price(self) -> float | None:
@@ -1692,6 +1701,19 @@ class PricingManager:
         if getattr(self._controller, "price_integration_type", None) not in _CLOCK_TARIFFS:
             return None
         return getattr(self._controller, "td20_export_price", None)
+
+    def _budget_thuis_bonus_on(self) -> bool:
+        """True when solar export earns the Budget Thuis bonus and battery export
+        does not, so the two have their own price."""
+        controller = self._controller
+        return bool(
+            getattr(controller, "budget_thuis_export_bonus_enabled", False)
+            and getattr(controller, "export_price_sensor", None)
+            and (
+                getattr(controller, "export_price_integration_type", None)
+                or getattr(controller, "price_integration_type", None)
+            ) in BARE_MARKET_PRICE_INTEGRATIONS
+        )
 
     def _has_export_curve(self) -> bool:
         """True when export has its own price: a sensor or the 2.0TD surplus price."""
@@ -1703,8 +1725,9 @@ class PricingManager:
         """Buy price and the two sell prices of the moment, or None without one.
 
         Solar and battery export sell at the same price: Zonneplan's sun bonus
-        pays both (#997). With no export curve both are the buy price (net
-        metering); the optimizer values export at 0 instead.
+        pays both (#997). Only the Budget Thuis bonus leaves battery export out.
+        With no export curve both are the buy price (net metering); the
+        optimizer values export at 0 instead.
         """
         buy = self._get_current_price()
         if buy is None:
@@ -1712,10 +1735,18 @@ class PricingManager:
         if not self._has_export_curve():
             return buy, buy, buy
         now = self._now()
-        for slot in self.get_future_export_price_slots():
-            if slot.start <= now < slot.end:
-                return buy, slot.price, slot.price
-        return None
+        solar = self._price_at(self.get_future_export_price_slots(), now)
+        if solar is None:
+            return None
+        if not self._budget_thuis_bonus_on():
+            return buy, solar, solar
+        battery = self._price_at(self.get_future_export_price_slots(battery=True), now)
+        return None if battery is None else (buy, solar, battery)
+
+    @staticmethod
+    def _price_at(slots: list, now: datetime) -> float | None:
+        """The price of the slot ``now`` falls in, or None without one."""
+        return next((slot.price for slot in slots if slot.start <= now < slot.end), None)
 
     def _apply_zonneplan_export_curve_entries(
         self,
@@ -4331,10 +4362,11 @@ class PricingManager:
         )
 
     def _optimizer_export_prices(
-        self, slots: Sequence[PriceSlot], horizon_end: datetime
+        self, slots: Sequence[PriceSlot], horizon_end: datetime, **curve: bool
     ) -> dict[datetime, float] | None:
         """Export price per import slot start, from the export sensor (lowest
-        overlapping price); without a sensor solar exports at 0 (design §3)."""
+        overlapping price); without a sensor solar exports at 0 (design §3).
+        ``battery=True`` asks for what battery energy earns."""
         if not self._has_export_curve() or not slots:
             return None
         local_end = (
@@ -4343,7 +4375,7 @@ class PricingManager:
             else horizon_end.astimezone(self._now().tzinfo).replace(tzinfo=None)
         )
         try:
-            exports = self.get_future_export_price_slots(local_end)
+            exports = self.get_future_export_price_slots(local_end, **curve)
         except Exception:  # noqa: BLE001 - a flaky export sensor exports at 0
             return None
         prices: dict[datetime, float] = {}
@@ -5072,8 +5104,14 @@ class PricingManager:
                 if value_deadlines and not diagnostic_only
                 else None
             )
+            # Battery energy earns the solar price, unless a bonus pays the sun only.
+            battery_prices = (
+                self._optimizer_export_prices(slots, horizon_end, battery=True)
+                if export_prices and self._budget_thuis_bonus_on()
+                else export_prices
+            )
             battery_export_prices = (
-                export_prices if export_prices and self._sale_enabled() else None
+                battery_prices if battery_prices and self._sale_enabled() else None
             )
             # Smart Pre-Discharge in the plan: only with export prices (without
             # them the module keeps deciding, design §2.6 A).
@@ -5103,7 +5141,7 @@ class PricingManager:
                 # Battery energy, only where the battery may discharge: no
                 # no-discharge window, above the discharge price threshold when
                 # that control is on (D4 stays in real time).
-                room_prices = export_prices
+                room_prices = battery_prices or {}
                 blocked = {s.start for s in self._curtailment_operation_blocked_slots(list(slots))}
                 floor_price = self._dp_price_discharge_threshold()
                 by_start = {s.start: s.price for s in (price_curve or slots)}

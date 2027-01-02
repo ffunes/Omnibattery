@@ -1119,6 +1119,18 @@ ZONNEPLAN_EXPORT_BONUS_RATE = 0.10
 ZONNEPLAN_EXPORT_BONUS_FIXED_EUR_PER_KWH = 0.02
 ZONNEPLAN_VAT_RATE = 0.21
 DUTCH_NET_METERING_END_DATE = datetime(2027, 1, 1)
+# Budget Thuis "ZonneBonus" (NL, from 2027, terms of 20 October 2026):
+# a share of the hourly day-ahead price, over at most the cap, within fixed
+# clock hours per month, and only for solar export.
+CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED = "budget_thuis_export_bonus_enabled"
+DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED = False
+BUDGET_THUIS_EXPORT_BONUS_RATE = 0.30
+BUDGET_THUIS_EXPORT_BONUS_PRICE_CAP = 0.20
+# Month -> (first hour, end hour) in local time.
+BUDGET_THUIS_EXPORT_BONUS_HOURS = {
+    1: (9, 17), 2: (8, 18), 3: (7, 19), 4: (7, 21), 5: (6, 21), 6: (5, 22),
+    7: (6, 22), 8: (6, 21), 9: (7, 20), 10: (8, 19), 11: (8, 17), 12: (9, 17),
+}
 
 PREDICTIVE_MODE_TIME_SLOT = "time_slot"
 PREDICTIVE_MODE_DYNAMIC_PRICING = "dynamic_pricing"
@@ -1160,6 +1172,13 @@ CONF_TD20_WORKDAY_ENTITY = "td20_workday_entity"
 PRICE_INTEGRATION_FIXED_TARIFF = "fixed_tariff"
 CONF_FIXED_TARIFF_BANDS = "fixed_tariff_bands"
 CONF_FIXED_TARIFF_BASE_PRICE = "fixed_tariff_base_price"
+# Providers whose sensor can give the bare day-ahead price, which the Budget
+# Thuis bonus is worked out on.
+BARE_MARKET_PRICE_INTEGRATIONS = (
+    PRICE_INTEGRATION_NORDPOOL,
+    PRICE_INTEGRATION_EPEX,
+    PRICE_INTEGRATION_ENTSOE,
+)
 
 # Tibber and the official Nord Pool integration are service-based rather than
 # forecast-attribute based. How stale either cache may get before a refresh.
