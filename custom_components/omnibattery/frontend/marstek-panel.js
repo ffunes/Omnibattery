@@ -110,7 +110,7 @@ const I18N = {
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumption", dailyOperationEv: "Car", dailyOperationPlannedLoad: "Planned load", dailyOperationPlannedEstimated: "estimated",dailyOperationSoc: "Total SOC", dailyOperationSocMargin: "SOC with solar margin", dailyOperationSolarMargin: "Solar with margin", dailyOperationPrice: "Grid price", dailyOperationLearned: "Learned profile",
     dailyOperationSinusoidal: "Sinusoidal fallback", dailyOperationGenericFallback: "Fallback estimate", dailyOperationZeroFallback: "Zero-solar fallback", dailyOperationFallback: "Fallback: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan checked at {time}",
     dailyOperationObserved: "Observed", dailyOperationProjected: "Projected", dailyOperationPrevious: "Previous",
-    dailyOperationNext: "Next", dailyOperationNow: "Now", dailyOperationCoverage: "Coverage", dailyOperationMode: "Mode",
+    dailyOperationNext: "Next", dailyOperationBackToNow: "Back to now", dailyOperationNow: "Now", dailyOperationCoverage: "Coverage", dailyOperationMode: "Mode",
     dailyOperationSource: "Source", dailyOperationCommanded: "Commanded", dailyOperationRuntimeCommand: "Commanded setpoint, not measured", dailyOperationRuntimeMeasured: "Measured",
     dailyOperationDSTSkipped: "DST interval skipped", dailyOperationDSTRepeated: "Repeated local hour",
     dailyOperationProvider: "Provider forecast", dailyOperationConsumptionProfile: "Consumption profile", dailyOperationLegacyDaily: "Daily estimate", dailyOperationDynamicSchedule: "Dynamic schedule", dailyOperationTimeSlot: "Time slot", dailyOperationProfileProjection: "Profile projection", dailyOperationUnavailable: "Unavailable",
@@ -212,7 +212,7 @@ const I18N = {
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consumo", dailyOperationEv: "Coche", dailyOperationPlannedLoad: "Carga prevista", dailyOperationPlannedEstimated: "estimado",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC con margen solar", dailyOperationSolarMargin: "Solar con margen", dailyOperationPrice: "Precio de red", dailyOperationLearned: "Perfil aprendido",
     dailyOperationSinusoidal: "Curva sinusoidal alternativa", dailyOperationGenericFallback: "Estimación alternativa", dailyOperationZeroFallback: "Previsión solar nula", dailyOperationFallback: "Estimación alternativa: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan revisado a las {time}",
     dailyOperationObserved: "Observado", dailyOperationProjected: "Previsto", dailyOperationPrevious: "Anterior",
-    dailyOperationNext: "Siguiente", dailyOperationNow: "Ahora", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Modo",
+    dailyOperationNext: "Siguiente", dailyOperationBackToNow: "Volver a la hora actual", dailyOperationNow: "Ahora", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Modo",
     dailyOperationSource: "Fuente", dailyOperationCommanded: "Comandado", dailyOperationRuntimeCommand: "Consigna enviada, sin medir", dailyOperationRuntimeMeasured: "Medido",
     dailyOperationDSTSkipped: "Intervalo DST omitido", dailyOperationDSTRepeated: "Hora local repetida",
     dailyOperationProvider: "Previsión del proveedor", dailyOperationConsumptionProfile: "Perfil de consumo", dailyOperationLegacyDaily: "Estimación diaria", dailyOperationDynamicSchedule: "Plan dinámico", dailyOperationTimeSlot: "Franja horaria", dailyOperationProfileProjection: "Proyección del perfil", dailyOperationUnavailable: "No disponible",
@@ -318,7 +318,7 @@ const I18N = {
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Consum", dailyOperationEv: "Cotxe", dailyOperationPlannedLoad: "Càrrega prevista", dailyOperationPlannedEstimated: "estimat",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC amb marge solar", dailyOperationSolarMargin: "Solar amb marge", dailyOperationPrice: "Preu de xarxa", dailyOperationLearned: "Perfil après",
     dailyOperationSinusoidal: "Corba sinusoidal alternativa", dailyOperationGenericFallback: "Estimació alternativa", dailyOperationZeroFallback: "Previsió solar nul·la", dailyOperationFallback: "Estimació alternativa: {reason}", dailyOperationPlan: "Pla", dailyOperationPlanChecked: "Pla revisat a les {time}",
     dailyOperationObserved: "Observat", dailyOperationProjected: "Previst", dailyOperationPrevious: "Anterior",
-    dailyOperationNext: "Següent", dailyOperationNow: "Ara", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Mode",
+    dailyOperationNext: "Següent", dailyOperationBackToNow: "Torna a l'hora actual", dailyOperationNow: "Ara", dailyOperationCoverage: "Cobertura", dailyOperationMode: "Mode",
     dailyOperationSource: "Font", dailyOperationCommanded: "Comandat", dailyOperationRuntimeCommand: "Consigna enviada, sense mesurar", dailyOperationRuntimeMeasured: "Mesurat",
     dailyOperationDSTSkipped: "Interval DST omès", dailyOperationDSTRepeated: "Hora local repetida",
     dailyOperationProvider: "Previsió del proveïdor", dailyOperationConsumptionProfile: "Perfil de consum", dailyOperationLegacyDaily: "Estimació diària", dailyOperationDynamicSchedule: "Pla dinàmic", dailyOperationTimeSlot: "Franja horària", dailyOperationProfileProjection: "Projecció del perfil", dailyOperationUnavailable: "No disponible",
@@ -419,7 +419,7 @@ const I18N = {
     dailyOperationSolar: "Solar", dailyOperationConsumption: "Verbrauch", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplante Last", dailyOperationPlannedEstimated: "geschätzt",dailyOperationSoc: "Gesamt-SOC", dailyOperationSocMargin: "SOC mit Solarmarge", dailyOperationSolarMargin: "Solar mit Marge", dailyOperationPrice: "Netzpreis", dailyOperationLearned: "Gelerntes Profil",
     dailyOperationSinusoidal: "Sinusförmige Ersatzkurve", dailyOperationGenericFallback: "Ersatzprognose", dailyOperationZeroFallback: "Solarprognose ohne Ertrag", dailyOperationFallback: "Ersatzprognose: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan geprüft um {time}",
     dailyOperationObserved: "Beobachtet", dailyOperationProjected: "Prognostiziert", dailyOperationPrevious: "Zurück",
-    dailyOperationNext: "Weiter", dailyOperationNow: "Jetzt", dailyOperationCoverage: "Abdeckung", dailyOperationMode: "Modus",
+    dailyOperationNext: "Weiter", dailyOperationBackToNow: "Zurück zur aktuellen Zeit", dailyOperationNow: "Jetzt", dailyOperationCoverage: "Abdeckung", dailyOperationMode: "Modus",
     dailyOperationSource: "Quelle", dailyOperationCommanded: "Angesteuert", dailyOperationRuntimeCommand: "Vorgegebener Sollwert, nicht gemessen", dailyOperationRuntimeMeasured: "Gemessen",
     dailyOperationDSTSkipped: "DST-Intervall übersprungen", dailyOperationDSTRepeated: "Wiederholte Ortszeit",
     dailyOperationProvider: "Anbieterprognose", dailyOperationConsumptionProfile: "Verbrauchsprofil", dailyOperationLegacyDaily: "Tagesschätzung", dailyOperationDynamicSchedule: "Dynamischer Zeitplan", dailyOperationTimeSlot: "Zeitfenster", dailyOperationProfileProjection: "Profilprojektion", dailyOperationUnavailable: "Nicht verfügbar",
@@ -520,7 +520,7 @@ const I18N = {
     dailyOperationSolar: "Solaire", dailyOperationConsumption: "Consommation", dailyOperationEv: "Voiture", dailyOperationPlannedLoad: "Charge prévue", dailyOperationPlannedEstimated: "estimé",dailyOperationSoc: "SOC total", dailyOperationSocMargin: "SOC avec marge solaire", dailyOperationSolarMargin: "Solaire avec marge", dailyOperationPrice: "Prix du réseau", dailyOperationLearned: "Profil appris",
     dailyOperationSinusoidal: "Courbe sinusoïdale de secours", dailyOperationGenericFallback: "Estimation de secours", dailyOperationZeroFallback: "Prévision solaire nulle", dailyOperationFallback: "Estimation de secours : {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan vérifié à {time}",
     dailyOperationObserved: "Observé", dailyOperationProjected: "Prévu", dailyOperationPrevious: "Précédent",
-    dailyOperationNext: "Suivant", dailyOperationNow: "Maintenant", dailyOperationCoverage: "Couverture", dailyOperationMode: "Mode",
+    dailyOperationNext: "Suivant", dailyOperationBackToNow: "Revenir à l'heure actuelle", dailyOperationNow: "Maintenant", dailyOperationCoverage: "Couverture", dailyOperationMode: "Mode",
     dailyOperationSource: "Source", dailyOperationCommanded: "Commandé", dailyOperationRuntimeCommand: "Consigne envoyée, non mesurée", dailyOperationRuntimeMeasured: "Mesuré",
     dailyOperationDSTSkipped: "Intervalle DST ignoré", dailyOperationDSTRepeated: "Heure locale répétée",
     dailyOperationProvider: "Prévision du fournisseur", dailyOperationConsumptionProfile: "Profil de consommation", dailyOperationLegacyDaily: "Estimation quotidienne", dailyOperationDynamicSchedule: "Plan dynamique", dailyOperationTimeSlot: "Créneau horaire", dailyOperationProfileProjection: "Projection du profil", dailyOperationUnavailable: "Indisponible",
@@ -621,7 +621,7 @@ const I18N = {
     dailyOperationSolar: "Zon", dailyOperationConsumption: "Verbruik", dailyOperationEv: "Auto", dailyOperationPlannedLoad: "Geplande belasting", dailyOperationPlannedEstimated: "geschat",dailyOperationSoc: "Totale SOC", dailyOperationSocMargin: "SOC met zonnemarge", dailyOperationSolarMargin: "Zon met marge", dailyOperationPrice: "Netprijs", dailyOperationLearned: "Geleerd profiel",
     dailyOperationSinusoidal: "Alternatieve sinuscurve", dailyOperationGenericFallback: "Alternatieve prognose", dailyOperationZeroFallback: "Zonneprognose zonder opbrengst", dailyOperationFallback: "Alternatieve prognose: {reason}", dailyOperationPlan: "Plan", dailyOperationPlanChecked: "Plan gecontroleerd om {time}",
     dailyOperationObserved: "Geobserveerd", dailyOperationProjected: "Verwacht", dailyOperationPrevious: "Vorige",
-    dailyOperationNext: "Volgende", dailyOperationNow: "Nu", dailyOperationCoverage: "Dekking", dailyOperationMode: "Modus",
+    dailyOperationNext: "Volgende", dailyOperationBackToNow: "Terug naar nu", dailyOperationNow: "Nu", dailyOperationCoverage: "Dekking", dailyOperationMode: "Modus",
     dailyOperationSource: "Bron", dailyOperationCommanded: "Aangestuurd", dailyOperationRuntimeCommand: "Aangestuurd setpoint, niet gemeten", dailyOperationRuntimeMeasured: "Gemeten",
     dailyOperationDSTSkipped: "DST-interval overgeslagen", dailyOperationDSTRepeated: "Herhaalde lokale tijd",
     dailyOperationProvider: "Prognose van aanbieder", dailyOperationConsumptionProfile: "Verbruiksprofiel", dailyOperationLegacyDaily: "Dagelijkse schatting", dailyOperationDynamicSchedule: "Dynamische planning", dailyOperationTimeSlot: "Tijdvak", dailyOperationProfileProjection: "Profielprojectie", dailyOperationUnavailable: "Niet beschikbaar",
@@ -3824,6 +3824,12 @@ class MarstekVenusPanel extends HTMLElement {
     previous.setAttribute("aria-label", this._t("dailyOperationPrevious"));
     previous.title = this._t("dailyOperationPrevious");
     previous.innerHTML = "<ha-icon icon=\"mdi:chevron-left\"></ha-icon>";
+    const now = document.createElement("button");
+    now.type = "button";
+    now.className = "daily-op-nav-btn";
+    now.setAttribute("aria-label", this._t("dailyOperationBackToNow"));
+    now.title = this._t("dailyOperationBackToNow");
+    now.innerHTML = "<ha-icon icon=\"mdi:format-horizontal-align-center\"></ha-icon>";
     const next = document.createElement("button");
     next.type = "button";
     next.className = "daily-op-nav-btn";
@@ -3832,7 +3838,13 @@ class MarstekVenusPanel extends HTMLElement {
     next.innerHTML = "<ha-icon icon=\"mdi:chevron-right\"></ha-icon>";
     previous.addEventListener("click", () => this._scrollDailyOperation(-1));
     next.addEventListener("click", () => this._scrollDailyOperation(1));
-    nav.append(previous, next);
+    now.addEventListener("click", () => {
+      // Forget the user's scroll, so the chart centres as when it opens.
+      Object.assign(this._r.dailyOperation.scrollState, { manual: false, initialized: false });
+      this._dismissDailyOperationFloatingTooltip();
+      this._centerDailyOperationNow(this._dailyOperationSnapshot);
+    });
+    nav.append(previous, now, next);
     toolbar.appendChild(nav);
     card.appendChild(toolbar);
 
@@ -4040,7 +4052,7 @@ class MarstekVenusPanel extends HTMLElement {
       priceScale,
       priceHigh: priceScale.querySelector(".daily-op-price-high"),
       priceLow: priceScale.querySelector(".daily-op-price-low"),
-      yAxis, socAxis, viewport, stage, svg, tooltip, previous, next,
+      yAxis, socAxis, viewport, stage, svg, tooltip, previous, now, next,
       cells, labels, hours,
       paths: {
         solarActual: svg.querySelector(".daily-op-path-solar-actual"),
@@ -5052,6 +5064,7 @@ class MarstekVenusPanel extends HTMLElement {
     const max = Math.max(0, ref.viewport.scrollWidth - ref.viewport.clientWidth);
     ref.previous.disabled = ref.viewport.scrollLeft <= 2;
     ref.next.disabled = ref.viewport.scrollLeft >= max - 2;
+    ref.now.disabled = ref.previous.disabled && ref.next.disabled; // all in view
     // The axes end where the plot does, above the scroll bar.
     ref.card.style.setProperty("--daily-op-bar", `${ref.viewport.offsetHeight - ref.viewport.clientHeight}px`);
   }
@@ -10160,7 +10173,9 @@ class MarstekVenusPanel extends HTMLElement {
       .daily-operation-card .card-head h2 { flex: 1 1 0; min-width: min-content; }
       .daily-operation-card { position: relative; min-width: 0; overflow: visible; --daily-op-confirmed-shade-opacity: 50%; --daily-op-future-shade-opacity: 25%; --daily-op-shade-opacity: var(--daily-op-confirmed-shade-opacity); }
       .daily-operation-card[hidden], .daily-operation-card [hidden] { display: none !important; }
-      .daily-op-toolbar { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 9px; }
+      .daily-op-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; margin-bottom: 9px; }
+      /* under this width the buttons go below the legend, on a phone */
+      .daily-op-toolbar > .daily-op-legend { flex: 1 1 230px; }
       .daily-op-legend, .daily-op-legend-group { display: flex; align-items: center; gap: 12px; row-gap: 6px; flex-wrap: wrap; min-width: 0; }
       .daily-op-legend-item { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-mid); font-size: 11px; white-space: nowrap; }
       .daily-op-swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--line-strong); border-radius: 3px; }
