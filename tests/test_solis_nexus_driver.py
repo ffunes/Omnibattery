@@ -127,6 +127,45 @@ async def test_discharge_direction_makes_battery_power_negative():
     data = await _driver(client).read_telemetry(["battery_power"])
     assert data["battery_power"] == -1200
 
+@pytest.mark.asyncio
+async def test_all_ones_battery_power_register_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [0], 33149: [0xFFFF, 0xFFFF]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
+@pytest.mark.asyncio
+async def test_invalid_battery_power_direction_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [2], 33149: [0, 1200]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
+@pytest.mark.asyncio
+async def test_implausible_battery_power_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [1], 33149: [0xFFFF, 0xFFFF]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
 
 def test_read_groups_partition_sensor_keys_without_duplicates():
     driver = _driver()
