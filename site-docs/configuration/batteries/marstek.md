@@ -37,6 +37,19 @@ Marstek exposes automatic and manual charge/discharge control, state of charge (
 
 Venus E v2 can use hardware SOC cutoffs. Omnibattery enforces the configured SOC limits in software for Venus E v3, Venus E Max, Venus A, and Venus D. Venus A and Venus D also ask whether direct-current solar is connected so power-flow calculations can use the correct source.
 
+These temperature sensors are also available, all disabled by default:
+
+| Sensor | What it measures | Models |
+|---|---|---|
+| **Max Cell Temperature** | The hottest battery cell | Venus E v3, E Max, A, and D |
+| **Min Cell Temperature** | The coldest battery cell. On a Venus A or D with several packs, it covers only pack 1 | Venus E v3, E Max, A, and D |
+| **Internal MOS1 Temperature** | The power electronics | All |
+| **Internal MOS2 Temperature** | The power electronics, at a second point | Venus E v2 |
+
+To turn one on, open the battery's device page in Home Assistant, find the sensor among the disabled entities, and enable it. The first reading arrives when Home Assistant reloads Omnibattery, about `30 s` later, and it is updated every 10 minutes. A disabled sensor is not read from the battery.
+
+They are for information only: [Temperature charge limit](../../features/temperature-charge-limit.md) always uses **Internal Temperature**. Venus E v2 has no cell temperature sensors, because its battery management system (BMS) reports them in a different scale depending on its firmware.
+
 ![Marstek configuration form](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ## If it does not work

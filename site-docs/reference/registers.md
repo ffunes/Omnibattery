@@ -46,8 +46,9 @@ This table documents the Marstek register definitions used by Omnibattery. It is
 | ac_offgrid_power                  | AC offgrid power                           | int32   | 4    | 1      | W    | 32302 | 32302 | 32302 | 32302 |
 | internal_temperature              | Internal device temperature                | int16   | 2    | 0.1    | °C   | 35000 | 35000 | 35000 | 35000 |
 | internal_mos1_temperature         | MOS1 internal temperature                  | int16   | 2    | 0.1    | °C   | 35001 | 35001 | 35001 | 35001 |
-| internal_mos2_temperature         | MOS2 internal temperature                  | int16   | 2    | 0.1    | °C   | 35002 | 35002 | 35002 | 35002 |
-| max_cell_temperature              | Max cell temperature                       | int16   | 2    | 0.1/1  | °C   | 35010 | 35010 | 35010 | 35010 |
+| internal_mos2_temperature         | MOS2 internal temperature (repeats 35001 on a, d and e_v3) | int16   | 2    | 0.1    | °C   |       |       | 35002 |       |
+| max_cell_temperature              | Max cell temperature                       | int16   | 2    | 0.1    | °C   | 35010 | 35010 |       | 35010 |
+| min_cell_temperature              | Min cell temperature (a, d: pack 1 only)   | int16   | 2    | 0.1    | °C   | 35011 | 35011 |       | 35011 |
 | max_cell_voltage                  | Max cell voltage                           | uint16  | 2    | 0.001  | V    | 37007 | 37007 | 37007 | 37007 |
 | min_cell_voltage                  | Min cell voltage                           | uint16  | 2    | 0.001  | V    | 37008 | 37008 | 37008 | 37008 |
 | max_cell_voltage_pack_n           | Pack *n* max cell voltage — `34005 + 100·(n−1)`, n = 1..7 (issue #439) | int16   | 2    | 0.001  | V    | 34005 | 34005 |        |        |

@@ -6,6 +6,7 @@
 # ============================================================================
 """
 
+from .registers_common import EXTRA_TEMPERATURE_DEFINITIONS
 from .registers_v3 import SWITCH_DEFINITIONS_V3, BUTTON_DEFINITIONS_V3
 
 SENSOR_DEFINITIONS_VA = [
@@ -89,6 +90,10 @@ SENSOR_DEFINITIONS_VA = [
         "precision": 2,
         "scan_interval": "medium",
     },
+    EXTRA_TEMPERATURE_DEFINITIONS["internal_mos1_temperature"],
+    EXTRA_TEMPERATURE_DEFINITIONS["max_cell_temperature"],
+    # With several packs: the coldest cell of pack 1 only (the maximum covers them all).
+    EXTRA_TEMPERATURE_DEFINITIONS["min_cell_temperature"],
     {
         "name": "AC Power",
         "register": 30006,

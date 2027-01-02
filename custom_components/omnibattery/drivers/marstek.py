@@ -125,6 +125,9 @@ _NONZERO_BMS_KEYS = (
     | frozenset({"battery_total_energy", "battery_voltage"})
     | frozenset(CELL_VOLTAGE_KEYS_V3)
 )
+# Cleared to 0 the same way, but 0 °C is also a real reading: only held back
+# while the BMS is known to be silent.
+_BMS_TEMPERATURE_KEYS = frozenset({"max_cell_temperature", "min_cell_temperature"})
 _MAX_BMS_SILENCE_HOLD_S = 300.0
 # Minimum prior SOC (%) for treating a sudden single-poll drop to 0 % as a
 # CAN-silence onset race before the 2 s 37007/37008 block notices.
@@ -1158,6 +1161,10 @@ class MarstekModbusDriver(BatteryDriver):
                 continue
             if key == "battery_total_energy" or not hold_expired:
                 discarded.add(key)
+        if self._bms_silent_since is not None and not hold_expired:
+            discarded.update(
+                k for k in _BMS_TEMPERATURE_KEYS.intersection(snapshot) if snapshot[k] == 0
+            )
 
         soc = snapshot.get("battery_soc")
         if isinstance(soc, (int, float)):

@@ -37,6 +37,19 @@ Marstek expone control de carga/descarga automático y manual, estado de carga (
 
 Venus E v2 puede usar cortes de SOC de hardware. Omnibattery aplica los límites de SOC configurados por software para Venus E v3, Venus E Max, Venus A y Venus D. Venus A y Venus D también preguntan si hay solar de corriente continua conectada para que los cálculos de flujo de potencia usen la fuente correcta.
 
+También hay estos sensores de temperatura, todos desactivados por defecto:
+
+| Sensor | Qué mide | Modelos |
+|---|---|---|
+| **Temperatura Máxima de Celda** | La celda más caliente de la batería | Venus E v3, E Max, A y D |
+| **Temperatura Mínima de Celda** | La celda más fría de la batería. En una Venus A o D con varios paquetes, solo abarca el paquete 1 | Venus E v3, E Max, A y D |
+| **Temperatura MOS1 Interna** | La electrónica de potencia | Todos |
+| **Temperatura MOS2 Interna** | La electrónica de potencia, en un segundo punto | Venus E v2 |
+
+Para activar uno, abre la página del dispositivo de la batería en Home Assistant, busca el sensor entre las entidades desactivadas y actívalo. La primera lectura llega cuando Home Assistant recarga Omnibattery, unos `30 s` después, y se actualiza cada 10 minutos. Un sensor desactivado no se lee de la batería.
+
+Son solo informativos: el [límite de carga por temperatura](../../features/temperature-charge-limit.md) usa siempre **Temperatura Interna**. Venus E v2 no tiene sensores de temperatura de celda, porque su sistema de gestión de batería (BMS) los da en una escala distinta según su firmware.
+
 ![Formulario de configuración Marstek](../../assets/screenshots/configuration/battery-config-form.png){ width="650" style="display: block; margin: 0 auto;" }
 
 ## Si no funciona

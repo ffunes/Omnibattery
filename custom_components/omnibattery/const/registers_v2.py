@@ -1,5 +1,6 @@
 """Modbus register and entity definitions for Marstek Venus v2 (unsuffixed) hardware."""
 
+from .registers_common import EXTRA_TEMPERATURE_DEFINITIONS
 
 SENSOR_DEFINITIONS = [
 
@@ -60,6 +61,8 @@ SENSOR_DEFINITIONS = [
         "precision": 2,
         "scan_interval": "medium"
     },
+    EXTRA_TEMPERATURE_DEFINITIONS["internal_mos1_temperature"],
+    EXTRA_TEMPERATURE_DEFINITIONS["internal_mos2_temperature"],
     {
         # Battery AC power in watts
         "name": "AC Power",

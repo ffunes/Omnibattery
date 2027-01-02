@@ -148,6 +148,38 @@ CYCLE_SENSOR_DEFINITIONS = [
     }
 ]
 
+# Cell and power electronics temperatures (#105, #1150). Display only: nothing
+# acts on them, so the entities ship disabled and a disabled entity is not
+# polled. Address, int16 and 0.1 °C are those of ViperRNMC/marstek_venus_modbus
+# (venus/components.py); not yet read on our own hardware. Each model's table
+# picks the keys that hold for it:
+# * v2 has no cell temperatures: their scale changes with the BMS firmware, 0.1
+#   before 213 and 1 from 213 on (ViperRNMC #20, #59).
+# * 35002 is left out of every other model: there it repeats 35001 (firmware
+#   tables in sphings79/Marstek-Venus-Firmware-Reverse-Engineering).
+EXTRA_TEMPERATURE_DEFINITIONS = {
+    key: {
+        "name": name,
+        "register": register,
+        "scale": 0.1,
+        "unit": "°C",
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "category": "diagnostic",
+        "key": key,
+        "enabled_by_default": False,
+        "data_type": "int16",
+        "precision": 1,
+        "scan_interval": "very_low",
+    }
+    for key, name, register in (
+        ("internal_mos1_temperature", "Internal MOS1 Temperature", 35001),
+        ("internal_mos2_temperature", "Internal MOS2 Temperature", 35002),
+        ("max_cell_temperature", "Max Cell Temperature", 35010),
+        ("min_cell_temperature", "Min Cell Temperature", 35011),
+    )
+}
+
 # Per-battery total DC-coupled PV power (sum of MPPT inputs) — vA/vD only.
 SOLAR_POWER_SENSOR_DEFINITIONS = [
     {
