@@ -127,6 +127,45 @@ async def test_discharge_direction_makes_battery_power_negative():
     data = await _driver(client).read_telemetry(["battery_power"])
     assert data["battery_power"] == -1200
 
+@pytest.mark.asyncio
+async def test_all_ones_battery_power_register_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [0], 33149: [0xFFFF, 0xFFFF]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
+@pytest.mark.asyncio
+async def test_invalid_battery_power_direction_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [2], 33149: [0, 1200]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
+@pytest.mark.asyncio
+async def test_implausible_battery_power_is_rejected():
+    client = _FakeClient()
+    async def read_input_registers(address, count, slave=1):
+        values = {33135: [1], 33149: [0, 20000]}
+        return _Response(values[address][:count])
+    client.read_input_registers = read_input_registers
+
+    data = await _driver(client).read_telemetry(["battery_power"])
+
+    assert "battery_power" not in data
+
+
 
 def test_read_groups_partition_sensor_keys_without_duplicates():
     driver = _driver()
@@ -446,3 +485,37 @@ async def test_a_read_only_battery_gets_none_of_the_drivers_own_writes():
     await driver.close()
 
     assert client.writes == []
+
+@pytest.mark.asyncio
+async def test_battery_power_recovers_with_new_value_after_invalid_reading():
+    """A rejected Modbus sample must not prevent a later valid sample being read."""
+    client = _FakeClient()
+    driver = _driver(client)
+    readings = iter([
+        (0, 1200),          # charging
+        (0, 0xFFFFFFFF),    # invalid unsigned 32-bit sentinel
+        (1, 850),           # discharging
+    ])
+
+    async def read_input_registers(address, count, slave=1):
+        direction, raw_power = current_reading
+        values = {
+            33135: [direction],
+            33149: [(raw_power >> 16) & 0xFFFF, raw_power & 0xFFFF],
+        }
+        return _Response(values[address][:count])
+
+    current_reading = next(readings)
+    client.read_input_registers = read_input_registers
+
+    first = await driver.read_telemetry(["battery_power"])
+    assert first["battery_power"] == 1200
+
+    current_reading = next(readings)
+    invalid = await driver.read_telemetry(["battery_power"])
+    assert "battery_power" not in invalid
+
+    current_reading = next(readings)
+    recovered = await driver.read_telemetry(["battery_power"])
+    assert recovered["battery_power"] == -850
+
