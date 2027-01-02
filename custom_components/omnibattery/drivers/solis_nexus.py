@@ -368,14 +368,41 @@ class SolisNexusDriver(BatteryDriver):
                     snapshot[key] = raw
 
             if "battery_power" in snapshot:
-                if direction == 1:
-                    snapshot["battery_power"] = -abs(snapshot["battery_power"])
-                elif direction == 0:
-                    snapshot["battery_power"] = abs(snapshot["battery_power"])
-                else:
+                raw_power = snapshot["battery_power"]
+                # Solis returns 0xFFFFFFFF when this unsigned register is
+                # unavailable. Reject it before applying the direction flag.
+                if raw_power == 0xFFFFFFFF:
+                    _LOGGER.warning(
+                        "Solis Nexus: rejecting unavailable battery_power register "
+                        "(33149-33150 returned 0xFFFFFFFF)"
+                    )
+                    snapshot.pop("battery_power", None)
+                elif direction not in (0, 1):
                     # An unsigned magnitude without a valid direction is not a
                     # safe signed-power sample for the controller.
+                    _LOGGER.warning(
+                        "Solis Nexus: rejecting battery_power sample; invalid "
+                        "direction register 33135=%r", direction
+                    )
                     snapshot.pop("battery_power", None)
+                elif raw_power > max(
+                    15000, self._max_charge_w * 1.5, self._max_discharge_w * 1.5
+                ):
+                    # The Nexus inverter is rated at 10 kW. Keep a generous
+                    # margin for transient readings, but never let a corrupt
+                    # 32-bit value enter the shared power/financial trackers.
+                    _LOGGER.warning(
+                        "Solis Nexus: rejecting implausible battery_power=%s W "
+                        "(direction=%s; configured limits charge=%s W, "
+                        "discharge=%s W)",
+                        raw_power, direction, self._max_charge_w,
+                        self._max_discharge_w,
+                    )
+                    snapshot.pop("battery_power", None)
+                elif direction == 1:
+                    snapshot["battery_power"] = -abs(raw_power)
+                else:
+                    snapshot["battery_power"] = abs(raw_power)
         return snapshot
 
     def _ensure_keepalive(self) -> None:
