@@ -98,6 +98,7 @@ DEFAULTS = {
     "surplus_price_hold": "off",
     "surplus_hold_min_saving": _per_kwh(DEFAULT_SURPLUS_HOLD_MIN_SAVING),
     "smart_predischarge": "off",
+    "solar_off_negative_price": "off",
     "negative_injection_threshold": _per_kwh(DEFAULT_NEGATIVE_INJECTION_THRESHOLD),
     "predischarge_reserve_soc": _pct(DEFAULT_PREDISCHARGE_RESERVE_SOC),
     # weekly full charge card

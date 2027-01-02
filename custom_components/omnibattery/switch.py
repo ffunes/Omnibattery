@@ -39,6 +39,7 @@ from .const import (
     CONF_PRICE_DISCHARGE_CONTROL,
     CONF_SMART_PREDISCHARGE_ENABLED,
     CONF_NEGATIVE_PRICE_CHARGING_ENABLED,
+    CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
     PREDICTIVE_MODE_DYNAMIC_PRICING,
     PREDICTIVE_MODE_REALTIME_PRICE,
     CONF_SYSTEM_MAX_CHARGE_POWER,
@@ -147,6 +148,7 @@ async def async_setup_entry(
             entities.append(PriceDischargeControlSwitch(hass, entry, controller))
             entities.append(SmartPredischargeSwitch(hass, entry, controller))
             entities.append(NegativePriceChargingSwitch(hass, entry, controller))
+            entities.append(SolarOffNegativePriceSwitch(hass, entry, controller))
         elif mode == PREDICTIVE_MODE_REALTIME_PRICE:
             entities.append(PriceDischargeControlSwitch(hass, entry, controller))
 
@@ -2501,6 +2503,48 @@ class NegativePriceChargingSwitch(SwitchEntity):
                 "negative_price_feature_disabled"
             )
         self.controller._pricing_mgr.clear_negative_price_runtime("disabled")
+        self.async_write_ha_state()
+
+    @property
+    def device_info(self):
+        return {
+            "identifiers": {(DOMAIN, "marstek_venus_system")},
+            "name": "Omnibattery System",
+            "manufacturer": "Omnibattery",
+            "model": "Multi-Battery System",
+        }
+
+
+class SolarOffNegativePriceSwitch(SwitchEntity):
+    """Plan without sun while the export price keeps the inverter off (D#719)."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, controller) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.controller = controller
+        self._attr_has_entity_name = True
+        self._attr_translation_key = "solar_off_negative_price"
+        self._attr_unique_id = f"{SYSTEM_UNIQUE_ID_PREFIX}solar_off_negative_price"
+        self.entity_id = system_entity_id("switch", "solar_off_negative_price")
+        self._attr_icon = "mdi:solar-power-variant-outline"
+        self._attr_should_poll = False
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self.controller.solar_off_negative_price_enabled)
+
+    async def async_turn_on(self, **kwargs) -> None:
+        self._set_enabled(True)
+
+    async def async_turn_off(self, **kwargs) -> None:
+        self._set_enabled(False)
+
+    def _set_enabled(self, enabled: bool) -> None:
+        """Save it; the entry update re-plans like any other planning setting."""
+        self.controller.solar_off_negative_price_enabled = enabled
+        new_data = dict(self.entry.data)
+        new_data[CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED] = enabled
+        self.hass.config_entries.async_update_entry(self.entry, data=new_data)
         self.async_write_ha_state()
 
     @property

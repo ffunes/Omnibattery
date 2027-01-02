@@ -176,6 +176,8 @@ from .const import (
     DEFAULT_PREDISCHARGE_RESERVE_SOC,
     CONF_NEGATIVE_PRICE_CHARGING_ENABLED,
     DEFAULT_NEGATIVE_PRICE_CHARGING_ENABLED,
+    CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
+    DEFAULT_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
     CONF_SURPLUS_PRICE_HOLD_ENABLED,
     DEFAULT_SURPLUS_PRICE_HOLD_ENABLED,
     CONF_HIGH_PRICE_DISCHARGE_ENABLED,
@@ -1286,6 +1288,10 @@ class ChargeDischargeController:
             CONF_NEGATIVE_PRICE_CHARGING_ENABLED,
             DEFAULT_NEGATIVE_PRICE_CHARGING_ENABLED,
         )
+        self.solar_off_negative_price_enabled = config_entry.data.get(
+            CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
+            DEFAULT_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
+        )
         self.surplus_price_hold_enabled = config_entry.data.get(
             CONF_SURPLUS_PRICE_HOLD_ENABLED, DEFAULT_SURPLUS_PRICE_HOLD_ENABLED
         )
@@ -1626,6 +1632,23 @@ class ChargeDischargeController:
     @predictive_charging_overridden.setter
     def predictive_charging_overridden(self, value: bool) -> None:
         self.predictive_charging_user_overridden = bool(value)
+
+    @property
+    def solar_curtailment_active(self) -> bool:
+        """Daylight in which the price keeps the inverter off (D#719).
+
+        The learned solar shape and safety margin leave that time out.
+        """
+        now = dt_util.now()
+        if not any(
+            start <= now.timestamp() < end
+            for start, end in self._pricing_mgr.solar_off_windows()
+        ):
+            return False
+        sunrise = self._consumption_tracker.calculate_sunrise()
+        sunset = self._consumption_tracker.calculate_sunset()
+        hour = now.hour + now.minute / 60
+        return sunrise is not None and sunset is not None and sunrise <= hour < sunset
 
     @property
     def consumption_sensor(self) -> str:
@@ -3846,7 +3869,8 @@ class ChargeDischargeController:
         (they cap the charge rate the slots are sized with), the system power
         limits, Vacation Mode (the consumption forecast), Charge Delay, and the
         Smart Pre-Discharge and Negative-Price Charging switches, whose slots
-        would otherwise stay in the calendar after switching off. Price-based
+        would otherwise stay in the calendar after switching off, and the
+        switch that takes the sun out of the hours the inverter is off. Price-based
         discharge control and its discharge price threshold count too: the
         plan projects the battery idle in every interval priced at or below
         the threshold. So do the fleet-wide No-Discharge Time Slots, which the
@@ -3889,6 +3913,7 @@ class ChargeDischargeController:
             bool(getattr(self, "charge_delay_enabled", False)),
             bool(getattr(self, "smart_predischarge_enabled", False)),
             bool(getattr(self, "negative_price_charging_enabled", False)),
+            bool(getattr(self, "solar_off_negative_price_enabled", False)),
             _rounded(getattr(self, "discharge_price_threshold", None)),
             bool(getattr(self, "dp_price_discharge_control", False)),
             tuple(
@@ -4088,6 +4113,10 @@ class ChargeDischargeController:
         self.negative_price_charging_enabled = self.config_entry.data.get(
             CONF_NEGATIVE_PRICE_CHARGING_ENABLED,
             DEFAULT_NEGATIVE_PRICE_CHARGING_ENABLED,
+        )
+        self.solar_off_negative_price_enabled = self.config_entry.data.get(
+            CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
+            DEFAULT_SOLAR_OFF_NEGATIVE_PRICE_ENABLED,
         )
         new_curtailment_config = (
             self.negative_injection_threshold,

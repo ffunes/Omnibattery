@@ -58,7 +58,9 @@ from ..pricing.high_price_discharge import (
 from ..solar_forecast import (
     async_fetch_energy_solar_forecast,
     get_configured_solar_forecast_sensor,
+    periods_from_wh_hours,
     wh_period_ends,
+    without_solar_off_hours,
 )
 
 if TYPE_CHECKING:
@@ -553,7 +555,14 @@ class HighPriceDischargeManager:
                 horizon_end=horizon_end + timedelta(hours=24)
             ) if slot.end > horizon_end), key=lambda slot: slot.start
         )
-        solar = solar_wh_by_slot(slots, self._solar_wh_hours, horizon_end)
+        dated = periods_from_wh_hours(self._solar_wh_hours)
+        kept = without_solar_off_hours(self._controller, dated)
+        solar = solar_wh_by_slot(
+            slots,
+            self._solar_wh_hours if kept is dated
+            else {p.start.isoformat(): p.energy_kwh * 1000.0 for p in kept},
+            horizon_end,
+        )
         if not solar or slots[0].start > horizon_end:
             return ()
         covered = list(solar)

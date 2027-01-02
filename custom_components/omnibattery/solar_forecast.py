@@ -453,17 +453,56 @@ def _energy_dashboard_periods(
     return cache[2] if cached else ()
 
 
+def without_solar_off_hours(
+    controller: Any,
+    periods: tuple[SolarForecastPeriod, ...],
+) -> tuple[SolarForecastPeriod, ...]:
+    """``periods`` without the sun of the hours the price keeps the inverter off.
+
+    The sun is removed, not moved: an off stretch stays in the forecast as a
+    period of 0 kWh, so the forecast still covers it. The same tuple comes back
+    when nothing changes.
+    """
+    read = getattr(getattr(controller, "_pricing_mgr", None), "solar_off_windows", None)
+    windows = read() if callable(read) else ()
+    kept: list[SolarForecastPeriod] = []
+    changed = False
+    for period in periods:
+        off = [
+            (max(start, period.start_ts), min(end, period.end_ts))
+            for start, end in windows
+            if start < period.end_ts and end > period.start_ts
+        ]
+        if not off:
+            kept.append(period)
+            continue
+        changed = True
+        edges = sorted({period.start_ts, period.end_ts, *(ts for span in off for ts in span)})
+        for start, end in zip(edges, edges[1:]):
+            share = (end - start) / (period.end_ts - period.start_ts)
+            dark = any(first <= start and end <= last for first, last in off)
+            kept.append(SolarForecastPeriod(
+                datetime.fromtimestamp(start, period.start.tzinfo),
+                datetime.fromtimestamp(end, period.end.tzinfo),
+                0.0 if dark else period.energy_kwh * share,
+            ))
+    return tuple(kept) if changed else periods
+
+
 def read_solar_forecast_kwh(
     hass: Any,
     controller: Any,
     *,
     update_controller: bool = True,
+    now: datetime | float | None = None,
 ) -> SolarForecast | None:
     """Read the preferred forecast: remaining first, legacy today second.
 
     An unavailable remaining sensor deliberately falls back to the configured
     legacy sensor during the migration.  A valid remaining value is never
     transformed; consumers can rely on it already being the future horizon.
+    The one exception is the sun of the hours the price keeps the inverter off
+    (D#719), taken out here so that every consumer plans with the same sun.
     """
     candidates = (
         (
@@ -478,14 +517,24 @@ def read_solar_forecast_kwh(
         state = hass.states.get(sensor)
         value = _state_kwh(state)
         if value is not None:
+            dated = _extract_forecast_periods(state) or _energy_dashboard_periods(
+                hass, controller, sensor
+            )
+            periods = without_solar_off_hours(controller, dated)
+            if periods is not dated:
+                # The total loses the same share, over the hours it stands for.
+                since = now if source == "remaining" else 0.0
+                total = _remaining_period_energy_today(hass, controller, dated, since)
+                if total > _FORECAST_EPSILON_KWH:
+                    value *= (
+                        _remaining_period_energy_today(hass, controller, periods, since)
+                        / total
+                    )
             forecast = SolarForecast(
                 value,
                 source,
                 sensor,
-                periods=(
-                    _extract_forecast_periods(state)
-                    or _energy_dashboard_periods(hass, controller, sensor)
-                ),
+                periods=periods,
                 conversion="none",
             )
             # Most control callers retain the source for diagnostics. Dashboard
@@ -706,6 +755,7 @@ def read_remaining_solar_kwh(
         hass,
         controller,
         update_controller=update_controller,
+        now=now,
     )
     if forecast is None:
         if update_controller:

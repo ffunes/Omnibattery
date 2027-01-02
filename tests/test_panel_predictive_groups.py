@@ -37,6 +37,7 @@ EXPECTED = [
     ("surplus_hold_min_saving", "surplus"),
     ("surplus_price_hold_status", "surplus"),
     ("smart_predischarge", "predischarge"),
+    ("solar_off_negative_price", "predischarge"),
     ("negative_injection_threshold", "predischarge"),
     ("predischarge_reserve_soc", "predischarge"),
     ("curtailment_status", "predischarge"),
@@ -101,7 +102,7 @@ def test_the_discharge_floor_hides_with_its_feature():
     body = body[: body.index("_hourlyWarnEl()")]
     # every switch on the way up must be on, and each of them re-checks the card
     assert "dep = parent.item.dep;" in body
-    assert "const shown = d.ids.every(on);" in body
+    assert "const shown = d.ids.every(on) || (!!d.orId && on(d.orId));" in body
     assert "w.depRefresh = refreshDeps;" in body
     assert "if (w.depRefresh) w.depRefresh();" in panel
 
@@ -127,6 +128,16 @@ def test_a_threshold_on_automatic_says_so(key, text):
     assert "const autoShown = !shown && d.ids.slice(1).every(on);" in body
     assert 'for (const n of d.auto || []) n.classList.toggle("sub-off", !autoShown);' in body
     assert "val.textContent = this._t(item.auto);" in panel
+
+
+def test_the_negative_threshold_also_shows_for_solar_off():
+    # Two switches read it (D#719): either one on keeps it visible, and both
+    # re-check the card when they change.
+    panel = PANEL.read_text(encoding="utf-8")
+    row = re.search(r'\{ key: "negative_injection_threshold",[^}]*\}', panel).group(0)
+    assert 'orDep: "solar_off_negative_price"' in row
+    assert "d.orId = rowByKey.get(rowKey(d.grp, d.item.orDep))?.id;" in panel
+    assert "d.ids.includes(r.id) || d.orId === r.id" in panel
 
 
 @pytest.mark.parametrize(
