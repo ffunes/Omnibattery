@@ -2375,6 +2375,9 @@
       "negative_price_charging": {
         "name": "Negative-price opportunistic charging"
       },
+      "solar_off_negative_price": {
+        "name": "Solar off at negative export prices"
+      },
       "lamp_switch": {
         "name": "Status LEDs"
       },

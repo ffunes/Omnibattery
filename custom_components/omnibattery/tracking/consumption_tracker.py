@@ -1270,6 +1270,10 @@ class ConsumptionTracker:
         production curve is not systematically miscounted (left-Riemann bias).
         """
         power_kw = self._read_total_solar_power_kw()
+        if power_kw is None and getattr(
+            self._controller, "solar_curtailment_active", False
+        ) is True:
+            power_kw = 0.0  # the price switched the inverter off (D#719), sensor included
         if power_kw is None:
             self._daily_solar_last_time = None
             self._daily_solar_last_power_kw = None
@@ -1842,7 +1846,9 @@ class ConsumptionTracker:
         forecast is the forecast sensor's last value in its first hour (no sun
         yet, so the remaining figure is the whole day's); its sun is the top
         of the Daily Solar Energy sensor. Days the Recorder no longer holds,
-        or whose forecast did not update in that hour, are left out.
+        or whose forecast did not update in that hour, are left out. So are all
+        of them while the price switches the inverter off (D#719): the Recorder
+        does not say on which days it did.
         """
         from homeassistant.helpers import entity_registry as er
 
@@ -1855,7 +1861,11 @@ class ConsumptionTracker:
         actual_entity = er.async_get(self._hass).async_get_entity_id(
             "sensor", DOMAIN, "marstek_venus_system_daily_solar_energy"
         )
-        if not forecast_entity or not actual_entity:
+        if (
+            not forecast_entity
+            or not actual_entity
+            or getattr(ctrl, "solar_off_negative_price_enabled", False)
+        ):
             return False
         history = self._solar_forecast_history
         known = {record.get("date") for record in history}

@@ -72,6 +72,7 @@ Optional controls in the **Control** tab solve different problems:
 | Fill available battery space when import prices are negative | **Negative-price opportunistic charging** | Adds qualifying negative-price periods even without a normal energy deficit |
 | Keep battery energy while the current price is cheap | **Price-Based Discharge** | Blocks ordinary discharge until price exceeds its active threshold |
 | Avoid losing solar when export is penalized | **Smart Pre-discharge / Anti-curtailment** | Creates battery space before forecast solar-risk periods |
+| Plan for an inverter that switches itself off at negative export prices | **Solar off at negative export prices** (Advanced settings) | Expects no solar production in those periods, so the plan buys what the home needs elsewhere |
 | Export solar now and absorb it later when feed-in value is lower | **Surplus Price Hold** | Pauses surplus charging outside selected low export-price periods |
 | Save stored energy for more expensive household-demand periods | The plan itself (no setting) | Holds the battery where the grid is cheaper than the battery's later use |
 | Require a worthwhile buy/sell spread | **Minimum Arbitrage Margin** | Rejects charge or export trades whose spread does not cover losses and the selected margin |
@@ -176,6 +177,20 @@ Optional controls in the **Control** tab solve different problems:
     `curtailment_status` reports state, reason, next risk period, required/current space, planned discharge, shortfall, battery targets, selected periods, and active export target. Automation attributes include `protected_window_active`, `headroom_deficit_kwh`, `inverter_curtailment_required`, `charge_limit_reason`, and `charge_limit_reasons`. Diagnostics also expose `solar_reserve_remaining_kwh`, `current_free_space_kwh`, and `opportunistic_space_available_kwh`.
 
     `active_export_target_w` is the battery’s target, not a universal solar-inverter command. An inverter automation must apply and later restore its own limit.
+
+    ### Solar off at negative export prices
+
+    Some solar inverters, or the automation that controls them, switch the panels off completely while exporting costs money. Without this option the plan still counts on that sun. To turn it on, open the **Control** tab, show **Advanced settings** in the predictive charging card and switch on **Solar off at negative export prices**. It is off by default.
+
+    A period counts as off when its export price is at or below **Negative Feed-in Price Threshold** (the import price when no export price sensor is configured), the same rule as Smart Pre-discharge. Its expected sun becomes 0: it is removed, not moved to other hours. The plan, the notifications, the *Daily operation* chart and every price feature then use that same forecast, and Smart Pre-discharge makes no room for that sun. Periods without a published price keep their sun until the price is known; the plan is then rebuilt once.
+
+    Limits:
+
+    - **Leave it off if your inverter only stops exporting.** It still powers the home and can charge the battery, so that sun is real.
+    - It does not switch the inverter off; your inverter or your automation does.
+    - Panels connected directly to a battery may keep producing in those hours, and the plan does not count that sun either.
+    - It needs a solar forecast with hours, such as Solcast, Forecast.Solar or Open-Meteo. With a forecast that only gives one total, today’s sun stays as it is. Adding that forecast to Home Assistant’s Energy dashboard gives Omnibattery the hours.
+    - Hours with the inverter off are left out of the learned solar shape, and a day with half an hour or more of them is left out of the learned **Solar Forecast Safety Margin**. Days learned before you turned it on stay until newer days replace them.
 
     ### Surplus Price Hold
 

@@ -2379,6 +2379,9 @@
       "negative_price_charging": {
         "name": "Charge opportuniste à prix négatif"
       },
+      "solar_off_negative_price": {
+        "name": "Solaire coupé à prix d'injection négatif"
+      },
       "lamp_switch": {
         "name": "LED d'état"
       },

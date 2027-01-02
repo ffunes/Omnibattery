@@ -2262,6 +2262,9 @@
       "negative_price_charging": {
         "name": "Carga oportunista por precio negativo"
       },
+      "solar_off_negative_price": {
+        "name": "Solar apagada con precio de inyección negativo"
+      },
       "manual_mode": {
         "name": "Modo Manual"
       },

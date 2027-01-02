@@ -25,6 +25,7 @@ ADV_KEYS = {
     "predictive_safety_margin_pct",
     "min_soc_floor_enabled",
     "predictive_min_soc_floor",
+    "solar_off_negative_price",
     "negative_injection_threshold",
     "predischarge_reserve_soc",
     "surplus_hold_min_saving",

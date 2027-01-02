@@ -48,6 +48,7 @@ FINGERPRINT = {
     "charge_delay_enabled",
     "smart_predischarge_enabled",
     "negative_price_charging_enabled",
+    "solar_off_negative_price_enabled",
 }
 
 LIVE = {
