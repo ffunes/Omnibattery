@@ -68,7 +68,7 @@ from typing import Optional
 from homeassistant.util import dt as dt_util
 
 from .alphaess_client import AlphaEssModbusClient
-from .alphaess_flow import ALPHAESS_DEFAULT_SLAVE_ID, ALPHAESS_SETUP
+from .alphaess_flow import ALPHAESS_DEFAULT_SLAVE_ID, ALPHAESS_MAX_POWER_W, ALPHAESS_SETUP
 from .base import (
     DELIVERED_AC_POWER_KEY,
     BatteryDriver,
@@ -109,7 +109,7 @@ _STOP_BLOCK = [0, 0, _POWER_OFFSET, 0, _POWER_OFFSET, 0, 0, 0, 90, 255, 0]
 # rating is not readable over Modbus: the user sets it per unit in the config
 # flow (2000 W default, the Zinvolt rating) and the controller enforces it
 # upstream of this driver.
-_HW_MAX_POWER_W = 5000
+_HW_MAX_POWER_W = ALPHAESS_MAX_POWER_W
 # Below this |AC power| the unit is reported as standby rather than (dis)charging.
 _STANDBY_BAND_W = 25
 # Below this |power| on either side the efficiency ratio is meaningless (unknown).

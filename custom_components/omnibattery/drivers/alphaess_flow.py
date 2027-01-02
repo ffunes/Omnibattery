@@ -39,8 +39,9 @@ STEP_CONNECTION = "battery_connection_alphaess"
 STEP_RECONFIGURE = "reconfigure_battery_alphaess"
 
 ALPHAESS_DEFAULT_SLAVE_ID = 85
-# Upper bound of the power sliders: the driver's static envelope.
-ALPHAESS_MAX_POWER_W = 5000
+# Upper bound of the power sliders and the driver's static envelope: the largest
+# SMILE-G3, the 20 kW T20 (#1092). The dispatch encoding allows less than 32000.
+ALPHAESS_MAX_POWER_W = 20000
 # Default per-unit AC limit offered at setup: the Zinvolt rating. Other SMILE
 # models can be raised up to the ceiling above.
 ALPHAESS_DEFAULT_POWER_W = 2000
@@ -62,11 +63,18 @@ def _alphaess_power_ceilings(battery_data: dict) -> tuple[int, int]:
 
 
 def _seed_power_defaults(data: dict, stored: dict | None) -> None:
-    """Default the power limits a new battery starts with; a stored battery keeps its own."""
+    """Default the power limits a new battery starts with; a stored AlphaESS keeps its own.
+
+    The limits of another brand's battery in this slot were for another inverter,
+    the slider's (``user_*``) included: the form would offer them for this one.
+    """
     stored = stored or {}
+    replaces_other_brand = bool(stored) and stored.get("brand") != "alphaess"
     for key in _POWER_KEYS:
-        if key not in stored:
+        if replaces_other_brand or key not in stored:
             data.setdefault(key, ALPHAESS_DEFAULT_POWER_W)
+        if replaces_other_brand and f"user_{key}" in stored:
+            data[f"user_{key}"] = ALPHAESS_DEFAULT_POWER_W
 
 
 async def _validate_alphaess_connection(

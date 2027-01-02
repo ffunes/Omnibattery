@@ -104,13 +104,22 @@ def test_capabilities():
     assert caps.delivered_power_reliable is True
     assert caps.min_charge_power_w == 0
     assert caps.min_discharge_power_w == 0
-    assert caps.max_charge_power_w == 5000
+    assert (caps.max_charge_power_w, caps.max_discharge_power_w) == (20000, 20000)
 
 
 def test_encode_dispatch_matches_verified_wire_values():
     # Values written by hand during the field tests.
     assert encode_dispatch(1000, 20, 600) == [1, 0, 33000, 0, 32000, 2, 51, 0, 600, 255, 0]
     assert encode_dispatch(-1000, 100, 300) == [1, 0, 31000, 0, 32000, 2, 255, 0, 300, 255, 0]
+
+
+@pytest.mark.parametrize("wire_w, word", [
+    (10000, 42000), (-10000, 22000), (20000, 52000), (-20000, 12000),
+])
+def test_dispatch_round_trip_up_to_the_ceiling(wire_w, word):
+    block = encode_dispatch(wire_w, 50, 120)
+    assert block[1:3] == [0, word]
+    assert decode_dispatch(block)["dispatch_power"] == wire_w
 
 
 def test_decode_dispatch_of_vendor_command():
@@ -287,6 +296,49 @@ async def test_apply_setpoint_clamps_to_live_bms_limits():
     assert client.written[-1][1][2] == 32000 - 2509
 
 
+def _smile_g3_t10(*, charge_w, discharge_w, dc_w=0):
+    """Battery block with the BMS limits and DC power (+discharge) of a 10 kW unit (#1092)."""
+    regs = list(BATTERY_HALF)
+    regs[0x26] = dc_w & 0xFFFF
+    regs[0x2C], regs[0x2D] = charge_w, discharge_w
+    return regs
+
+
+@pytest.mark.parametrize("bms_charge, bms_discharge, asked, applied", [
+    (10000, 10400, 9800, 9800),
+    (10000, 10400, -10000, -10000),
+    (2670, 5400, 10000, 2670),           # low SOC: the BMS limit wins
+    (2670, 5400, -10000, -5400),
+    (25000, 25000, 25000, 20000),        # never past the fixed ceiling
+    (25000, 25000, -25000, -20000),
+])
+async def test_apply_setpoint_above_5_kw(bms_charge, bms_discharge, asked, applied):
+    ac = -applied & 0xFFFFFFFF           # wire: +discharge, int32
+    client = _fake_client({
+        0x0100: _smile_g3_t10(charge_w=bms_charge, discharge_w=bms_discharge),
+        0x0400: _inverter(ac >> 16, ac & 0xFFFF),
+    })
+    driver = _driver(client)
+    await driver.read_telemetry(["battery_soc"])
+    result = await driver.apply_setpoint(asked)
+    assert result.ok and result.confirmed
+    assert result.net_power_w == applied
+    assert client.written[-1][1][1:3] == [0, 32000 - applied]
+    assert result.battery_power_w == applied
+    assert driver.net_power_from_data(result.applied) == applied
+
+
+async def test_reads_above_5_kw():
+    # Highest battery power the reporter recorded: 10,074 W out, 9,835 W in.
+    for dc_w in (10074, -9835):
+        regs = _smile_g3_t10(charge_w=9900, discharge_w=10400, dc_w=dc_w)
+        snap = await _driver(_fake_client({0x0100: regs})).read_telemetry(
+            ["battery_power", "max_charge_power", "max_discharge_power"])
+        assert snap == {
+            "battery_power": -dc_w, "max_charge_power": 9900, "max_discharge_power": 10400,
+        }
+
+
 async def test_apply_setpoint_zero_holds_at_current_soc():
     client = _fake_client({0x0100: BATTERY_HALF, 0x0400: INVERTER_DISCHARGE})
     driver = _driver(client)
@@ -371,6 +423,16 @@ async def test_probe_reads_live_bms_caps(monkeypatch):
     fake.async_close.assert_awaited()
 
 
+async def test_probe_reports_caps_above_5_kw(monkeypatch):
+    fake = _fake_client({0x0100: _smile_g3_t10(charge_w=9900, discharge_w=25000)})
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.alphaess.AlphaEssModbusClient",
+        lambda *a, **k: fake,
+    )
+    _, caps = await AlphaEssModbusDriver.probe("192.0.2.11", 502, 85)
+    assert caps == {"device_max_charge_power": 9900, "device_max_discharge_power": 20000}
+
+
 async def test_probe_fails_without_battery_block(monkeypatch):
     fake = _fake_client({})
     monkeypatch.setattr(
@@ -392,11 +454,11 @@ def test_config_flow_limits_for_alphaess():
     )
 
     assert _soc_selector_limits("alphaess")[:3] == (10, 50, 10)
-    assert _alphaess_power_ceilings({}) == (5000, 5000)
+    assert _alphaess_power_ceilings({}) == (20000, 20000)
     # SOC-dependent BMS limits are applied at runtime, not as slider bounds.
     assert ALPHAESS_SETUP.power_ceilings(
         {"device_max_charge_power": 3250, "device_max_discharge_power": 4082}
-    ) == (5000, 5000)
+    ) == (20000, 20000)
 
 
 # ----------------------------------------------------------------------
@@ -421,6 +483,51 @@ def test_alphaess_gets_software_power_ceilings():
     assert cls.needs_software_max_charge.fget(coordinator) is True
     assert cls.needs_software_max_discharge.fget(coordinator) is True
     assert cls.needs_software_manual_control.fget(coordinator) is True
+
+
+@pytest.mark.parametrize("saved_w, applied_w", [(2000, 2000), (5000, 5000), (10000, 9900)])
+async def test_saved_limit_holds_when_the_bms_allows_10_kw(monkeypatch, saved_w, applied_w):
+    """A battery set up under the old 5000 W ceiling keeps the power it had (#1092)."""
+    from unittest.mock import MagicMock
+
+    from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+    from custom_components.omnibattery.infra.coordinator import (
+        MarstekVenusDataUpdateCoordinator,
+        _sync_device_reported_limits,
+    )
+    from custom_components.omnibattery.number import ManualSetPowerNumber, SoftMaxChargeNumber
+
+    client = _fake_client({
+        0x0100: _smile_g3_t10(charge_w=9900, discharge_w=9900), 0x0400: INVERTER_CHARGE,
+    })
+    monkeypatch.setattr(
+        "custom_components.omnibattery.drivers.alphaess.AlphaEssModbusClient",
+        lambda *a, **k: client,
+    )
+    monkeypatch.setattr(DataUpdateCoordinator, "__init__", lambda *_a, **_k: None)
+    coordinator = MarstekVenusDataUpdateCoordinator(
+        MagicMock(),
+        {
+            "brand": "alphaess", "name": "T10", "host": "192.0.2.10", "port": 502, "slave_id": 85,
+            "max_charge_power": saved_w, "max_discharge_power": saved_w,
+            "device_max_charge_power": 5000, "device_max_discharge_power": 5000,
+            "max_soc": 100, "min_soc": 10,
+        },
+        "sensor.grid_power",
+    )
+    coordinator.persist_battery_config = MagicMock()
+    coordinator.data = await coordinator.driver.read_telemetry()
+    _sync_device_reported_limits(coordinator)
+
+    # The slider may now reach what the BMS allows; the saved limit has not moved.
+    slider = SoftMaxChargeNumber(coordinator)
+    assert (slider.native_value, slider.native_max_value) == (saved_w, 9900)
+    assert ManualSetPowerNumber(coordinator, "charge").native_max_value == applied_w
+    for asked in (20000, -20000):
+        await coordinator.apply_power(asked)
+        sign = 1 if asked > 0 else -1
+        assert client.written[-1][1][2] == 32000 - sign * applied_w
 
 
 def test_alphaess_traits_no_taper_and_ip_addressed():
