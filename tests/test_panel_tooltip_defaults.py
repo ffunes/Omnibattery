@@ -172,6 +172,7 @@ DEFAULTS = {
     "charger_target_soc_3": "80 %",
     "charger_next_departure": "not set (the weekly departure times apply)",
     "charger_guarantee_departure": "off",
+    "charger_keep_on_after_target": "off",
     "charger_battery_supply": "off",
     "charger_home_reserve_soc": "50 %",
 }

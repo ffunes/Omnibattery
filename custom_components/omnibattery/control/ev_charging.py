@@ -54,7 +54,7 @@ REASONS = (
     "grid_stale", "phase_limit", "fast", "negative_price", "planned",
     "waiting_cheap_slot", "solar", "solar_min", "telemetry_incomplete",
     "solar_deficit_hold", "waiting_surplus", "surplus_confirming", "guarantee_departure",
-    "settling", "resume_hold",
+    "settling", "resume_hold", "kept_on",
 )
 
 # Starting constants (plan §3); tune with hardware evidence, not user options.
@@ -79,6 +79,8 @@ RENEW_EVERY = timedelta(minutes=10)  # under the 15-minute OCPP profile validity
 REPAIR_AFTER_FAILURES = 5
 DEFAULT_DEPARTURE_HOUR = 8  # Cheapest hours with no departure set
 MAX_VEHICLES = 3
+# How long before the departure a charger is kept on past a target under 100 %.
+KEEP_ON_BEFORE_DEPARTURE = timedelta(minutes=60)
 # Re-plan only after a material SOC change has remained stable.
 SOC_REPLAN_DELTA_PCT = 3.0
 SOC_REPLAN_HOLD = timedelta(seconds=30)
@@ -145,6 +147,7 @@ class CycleInputs:
     safe_current_a: float | None = None  # D11, used when the meter is stale
     battery_ac_w: float | None = None    # batteries at the AC bus, discharge +
     target_reached: bool = False         # the energy / SOC target is met: every mode stops
+    keep_on: bool = False                # ... unless the charger stays on past it (D#1071)
     battery_shaving: bool = False        # their discharge is peak shaving, not self-consumption
     vehicle_phases: int | None = None     # vehicle capability; None preserves charger default
 
@@ -160,6 +163,7 @@ class ChargerState:
     paused_at: datetime | None = None  # when our pause stopped a running order
     resumed_at: datetime | None = None  # our last start order
     auth_released: bool = False        # this session's stop was lifted so it can be authorised
+    reached: tuple[int | None, float] | None = None  # the _target() met in this session
     settle_until: datetime | None = None
     in_flight: bool = False
     failures: int = 0
@@ -221,7 +225,8 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         return 0.0, "off"
     if inp.target_reached:
         state.surplus_since = state.deficit_since = None
-        return 0.0, "target_reached"
+        if not inp.keep_on:
+            return 0.0, "target_reached"
 
     measured_a = caps.w_to_amps(tel.drawing_w, phases)
     # Grid watts to amps at the car's measured voltage: live, 27 A drew
@@ -271,7 +276,9 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
     # The plan books amps at the nominal voltage: read back at the measured
     # one, its minimum fell under min_current_a above the nominal (#1077).
     planned_a = caps.w_to_amps(inp.planned_w, phases)
-    if inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
+    if inp.target_reached:  # kept on: whatever the mode, all the limits allow
+        want, why = ceiling, "kept_on"
+    elif inp.mode == MODE_FAST or (inp.max_surplus and inp.mode != MODE_OFF):
         want, why = ceiling, "fast" if inp.mode == MODE_FAST else "negative_price"
     elif inp.mode == MODE_CHEAP:
         want = planned_a
@@ -331,6 +338,8 @@ def decide(inp: CycleInputs, state: ChargerState) -> tuple[float, str]:
         return 0.0, why
     if state.sent_a == 0 and state.paused_at is not None and now - state.paused_at < RESUME_HOLD:
         return 0.0, "resume_hold"
+    if inp.target_reached:
+        why = "kept_on"  # why it is on matters more than which limit cuts it
     # Ramp: up at most MAX_STEP_UP_A per order, and not again until the last
     # raise has settled (the battery telemetry lags; raising on it hunts).
     # Down at once.
@@ -614,17 +623,61 @@ class EVChargingManager:
             return None
         return value if math.isfinite(value) and 0.0 <= value <= 100.0 else None
 
-    def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
-        """D3: % target only with the car's SOC and capacity; else kWh to add.
-        None = no target (0 kWh): the car charges until it is full."""
+    def _target(self, cfg: dict, key: str) -> tuple[int | None, float]:
+        """D3: (car, its % target) only with the car's SOC and capacity; else
+        (None, kWh to add)."""
         index = self.vehicle_index(cfg, key)
         car = {} if index is None else vehicles_of(cfg)[index]
-        capacity = car.get("capacity_kwh")
-        soc = self.vehicle_soc(cfg, key)
-        if capacity and soc is not None:
+        if car.get("capacity_kwh") and self.vehicle_soc(cfg, key) is not None:
             # 80: what the slider shows before anyone moves it.
-            return max(0.0, (float(car.get("target_soc", 80)) - soc) / 100 * float(capacity))
-        target = float(cfg.get("target_kwh") or 0)
+            return index, float(car.get("target_soc", 80))
+        return None, float(cfg.get("target_kwh") or 0)
+
+    def _target_held(self, cfg: dict, key: str) -> bool:
+        """A target reached with "keep charger on" stays reached until the car is
+        unplugged or the user changes it: heating the cabin takes 100 % to 99 %,
+        and a new plan for that 1 % would pause the car."""
+        reached = self.states[key].reached
+        if reached is None or not cfg.get("keep_on_after_target"):
+            return False
+        tel = self._telemetry.get(key)
+        if tel is not None and tel.plugged and not tel.presence_confirmed:
+            return False  # a charger that cannot say the car left would hold it for ever
+        # shortcut: a car that left and came back while the charger was offline
+        # is still held, compare its SOC with the target if that ever happens.
+        index, target = reached
+        if index is None:
+            return self._target(cfg, key) == reached
+        # From the setup: the car's own sensors may give nothing for a while.
+        cars = vehicles_of(cfg)
+        return (
+            self.vehicle_index(cfg, key) in (None, index)
+            and index < len(cars)
+            and float(cars[index].get("target_soc", 80)) == target
+        )
+
+    def _keep_on(self, cfg: dict, key: str, now: datetime) -> bool:
+        """Whether the charger stays on with its target reached. At 100 % the car
+        itself decides when it is full; past any other target it could go on
+        charging at any price, so only just before the departure."""
+        reached = self.states[key].reached
+        if reached is None or not cfg.get("keep_on_after_target"):
+            return False
+        index, target = reached
+        if index is not None and target >= 100:
+            return True
+        departure = self.next_departure(cfg, now)
+        return departure is not None and departure - now <= KEEP_ON_BEFORE_DEPARTURE
+
+    def energy_needed_kwh(self, cfg: dict, key: str) -> float | None:
+        """What is left to the target. None = no target (0 kWh): the car
+        charges until it is full."""
+        if self._target_held(cfg, key):
+            return 0.0
+        index, target = self._target(cfg, key)
+        if index is not None:
+            capacity = float(vehicles_of(cfg)[index]["capacity_kwh"])
+            return max(0.0, (target - self.vehicle_soc(cfg, key)) / 100 * capacity)
         if target <= 0:
             return None
         return max(0.0, target - (self.session_energy_kwh(key) or 0.0))
@@ -968,6 +1021,8 @@ class EVChargingManager:
             gone = state.unplugged_since is not None and now - state.unplugged_since >= UNPLUG_GRACE
             if gone or (tel.status == STATUS_IDLE and key not in self._session_kwh):
                 self._session_kwh[key] = 0.0 if tel.power_known else None
+            if gone:
+                state.reached = None
             self._record_energy(key, tel, now)
             caps = driver.capabilities()
             self._check_phase(key, cfg, caps)
@@ -1022,6 +1077,9 @@ class EVChargingManager:
                 state.soc_change_since = None
             priority = self._effective_priority(cfg, soc, state)
             need = self.energy_needed_kwh(cfg, key)
+            target_reached = need is not None and need <= 0
+            if tel.plugged and not self._target_held(cfg, key):
+                state.reached = self._target(cfg, key) if target_reached else None
             inputs = CycleInputs(
                 now=now,
                 telemetry=tel,
@@ -1046,7 +1104,8 @@ class EVChargingManager:
                 inputs, safe_current_a=cfg.get("safe_current_a"),
                 battery_ac_w=max(0.0, battery_ac_w) if outside and battery_ac_w is not None
                 else battery_ac_w,
-                target_reached=need is not None and need <= 0,
+                target_reached=target_reached,
+                keep_on=self._keep_on(cfg, key, now),
                 battery_shaving=bool(getattr(self.controller, "_capacity_protection_active", False)),
             )
             target, reason = decide(inputs, state)

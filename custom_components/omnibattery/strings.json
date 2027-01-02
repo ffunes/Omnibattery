@@ -2386,6 +2386,9 @@
       },
       "charger_guarantee_departure": {
         "name": "Guarantee departure"
+      },
+      "charger_keep_on_after_target": {
+        "name": "Keep charger on after the target"
       }
     },
     "time": {
@@ -3508,6 +3511,7 @@
           "planned": "Planned hour",
           "waiting_cheap_slot": "Waiting for a cheap hour",
           "target_reached": "Target reached",
+          "kept_on": "Target reached, charger kept on",
           "no_target": "No charge target set",
           "solar": "Solar surplus",
           "solar_min": "Solar + minimum",

@@ -98,9 +98,10 @@ Una pestaña **Coche** en el panel de Omnibattery, entre Baterías y Control, y 
 | **Prioridad del excedente** | Coche primero, Batería primero, Batería hasta X % |
 | **Control Omnibattery** | Apagado = solo monitor; encendido = Omnibattery envía órdenes |
 | **Límite de corriente** | Un tope que puedes mover mientras el coche carga; una bajada se aplica al momento. En el máximo del cargador no limita nada |
-| **Energía a añadir** / **SOC objetivo: _coche_** (uno por coche) | La carga se detiene al alcanzarlo, en todos los modos; cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
+| **Energía a añadir** / **SOC objetivo: _coche_** (uno por coche) | La carga se detiene al alcanzarlo, en todos los modos, salvo que [mantengas el cargador encendido](#cargador-encendido-tras-el-objetivo); cuenta desde que enchufas hasta que desenchufas. **0 kWh = sin objetivo**: el coche carga hasta llenarse. Horas baratas y Garantizar salida reservan las horas necesarias y nunca una por encima del **techo de precio de carga** de la batería, si lo has fijado a mano. Sin objetivo no reservan nada: Horas baratas no carga y el estado del control indica «Falta el objetivo de carga» |
 | **Próxima salida** | Sustituye una vez a la salida semanal. Sin ninguna salida, Horas baratas planifica hasta las próximas 08:00 |
 | **Garantizar salida** | En modos solares, reserva las horas baratas que falten para llegar al objetivo |
+| **Mantener el cargador encendido tras el objetivo** | Desactivado por defecto. Activado: el coche puede climatizarse o terminar de cargar una vez alcanzado el objetivo (ver [Cargador encendido tras el objetivo](#cargador-encendido-tras-el-objetivo)) |
 | **La batería puede alimentar al coche** + **SOC de reserva para la casa** | Deja que la batería cargue el coche por encima de la reserva |
 | **Estado del control** | Por qué la corriente es la que es (esperando excedente, límite de importación, hora planificada…); sus atributos llevan el plan |
 
@@ -116,6 +117,22 @@ Omnibattery solo usa el SOC y el objetivo de un coche mientras el cargador tiene
 - **No lo dice ninguno** (el coche de una visita, o la nube del coche va con retraso) **o lo dice más de uno** (otro está enchufado en otro sitio): la tarjeta muestra **Coche no identificado**. No se usa el SOC de ningún coche, porque el equivocado podría cortar la carga antes de tiempo. El cargador sigue cargando según su modo, con **Energía a añadir** como único objetivo; con 0 kWh, Horas baratas no reserva nada.
 
 El plan de carga se rehace cuando se identifica el coche o cambia, y cuando su SOC se aleja al menos 3 puntos porcentuales del valor con el que se hizo el plan y se mantiene así 30 segundos. Esto también detecta un sensor de SOC que empieza a estar disponible después de conectar el coche o de reiniciar Home Assistant. Los cambios breves o menores del SOC no rehacen el plan. Con un solo coche cuya integración no tenga ese sensor, elige el sensor **Coche enchufado** del propio cargador. Un coche configurado antes de existir esta pantalla sigue funcionando igual y aparece como coche 1: ponle nombre y sensor de 'conectado' la primera vez que abras la pantalla.
+
+## Cargador encendido tras el objetivo
+
+Activa **Mantener el cargador encendido tras el objetivo** si el coche se climatiza antes de salir, o si aún admite algo de potencia cuando ya marca el 100 %. Al alcanzar el objetivo, el cargador sigue encendido en todos los modos, *Horas baratas* incluido, con la corriente más alta que permitan los límites. El **Estado del control** indica entonces «Objetivo alcanzado, cargador encendido».
+
+| Objetivo | Cuánto tiempo sigue encendido |
+|---|---|
+| **SOC objetivo** del 100 % | Hasta que desenchufas el coche: es el propio coche quien decide cuándo está lleno |
+| Un **SOC objetivo** menor, o **Energía a añadir** | Solo durante los 60 minutos antes de la próxima salida (**Próxima salida** u **Horas de salida**). Sin ninguna salida, la carga se detiene en el objetivo, como siempre |
+
+!!! warning "Con un objetivo por debajo del 100 %, pon el mismo límite en el coche"
+    Durante esa hora el coche puede seguir cargando por encima del objetivo, cueste lo que cueste la red en ese momento. Pon el límite de carga del propio coche en el mismo valor, o lo hará.
+
+- El objetivo cuenta como alcanzado hasta que desenchufas el coche o cambias el objetivo, aunque la climatización baje su SOC. Al reiniciar Home Assistant se vuelve a comprobar: un coche al 99 % carga primero ese 1 % según su modo.
+- El máximo de importación de red, los límites de fase y el **Límite de corriente** siguen valiendo, y la batería no alimenta al coche salvo que esté activado **La batería puede alimentar al coche**. El modo *Apagado*, una franja en *Apagado* y el **Control Omnibattery** apagado siguen mandando.
+- Con la conexión por entidades y sin sensor de estado, Omnibattery no sabe cuándo se va el coche: el objetivo cuenta como alcanzado solo mientras lo diga el SOC o la energía de la sesión.
 
 ## Cómo se comporta
 

@@ -2390,6 +2390,9 @@
       },
       "charger_guarantee_departure": {
         "name": "Vertrek garanderen"
+      },
+      "charger_keep_on_after_target": {
+        "name": "Lader aan laten na het doel"
       }
     },
     "time": {
@@ -3512,6 +3515,7 @@
           "planned": "Gepland uur",
           "waiting_cheap_slot": "Wacht op goedkoop uur",
           "target_reached": "Doel bereikt",
+          "kept_on": "Doel bereikt, lader blijft aan",
           "no_target": "Geen laaddoel ingesteld",
           "solar": "Zonne-overschot",
           "solar_min": "Zon + minimum",

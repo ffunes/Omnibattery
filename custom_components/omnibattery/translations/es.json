@@ -2390,6 +2390,9 @@
       },
       "charger_guarantee_departure": {
         "name": "Garantizar salida"
+      },
+      "charger_keep_on_after_target": {
+        "name": "Mantener el cargador encendido tras el objetivo"
       }
     },
     "time": {
@@ -3512,6 +3515,7 @@
           "planned": "Hora planificada",
           "waiting_cheap_slot": "Esperando hora barata",
           "target_reached": "Objetivo alcanzado",
+          "kept_on": "Objetivo alcanzado, cargador encendido",
           "no_target": "Falta el objetivo de carga",
           "solar": "Excedente solar",
           "solar_min": "Solar + mínimo",
