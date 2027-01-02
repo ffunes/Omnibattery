@@ -7725,6 +7725,15 @@ class PricingManager:
         periods = decision.get("solar_forecast_periods") or getattr(
             self._controller, "solar_forecast_periods", None
         )
+        if periods and "learned_profile_periods" in str(
+            decision.get("solar_forecast_conversion")
+        ):
+            # Tomorrow's sun is the learned one, which no reading of the sensor
+            # carries: left in, it is a revision every time it is compared.
+            timezone = solar_forecast_local_timezone(self._hass, self._controller, now)
+            local = now.replace(tzinfo=timezone) if now.tzinfo is None else now.astimezone(timezone)
+            tomorrow = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            periods = tuple(period for period in periods if period.start < tomorrow)
         if periods:
             self._controller._dp_last_eval_solar_periods = periods
         current = self._read_remaining_solar_reading(now)

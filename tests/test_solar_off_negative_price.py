@@ -252,6 +252,30 @@ def test_new_prices_re_plan_once(monkeypatch):
         assert not mgr._is_solar_forecast_reeval(later), minute
 
 
+def test_the_sun_learned_for_tomorrow_is_not_a_revision_of_the_forecast(monkeypatch):
+    """A forecast with hours for today only re-planned every 30 minutes: the plan
+    had tomorrow's learned sun and the sensor it was compared with did not."""
+    now = DAY + timedelta(hours=14)
+    ctrl, mgr = _house(monkeypatch, now, on=False)
+    attributes = ctrl.hass.states.get("sensor.forecast").attributes
+    both_days = attributes["solar_forecast_periods"]
+    attributes["solar_forecast_periods"] = [
+        period for period in both_days if period["start"].startswith(DAY.date().isoformat())
+    ]
+    horizon._learned(mgr)
+    _plan(mgr)
+    assert mgr.planning_horizon_reason == "extended_learned_solar"
+    for minute in (1, 31, 120, 400):
+        later = now + timedelta(minutes=minute)
+        monkeypatch.setattr(mgr, "_now", lambda at=later: at)
+        assert not mgr._is_solar_forecast_reeval(later), minute
+
+    attributes["solar_forecast_periods"] = both_days  # tomorrow's hours arrive
+    assert mgr._is_solar_forecast_reeval(later)
+    _plan(mgr)
+    assert not mgr._is_solar_forecast_reeval(later)
+
+
 def test_the_switch_re_plans_once(monkeypatch):
     """The settings re-plan waits a few seconds; the forecast trigger, which
     sees the same change at once, must not run a second one before it."""

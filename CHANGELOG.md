@@ -49,6 +49,7 @@
 - **EV charger: the plan follows the car's SOC** (PR#1161): it is rebuilt when the SOC arrives after plug-in, or moves 3 points and stays there for 30 seconds, so a late SOC no longer makes the car miss the cheap hours. Thanks to @Arnoudd.
 - **Cell delta after a weekly full charge with the voltage taper off** (PR#1132): the charge completed without a reading, on a Venus with *100% Charge Voltage Taper* off and on Zendure. One is now recorded when it completes. Thanks to @JonavdBrink.
 - **Extra consumption in a home without a learned profile yet**: the plan took back part of what you had announced, and the night hours left it out.
+- **No new plan every 30 minutes with a solar forecast that has hours for today only**: once tomorrow's prices were known, the learned sun of tomorrow was taken for a change in the forecast each time.
 
 ## [2.1.1] - 2027-01-01
 
