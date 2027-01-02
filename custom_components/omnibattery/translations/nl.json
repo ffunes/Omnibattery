@@ -511,13 +511,15 @@
           "td20_export_price": "Overschotprijs (optioneel)",
           "td20_workday_entity": "Workday-entiteit (optioneel)",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "fixed_tariff_config": {
@@ -544,7 +546,8 @@
           "td20_export_price": "Overschotprijs (optioneel)",
           "td20_workday_entity": "Workday-entiteit (optioneel)",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "days": "Dagen waarop het tijdvak geldt. Met een Workday-entiteit wordt een feestdag op een doordeweekse dag als zondag gerekend.",
@@ -552,7 +555,8 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "dynamic_pricing_config": {
@@ -575,12 +579,14 @@
         "data": {
           "price_sensor": "Prijssensor",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "realtime_price_config": {
@@ -1563,13 +1569,15 @@
           "td20_export_price": "Overschotprijs (optioneel)",
           "td20_workday_entity": "Workday-entiteit (optioneel)",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt (compensación de excedentes). Laat leeg als je geen compensatiecontract hebt.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor Spanje zonder provincie.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "fixed_tariff_config": {
@@ -1596,7 +1604,8 @@
           "td20_export_price": "Overschotprijs (optioneel)",
           "td20_workday_entity": "Workday-entiteit (optioneel)",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "days": "Dagen waarop het tijdvak geldt. Met een Workday-entiteit wordt een feestdag op een doordeweekse dag als zondag gerekend.",
@@ -1604,7 +1613,8 @@
           "td20_export_price": "Wat je per teruggeleverde kWh krijgt. Laat leeg als teruglevering niet wordt vergoed.",
           "td20_workday_entity": "Binaire sensor van de Workday-integratie, ingesteld voor jouw land.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "dynamic_pricing_config": {
@@ -1627,12 +1637,14 @@
         "data": {
           "price_sensor": "Prijssensor",
           "export_price_sensor": "Sensor voor teruglever-/exportprijs",
-          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen"
+          "zonneplan_export_bonus_enabled": "Zonneplan-exportbonus toepassen",
+          "budget_thuis_export_bonus_enabled": "Budget Thuis-exportbonus toepassen"
         },
         "data_description": {
           "price_sensor": "Sensor met uurlijkse stroomprijzen (bijv. sensor.nordpool_kwh_nl_eur_3_10_025). Kies voor EnerPrice All-inprijs voor externe integraties (v2.7.9 of nieuwer). De prijzen bevatten de ingestelde leverancierskosten en belastingen in EUR/kWh; een template of ENTSO-e-token is niet nodig. Dit zijn afnameprijzen: stel een afzonderlijke terugleverbron in als je teruglevertarief verschilt.",
           "export_price_sensor": "Sensor met je terugleverprijzen, in de indeling van de gekozen exportleverancier.",
-          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus)."
+          "zonneplan_export_bonus_enabled": "Telt de Zonneplan-zonnebonus op bij de exportprijs overdag. Vanaf 2027 is dat de inkoopvergoeding zonder btw (€0,0165/kWh), plus 10% over de kale marktprijs en die vergoeding samen. Geldt tussen zonsopkomst en zonsondergang voor alle teruglevering (zonnestroom en accu). Is de marktprijs plus de vergoeding negatief, dan vervalt alleen de 10%. Nachtelijke teruglevering krijgt de kale EPEX-prijs zonder bonus. Hier wordt geen rekening mee gehouden: Zonneplan betaalt de bonus over maximaal 7.500 kWh per jaar, en niet over teruglevering uit de Zonneplan-thuisbatterij (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Voor een dynamisch contract van Budget Thuis, vanaf 2027. Vraagt om een terugleverprijssensor met de kale marktprijs, zonder btw, belasting of opslag. Teruglevering telt mee tegen de gemiddelde prijs van het uur; zonnestroom binnen de bonusuren van de maand (januari 09:00–17:00, juni 05:00–22:00) krijgt daar 30% bij, maximaal €0,06/kWh en alleen boven €0. Teruglevering uit de accu krijgt geen bonus. Hier wordt geen rekening mee gehouden: Budget Thuis betaalt de bonus over maximaal 5.000 kWh per contractjaar."
         }
       },
       "realtime_price_config": {

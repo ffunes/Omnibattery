@@ -8,6 +8,7 @@
 - **Warning for a single-phase EV charger without its phase**: with the three-phase protection on, *Repairs* asks for the phase and saves it.
 - **Planned action sensor** (D#1123): what the plan does now, with the next change and its time as attributes, for your automations.
 - **Sessy Plus** (D#998, PR#1130): choose *Sessy* as the brand and the model is detected by itself. Automatic control up to 6,000 W, split over its three inverters when its phase is *Three-phase*. Nothing changes for the original Sessy. Thanks to @Roos-AID.
+- **Budget Thuis export bonus (ZonneBonus)**: with *Nordpool*, *EPEX Spot* or *ENTSO-e* as the export price, a new option values solar export at the hourly price plus 30 %, at most €0.06/kWh, within the hours Budget Thuis pays it. Battery export gets no bonus. The limit of 5,000 kWh a year is not taken into account.
 
 ### Changed
 

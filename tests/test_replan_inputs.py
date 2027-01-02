@@ -118,6 +118,7 @@ RELOAD = {
     "td20_price_valle",
     "td20_workday_entity",
     "zonneplan_export_bonus_enabled",
+    "budget_thuis_export_bonus_enabled",
 }
 
 

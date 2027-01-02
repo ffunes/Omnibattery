@@ -511,13 +511,15 @@
           "td20_export_price": "Überschusspreis (optional)",
           "td20_workday_entity": "Workday-Entität (optional)",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "fixed_tariff_config": {
@@ -544,7 +546,8 @@
           "td20_export_price": "Überschusspreis (optional)",
           "td20_workday_entity": "Workday-Entität (optional)",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "days": "Tage, an denen das Zeitfenster gilt. Mit einer Workday-Entität wird ein Feiertag unter der Woche wie ein Sonntag berechnet.",
@@ -552,7 +555,8 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "dynamic_pricing_config": {
@@ -575,12 +579,14 @@
         "data": {
           "price_sensor": "Preissensor",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "realtime_price_config": {
@@ -1563,13 +1569,15 @@
           "td20_export_price": "Überschusspreis (optional)",
           "td20_workday_entity": "Workday-Entität (optional)",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "td20_export_price": "Vergütung pro eingespeister kWh (compensación de excedentes). Leer lassen, wenn du keinen Vergütungsvertrag hast.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für Spanien ohne Provinz.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "fixed_tariff_config": {
@@ -1596,7 +1604,8 @@
           "td20_export_price": "Überschusspreis (optional)",
           "td20_workday_entity": "Workday-Entität (optional)",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "days": "Tage, an denen das Zeitfenster gilt. Mit einer Workday-Entität wird ein Feiertag unter der Woche wie ein Sonntag berechnet.",
@@ -1604,7 +1613,8 @@
           "td20_export_price": "Vergütung pro eingespeister kWh. Leer lassen, wenn die Einspeisung nicht vergütet wird.",
           "td20_workday_entity": "Binärsensor der Workday-Integration, eingerichtet für dein Land.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "dynamic_pricing_config": {
@@ -1627,12 +1637,14 @@
         "data": {
           "price_sensor": "Preissensor",
           "export_price_sensor": "Sensor für Einspeise-/Exportpreise",
-          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden"
+          "zonneplan_export_bonus_enabled": "Zonneplan-Einspeisebonus anwenden",
+          "budget_thuis_export_bonus_enabled": "Budget-Thuis-Einspeisebonus anwenden"
         },
         "data_description": {
           "price_sensor": "Sensor, der stündliche Strompreise enthält (z.B. sensor.nordpool_kwh_de_eur_3_10_025). Für EnerPrice wähle All-in price for external integrations (v2.7.9 oder neuer). Die Preise enthalten bereits die eingestellten Anbietergebühren und Steuern in EUR/kWh; eine Vorlage oder ein ENTSO-e-Token ist nicht nötig. Dies sind Bezugspreise: Bei abweichendem Einspeisetarif eine separate Einspeisequelle konfigurieren.",
           "export_price_sensor": "Sensor, der Ihre Einspeisepreise liefert, im Format des gewählten Exportanbieters.",
-          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus)."
+          "zonneplan_export_bonus_enabled": "Addiert den Zonneplan-Sonnenbonus zu den Einspeisepreisen bei Tag. Ab 2027 ist das die Einkaufsgebühr ohne MwSt. (0,0165 €/kWh) plus 10 % auf die Summe aus reinem Marktpreis und dieser Gebühr. Gilt zwischen Sonnenaufgang und Sonnenuntergang für alle Einspeisungen (Solar und Akku). Ist der Marktpreis plus Gebühr negativ, entfallen nur die 10 %. Nachts gilt der reine EPEX-Preis ohne Bonus. Nicht berücksichtigt: Zonneplan zahlt den Bonus für höchstens 7.500 kWh pro Jahr und nicht für Einspeisung aus der Zonneplan-Heimbatterie (Nexus).",
+          "budget_thuis_export_bonus_enabled": "Für einen dynamischen Vertrag mit Budget Thuis (NL), ab 2027. Benötigt einen Einspeisepreissensor mit dem reinen Marktpreis, ohne MwSt., Steuern oder Gebühren. Die Einspeisung wird mit dem Durchschnittspreis der Stunde bewertet; Solareinspeisung innerhalb der Bonusstunden des Monats (Januar 09:00–17:00, Juni 05:00–22:00) erhält 30 % davon zusätzlich, höchstens 0,06 €/kWh und nur über 0 €. Einspeisung aus der Batterie erhält keinen Bonus. Nicht berücksichtigt: Budget Thuis zahlt ihn für höchstens 5.000 kWh pro Vertragsjahr."
         }
       },
       "realtime_price_config": {

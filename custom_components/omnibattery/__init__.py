@@ -188,6 +188,8 @@ from .const import (
     DEFAULT_SURPLUS_HOLD_MIN_SAVING,
     CONF_EXPORT_PRICE_SENSOR,
     CONF_EXPORT_PRICE_INTEGRATION_TYPE,
+    CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+    DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
     CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
     DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
     CONF_TD20_PRICE_PUNTA,
@@ -1312,6 +1314,10 @@ class ChargeDischargeController:
         self.zonneplan_export_bonus_enabled = config_entry.data.get(
             CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
             DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
+        )
+        self.budget_thuis_export_bonus_enabled = config_entry.data.get(
+            CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+            DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
         )
         # Single switch backing both DP and RT gating (they are mutually exclusive
         # modes). dp_price_discharge_control / rt_price_discharge_control stay
@@ -4100,6 +4106,7 @@ class ChargeDischargeController:
             self.export_price_sensor,
             self.export_price_integration_type,
             self.zonneplan_export_bonus_enabled,
+            self.budget_thuis_export_bonus_enabled,
         )
         self.surplus_price_hold_enabled = self.config_entry.data.get(
             CONF_SURPLUS_PRICE_HOLD_ENABLED, DEFAULT_SURPLUS_PRICE_HOLD_ENABLED
@@ -4124,6 +4131,10 @@ class ChargeDischargeController:
             CONF_ZONNEPLAN_EXPORT_BONUS_ENABLED,
             DEFAULT_ZONNEPLAN_EXPORT_BONUS_ENABLED,
         )
+        self.budget_thuis_export_bonus_enabled = self.config_entry.data.get(
+            CONF_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+            DEFAULT_BUDGET_THUIS_EXPORT_BONUS_ENABLED,
+        )
         # A stale plan built against the old price curve, or one left behind by
         # a feature that was just switched off, must never keep charging blocked.
         if (
@@ -4133,6 +4144,7 @@ class ChargeDischargeController:
                 self.export_price_sensor,
                 self.export_price_integration_type,
                 self.zonneplan_export_bonus_enabled,
+                self.budget_thuis_export_bonus_enabled,
             )
             or not self.surplus_price_hold_enabled
             or self.predictive_charging_mode != PREDICTIVE_MODE_DYNAMIC_PRICING
