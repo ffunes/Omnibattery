@@ -6140,17 +6140,21 @@ class ChargeDischargeController:
         else:
             self.remove_setpoint_override("capacity_protection")
             active_target = self.compute_active_target()
+            # Normal control keeps its target; hand back only the share of the
+            # physical target (target + hidden excluded load) above the cap.
+            # With the target at zero and nothing hidden this is nothing: the
+            # battery keeps covering the whole house. Also while it charges, up
+            # to the configured cap: aiming past it left the contracted-power
+            # clamp to regulate alone, and it swings (#1157).
+            charge_cap = min(cap, configured)
+            limit = charge_cap if estimated_house_load <= charge_cap else cap
+            excess = max(0.0, active_target + hidden - limit) if configured > 0 else 0.0
+            sensor_actual += excess
             if reserve_holding:
                 # Solar surplus: normal charging, SOC still below the threshold.
                 action, active = "charging", True
             elif over_cap:
-                # Normal control keeps its target; hand back only the share of
-                # the physical target (target + hidden excluded load) above
-                # the cap. With the target at zero and nothing hidden this is
-                # nothing: the battery keeps covering the whole house.
-                excess = max(0.0, active_target + hidden - cap)
                 if excess > 0:
-                    sensor_actual += excess
                     status["excluded_peak_excess"] = round(excess)
                     _LOGGER.info(
                         "Grid import cap ACTIVE: target=%.0fW, excluded=%.0fW, excess=%.0fW, cap=%.0fW",

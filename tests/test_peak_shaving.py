@@ -181,6 +181,58 @@ def test_excluded_devices_below_the_cap_keep_normal_exclusion():
     assert ctrl._capacity_protection_active is False
 
 
+@pytest.mark.parametrize("soc", [24, 80])  # reserve held, and above its threshold
+@pytest.mark.parametrize(
+    "grid, charging_w, target_w, excluded_w, error_w",
+    [
+        # House 1650 W, 1000 W of it excluded: 2487 + 1000 W would pass the cap.
+        (2700.0, 1050.0, 2487.0, 1000.0, 200.0),
+        (2300.0, 650.0, 2487.0, 1000.0, -200.0),
+        # A target above the cap is held at the cap with nothing excluded too.
+        (2700.0, 1050.0, 3050.0, 0.0, 200.0),
+        # Under the cap nothing changes, with or without an excluded device.
+        (2700.0, 1050.0, 2487.0, 0.0, 213.0),
+        (1450.0, 250.0, 1300.0, 1000.0, -850.0),
+    ],
+)
+def test_charge_aims_at_the_cap_not_past_it(
+    soc, grid, charging_w, target_w, excluded_w, error_w
+):
+    """#1157: aiming past the cap left the contracted-power clamp to regulate alone."""
+    ctrl = _controller(previous_power=charging_w)
+    ctrl.max_contracted_power = 2500
+    ctrl._setpoint_offsets = {"user_target": target_w}
+    ctrl.coordinators[0].data.update(battery_soc=soc, ac_power=-charging_w)
+    ctrl._excluded_included_adjustment = excluded_w
+
+    target, sensor = ctrl._apply_capacity_protection(grid - excluded_w, target_w)
+
+    assert sensor - target == pytest.approx(error_w)
+    assert ctrl._capacity_protection_force_idle is False
+
+
+@pytest.mark.parametrize(
+    "house_w, error_w",
+    [
+        (1650.0, -850.0),  # charge: up to the configured maximum, as the clamp does
+        (2600.0, -887.0),  # the quarter still allows it: nothing to discharge for
+    ],
+)
+def test_charge_aims_at_the_configured_cap_with_quarter_budget_left(
+    monkeypatch, house_w, error_w
+):
+    ctrl = _controller(previous_power=0.0)
+    ctrl.max_contracted_power = 2500
+    monkeypatch.setattr(ChargeDischargeController, "_grid_import_cap_w", lambda _self: 5000.0)
+    ctrl._setpoint_offsets = {"user_target": 2487.0}
+    ctrl.coordinators[0].data.update(battery_soc=80, ac_power=0)
+    ctrl._excluded_included_adjustment = 1000.0
+
+    target, sensor = ctrl._apply_capacity_protection(house_w - 1000.0, 2487.0)
+
+    assert sensor - target == pytest.approx(error_w)
+
+
 # --- Issue #803: a non-responsive battery's stale SOC must not be averaged in ---
 
 # House load of 321.4 W with a battery discharging 500 W: below the grid import cap
