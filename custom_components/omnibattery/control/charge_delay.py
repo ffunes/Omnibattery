@@ -1193,7 +1193,10 @@ class ChargeDelayManager:
                 result = ctrl._consumption_tracker.forecast_consumption_between(
                     start, end, fallback="legacy_daily"
                 )
-                if result.source in {"profile", "vacation_baseline"}:
+                # The daily average knows nothing of an announced extra.
+                if result.source in {"profile", "vacation_baseline"} or getattr(
+                    consumption_profile, "extra_kwh", 0.0
+                ):
                     return result.energy_kwh
             except Exception:  # noqa: BLE001
                 return None

@@ -3997,8 +3997,14 @@
     "exclude_days_too_old": {
       "message": "L'aprenentatge de consum només conserva els darrers {days} dies, així que ja no es pot excloure un dia més antic."
     },
+    "extra_consumption_one_value": {
+      "message": "Indica l'energia addicional o el total del dia, i no les dues coses."
+    },
     "extra_consumption_past": {
       "message": "Aquest horari ja ha passat."
+    },
+    "total_consumption_whole_day": {
+      "message": "El total del dia només serveix per a un dia posterior a avui, i sense hora d'inici ni de fi."
     },
     "manual_control_required": {
       "message": "{battery} està sota control automàtic, així que Force Mode i els punts de consigna de càrrega/descàrrega es reescriuen a cada cicle de control. Activa el mode manual (per a tot el sistema o per a aquesta bateria) abans de donar-li ordres directament."
@@ -4033,15 +4039,19 @@
     },
     "set_extra_consumption": {
       "name": "Indica consum addicional",
-      "description": "Suma energia al consum previst de la casa en un dia concret, per exemple si venen convidats. El pla de càrrega es recalcula amb ella, així que indica-la abans que acabin les hores barates. L'aprenentatge de consum continua fent servir el consum real.",
+      "description": "Corregeix el consum previst de la casa en un dia concret. Indica l'energia addicional (negativa si la casa consumirà menys de l'habitual, per exemple si no hi ha ningú) o el total del dia, no les dues coses. El pla de càrrega es recalcula amb ella, així que indica-la abans que acabin les hores barates. L'aprenentatge de consum continua fent servir el consum real.",
       "fields": {
         "date": {
           "name": "Data",
-          "description": "Dia local amb el consum addicional. Cada dia desa un sol valor: tornar-lo a indicar el substitueix."
+          "description": "Dia local al qual es refereix el valor. Cada dia desa un sol valor: tornar-lo a indicar el substitueix."
         },
         "energy_kwh": {
           "name": "Energia addicional",
-          "description": "Només l'energia que se suma al consum habitual. 0 esborra el consum addicional d'aquell dia."
+          "description": "Només l'energia que se suma al consum habitual, per exemple 5 si venen convidats. Un valor negatiu és energia que la casa no consumirà. 0 esborra el valor d'aquell dia."
+        },
+        "total_kwh": {
+          "name": "Total del dia",
+          "description": "Tota l'energia que la casa consumirà aquell dia, repartida com en un dia habitual. Només per a un dia posterior a avui, i sense hora d'inici ni de fi."
         },
         "start_time": {
           "name": "Hora d'inici",

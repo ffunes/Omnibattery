@@ -7844,6 +7844,19 @@ class PricingManager:
                 # The average the correction compares with knows nothing of the
                 # announced extra: set it aside or it would be corrected away.
                 extra_kwh = getattr(profile_forecast, "extra_kwh", 0.0)
+                night_extra_kwh = getattr(
+                    self._profile_remaining_consumption(end_of_day, horizon_end),
+                    "extra_kwh",
+                    0.0,
+                )
+                # The hours already gone had their part of it in today's meter.
+                past_extra_kwh = getattr(
+                    self._profile_remaining_consumption(
+                        end_of_day - timedelta(days=1), now
+                    ),
+                    "extra_kwh",
+                    0.0,
+                )
                 today_baseline_kwh = max(
                     0.0,
                     remaining_consumption_kwh - extra_kwh - overnight_consumption_kwh,
@@ -7853,12 +7866,15 @@ class PricingManager:
                     fallback_correction_kwh,
                 ) = adjust_remaining_fallback_energy(
                     today_baseline_kwh,
-                    avg_daily_kwh,
+                    avg_daily_kwh + past_extra_kwh,
                     consumed_today_kwh,
                     now_h,
                 )
-                remaining_consumption_kwh = (
-                    today_remaining_kwh + overnight_consumption_kwh + extra_kwh
+                overnight_consumption_kwh = max(
+                    0.0, overnight_consumption_kwh + night_extra_kwh
+                )
+                remaining_consumption_kwh = overnight_consumption_kwh + max(
+                    0.0, today_remaining_kwh + extra_kwh - night_extra_kwh
                 )
             else:
                 # Every other source takes its total straight from the forecast

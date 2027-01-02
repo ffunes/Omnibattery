@@ -2822,8 +2822,13 @@ class ConsumptionProfileSensor(SensorEntity):
             "interval_profile_kwh": intervals,
             "expected_remaining_kwh": round(forecast.energy_kwh, 6),
             "extra_consumption": [
-                {"start": start.isoformat(), "end": end.isoformat(), "energy_kwh": energy_kwh}
-                for start, end, energy_kwh in tracker.pending_extra_consumption().values()
+                {
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                    "total_kwh" if is_total else "energy_kwh": energy_kwh,
+                }
+                for start, end, energy_kwh, is_total
+                in tracker.pending_extra_consumption().values()
             ],
             "source": forecast.source,
             "mature": forecast.mature,
