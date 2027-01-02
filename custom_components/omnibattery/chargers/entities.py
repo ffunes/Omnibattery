@@ -316,7 +316,8 @@ def charger_entities(hass, entry, platform: str) -> list:
             ]
         elif platform == "switch":
             out += [ChargerSwitch(*a, f) for f in
-                    ("control_enabled", "battery_supply", "guarantee_departure")]
+                    ("control_enabled", "battery_supply", "guarantee_departure",
+                     "keep_on_after_target")]
         elif platform == "datetime":
             out.append(ChargerDeparture(*a))
         elif platform == "sensor":

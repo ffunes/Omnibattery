@@ -55,7 +55,7 @@ const node = () => ({
   get classList() { return { toggle: (key, value) => { this.toggles[key] = !!value; } }; },
 });
 const ref = Object.fromEntries(
-  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow'
+  'card badge notice planChecked hourlyBalanceLegend saleLegend holdLegend socMarginLegend solarMarginLegend plannedLoadLegend gridStandbyLegend yAxis socAxis viewport stage tooltip previous next nowMarker nowText priceScale priceHigh priceLow priceLegend priceLegendText exportPriceLegend exportPriceLegendText'
     .split(' ').map(key => [key, node()])
 );
 ref.card.style.setProperty = () => {};
@@ -63,9 +63,10 @@ ref.viewport.clientWidth = 480;
 ref.viewport.scrollWidth = ref.stage.scrollWidth = 1440;
 ref.viewport.scrollLeft = 0;
 ref.scrollState = { manual: false, initialized: false, programmaticUntil: 0 };
+ref.now = node();
 ref.cells = Array.from({ length: 144 }, node);
 ref.paths = Object.fromEntries(
-  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price'
+  'solarActual solarForecast consumptionActual consumptionForecast plannedLoad socActual socForecast socMargin solarMargin price exportPrice'
     .split(' ').map(key => [key, node()])
 );
 panel._r = { dailyOperation: ref };
@@ -97,6 +98,8 @@ process.stdout.write(JSON.stringify({
   planChecked: ref.planChecked.hidden ? null : ref.planChecked.textContent,
   paths: Object.fromEntries(Object.entries(ref.paths).map(([key, path]) => [key, path.attributes.d || ''])),
   priceScale: { hidden: ref.priceScale.hidden, high: ref.priceHigh.textContent, highTop: ref.priceHigh.style.top || null, low: ref.priceLow.textContent, lowHidden: ref.priceLow.hidden },
+  priceLegend: ref.priceLegend.hidden ? null : ref.priceLegendText.textContent,
+  exportPriceLegend: ref.exportPriceLegend.hidden ? null : ref.exportPriceLegendText.textContent,
   navigation: { previousDisabled: ref.previous.disabled, nextDisabled: ref.next.disabled, centered: ref.scrollState.initialized },
 }));
 })().catch(error => { console.error(error); process.exitCode = 1; });
@@ -362,6 +365,47 @@ def test_no_price_data_draws_no_price_line():
     assert result["priceScale"]["hidden"] is True
 
 
+def test_the_export_price_shares_the_scale_of_the_grid_price():
+    """D#1139: both lines on one scale, a negative export price at the bottom."""
+    result = _run(
+        {
+            "price_per_kwh": _series(**{"7": 0.30, "8": 0.10, "9": 0.30}),
+            "export_price_per_kwh": _series(**{"7": 0.10, "8": -0.10, "9": 0.10}),
+            "extended_horizon": {
+                "price_per_kwh": [0.30] + [None] * 47,
+                "export_price_per_kwh": [0.20] + [None] * 47,
+            },
+        }
+    )
+    assert [item["exportPrice"] for item in result["items"]] == [0.10, -0.10, 0.10, 0.20]
+    assert "Export price: -0.100 /kWh" in result["cells"][1]["aria"]
+    assert "<span>Export price</span><strong>-0.100 /kWh</strong>" in result["tooltips"][1]
+    # 0.30 at the top (40), -0.10 at the bottom (156), 0.10 halfway on both lines.
+    assert result["paths"]["price"].startswith("M70,40.00 L80,40.00 L80,98.00 L90,98.00 L90,40.00")
+    assert result["paths"]["exportPrice"].startswith("M70,98.00 L80,98.00 L80,156.00 L90,156.00 L90,98.00")
+    assert (result["priceScale"]["high"], result["priceScale"]["low"]) == ("0.300", "-0.100")
+    assert result["priceLegend"] == "Grid price 0.100–0.300 /kWh"
+    assert result["exportPriceLegend"] == "Export price -0.100–0.100 /kWh"
+
+
+def test_a_flat_export_price_is_one_figure_in_the_legend():
+    result = _run(
+        {
+            "price_per_kwh": _series(**{"7": 0.30, "8": 0.10}),
+            "export_price_per_kwh": _series(**{"7": 0.06, "8": 0.06}),
+        }
+    )
+    assert result["exportPriceLegend"] == "Export price 0.060 /kWh"
+
+
+def test_no_export_price_leaves_the_chart_as_it_was():
+    result = _run({"price_per_kwh": _series(**{"7": 0.25, "8": 0.3125})})
+    assert result["paths"]["exportPrice"] == ""
+    assert result["exportPriceLegend"] is None
+    assert result["priceLegend"] == "Grid price 0.250–0.313 /kWh"
+    assert all("Export price" not in tooltip for tooltip in result["tooltips"])
+
+
 def test_flat_price_shows_one_label_at_the_line():
     result = _run({"price_per_kwh": _series(**{"7": 0.2, "8": 0.2, "9": 0.2})})
     assert result["priceScale"]["highTop"] == "50.68%"
@@ -604,3 +648,82 @@ def test_the_card_says_when_the_plan_was_last_checked_today(ago, shown):
 
 def test_the_plan_check_line_is_in_the_six_languages():
     assert PANEL.read_text(encoding="utf-8").count("dailyOperationPlanChecked:") == 6
+
+
+NOW_BUTTON = r"""
+const fs = require('node:fs');
+const vm = require('node:vm');
+const made = [];
+const node = () => {
+  const el = {
+    style: { setProperty() {} }, dataset: {}, attributes: {}, on: {}, className: '', innerHTML: '',
+    hidden: false, classList: { add() {}, toggle() {} },
+    setAttribute(key, value) { this.attributes[key] = value; }, removeAttribute(key) { delete this.attributes[key]; },
+    append() {}, appendChild(child) { return child; }, querySelector: () => node(),
+    addEventListener(type, listener) { this.on[type] = listener; },
+  };
+  made.push(el);
+  return el;
+};
+const context = vm.createContext({
+  HTMLElement: class {}, customElements: { get() {}, define() {} },
+  document: { createElement: node, createElementNS: node }, window: { addEventListener() {} },
+});
+const source = fs.readFileSync(process.argv[1], 'utf8').replace(/import\.meta\.url/g, '"file:///"');
+vm.runInContext(source + ';this.Panel = MarstekVenusPanel;', context);
+const panel = Object.create(context.Panel.prototype);
+Object.assign(panel, { _panelConfig: {}, _hass: { states: {}, locale: { language: 'en' } }, _r: {} });
+panel._buildDailyOperationTimelineCard();
+const ref = panel._r.dailyOperation;
+const button = (label) => made.find(el => el.attributes['aria-label'] === label);
+const now = button('Back to now');
+const size = (viewport, stage) => {
+  ref.viewport.clientWidth = viewport;
+  ref.viewport.scrollWidth = ref.stage.scrollWidth = stage;
+};
+size(480, 1440); // 144 quarters of 10 px
+panel._dailyOperationSnapshot = { currentIndex: 60, currentProgress: 0.5 };
+panel._centerDailyOperationNow(panel._dailyOperationSnapshot);
+const opened = ref.viewport.scrollLeft;
+// The user moves the chart and pins a quarter, then asks for now.
+ref.viewport.scrollLeft = 960;
+ref.scrollState.programmaticUntil = 0;
+ref.viewport.on.scroll();
+const moved = { manual: ref.scrollState.manual, nextDisabled: ref.next.disabled };
+panel._dailyOpPinnedIndex = 100;
+ref.tooltip.hidden = false;
+now.on.click();
+const back = ref.viewport.scrollLeft;
+const pinned = [panel._dailyOpPinnedIndex, ref.tooltip.hidden];
+const enabled = !now.disabled;
+size(1440, 1440); // nothing to scroll
+ref.viewport.scrollLeft = 0;
+panel._updateDailyOperationNav();
+process.stdout.write(JSON.stringify({
+  opened, moved, back, pinned, enabled, disabledWhenAllFits: now.disabled,
+  alike: ['type', 'className'].every(key => now[key] === button('Previous')[key]) && now.title === 'Back to now',
+}));
+"""
+
+
+def test_the_now_button_brings_a_moved_chart_back_to_the_opening_view():
+    """D#1146: after a manual scroll only the tab brought the chart back to now."""
+    result = subprocess.run(
+        [shutil.which("node"), "-e", NOW_BUTTON, str(PANEL)],
+        text=True, encoding="utf-8", capture_output=True, timeout=10, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "opened": 365,  # 605 px less half the 480 px view
+        "moved": {"manual": True, "nextDisabled": True},
+        "back": 365,
+        "pinned": [None, True],
+        "enabled": True,
+        "disabledWhenAllFits": True,
+        "alike": True,
+    }
+
+
+def test_the_now_button_label_is_in_the_six_languages():
+    source = PANEL.read_text(encoding="utf-8")
+    assert source.count("dailyOperationBackToNow: ") == 6

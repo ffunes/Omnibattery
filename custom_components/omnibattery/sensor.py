@@ -1790,6 +1790,7 @@ def _timeline_horizon(value: object) -> dict[str, object]:
         ("dst_skipped", _timeline_bool, False),
         ("dst_repeated", _timeline_bool, False),
         ("price_per_kwh", _timeline_number, None),
+        ("export_price_per_kwh", _timeline_number, None),
         ("planned_load", _timeline_planned_load, None),
     ):
         raw = value.get(key)
@@ -1973,6 +1974,7 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
     operations = _timeline_find(source, ("operations", "operation"))
     interval_grid = _timeline_find(source, ("interval_grid", "grid"))
     planned_load = _timeline_find(source, ("planned_load",), series)
+    export_price = _timeline_find(source, ("export_price_per_kwh",), series)
 
     actual_action = _timeline_find(
         source, ("actual_action_mask", "actual_action_masks"), operations
@@ -2248,6 +2250,12 @@ def _daily_operation_timeline_attributes(controller: object) -> dict[str, object
                 _timeline_find(source, ("price_per_kwh",), series),
                 _timeline_number,
                 None,
+            ),
+            # Only with an export price of its own: no payload change otherwise.
+            **(
+                {"export_price_per_kwh": _timeline_array(export_price, _timeline_number, None)}
+                if export_price is not None
+                else {}
             ),
             # Only with a planned load (evcc): no payload change otherwise.
             **(
@@ -2822,8 +2830,13 @@ class ConsumptionProfileSensor(SensorEntity):
             "interval_profile_kwh": intervals,
             "expected_remaining_kwh": round(forecast.energy_kwh, 6),
             "extra_consumption": [
-                {"start": start.isoformat(), "end": end.isoformat(), "energy_kwh": energy_kwh}
-                for start, end, energy_kwh in tracker.pending_extra_consumption().values()
+                {
+                    "start": start.isoformat(),
+                    "end": end.isoformat(),
+                    "total_kwh" if is_total else "energy_kwh": energy_kwh,
+                }
+                for start, end, energy_kwh, is_total
+                in tracker.pending_extra_consumption().values()
             ],
             "source": forecast.source,
             "mature": forecast.mature,

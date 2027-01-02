@@ -272,6 +272,37 @@ def test_time_with_the_sun_held_back_is_counted(monkeypatch):
     assert tracker._daily_solar_curtailed_h == pytest.approx(0.5)
 
 
+@pytest.mark.parametrize("reading", [0.0, None])
+def test_hours_switched_off_by_the_price_are_held_back_sun(monkeypatch, reading):
+    """D#719: their bins stay out of the learned shape and the day out of the
+    learned margin, also when the sensor goes away with the inverter."""
+    import asyncio
+    from datetime import datetime
+
+    from custom_components.omnibattery.tracking.solar_profile import SolarQualityFlag
+    from tests.test_solar_profile import MADRID, _profile
+
+    tracker, controller = _tracker(monkeypatch)
+    controller._daily_solar_energy_kwh = 0.0
+    controller.solar_curtailment_active = True
+    controller.coordinators = ()
+    tracker._daily_solar_curtailed_h = 0.0
+    tracker._read_total_solar_power_kw = lambda: reading
+    profile = tracker._solar_profile = _profile()
+    profile._active_mode = "active"
+    profile.request_save = lambda: None
+    clock = {}
+    profile._now = lambda: datetime(2026, 11, 24, 12, tzinfo=MADRID) + timedelta(minutes=clock["min"])
+    monkeypatch.setattr(consumption_tracker, "monotonic", lambda: clock["min"] * 60.0)
+    tracker._daily_solar_last_time = tracker._daily_solar_last_power_kw = None
+    for clock["min"] in range(61):
+        asyncio.run(tracker.accumulate_daily_solar_energy())
+
+    assert tracker._daily_solar_curtailed_h == pytest.approx(1.0, abs=0.04)
+    flags = next(iter(profile._days.values())).quality_flags
+    assert all(flags[i] & int(SolarQualityFlag.CURTAILMENT_SUSPECTED) for i in range(48, 52))
+
+
 class _Store:
     def __init__(self, data=None):
         self.data = data
@@ -482,3 +513,9 @@ async def test_missing_days_are_restored_from_the_recorder(monkeypatch):
         {"date": "2026-11-23", "forecast_kwh": 24.4334, "actual_kwh": 15.55,
          "curtailed_h": 0.0, "full": True},
     ]
+
+    # The Recorder cannot tell the days the price switched the inverter off (D#719).
+    tracker._solar_forecast_history = []
+    controller.solar_off_negative_price_enabled = True
+    await tracker._async_backfill_solar_forecast_history(SimpleNamespace(is_valid=lambda: True))
+    assert tracker._solar_forecast_history == []

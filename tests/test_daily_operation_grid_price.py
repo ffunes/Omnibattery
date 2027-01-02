@@ -1,13 +1,15 @@
-"""The daily operation timeline carries the grid price of each interval.
+"""The daily operation timeline carries the grid and export price of each interval.
 
-Display only: the panel shows it in the tooltip and as a stepped line. The
-price comes from the same source as the planner, past slots included, and
-reading it leaves the planner's price-data status alone.
+Display only: the panel shows them in the tooltip and as stepped lines. The
+prices come from the same source as the planner, past slots included, and
+reading them leaves the planner's price-data status alone.
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+
+import pytest
 
 from custom_components.omnibattery import ChargeDischargeController
 from custom_components.omnibattery.pricing import PriceSlot
@@ -136,7 +138,9 @@ def test_display_prices_without_data_leave_the_status_alone():
 
 def test_the_controller_clears_prices_outside_dynamic_pricing():
     received = []
-    timeline = SimpleNamespace(update_prices=lambda slots: received.append(list(slots)))
+    timeline = SimpleNamespace(
+        update_prices=lambda slots, _exports=(): received.append(list(slots))
+    )
     _controller, pricing = _pricing(_day_slots())
     controller = SimpleNamespace(_pricing_mgr=pricing, predictive_charging_mode="time_slot")
 
@@ -146,3 +150,126 @@ def test_the_controller_clears_prices_outside_dynamic_pricing():
 
     assert received[0] == []
     assert len(received[1]) == 36
+
+
+def _export_slots(offset: float) -> list[PriceSlot]:
+    return [slot._replace(price=slot.price + offset) for slot in _day_slots()]
+
+
+def test_the_export_price_goes_next_to_the_grid_price_today_and_after_midnight():
+    timeline = _timeline()
+
+    assert timeline.update_prices(_day_slots(), _export_slots(-0.45)) is True
+    assert timeline.update_prices(_day_slots(), _export_slots(-0.45)) is False
+
+    attributes = _daily_operation_timeline_attributes(
+        SimpleNamespace(daily_operation_timeline=timeline)
+    )
+    today = attributes["series"]["export_price_per_kwh"]
+    tomorrow = attributes["extended_horizon"]["export_price_per_kwh"]
+    assert len(today) == 96
+    # 00:00 is long past at 14:10 and keeps its price, a negative one.
+    assert today[0] == -0.25
+    assert today[95] == -0.02
+    assert tomorrow == [-0.05] * 48
+    # Read again on every refresh, like the grid price: nothing new is stored.
+    assert "price_per_kwh" not in str(timeline._store_payload())
+
+
+@pytest.mark.parametrize("exports", [[], _day_slots(), _day_slots()[:20]])
+def test_an_export_price_that_adds_nothing_to_the_chart_is_not_sent(exports):
+    timeline = _timeline()
+    timeline.update_prices(_day_slots(), _export_slots(-0.45))
+
+    assert timeline.update_prices(_day_slots(), exports) is True
+
+    attributes = _daily_operation_timeline_attributes(
+        SimpleNamespace(daily_operation_timeline=timeline)
+    )
+    assert "export_price_per_kwh" not in attributes["series"]
+    assert "export_price_per_kwh" not in attributes["extended_horizon"]
+
+
+def test_one_different_hour_after_midnight_keeps_the_export_price_all_over():
+    timeline = _timeline()
+    exports = _day_slots()
+    exports[-1] = exports[-1]._replace(price=0.10)
+
+    timeline.update_prices(_day_slots(), exports)
+
+    snapshot = timeline.build_public_snapshot()
+    assert snapshot["series"]["export_price_per_kwh"] == snapshot["series"]["price_per_kwh"]
+    assert snapshot["extended_horizon"]["export_price_per_kwh"][-1] == 0.10
+
+
+def _zonneplan_pricing(now: datetime) -> PricingManager:
+    """Import and export on Zonneplan in 2027, with the sun bonus."""
+    day = datetime(2027, 6, 1)
+    forecast = [
+        {
+            "start_date": (day + timedelta(hours=hour)).isoformat(),
+            "end_date": (day + timedelta(hours=hour + 1)).isoformat(),
+            "price_tax_included": {"amount": 2518481},
+            "price_tax_excluded": {"amount": 1410000},
+        }
+        for hour in range(24)
+    ]
+    state = SimpleNamespace(state="0.25", attributes={"forecast": forecast})
+    controller = SimpleNamespace(
+        price_integration_type="zonneplan", price_sensor="sensor.import",
+        export_price_sensor="sensor.export", export_price_integration_type="zonneplan",
+        zonneplan_export_bonus_enabled=True,
+        _consumption_tracker=SimpleNamespace(
+            calculate_sunrise=lambda _day: 8.0, calculate_sunset=lambda _day: 18.0
+        ),
+        _price_data_status="ok",
+    )
+    hass = SimpleNamespace(
+        config=SimpleNamespace(time_zone="Europe/Amsterdam"),
+        states=SimpleNamespace(get=lambda _entity: state),
+    )
+    pricing = PricingManager(hass, controller)
+    pricing._now = lambda: now
+    return pricing
+
+
+def test_display_export_prices_are_the_ones_of_the_plan_past_hours_included():
+    now = datetime(2027, 6, 1, 14, 10)
+    pricing = _zonneplan_pricing(now)
+    day_start = datetime(2027, 6, 1)
+    slots = pricing.price_slots_between(day_start, day_start + timedelta(hours=48))
+
+    exports = {slot.start.hour: slot.price for slot in pricing.export_price_slots_for(slots)}
+
+    assert len(exports) == 24
+    plan = pricing._optimizer_export_prices(
+        [slot for slot in slots if slot.end > now], slots[-1].end
+    )
+    assert {start.hour: price for start, price in plan.items()} == {
+        hour: price for hour, price in exports.items() if hour >= 14
+    }
+    # The sun bonus: 09:00, already past, sells above 03:00 at the same market price.
+    assert exports[9] == exports[14] > exports[3]
+    assert pricing._controller._price_data_status == "ok"
+
+
+def test_display_export_prices_need_an_export_price_of_their_own():
+    _controller, pricing = _pricing(_day_slots())
+
+    assert pricing.export_price_slots_for(_day_slots()) == []
+    assert pricing.export_price_slots_for([]) == []
+
+
+def test_the_controller_hands_over_both_prices():
+    received = []
+    timeline = SimpleNamespace(
+        update_prices=lambda slots, exports: received.append((len(slots), len(exports)))
+    )
+    now = datetime(2027, 6, 1, 14, 10)
+    controller = SimpleNamespace(
+        _pricing_mgr=_zonneplan_pricing(now), predictive_charging_mode="dynamic_pricing"
+    )
+
+    ChargeDischargeController._daily_operation_update_prices(controller, timeline, now)
+
+    assert received == [(24, 24)]

@@ -22,7 +22,7 @@ This feature is automatic; there is no learning switch to enable.
 2. Let the integration collect representative daily use. **Expected Home Consumption Profile** shows when the learned profile is ready.
 3. Turn on **Vacation Mode** on the Omnibattery System device while your normal routine is interrupted. Turn it off when the household returns to normal.
 4. To remove a past unusual day, open **Developer tools → Actions**, run **Omnibattery: Exclude consumption days**, and choose the first and last local date to ignore.
-5. When you know a day will use more than usual (guests, a big dinner), run **Omnibattery: Set extra consumption** with the date and the additional kWh, before the cheap hours end.
+5. When you know a day will use more than usual (guests, a big dinner) or less (nobody home), run **Omnibattery: Set extra consumption** with the date and the kWh of difference, negative for less, before the cheap hours end. If you know what the whole day will use, give that total instead.
 
 Vacation Mode pauses only learning. Physical energy counters, the real-consumption chart, and battery control continue normally. Excluded periods are remembered, so Recorder backfill cannot add them again.
 
@@ -113,18 +113,60 @@ See the [daily operation timeline](daily-operation-timeline.md) to compare learn
 
     Deleting a day manually from `.storage` does not exclude it: backfill treats it as missing and restores it.
 
-    **Set extra consumption** adds energy to the forecast of one day without touching what is learned. Give only the energy on top of the usual load:
+    **Set extra consumption** corrects the forecast of one day without touching what is learned. Give only the energy on top of the usual load, or a negative value when the home will use less:
 
     ```yaml
     action: omnibattery.set_extra_consumption
     data:
       date: "2026-12-24"
-      energy_kwh: 5
+      energy_kwh: 5  # or -5 when it will use less
       start_time: "19:00:00"  # optional; defaults to the start of the day, or to now if it is today
       end_time: "23:30:00"  # optional; defaults to the end of the day
     ```
 
-    The energy follows the usual shape of those hours, so give the hours when you know them: without them, part of it lands in the night. An end earlier than the start is taken as the next day. Each date holds one value: calling the action again replaces it, and `0` removes it. It survives restarts and expires on its own; the pending ones are in the `extra_consumption` attribute of **Expected Home Consumption Profile**.
+    The energy follows the usual shape of those hours, so give the hours when you know them: without them, part of it lands in the night. An end earlier than the start is taken as the next day. A negative value never takes the forecast of a quarter-hour below `0`.
+
+    When you know what the whole day will use, give `total_kwh` instead of `energy_kwh`. The day keeps its usual shape, scaled to that total:
+
+    ```yaml
+    action: omnibattery.set_extra_consumption
+    data:
+      date: "2026-12-24"
+      total_kwh: 25
+    ```
+
+    It needs a day after today and takes no hours. When that day arrives, the total still applies to the hours that are left. It is compared with the usual consumption each time, so it stays right while the learned profile changes: once the profile has learned the cold days, a fixed `+10` would count them twice. Before the profile is mature, today's forecast is still adjusted to the real consumption, as described above.
+
+    Each date holds one value, of either kind: calling the action again replaces it, and `energy_kwh: 0` removes it. It survives restarts and expires on its own; the pending ones are in the `extra_consumption` attribute of **Expected Home Consumption Profile**.
+
+    With a heat pump, an automation can send tomorrow's total every evening from the forecast temperature. Change `weather.home` to your weather entity, and the formula to one that fits your home:
+
+    ```yaml
+    alias: Heat pump, tomorrow's consumption
+    triggers:
+      - trigger: time
+        at: "20:00:00"  # before the cheap hours you want to use
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.home
+        data:
+          type: daily
+        response_variable: weather
+      - variables:
+          temperature: >-
+            {% set tomorrow = (now() + timedelta(days=1)).date() %}
+            {% for day in weather['weather.home'].forecast
+               if as_local(as_datetime(day.datetime)).date() == tomorrow %}
+              {{ (day.temperature + day.templow) / 2 }}
+            {% endfor %}
+      - action: omnibattery.set_extra_consumption
+        data:
+          date: "{{ (now() + timedelta(days=1)).date() }}"
+          # Example formula, replace it with your own: 10 kWh a day without heating,
+          # plus 1.5 kWh for each degree below 16 °C.
+          total_kwh: "{{ (10 + 1.5 * [16 - temperature | float, 0] | max) | round(1) }}"
+    ```
 
     The plan is recalculated at once, but it only buys more from the grid when that pays: with the same price all day, storing energy only adds losses. The day itself is learned with its real consumption, so part of the extra shows up in the forecast of the same weekday for the next weeks; run **Exclude consumption days** afterwards to avoid it.
 

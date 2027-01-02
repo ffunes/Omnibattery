@@ -86,6 +86,7 @@ from ..solar_forecast import (
     period_overlap_energy,
     solar_forecast_local_timezone,
     solar_forecast_period_energy_between,
+    without_solar_off_hours,
 )
 from .energyzero import (
     ENERGYZERO_DOMAIN,
@@ -144,6 +145,7 @@ from .solar_timeline import (
     provider_weights,
 )
 from .curtailment import (
+    _export_price,
     BatterySnapshot,
     CurtailmentPlan,
     EXPORT_MODE_AUTOMATIC,
@@ -379,6 +381,8 @@ class PricingManager:
         # to ``controller._price_data_status``; the export curve must never
         # raise the import-price repair issue.
         self._last_sensor_parse_status: str | None = None
+        # ((minute, threshold), windows) of the last solar_off_windows() answer.
+        self._solar_off_cache: tuple[Any, ...] | None = None
         # Planner fallback visibility: ERROR log once per instance, and a
         # Repairs issue that is deleted once when the planner recovers.
         self._planner_fallback_logged = False
@@ -1631,7 +1635,7 @@ class PricingManager:
         self._future_price_slots_cache[horizon_end] = tuple(slots)
         return list(slots)
 
-    def get_future_export_price_slots(self, horizon_end=None) -> list:
+    def get_future_export_price_slots(self, horizon_end=None, *, now=None) -> list:
         """Return future slots from the export/feed-in curve.
 
         Falls back to the import curve when no export sensor is configured,
@@ -1641,7 +1645,10 @@ class PricingManager:
         This path deliberately never writes ``_price_data_status``: a flaky
         export sensor must not raise the import-price repair issue, which gates
         load-bearing pricing features.
+
+        An earlier ``now`` also returns the slots since then (the chart's past).
         """
+        now = now or self._now()
         controller = self._controller
         entity_id = getattr(controller, "export_price_sensor", None)
         if not entity_id and self._td20_export_price() is not None:
@@ -1649,7 +1656,7 @@ class PricingManager:
             slots = self._filter_future_slots(
                 normalize_price_slots(self._clock_tariff_price_slots()),
                 horizon_end,
-                now=self._now(),
+                now=now,
             )
             return [slot._replace(price=self._td20_export_price()) for slot in slots]
         if not entity_id:
@@ -1668,7 +1675,6 @@ class PricingManager:
             getattr(controller, "export_price_integration_type", None)
             or controller.price_integration_type
         )
-        now = self._now()
         if integration_type == PRICE_INTEGRATION_ZONNEPLAN:
             export_entries = self._parse_sensor_price_slots(
                 entity_id, integration_type, quiet=True,
@@ -1933,6 +1939,23 @@ class PricingManager:
             (slot for slot in raw_slots if slot.end > start and slot.start < end),
             key=lambda slot: slot.start,
         )
+
+    def export_price_slots_for(self, slots: list[PriceSlot]) -> list[PriceSlot]:
+        """``slots``, past ones included, at the export price the plan uses.
+
+        For display, like ``price_slots_between``, which gives the slots. Empty
+        when export has no price of its own.
+        """
+        if not slots:
+            return []
+        prices = self._optimizer_export_prices(
+            slots, slots[-1].end, now=slots[0].start
+        ) or {}
+        return [
+            slot._replace(price=prices[slot.start])
+            for slot in slots
+            if slot.start in prices
+        ]
 
     def _whole_day_average_price(self, now: datetime) -> float | None:
         """Time-weighted mean price of ``now``'s local day, 00:00 to 24:00.
@@ -3114,6 +3137,44 @@ class PricingManager:
             horizon_end=max(slot.end for slot in slots)
         )
 
+    def solar_off_windows(self) -> tuple[tuple[float, float], ...]:
+        """Priced hours from now on when the inverter switches itself off (D#719).
+
+        (start, end) timestamps of the slots Smart Pre-Discharge's own rule puts
+        at or below the negative feed-in threshold; empty with the switch off.
+        Every solar read asks, so the answer is kept for the minute.
+        """
+        controller = self._controller
+        if not (
+            getattr(controller, "solar_off_negative_price_enabled", False)
+            and getattr(controller, "predictive_charging_enabled", False)
+            and getattr(controller, "predictive_charging_mode", None)
+            == PREDICTIVE_MODE_DYNAMIC_PRICING
+        ):
+            return ()
+        now = self._now()
+        threshold = float(getattr(controller, "negative_injection_threshold", 0.0) or 0.0)
+        key = (now.replace(second=0, microsecond=0), threshold)
+        cached = getattr(self, "_solar_off_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        slots = self.price_slots_between(now, now + timedelta(days=2))
+        export_slots = self._curtailment_export_slots(slots)
+        timezone = solar_forecast_local_timezone(self._hass, controller, now)
+        windows: list[tuple[float, float]] = []
+        for slot in slots:
+            if _export_price(slot, export_slots) > threshold:
+                continue
+            start, end = (
+                (at if at.tzinfo else at.replace(tzinfo=timezone)).timestamp()
+                for at in (slot.start, slot.end)
+            )
+            if windows and windows[-1][1] == start:
+                start = windows.pop()[0]
+            windows.append((start, end))
+        self._solar_off_cache = (key, tuple(windows))
+        return self._solar_off_cache[1]
+
     def _build_curtailment_plan(
         self,
         slots: list[PriceSlot],
@@ -3691,10 +3752,11 @@ class PricingManager:
         # ponytail: the timeline will label these periods "provider"; the
         # "learned_profile_periods" conversion tag is the only trace. The budget
         # is a plain median of recent days, not weather-aware.
-        periods.extend(
+        # The read already took the price-off hours out of dated periods (D#719).
+        periods.extend(without_solar_off_hours(controller, tuple(
             SolarForecastPeriod(b_start, b_end, budget * weight / total)
             for (b_start, b_end), weight in zip(boundaries, weights)
-        )
+        )))
         return tuple(periods)
 
     def _with_learned_periods(
@@ -4331,7 +4393,11 @@ class PricingManager:
         )
 
     def _optimizer_export_prices(
-        self, slots: Sequence[PriceSlot], horizon_end: datetime
+        self,
+        slots: Sequence[PriceSlot],
+        horizon_end: datetime,
+        *,
+        now: datetime | None = None,
     ) -> dict[datetime, float] | None:
         """Export price per import slot start, from the export sensor (lowest
         overlapping price); without a sensor solar exports at 0 (design §3)."""
@@ -4343,7 +4409,7 @@ class PricingManager:
             else horizon_end.astimezone(self._now().tzinfo).replace(tzinfo=None)
         )
         try:
-            exports = self.get_future_export_price_slots(local_end)
+            exports = self.get_future_export_price_slots(local_end, now=now)
         except Exception:  # noqa: BLE001 - a flaky export sensor exports at 0
             return None
         prices: dict[datetime, float] = {}
@@ -4441,10 +4507,11 @@ class PricingManager:
             quarter = now.replace(
                 minute=now.minute // 15 * 15, second=0, microsecond=0
             )
-            # The claim, the margin and the announced extra change on their own:
-            # keyed in so a new value never waits for the next quarter-hour.
+            # The claim, the margin, the announced extra and the hours without
+            # sun (D#719) change on their own: keyed in so a new value never
+            # waits for the next quarter-hour.
             extra = getattr(tracker, "_extra_consumption", None)
-            key = (quarter, horizon_end, claim, safety, extra)
+            key = (quarter, horizon_end, claim, safety, extra, self.solar_off_windows())
             cached = getattr(self, "_energy_projection_cache", None)
             if cached is not None and cached[0] == key:
                 return cached[1]
@@ -5938,6 +6005,7 @@ class PricingManager:
 
         # Ensure service-based provider slots are current before evaluating.
         await self._maybe_refresh_service_prices(force=True)
+        self._solar_off_cache = None  # this plan's prices, not last minute's
 
         planning_end = None
         # Step 1: Energy balance.  The full-day forecast is valid only for the
@@ -7844,6 +7912,19 @@ class PricingManager:
                 # The average the correction compares with knows nothing of the
                 # announced extra: set it aside or it would be corrected away.
                 extra_kwh = getattr(profile_forecast, "extra_kwh", 0.0)
+                night_extra_kwh = getattr(
+                    self._profile_remaining_consumption(end_of_day, horizon_end),
+                    "extra_kwh",
+                    0.0,
+                )
+                # The hours already gone had their part of it in today's meter.
+                past_extra_kwh = getattr(
+                    self._profile_remaining_consumption(
+                        end_of_day - timedelta(days=1), now
+                    ),
+                    "extra_kwh",
+                    0.0,
+                )
                 today_baseline_kwh = max(
                     0.0,
                     remaining_consumption_kwh - extra_kwh - overnight_consumption_kwh,
@@ -7853,12 +7934,15 @@ class PricingManager:
                     fallback_correction_kwh,
                 ) = adjust_remaining_fallback_energy(
                     today_baseline_kwh,
-                    avg_daily_kwh,
+                    avg_daily_kwh + past_extra_kwh,
                     consumed_today_kwh,
                     now_h,
                 )
-                remaining_consumption_kwh = (
-                    today_remaining_kwh + overnight_consumption_kwh + extra_kwh
+                overnight_consumption_kwh = max(
+                    0.0, overnight_consumption_kwh + night_extra_kwh
+                )
+                remaining_consumption_kwh = overnight_consumption_kwh + max(
+                    0.0, today_remaining_kwh + extra_kwh - night_extra_kwh
                 )
             else:
                 # Every other source takes its total straight from the forecast
@@ -8870,8 +8954,12 @@ class PricingManager:
         # forecast. Left unguarded by _current_price_slot_active for the same
         # reason as the claim trigger above: the forecast is the input the whole
         # schedule was built on, so a running slot was planned against solar
-        # that no longer exists. The cooldown bounds the disturbance.
-        elif self._is_solar_forecast_reeval(now):
+        # that no longer exists. The cooldown bounds the disturbance. A settings
+        # re-plan about to run (2.65) reads the same forecast: the switch that
+        # takes the price-off hours out (D#719) would otherwise plan twice.
+        elif not getattr(
+            self._controller, "_dp_config_dirty", False
+        ) and self._is_solar_forecast_reeval(now):
             self._controller._dp_solar_forecast_reeval_at = now
             _LOGGER.info(
                 "Dynamic pricing: remaining solar forecast changed — re-evaluating"

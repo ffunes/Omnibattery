@@ -98,6 +98,7 @@ DEFAULTS = {
     "surplus_price_hold": "off",
     "surplus_hold_min_saving": _per_kwh(DEFAULT_SURPLUS_HOLD_MIN_SAVING),
     "smart_predischarge": "off",
+    "solar_off_negative_price": "off",
     "negative_injection_threshold": _per_kwh(DEFAULT_NEGATIVE_INJECTION_THRESHOLD),
     "predischarge_reserve_soc": _pct(DEFAULT_PREDISCHARGE_RESERVE_SOC),
     # weekly full charge card
@@ -172,6 +173,7 @@ DEFAULTS = {
     "charger_target_soc_3": "80 %",
     "charger_next_departure": "not set (the weekly departure times apply)",
     "charger_guarantee_departure": "off",
+    "charger_keep_on_after_target": "off",
     "charger_battery_supply": "off",
     "charger_home_reserve_soc": "50 %",
 }

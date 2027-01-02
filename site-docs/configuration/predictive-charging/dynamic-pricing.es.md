@@ -72,6 +72,7 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
 | Llenar el espacio disponible de batería cuando los precios de importación son negativos | **Carga oportunista con precio negativo** | Añade periodos con precio negativo que cumplan la condición incluso sin un déficit energético normal |
 | Conservar energía de batería mientras el precio actual es barato | **Descarga basada en precio** | Bloquea la descarga ordinaria hasta que el precio supera su umbral activo |
 | Evitar perder solar cuando se penaliza la exportación | **Predescarga inteligente / Antilimitación de producción** | Crea espacio de batería antes de periodos de riesgo solar previsto |
+| Planificar con un inversor que se apaga solo cuando el precio de exportación es negativo | **Solar apagada con precio de inyección negativo** (Ajustes avanzados) | No espera producción solar en esos periodos, así que el plan compra en otros lo que la casa necesita |
 | Exportar solar ahora y absorberla después cuando el valor de inyección es inferior | **Retención de excedente por precio** | Pausa la carga por excedente fuera de los periodos seleccionados de menor precio de exportación |
 | Guardar energía almacenada para periodos de demanda doméstica más caros | El propio plan (sin ajuste) | Retiene la batería donde la red es más barata que el uso posterior de la batería |
 | Exigir un diferencial de compra/venta que merezca la pena | **Margen mínimo de arbitraje** | Rechaza operaciones de carga o exportación cuyo diferencial no cubra pérdidas y el margen seleccionado |
@@ -176,6 +177,20 @@ Los controles opcionales de la pestaña **Control** resuelven problemas distinto
     `curtailment_status` informa de estado, motivo, siguiente periodo de riesgo, espacio necesario/actual, descarga planificada, déficit no cubierto, objetivos de batería, periodos seleccionados y objetivo de exportación activo. Los atributos para automatización incluyen `protected_window_active`, `headroom_deficit_kwh`, `inverter_curtailment_required`, `charge_limit_reason` y `charge_limit_reasons`. Los diagnósticos también exponen `solar_reserve_remaining_kwh`, `current_free_space_kwh` y `opportunistic_space_available_kwh`.
 
     `active_export_target_w` es el objetivo de la batería, no una orden universal para un inversor solar. Una automatización de inversor debe aplicar y después restaurar su propio límite.
+
+    ### Solar apagada con precio de inyección negativo
+
+    Algunos inversores solares, o la automatización que los controla, apagan los paneles del todo mientras exportar cuesta dinero. Sin esta opción el plan sigue contando con ese sol. Para activarla, abre la pestaña **Control**, muestra los **Ajustes avanzados** en la tarjeta de carga predictiva y enciende **Solar apagada con precio de inyección negativo**. Viene desactivada.
+
+    Un periodo cuenta como apagado cuando su precio de exportación es igual o inferior a **Umbral de precio de inyección negativo** (el de importación si no hay sensor de precio de exportación), la misma regla que la predescarga inteligente. Su sol previsto pasa a 0: se quita, no se mueve a otras horas. El plan, las notificaciones, la gráfica *Operación diaria* y todas las funciones de precio usan entonces esa misma previsión, y la predescarga inteligente no hace hueco para ese sol. Los periodos sin precio publicado conservan su sol hasta que se conoce el precio; entonces el plan se reconstruye una vez.
+
+    Límites:
+
+    - **Déjala apagada si tu inversor solo deja de exportar.** Sigue alimentando la casa y puede cargar la batería, así que ese sol es real.
+    - No apaga el inversor; eso lo hace el propio inversor o tu automatización.
+    - Los paneles conectados directamente a una batería pueden seguir produciendo en esas horas, y el plan tampoco cuenta ese sol.
+    - Necesita una previsión solar con horas, como Solcast, Forecast.Solar u Open-Meteo. Con una previsión que solo da un total, el sol de hoy se queda como está. Si añades esa previsión al panel de Energía de Home Assistant, Omnibattery obtiene las horas.
+    - Las horas con el inversor apagado no entran en la forma solar aprendida, y un día con media hora o más de ellas no entra en el **Margen de seguridad de previsión solar** aprendido. Los días aprendidos antes de activarla se quedan hasta que otros más nuevos los sustituyen.
 
     ### Retención de excedente por precio
 

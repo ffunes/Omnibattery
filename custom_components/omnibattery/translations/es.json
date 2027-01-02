@@ -2262,6 +2262,9 @@
       "negative_price_charging": {
         "name": "Carga oportunista por precio negativo"
       },
+      "solar_off_negative_price": {
+        "name": "Solar apagada con precio de inyección negativo"
+      },
       "manual_mode": {
         "name": "Modo Manual"
       },
@@ -2390,6 +2393,9 @@
       },
       "charger_guarantee_departure": {
         "name": "Garantizar salida"
+      },
+      "charger_keep_on_after_target": {
+        "name": "Mantener el cargador encendido tras el objetivo"
       }
     },
     "time": {
@@ -3512,6 +3518,7 @@
           "planned": "Hora planificada",
           "waiting_cheap_slot": "Esperando hora barata",
           "target_reached": "Objetivo alcanzado",
+          "kept_on": "Objetivo alcanzado, cargador encendido",
           "no_target": "Falta el objetivo de carga",
           "solar": "Excedente solar",
           "solar_min": "Solar + mínimo",
@@ -3997,8 +4004,14 @@
     "exclude_days_too_old": {
       "message": "El aprendizaje de consumo solo conserva los últimos {days} días, así que ya no es posible excluir un día más antiguo."
     },
+    "extra_consumption_one_value": {
+      "message": "Indica la energía adicional o el total del día, y no las dos cosas."
+    },
     "extra_consumption_past": {
       "message": "Ese horario ya ha pasado."
+    },
+    "total_consumption_whole_day": {
+      "message": "El total del día solo sirve para un día posterior a hoy, y sin hora de inicio ni de fin."
     },
     "manual_control_required": {
       "message": "{battery} está bajo control automático, así que Force Mode y las consignas de carga/descarga se sobrescriben en cada ciclo de control. Activa el modo manual (para todo el sistema o para esta batería) antes de enviarle órdenes directamente."
@@ -4033,15 +4046,19 @@
     },
     "set_extra_consumption": {
       "name": "Indicar consumo adicional",
-      "description": "Suma energía al consumo previsto de la casa en un día concreto, por ejemplo si vienen invitados. El plan de carga se recalcula con ella, así que indícala antes de que acaben las horas baratas. El aprendizaje de consumo sigue usando el consumo real.",
+      "description": "Corrige el consumo previsto de la casa en un día concreto. Indica la energía adicional (negativa si la casa va a consumir menos de lo habitual, por ejemplo si no hay nadie) o el total del día, no las dos cosas. El plan de carga se recalcula con ella, así que indícala antes de que acaben las horas baratas. El aprendizaje de consumo sigue usando el consumo real.",
       "fields": {
         "date": {
           "name": "Fecha",
-          "description": "Día local con el consumo adicional. Cada día guarda un solo valor: volver a indicarlo lo sustituye."
+          "description": "Día local al que se refiere el valor. Cada día guarda un solo valor: volver a indicarlo lo sustituye."
         },
         "energy_kwh": {
           "name": "Energía adicional",
-          "description": "Solo la energía que se suma al consumo habitual. 0 borra el consumo adicional de ese día."
+          "description": "Solo la energía que se suma al consumo habitual, por ejemplo 5 si vienen invitados. Un valor negativo es energía que la casa no va a consumir. 0 borra el valor de ese día."
+        },
+        "total_kwh": {
+          "name": "Total del día",
+          "description": "Toda la energía que la casa va a consumir ese día, repartida como en un día habitual. Solo para un día posterior a hoy, y sin hora de inicio ni de fin."
         },
         "start_time": {
           "name": "Hora de inicio",

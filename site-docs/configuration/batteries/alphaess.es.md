@@ -25,7 +25,12 @@ Omnibattery controla los sistemas de almacenamiento AlphaESS SMILE a través de 
 4. Deja el **ID de esclavo Modbus** en `85` salvo que la unidad use otro.
 5. Espera la prueba de conexión y después ajusta los límites de potencia y el estado de carga.
 
-**Límites de potencia:** la potencia nominal de CA del inversor no se puede leer por Modbus, así que debes indicarla tú. El valor predeterminado es `2.000 W` por unidad en ambos sentidos, que corresponde a las unidades Zinvolt: una Zinvolt Base a la que se piden `2.500 W` entrega `2.000 W`. Súbelo solo si tu modelo admite más. En funcionamiento, Omnibattery aplica además los límites en vivo del BMS, que dependen del SOC y de la temperatura.
+**Límites de potencia:** la potencia nominal de CA del inversor no se puede leer por Modbus, así que debes indicarla tú. El valor predeterminado es `2.000 W` por unidad en ambos sentidos, que corresponde a las unidades Zinvolt: una Zinvolt Base a la que se piden `2.500 W` entrega `2.000 W`. En funcionamiento, Omnibattery aplica además los límites en vivo del BMS, que dependen del SOC y de la temperatura, así que la potencia puede quedarse por debajo de lo que indiques.
+
+Si tu modelo admite más, por ejemplo el SMILE-G3-T10 de 10 kW, puedes subir cada límite hasta `20.000 W`. Actualizar Omnibattery no cambia los límites de una batería que ya tenías añadida: cámbialos tú en **Configurar → Baterías → Cambiar el número de baterías o sus ajustes**. Los controles **Max Charge Power** y **Max Discharge Power** solo llegan al límite del BMS más alto que se ha visto hasta ahora.
+
+!!! warning "No pongas más de lo que admite tu instalación"
+    El formulario llega a `20.000 W` en todos los modelos y Omnibattery no puede saber cuál tienes. No pongas más que la potencia nominal de tu inversor ni más de lo que soporten el cableado, el magnetotérmico y la conexión a la red. Los límites por encima de `5.000 W` aún no se han probado en una unidad real: súbelos poco a poco y vigila las primeras cargas y descargas.
 
 ## Qué verás
 

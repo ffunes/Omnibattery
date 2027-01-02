@@ -1057,6 +1057,11 @@ DEFAULT_PREDISCHARGE_RESERVE_SOC = 20.0
 CONF_NEGATIVE_PRICE_CHARGING_ENABLED = "negative_price_charging_enabled"
 DEFAULT_NEGATIVE_PRICE_CHARGING_ENABLED = False
 
+# The inverter switches itself off while the export price is at or below
+# CONF_NEGATIVE_INJECTION_THRESHOLD: no sun is expected then (D#719).
+CONF_SOLAR_OFF_NEGATIVE_PRICE_ENABLED = "solar_off_negative_price_enabled"
+DEFAULT_SOLAR_OFF_NEGATIVE_PRICE_ENABLED = False
+
 # Price-aware solar surplus absorption.  Storing surplus forfeits that slot's
 # feed-in revenue, so on a dynamic contract the same daily charge is cheaper
 # taken in the lowest-priced hours.  Dynamic pricing only, disabled by default.

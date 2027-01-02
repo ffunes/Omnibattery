@@ -39,7 +39,7 @@ def test_no_charger_no_entities():
 def test_ids_hang_on_the_immutable_key():
     hass, entry, _ = _env([{"charger_key": "garage", "name": "A"}])
     ids = {e.unique_id for p in PLATFORMS for e in charger_entities(hass, entry, p)}
-    assert all(i.startswith("omnibattery_charger_garage_") for i in ids) and len(ids) == 19
+    assert all(i.startswith("omnibattery_charger_garage_") for i in ids) and len(ids) == 20
     entry.data["chargers"][0]["name"] = "B"
     assert ids == {e.unique_id for p in PLATFORMS for e in charger_entities(hass, entry, p)}
 

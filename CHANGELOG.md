@@ -8,6 +8,12 @@
 - **Warning for a single-phase EV charger without its phase**: with the three-phase protection on, *Repairs* asks for the phase and saves it.
 - **Planned action sensor** (D#1123): what the plan does now, with the next change and its time as attributes, for your automations.
 - **Sessy Plus** (D#998, PR#1130): choose *Sessy* as the brand and the model is detected by itself. Automatic control up to 6,000 W, split over its three inverters when its phase is *Three-phase*. Nothing changes for the original Sessy. Thanks to @Roos-AID.
+- **Export price in the *Daily operation* chart** (D#1139): a second stepped line and a tooltip row show the export price the plan uses, Zonneplan bonus included. They appear only when it differs from the grid price.
+- **Back to now in the *Daily operation* chart** (D#1146): a button between the arrows brings the chart back to the current time.
+- **Correct a day's expected consumption both ways** (D#1143): *Set extra consumption* now accepts a negative energy, or the whole day's total with `total_kwh`, for example from a heat pump automation.
+- **Solar off at negative export prices** (D#719): for inverters that switch off completely while exporting costs money. A new advanced switch of Dynamic Pricing plans those hours without sun. Off by default; leave it off if your inverter only stops exporting.
+- **Keep the EV charger on after the target** (D#1071): a new switch per charger, off by default, lets the car warm up or finish charging once its target is reached: until you unplug it with a target of 100 %, or in the 60 minutes before the next departure with any other.
+- **Marstek cell and power electronics temperatures** (D#1150, D#105): new sensors, off by default. Cell temperatures on Venus E v3, E Max, A and D; power electronics on every model.
 
 ### Changed
 
@@ -21,6 +27,7 @@
 - ***Energy to add* works without a session-energy sensor**: Omnibattery counts the car's kWh itself from the measured power, also across a restart. It needs the charger's status sensor.
 - **Accent color on the *Control* tab** (D#1141, PR#1142): the new *Appearance* card has the six colors and a picker for any other. The palette button leaves the top bar, the color you had is kept, and the charge ring always stays green, amber or red. Thanks to @JonavdBrink.
 - **Guaranteed minimum SOC up to 100 %** (PR#1117): it stopped at 90 %. Thanks to @JonavdBrink.
+- **AlphaESS: power limits up to 20,000 W** (D#1092), for the 10 kW models and above. New batteries still start at 2,000 W and existing ones keep their limits; set no more than your inverter and installation allow.
 
 ### Fixed
 
@@ -41,6 +48,7 @@
 - **Steady charge at the *Maximum grid import*** (#1157): with an excluded device running, or a grid target above the maximum, a charge from the grid could swing up and down, or stay above the maximum. Thanks to @Giolovin.
 - **EV charger: the plan follows the car's SOC** (PR#1161): it is rebuilt when the SOC arrives after plug-in, or moves 3 points and stays there for 30 seconds, so a late SOC no longer makes the car miss the cheap hours. Thanks to @Arnoudd.
 - **Cell delta after a weekly full charge with the voltage taper off** (PR#1132): the charge completed without a reading, on a Venus with *100% Charge Voltage Taper* off and on Zendure. One is now recorded when it completes. Thanks to @JonavdBrink.
+- **Extra consumption in a home without a learned profile yet**: the plan took back part of what you had announced, and the night hours left it out.
 
 ## [2.1.1] - 2027-01-01
 

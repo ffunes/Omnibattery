@@ -204,6 +204,7 @@ async def test_v2_register_set_keeps_the_alarm_registers_in_place():
     keys = [d["key"] for d in driver.sensor_definitions]
     assert keys == [
         "battery_soc", "battery_total_energy", "battery_power", "internal_temperature",
+        "internal_mos1_temperature", "internal_mos2_temperature",
         "ac_power", "total_charging_energy", "total_discharging_energy",
         "inverter_state", "battery_voltage", "max_cell_voltage", "min_cell_voltage",
         "fault_status", "alarm_status", "ac_offgrid_power", "device_name", "sn_code",
@@ -218,7 +219,7 @@ async def test_v2_register_set_keeps_the_alarm_registers_in_place():
         36000, "uint32", "medium")
     assert [fault["bit_descriptions"][b] for b in sorted(fault["bit_descriptions"])] == FAULT_ALL
     assert [alarm["bit_descriptions"][b] for b in sorted(alarm["bit_descriptions"])] == ALARM_ALL
-    assert len(driver.all_definitions) == 34
+    assert len(driver.all_definitions) == 36
     for version in ("v3", "vA", "vD"):
         other = _coordinator(_marstek(version)).driver
         assert "alarm_status" not in {d["key"] for d in other.all_definitions}

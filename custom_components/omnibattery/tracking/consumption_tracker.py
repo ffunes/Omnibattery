@@ -45,6 +45,7 @@ from .consumption_profile import (
     ConsumptionForecast,
     ConsumptionProfileTracker,
     INTERVAL_COUNT,
+    INTERVAL_SECONDS,
     MAX_SAMPLE_GAP_SECONDS,
     _as_timestamp,
     _interval_index,
@@ -170,10 +171,12 @@ class ConsumptionTracker:
     # Class-level so instances built without ``__init__`` still have it.
     _vacation_baseline_running = False
 
-    # Extra load the user announced, by start date: (start, end, kWh). It feeds
-    # the forecast and never the learning. Replaced on every change, never
-    # mutated: the energy projection keeps it in its cache key.
-    _extra_consumption: dict[date, tuple[datetime, datetime, float]] = {}
+    # What the user announced, by start date: (start, end, kWh, is_total). The kWh
+    # go on top of the usual load (or off it, when negative); with ``is_total``
+    # they are all the day will use. It feeds the forecast and never the
+    # learning. Replaced on every change, never mutated: the energy projection
+    # keeps it in its cache key.
+    _extra_consumption: dict[date, tuple[datetime, datetime, float, bool]] = {}
 
     # Grid import of the current local quarter (#506). Not persisted: after a
     # restart the quarter is untrusted until the next boundary.
@@ -487,7 +490,7 @@ class ConsumptionTracker:
             "Excluded %s to %s from consumption learning", start_date, end_date
         )
 
-    def pending_extra_consumption(self) -> dict[date, tuple[datetime, datetime, float]]:
+    def pending_extra_consumption(self) -> dict[date, tuple[datetime, datetime, float, bool]]:
         """Announced extras whose hours are not over yet."""
         now = dt_util.now()
         return {
@@ -495,27 +498,34 @@ class ConsumptionTracker:
         }
 
     async def async_set_extra_consumption(
-        self, start: datetime, end: datetime, energy_kwh: float
+        self, start: datetime, end: datetime, energy_kwh: float, *, is_total: bool = False
     ) -> None:
-        """Expect ``energy_kwh`` on top of the usual load; 0 removes the day's extra."""
+        """Expect ``energy_kwh`` on top of the usual load, or in all with ``is_total``;
+        0 removes what was announced for the day."""
         extras = self.pending_extra_consumption()
         extras.pop(start.date(), None)
-        if energy_kwh > 0:
-            extras[start.date()] = (start, end, energy_kwh)
+        if energy_kwh:
+            extras[start.date()] = (start, end, energy_kwh, is_total)
         self._extra_consumption = extras
         # The delay only redoes its energy balance when the solar forecast moves.
         self._controller._charge_delay_forecast_cache = None
         await self.save_consumption_history()
-        _LOGGER.info("Extra consumption from %s to %s: %.2f kWh", start, end, energy_kwh)
+        _LOGGER.info(
+            "%s consumption from %s to %s: %.2f kWh",
+            "Total" if is_total else "Extra", start, end, energy_kwh,
+        )
 
     def _add_extra_consumption(
         self, forecast: ConsumptionForecast, start: datetime, end: datetime
     ) -> None:
-        """Add the announced extras, each shaped like the usual load of its hours."""
+        """Apply what was announced, each shaped like the usual load of its hours."""
         tz = self._consumption_profile._timezone()
         start_ts = _as_timestamp(start if start.tzinfo else start.replace(tzinfo=tz))
         end_ts = _as_timestamp(end if end.tzinfo else end.replace(tzinfo=tz))
-        for extra_start, extra_end, energy_kwh in self._extra_consumption.values():
+        # A day's total counts everything in that day, so it goes last.
+        for extra_start, extra_end, energy_kwh, is_total in sorted(
+            self._extra_consumption.values(), key=lambda extra: extra[3]
+        ):
             if extra_end.timestamp() <= start_ts or extra_start.timestamp() >= end_ts:
                 continue
             extra_start = extra_start.astimezone(tz)
@@ -532,15 +542,22 @@ class ConsumptionTracker:
             if sum(weights) <= 0.0:
                 weights = [seg_end - seg_start for seg_start, seg_end, _, _ in segments]
             total = sum(weights)
+            before = {day: list(kwh) for day, kwh in forecast.intervals_by_date.items()}
             for (seg_start, seg_end, day, index), weight in zip(segments, weights):
+                quarter_kwh = before.get(day, usual.intervals_by_date[day])[index]
+                expected = quarter_kwh * (seg_end - seg_start) / INTERVAL_SECONDS
                 share = energy_kwh * weight / total
-                if day in forecast.intervals_by_date:
-                    forecast.intervals_by_date[day][index] += share
+                # No quarter-hour can use less than nothing.
+                share = share - expected if is_total else max(share, -expected)
+                if day in before:
+                    forecast.intervals_by_date[day][index] = max(0.0, quarter_kwh + share)
                 inside = min(seg_end, end_ts) - max(seg_start, start_ts)
                 if inside > 0.0:
                     share *= inside / (seg_end - seg_start)
-                    forecast.intervals_kwh[index] += share
-                    forecast.energy_kwh += share
+                    forecast.intervals_kwh[index] = max(
+                        0.0, forecast.intervals_kwh[index] + share
+                    )
+                    forecast.energy_kwh = max(0.0, forecast.energy_kwh + share)
                     forecast.extra_kwh += share
 
     def _vacation_baseline_kw(self) -> tuple[float, str]:
@@ -596,7 +613,7 @@ class ConsumptionTracker:
         }
 
     def forecast_consumption_between(self, start: datetime, end: datetime, *, fallback: str = "legacy_daily") -> ConsumptionForecast:
-        """Single forecast API: the usual load plus the extras the user announced."""
+        """Single forecast API: the usual load with what the user announced."""
         forecast = self._usual_consumption_between(start, end, fallback=fallback)
         if self._extra_consumption:
             self._add_extra_consumption(forecast, start, end)
@@ -698,6 +715,7 @@ class ConsumptionTracker:
     async def save_consumption_history(self) -> None:
         """Persist consumption history to disk via HA Store."""
         try:
+            announced = self.pending_extra_consumption().values()
             data = {
                 "consumption_scope": CONSUMPTION_HISTORY_SCOPE,
                 "history": [
@@ -705,9 +723,17 @@ class ConsumptionTracker:
                     for d, c in self._controller._daily_consumption_history
                 ],
                 "grid_at_min_soc_kwh": self._controller._daily_grid_at_min_soc_kwh,
+                # Versions up to 2.1.1 read this list and expect three values, never
+                # below 0: the rest goes in its own list, which they ignore.
                 "extra_consumption": [
                     (start.isoformat(), end.isoformat(), energy_kwh)
-                    for start, end, energy_kwh in self.pending_extra_consumption().values()
+                    for start, end, energy_kwh, is_total in announced
+                    if energy_kwh > 0 and not is_total
+                ],
+                "consumption_corrections": [
+                    (start.isoformat(), end.isoformat(), energy_kwh, is_total)
+                    for start, end, energy_kwh, is_total in announced
+                    if energy_kwh < 0 or is_total
                 ],
             }
             await self._consumption_store.async_save(data)
@@ -718,9 +744,16 @@ class ConsumptionTracker:
         """Load consumption history from HA Store. Returns True if data was loaded."""
         try:
             data = await self._consumption_store.async_load()
+            stored = data or {}
             extras = [
-                (datetime.fromisoformat(start), datetime.fromisoformat(end), float(energy_kwh))
-                for start, end, energy_kwh in (data or {}).get("extra_consumption", [])
+                (
+                    datetime.fromisoformat(start), datetime.fromisoformat(end),
+                    float(energy_kwh), is_total,
+                )
+                for start, end, energy_kwh, is_total in (
+                    *((*extra, False) for extra in stored.get("extra_consumption", [])),
+                    *stored.get("consumption_corrections", []),
+                )
             ]
             self._extra_consumption = {extra[0].date(): extra for extra in extras}
             if data and "grid_at_min_soc_kwh" in data:
@@ -1237,6 +1270,10 @@ class ConsumptionTracker:
         production curve is not systematically miscounted (left-Riemann bias).
         """
         power_kw = self._read_total_solar_power_kw()
+        if power_kw is None and getattr(
+            self._controller, "solar_curtailment_active", False
+        ) is True:
+            power_kw = 0.0  # the price switched the inverter off (D#719), sensor included
         if power_kw is None:
             self._daily_solar_last_time = None
             self._daily_solar_last_power_kw = None
@@ -1809,7 +1846,9 @@ class ConsumptionTracker:
         forecast is the forecast sensor's last value in its first hour (no sun
         yet, so the remaining figure is the whole day's); its sun is the top
         of the Daily Solar Energy sensor. Days the Recorder no longer holds,
-        or whose forecast did not update in that hour, are left out.
+        or whose forecast did not update in that hour, are left out. So are all
+        of them while the price switches the inverter off (D#719): the Recorder
+        does not say on which days it did.
         """
         from homeassistant.helpers import entity_registry as er
 
@@ -1822,7 +1861,11 @@ class ConsumptionTracker:
         actual_entity = er.async_get(self._hass).async_get_entity_id(
             "sensor", DOMAIN, "marstek_venus_system_daily_solar_energy"
         )
-        if not forecast_entity or not actual_entity:
+        if (
+            not forecast_entity
+            or not actual_entity
+            or getattr(ctrl, "solar_off_negative_price_enabled", False)
+        ):
             return False
         history = self._solar_forecast_history
         known = {record.get("date") for record in history}

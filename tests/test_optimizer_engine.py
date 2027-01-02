@@ -481,7 +481,7 @@ def test_export_prices_come_from_the_export_sensor_lowest_overlap():
     ]
     with_sensor = PricingManager(SimpleNamespace(), SimpleNamespace(export_price_sensor="sensor.export"))
     with_sensor._now = lambda: hour.start
-    with_sensor.get_future_export_price_slots = lambda _end: exports
+    with_sensor.get_future_export_price_slots = lambda _end, **_kw: exports
     assert with_sensor._optimizer_export_prices([hour, half], half.end) == {
         hour.start: 0.05,
         half.start: 0.08,
